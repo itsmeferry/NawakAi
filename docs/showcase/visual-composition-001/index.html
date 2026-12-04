@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>NawakAi — Visual Composition Showcase 001</title>
+<title>NawakAi — Visual Composition Showcase 001 · Expressive</title>
 <style>
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-synthesis:none;text-rendering:optimizeLegibility}
 :root[data-theme="light"]{--bg:#f6f7fc;--surface:#fff;--s0:#fff;--s1:#f1f2f8;--s2:#ebedf5;--s3:#e5e8f1;--text:#252938;--muted:#5b6478;--line:#c7ccda;--primary:#4b5fcb;--on-primary:#fff;--pc:#e1e6ff;--on-pc:#1b2458;--violet:#7656a8;--bubble:#e9ecfa;--input:#fff;--shadow:0 16px 48px #26315a14;--good:#21764a;--warn:#8b5a0a}
@@ -13,11 +13,41 @@
 @media(max-width:720px){.page{padding:18px 12px 30px}.intro{display:block}.toolbar{margin-top:16px}.app{grid-template-columns:1fr;min-height:760px;border-radius:22px}.sidebar{display:none}.topbar{height:56px;padding:0 15px}.conversation{padding:24px 17px 14px}.composer-wrap{padding:10px 14px 16px}.rail{grid-template-columns:1fr 1fr}.rail .panel:last-child{grid-column:1/-1}.mobile-note{display:block;font-size:10px;color:var(--muted);margin:8px 0}.userbubble{max-width:88%}.footer{display:block}}
 @media(max-width:420px){.rail{grid-template-columns:1fr}.rail .panel:last-child{grid-column:auto}.seg button{padding:8px 9px}.hello{font-size:22px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Owner-approved Visual Composition 001 revision: Material 3 Expressive */
+:root[data-theme="light"]{--bg:#f2f2fb;--surface:#fff;--s0:#fff;--s1:#eeedfa;--s2:#e8e6f8;--s3:#dedcf2;--text:#24223a;--muted:#625f7a;--line:#d1cde5;--primary:#4d4fc7;--on-primary:#fff;--pc:#e4e2ff;--on-pc:#25236d;--violet:#9859c7;--bubble:#eeebff;--input:#fff;--shadow:0 22px 64px #332b7a1a;--good:#21764a;--warn:#8b5a0a}
+:root[data-theme="dark"]{--bg:#11111b;--surface:#1c1b2b;--s0:#141321;--s1:#211f35;--s2:#2a2741;--s3:#35304f;--text:#f0edff;--muted:#c4bfdc;--line:#48435f;--primary:#c3b8ff;--on-primary:#29205f;--pc:#443b79;--on-pc:#eeeaff;--violet:#e1b6ff;--bubble:#302b4d;--input:#242238;--shadow:0 22px 64px #0007;--good:#8bd6aa;--warn:#f0c77b}
+body{background:radial-gradient(ellipse at 7% 0%,#d9d3ff88,transparent 32%),radial-gradient(ellipse at 94% 7%,#f2d7ff77,transparent 28%),var(--bg)}
+:root[data-theme="dark"] body{background:radial-gradient(ellipse at 7% 0%,#55428c55,transparent 34%),radial-gradient(ellipse at 94% 7%,#75407844,transparent 28%),var(--bg)}
+.page{padding-top:34px}.intro{position:relative;padding:8px 0 18px}.eyebrow{color:var(--violet)}
+h1{font-size:clamp(32px,4.5vw,50px);letter-spacing:-.055em}.gradient-word{background:linear-gradient(100deg,#4d4fc7 5%,#9859c7 58%,#d66bb2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.app{border-radius:34px;border-color:color-mix(in srgb,var(--violet) 25%,var(--line));box-shadow:0 26px 76px #40338b1f;overflow:hidden}
+.sidebar{background:linear-gradient(160deg,var(--s1),color-mix(in srgb,var(--s1) 72%,var(--pc)));padding:22px 15px}
+.brandmark{width:42px;height:42px;border-radius:16px;box-shadow:0 8px 18px #6654c533}
+.newchat{border-radius:17px;box-shadow:0 8px 18px #4b4fc733;transition:transform .18s,box-shadow .18s}
+.newchat:hover{transform:translateY(-2px);box-shadow:0 12px 24px #4b4fc744}
+.navitem{border-radius:14px;transition:background .18s,transform .18s}.navitem:hover{background:var(--s2);transform:translateX(2px)}
+.navitem.active{border-radius:14px;background:linear-gradient(110deg,var(--pc),color-mix(in srgb,var(--pc) 65%,#f4dfff));box-shadow:inset 3px 0 var(--violet)}
+.topbar{background:color-mix(in srgb,var(--surface) 84%,transparent);backdrop-filter:blur(16px)}
+.hello{font-size:clamp(25px,3vw,34px);letter-spacing:-.05em}.subhello{font-size:14px}
+.userbubble{border-radius:24px 24px 7px 24px;background:linear-gradient(130deg,var(--pc),color-mix(in srgb,var(--pc) 65%,#f4ddff));padding:15px 18px}
+.botmark{width:36px;height:36px;flex-basis:36px;border-radius:14px;box-shadow:0 5px 14px #6654c522}
+.answer{padding:2px 0 4px}.answerhead strong{font-size:13px}
+.suggestions{gap:9px}.suggestion{border-radius:15px;padding:10px 14px;background:color-mix(in srgb,var(--surface) 88%,var(--pc));transition:transform .18s,border-color .18s}.suggestion:hover{transform:translateY(-2px);border-color:var(--violet)}
+.composer{border-radius:26px;border:1.5px solid color-mix(in srgb,var(--violet) 34%,var(--line));box-shadow:0 10px 28px #41368a12}
+.send{width:38px;height:38px;border-radius:14px;box-shadow:0 5px 14px #4b4fc733}
+.panel{border-radius:24px;box-shadow:0 10px 28px #41368a0b}.swatch{height:40px;border-radius:12px}
+.pill{padding:7px 12px;border-radius:999px}.outlinepill{padding:7px 12px}
+.iconbtn{border-radius:14px}.tiny,.toolbtn{border-radius:12px}
+.toast{border-radius:16px;box-shadow:0 10px 30px #0003}
+@media(max-width:720px){.app{border-radius:26px}.conversation{padding-top:28px}.hello{max-width:12ch}.composer{border-radius:23px}}
+@media(prefers-reduced-motion:reduce){.newchat,.navitem,.suggestion{transition:none!important}}
+
 </style></head>
 <body>
 <div class="page">
 <header class="intro">
-<div><div class="eyebrow">NawakAi · Phase 01 · Design review</div><h1>Visual Composition Showcase</h1><p>Eksplorasi komposisi antarmuka untuk pengalaman assistant yang tenang, modern, dan conversation-first. Ini prototype desain—belum terhubung ke AI atau backend.</p></div>
+<div><div class="eyebrow">NawakAi · Phase 01 · Expressive direction</div><h1>Visual Composition <span class="gradient-word">Showcase</span></h1><p>Eksplorasi Material 3 Expressive: bentuk lebih berani, aksen Indigo–Violet, dan hierarki yang lebih dinamis. Ini prototype desain—belum terhubung ke AI atau backend.</p></div>
 <div class="toolbar"><div class="seg" role="group" aria-label="Pilih tema"><button data-theme-choice="light" aria-pressed="true">Light</button><button data-theme-choice="dark" aria-pressed="false">Dark</button></div><button class="smallbtn" id="toastBtn">Test feedback</button></div>
 </header>
 <div class="showcase">
@@ -48,14 +78,14 @@
 <div class="composer-wrap"><div class="composer"><input id="composerInput" aria-label="Message NawakAi" placeholder="Tulis pesan untuk NawakAi..." autocomplete="off"><div class="composer-foot"><div class="tools"><button class="toolbtn" data-feedback="Attachment is a future feature">＋ Attach</button><button class="toolbtn" data-feedback="Skills are not active in this preview">⌘ Skills</button></div><button class="send" id="sendBtn" aria-label="Send message">↑</button></div></div><div class="disclaimer">NawakAi dapat membuat kesalahan. Periksa informasi penting.</div></div>
 </div></section>
 <aside class="rail">
-<div class="panel"><h3>Theme palette · Light fallback</h3><div class="swatches"><div class="swatch" style="background:#4b5fcb"></div><div class="swatch" style="background:#7656a8"></div><div class="swatch" style="background:#f6f7fc"></div><div class="swatch" style="background:#252938"></div></div><p>Indigo Blue · Soft Violet · Cool Neutral</p><div class="alert">Android Dynamic Color tetap menjadi strategi utama pada perangkat yang mendukung. Preview Web ini memakai fallback statis.</div></div>
-<div class="panel"><h3>Component sampler</h3><div class="component-row"><span class="pill">Selected</span><span class="outlinepill">Default</span></div><div style="height:10px"></div><div class="component-row"><button class="newchat" style="padding:8px 12px;font-size:10px">Primary action</button><button class="tiny">Secondary</button></div><div style="height:10px"></div><div class="alert">Feedback banner · Status disampaikan dengan teks, bukan warna saja.</div></div>
+<div class="panel"><h3>Expressive palette · Light fallback</h3><div class="swatches"><div class="swatch" style="background:#4b5fcb"></div><div class="swatch" style="background:#7656a8"></div><div class="swatch" style="background:#f6f7fc"></div><div class="swatch" style="background:#252938"></div></div><p>Indigo Blue · Soft Violet · Cool Neutral</p><div class="alert">Android Dynamic Color tetap menjadi strategi utama pada perangkat yang mendukung. Preview Web ini memakai fallback statis.</div></div>
+<div class="panel"><h3>Expressive component sampler</h3><div class="component-row"><span class="pill">Selected</span><span class="outlinepill">Default</span></div><div style="height:10px"></div><div class="component-row"><button class="newchat" style="padding:8px 12px;font-size:10px">Primary action</button><button class="tiny">Secondary</button></div><div style="height:10px"></div><div class="alert">Feedback banner · Status disampaikan dengan teks, bukan warna saja.</div></div>
 <div class="panel"><h3>Foundation tokens</h3><div class="tokenlist"><div class="token"><span>Page gutter</span><b>16 / 24 / 32</b></div><div class="token"><span>Card radius</span><b>20</b></div><div class="token"><span>Composer radius</span><b>22*</b></div><div class="token"><span>Body type</span><b>16 / 24</b></div><div class="token"><span>Motion standard</span><b>220 ms</b></div></div><p>*Composer radius is a composition-specific visual proposal for review.</p></div>
 <div class="panel"><h3>Review notes</h3><p>• Desktop: persistent navigation + readable chat column.</p><p>• Compact: navigation collapses; conversation and composer remain primary.</p><p>• Keyboard focus, text scaling, and actual contrast still require device/browser validation.</p></div>
 </aside>
 </div>
 <div class="mobile-note">Mobile preview: navigation is collapsed to prioritize conversation and composer.</div>
-<div class="footer"><span>VISUAL PROTOTYPE 001 · NOT PRODUCTION UI</span><span>Static sample content · No network · No account · No AI request</span></div>
+<div class="footer"><span>VISUAL PROTOTYPE 001 · EXPRESSIVE REVISION · NOT PRODUCTION UI</span><span>Static sample content · No network · No account · No AI request</span></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
