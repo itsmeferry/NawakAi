@@ -1,18 +1,39 @@
 # Color & Theme Specification
 
 **Status:** PROPOSED — Phase 01  
-**Owner-approved direction:** Dynamic Color first.
+**Owner-approved direction:** Launcher-led Aurora Signature brand palette + Android Dynamic Color as an optional system mode.
+
+## Brand source of truth
+
+The supplied `NawakAi-Launcher-W.zip` was inspected directly. Its preview sheet labels **#01 Aurora Signature (Default)** and prints these exact values:
+
+| Launcher role | HEX | Use in NawakAi |
+|---|---|---|
+| Default icon background | `#181622` | Brand dark canvas / dark theme anchor |
+| Default icon accent | `#F472B6` | Signature pink accent, highlights, selected details |
+| Aurora Pearl Light background | `#FAF5FF` | Light canvas and soft surface reference |
+| Aurora Pearl Light accent | `#EC4899` | Stronger pink action accent |
+
+The master foreground artwork also visibly contains pearl, rose, violet, and cyan tones. Those are supporting artwork colors; the preview sheet's printed BG/accent values above remain the exact documented source values. Launcher artwork must remain untouched.
+
+## Brand palette roles
+
+- **Aurora Ink:** `#181622` — deep brand canvas and dark-theme anchor.
+- **Aurora Pink:** `#F472B6` — signature accent; use for decorative emphasis and selected details where contrast permits.
+- **Aurora Pearl:** `#FAF5FF` — light canvas and soft containers.
+- **Aurora Rose:** `#EC4899` — brighter action accent; pair with a contrast-safe foreground.
+- **Aurora Violet / Sky:** supporting gradient tones sampled from supplied master foreground artwork; they do not replace the four exact launcher reference values above.
 
 ## Theme modes
 
 | Mode | Behavior |
 |---|---|
 | System | Follow platform/browser color preference |
-| Light | Force light semantic scheme |
-| Dark | Force dark semantic scheme |
-| Dynamic | Use Android system dynamic scheme when supported; otherwise fallback |
+| Light | Force light Aurora semantic scheme |
+| Dark | Force dark Aurora semantic scheme |
+| Dynamic | On supported Android, use system Dynamic Color when enabled; otherwise use Aurora fallback |
 
-Dynamic mode is an Android capability when the operating system provides a dynamic color scheme. Web must not pretend to derive colors from wallpaper; it uses the product fallback palette and user theme preference.
+Web must not pretend to derive colors from wallpaper. It uses the same deterministic Aurora brand family and user theme preference.
 
 ## Semantic token contract
 
@@ -20,42 +41,38 @@ Components consume semantic tokens, never hard-coded palette values.
 
 | Role | Purpose |
 |---|---|
-| primary | Main action and key emphasis |
-| on-primary | Content placed on primary |
-| primary-container | Soft primary emphasis |
-| on-primary-container | Content on primary container |
-| secondary / tertiary | Supporting emphasis |
+| primary / on-primary | Main action and readable foreground |
+| primary-container / on-primary-container | Soft primary emphasis |
+| secondary / tertiary | Supporting violet and sky emphasis |
 | error | Destructive/error feedback |
-| background | App-level canvas |
-| surface | Default content surface |
-| surface-container-lowest | Recessed/high-contrast nested surface |
-| surface-container-low / surface-container / surface-container-high / surface-container-highest | Progressive container hierarchy |
-| on-surface | Primary text/icons on surfaces |
+| background / on-background | App canvas and readable content |
+| surface / on-surface | Default content surface and text |
+| surface-container-lowest / low / default / high / highest | Progressive surface hierarchy |
 | on-surface-variant | Secondary content |
 | outline / outline-variant | Borders and separators |
 | inverse-surface / inverse-on-surface | Inverse transient surfaces |
 | scrim | Modal backdrop |
 
-## Dark theme
+## Light and dark theme
 
-Use layered tonal surfaces, not a single flat dark background. Ensure chat bubbles, composer, navigation, dialogs, and sheets remain distinguishable without excessive shadows. Verify contrast for text, icons, borders, focus indicators, and disabled states.
+Light theme uses Aurora Pearl and cool pearl-lilac surfaces. Dark theme is anchored to Aurora Ink `#181622`, with progressively lighter plum-charcoal containers. Aurora Pink remains the recognizable accent, but text and controls must use contrast-safe semantic foregrounds. Do not place white text directly on pale pink.
 
-## Fallback identity
-
-Proposed fallback: indigo-blue primary with neutral supporting surfaces. No exact HEX values are frozen in this specification. Palette values require a reviewed light/dark pairing and contrast check before approval.
+Use layered tonal surfaces rather than a single flat background. Chat bubbles, composer, navigation, dialogs, and sheets must remain distinguishable without excessive shadows.
 
 ## Contrast and accessibility
 
-- Test text and interactive states against their actual rendered surfaces.
+- Check actual rendered foreground/background pairs; do not assume brand accent is suitable for body text or filled-button backgrounds.
 - Do not communicate state by color alone.
 - Provide icon/text labels for success, warning, and error.
 - Maintain visible focus and selected states.
 - Validate disabled controls remain distinguishable without appearing active.
+- Run WCAG contrast calculations for normal text, large text, icons, and focus indicators before freezing tokens.
 
 ## Acceptance criteria
 
 - All feature components reference semantic tokens.
 - Light and dark roles are paired.
-- Dynamic Android scheme has a deterministic fallback.
+- Exact launcher source colors are recorded and traceable.
+- Android Dynamic Color has a deterministic Aurora fallback.
 - Web theme behavior is explicit and honest about platform capabilities.
 - No low-contrast translucent text treatment is accepted.
