@@ -34,3 +34,8 @@ All interactions are local demonstrations. No Gemini, Firebase, account, persist
 - The official Owner-supplied launcher pack is not yet present in the repository workspace; no replacement artwork is being created. Until the original pack is copied and verified, the app uses the platform default icon.
 - This module is a preview harness. It does not constitute production navigation, data architecture, or Phase 02 implementation.
 - Physical device, keyboard/IME, font scale, screen reader, and OEM launcher validation must be recorded separately.
+
+
+## CI build
+
+A GitHub Actions workflow at `.github/workflows/android-preview-build.yml` builds `:app:assembleDebug` on Android-module changes and uploads the debug APK as a workflow artifact. Check the repository Actions tab for the actual run result; source availability alone is not a build pass.
