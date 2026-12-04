@@ -1,6 +1,6 @@
 # Spacing, Shape & Elevation — Token Proposal
 
-**Status:** PROPOSED — Phase 01  
+**Status:** SPECIFICATION REVIEWED — Phase 01; validation pending  
 **Base rhythm:** 4dp on Android / 4px on Web  
 **Approval:** Token values require visual review.
 
@@ -81,3 +81,30 @@ The actual chat reading column should remain narrower than the full desktop view
 - Surface hierarchy is distinguishable in Light and Dark themes.
 - Frosted surfaces have opaque fallbacks and contrast evidence.
 - Token values are reviewed against actual screen compositions before final freeze.
+
+
+## 7. Batch review — layout and surface contract
+
+**Review state:** SPECIFICATION REVIEWED; visual/device validation pending.
+
+### Implementation contract
+- Shared components consume semantic spacing aliases; page-level layout owns page gutters.
+- Use the 4-unit rhythm for standard spacing. Exceptions require a documented optical or platform reason.
+- Keep nested surface hierarchy restrained: canvas → content surface → raised interactive surface → transient overlay.
+- Use tonal separation before shadow. Elevation must not be the only indication that a surface is interactive.
+- Shape tokens are semantic families; do not independently round every child element in a card or sheet.
+- Reserve full-pill geometry for chips, compact controls, and circular/icon controls.
+
+### Responsive layout values
+- Compact page gutter: 16; medium: 24; expanded: 32 (dp on Android, px on Web as initial CSS values).
+- Expanded content must have a maximum readable width; conversation text must not stretch across the entire desktop viewport.
+- Interactive hit areas must be larger than decorative icon bounds and must not be reduced by corner radius.
+
+### Surface and translucency safeguards
+- Every translucent/frosted surface has an opaque semantic fallback.
+- Validate text, icon, focus ring, and divider contrast over both light and dark underlying content.
+- Do not place long-form text on a surface whose background varies unpredictably while scrolling.
+- If blur is unavailable or performance constrained, retain the same layout and hierarchy using a solid surface.
+
+### Decision boundary
+The spacing and shape system is ready for application in visual compositions. Pixel-level tuning and elevation values remain subject to screen review and device performance checks.
