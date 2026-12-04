@@ -23,13 +23,15 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 - [Motion tokens](docs/design-system/MOTION-TOKENS.md)
 - [Responsive and platform rules](docs/design-system/RESPONSIVE-PLATFORM-RULES.md)
 - [Accessibility baseline](docs/design-system/ACCESSIBILITY-BASELINE.md)
+- [Responsive launcher transparency review 001](docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md)
 
 ## Current status
 
 - Repository initialization: approved.
 - Phase 01: in progress.
-- Color direction: Dynamic Color first; Indigo Blue + Soft Violet fallback on Cool Neutral surfaces.
-- Detailed visual and accessibility audit: pending.
+- Color direction: Android Dynamic Color when supported; Aurora Signature launcher palette as deterministic fallback.
+- Responsive concept review: recorded for phone, tablet/iPad, and desktop; physical/browser validation pending.
+- Detailed component-state accessibility audit: pending.
 - Production app implementation: not yet authorized by Phase 01.
 
 ## Governance
