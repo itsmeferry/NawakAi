@@ -203,3 +203,29 @@ After the report is committed, return:
 ## 10. Final instruction
 
 Be exacting, independent, and evidence-led. It is better to report a gap than to manufacture confidence. This task is an audit only; do not implement fixes, do not mark Phase 01 complete, and do not begin Phase 02.
+
+---
+
+## 12. Additional Owner requirement — interactive visual review and Android module
+
+The Owner explicitly requires an actual visual review that can be opened and corrected directly, not a report-only audit. Therefore also create:
+
+`docs/GEMINI/review/phase-01-final-review-001/index.html`
+
+It must be a standalone interactive HTML page with working local controls for:
+- bottom sheet open/close and dismissal;
+- menu open/close and menu selection;
+- tabs selected/unselected;
+- simulated streaming start/stop/completion;
+- empty, error, and offline states with retry;
+- attachment affordance clearly marked as a placeholder;
+- message actions (copy/retry/feedback) clearly marked as local demo actions;
+- Phone 390px, Tablet 820px, Desktop 1120px viewport presets;
+- Light/Dark theme switching;
+- visible keyboard focus and reduced-motion support.
+
+The Owner must be able to inspect rendered states and provide corrections directly. Add a short review checklist in the page itself. No network calls, API keys, or backend are permitted.
+
+Inspect the new Android preview module under `app/`. Attempt a debug build if the environment supports it. Record exact Gradle/JDK/SDK versions, command, result, and relevant log excerpt. If build execution is unavailable, report NOT TESTED and give the precise next command. Do not imply that a browser preview equals Android device validation.
+
+Keep the final independent report at `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`. Preserve all existing governance boundaries and never mark Phase 01 complete.
