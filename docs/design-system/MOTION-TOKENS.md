@@ -1,6 +1,6 @@
 # Motion Tokens — Proposal
 
-**Status:** PROPOSED — Phase 01  
+**Status:** SPECIFICATION REVIEWED — Phase 01; validation pending  
 **Principle:** Motion is functional feedback, not decoration.
 
 ## 1. Motion intent tokens
@@ -50,3 +50,28 @@ Prefer transform and opacity. Avoid animating expensive blur, large shadows, or 
 ## 6. Approval boundary
 
 Values are proposed for review. Final motion tokens require prototype and device validation.
+
+
+## 6. Batch review — motion acceptance contract
+
+**Review state:** SPECIFICATION REVIEWED; prototype/device validation pending.
+
+### Motion policy
+- Motion must explain cause, state, hierarchy, or spatial continuity; decorative movement is excluded from routine UI.
+- Prefer transform and opacity for transitions. Avoid animating layout-heavy regions, blur, and large shadows.
+- Transitions must be interruptible where the user can drag or navigate away.
+- Do not delay critical feedback or text availability for an animation.
+- Use the shortest duration that communicates the change; 420ms expressive motion is exceptional, not a default.
+
+### Reduced-motion behavior
+- Honor Android system animation preferences and Web `prefers-reduced-motion`.
+- Replace large travel/spring movement with immediate state change or a brief opacity transition.
+- Stop non-essential looping indicators when the related operation ends; provide textual status for asynchronous operations.
+
+### Prototype acceptance checks
+- Verify button/chip feedback, expand/collapse, navigation, sheet open/close, snackbar, and streaming indicator.
+- Check that motion does not cause layout jump, lost focus, scroll-position reset, or delayed keyboard interaction.
+- Test on a lower-performance Android device as well as a current device.
+
+### Decision boundary
+Durations are approved as design starting points only. Spring parameters and platform-specific animation curves remain unfrozen until prototype evidence exists.
