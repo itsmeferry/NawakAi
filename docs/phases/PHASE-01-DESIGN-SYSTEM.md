@@ -23,12 +23,12 @@ Establish a coherent, accessible, responsive design language for NawakAi across 
 | ID | Work package | Deliverable | Current status |
 |---|---|---|---|
 | 01.1 | Design principles and visual identity | Design principles specification | BASELINED |
-| 01.2 | Color system and Dynamic Color | Semantic roles, fallback palette, theme rules | DIRECTION APPROVED; CONTRAST AUDIT PENDING |
-| 01.3 | Typography and iconography | Type scale and icon rules | SPECIFICATION REVIEWED; COMPOSITION VALIDATION PENDING |
-| 01.4 | Spacing, shape and elevation | Layout and surface tokens | SPECIFICATION REVIEWED; COMPOSITION VALIDATION PENDING |
-| 01.5 | Component foundation | Component inventory and behavior contracts | SPECIFICATION REVIEWED; INTERACTION PROTOTYPE PENDING |
-| 01.6 | Motion and interaction | Motion tokens and interaction rules | SPECIFICATION REVIEWED; PROTOTYPE VALIDATION PENDING |
-| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | CONCEPT REVIEW RECORDED; DEVICE/COMPOSITION VALIDATION PENDING |
+| 01.2 | Color system and Dynamic Color | Semantic roles, fallback palette, theme rules | DIRECTION APPROVED; TEXT-ROLE CONTRAST AUDIT RECORDED; RENDERED DYNAMIC-COLOR CHECK PENDING |
+| 01.3 | Typography and iconography | Type scale and icon rules | SPECIFICATION REVIEWED; CROSS-PLATFORM CONSISTENCY REVIEW RECORDED; SCALE/DEVICE VALIDATION PENDING |
+| 01.4 | Spacing, shape and elevation | Layout and surface tokens | SPECIFICATION REVIEWED; CROSS-PLATFORM CONSISTENCY REVIEW RECORDED; DEVICE TUNING PENDING |
+| 01.5 | Component foundation | Component inventory and behavior contracts | SPECIFICATION REVIEWED; SHOWCASE 002 OWNER-APPROVED; FULL INVENTORY COVERAGE PENDING |
+| 01.6 | Motion and interaction | Motion tokens and interaction rules | SPECIFICATION REVIEWED; REDUCED-MOTION HOOKS IN SHOWCASES; DEVICE/INTERACTION VALIDATION PENDING |
+| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | SHOWCASE 003 OWNER-APPROVED; RESPONSIVE RULE ALIGNMENT RECORDED; PHYSICAL DEVICE/BROWSER MATRIX PENDING |
 
 ## 4. Design principles
 
@@ -60,7 +60,7 @@ References:
 - `../design-system/FALLBACK-PALETTE-PROPOSAL-01.md`
 - `../design-system/COLOR-THEME-SPEC.md`
 
-Direction is approved; preliminary token-pair contrast calculations are recorded in `../reports/chatgpt-reviews/PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`; full component-state contrast audit is pending.
+Direction is approved. The defined Light/Dark semantic text-role contrast audit is recorded in `../reports/chatgpt-reviews/PHASE-01-COMPONENT-CONTRAST-AUDIT-001.md`. Rendered-state and Android Dynamic Color contrast validation remain pending.
 
 ## 7. Typography and iconography
 
@@ -129,12 +129,12 @@ It can move to COMPLETE only after audit findings are resolved or explicitly def
 The Owner requested a parallel review pass across Typography, Spacing & Shape, Components, Motion, Responsive, and Accessibility. The six specifications now include explicit usage contracts, acceptance checks, validation scenarios, and approval boundaries. This is a documentation/specification review only. No UI implementation, visual screenshot audit, runtime test, device test, or accessibility certification is claimed.
 
 Current consolidated state:
-- Typography: specification reviewed; visual composition and scaling checks pending.
-- Spacing & Shape: specification reviewed; screen-level tuning pending.
-- Components: specification reviewed; interaction prototype pending.
-- Motion: specification reviewed; reduced-motion and device prototype checks pending.
-- Responsive: specification reviewed; viewport/device matrix pending.
-- Accessibility: baseline reviewed; rendered contrast and assistive-technology evidence pending.
+- Typography: specification reviewed; cross-platform token intent consistent; font scaling/rendering validation pending.
+- Spacing & Shape: shared 4-unit rhythm and semantic aliases documented; device-level tuning pending.
+- Components: contracts reviewed; Component State Showcase 002 Owner-approved; remaining inventory states need later coverage.
+- Motion: policy and reduced-motion rules documented; runtime/device interaction validation pending.
+- Responsive: Responsive Validation 003 Owner-approved; physical device/browser matrix pending.
+- Accessibility: semantic text-role contrast calculations recorded; rendered controls and assistive-technology evidence pending.
 
 ## 15. Change log
 
@@ -142,7 +142,7 @@ Current consolidated state:
 - Historical baseline Palette A (Indigo Blue + Soft Violet) was superseded on 2026-12-04 by the launcher-led Aurora Signature palette.
 - Owner approved Cool Neutral surface direction.
 - Added detailed typography, spacing, shape, elevation, component, motion, responsive, and accessibility specifications.
-- Detailed token and component-level visual audit remains open.
+- Rendered Dynamic Color validation, complete component coverage, physical device/browser testing, and assistive-technology evidence remain open.
 
 ## 16. Visual Composition 001 — expressive revision
 
@@ -176,4 +176,9 @@ The Owner approved the interactive component-state gallery. The artifact is reta
 
 ## Responsive Validation 003 — 2026-12-04
 
-Following Owner approval of Component State Showcase 002, a standalone responsive composition preview was added at `../showcase/responsive-validation-003/index.html`. It provides Phone (390px), Tablet/iPad (820px), and Desktop (1120px) CSS-width presets with Light/Dark switching. The preview is a browser-based composition aid only; physical-device/browser validation and final breakpoint decisions remain pending. See `../reports/chatgpt-reviews/PHASE-01-RESPONSIVE-VALIDATION-003.md`. Status: OWNER REVIEW PENDING; Phase 01 remains IN_PROGRESS.
+Following Owner approval of Component State Showcase 002, a standalone responsive composition preview was added at `../showcase/responsive-validation-003/index.html`. It provides Phone (390px), Tablet/iPad (820px), and Desktop (1120px) CSS-width presets with Light/Dark switching. The preview is a browser-based composition aid only; physical-device/browser validation and final breakpoint tuning remain pending. See `../reports/chatgpt-reviews/PHASE-01-RESPONSIVE-VALIDATION-003.md`. The Owner approved the composition. A follow-up consistency correction makes the preview use container queries, aligning the selected frame width with Compact (<600px), Medium (600–839px), and Expanded (>=840px) composition rules. Physical device/browser validation remains pending; Phase 01 remains IN_PROGRESS.
+
+
+## Platform Consistency Audit 004 — 2026-12-04
+
+The Owner approved Responsive Validation 003 and authorized the next consistency review. Audit 004 reconciles responsive classes, platform-specific behavior, Owner approval statuses, and remaining evidence boundaries. A preview defect was corrected: responsive validation now uses container queries so each selected Phone/Tablet/Desktop frame actually drives its internal composition. Proposed responsive classes are aligned to Compact (<600px), Medium (600–839px), and Expanded (>=840px). See `../reports/chatgpt-reviews/PHASE-01-PLATFORM-CONSISTENCY-AUDIT-004.md`. The design contracts are internally aligned at specification level; Phase 01 remains IN_PROGRESS pending rendered Dynamic Color checks, full component coverage, browser/device testing, accessibility evidence, and final audit.
