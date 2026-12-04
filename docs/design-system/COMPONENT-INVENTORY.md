@@ -46,3 +46,22 @@ Specify drag handle, title/description, content region, action region, dismissal
 - No production feature behavior is implied by a visual placeholder.
 - Every interactive component has focus, disabled, and feedback states.
 - Component usage is consistent across Web and Android, with documented platform adaptations.
+
+
+## Phase 01 Final Audit coverage addendum — 2026-12-04
+
+A preview-only Android Compose module has been added under `app/` as a validation harness. Its first-pass source coverage includes:
+
+| Inventory item | Android preview representation | Evidence status |
+|---|---|---|
+| Bottom sheet | Material 3 ModalBottomSheet | SOURCE ADDED; build/runtime pending |
+| Menu | Overflow DropdownMenu | SOURCE ADDED; build/runtime pending |
+| Tabs | Material 3 TabRow | SOURCE ADDED; build/runtime pending |
+| Streaming | Simulated progress/status in conversation preview | SOURCE ADDED; state-depth review pending |
+| Empty state | Empty conversation state card | SOURCE ADDED; build/runtime pending |
+| Error state | Simulated error + retry | SOURCE ADDED; build/runtime pending |
+| Offline state | Simulated offline + retry | SOURCE ADDED; build/runtime pending |
+| Attachment | Non-functional placeholder affordance | SOURCE ADDED; must remain clearly labeled |
+| Message actions | Local copy/retry affordances | SOURCE ADDED; behavior and feedback review pending |
+
+This table records source representation only. It does not assert successful compilation, visual parity, keyboard/IME validation, screen-reader semantics, or physical-device behavior. The Gemini interactive HTML review is expected at `docs/GEMINI/review/phase-01-final-review-001/index.html`.
