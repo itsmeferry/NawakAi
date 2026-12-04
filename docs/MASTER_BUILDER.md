@@ -152,3 +152,15 @@ A phase may be marked COMPLETE only after its deliverables are reviewed, validat
 Do not infer approval from silence or from approval of a different phase. Any material change to an approved decision requires a documented proposal and Owner approval.
 
 **Master rule:** Design First. Document Everything. Validate Every Phase. Owner Approval Before Progression.
+
+
+## 13. Owner-approved Phase 01 decisions
+
+- Repository initialization: approved.
+- Android Dynamic Color: primary theme strategy.
+- Brand fallback direction: Indigo Blue + Soft Violet.
+- Surface direction: Cool Neutral.
+- Detailed token values remain subject to visual and accessibility audit.
+- Phase 01 is currently IN_PROGRESS; no implementation or later-phase authorization is implied.
+
+See `docs/decisions/ADR-001-DYNAMIC-COLOR-AND-BRAND-FALLBACK.md` and `docs/phases/PHASE-01-DESIGN-SYSTEM.md` for the recorded decision and current work status.
