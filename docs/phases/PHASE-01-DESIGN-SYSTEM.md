@@ -196,3 +196,18 @@ The Owner requested a Final Audit and an independent parallel review by Google G
 - No source implementation changes, production app work, or Phase 02 work are authorized by this audit.
 
 **Current phase status: IN_PROGRESS — FINAL AUDIT OPEN; GEMINI INDEPENDENT REPORT PENDING; OWNER SIGN-OFF NOT GRANTED.**
+
+
+## 17. Owner authorization addendum — Android preview and Final Audit (2026-12-04)
+
+The Owner has authorized creation of a preview-only Android app module for Phase 01 Final Audit. This supersedes the historical note in Section 12/16 that no Android app module may be created during Phase 01. The module is a validation harness only; it does not authorize production AI, Firebase, authentication, persistent memory, production chat, Skills execution, or Phase 02.
+
+- Android source module: `app/` (Kotlin + Jetpack Compose + Material 3).
+- Initial component previews: bottom sheet, menu, tabs, streaming, empty/error/offline/loading, attachment placeholder, and message action affordances.
+- Build and emulator/device validation: PENDING.
+- Official launcher integration: BLOCKED until the original Owner-supplied binary archive is available in the repository workspace.
+- Gemini independent audit report: `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`.
+- Gemini interactive review page: `docs/GEMINI/review/phase-01-final-review-001/index.html`.
+- ChatGPT preliminary audit: `../reports/chatgpt-reviews/PHASE-01-FINAL-AUDIT-CHATGPT-001.md`.
+
+Phase 01 remains IN_PROGRESS. The preview module and independent review do not constitute runtime/device validation or Owner approval.
