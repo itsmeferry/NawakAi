@@ -1,0 +1,133 @@
+{
+  "meta": {
+    "product": "NawakAi",
+    "phase": "01",
+    "status": "proposed-working-tokens",
+    "ownerApprovedDirection": {
+      "themeStrategy": "android-dynamic-color-first",
+      "fallbackPalette": "indigo-blue-soft-violet",
+      "surfaceDirection": "cool-neutral"
+    },
+    "note": "Token values are a working proposal and require visual, contrast, and platform validation before production freeze."
+  },
+  "color": {
+    "light": {
+      "primary": "#4B5FCB",
+      "onPrimary": "#FFFFFF",
+      "primaryContainer": "#E1E6FF",
+      "onPrimaryContainer": "#1B2458",
+      "secondary": "#58627A",
+      "onSecondary": "#FFFFFF",
+      "secondaryContainer": "#E2E6F1",
+      "onSecondaryContainer": "#20283B",
+      "tertiary": "#7656A8",
+      "onTertiary": "#FFFFFF",
+      "tertiaryContainer": "#F0E2FF",
+      "onTertiaryContainer": "#291447",
+      "background": "#F6F7FC",
+      "onBackground": "#252938",
+      "surface": "#F6F7FC",
+      "onSurface": "#252938",
+      "surfaceVariant": "#E8EBF4",
+      "onSurfaceVariant": "#5B6478",
+      "outline": "#747D91",
+      "outlineVariant": "#C7CCDA",
+      "error": "#BA1A1A",
+      "onError": "#FFFFFF",
+      "surfaceContainerLowest": "#FFFFFF",
+      "surfaceContainerLow": "#F1F2F8",
+      "surfaceContainer": "#EBEDF5",
+      "surfaceContainerHigh": "#E5E8F1",
+      "surfaceContainerHighest": "#DFE2EC"
+    },
+    "dark": {
+      "primary": "#B8C3FF",
+      "onPrimary": "#202A66",
+      "primaryContainer": "#35458F",
+      "onPrimaryContainer": "#E1E6FF",
+      "secondary": "#C0C7DD",
+      "onSecondary": "#293146",
+      "secondaryContainer": "#414A62",
+      "onSecondaryContainer": "#E0E5F8",
+      "tertiary": "#D8B9FF",
+      "onTertiary": "#40265F",
+      "tertiaryContainer": "#593D79",
+      "onTertiaryContainer": "#F0E2FF",
+      "background": "#171A24",
+      "onBackground": "#E5E7F0",
+      "surface": "#171A24",
+      "onSurface": "#E5E7F0",
+      "surfaceVariant": "#414653",
+      "onSurfaceVariant": "#C2C6D3",
+      "outline": "#8C92A2",
+      "outlineVariant": "#414653",
+      "error": "#FFB4AB",
+      "onError": "#690005",
+      "surfaceContainerLowest": "#10131B",
+      "surfaceContainerLow": "#1B1F2A",
+      "surfaceContainer": "#202532",
+      "surfaceContainerHigh": "#292F3D",
+      "surfaceContainerHighest": "#333A49"
+    },
+    "strategy": {
+      "android": "Use system Dynamic Color when supported and enabled; otherwise use fallback.",
+      "web": "Support system, light, and dark; use fallback palette. Do not claim wallpaper color extraction."
+    }
+  },
+  "spacing": {
+    "0": 0,
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "5": 20,
+    "6": 24,
+    "8": 32,
+    "10": 40,
+    "12": 48,
+    "16": 64,
+    "unit": "dp on Android, px on Web"
+  },
+  "shape": {
+    "radiusXs": 6,
+    "radiusSm": 10,
+    "radiusMd": 14,
+    "radiusLg": 20,
+    "radiusXl": 28,
+    "radius2xl": 32,
+    "radiusFull": 999,
+    "unit": "dp on Android, px on Web"
+  },
+  "typography": {
+    "displayLarge": { "size": 57, "lineHeight": 64, "weight": 400 },
+    "displayMedium": { "size": 45, "lineHeight": 52, "weight": 400 },
+    "headlineLarge": { "size": 32, "lineHeight": 40, "weight": 400 },
+    "headlineMedium": { "size": 28, "lineHeight": 36, "weight": 400 },
+    "headlineSmall": { "size": 24, "lineHeight": 32, "weight": 400 },
+    "titleLarge": { "size": 22, "lineHeight": 28, "weight": 500 },
+    "titleMedium": { "size": 16, "lineHeight": 24, "weight": 500 },
+    "titleSmall": { "size": 14, "lineHeight": 20, "weight": 500 },
+    "bodyLarge": { "size": 16, "lineHeight": 24, "weight": 400 },
+    "bodyMedium": { "size": 14, "lineHeight": 20, "weight": 400 },
+    "bodySmall": { "size": 12, "lineHeight": 16, "weight": 400 },
+    "labelLarge": { "size": 14, "lineHeight": 20, "weight": 500 },
+    "labelMedium": { "size": 12, "lineHeight": 16, "weight": 500 },
+    "labelSmall": { "size": 11, "lineHeight": 16, "weight": 500 },
+    "unit": "sp on Android; px starting values on Web"
+  },
+  "motion": {
+    "instant": 0,
+    "short": 120,
+    "standard": 220,
+    "emphasized": 320,
+    "expressive": 420,
+    "unit": "ms",
+    "reducedMotion": "Replace non-essential spatial movement with short opacity/state changes."
+  },
+  "responsive": {
+    "compact": { "maxWidthExclusive": 600, "gutter": 16 },
+    "medium": { "minWidth": 600, "maxWidthExclusive": 840, "gutter": 24 },
+    "expanded": { "minWidth": 840, "gutter": 32 },
+    "unit": "px starting points; validate against actual window classes and layouts"
+  }
+}
