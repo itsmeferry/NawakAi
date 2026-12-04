@@ -46,7 +46,7 @@ Accessibility must be checked during screen composition and implementation. This
 
 ## 7. Batch review — accessibility acceptance contract
 
-**Review state:** BASELINE REVIEWED; contrast and assistive-technology validation pending.
+**Review state:** BASELINE REVIEWED; semantic text-role token contrast calculations completed in both themes; rendered-state and assistive-technology validation pending.
 
 ### Release-blocking checks for the UI foundation
 - Text contrast target: at least 4.5:1 for normal text and 3:1 for large text, verified against the actual rendered semantic color pairs.
@@ -57,6 +57,10 @@ Accessibility must be checked during screen composition and implementation. This
 - Every icon-only action has an accessible name; controls expose selected, expanded, disabled, and busy states programmatically.
 - Dynamic Color and the approved fallback palette are both checked in Light and Dark themes, including overlays and disabled states.
 - Screen-reader announcements are useful and restrained; streaming updates must not interrupt reading on every token.
+
+### Initial audit disposition
+
+See `../reports/chatgpt-reviews/PHASE-01-COMPONENT-CONTRAST-AUDIT-001.md` for calculated semantic token-pair ratios and accent/border limitations. The defined text-role pairs meet the 4.5:1 normal-text target. Low-contrast outlineVariant colors are reserved for decorative separators, not meaningful interactive boundaries. Aurora Pink on Pearl is decorative only and must not be used as normal text.
 
 ### Validation evidence to record
 Record tool/device, OS/browser version, theme mode, tested screen/state, observed contrast ratios, keyboard path, screen-reader result, and defect disposition. A checklist without test evidence is not a completed audit.
