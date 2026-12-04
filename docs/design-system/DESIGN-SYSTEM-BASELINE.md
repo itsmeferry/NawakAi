@@ -1,8 +1,8 @@
 # NawakAi Design System — Working Baseline
 
-**Status:** WORKING DRAFT — Phase 01  
-**Theme direction:** Dynamic Color first, NawakAi fallback palette  
-**Approval:** Dynamic Color direction approved; detailed token values remain proposals.
+**Status:** WORKING BASELINE — Phase 01  
+**Theme direction:** Android Dynamic Color first; Indigo Blue + Soft Violet fallback  
+**Owner decision:** Palette A and Cool Neutral surface approved as visual direction. Detailed token freeze remains subject to component-level contrast and visual audit.
 
 ## 1. Foundations
 
@@ -11,15 +11,16 @@
 | Product character | Modern, calm, capable, friendly |
 | Design language | Material 3 Expressive-inspired |
 | Layout | Mobile-first, adaptive |
-| Color | Semantic roles, Dynamic Color where supported |
+| Color | Dynamic Color on supported Android; semantic fallback elsewhere |
+| Brand fallback | Indigo Blue + Soft Violet |
+| Surface character | Cool Neutral |
 | Shape | Rounded, consistent, restrained |
 | Motion | Purposeful, responsive, reduced-motion aware |
 | Accessibility | Contrast, focus, scalable text, touch targets |
 
 ## 2. Color roles
 
-The design system must define these semantic roles rather than binding components to raw palette values:
-
+Components use semantic roles rather than raw palette values:
 - Primary / on-primary / primary-container / on-primary-container
 - Secondary / on-secondary / secondary-container / on-secondary-container
 - Tertiary / on-tertiary / tertiary-container / on-tertiary-container
@@ -33,78 +34,58 @@ The design system must define these semantic roles rather than binding component
 
 ### Theme behavior
 
-**Android:** consume system Dynamic Color when available and allowed by user preference. Offer System, Light, Dark, and Dynamic options where supported.
+**Android:** use the system Dynamic Color scheme when available and enabled. Fallback to the approved NawakAi palette otherwise. Offer System, Light, Dark, and Dynamic modes where technically supported.
 
-**Web:** offer System, Light, and Dark. Use the NawakAi fallback palette unless a deliberate user-selected theme is configured. Do not claim browser wallpaper extraction.
+**Web:** offer System, Light, and Dark. Use the approved NawakAi fallback palette. Do not claim browser wallpaper extraction.
 
-**Fallback palette proposal:** indigo-blue primary family with neutral supporting surfaces. Exact hex values are not frozen until contrast and visual review.
+**Approved visual direction:** Indigo Blue + Soft Violet on Cool Neutral surfaces. Exact token pairs are listed in `FALLBACK-PALETTE-PROPOSAL-01.md`; complete composition audit remains pending.
 
 ## 3. Typography roles
 
 | Token | Intended use |
 |---|---|
-| display-large / display-medium | Rare hero or onboarding emphasis |
-| headline-large / medium / small | Page and major section titles |
+| display-large / display-medium | Rare hero emphasis |
+| headline-large / medium / small | Page and major section headings |
 | title-large / medium / small | Cards, panels, dialog titles |
 | body-large / medium / small | Conversation and explanatory content |
 | label-large / medium / small | Buttons, chips, navigation, metadata |
+| code | Monospace technical content |
 
 Rules:
-- Long AI responses use comfortable body sizing and line height.
+- Long AI responses prioritize comfortable line height and reading width.
 - Avoid all-caps for long labels.
 - Support user font scaling.
-- Use platform-native/system font fallback unless a bundled family is justified.
-- Verify Indonesian text, punctuation, emoji, and Unicode rendering.
+- Prefer platform system sans-serif stacks until font licensing and bundling are reviewed.
+- Verify Indonesian text, emoji, and Unicode rendering.
 
-## 4. Shape tokens
+## 4. Shape, spacing, elevation
 
-Proposed semantic radius tokens:
-- `radius-xs`: compact tags and small controls.
-- `radius-sm`: fields and compact cards.
-- `radius-md`: standard cards and menus.
-- `radius-lg`: major panels.
-- `radius-xl`: expressive sheets and prominent containers.
-- `radius-full`: pills and circular icon controls.
+Use semantic tokens defined in `SPACING-SHAPE-ELEVATION.md`. Maintain a 4dp/4px base rhythm. Prefer tonal surface differentiation over heavy shadows. Use restrained radii and avoid excessive nested cards.
 
-Exact numeric values remain to be reviewed in mockups.
+## 5. Component foundation
 
-## 5. Spacing and layout
+Component contracts are defined in `COMPONENT-INVENTORY.md` and expanded in `COMPONENT-SPECIFICATIONS.md`. Each component documents anatomy, variants, states, responsive behavior, accessibility, and interaction behavior.
 
-Use a consistent 4dp/4px base rhythm, with semantic spacing aliases for inline, component, section, and page spacing. Avoid arbitrary one-off values. Define content max-widths and breakpoints during responsive composition review.
+## 6. Motion and responsive foundation
 
-## 6. Elevation and translucency
+See `MOTION-RESPONSIVE-FOUNDATION.md`. Motion must be purposeful and reduced-motion aware. Layouts must adapt to compact, medium, and expanded classes.
 
-Prefer tonal surface differentiation over heavy shadows. Use elevation only to establish hierarchy. Frosted glass may be used for transient overlays or navigation surfaces when supported, with opaque fallback and verified contrast.
-
-## 7. Component states
-
-Interactive components must document:
-- Rest
-- Hover (where applicable)
-- Focus-visible
-- Pressed
-- Selected
-- Disabled
-- Loading
-- Error
-- Expanded/collapsed (where applicable)
-
-## 8. Accessibility baseline
+## 7. Accessibility baseline
 
 - Keyboard access and visible focus on Web.
 - Screen-reader labels for icon-only controls.
 - Adequate contrast for text and controls.
-- Touch targets sized for comfortable mobile use.
+- Comfortable touch targets.
 - No meaning communicated by color alone.
 - Reduced-motion support.
 - Dynamic type / font scaling without clipping.
 
-## 9. Open design decisions
+## 8. Open decisions
 
-1. Exact fallback palette values.
-2. Font family selection after platform and licensing review.
-3. Exact spacing, radius, elevation, and motion token values.
-4. Responsive breakpoint values after layout mockups.
-5. Whether translucent navigation is used, and on which surfaces.
+1. Exact final typography metrics and font choice.
+2. Final numeric radius, spacing, elevation, and motion tokens after mockup validation.
+3. Exact responsive breakpoints after composition testing.
+4. Which surfaces, if any, use translucency.
+5. Complete contrast audit against generated Dynamic Color schemes and fallback component states.
 
-These decisions remain proposals until Owner review.
+These remain open until review evidence is available.
