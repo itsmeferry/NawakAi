@@ -1,6 +1,6 @@
 # Typography Scale — Proposal
 
-**Status:** PROPOSED — Phase 01  
+**Status:** SPECIFICATION REVIEWED — Phase 01; validation pending  
 **Font direction:** System sans-serif first; custom font decision deferred.
 
 ## 1. Proposed type scale
@@ -55,3 +55,25 @@ A bundled typeface requires a separate licensing, file-size, and rendering revie
 ## 5. Approval boundary
 
 The scale is a working proposal, not a final locked implementation token set. It requires Owner review after screen mockups are available.
+
+
+## 6. Batch review — typography acceptance contract
+
+**Review state:** SPECIFICATION REVIEWED; visual/device validation pending.
+
+### Token usage contract
+- Use the named type roles as semantic tokens; do not assign raw sizes ad hoc inside shared components.
+- Primary conversation text: `body-large` (16/24); supporting conversation metadata: `body-small` only when non-essential.
+- Screen title: `headline-small` or `headline-medium` according to hierarchy; avoid display styles in routine chat screens.
+- Composer input: minimum `body-large`; button and navigation labels: `label-large` / `label-medium`.
+- Code content uses a monospace family and may scroll horizontally; surrounding explanation must remain reflowable.
+- Weights must communicate hierarchy without relying on color; keep regular body text and medium labels as the default pattern.
+
+### Reflow and scaling checks
+- At 200% text scaling / browser zoom, essential text, controls, and actions remain available without clipping.
+- Long Indonesian words, URLs, inline code, emoji, and mixed-script content wrap or scroll within their own content region without widening the page.
+- Do not truncate assistant messages, errors, labels, or instructions that are necessary to complete a task.
+- Verify heading order and screen-reader reading order independently from visual font size.
+
+### Decision boundary
+The proposed scale is internally consistent and suitable as a baseline. Exact visual tuning, bundled font selection, and final token freeze remain open until composed screens are reviewed.
