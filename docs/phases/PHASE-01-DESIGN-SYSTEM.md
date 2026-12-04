@@ -158,3 +158,8 @@ Current state:
 - Android launcher resource integration: PENDING Android app module.
 - Screenshot, contrast, browser, and physical-device validation: PENDING.
 - Phase 01: IN_PROGRESS; no authorization to begin Phase 02.
+
+
+## Aurora Signature Color Alignment 001 — 2026-12-04
+
+Owner supplied the official launcher ZIP again. The archive preview identifies #01 Aurora Signature (Default): background `#181622`, accent `#F472B6`; #02 Aurora Pearl Light references background `#FAF5FF`, accent `#EC4899`. Phase 01 color fallback and showcase have been aligned to this palette. Android Dynamic Color remains an optional system mode, with Aurora fallback. See `docs/reports/chatgpt-reviews/PHASE-01-AURORA-COLOR-ALIGNMENT-001.md`. Status remains IN_PROGRESS pending Owner review, contrast checks, and device/browser validation.
