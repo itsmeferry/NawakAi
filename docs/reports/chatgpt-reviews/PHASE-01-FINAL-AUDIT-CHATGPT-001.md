@@ -155,3 +155,13 @@ A Gradle debug-build workflow was added at `.github/workflows/android-preview-bu
 - Launcher integration: BLOCKED ON ORIGINAL ARCHIVE.
 - Browser/device/IME/font-scale/screen-reader evidence: PENDING.
 - Phase 02: NOT AUTHORIZED.
+
+
+## 12. CI build attempt log — 2026-12-04
+
+- Workflow: `.github/workflows/android-preview-build.yml`
+- Run 1: [47332207951](https://github.com/itsmeferry/NawakAi/actions/runs/47332207951) — FAILED during Android SDK setup because the action attempted to resolve the deprecated `tools` package / SDK preview license setup. Gradle build step was not reached.
+- Run 2: [47332560854](https://github.com/itsmeferry/NawakAi/actions/runs/47332560854) — FAILED because the manual sdkmanager path was incorrect; Gradle build step was not reached.
+- Run 3: [47332707623](https://github.com/itsmeferry/NawakAi/actions/runs/47332707623) — latest workflow configuration uses `android-actions/setup-android@v3` with explicit `platform-tools` package and accepted licenses; run was observed as IN_PROGRESS at report update time. No build result is claimed yet.
+
+The CI setup defects are workflow/environment issues so far; they do not prove the Kotlin/Compose source compiles. Final Android build status must be updated after Run 3 completes and the actual `:app:assembleDebug` step is observed.
