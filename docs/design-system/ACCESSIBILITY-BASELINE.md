@@ -1,6 +1,6 @@
 # Accessibility Baseline — Phase 01
 
-**Status:** PROPOSED — Phase 01
+**Status:** SPECIFICATION REVIEWED — Phase 01; validation pending
 
 ## 1. Interaction
 
@@ -42,3 +42,24 @@
 ## 6. Validation
 
 Accessibility must be checked during screen composition and implementation. This baseline is not a claim of formal WCAG or platform accessibility certification.
+
+
+## 7. Batch review — accessibility acceptance contract
+
+**Review state:** BASELINE REVIEWED; contrast and assistive-technology validation pending.
+
+### Release-blocking checks for the UI foundation
+- Text contrast target: at least 4.5:1 for normal text and 3:1 for large text, verified against the actual rendered semantic color pairs.
+- Non-text controls, boundaries, and meaningful state indicators: target at least 3:1 against adjacent colors where the contrast criterion applies.
+- All keyboard-operable Web controls have visible focus, logical order, and no keyboard trap.
+- Touch targets should be at least 48dp on Android where practical; Web targets should aim for 44×44 CSS px, with spacing and exceptions documented.
+- Essential content remains usable at 200% text scaling/zoom and does not rely on color, sound, haptics, or motion alone.
+- Every icon-only action has an accessible name; controls expose selected, expanded, disabled, and busy states programmatically.
+- Dynamic Color and the approved fallback palette are both checked in Light and Dark themes, including overlays and disabled states.
+- Screen-reader announcements are useful and restrained; streaming updates must not interrupt reading on every token.
+
+### Validation evidence to record
+Record tool/device, OS/browser version, theme mode, tested screen/state, observed contrast ratios, keyboard path, screen-reader result, and defect disposition. A checklist without test evidence is not a completed audit.
+
+### Conformance boundary
+This baseline uses WCAG-aligned checks as engineering targets; it is not a claim of WCAG certification or formal platform accessibility conformance.
