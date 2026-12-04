@@ -20,15 +20,15 @@ Establish a coherent, accessible, responsive design language for NawakAi across 
 
 ## 3. Work packages
 
-| ID | Work package | Deliverable | Status |
+| ID | Work package | Deliverable | Current status |
 |---|---|---|---|
 | 01.1 | Design principles and visual identity | Design principles specification | BASELINED |
-| 01.2 | Color system and Dynamic Color | Semantic color tokens and theme rules | OWNER DIRECTION APPROVED; AUDIT PENDING |
-| 01.3 | Typography and iconography | Type scale and icon rules | SPECIFIED; REVIEW PENDING |
-| 01.4 | Spacing, shape and elevation | Layout and surface tokens | IN_PROGRESS |
-| 01.5 | Component foundation | Component inventory and behavior contracts | IN_PROGRESS |
-| 01.6 | Motion and interaction | Motion tokens and interaction rules | SPECIFIED; REVIEW PENDING |
-| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | SPECIFIED; REVIEW PENDING |
+| 01.2 | Color system and Dynamic Color | Semantic roles, fallback palette, theme rules | DIRECTION APPROVED; CONTRAST AUDIT PENDING |
+| 01.3 | Typography and iconography | Type scale and icon rules | SPECIFIED; VISUAL REVIEW PENDING |
+| 01.4 | Spacing, shape and elevation | Layout and surface tokens | SPECIFIED; VISUAL REVIEW PENDING |
+| 01.5 | Component foundation | Component inventory and behavior contracts | SPECIFIED; VISUAL REVIEW PENDING |
+| 01.6 | Motion and interaction | Motion tokens and interaction rules | SPECIFIED; PROTOTYPE REVIEW PENDING |
+| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | SPECIFIED; COMPOSITION REVIEW PENDING |
 
 ## 4. Design principles
 
@@ -55,29 +55,52 @@ Android Dynamic Color is the approved primary strategy. If unavailable or disabl
 - Components use semantic tokens.
 - Contrast must be checked for both generated and fallback schemes.
 
-The detailed palette is in `../design-system/FALLBACK-PALETTE-PROPOSAL-01.md`. Direction is approved; full component-level token audit is pending.
+References:
+- `../decisions/ADR-001-DYNAMIC-COLOR-AND-BRAND-FALLBACK.md`
+- `../design-system/FALLBACK-PALETTE-PROPOSAL-01.md`
+- `../design-system/COLOR-THEME-SPEC.md`
+
+Direction is approved; full component-level token audit is pending.
 
 ## 7. Typography and iconography
 
 Typography prioritizes chat readability, long-form assistant responses, compact metadata, and clear control labels. Use display, headline, title, body, label, supporting, and code roles. Start with platform system sans-serif stacks; decide bundled fonts only after licensing and rendering review.
 
-Use a consistent icon family, optical sizing, and stroke policy. Do not recreate the official launcher artwork as an in-app icon set.
+References:
+- `../design-system/TYPOGRAPHY-ICONOGRAPHY.md`
+- `../design-system/TYPE-SCALE-PROPOSAL.md`
+
+Do not recreate the official launcher artwork as an in-app icon set.
 
 ## 8. Shape, spacing, and surfaces
 
 Use the documented spacing, shape, and elevation tokens. Maintain a 4dp/4px base rhythm. Establish page, surface, elevated, and nested surface roles. Frosted glass is optional and must retain contrast and opaque fallback.
 
+Reference: `../design-system/SPACING-SHAPE-ELEVATION.md`.
+
 ## 9. Component foundation
 
-Cover buttons, inputs, chat composer, cards, rows, chips, navigation, dialogs, sheets, menus, tabs, feedback, loading, streaming, empty, error, and offline states. Component contracts include anatomy, variants, states, responsive behavior, accessibility, and interaction.
+Cover buttons, inputs, chat composer, cards, rows, chips, navigation, dialogs, sheets, menus, tabs, feedback, loading, streaming, empty, error, and offline states.
+
+References:
+- `../design-system/COMPONENT-INVENTORY.md`
+- `../design-system/COMPONENT-SPECIFICATIONS.md`
+
+These are design contracts only; no production feature behavior is implemented in Phase 01.
 
 ## 10. Motion and interaction
 
-Use motion to communicate state and spatial relationships. Define duration, easing, and spring behavior tokens. Respect reduced-motion preferences. Android back behavior and edge-to-edge treatment remain platform-specific implementation requirements.
+Use motion to communicate state and spatial relationships. Proposed durations and easing intent are documented. Respect reduced-motion preferences. Android back behavior and edge-to-edge treatment remain platform-specific implementation requirements.
+
+Reference: `../design-system/MOTION-TOKENS.md`.
 
 ## 11. Responsive and platform foundation
 
-Design for compact mobile, medium mobile/tablet, expanded tablet/desktop, and installable PWA. Exact thresholds require composition testing.
+Design for compact mobile, medium mobile/tablet, expanded tablet/desktop, and installable PWA. Proposed starting widths are documented but must be validated against actual compositions and Android window size behavior.
+
+References:
+- `../design-system/RESPONSIVE-PLATFORM-RULES.md`
+- `../design-system/ACCESSIBILITY-BASELINE.md`
 
 ## 12. Out of scope
 
@@ -91,11 +114,20 @@ Design for compact mobile, medium mobile/tablet, expanded tablet/desktop, and in
 
 ## 13. Review and completion gate
 
-Phase 01 can move to READY_FOR_AUDIT when all seven work packages have complete specifications, token tables, component contracts, responsive rules, and visual review material. It can move to COMPLETE only after audit findings are resolved or explicitly deferred and the Owner approves the final report.
+Phase 01 can move to READY_FOR_AUDIT when:
+- All seven work packages have complete specifications.
+- Semantic token tables and component contracts are reviewed.
+- Responsive rules are checked against representative screen compositions.
+- Visual review material exists for Light, Dark, and Dynamic Color behavior.
+- Accessibility and contrast checks are recorded.
+- Open decisions are resolved or explicitly deferred.
+
+It can move to COMPLETE only after audit findings are resolved or explicitly deferred and the Owner approves the final report.
 
 ## 14. Change log
 
 - Initial baseline created after repository initialization and Dynamic Color approval.
 - Owner approved Palette A: Indigo Blue + Soft Violet.
 - Owner approved Cool Neutral surface direction.
-- Detailed token and component contrast audit remains open.
+- Added detailed typography, spacing, shape, elevation, component, motion, responsive, and accessibility specifications.
+- Detailed token and component-level visual audit remains open.
