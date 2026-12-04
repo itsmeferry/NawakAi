@@ -164,3 +164,14 @@ Do not infer approval from silence or from approval of a different phase. Any ma
 - Phase 01 is currently IN_PROGRESS; no implementation or later-phase authorization is implied.
 
 See `docs/decisions/ADR-001-DYNAMIC-COLOR-AND-BRAND-FALLBACK.md` and `docs/phases/PHASE-01-DESIGN-SYSTEM.md` for the recorded decision and current work status.
+
+
+## 14. Owner authorization addendum — Phase 01 Android preview harness (2026-12-04)
+
+This addendum supersedes any earlier sentence that Phase 01 prohibits creation of an Android module. The Owner has explicitly authorized an Android app module **only as a visual and component-validation harness for Phase 01 Final Audit**.
+
+The authorized module uses Kotlin, Jetpack Compose, and Material 3 under `app/`, with application ID `com.nawakai.fsw`. It may demonstrate design-system components and local-only UI states. It must not connect Gemini API, Firebase, authentication, persistent memory, production chat, or Skills execution. It does not authorize Phase 02.
+
+The module is source-added but build/runtime verification is still required. See `app/README.md`.
+
+The official Owner-provided launcher pack remains authoritative and must be integrated unchanged. If its original binary archive is not present in the repository workspace, leave launcher integration blocked; do not generate substitute artwork or claim integration.
