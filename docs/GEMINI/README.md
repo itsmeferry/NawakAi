@@ -27,3 +27,12 @@ Gemini performs a separate review of NawakAi project artifacts and records its f
 ## Review handoff
 
 After Gemini creates the report, ensure it is committed to the repository under `docs/GEMINI/`. The ChatGPT reviewer will inspect the report and prepare a cross-review / consolidated audit.
+
+## Current Final Audit 001 handoff
+
+Gemini must also create a directly viewable, self-contained interactive review page at:
+`docs/GEMINI/review/phase-01-final-review-001/index.html`
+
+The review page must expose the remaining component states as working local interactions (bottom sheet, menu, tabs, streaming, empty/error/offline, attachment placeholder, and message actions), with Phone 390px / Tablet 820px / Desktop 1120px presets and Light/Dark mode. Clearly label simulated or non-functional features. The report remains at `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`.
+
+The Android `:app` module is now a preview-only validation harness. Gemini should inspect and, if possible, build it. Report the exact command and environment. Do not claim success without logs or generated APK evidence.
