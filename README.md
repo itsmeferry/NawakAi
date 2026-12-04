@@ -31,10 +31,17 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 - [Responsive Validation 003 review](docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-VALIDATION-003.md)
 - [Platform Consistency Audit 004](docs/reports/chatgpt-reviews/PHASE-01-PLATFORM-CONSISTENCY-AUDIT-004.md)
 
+## Phase 01 Final Audit
+
+- [ChatGPT preliminary Final Audit 001](docs/reports/chatgpt-reviews/PHASE-01-FINAL-AUDIT-CHATGPT-001.md)
+- [Gemini independent audit prompt](docs/GEMINI/PROMPT-PHASE-01-FINAL-AUDIT-001.md)
+- [Gemini review workspace](docs/GEMINI/README.md)
+- Gemini report expected at `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md` after the Owner runs the prompt in Google AI Studio.
+
 ## Current status
 
 - Repository initialization: approved.
-- Phase 01: in progress.
+- Phase 01: in progress; Final Audit 001 opened (ChatGPT preliminary review + Gemini independent review pending).
 - Color direction: Android Dynamic Color when supported; Aurora Signature launcher palette as deterministic fallback.
 - Responsive concept review: recorded for phone, tablet/iPad, and desktop; physical/browser validation pending.
 - Semantic token contrast audit 001: completed for defined text-role pairs.
