@@ -1,7 +1,7 @@
 # PHASE 01 — Design System & UI Foundation
 
 **Status:** IN_PROGRESS  
-**Owner decisions:** Repository initialization APPROVED; Dynamic Color direction APPROVED; Palette A (Indigo Blue + Soft Violet) and Cool Neutral surface APPROVED.  
+**Owner decisions:** Repository initialization APPROVED; Dynamic Color direction APPROVED; launcher-led Aurora Signature palette approved as deterministic brand fallback.  
 **Scope:** Design-system definition and UI foundation only.
 
 ## 1. Objective
@@ -12,7 +12,7 @@ Establish a coherent, accessible, responsive design language for NawakAi across 
 
 - Repository initialization is approved.
 - Dynamic Color is the primary Android color strategy.
-- Brand fallback direction is Indigo Blue + Soft Violet.
+- Brand fallback direction is the launcher-led Aurora Signature palette (Aurora Ink / Pink / Pearl / Rose) with supporting Violet and Sky tones.
 - Surface direction is Cool Neutral.
 - Web and Android share semantic design tokens where practical.
 - Official launcher artwork supplied by the Owner must be integrated unchanged; it is not a redesign task.
@@ -28,7 +28,7 @@ Establish a coherent, accessible, responsive design language for NawakAi across 
 | 01.4 | Spacing, shape and elevation | Layout and surface tokens | SPECIFICATION REVIEWED; COMPOSITION VALIDATION PENDING |
 | 01.5 | Component foundation | Component inventory and behavior contracts | SPECIFICATION REVIEWED; INTERACTION PROTOTYPE PENDING |
 | 01.6 | Motion and interaction | Motion tokens and interaction rules | SPECIFICATION REVIEWED; PROTOTYPE VALIDATION PENDING |
-| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | SPECIFICATION REVIEWED; DEVICE/COMPOSITION VALIDATION PENDING |
+| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | CONCEPT REVIEW RECORDED; DEVICE/COMPOSITION VALIDATION PENDING |
 
 ## 4. Design principles
 
@@ -47,7 +47,7 @@ NawakAi should feel modern, friendly, intelligent, and dependable. The interface
 
 ## 6. Color strategy
 
-Android Dynamic Color is the approved primary strategy. If unavailable or disabled, use the NawakAi fallback direction approved by the Owner: Indigo Blue + Soft Violet on Cool Neutral surfaces.
+Android Dynamic Color is the approved primary strategy. If unavailable or disabled, use the launcher-led Aurora Signature fallback: Aurora Ink / Pink / Pearl / Rose with supporting Violet and Sky tones.
 
 - Android derives its theme from the system-provided scheme when supported and enabled.
 - Web offers System, Light, and Dark with deterministic NawakAi fallback colors.
@@ -60,7 +60,7 @@ References:
 - `../design-system/FALLBACK-PALETTE-PROPOSAL-01.md`
 - `../design-system/COLOR-THEME-SPEC.md`
 
-Direction is approved; full component-level token audit is pending.
+Direction is approved; preliminary token-pair contrast calculations are recorded in `../reports/chatgpt-reviews/PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`; full component-state contrast audit is pending.
 
 ## 7. Typography and iconography
 
