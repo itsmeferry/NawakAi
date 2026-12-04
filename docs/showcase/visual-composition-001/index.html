@@ -43,11 +43,39 @@ h1{font-size:clamp(32px,4.5vw,50px);letter-spacing:-.055em}.gradient-word{backgr
 @media(max-width:720px){.app{border-radius:26px}.conversation{padding-top:28px}.hello{max-width:12ch}.composer{border-radius:23px}}
 @media(prefers-reduced-motion:reduce){.newchat,.navitem,.suggestion{transition:none!important}}
 
+
+/* Aurora Signature — sourced from the supplied official launcher pack (#01 default). */
+:root[data-theme="light"]{
+ --bg:#FAF5FF;--surface:#FFFFFF;--s0:#FFFFFF;--s1:#F7EFF9;--s2:#F1EAF5;--s3:#EAE1F0;
+ --text:#241B2B;--muted:#62566B;--line:#D8CBDD;--primary:#B83280;--on-primary:#FFFFFF;
+ --pc:#F9D7EB;--on-pc:#4A1234;--violet:#7541A8;--bubble:#F7E7F2;--input:#FFFFFF;
+ --shadow:0 22px 64px #5A24441A;--good:#216B4A;--warn:#85520B
+}
+:root[data-theme="dark"]{
+ --bg:#181622;--surface:#1D1A29;--s0:#14121D;--s1:#211D2B;--s2:#282332;--s3:#302A3B;
+ --text:#F3EDF7;--muted:#D0C5D8;--line:#494253;--primary:#F9A8D4;--on-primary:#48132F;
+ --pc:#7B2856;--on-pc:#FFD9EC;--violet:#D7B8F4;--bubble:#35283D;--input:#282332;
+ --shadow:0 22px 64px #0008;--good:#8BD6AA;--warn:#F0C77B
+}
+body{background:radial-gradient(ellipse at 8% 0%,#F5A0E344,transparent 34%),radial-gradient(ellipse at 95% 5%,#A195F833,transparent 30%),var(--bg)}
+:root[data-theme="dark"] body{background:radial-gradient(ellipse at 8% 0%,#F472B622,transparent 34%),radial-gradient(ellipse at 95% 5%,#A195F822,transparent 30%),var(--bg)}
+.gradient-word{background:linear-gradient(100deg,#EC4899 0%,#A855F7 55%,#61C6FC 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.eyebrow{color:#C02683}
+:root[data-theme="dark"] .eyebrow{color:#F9A8D4}
+.newchat,.send{background:var(--primary);color:var(--on-primary);box-shadow:0 7px 18px #B8328030}
+.newchat:hover{box-shadow:0 12px 24px #B8328044}
+.navitem.active{background:linear-gradient(110deg,var(--pc),color-mix(in srgb,var(--pc) 75%,#FBD6DB));box-shadow:inset 3px 0 #EC4899}
+.userbubble{background:linear-gradient(130deg,var(--pc),color-mix(in srgb,var(--pc) 72%,#FBD6DB))}
+.botmark,.avatar{background:var(--pc);color:var(--on-pc)}
+.composer{border-color:color-mix(in srgb,#F472B6 48%,var(--line))}
+.suggestion:hover{border-color:#EC4899}
+@media(prefers-reduced-motion:reduce){.newchat,.navitem,.suggestion{transition:none!important}}
+
 </style></head>
 <body>
 <div class="page">
 <header class="intro">
-<div><div class="eyebrow">NawakAi · Phase 01 · Expressive direction</div><h1>Visual Composition <span class="gradient-word">Showcase</span></h1><p>Eksplorasi Material 3 Expressive: bentuk lebih berani, aksen Indigo–Violet, dan hierarki yang lebih dinamis. Ini prototype desain—belum terhubung ke AI atau backend.</p></div>
+<div><div class="eyebrow">NawakAi · Phase 01 · Expressive direction</div><h1>Visual Composition <span class="gradient-word">Showcase</span></h1><p>Eksplorasi Material 3 Expressive dengan identitas Aurora Signature: Aurora Pink, Pearl, Ink, serta aksen violet-sky yang diambil dari artwork launcher resmi. Ini prototype desain—belum terhubung ke AI atau backend.</p></div>
 <div class="toolbar"><div class="seg" role="group" aria-label="Pilih tema"><button data-theme-choice="light" aria-pressed="true">Light</button><button data-theme-choice="dark" aria-pressed="false">Dark</button></div><button class="smallbtn" id="toastBtn">Test feedback</button></div>
 </header>
 <div class="showcase">
@@ -78,7 +106,7 @@ h1{font-size:clamp(32px,4.5vw,50px);letter-spacing:-.055em}.gradient-word{backgr
 <div class="composer-wrap"><div class="composer"><input id="composerInput" aria-label="Message NawakAi" placeholder="Tulis pesan untuk NawakAi..." autocomplete="off"><div class="composer-foot"><div class="tools"><button class="toolbtn" data-feedback="Attachment is a future feature">＋ Attach</button><button class="toolbtn" data-feedback="Skills are not active in this preview">⌘ Skills</button></div><button class="send" id="sendBtn" aria-label="Send message">↑</button></div></div><div class="disclaimer">NawakAi dapat membuat kesalahan. Periksa informasi penting.</div></div>
 </div></section>
 <aside class="rail">
-<div class="panel"><h3>Expressive palette · Light fallback</h3><div class="swatches"><div class="swatch" style="background:#4b5fcb"></div><div class="swatch" style="background:#7656a8"></div><div class="swatch" style="background:#f6f7fc"></div><div class="swatch" style="background:#252938"></div></div><p>Indigo Blue · Soft Violet · Cool Neutral</p><div class="alert">Android Dynamic Color tetap menjadi strategi utama pada perangkat yang mendukung. Preview Web ini memakai fallback statis.</div></div>
+<div class="panel"><h3>Aurora Signature · #01 Default</h3><div class="swatches"><div class="swatch" style="background:#181622"></div><div class="swatch" style="background:#F472B6"></div><div class="swatch" style="background:#FAF5FF"></div><div class="swatch" style="background:#EC4899"></div></div><p>Aurora Ink · Aurora Pink · Pearl · Rose</p><div class="alert">Sumber launcher: #01 BG #181622 / Accent #F472B6. #02 Pearl Light: BG #FAF5FF / Accent #EC4899. Web memakai fallback Aurora statis.</div></div>
 <div class="panel"><h3>Expressive component sampler</h3><div class="component-row"><span class="pill">Selected</span><span class="outlinepill">Default</span></div><div style="height:10px"></div><div class="component-row"><button class="newchat" style="padding:8px 12px;font-size:10px">Primary action</button><button class="tiny">Secondary</button></div><div style="height:10px"></div><div class="alert">Feedback banner · Status disampaikan dengan teks, bukan warna saja.</div></div>
 <div class="panel"><h3>Foundation tokens</h3><div class="tokenlist"><div class="token"><span>Page gutter</span><b>16 / 24 / 32</b></div><div class="token"><span>Card radius</span><b>20</b></div><div class="token"><span>Composer radius</span><b>22*</b></div><div class="token"><span>Body type</span><b>16 / 24</b></div><div class="token"><span>Motion standard</span><b>220 ms</b></div></div><p>*Composer radius is a composition-specific visual proposal for review.</p></div>
 <div class="panel"><h3>Review notes</h3><p>• Desktop: persistent navigation + readable chat column.</p><p>• Compact: navigation collapses; conversation and composer remain primary.</p><p>• Keyboard focus, text scaling, and actual contrast still require device/browser validation.</p></div>
