@@ -1,12 +1,23 @@
 # NawakAi — Visual Composition Showcase 001
 
 **Phase:** 01 — Design System & UI Foundation  
-**Status:** VISUAL PROPOSAL — OWNER REVIEW REQUIRED  
+**Status:** EXPRESSIVE REVISION — OWNER REVIEW REQUIRED  
 **Type:** Standalone HTML design prototype; not production application code.
 
 ## Open the prototype
 
 Open `index.html` in a modern browser. It is self-contained and requires no build step, network access, API key, account, or backend.
+
+## Owner-approved direction
+
+The Owner selected **B — More Expressive**. This revision applies a stronger Material 3 Expressive visual language while retaining the approved Indigo Blue + Soft Violet direction and Cool Neutral foundation.
+
+- More prominent expressive color accents and gradient headline treatment.
+- Stronger shape language across the app shell, navigation, cards, composer, and controls.
+- Layered cool surfaces with restrained ambient color fields.
+- More visible interaction affordances and subtle hover movement.
+- Conversation-first hierarchy and readable response column remain intact.
+- Light and Dark preview themes remain available.
 
 ## Included composition
 
@@ -18,9 +29,15 @@ Open `index.html` in a modern browser. It is self-contained and requires no buil
 - Responsive behavior for compact, medium, and expanded widths.
 - Reduced-motion preference support and visible keyboard focus.
 
+## Launcher artwork
+
+The Owner supplied `NawakAi-Launcher-W.zip`. The archive was inspected and contains 167 entries, including Android density resources, adaptive icon XMLs, monochrome layers, 10 theme variants, custom launcher PNGs, master artwork, and integration snippets. The package labels **#01 Aurora Signature** as the default.
+
+The showcase repository is still documentation-only and does not yet contain an Android `app/src/main/res` module. Therefore the launcher pack has **not** been copied into an Android app module or built into an APK. See `docs/launcher/LAUNCHER-PACK-INTEGRATION.md` for the verified inventory and integration gate. Official artwork must be used unchanged.
+
 ## Theme accuracy
 
-The Web preview uses the approved Indigo Blue + Soft Violet / Cool Neutral fallback palette. It does **not** simulate Android wallpaper-derived Dynamic Color. Android Dynamic Color remains a separate platform validation item.
+The Web preview uses deterministic Indigo Blue + Soft Violet / Cool Neutral fallback colors. It does **not** simulate Android wallpaper-derived Dynamic Color. Android Dynamic Color remains a separate platform validation item.
 
 ## Important limitations
 
@@ -28,18 +45,19 @@ The Web preview uses the approved Indigo Blue + Soft Violet / Cool Neutral fallb
 - No Gemini calls, authentication, persistence, attachments, skills, or network operations.
 - Controls that appear interactive are limited to local visual feedback.
 - No contrast certification, browser matrix, physical device, TalkBack, or screen-reader audit is claimed.
-- The composer radius of 22px is a composition-specific proposal and is not a frozen token.
+- The composition is a visual proposal, not production UI.
 
 ## Owner review checklist
 
-- [ ] Overall visual direction and density.
+- [ ] Expressive visual direction and information density.
 - [ ] Desktop navigation and compact navigation behavior.
 - [ ] Message readability and assistant identity.
 - [ ] Composer size, shape, and action placement.
-- [ ] Rounded component language.
-- [ ] Light/Dark surface separation.
+- [ ] Rounded component language and surface layering.
+- [ ] Light/Dark theme separation.
 - [ ] Responsive composition.
 - [ ] Component details and visual hierarchy.
+- [ ] Launcher integration plan and default variant.
 
 ## Source references
 
@@ -47,3 +65,4 @@ The Web preview uses the approved Indigo Blue + Soft Violet / Cool Neutral fallb
 - `../design-system/COLOR-THEME-SPEC.md`
 - `../design-system/COMPONENT-SPECIFICATIONS.md`
 - `../design-system/RESPONSIVE-PLATFORM-RULES.md`
+- `../../launcher/LAUNCHER-PACK-INTEGRATION.md`
