@@ -1,10 +1,11 @@
 # NawakAi Fallback Palette — Proposal 01
 
-**Status:** PROPOSED — requires Owner visual approval  
-**Approved direction:** Dynamic Color first  
-**Purpose:** Provide deterministic colors when system Dynamic Color is unavailable or not selected.
+**Status:** OWNER-APPROVED DIRECTION — token-level visual audit pending  
+**Owner decision:** Palette A (Indigo Blue + Soft Violet), Cool Neutral surface  
+**Primary theme strategy:** Android Dynamic Color first  
+**Purpose:** Deterministic fallback when system Dynamic Color is unavailable or not selected.
 
-> These values are a design proposal, not a frozen brand decision. Android Dynamic Color remains the primary theme source when available.
+The Owner approved the Indigo Blue + Soft Violet direction and Cool Neutral surface treatment. This approves the palette direction, not a claim that every token has passed full component-level accessibility validation.
 
 ## 1. Light fallback
 
@@ -78,27 +79,35 @@ Dark:
 
 ## 4. Validation notes
 
-Selected foreground/background pairs were checked for contrast during drafting:
+Selected foreground/background pairs were checked during drafting:
 - Light on-primary / primary: approximately 5.53:1.
 - Light on-primary-container / primary-container: approximately 11.78:1.
 - Light on-background / background: approximately 13.51:1.
 - Light on-surface-variant / background: approximately 5.55:1.
 - Dark primary / primary-container: approximately 7.76:1 for the proposed pairing.
 
-These checks are preliminary calculations for the listed pairs only. They do not constitute a complete WCAG audit of every state, component, opacity, or overlay. Final validation must include actual UI compositions, disabled states, focus indicators, borders, and translucent surfaces.
+These are preliminary pair checks only, not a complete WCAG audit. Actual component states, focus indicators, borders, disabled states, opacity, overlays, and Dynamic Color-generated schemes still require validation.
 
 ## 5. Usage rules
 
 - Android Dynamic Color supersedes fallback values when enabled and available.
 - Web uses this fallback palette unless the user selects another supported theme.
 - Components reference semantic tokens, not raw hex literals.
-- Do not lower opacity on text to create hierarchy without checking resulting contrast.
+- Do not lower text opacity without checking contrast.
 - Translucent/frosted surfaces require an opaque fallback and contrast testing.
+- Dynamic Color must be allowed to change the semantic palette without breaking component hierarchy.
 
-## 6. Owner review questions
+## 6. Owner decision
 
-1. Does the indigo-blue fallback feel appropriate for NawakAi?
-2. Should the tertiary violet accent remain, or should the palette be more monochromatic?
-3. Should the light background remain cool-neutral, or move toward a warmer neutral?
+- Palette direction: **A — Indigo Blue + Soft Violet**.
+- Surface direction: **Cool Neutral**.
+- Dynamic Color: **Primary Android theme strategy**.
+- Additional Owner notes: none.
 
-No value in this proposal is considered final until the Owner approves it.
+## 7. Remaining validation
+
+The palette direction is approved. Final token freeze remains subject to:
+1. Contrast validation across complete component compositions.
+2. Light/dark screenshots at representative screen sizes.
+3. Android Dynamic Color generated-scheme checks.
+4. Review of translucent surfaces and disabled/focus states.
