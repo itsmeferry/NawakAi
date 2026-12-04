@@ -1,0 +1,312 @@
+package com.nawakai.fsw
+
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+private val AuroraInk = Color(0xFF181622)
+private val AuroraPink = Color(0xFFF472B6)
+private val AuroraPearl = Color(0xFFFAF5FF)
+private val AuroraRose = Color(0xFFEC4899)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = AuroraInk.toArgb()
+        window.navigationBarColor = AuroraInk.toArgb()
+        setContent { NawakTheme { ComponentCoverageScreen() } }
+    }
+}
+
+@Composable
+private fun NawakTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val scheme = if (dynamic) {
+        if (androidx.compose.foundation.isSystemInDarkTheme())
+            dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else if (androidx.compose.foundation.isSystemInDarkTheme()) {
+        darkColorScheme(
+            primary = Color(0xFFF9A8D4), onPrimary = Color(0xFF48132F),
+            primaryContainer = Color(0xFF7B2856), onPrimaryContainer = Color(0xFFFFD9EC),
+            background = AuroraInk, surface = Color(0xFF1D1A29),
+            onBackground = AuroraPearl, onSurface = AuroraPearl,
+            secondary = Color(0xFFD7B8F4)
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFFB83280), onPrimary = Color.White,
+            primaryContainer = Color(0xFFF9D7EB), onPrimaryContainer = Color(0xFF4A1234),
+            background = AuroraPearl, surface = Color.White,
+            onBackground = Color(0xFF211B26), onSurface = Color(0xFF211B26),
+            secondary = Color(0xFF7541A8)
+        )
+    }
+    MaterialTheme(colorScheme = scheme, typography = Typography(), content = content)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ComponentCoverageScreen() {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var sheetVisible by remember { mutableStateOf(false) }
+    var showDialog by remember { mutableStateOf(false) }
+    var showOffline by remember { mutableStateOf(false) }
+    var showError by remember { mutableStateOf(false) }
+    var streaming by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf("Hai! Aku NawakAi. Komponen ini adalah preview UI, belum terhubung ke AI.") }
+    val tabs = listOf("Komponen", "Percakapan", "States")
+    val snackbar = remember { SnackbarHostState() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("NawakAi", fontWeight = FontWeight.Bold)
+                        Text("Phase 01 · Android UI Preview", style = MaterialTheme.typography.labelSmall)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Buka menu")
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Tentang preview") }, onClick = { menuExpanded = false; showDialog = true })
+                        DropdownMenuItem(text = { Text("Simulasikan offline") }, onClick = { menuExpanded = false; showOffline = !showOffline })
+                        DropdownMenuItem(text = { Text("Simulasikan error") }, onClick = { menuExpanded = false; showError = !showError })
+                    }
+                }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Text("◫") }, label = { Text("UI Kit") })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Text("✉") }, label = { Text("Chat") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Text("◉") }, label = { Text("States") })
+            }
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            TabRow(selectedTabIndex = selectedTab) {
+                tabs.forEachIndexed { index, title ->
+                    Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title) })
+                }
+            }
+            when (selectedTab) {
+                0 -> ComponentGallery(
+                    onSheet = { sheetVisible = true },
+                    onDialog = { showDialog = true },
+                    onMenu = { menuExpanded = true },
+                    onSnackbar = { text -> /* snackbar launched below through state */ },
+                    onRetry = { showError = false; showOffline = false }
+                )
+                1 -> ConversationPreview(
+                    message = message,
+                    onMessageChange = { message = it },
+                    streaming = streaming,
+                    onStreaming = { streaming = !streaming },
+                    onAttach = { showDialog = true }
+                )
+                else -> StateGallery(
+                    offline = showOffline,
+                    error = showError,
+                    onOffline = { showOffline = it },
+                    onError = { showError = it },
+                    onRetry = { showOffline = false; showError = false }
+                )
+            }
+        }
+    }
+
+    if (sheetVisible) {
+        ModalBottomSheet(onDismissRequest = { sheetVisible = false }) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Skill & tools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Bottom sheet preview dengan handle, konten, dan area aksi.")
+                listOf("Research", "Writing", "Coding").forEach { AssistChip(onClick = {}, label = { Text(it) }) }
+                Button(onClick = { sheetVisible = false }, modifier = Modifier.fillMaxWidth()) { Text("Selesai") }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("Preview NawakAi") },
+            text = { Text("Ini adalah Android Compose UI foundation. AI, akun, penyimpanan, dan attachment asli belum diaktifkan.") },
+            confirmButton = { TextButton(onClick = { showDialog = false }) { Text("Mengerti") } }
+        )
+    }
+}
+
+@Composable
+private fun ComponentGallery(
+    onSheet: () -> Unit, onDialog: () -> Unit, onMenu: () -> Unit,
+    onSnackbar: (String) -> Unit, onRetry: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { Text("Component coverage", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item { Text("Preview interaktif untuk komponen yang sebelumnya belum tercakup.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item {
+            CoverageCard("Bottom sheet", "Modal, dismiss, safe content area") {
+                Button(onClick = onSheet) { Text("Buka bottom sheet") }
+            }
+        }
+        item {
+            CoverageCard("Menu", "Overflow actions dan menu dismissal") {
+                OutlinedButton(onClick = onMenu) { Icon(Icons.Default.MoreVert, null); Spacer(Modifier.width(8.dp)); Text("Menu ada di kanan atas") }
+            }
+        }
+        item {
+            CoverageCard("Tabs", "TabRow dengan selected state") {
+                Text("Gunakan tab Komponen / Percakapan / States di bagian atas.")
+            }
+        }
+        item {
+            CoverageCard("Streaming", "Representasi status respons bertahap") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp)); Text("NawakAi sedang mengetik…")
+                }
+            }
+        }
+        item {
+            CoverageCard("Attachment placeholder", "Affordance visual saja; belum memilih atau mengunggah file") {
+                OutlinedButton(onClick = onDialog) { Icon(Icons.Default.AttachFile, null); Text("Lampiran (demo)") }
+            }
+        }
+        item {
+            CoverageCard("Message actions", "Copy, retry, feedback; aksi lokal preview") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = {}) { Icon(Icons.Default.ContentCopy, contentDescription = "Salin (demo)") }
+                    IconButton(onClick = onRetry) { Icon(Icons.Default.Refresh, contentDescription = "Coba lagi / reset state") }
+                    Text("Aksi pesan", Modifier.align(Alignment.CenterVertically))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConversationPreview(
+    message: String, onMessageChange: (String) -> Unit, streaming: Boolean,
+    onStreaming: () -> Unit, onAttach: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Conversation preview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("NAWAKAI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(8.dp))
+                Text(message)
+                if (streaming) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp)); Text("Streaming response (simulasi)", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Row {
+                    TextButton(onClick = {}) { Icon(Icons.Default.ContentCopy, null); Text("Copy") }
+                    TextButton(onClick = onStreaming) { Text(if (streaming) "Stop demo" else "Resume demo") }
+                }
+            }
+        }
+        OutlinedTextField(
+            value = message, onValueChange = onMessageChange,
+            modifier = Modifier.fillMaxWidth(), minLines = 2,
+            label = { Text("Composer (local preview)") },
+            trailingIcon = {
+                Row {
+                    IconButton(onClick = onAttach) { Icon(Icons.Default.AttachFile, "Lampiran") }
+                    IconButton(onClick = onStreaming) { Icon(Icons.AutoMirrored.Filled.Send, "Kirim demo") }
+                }
+            }
+        )
+        Text("Composer hanya mengubah teks lokal. Tidak ada request AI/API.", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun StateGallery(
+    offline: Boolean, error: Boolean, onOffline: (Boolean) -> Unit,
+    onError: (Boolean) -> Unit, onRetry: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("System states", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Offline")
+            Spacer(Modifier.weight(1f))
+            Switch(checked = offline, onCheckedChange = onOffline)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Error")
+            Spacer(Modifier.weight(1f))
+            Switch(checked = error, onCheckedChange = onError)
+        }
+        when {
+            offline -> StateCard("Kamu sedang offline", "Periksa koneksi internet lalu coba lagi.", "Coba lagi", onRetry)
+            error -> StateCard("Terjadi kendala", "Respons belum berhasil dimuat. Ini simulasi error.", "Retry", onRetry)
+            else -> StateCard("Belum ada percakapan", "Mulai percakapan baru untuk melihat riwayat di sini.", "Mulai demo", onRetry)
+        }
+        CoverageCard("Loading / skeleton", "Placeholder konten saat data disiapkan") {
+            repeat(3) {
+                Surface(Modifier.fillMaxWidth().height(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp)) {}
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverageCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun StateCard(title: String, description: String, action: String, onClick: () -> Unit) {
+    ElevatedCard(shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("◌", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onClick) { Text(action) }
+        }
+    }
+}
