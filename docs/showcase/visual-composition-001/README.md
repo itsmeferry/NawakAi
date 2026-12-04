@@ -10,8 +10,11 @@ Open `index.html` in a modern browser. It is self-contained and requires no buil
 
 ## Owner-approved direction
 
-The Owner selected **B — More Expressive**. This revision applies a stronger Material 3 Expressive visual language while retaining the approved Indigo Blue + Soft Violet direction and Cool Neutral foundation.
+The Owner selected **B — More Expressive**. This revision applies a stronger Material 3 Expressive visual language using the official #01 Aurora Signature launcher palette as the brand source of truth.
 
+- Aurora Signature source colors: #181622 background and #F472B6 accent.
+- Aurora Pearl Light variant references: #FAF5FF background and #EC4899 accent.
+- Supporting artwork tones: pearl pink, violet, and cyan sampled from the supplied master foreground.
 - More prominent expressive color accents and gradient headline treatment.
 - Stronger shape language across the app shell, navigation, cards, composer, and controls.
 - Layered cool surfaces with restrained ambient color fields.
@@ -37,7 +40,7 @@ The showcase repository is still documentation-only and does not yet contain an 
 
 ## Theme accuracy
 
-The Web preview uses deterministic Indigo Blue + Soft Violet / Cool Neutral fallback colors. It does **not** simulate Android wallpaper-derived Dynamic Color. Android Dynamic Color remains a separate platform validation item.
+The Web preview uses deterministic Aurora Signature fallback colors: Aurora Ink (#181622), Aurora Pink (#F472B6), Aurora Pearl (#FAF5FF), and Aurora Rose (#EC4899). It does **not** simulate Android wallpaper-derived Dynamic Color. Semantic action colors are contrast-oriented derivatives and remain proposals pending rendered contrast validation. Android Dynamic Color remains a separate platform validation item.
 
 ## Important limitations
 
