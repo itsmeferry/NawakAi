@@ -128,3 +128,30 @@ Phase 01 may only be marked complete after:
 - Owner explicitly approves the final audit.
 
 **Current decision:** Phase 01 remains IN_PROGRESS. This report is preliminary and does not authorize Phase 02 or production implementation.
+
+## 10. Addendum — Android preview authorization and Gemini visual-review handoff
+
+**Owner authorization (2026-12-04):** create an Android application module strictly as a Phase 01 UI validation harness. This supersedes historical wording that implied no Android module may be created during Phase 01. It does not authorize production AI, Firebase, authentication, persistent memory, production chat, Skills execution, or Phase 02.
+
+Initial Android files added:
+- `settings.gradle.kts`, root `build.gradle.kts`, `gradle.properties`
+- `app/build.gradle.kts`
+- `app/src/main/AndroidManifest.xml`
+- `app/src/main/java/com/nawakai/fsw/MainActivity.kt`
+- `app/README.md`
+
+The preview source represents bottom sheet, menu, tabs, streaming, empty/error/offline/loading, attachment placeholder, and message action states. These are source-level implementations only until a build and runtime inspection is evidenced.
+
+A Gradle debug-build workflow was added at `.github/workflows/android-preview-build.yml` (pending workflow execution). Gemini's independent audit prompt now requires an interactive HTML review at `docs/GEMINI/review/phase-01-final-review-001/index.html` alongside the report at `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`.
+
+**Launcher remains blocked:** the original binary launcher archive is not available in the active repository workspace in this pass. No substitute artwork was created and no official icon integration is claimed. Provide the original archive in the repository workspace before copying its resources unchanged.
+
+## 11. Current disposition
+
+- Phase 01: IN_PROGRESS / FINAL AUDIT OPEN.
+- Android module: SOURCE ADDED; BUILD NOT VERIFIED.
+- Component coverage: FIRST-PASS PREVIEW SOURCE ADDED; VISUAL/RUNTIME VALIDATION PENDING.
+- Gemini report and interactive review: PROMPT READY; OWNER MUST RUN GEMINI.
+- Launcher integration: BLOCKED ON ORIGINAL ARCHIVE.
+- Browser/device/IME/font-scale/screen-reader evidence: PENDING.
+- Phase 02: NOT AUTHORIZED.
