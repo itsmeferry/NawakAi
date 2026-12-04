@@ -1,7 +1,7 @@
 # NawakAi — Visual Composition Showcase 001
 
 **Phase:** 01 — Design System & UI Foundation  
-**Status:** EXPRESSIVE REVISION — OWNER REVIEW REQUIRED  
+**Status:** EXPRESSIVE REVISION — RESPONSIVE REVIEW RECORDED; DEVICE VALIDATION PENDING  
 **Type:** Standalone HTML design prototype; not production application code.
 
 ## Open the prototype
@@ -37,6 +37,10 @@ The Owner selected **B — More Expressive**. This revision applies a stronger M
 The Owner supplied `NawakAi-Launcher-W.zip`. The archive was inspected and contains 167 entries, including Android density resources, adaptive icon XMLs, monochrome layers, 10 theme variants, custom launcher PNGs, master artwork, and integration snippets. The package labels **#01 Aurora Signature** as the default.
 
 The showcase repository is still documentation-only and does not yet contain an Android `app/src/main/res` module. Therefore the launcher pack has **not** been copied into an Android app module or built into an APK. See `docs/launcher/LAUNCHER-PACK-INTEGRATION.md` for the verified inventory and integration gate. Official artwork must be used unchanged.
+
+## Responsive review update
+
+The responsive concept was reviewed across phone, tablet/iPad, and desktop compositions. The standalone HTML showcase is the maintained responsive reference. Actual browser/device verification remains pending; this is not evidence of a native APK build. The official launcher foreground must remain transparent and separate from the Aurora Ink adaptive-icon background. See `../../reports/chatgpt-reviews/PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`.
 
 ## Theme accuracy
 
