@@ -29,6 +29,7 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 - [Component State Showcase 002 review](docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-STATE-SHOWCASE-002.md)
 - [Responsive Validation 003](docs/showcase/responsive-validation-003/index.html)
 - [Responsive Validation 003 review](docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-VALIDATION-003.md)
+- [Platform Consistency Audit 004](docs/reports/chatgpt-reviews/PHASE-01-PLATFORM-CONSISTENCY-AUDIT-004.md)
 
 ## Current status
 
@@ -38,7 +39,8 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 - Responsive concept review: recorded for phone, tablet/iPad, and desktop; physical/browser validation pending.
 - Semantic token contrast audit 001: completed for defined text-role pairs.
 - Component State Showcase 002: Owner-approved interactive visual prototype.
-- Responsive Validation 003: responsive viewport prototype created; Owner review pending.
+- Responsive Validation 003: Owner-approved responsive composition prototype; container-query correction recorded.
+- Platform Consistency Audit 004: specification consistency corrections applied; final runtime/device validation pending.
 - Production app implementation: not yet authorized by Phase 01.
 
 ## Governance
