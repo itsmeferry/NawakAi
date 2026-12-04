@@ -27,6 +27,8 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 - [Component and semantic contrast audit 001](docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-CONTRAST-AUDIT-001.md)
 - [Component State Showcase 002](docs/showcase/component-state-002/index.html)
 - [Component State Showcase 002 review](docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-STATE-SHOWCASE-002.md)
+- [Responsive Validation 003](docs/showcase/responsive-validation-003/index.html)
+- [Responsive Validation 003 review](docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-VALIDATION-003.md)
 
 ## Current status
 
@@ -35,7 +37,8 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 - Color direction: Android Dynamic Color when supported; Aurora Signature launcher palette as deterministic fallback.
 - Responsive concept review: recorded for phone, tablet/iPad, and desktop; physical/browser validation pending.
 - Semantic token contrast audit 001: completed for defined text-role pairs.
-- Component State Showcase 002: interactive visual prototype created; Owner review and browser/device validation pending.
+- Component State Showcase 002: Owner-approved interactive visual prototype.
+- Responsive Validation 003: responsive viewport prototype created; Owner review pending.
 - Production app implementation: not yet authorized by Phase 01.
 
 ## Governance
