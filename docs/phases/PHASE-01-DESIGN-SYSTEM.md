@@ -143,3 +143,18 @@ Current consolidated state:
 - Owner approved Cool Neutral surface direction.
 - Added detailed typography, spacing, shape, elevation, component, motion, responsive, and accessibility specifications.
 - Detailed token and component-level visual audit remains open.
+
+## 16. Visual Composition 001 — expressive revision
+
+On 2026-12-04, the Owner selected Visual Composition direction B: **More Expressive**. The standalone HTML showcase was revised with stronger Material 3 Expressive shape language, Indigo Blue–Soft Violet accents, layered Cool Neutral surfaces, and more pronounced interaction affordances. Conversation-first hierarchy, responsive behavior, reduced-motion support, and the existing fallback color strategy remain in scope.
+
+The Owner also supplied `NawakAi-Launcher-W.zip`. The archive was inspected and its inventory/integration gate documented in `../launcher/LAUNCHER-PACK-INTEGRATION.md`. The package identifies #01 Aurora Signature as the default variant. The artwork must be used unchanged.
+
+Launcher resource installation into an Android module remains pending because the current Phase 01 repository work does not yet contain `app/src/main/res/`. Archive inspection must not be represented as APK integration or device validation.
+
+Current state:
+- Expressive showcase revision: CREATED; Owner review pending.
+- Launcher archive inspection: COMPLETE.
+- Android launcher resource integration: PENDING Android app module.
+- Screenshot, contrast, browser, and physical-device validation: PENDING.
+- Phase 01: IN_PROGRESS; no authorization to begin Phase 02.
