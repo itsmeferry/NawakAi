@@ -25,6 +25,8 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 - [Accessibility baseline](docs/design-system/ACCESSIBILITY-BASELINE.md)
 - [Responsive launcher transparency review 001](docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md)
 - [Component and semantic contrast audit 001](docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-CONTRAST-AUDIT-001.md)
+- [Component State Showcase 002](docs/showcase/component-state-002/index.html)
+- [Component State Showcase 002 review](docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-STATE-SHOWCASE-002.md)
 
 ## Current status
 
@@ -32,7 +34,8 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 - Phase 01: in progress.
 - Color direction: Android Dynamic Color when supported; Aurora Signature launcher palette as deterministic fallback.
 - Responsive concept review: recorded for phone, tablet/iPad, and desktop; physical/browser validation pending.
-- Semantic token contrast audit 001: completed for defined text-role pairs; rendered component-state and device validation pending.
+- Semantic token contrast audit 001: completed for defined text-role pairs.
+- Component State Showcase 002: interactive visual prototype created; Owner review and browser/device validation pending.
 - Production app implementation: not yet authorized by Phase 01.
 
 ## Governance
