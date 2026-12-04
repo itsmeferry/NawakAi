@@ -1,231 +1,204 @@
-# Gemini Task Prompt — NawakAi Phase 01 Final Audit 001
+# Google AI Studio / Gemini Prompt — NawakAi Phase 01 Final Audit 001
 
-> **Execution:** Google Gemini / AI Studio  
-> **Role:** Independent senior product design-system auditor and cross-platform UI reviewer  
-> **Repository:** https://github.com/itsmeferry/NawakAi  
-> **Required output:** `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`  
-> **Review mode:** Read-only audit. Do not modify product source files.
+**Repository:** https://github.com/itsmeferry/NawakAi  
+**Application ID:** `com.nawakai.fsw`  
+**Phase:** 01 — Design System & UI Foundation  
+**Task:** Independent audit + interactive visual review + Android preview module inspection
+
+Copy this entire prompt into Google AI Studio. Give Gemini access to the latest repository files. If direct repository access is unavailable, provide the repository ZIP or relevant source files. Do not audit from stale excerpts alone.
 
 ---
 
-## 1. Mission
+## 1. Your role and mission
 
-Perform an independent, evidence-based **Final Audit of NawakAi Phase 01 — Design System & UI Foundation**.
+Act as a senior Android/Jetpack Compose engineer, Material 3 design-system auditor, cross-platform UI reviewer, and accessibility QA lead.
 
-You are a second reviewer, not an approval bot. Your job is to find gaps, contradictions, usability/accessibility risks, missing evidence, and readiness blockers. Do not assume previous reviews are correct. Inspect the actual current repository files and open the standalone HTML showcases where possible.
+Perform an independent, evidence-based Final Audit of NawakAi Phase 01. You are a reviewer and implementation partner—not an approval bot. Find defects, missing component states, inconsistencies, accessibility risks, and unverified assumptions. Then prepare a real interactive visual review that the Owner can open in a browser and correct with ChatGPT.
 
-The Owner wants to see the result in Google AI Studio and wants the report committed in `docs/GEMINI/` so another reviewer (ChatGPT) can inspect it.
+## 2. Current authorization and hard boundaries
 
-## 2. Product and governance context
+The Owner has authorized:
+- Phase 01 Final Audit.
+- A preview-only Android application module under `app/` for visual/component validation.
+- A standalone interactive review page for Owner inspection.
+- Independent Gemini reporting in `docs/GEMINI/`.
 
-- Product: NawakAi, a standalone personal AI assistant targeting Web/PWA and Android.
-- Android application ID planned: `com.nawakai.fsw`.
-- Current authorized phase: Phase 01 — Design System & UI Foundation.
-- Phase 01 is currently **IN_PROGRESS**.
-- Phase 02 is **NOT AUTHORIZED**.
-- Work is documentation-first and Owner-approved.
-- Do not implement production UI, backend, Gemini API, Firebase, authentication, memory, skills, APK pipeline, or Phase 02 features.
-- Official launcher artwork supplied by the Owner must remain unchanged. Its foreground artwork is intended to be transparent and separated from the adaptive icon background. Do not redraw, recolor, or substitute the official artwork.
-- The launcher archive was inspected, but there is no Android app module yet. Therefore do not claim launcher resource integration into an APK.
-- Owner-approved design direction: expressive Material 3-inspired composition; Android Dynamic Color when supported/enabled; deterministic Aurora Signature fallback; responsive Web and Android experiences that share semantic design intent but respect platform conventions.
-- Aurora Signature identity anchors: Aurora Ink `#181622`, Aurora Pink `#F472B6`, Aurora Pearl `#FAF5FF`, Aurora Rose `#EC4899`, with supporting Violet and Sky tones.
-- Responsive preview classes: Compact <600px, Medium 600–839px, Expanded >=840px. These are proposed starting thresholds, not frozen implementation breakpoints.
-- Owner has approved Component State Showcase 002 and Responsive Validation 003.
+The Owner has NOT authorized:
+- Phase 02.
+- Production Gemini API integration.
+- Firebase, authentication, persistent memory, production chat, Skills execution, or real attachment upload.
+- Any production backend or data migration.
+- Changes to Owner-approved decisions without explicit approval.
 
-## 3. Required source inspection
+Preserve these approved decisions:
+- Android Dynamic Color when supported; deterministic Aurora Signature fallback.
+- Aurora Ink `#181622`, Aurora Pink `#F472B6`, Aurora Pearl `#FAF5FF`, Aurora Rose `#EC4899`, supporting Violet and Sky.
+- Material 3 Expressive visual language.
+- Responsive preview classes: Compact <600 CSS px, Medium 600–839px, Expanded >=840px.
+- Official Owner-supplied launcher artwork must be used unchanged. Never redraw, recolor, regenerate, crop, or replace it.
 
-Inspect the current default branch and, at minimum, these files:
+The Android `:app` module now exists as a preview harness. This supersedes older repository wording that said no Android module existed. Inspect the actual current files.
 
-### Governance and phase
+## 3. Repository files to inspect
+
+At minimum inspect:
 - `README.md`
 - `docs/MASTER_BUILDER.md`
 - `docs/phases/PHASE-01-DESIGN-SYSTEM.md`
+- all `docs/design-system/` specifications
 - `docs/decisions/ADR-001-DYNAMIC-COLOR-AND-BRAND-FALLBACK.md`
-
-### Design system
-- `docs/design-system/DESIGN-SYSTEM-BASELINE.md`
-- `docs/design-system/COLOR-THEME-SPEC.md`
-- `docs/design-system/FALLBACK-PALETTE-PROPOSAL-01.md`
-- `docs/design-system/TYPOGRAPHY-ICONOGRAPHY.md`
-- `docs/design-system/TYPE-SCALE-PROPOSAL.md`
-- `docs/design-system/SPACING-SHAPE-ELEVATION.md`
-- `docs/design-system/COMPONENT-INVENTORY.md`
-- `docs/design-system/COMPONENT-SPECIFICATIONS.md`
-- `docs/design-system/MOTION-TOKENS.md`
-- `docs/design-system/RESPONSIVE-PLATFORM-RULES.md`
-- `docs/design-system/ACCESSIBILITY-BASELINE.md`
-- `docs/design-system/design-tokens.proposal.json`
-
-### Existing showcases
-- `docs/showcase/visual-composition-001/index.html`
-- `docs/showcase/visual-composition-001/README.md`
-- `docs/showcase/component-state-002/index.html`
-- `docs/showcase/component-state-002/README.md`
-- `docs/showcase/responsive-validation-003/index.html`
-- `docs/showcase/responsive-validation-003/README.md`
-
-### Prior review evidence
-- `docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`
-- `docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-CONTRAST-AUDIT-001.md`
-- `docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-STATE-SHOWCASE-002.md`
-- `docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-VALIDATION-003.md`
-- `docs/reports/chatgpt-reviews/PHASE-01-PLATFORM-CONSISTENCY-AUDIT-004.md`
 - `docs/launcher/LAUNCHER-PACK-INTEGRATION.md`
+- Component State Showcase 002
+- Responsive Validation 003
+- Platform Consistency Audit 004
+- ChatGPT preliminary Final Audit 001
+- `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`
+- `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`
+- all files under `app/src/main/`
 
-If a path does not exist or cannot be accessed, explicitly report it as unavailable. Do not invent its contents.
+Identify stale statements and contradictory source-of-truth documents. Cite exact paths and headings in your report.
 
-## 4. Audit workstreams
+## 4. Component coverage audit
 
-### A. Governance and traceability
-- Verify phase scope, Owner approvals, and phase status are consistent.
-- Find stale status statements, duplicated or contradictory decisions, missing decision records, and broken relative links.
-- Confirm no document implies Phase 02 or production implementation is authorized.
-- Check whether the phase completion criteria are measurable and evidence-based.
+Inspect every item below and record state coverage, actual evidence, responsive behavior, accessibility semantics, defects, and remaining tests.
 
-### B. Design-token integrity
-- Compare JSON token values against color, typography, spacing, shape, motion, and responsive specifications.
-- Identify missing tokens, naming drift, duplicated values, semantic misuse, and platform unit ambiguity.
-- Check Light/Dark role completeness and whether the Aurora brand accent is incorrectly used for small text or meaningful controls.
-- Verify Android Dynamic Color and Web fallback responsibilities are clearly separated.
-- Do not rely on a token file's status label as proof of Owner approval.
+- Buttons / icon buttons: rest, hover (Web), focus, pressed, disabled, loading.
+- Text fields / multiline / composer: empty, filled, focus, disabled, error.
+- Cards, rows, chips, segmented controls.
+- Navigation: compact bottom navigation, medium rail/adaptive navigation, expanded sidebar.
+- Dialog and bottom sheet: open/close, dismiss, focus behavior, safe area, keyboard.
+- Menus: open, selection, dismissal, keyboard/touch.
+- Tabs: selected/unselected, overflow, responsive behavior.
+- Feedback: snackbar/banner, info, success, warning, error.
+- Loading and streaming: pending, incremental, stop/cancel, completion, failure.
+- Empty, error, offline and retry states.
+- Attachment placeholder: clearly non-functional unless actual file picking is implemented.
+- Message actions: copy, retry, feedback, overflow; identify demo-only actions.
+- Focus-visible and reduced-motion behavior.
 
-### C. Component coverage
-- Map every component and state in the component inventory/specifications to actual visual evidence in Showcase 001/002/003.
-- Explicitly inspect bottom sheet, menu, tabs, streaming, empty/error/offline, attachment placeholder, message actions, dialog focus behavior, and responsive navigation.
-- Identify what is specified only, visually represented, interactive in the prototype, or not covered.
-- Do not count a static placeholder as a functional implementation.
-- Recommend the smallest additional showcase needed to close visual coverage gaps.
+Do not count an item as validated merely because a label or placeholder exists. Trigger its actual interaction in the rendered page/app.
 
-### D. Responsive and platform consistency
-- Inspect the actual responsive showcase code, including container queries and frame presets.
-- Check Compact, Medium, Expanded compositions and whether the frame width truly drives internal layout.
-- Review 320/360/390/430, 600/768/820, 840/1024/1120/1280/1440 CSS-width intent where evidence exists.
-- Identify missing landscape, narrow split-screen, keyboard/IME, font scaling, safe-area, foldable, and browser tests.
-- Separate shared UX contracts from Android and Web adaptations.
+## 5. Android module audit
 
-### E. Accessibility and interaction
-- Review semantic HTML, labels, keyboard reachability, focus visibility, focus management, state announcements, contrast token use, reduced motion, text scaling, and touch target guidance.
-- Distinguish calculated token contrast from rendered-state verification.
-- Check whether dialog focus containment is production-grade or explicitly limited.
-- Do not claim WCAG certification, TalkBack validation, or screen-reader conformance without test evidence.
+Inspect Gradle configuration and Compose source. Check:
+- applicationId, namespace, version, minSdk, compileSdk, targetSdk.
+- Gradle/AGP/Kotlin/JDK compatibility.
+- Material 3 dependency and Compose compiler setup.
+- Dynamic Color on supported Android versions and Aurora fallback behavior.
+- Component rendering and interactive state behavior.
+- System bars/insets, portrait/landscape, small/large windows, keyboard/IME, font scaling.
+- TalkBack semantics and touch targets.
+- Launcher resource references and actual asset availability.
 
-### F. Launcher and asset handoff
-- Verify the integration record preserves official artwork unchanged.
-- Check that foreground transparency and adaptive background are described unambiguously.
-- Confirm the lack of Android app module is clearly recorded as a blocker to actual integration.
-- Do not propose recreating the launcher icon.
+Attempt a debug build if the environment permits. Record:
+- exact command;
+- Gradle, AGP, Kotlin, JDK and SDK versions;
+- result;
+- relevant error log or APK output location.
 
-### G. Implementation handoff readiness
-- Assess whether design decisions are sufficiently specific for a future implementation phase.
-- Identify unresolved decisions that should be deferred rather than guessed.
-- Do not make implementation changes or start Phase 02.
-- Give a clear list of prerequisites before production implementation can safely begin.
+If build execution is not possible, mark **NOT TESTED**, explain why, and give the exact command for the Owner. Never claim success without build output.
 
-## 5. Visual inspection instructions
+### Launcher integrity gate
+If the original launcher ZIP is not present in the repository workspace, mark launcher integration **BLOCKED**. Do not invent or create replacement artwork. If it is present, compare source files and copied resources byte-for-byte where possible, then verify XML references. Do not claim physical launcher rendering without device evidence.
 
-Where the environment allows, open the HTML showcase files in a browser and inspect Light and Dark themes at phone, tablet, and desktop widths. Interact with controls where available.
+## 6. Web and responsive audit
 
-If you cannot execute a browser or render screenshots, say so plainly. Do not infer a successful visual test from reading HTML/CSS. You may still conduct a source-level review and label it accordingly.
+Open the existing HTML showcases and validate:
+- Phone 390px, Tablet/iPad 820px, Desktop 1120px.
+- Outer browser viewport narrower and wider than each preview frame.
+- Compact/Medium/Expanded container query transitions.
+- Light/Dark themes.
+- Keyboard focus, reduced motion, zoom, overflow and reading width.
+- Chrome, Edge, Firefox, Safari — only mark browsers actually tested.
 
-Record exact viewport dimensions, theme, and interactions actually tested. Capture screenshot evidence only if the tool/environment supports it; otherwise list the evidence as not available.
+Record screenshots or reproducible evidence for each tested viewport. A static source inspection is not a browser test.
 
-## 6. Severity and finding format
+## 7. Accessibility audit
 
-Use these severities:
+Check:
+- Text contrast and meaningful component boundaries.
+- Keyboard-only navigation and logical focus order.
+- Visible focus, labels, roles, accessible names and state announcements.
+- Minimum touch target sizing.
+- Large text/font scaling and zoom.
+- Screen-reader semantics.
+- Status communicated without color alone.
+- Reduced-motion behavior.
 
-- **Critical:** unsafe or fundamentally invalid design/governance condition; blocks phase sign-off.
-- **High:** material gap that blocks reliable handoff or accessibility/responsive readiness.
-- **Medium:** inconsistency or missing detail that should be corrected or explicitly accepted.
-- **Low:** polish or non-blocking improvement.
-- **Informational:** clarification or evidence boundary, no direct defect.
+Separate calculated token contrast from rendered UI validation. Do not claim WCAG certification, TalkBack, VoiceOver, or desktop screen-reader validation unless actually performed.
 
-Every finding must include:
-1. Finding ID (GEM-01-001, GEM-01-002, ...).
-2. Severity.
-3. Exact file path and section/selector/line range if available.
-4. Evidence observed.
-5. Why it matters.
-6. Recommended action.
-7. Disposition: fix before sign-off / defer with explicit Owner acceptance / informational.
+## 8. REQUIRED OUTPUT A — Gemini independent report
 
-Do not invent line numbers. Use section headings or selectors if exact line numbers are unavailable.
-
-## 7. Required report structure
-
-Create `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md` with:
-
-1. Title, date, reviewer, repository and commit/ref inspected.
-2. Executive verdict: PASS / CONDITIONAL PASS / FAIL / INSUFFICIENT EVIDENCE.
-3. Scope and explicit exclusions.
-4. Inspection method and exact files inspected.
-5. Visual/browser execution evidence, or explicit inability to execute it.
-6. Findings table with severity and disposition.
-7. Work-package status matrix (01.1–01.7).
-8. Component inventory-to-showcase coverage matrix.
-9. Token consistency review.
-10. Responsive/platform review.
-11. Accessibility review and evidence boundary.
-12. Launcher integration readiness.
-13. Contradictions or disagreements with prior ChatGPT reports.
-14. Required corrections before Phase 01 sign-off.
-15. Deferred items and risks.
-16. Recommendation and explicit statement that only the Owner can approve Phase 01 completion.
-
-## 8. Verdict rules
-
-- **PASS** only if all release-blocking criteria have direct evidence and no unresolved High/Critical findings remain.
-- **CONDITIONAL PASS** if specifications are coherent but known external/runtime validations remain deferred with clear acceptance criteria.
-- **FAIL** if material contradictions or unresolved blockers invalidate the current design foundation.
-- **INSUFFICIENT EVIDENCE** if repository or showcase access is inadequate to make a defensible assessment.
-
-A source-level audit cannot be upgraded to a visual/device/accessibility pass without actual test evidence.
-
-## 9. Required report creation and commit
-
-After completing the audit, create the Markdown report at exactly:
+Create exactly:
 
 `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`
 
-Commit it to the repository default branch with a descriptive commit message, for example:
+Use this structure:
+1. Executive verdict: PASS / PASS WITH CONDITIONS / NEEDS REVISION / BLOCKED.
+2. Audit date and exact repository commit inspected.
+3. Environment and tool versions.
+4. Scope and exclusions.
+5. Evidence register: IDs, source paths, screenshots/logs, verification method.
+6. Component coverage matrix with per-state status.
+7. Android module build/runtime findings.
+8. Web responsive/browser findings.
+9. Accessibility findings.
+10. Launcher integration status.
+11. Defects ranked Critical / High / Medium / Low.
+12. Required corrections with exact file paths and acceptance criteria.
+13. Not-tested and blocked items.
+14. Phase 01 closure recommendation.
+15. Explicit statement that Gemini review is not Owner approval.
 
-`docs(gemini): add independent Phase 01 final audit 001`
+Use only these evidence labels: VERIFIED, OBSERVED, NOT TESTED, BLOCKED, RECOMMENDATION.
 
-Do not overwrite the prompt, README, or any existing report. If the report path already exists, inspect it and create a versioned follow-up rather than replacing history.
+## 9. REQUIRED OUTPUT B — real interactive visual review
 
-After the report is committed, return:
-- The report path and GitHub URL.
-- The commit SHA.
-- The verdict.
-- The top three findings.
-- Any disagreement with ChatGPT's preliminary audit.
-- Confirmation that no product source files were modified.
-
-## 10. Final instruction
-
-Be exacting, independent, and evidence-led. It is better to report a gap than to manufacture confidence. This task is an audit only; do not implement fixes, do not mark Phase 01 complete, and do not begin Phase 02.
-
----
-
-## 12. Additional Owner requirement — interactive visual review and Android module
-
-The Owner explicitly requires an actual visual review that can be opened and corrected directly, not a report-only audit. Therefore also create:
+Create exactly:
 
 `docs/GEMINI/review/phase-01-final-review-001/index.html`
 
-It must be a standalone interactive HTML page with working local controls for:
-- bottom sheet open/close and dismissal;
-- menu open/close and menu selection;
-- tabs selected/unselected;
-- simulated streaming start/stop/completion;
-- empty, error, and offline states with retry;
-- attachment affordance clearly marked as a placeholder;
-- message actions (copy/retry/feedback) clearly marked as local demo actions;
-- Phone 390px, Tablet 820px, Desktop 1120px viewport presets;
-- Light/Dark theme switching;
-- visible keyboard focus and reduced-motion support.
+This is mandatory. The Owner wants a real review surface they can open and correct—not only a written report.
 
-The Owner must be able to inspect rendered states and provide corrections directly. Add a short review checklist in the page itself. No network calls, API keys, or backend are permitted.
+Create a self-contained HTML/CSS/JavaScript page with no backend, network calls, external dependencies, API keys, or authentication. It must render actual UI examples and provide working local interactions for:
 
-Inspect the new Android preview module under `app/`. Attempt a debug build if the environment supports it. Record exact Gradle/JDK/SDK versions, command, result, and relevant log excerpt. If build execution is unavailable, report NOT TESTED and give the precise next command. Do not imply that a browser preview equals Android device validation.
+- Bottom sheet: open, close, dismiss.
+- Menu: open, choose an item, dismiss.
+- Tabs: change selected content.
+- Streaming: start/stop/complete a simulated response.
+- Empty, error, offline states: switch states and retry.
+- Attachment placeholder: visibly marked as DEMO / NOT CONNECTED.
+- Message actions: copy/retry/feedback as local demo behavior.
+- Composer: editable local text, no AI request.
+- Phone 390px, Tablet 820px, Desktop 1120px responsive preview presets.
+- Light/Dark mode.
+- Visible keyboard focus, semantic labels, reduced-motion support.
 
-Keep the final independent report at `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`. Preserve all existing governance boundaries and never mark Phase 01 complete.
+Include an "Owner Review Checklist" directly on the page. Make the layout usable on mobile and desktop. Make the preview honest: label all simulated or non-functional controls.
+
+If possible, include genuine Android emulator screenshots as separate evidence, with device/API/resolution recorded. Never fabricate screenshots or pass off an HTML rendering as Android output.
+
+## 10. Safe correction rules
+
+You may implement narrowly scoped corrections within the Phase 01 preview-only authorization. For each change:
+- list exact files changed;
+- explain why;
+- preserve Owner-approved tokens and decisions;
+- do not modify official launcher artwork;
+- do not add backend or production features;
+- do not update Owner approval state;
+- clearly mark unbuilt/untested changes.
+
+Do not overwrite files in `docs/reports/chatgpt-reviews/`.
+
+## 11. Final response to Owner
+
+Provide:
+- Link to the independent report.
+- Link to the interactive visual review page.
+- Executive verdict.
+- What you actually ran and passed/failed.
+- What the Owner should inspect and correct together with ChatGPT.
+- Exact blockers preventing Phase 01 closure.
+
+**Important:** A polished mockup is not proof of runtime correctness. A source edit is not proof of a successful build. An untested accessibility claim is not a pass. Keep Phase 01 open until the Owner reviews the evidence and explicitly approves closure.
