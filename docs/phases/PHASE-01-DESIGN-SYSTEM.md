@@ -168,3 +168,8 @@ Owner supplied the official launcher ZIP again. The archive preview identifies #
 ## Component & Semantic Contrast Audit 001 — 2026-12-04
 
 The proposed Light/Dark semantic text-role pairs have been contrast-calculated and all defined pairs meet the 4.5:1 normal-text target. Aurora Pink on Pearl is restricted to decorative use; low-contrast OutlineVariant tokens are reserved for decorative separators. The standalone HTML showcase now demonstrates visible keyboard focus, a disabled control state, and an invalid-input styling hook. Full rendered component, browser, device, and assistive-technology validation remains pending. See `../reports/chatgpt-reviews/PHASE-01-COMPONENT-CONTRAST-AUDIT-001.md`. Phase 01 remains IN_PROGRESS.
+
+
+## Component State Showcase 002 — 2026-12-04
+
+Following Owner approval to continue after the semantic contrast audit, an interactive standalone component-state gallery was added at `../showcase/component-state-002/index.html`. It covers action hierarchy and states, input states, selection/navigation, feedback, loading, overlays, Light/Dark theme, keyboard focus, basic dialog focus behavior, and responsive grid adaptation. The gallery is a design-review prototype only; it does not constitute production UI, Android Compose parity, or device/accessibility validation. See `../reports/chatgpt-reviews/PHASE-01-COMPONENT-STATE-SHOWCASE-002.md`. Status: OWNER REVIEW PENDING; Phase 01 remains IN_PROGRESS.
