@@ -68,6 +68,16 @@ Use layered tonal surfaces rather than a single flat background. Chat bubbles, c
 - Validate disabled controls remain distinguishable without appearing active.
 - Run WCAG contrast calculations for normal text, large text, icons, and focus indicators before freezing tokens.
 
+## Initial contrast audit disposition — 2026-12-04
+
+The semantic text-role pairs defined in `design-tokens.proposal.json` were calculated in both Light and Dark modes. All 10 checked pairs per mode meet the WCAG AA 4.5:1 normal-text target. The exact ratios and limitations are recorded in `../reports/chatgpt-reviews/PHASE-01-COMPONENT-CONTRAST-AUDIT-001.md`.
+
+Important restrictions from the calculation:
+- Aurora Pink `#F472B6` on Pearl `#FAF5FF` is 2.47:1; use as decoration only, not text or essential control boundary.
+- Aurora Rose `#EC4899` on white is 3.53:1; not suitable for normal text.
+- OutlineVariant pairs are low contrast and must remain decorative separators; use Outline or another verified treatment for meaningful boundaries.
+- Contrast calculations do not replace rendered-state, transparency, browser, or device testing.
+
 ## Acceptance criteria
 
 - All feature components reference semantic tokens.
