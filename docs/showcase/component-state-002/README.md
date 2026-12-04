@@ -2,7 +2,7 @@
 
 **Phase:** 01 — Design System & UI Foundation  
 **Work package:** 01.5 Component foundation / 01.6 Motion and interaction  
-**Status:** INTERACTIVE VISUAL PROTOTYPE CREATED — OWNER REVIEW PENDING  
+**Status:** OWNER APPROVED — INTERACTIVE VISUAL PROTOTYPE  
 **Theme:** Aurora Signature Light / Dark
 
 ## Purpose
