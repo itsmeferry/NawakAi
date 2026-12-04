@@ -1,7 +1,7 @@
 # PHASE 01 — Design System & UI Foundation
 
 **Status:** IN_PROGRESS  
-**Owner decision:** Repository initialization APPROVED; Dynamic Color direction APPROVED.  
+**Owner decisions:** Repository initialization APPROVED; Dynamic Color direction APPROVED; Palette A (Indigo Blue + Soft Violet) and Cool Neutral surface APPROVED.  
 **Scope:** Design-system definition and UI foundation only.
 
 ## 1. Objective
@@ -10,34 +10,35 @@ Establish a coherent, accessible, responsive design language for NawakAi across 
 
 ## 2. Confirmed decisions
 
-- Repository may be initialized.
-- Dynamic Color is the primary color strategy.
-- A NawakAi brand fallback palette is required for environments without dynamic color.
-- Web and Android should share semantic design tokens where practical.
-- Official launcher artwork is supplied by the Owner and must be integrated unchanged; it is not part of a redesign task.
-- The phase must be reviewed and explicitly approved before it is marked COMPLETE.
+- Repository initialization is approved.
+- Dynamic Color is the primary Android color strategy.
+- Brand fallback direction is Indigo Blue + Soft Violet.
+- Surface direction is Cool Neutral.
+- Web and Android share semantic design tokens where practical.
+- Official launcher artwork supplied by the Owner must be integrated unchanged; it is not a redesign task.
+- Phase completion requires evidence, audit, and explicit Owner approval.
 
 ## 3. Work packages
 
 | ID | Work package | Deliverable | Status |
 |---|---|---|---|
-| 01.1 | Design principles and visual identity | Design principles specification | IN_PROGRESS |
-| 01.2 | Color system and Dynamic Color | Semantic color tokens and theme rules | PROPOSED |
-| 01.3 | Typography and iconography | Type scale and icon rules | PROPOSED |
-| 01.4 | Spacing, shape and elevation | Layout and surface tokens | PROPOSED |
-| 01.5 | Component foundation | Component inventory and behavior contracts | PROPOSED |
-| 01.6 | Motion and interaction | Motion tokens and interaction rules | PROPOSED |
-| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | PROPOSED |
+| 01.1 | Design principles and visual identity | Design principles specification | BASELINED |
+| 01.2 | Color system and Dynamic Color | Semantic color tokens and theme rules | OWNER DIRECTION APPROVED; AUDIT PENDING |
+| 01.3 | Typography and iconography | Type scale and icon rules | SPECIFIED; REVIEW PENDING |
+| 01.4 | Spacing, shape and elevation | Layout and surface tokens | IN_PROGRESS |
+| 01.5 | Component foundation | Component inventory and behavior contracts | IN_PROGRESS |
+| 01.6 | Motion and interaction | Motion tokens and interaction rules | SPECIFIED; REVIEW PENDING |
+| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | SPECIFIED; REVIEW PENDING |
 
 ## 4. Design principles
 
 1. **Conversation-first:** the assistant's conversation is the primary product surface.
 2. **Calm clarity:** reduce visual noise and prioritize readable content.
-3. **Expressive, not ornamental:** use expressive shapes and motion to clarify hierarchy and interaction.
+3. **Expressive, not ornamental:** expressive shapes and motion clarify hierarchy and interaction.
 4. **Adaptive by default:** support compact phones, large phones, tablets, and desktop.
 5. **Semantic theming:** components consume semantic roles rather than hard-coded colors.
 6. **Progressive disclosure:** advanced controls and skill options appear when relevant.
-7. **Accessible interaction:** clear focus, adequate touch targets, readable contrast, and reduced-motion support.
+7. **Accessible interaction:** clear focus, adequate contrast, scalable text, and reduced-motion support.
 8. **Platform respect:** share the design language while honoring platform navigation, insets, and input conventions.
 
 ## 5. Visual identity boundary
@@ -46,56 +47,37 @@ NawakAi should feel modern, friendly, intelligent, and dependable. The interface
 
 ## 6. Color strategy
 
-Dynamic Color is the approved primary direction. Define semantic roles for primary, secondary, tertiary, error, background, surface, surface-container levels, outline, and inverse roles.
+Android Dynamic Color is the approved primary strategy. If unavailable or disabled, use the NawakAi fallback direction approved by the Owner: Indigo Blue + Soft Violet on Cool Neutral surfaces.
 
-Fallback behavior:
-- If Android dynamic color is available and enabled, derive the app theme from the system-provided scheme.
-- If unavailable, use the documented NawakAi fallback palette.
-- On Web, provide an equivalent user-selectable theme and a deterministic fallback palette; browser wallpaper-derived color is not assumed.
-- Preserve semantic contrast across light and dark schemes.
-- Never use raw palette values directly in feature components when a semantic token exists.
+- Android derives its theme from the system-provided scheme when supported and enabled.
+- Web offers System, Light, and Dark with deterministic NawakAi fallback colors.
+- Browser wallpaper extraction is not assumed.
+- Components use semantic tokens.
+- Contrast must be checked for both generated and fallback schemes.
 
-The precise fallback palette and token values remain proposals pending visual review.
+The detailed palette is in `../design-system/FALLBACK-PALETTE-PROPOSAL-01.md`. Direction is approved; full component-level token audit is pending.
 
 ## 7. Typography and iconography
 
-Typography must prioritize chat readability, long-form assistant responses, compact metadata, and clear control labels. Define roles for display, headline, title, body, label, and supporting text. Use a consistent font stack with platform fallbacks; verify Indonesian diacritics and broad Unicode coverage.
+Typography prioritizes chat readability, long-form assistant responses, compact metadata, and clear control labels. Use display, headline, title, body, label, supporting, and code roles. Start with platform system sans-serif stacks; decide bundled fonts only after licensing and rendering review.
 
-Use a consistent outline/filled icon policy, consistent stroke weight, and clear distinction between navigation, action, status, and decorative icons. Do not recreate the official launcher icon as an in-app icon set.
+Use a consistent icon family, optical sizing, and stroke policy. Do not recreate the official launcher artwork as an in-app icon set.
 
 ## 8. Shape, spacing, and surfaces
 
-Use a documented spacing scale and a restrained set of corner-radius tokens. Establish separate roles for page background, surface, elevated surface, and nested surface containers. Frosted-glass effects are optional accents only; they must not reduce text contrast, create unnecessary compositing cost, or obscure content.
+Use the documented spacing, shape, and elevation tokens. Maintain a 4dp/4px base rhythm. Establish page, surface, elevated, and nested surface roles. Frosted glass is optional and must retain contrast and opaque fallback.
 
 ## 9. Component foundation
 
-The component inventory should cover:
-- Buttons and icon buttons.
-- Text fields and chat composer.
-- Cards and list rows.
-- Chips and filter controls.
-- Navigation rail, drawer, and bottom navigation.
-- Dialogs and bottom sheets.
-- Menus and tooltips.
-- Tabs and segmented controls.
-- Progress, loading, and streaming indicators.
-- Empty, error, and offline states.
-
-Each component specification must define anatomy, variants, states, responsive behavior, accessibility, and interaction contract.
+Cover buttons, inputs, chat composer, cards, rows, chips, navigation, dialogs, sheets, menus, tabs, feedback, loading, streaming, empty, error, and offline states. Component contracts include anatomy, variants, states, responsive behavior, accessibility, and interaction.
 
 ## 10. Motion and interaction
 
-Use motion to communicate state changes and spatial relationships. Define duration, easing, and spring behavior tokens. Support reduced-motion preferences. Avoid motion that delays task completion or interferes with reading. Android back behavior and edge-to-edge treatment must be platform-specific implementation considerations, not merely visual decoration.
+Use motion to communicate state and spatial relationships. Define duration, easing, and spring behavior tokens. Respect reduced-motion preferences. Android back behavior and edge-to-edge treatment remain platform-specific implementation requirements.
 
 ## 11. Responsive and platform foundation
 
-Design for:
-- Compact mobile: one-column, touch-first.
-- Expanded mobile/tablet: adaptive navigation and content width.
-- Desktop: persistent navigation region and constrained reading width.
-- PWA: installable shell and graceful offline presentation.
-
-Breakpoints and exact layout thresholds remain proposed until verified against actual screen compositions.
+Design for compact mobile, medium mobile/tablet, expanded tablet/desktop, and installable PWA. Exact thresholds require composition testing.
 
 ## 12. Out of scope
 
@@ -105,7 +87,7 @@ Breakpoints and exact layout thresholds remain proposed until verified against a
 - Persistent memory implementation.
 - Skill execution and migration.
 - APK release pipeline.
-- Full feature-screen implementation belonging to later phases.
+- Feature implementation belonging to later phases.
 
 ## 13. Review and completion gate
 
@@ -113,4 +95,7 @@ Phase 01 can move to READY_FOR_AUDIT when all seven work packages have complete 
 
 ## 14. Change log
 
-- Initial baseline created after Owner approved repository initialization and Dynamic Color direction.
+- Initial baseline created after repository initialization and Dynamic Color approval.
+- Owner approved Palette A: Indigo Blue + Soft Violet.
+- Owner approved Cool Neutral surface direction.
+- Detailed token and component contrast audit remains open.
