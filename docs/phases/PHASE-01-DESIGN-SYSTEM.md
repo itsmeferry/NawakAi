@@ -139,14 +139,14 @@ Current consolidated state:
 ## 15. Change log
 
 - Initial baseline created after repository initialization and Dynamic Color approval.
-- Owner approved Palette A: Indigo Blue + Soft Violet.
+- Historical baseline Palette A (Indigo Blue + Soft Violet) was superseded on 2026-12-04 by the launcher-led Aurora Signature palette.
 - Owner approved Cool Neutral surface direction.
 - Added detailed typography, spacing, shape, elevation, component, motion, responsive, and accessibility specifications.
 - Detailed token and component-level visual audit remains open.
 
 ## 16. Visual Composition 001 — expressive revision
 
-On 2026-12-04, the Owner selected Visual Composition direction B: **More Expressive**. The standalone HTML showcase was revised with stronger Material 3 Expressive shape language, Indigo Blue–Soft Violet accents, layered Cool Neutral surfaces, and more pronounced interaction affordances. Conversation-first hierarchy, responsive behavior, reduced-motion support, and the existing fallback color strategy remain in scope.
+On 2026-12-04, the Owner selected Visual Composition direction B: **More Expressive**. The standalone HTML showcase was revised with stronger Material 3 Expressive shape language, then aligned to the official Aurora Signature palette (Aurora Ink, Pink, Pearl, and Rose) with supporting Violet/Sky tones. Conversation-first hierarchy, responsive behavior, reduced-motion support, and the existing fallback color strategy remain in scope.
 
 The Owner also supplied `NawakAi-Launcher-W.zip`. The archive was inspected and its inventory/integration gate documented in `../launcher/LAUNCHER-PACK-INTEGRATION.md`. The package identifies #01 Aurora Signature as the default variant. The artwork must be used unchanged.
 
