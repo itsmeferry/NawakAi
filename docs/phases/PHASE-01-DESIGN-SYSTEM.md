@@ -24,11 +24,11 @@ Establish a coherent, accessible, responsive design language for NawakAi across 
 |---|---|---|---|
 | 01.1 | Design principles and visual identity | Design principles specification | BASELINED |
 | 01.2 | Color system and Dynamic Color | Semantic roles, fallback palette, theme rules | DIRECTION APPROVED; CONTRAST AUDIT PENDING |
-| 01.3 | Typography and iconography | Type scale and icon rules | SPECIFIED; VISUAL REVIEW PENDING |
-| 01.4 | Spacing, shape and elevation | Layout and surface tokens | SPECIFIED; VISUAL REVIEW PENDING |
-| 01.5 | Component foundation | Component inventory and behavior contracts | SPECIFIED; VISUAL REVIEW PENDING |
-| 01.6 | Motion and interaction | Motion tokens and interaction rules | SPECIFIED; PROTOTYPE REVIEW PENDING |
-| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | SPECIFIED; COMPOSITION REVIEW PENDING |
+| 01.3 | Typography and iconography | Type scale and icon rules | SPECIFICATION REVIEWED; COMPOSITION VALIDATION PENDING |
+| 01.4 | Spacing, shape and elevation | Layout and surface tokens | SPECIFICATION REVIEWED; COMPOSITION VALIDATION PENDING |
+| 01.5 | Component foundation | Component inventory and behavior contracts | SPECIFICATION REVIEWED; INTERACTION PROTOTYPE PENDING |
+| 01.6 | Motion and interaction | Motion tokens and interaction rules | SPECIFICATION REVIEWED; PROTOTYPE VALIDATION PENDING |
+| 01.7 | Responsive and platform foundation | Breakpoints and platform adaptation rules | SPECIFICATION REVIEWED; DEVICE/COMPOSITION VALIDATION PENDING |
 
 ## 4. Design principles
 
@@ -124,7 +124,19 @@ Phase 01 can move to READY_FOR_AUDIT when:
 
 It can move to COMPLETE only after audit findings are resolved or explicitly deferred and the Owner approves the final report.
 
-## 14. Change log
+## 14. Batch review update — 2026-12-04
+
+The Owner requested a parallel review pass across Typography, Spacing & Shape, Components, Motion, Responsive, and Accessibility. The six specifications now include explicit usage contracts, acceptance checks, validation scenarios, and approval boundaries. This is a documentation/specification review only. No UI implementation, visual screenshot audit, runtime test, device test, or accessibility certification is claimed.
+
+Current consolidated state:
+- Typography: specification reviewed; visual composition and scaling checks pending.
+- Spacing & Shape: specification reviewed; screen-level tuning pending.
+- Components: specification reviewed; interaction prototype pending.
+- Motion: specification reviewed; reduced-motion and device prototype checks pending.
+- Responsive: specification reviewed; viewport/device matrix pending.
+- Accessibility: baseline reviewed; rendered contrast and assistive-technology evidence pending.
+
+## 15. Change log
 
 - Initial baseline created after repository initialization and Dynamic Color approval.
 - Owner approved Palette A: Indigo Blue + Soft Violet.
