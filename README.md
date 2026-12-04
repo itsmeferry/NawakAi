@@ -53,3 +53,21 @@ The repository uses a documentation-first, Owner-approved workflow. The current 
 ## Governance
 
 A phase is marked complete only after deliverables are reviewed, validation evidence is recorded, and the Owner explicitly approves the final report.
+
+
+## Android Phase 01 Preview Module
+
+- [Android module setup and limitations](app/README.md)
+- [Android app source](app/src/main/java/com/nawakai/fsw/MainActivity.kt)
+- [Android preview build workflow](.github/workflows/android-preview-build.yml)
+
+The Android module is a local UI validation harness only. Build/runtime validation is pending; production AI/backend features remain out of scope.
+
+## Gemini Final Audit — Owner Visual Review
+
+- [Gemini review workspace](docs/GEMINI/README.md)
+- [Gemini Final Audit prompt](docs/GEMINI/PROMPT-PHASE-01-FINAL-AUDIT-001.md)
+- Expected independent report: `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`
+- Expected interactive visual review: `docs/GEMINI/review/phase-01-final-review-001/index.html`
+
+Run the prompt in Google AI Studio, then return the Gemini report and review page for independent reconciliation. Phase 01 remains open until evidence and Owner approval.
