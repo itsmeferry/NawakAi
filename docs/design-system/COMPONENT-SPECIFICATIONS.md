@@ -1,6 +1,6 @@
 # NawakAi — Component Specifications
 
-**Status:** PROPOSED — Phase 01  
+**Status:** SPECIFICATION REVIEWED — Phase 01; validation pending  
 **Purpose:** Shared component behavior contracts for Web PWA and Android.
 
 ## 1. Component specification rules
@@ -123,3 +123,30 @@ Share semantic tokens, component anatomy, and interaction intent. Adapt platform
 ## 13. Phase 01 boundary
 
 These are design contracts only. No production chat, authentication, data persistence, Gemini request, attachment processing, or skill execution is authorized by this specification.
+
+
+## 14. Batch review — component acceptance contract
+
+**Review state:** SPECIFICATION REVIEWED; visual and interaction prototype validation pending.
+
+### Shared component state matrix
+Every interactive component must define and visually verify, where applicable: default, hover (Web), focus-visible, pressed, selected, disabled, loading, error, and expanded/collapsed. State changes must be communicated by more than color alone.
+
+### Priority components for first visual composition
+1. **App shell:** compact top bar, navigation, content region, and safe-area handling.
+2. **Conversation message:** attribution, readable content width, links, lists, code, streaming, and message actions.
+3. **Composer:** multiline input, send action, disabled/sending/failed states, keyboard-open behavior, and bounded expansion.
+4. **Primary controls:** filled/tonal/outlined/text/icon buttons, text field, chips, and segmented control.
+5. **Surfaces:** card, list row, menu, dialog, bottom sheet, snackbar, banner, skeleton, empty/error/offline states.
+
+### Interaction and content rules
+- Keyboard users can reach every Web action and see a persistent focus indicator.
+- Enter/submit behavior must be explicit; multiline text entry must not accidentally submit on every newline.
+- Sending/loading prevents duplicate submission without clearing user-entered content prematurely.
+- Errors preserve recoverable input and provide a clear next action.
+- Modal surfaces manage focus, support dismissal through a visible control, and return focus to the invoking control.
+- Bottom navigation is reserved for top-level destinations; transient actions belong in contextual controls.
+- Placeholder text is never the sole accessible label for an input.
+
+### Phase boundary
+The component inventory and contracts are design deliverables only. This review does not authorize real authentication, network calls, message persistence, Gemini integration, attachment processing, or skill execution.
