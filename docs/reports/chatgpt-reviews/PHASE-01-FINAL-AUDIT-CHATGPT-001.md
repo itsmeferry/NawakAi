@@ -165,3 +165,50 @@ A Gradle debug-build workflow was added at `.github/workflows/android-preview-bu
 - Run 3: [47332707623](https://github.com/itsmeferry/NawakAi/actions/runs/47332707623) — latest workflow configuration uses `android-actions/setup-android@v3` with explicit `platform-tools` package and accepted licenses; run was observed as IN_PROGRESS at report update time. No build result is claimed yet.
 
 The CI setup defects are workflow/environment issues so far; they do not prove the Kotlin/Compose source compiles. Final Android build status must be updated after Run 3 completes and the actual `:app:assembleDebug` step is observed.
+
+
+## 13. Cross-review and remediation update — 2026-12-05
+
+### Gemini evidence received from Owner screenshot
+
+Gemini verdict: **NEEDS REVISION**; Phase 01 remains IN_PROGRESS and Phase 02 is not authorized. The screenshot reports:
+- Python WCAG sRGB contrast recalculation and HTML zero-external-URL / syntax checks passed in Gemini's environment.
+- Android build, emulator, Dynamic Color, TalkBack, and live browser matrix were not tested in Gemini's container.
+- Android compile defect in `MainActivity.kt`: duplicate Column content argument and related composable scope errors.
+- Launcher archive missing from Gemini's repository workspace; `app/src/main/res/` absent.
+- Source-of-truth contradictions: legacy Indigo Blue values and API 37 vs current API 36.
+- Responsive showcase's medium/expanded labels and inactive border contrast need correction.
+
+**Repository cross-check:** The expected Gemini report and interactive review paths returned 404 from the GitHub repository at the time of this review. The screenshot indicates the report and review page exist inside Gemini's Owner Inspection Portal, but does not prove they were committed to `docs/GEMINI/`. They remain **PORTAL-ONLY / NOT VERIFIED IN GITHUB** until committed or supplied as files.
+
+### Corrections applied by ChatGPT
+
+| Finding | Change | Evidence / remaining gate |
+|---|---|---|
+| Duplicate Column content argument | Reworked `CoverageCard` to use one Column content lambda and call its slot inside the Column scope. | Source corrected; latest CI pending. |
+| Composer and assistant message shared state | Separated local composer draft from static assistant demo message. | Source inspection; runtime review pending. |
+| Copy action no-op | Copy now writes the displayed demo message to the Android clipboard and shows local snackbar feedback. | Source inspection; device test pending. |
+| AssistChip no-ops | Bottom-sheet chips now show local snackbar feedback. | Source inspection; runtime pending. |
+| Feedback actions missing | Added local-only feedback affordances and explicit no-server messaging. | Source inspection; runtime pending. |
+| Hard-coded Aurora Ink system bars | System bar colors and light/dark icon appearance now follow the active Material color scheme. | Source inspection; Dynamic Color device test pending. |
+| Legacy Indigo palette source-of-truth | ADR-001 and Design System Baseline updated to Aurora Signature; old palette proposal explicitly marked SUPERSEDED. | Documentation updated. |
+| API 37 vs API 36 | Master Builder current Android target corrected to API 36 for the preview module; Android 17 / API 37 moved to future revisit after SDK/device validation. | Documentation updated. |
+| Responsive labels | Medium label corrected to 600–839px; Expanded label corrected to 840px+. | HTML source updated; browser validation pending. |
+| Inactive border contrast | Responsive preview border token raised to contrast-safe outline values: light `#85768D`, dark `#978A9E`. | Token-level values applied; rendered contrast still needs browser inspection. |
+
+### CI build evidence
+
+- [Run 47332707623](https://github.com/itsmeferry/NawakAi/actions/runs/47332707623): Android SDK setup succeeded; Kotlin compile failed on the earlier duplicate Column content argument.
+- [Run 47465145306](https://github.com/itsmeferry/NawakAi/actions/runs/47465145306): Android SDK setup succeeded; Kotlin compile reached source and failed on an unresolved `onSnackbar` reference in the bottom-sheet chip callback.
+- A subsequent source correction routes the bottom-sheet chip callback through the existing `notify` snackbar lambda. A later run was triggered by this commit; its result must be checked before claiming build success.
+- Latest UI code also makes system bars follow the selected Material scheme and adds local feedback actions. A new build is triggered by the latest source commit.
+
+### Current cross-review disposition
+
+- Gemini independent verdict: NEEDS REVISION.
+- ChatGPT remediation: source and specification corrections committed; Android build remains unverified until latest CI succeeds.
+- Launcher: BLOCKED pending original ZIP being available in the repository workspace.
+- Gemini report and interactive page: visible in the supplied screenshot as portal outputs, but not verified as repository files.
+- Browser, physical-device, keyboard/IME, font scaling, TalkBack, and screen-reader validation: NOT TESTED.
+- Phase 01: IN_PROGRESS — FINAL AUDIT OPEN.
+- Phase 02: NOT AUTHORIZED.
