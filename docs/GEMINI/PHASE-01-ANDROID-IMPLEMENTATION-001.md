@@ -45,3 +45,7 @@ Complete the Android Kotlin + Jetpack Compose + Material 3 preview module (`com.
 ## 4. Next Recommended Step
 
 Commit Stage 4 Android updates and execute GitHub Actions `.github/workflows/android-preview-build.yml` (`:app:testDebugUnitTest` + `:app:assembleDebug`) once pushed to `itsmeferry/NawakAi`.
+
+## 5. Transparent Foreground & Mockup 1 Parity Update
+- **`NawakLauncherAvatar` Transparent Foreground:** Updated `MainActivity.kt` so `NawakLauncherAvatar` uses `color = Color.Transparent` and `contentScale = ContentScale.Fit` on `R.mipmap.ic_launcher_foreground` (eliminating any black rectangle behind the mascot in the mobile/tablet header and assistant avatar per `PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`).
+- **Verification Scope:** Requires fresh GitHub Actions `:app:testDebugUnitTest` + `:app:assembleDebug` verification on this commit; physical Android device & TalkBack inspection remain `NOT TESTED`.

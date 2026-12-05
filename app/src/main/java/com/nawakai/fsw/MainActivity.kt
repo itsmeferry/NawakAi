@@ -136,18 +136,18 @@ private fun NawakLauncherAvatar(
     cornerRadius: Dp = 12.dp,
     modifier: Modifier = Modifier
 ) {
+    // Transparent foreground layer per PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md
+    // Do not paint a black rectangle behind the official foreground mascot inside the app UI.
     Surface(
         modifier = modifier.size(size),
         shape = RoundedCornerShape(cornerRadius),
-        color = AuroraBrandTokens.AuroraInk
+        color = Color.Transparent
     ) {
         Image(
             painter = painterResource(id = R.mipmap.ic_launcher_foreground),
             contentDescription = "Ikon resmi NawakAi Aurora Signature",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(cornerRadius))
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
         )
     }
 }

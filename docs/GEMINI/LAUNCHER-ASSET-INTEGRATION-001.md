@@ -4,7 +4,7 @@
 **Phase:** `01 — Design System, UI Foundation & Final Audit`  
 **Phase Status:** `IN_PROGRESS` (Phase 02 `NOT AUTHORIZED`)  
 **Launcher Archive Organization:** `VERIFIED` (`assets/launcher/NawakAi-Launcher-W.zip` + `NawakAi-Android-Launcher-Resources.zip`)  
-**Resource Extraction & Manifest Link:** `IMPLEMENTED BUT NOT VERIFIED` (129 files in `app/src/main/res/`; awaits Android CI `:app:assembleDebug` + physical launcher inspection)  
+**Resource Extraction & Android CI Build:** `VERIFIED` (129 files in `app/src/main/res/` compiled via GitHub Actions `:app:assembleDebug`; physical device launcher inspection remains `NOT TESTED`)  
 **Target Package:** `com.nawakai.fsw`  
 **Date:** `2026-12-05`
 
@@ -16,3 +16,11 @@
 - **Archive Cleanup & Organization:** Removed 1-byte placeholder `assets/launcher`, moved full archive to `assets/launcher/NawakAi-Launcher-W.zip`, and generated compact Android-only ZIP `assets/launcher/NawakAi-Android-Launcher-Resources.zip` (1882964 bytes, SHA-256 `13e15224eeb1e26384d62a186a1e75e27fdc034b974cf9ace76e0919ce9efb64`).
 - **Android Resource Extraction:** Extracted all 129 files from `android-res/*` byte-for-byte into `app/src/main/res/` without altering any artwork pixels or flattening density folders (`mdpi`–`xxxhdpi`, `mipmap-anydpi-v26`, `values`, `values-v31`).
 - **Manifest & Compose Wiring:** Linked `android:icon="@mipmap/ic_launcher"` and `android:roundIcon="@mipmap/ic_launcher_round"` in `app/src/main/AndroidManifest.xml`, wired `R.mipmap.ic_launcher_foreground` in `MainActivity.kt`, and synced `.github/workflows/import-launcher-assets.yml` with valid newlines and matching compact ZIP SHA-256.
+## 2. Transparent Foreground Compliance (`PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`)
+
+Checked against `docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`:
+- **Official launcher foreground preserved unchanged:** No pixel edits, recoloring, or redraws of the Aurora Signature mascot.
+- **No black rectangle painted behind in-app foreground:**
+  - Android `MainActivity.kt` (`NawakLauncherAvatar`) updated from `AuroraBrandTokens.AuroraInk` fill + `Crop` to `Color.Transparent` + `ContentScale.Fit` over `R.mipmap.ic_launcher_foreground`.
+  - Web live preview (`src/App.tsx`) header card, sidebar brand row, and assistant message row use transparent borderless `custom-launcher-pack/00_borderless_mascot/nawakai_mascot_aurora_signature_512.png` (`object-contain`), never flattened black-backed squircle boxes inside light/lavender UI headers.
+- **OS Adaptive Icon Layer Separation Preserved:** All 129 `app/src/main/res/` entries (`mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml`, `ic_launcher_background.png` `#181622`, `ic_launcher_foreground.png`, `ic_launcher_monochrome.png`) remain separated for Android launcher rendering (`VERIFIED` in CI build `:app:assembleDebug`).
