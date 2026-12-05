@@ -50,3 +50,20 @@ echo '79044b3ad2209ce61222c554bbbdabaef886e4ffb0e6151d5a4cb320a2ceef7c  assets/l
 ```
 
 Then configure `android:icon` and `android:roundIcon` to `@mipmap/ic_launcher` in the application manifest, build, and inspect the icon on a real launcher. Resource extraction alone is not proof of launcher rendering.
+
+
+## One-time GitHub import handoff
+
+A compact archive containing exactly the 129 Android resource files under the original `android-res/` folder has been extracted and prepared. Its contents preserve the original resource files byte-for-byte.
+
+- Prepared archive: `NawakAi-Android-Launcher-Resources.zip`
+- Size: 1,882,964 bytes
+- SHA-256: `e0818aec91df2dd9fde94f395ab1422cbfd1c51490132bcb77e39c4f58ca9f91`
+- Persistent backup: `/NawakAi/Assets/NawakAi-Android-Launcher-Resources.zip`
+
+**One manual GitHub upload remains** because the available GitHub integration cannot upload binary files directly from the attached ZIP:
+1. Download the prepared archive from the ChatGPT Library / current conversation attachment.
+2. Upload the ZIP to the repository at `assets/launcher/NawakAi-Android-Launcher-Resources.zip` (create the folders if needed).
+3. Open Actions → **Import Official Launcher Resources** → Run workflow.
+
+The workflow verifies the SHA-256, extracts exactly 129 files into `app/src/main/res/`, and commits the extracted resources. It does not modify artwork or import optional activity aliases. After it commits, run Android Preview Build and inspect the launcher on a physical device.
