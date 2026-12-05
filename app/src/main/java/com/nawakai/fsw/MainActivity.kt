@@ -97,7 +97,7 @@ private fun NawakTheme(content: @Composable () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ComponentCoverageScreen() {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableIntStateOf(0) }
     var menuExpanded by remember { mutableStateOf(false) }
     var sheetVisible by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
@@ -106,113 +106,98 @@ private fun ComponentCoverageScreen() {
     var streaming by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     val assistantMessage = "Hai! Aku NawakAi. Komponen ini adalah preview UI, belum terhubung ke AI."
-    val tabs = listOf("Komponen", "Percakapan", "States")
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val notify: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("NawakAi", fontWeight = FontWeight.Bold)
-                        Text("Phase 01 · Android UI Preview", style = MaterialTheme.typography.labelSmall)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 600.dp
+        val expanded = maxWidth >= 840.dp
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("NawakAi", fontWeight = FontWeight.Bold)
+                            Text(if (compact) "Phase 01 · UI Preview" else "Your AI workspace · Phase 01 Preview", style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Buka menu") }
+                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Tentang preview") }, onClick = { menuExpanded = false; showDialog = true })
+                            DropdownMenuItem(text = { Text("Simulasikan offline") }, onClick = { menuExpanded = false; showOffline = !showOffline })
+                            DropdownMenuItem(text = { Text("Simulasikan error") }, onClick = { menuExpanded = false; showError = !showError })
+                        }
                     }
-                },
-                actions = {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Buka menu")
-                    }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Tentang preview") }, onClick = { menuExpanded = false; showDialog = true })
-                        DropdownMenuItem(text = { Text("Simulasikan offline") }, onClick = { menuExpanded = false; showOffline = !showOffline })
-                        DropdownMenuItem(text = { Text("Simulasikan error") }, onClick = { menuExpanded = false; showError = !showError })
-                    }
-                }
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("UI Kit") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null) }, label = { Text("Chat") })
-                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.Tune, contentDescription = null) }, label = { Text("States") })
-            }
-        }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.SmartToy, contentDescription = "NawakAi", tint = MaterialTheme.colorScheme.onPrimary) }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Your AI workspace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("Phase 01 · Interactive UI preview", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)) {
-                        Text("BETA", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (compact) NavigationBar {
+                    NavigationBarItem(selected == 0, { selected = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("UI Kit") })
+                    NavigationBarItem(selected == 1, { selected = 1 }, icon = { Icon(Icons.Default.ChatBubbleOutline, null) }, label = { Text("Chat") })
+                    NavigationBarItem(selected == 2, { selected = 2 }, icon = { Icon(Icons.Default.Tune, null) }, label = { Text("States") })
                 }
             }
-            TabRow(selectedTabIndex = selectedTab) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title) })
+        ) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding)) {
+                if (!compact) NavigationRail(
+                    header = {
+                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.padding(bottom = 16.dp).size(48.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.SmartToy, "NawakAi", tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+                        }
+                    }
+                ) {
+                    NavigationRailItem(selected == 0, { selected = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("UI Kit") })
+                    NavigationRailItem(selected == 1, { selected = 1 }, icon = { Icon(Icons.Default.ChatBubbleOutline, null) }, label = { Text("Chat") })
+                    NavigationRailItem(selected == 2, { selected = 2 }, icon = { Icon(Icons.Default.Tune, null) }, label = { Text("States") })
                 }
-            }
-            when (selectedTab) {
-                0 -> ComponentGallery(
-                    onSheet = { sheetVisible = true },
-                    onDialog = { showDialog = true },
-                    onMenu = { menuExpanded = true },
-                    onSnackbar = notify,
-                    onRetry = { showError = false; showOffline = false }
-                )
-                1 -> ConversationPreview(
-                    message = assistantMessage,
-                    draft = draft,
-                    onDraftChange = { draft = it },
-                    streaming = streaming,
-                    onStreaming = { streaming = !streaming },
-                    onAttach = { showDialog = true },
-                    onNotify = notify
-                )
-                else -> StateGallery(
-                    offline = showOffline,
-                    error = showError,
-                    onOffline = { showOffline = it },
-                    onError = { showError = it },
-                    onRetry = { showOffline = false; showError = false }
-                )
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        Modifier.fillMaxWidth().widthIn(max = if (expanded) 1120.dp else 900.dp).fillMaxHeight()
+                            .padding(horizontal = if (compact) 16.dp else 24.dp)
+                    ) {
+                        Surface(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                            Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp)) {
+                                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.SmartToy, "NawakAi", tint = MaterialTheme.colorScheme.onPrimary) }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Your AI workspace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text("Adaptive layout · ${if (compact) "Compact" else if (expanded) "Expanded" else "Medium"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)) {
+                                    Text("BETA", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        when (selected) {
+                            0 -> ComponentGallery({ sheetVisible = true }, { showDialog = true }, { menuExpanded = true }, notify) { showError = false; showOffline = false }
+                            1 -> ConversationPreview(assistantMessage, draft, { draft = it }, streaming, { streaming = !streaming }, { showDialog = true }, notify)
+                            else -> StateGallery(showOffline, showError, { showOffline = it }, { showError = it }) { showOffline = false; showError = false }
+                        }
+                    }
+                }
             }
         }
     }
-
-    if (sheetVisible) {
-        ModalBottomSheet(onDismissRequest = { sheetVisible = false }) {
-            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Skill & tools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Bottom sheet preview dengan handle, konten, dan area aksi.")
-                listOf("Research", "Writing", "Coding").forEach { item -> AssistChip(onClick = { notify("$item dipilih (demo)") }, label = { Text(item) }) }
-                Button(onClick = { sheetVisible = false }, modifier = Modifier.fillMaxWidth()) { Text("Selesai") }
-                Spacer(Modifier.height(24.dp))
-            }
+    if (sheetVisible) ModalBottomSheet(onDismissRequest = { sheetVisible = false }) {
+        Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Skill & tools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Bottom sheet preview dengan handle, konten, dan area aksi.")
+            listOf("Research", "Writing", "Coding").forEach { item -> AssistChip(onClick = { notify("$item dipilih (demo)") }, label = { Text(item) }) }
+            Button(onClick = { sheetVisible = false }, Modifier.fillMaxWidth()) { Text("Selesai") }
+            Spacer(Modifier.height(24.dp))
         }
     }
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text("Preview NawakAi") },
-            text = { Text("Ini adalah Android Compose UI foundation. AI, akun, penyimpanan, dan attachment asli belum diaktifkan.") },
-            confirmButton = { TextButton(onClick = { showDialog = false }) { Text("Mengerti") } }
-        )
-    }
+    if (showDialog) AlertDialog(
+        onDismissRequest = { showDialog = false },
+        title = { Text("Preview NawakAi") },
+        text = { Text("Ini adalah Android Compose UI foundation. AI, akun, penyimpanan, dan attachment asli belum diaktifkan.") },
+        confirmButton = { TextButton(onClick = { showDialog = false }) { Text("Mengerti") } }
+    )
 }
 
 @Composable
@@ -274,39 +259,66 @@ private fun ConversationPreview(
     onStreaming: () -> Unit, onAttach: () -> Unit, onNotify: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Conversation preview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("NAWAKAI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
-                Text(message)
-                if (streaming) {
-                    Spacer(Modifier.height(12.dp))
+    Column(Modifier.fillMaxSize().imePadding().padding(vertical = 8.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Conversation", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("A focused workspace for your AI conversations.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp)); Text("Streaming response (simulasi)", style = MaterialTheme.typography.labelMedium)
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(34.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.SmartToy, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("NawakAi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Preview assistant", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (streaming) AssistChip(onClick = onStreaming, label = { Text("Streaming") })
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(message, style = MaterialTheme.typography.bodyLarge)
+                    if (streaming) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Streaming response (simulasi)", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row {
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(message)); onNotify("Pesan demo disalin") }) {
+                            Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.width(4.dp)); Text("Copy")
+                        }
+                        TextButton(onClick = onStreaming) { Text(if (streaming) "Stop" else "Simulate stream") }
+                        TextButton(onClick = { onNotify("Feedback demo — tidak dikirim ke server") }) { Text("Feedback") }
                     }
                 }
-                Row {
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(message)); onNotify("Pesan demo disalin") }) { Icon(Icons.Default.ContentCopy, null); Text("Copy") }
-                    TextButton(onClick = onStreaming) { Text(if (streaming) "Stop demo" else "Resume demo") }
-                    TextButton(onClick = { onNotify("Feedback demo — tidak dikirim ke server") }) { Text("Feedback") }
+            }
+            Text("This is a local-only preview. No AI/API request is sent.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 2.dp) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = draft, onValueChange = onDraftChange, modifier = Modifier.fillMaxWidth(),
+                    minLines = 1, maxLines = 5, placeholder = { Text("Message NawakAi…") }, shape = RoundedCornerShape(18.dp)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onAttach) { Icon(Icons.Default.AttachFile, "Tambahkan lampiran (demo)") }
+                    Text("Attachment", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.weight(1f))
+                    FilledIconButton(
+                        onClick = {
+                            onNotify(if (draft.isBlank()) "Tulis pesan demo terlebih dahulu" else "Pesan demo siap — AI belum terhubung")
+                            if (draft.isNotBlank()) onStreaming()
+                        },
+                        enabled = draft.isNotBlank()
+                    ) { Icon(Icons.AutoMirrored.Filled.Send, "Kirim pesan demo") }
                 }
             }
         }
-        OutlinedTextField(
-            value = draft, onValueChange = onDraftChange,
-            modifier = Modifier.fillMaxWidth(), minLines = 2,
-            label = { Text("Composer (local preview)") },
-            trailingIcon = {
-                Row {
-                    IconButton(onClick = onAttach) { Icon(Icons.Default.AttachFile, "Lampiran") }
-                    IconButton(onClick = { onNotify(if (draft.isBlank()) "Tulis pesan demo terlebih dahulu" else "Pesan demo siap — AI belum terhubung"); onStreaming() }) { Icon(Icons.AutoMirrored.Filled.Send, "Kirim demo") }
-                }
-            }
-        )
-        Text("Composer hanya mengubah teks lokal. Tidak ada request AI/API.", style = MaterialTheme.typography.labelSmall)
     }
 }
 
