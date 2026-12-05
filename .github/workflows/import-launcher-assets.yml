@@ -1,0 +1,37 @@
+name: Import Official Launcher Resources
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-launcher:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify source archive
+        shell: bash
+        run: |
+          test -f assets/launcher/NawakAi-Android-Launcher-Resources.zip
+          echo "e0818aec91df2dd9fde94f395ab1422cbfd1c51490132bcb77e39c4f58ca9f91  assets/launcher/NawakAi-Android-Launcher-Resources.zip" | sha256sum -c -
+      - name: Extract official Android resources
+        shell: bash
+        run: |
+          mkdir -p app/src/main/res
+          unzip -oq assets/launcher/NawakAi-Android-Launcher-Resources.zip -d app/src/main/res
+          test "$(find app/src/main/res -type f | wc -l)" -eq 129
+      - name: Commit extracted resources
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/res
+          if git diff --cached --quiet; then
+            echo "No launcher resource changes to commit."
+          else
+            git commit -m "assets: import official NawakAi launcher resources"
+            git push
+          fi
