@@ -1,8 +1,8 @@
 # NawakAi Design System — Working Baseline
 
 **Status:** WORKING BASELINE — Phase 01  
-**Theme direction:** Android Dynamic Color first; Indigo Blue + Soft Violet fallback  
-**Owner decision:** Palette A and Cool Neutral surface approved as visual direction. Detailed token freeze remains subject to component-level contrast and visual audit.
+**Theme direction:** Android Dynamic Color where supported; Owner-approved Aurora Signature fallback  
+**Owner decision:** Launcher-led Aurora Signature approved as fallback direction. Earlier Indigo Blue + Soft Violet / Cool Neutral direction is superseded. Detailed token freeze remains subject to component-level contrast and visual audit.
 
 ## 1. Foundations
 
@@ -12,7 +12,7 @@
 | Design language | Material 3 Expressive-inspired |
 | Layout | Mobile-first, adaptive |
 | Color | Dynamic Color on supported Android; semantic fallback elsewhere |
-| Brand fallback | Indigo Blue + Soft Violet |
+| Brand fallback | Aurora Signature (Ink / Pink / Pearl / Rose) |
 | Surface character | Cool Neutral |
 | Shape | Rounded, consistent, restrained |
 | Motion | Purposeful, responsive, reduced-motion aware |
@@ -38,7 +38,7 @@ Components use semantic roles rather than raw palette values:
 
 **Web:** offer System, Light, and Dark. Use the approved NawakAi fallback palette. Do not claim browser wallpaper extraction.
 
-**Approved visual direction:** Indigo Blue + Soft Violet on Cool Neutral surfaces. Exact token pairs are listed in `FALLBACK-PALETTE-PROPOSAL-01.md`; complete composition audit remains pending.
+**Approved visual direction:** Aurora Signature from the official launcher artwork, with Android Dynamic Color as an optional system mode. Exact semantic tokens are in `COLOR-THEME-SPEC.md` and `design-tokens.proposal.json`; legacy Indigo proposal is superseded and retained only for historical traceability.
 
 ## 3. Typography roles
 
