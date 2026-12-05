@@ -131,5 +131,5 @@ fun classifyWindowWidthDp(widthDp: Float): NawakWindowSizeClass = when {
 
 fun buildSimulatedAssistantReply(prompt: String, attachment: AttachmentDraft?): String {
     val attachNote = if (attachment != null) " Lampiran placeholder '${attachment.fileName}' ikut ditandai (tanpa upload)." else ""
-    return "Tentu. Ringkasan rencana lokal untuk: "${prompt.trim()}".$attachNote Semua langkah berjalan lokal tanpa koneksi backend atau AI."
+    return "Tentu. Ringkasan rencana lokal untuk: \"${prompt.trim()}\".$attachNote Semua langkah berjalan lokal tanpa koneksi backend atau AI."
 }
