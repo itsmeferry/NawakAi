@@ -3,7 +3,7 @@
 **Application ID:** `com.nawakai.fsw`  
 **Source archive:** Owner-provided `NawakAi-Launcher-W.zip`  
 **Inspection date:** 2026-12-04  
-**Status:** ORIGINAL ARCHIVE NOT PRESENT IN CURRENT REPOSITORY WORKSPACE — ANDROID RESOURCE INTEGRATION BLOCKED
+**Status:** SOURCE ARCHIVE RECEIVED AND PRESERVED — BINARY RESOURCE COMMIT / ANDROID INTEGRATION STILL PENDING
 
 ## 1. Source integrity and inventory
 
@@ -52,14 +52,15 @@ The alias manifest and Kotlin switcher are optional. Do not integrate them autom
 
 ## 5. Current repository gate
 
-A preview-only Android `app/` module now exists under Phase 01 authorization. However, `app/src/main/res/` does not yet contain the official launcher resource set, and the original binary archive `NawakAi-Launcher-W.zip` is not present in the current repository workspace. The earlier archive inventory is retained as historical inspection evidence, but the archive cannot be re-extracted or copied in this session. Therefore no launcher resource integration or APK launcher verification is claimed.
+A preview-only Android `app/` module now exists under Phase 01 authorization. However, `app/src/main/res/` does not yet contain the official launcher resource set, and the original binary archive `NawakAi-Launcher-W.zip` is not present in the current repository workspace. The original archive has now been received again and preserved in the user's ChatGPT Library at `/NawakAi/Assets/NawakAi-Launcher-W.zip`. Its SHA-256 and 167-entry inventory are recorded in `ASSET-ARCHIVE-RECEIPT.md`. The current GitHub integration does not expose a binary upload path from the attachment, so the PNG assets have not yet been committed into this repository. Therefore no launcher resource integration or APK launcher verification is claimed.
 
 This is an explicit status distinction, not a claim of successful APK integration.
 
 ## 6. Acceptance checks when Android module exists
 
 - [ ] Confirm application ID is `com.nawakai.fsw`.
-- [ ] Re-upload or add the original `NawakAi-Launcher-W.zip` to the repository workspace.
+- [x] Re-upload original archive and preserve a durable Library backup.
+- [ ] Add original ZIP or extracted binary assets to the GitHub repository.
 - [ ] Verify archive contents against the prior 167-entry inventory.
 - [ ] Copy original `android-res/` contents unchanged into `app/src/main/res/`.
 - [ ] Verify default adaptive icon XML references resolve.
