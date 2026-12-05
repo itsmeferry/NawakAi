@@ -83,3 +83,10 @@ Run the prompt in Google AI Studio, then return the Gemini report and review pag
 - Browser/device/IME/font-scale/accessibility validation remains pending.
 
 **Phase 01: IN_PROGRESS — Final Audit Open. Phase 02: NOT AUTHORIZED.**
+
+
+### Android Preview Build — VERIFIED
+
+The preview-only Android module successfully passed `:app:assembleDebug` on GitHub Actions (JDK 17, Gradle 8.11.1, Android SDK 36). [View successful build run](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940). APK artifact is available in that run as `nawakai-android-preview-debug`.
+
+This is compile/package evidence only. Emulator/physical-device installation and UI/accessibility validation remain pending.
