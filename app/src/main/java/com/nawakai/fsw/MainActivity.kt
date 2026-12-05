@@ -1,5 +1,6 @@
 package com.nawakai.fsw
 
+import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.launch
@@ -29,6 +31,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 private val AuroraInk = Color(0xFF181622)
@@ -39,8 +42,6 @@ private val AuroraRose = Color(0xFFEC4899)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = AuroraInk.toArgb()
-        window.navigationBarColor = AuroraInk.toArgb()
         setContent { NawakTheme { ComponentCoverageScreen() } }
     }
 }
@@ -48,11 +49,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NawakTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val view = LocalView.current
     val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val scheme = if (dynamic) {
-        if (androidx.compose.foundation.isSystemInDarkTheme())
+        if (dark)
             dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else if (androidx.compose.foundation.isSystemInDarkTheme()) {
+    } else if (dark) {
         darkColorScheme(
             primary = Color(0xFFF9A8D4), onPrimary = Color(0xFF48132F),
             primaryContainer = Color(0xFF7B2856), onPrimaryContainer = Color(0xFFFFD9EC),
@@ -68,6 +71,17 @@ private fun NawakTheme(content: @Composable () -> Unit) {
             onBackground = Color(0xFF211B26), onSurface = Color(0xFF211B26),
             secondary = Color(0xFF7541A8)
         )
+    }
+    SideEffect {
+        val activity = view.context as? Activity
+        activity?.window?.let { window ->
+            window.statusBarColor = scheme.background.toArgb()
+            window.navigationBarColor = scheme.background.toArgb()
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
     MaterialTheme(colorScheme = scheme, typography = Typography(), content = content)
 }
