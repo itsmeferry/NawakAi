@@ -30,7 +30,7 @@ All interactions are local demonstrations. No Gemini, Firebase, account, persist
 
 ## Known limitations
 
-- The module is being built through GitHub Actions. Check the latest run in the repository Actions tab; source corrections do not count as a successful build until the `:app:assembleDebug` job passes and the APK artifact is uploaded.
+- **Verified build:** GitHub Actions run [47465356940](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940) passed `:app:assembleDebug` with JDK 17, Gradle 8.11.1, and Android SDK 36. It uploaded the `nawakai-android-preview-debug` artifact. This proves compilation and packaging only; installation and runtime/device validation remain pending.
 - The official Owner-supplied launcher pack is not yet present in the repository workspace; no replacement artwork is being created. Until the original pack is copied and verified, the app uses the platform default icon.
 - This module is a preview harness. It does not constitute production navigation, data architecture, or Phase 02 implementation.
 - Physical device, keyboard/IME, font scale, screen reader, and OEM launcher validation must be recorded separately.
