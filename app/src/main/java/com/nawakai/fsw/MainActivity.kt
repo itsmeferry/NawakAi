@@ -12,6 +12,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -126,14 +132,33 @@ private fun ComponentCoverageScreen() {
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Text("◫") }, label = { Text("UI Kit") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Text("✉") }, label = { Text("Chat") })
-                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Text("◉") }, label = { Text("States") })
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("UI Kit") })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null) }, label = { Text("Chat") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.Tune, contentDescription = null) }, label = { Text("States") })
             }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.SmartToy, contentDescription = "NawakAi", tint = MaterialTheme.colorScheme.onPrimary) }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Your AI workspace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("Phase 01 · Interactive UI preview", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)) {
+                        Text("BETA", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             TabRow(selectedTabIndex = selectedTab) {
                 tabs.forEachIndexed { index, title ->
                     Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title) })
@@ -247,7 +272,7 @@ private fun ConversationPreview(
     onStreaming: () -> Unit, onAttach: () -> Unit, onNotify: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
-    Column(Modifier.fillMaxSize().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Conversation preview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -288,7 +313,7 @@ private fun StateGallery(
     offline: Boolean, error: Boolean, onOffline: (Boolean) -> Unit,
     onError: (Boolean) -> Unit, onRetry: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("System states", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Offline")
@@ -301,9 +326,9 @@ private fun StateGallery(
             Switch(checked = error, onCheckedChange = onError)
         }
         when {
-            offline -> StateCard("Kamu sedang offline", "Periksa koneksi internet lalu coba lagi.", "Coba lagi", onRetry)
-            error -> StateCard("Terjadi kendala", "Respons belum berhasil dimuat. Ini simulasi error.", "Retry", onRetry)
-            else -> StateCard("Belum ada percakapan", "Mulai percakapan baru untuk melihat riwayat di sini.", "Mulai demo", onRetry)
+            offline -> StateCard("Kamu sedang offline", "Periksa koneksi internet lalu coba lagi.", "Coba lagi", onRetry, Icons.Default.WifiOff)
+            error -> StateCard("Terjadi kendala", "Respons belum berhasil dimuat. Ini simulasi error.", "Coba lagi", onRetry, Icons.Default.ErrorOutline)
+            else -> StateCard("Belum ada percakapan", "Mulai percakapan baru untuk melihat riwayat di sini.", "Mulai demo", onRetry, Icons.Default.ChatBubbleOutline)
         }
         CoverageCard("Loading / skeleton", "Placeholder konten saat data disiapkan") {
             repeat(3) {
@@ -326,10 +351,15 @@ private fun CoverageCard(title: String, subtitle: String, content: @Composable C
 }
 
 @Composable
-private fun StateCard(title: String, description: String, action: String, onClick: () -> Unit) {
+private fun StateCard(
+    title: String, description: String, action: String, onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
     ElevatedCard(shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("◌", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(64.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+            }
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = onClick) { Text(action) }
