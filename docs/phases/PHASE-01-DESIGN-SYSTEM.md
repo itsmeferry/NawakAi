@@ -198,7 +198,7 @@ The Owner requested a Final Audit and an independent parallel review by Google G
 **Current phase status: IN_PROGRESS — FINAL AUDIT OPEN; GEMINI INDEPENDENT REPORT PENDING; OWNER SIGN-OFF NOT GRANTED.**
 
 
-## 17. Owner authorization addendum — Android preview and Final Audit (2026-12-04)
+## 17A. Owner authorization addendum — Android preview and Final Audit (2026-12-04)
 
 The Owner has authorized creation of a preview-only Android app module for Phase 01 Final Audit. This supersedes the historical note in Section 12/16 that no Android app module may be created during Phase 01. The module is a validation harness only; it does not authorize production AI, Firebase, authentication, persistent memory, production chat, Skills execution, or Phase 02.
 

@@ -1,6 +1,6 @@
 # Color & Theme Specification
 
-**Status:** PROPOSED — Phase 01  
+**Status:** AURORA SIGNATURE DIRECTION APPROVED (ADR-001); PAIR CONTRAST VERIFIED, RUNTIME TOKEN FREEZE PENDING  
 **Owner-approved direction:** Launcher-led Aurora Signature brand palette + Android Dynamic Color as an optional system mode.
 
 ## Brand source of truth
@@ -86,3 +86,5 @@ Important restrictions from the calculation:
 - Android Dynamic Color has a deterministic Aurora fallback.
 - Web theme behavior is explicit and honest about platform capabilities.
 - No low-contrast translucent text treatment is accepted.
+- Dark-mode `primary` (`#F9A8D4`) must pair with `on-primary` (`#48132F`, 8.21:1), never `#FFFFFF` (1.97:1).
+- Historical border note: early `responsive-validation-003` used `1.33:1` (`#E6DCE9` on `#FFFFFF`, sometimes misquoted as `33.1:1`), later corrected to `#85768D` (`3.93:1`) and `#978A9E` (`5.23:1`).

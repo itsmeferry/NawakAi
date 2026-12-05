@@ -52,13 +52,13 @@ The alias manifest and Kotlin switcher are optional. Do not integrate them autom
 
 ## 5. Current repository gate
 
-A preview-only Android `app/` module now exists under Phase 01 authorization. However, `app/src/main/res/` does not yet contain the official launcher resource set, and the original binary archive `NawakAi-Launcher-W.zip` is not present in the current repository workspace. The original archive has now been received again and preserved in the user's ChatGPT Library at `/NawakAi/Assets/NawakAi-Launcher-W.zip`. Its SHA-256 and 167-entry inventory are recorded in `ASSET-ARCHIVE-RECEIPT.md`. The current GitHub integration does not expose a binary upload path from the attachment, so the PNG assets have not yet been committed into this repository. Therefore no launcher resource integration or APK launcher verification is claimed.
+A preview-only Android `app/` module now exists under Phase 01 authorization. However, `app/src/main/res/` does not yet contain the official launcher resource set, and the original binary archive `NawakAi-Launcher-W.zip` is not present in the current repository workspace. The original archive has now been received again and preserved in the user's ChatGPT Library at `/NawakAi/Assets/NawakAi-Launcher-W.zip`. Its SHA-256 and 167-entry inventory are recorded in `ASSET-ARCHIVE-RECEIPT.md`. The prepared 129-file Android resource archive (`assets/launcher/NawakAi-Android-Launcher-Resources.zip`, 1,882,964 bytes, SHA-256 `e0818aec91df2dd9fde94f395ab1422cbfd1c51490132bcb77e39c4f58ca9f91`) still requires Owner binary upload before executing `.github/workflows/import-launcher-assets.yml`. Therefore no launcher resource extraction into `app/src/main/res/` or APK launcher verification is claimed yet.
 
 This is an explicit status distinction, not a claim of successful APK integration.
 
 ## 6. Acceptance checks when Android module exists
 
-- [ ] Confirm application ID is `com.nawakai.fsw`.
+- [x] Confirm application ID is `com.nawakai.fsw` (`app/build.gradle.kts`).
 - [x] Re-upload original archive and preserve a durable Library backup.
 - [ ] Add original ZIP or extracted binary assets to the GitHub repository.
 - [ ] Verify archive contents against the prior 167-entry inventory.
