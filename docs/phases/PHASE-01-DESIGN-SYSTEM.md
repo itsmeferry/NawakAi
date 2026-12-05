@@ -245,3 +245,26 @@ Still blocked / unverified:
 ### Android build evidence update — 2026-12-05
 
 The preview-only Android module successfully passed GitHub Actions run [47465356940](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940), executing `:app:assembleDebug` with JDK 17, Gradle 8.11.1, Android SDK 36. Artifact `nawakai-android-preview-debug` was uploaded. This is compile/package evidence only; emulator/device installation, launcher, Dynamic Color, IME, font-scale, and assistive-technology checks remain pending. See the detailed ChatGPT audit report.
+
+
+## 19. UI Refinement 006 — Adaptive Layout & Chat Workspace
+
+Owner said to continue to the next UI step after UI Refinement 005.
+
+Implemented in `app/src/main/java/com/nawakai/fsw/MainActivity.kt`:
+- Compact (<600dp): bottom navigation.
+- Medium (600–839dp) and Expanded (>=840dp): Navigation Rail.
+- Centered and width-constrained workspace: 900dp Medium, 1120dp Expanded.
+- Adaptive class label displayed in the workspace header for inspection.
+- Conversation message region scrolls independently from a docked composer surface.
+- Composer supports up to five lines and keeps the send action disabled for an empty draft.
+- AI/API, file upload, and account behavior remain local-only placeholders.
+
+Report: `../reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md`.
+
+Commit: `d99a8d6e53c37dd76448c82d8e5671cea7ebd157`.  
+Build run: [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212) — check final result before marking build verified.
+
+The width classes are initial Compose window-width rules. They still require rendered checks on phone, tablet, landscape, split-screen, keyboard-open, and large-font configurations. This does not constitute a desktop app or browser/PWA implementation.
+
+**Phase 01 remains IN_PROGRESS. Phase 02 is NOT AUTHORIZED.**
