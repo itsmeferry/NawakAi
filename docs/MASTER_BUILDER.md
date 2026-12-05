@@ -9,7 +9,7 @@
 | Initial version | `0.1.0-beta` |
 | Version code | `1` |
 | Platforms | Web PWA and Android |
-| Android target | Android 17 / API 37 (target configuration to be validated against the available SDK) |
+| Android target | API 36 for the current preview module; Android 17 / API 37 is a future revisit after SDK/device validation |
 | AI engine | Google Gemini API |
 | Development workspace | Google AI Studio |
 | Backend | Firebase Authentication and Cloud Firestore |
