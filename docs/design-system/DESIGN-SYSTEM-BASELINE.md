@@ -13,7 +13,7 @@
 | Layout | Mobile-first, adaptive |
 | Color | Dynamic Color on supported Android; semantic fallback elsewhere |
 | Brand fallback | Aurora Signature (Ink / Pink / Pearl / Rose) |
-| Surface character | Cool Neutral |
+| Surface character | Aurora Pearl / layered plum-charcoal surfaces (Aurora Signature) |
 | Shape | Rounded, consistent, restrained |
 | Motion | Purposeful, responsive, reduced-motion aware |
 | Accessibility | Contrast, focus, scalable text, touch targets |
