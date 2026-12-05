@@ -3,7 +3,7 @@
 **Application ID:** `com.nawakai.fsw`  
 **Source archive:** Owner-provided `NawakAi-Launcher-W.zip`  
 **Inspection date:** 2026-12-04  
-**Status:** ARCHIVE INSPECTED — ANDROID MODULE INTEGRATION PENDING
+**Status:** ORIGINAL ARCHIVE NOT PRESENT IN CURRENT REPOSITORY WORKSPACE — ANDROID RESOURCE INTEGRATION BLOCKED
 
 ## 1. Source integrity and inventory
 
@@ -52,14 +52,16 @@ The alias manifest and Kotlin switcher are optional. Do not integrate them autom
 
 ## 5. Current repository gate
 
-The current Phase 01 repository work contains design documentation and a standalone HTML showcase. It does not yet provide an Android `app/` module or `app/src/main/res/` destination. Therefore the archive has been inspected and its integration path documented, but its binary resources have not been installed into an Android module or compiled into an APK.
+A preview-only Android `app/` module now exists under Phase 01 authorization. However, `app/src/main/res/` does not yet contain the official launcher resource set, and the original binary archive `NawakAi-Launcher-W.zip` is not present in the current repository workspace. The earlier archive inventory is retained as historical inspection evidence, but the archive cannot be re-extracted or copied in this session. Therefore no launcher resource integration or APK launcher verification is claimed.
 
 This is an explicit status distinction, not a claim of successful APK integration.
 
 ## 6. Acceptance checks when Android module exists
 
 - [ ] Confirm application ID is `com.nawakai.fsw`.
-- [ ] Copy original `android-res/` contents into `app/src/main/res/`.
+- [ ] Re-upload or add the original `NawakAi-Launcher-W.zip` to the repository workspace.
+- [ ] Verify archive contents against the prior 167-entry inventory.
+- [ ] Copy original `android-res/` contents unchanged into `app/src/main/res/`.
 - [ ] Verify default adaptive icon XML references resolve.
 - [ ] Verify legacy launcher PNGs and round icon resources resolve.
 - [ ] Verify Android 13+ monochrome themed icon behavior.
