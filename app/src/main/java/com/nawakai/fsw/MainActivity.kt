@@ -304,6 +304,7 @@ fun NawakAiPhase01Screen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        val availableWidthDp = maxWidth.value.toInt()
         val windowSizeClass = classifyWindowWidthDp(maxWidth.value)
         val isCompact = windowSizeClass == NawakWindowSizeClass.COMPACT
         val isExpanded = windowSizeClass == NawakWindowSizeClass.EXPANDED
@@ -469,7 +470,7 @@ fun NawakAiPhase01Screen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "${windowSizeClass.label} (${maxWidth.value.toInt()} dp)",
+                                        text = "${windowSizeClass.label} ($availableWidthDp dp)",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = railFg
