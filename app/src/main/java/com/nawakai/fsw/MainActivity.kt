@@ -233,6 +233,7 @@ private fun ComponentGallery(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = { onSnackbar("Aksi salin tersedia pada pesan percakapan (demo)") }) { Icon(Icons.Default.ContentCopy, contentDescription = "Salin (demo)") }
                     IconButton(onClick = onRetry) { Icon(Icons.Default.Refresh, contentDescription = "Coba lagi / reset state") }
+                    TextButton(onClick = { onSnackbar("Feedback demo dicatat secara lokal saja") }) { Text("Feedback") }
                     Text("Aksi pesan", Modifier.align(Alignment.CenterVertically))
                 }
             }
@@ -263,6 +264,7 @@ private fun ConversationPreview(
                 Row {
                     TextButton(onClick = { clipboard.setText(AnnotatedString(message)); onNotify("Pesan demo disalin") }) { Icon(Icons.Default.ContentCopy, null); Text("Copy") }
                     TextButton(onClick = onStreaming) { Text(if (streaming) "Stop demo" else "Resume demo") }
+                    TextButton(onClick = { onNotify("Feedback demo — tidak dikirim ke server") }) { Text("Feedback") }
                 }
             }
         }
