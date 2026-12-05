@@ -36,3 +36,12 @@ Gemini must also create a directly viewable, self-contained interactive review p
 The review page must expose the remaining component states as working local interactions (bottom sheet, menu, tabs, streaming, empty/error/offline, attachment placeholder, and message actions), with Phone 390px / Tablet 820px / Desktop 1120px presets and Light/Dark mode. Clearly label simulated or non-functional features. The report remains at `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`.
 
 The Android `:app` module is now a preview-only validation harness. Gemini should inspect and, if possible, build it. Report the exact command and environment. Do not claim success without logs or generated APK evidence.
+
+
+## Archived report — Phase 01 Final Audit 001
+
+- [Gemini independent report](PHASE-01-FINAL-AUDIT-GEMINI-001.md) — original Owner-supplied report archived unchanged.
+- Expected interactive review page: `review/phase-01-final-review-001/index.html`. Gemini referenced this page in the audit screenshot, but the HTML source has not yet been supplied to GitHub.
+- [ChatGPT cross-review and remediation log](../reports/chatgpt-reviews/PHASE-01-FINAL-AUDIT-CHATGPT-001.md).
+
+Gemini inspected commit `028b8703acaab94724da3d713070c0234ee24a3c` on 2026-12-04 and returned **NEEDS REVISION**. Preserve that report as historical independent evidence. Follow-up audits must use a new report ID and inspect the latest commit. A Gemini report is not Owner approval.
