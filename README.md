@@ -96,4 +96,11 @@ This is compile/package evidence only. Emulator/physical-device installation and
 - [UI Refinement 006 report](docs/reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md)
 - Compact Android windows use bottom navigation; Medium and Expanded windows use Navigation Rail.
 - Workspace width is constrained and centered; conversation composer is docked separately from scrollable message content.
-- CI run [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212) is the build evidence for this change; verify its final status before calling the refinement build-passed.
+- CI run [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212) **PASSED** `:app:assembleDebug`; artifact `nawakai-android-preview-debug` is available (artifact ID `15910251476`).
+
+
+### Adaptive UI Review Showcase 006
+
+- [Open interactive responsive review](docs/showcase/adaptive-layout-006/index.html)
+- [Read UI Refinement 006 report](docs/reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md)
+- Build passed: [GitHub Actions 47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212).
