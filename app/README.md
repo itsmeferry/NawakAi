@@ -7,35 +7,28 @@ This is a **Phase 01 UI validation shell**, not the production assistant runtime
 1. Clone or download the repository.
 2. Open the repository root (the folder containing `settings.gradle.kts`).
 3. Use JDK 17.
-4. Install Android SDK Platform 36 and the matching build tools when prompted.
+4. Install Android SDK Platform 36 and Build Tools 36.0.0 when prompted.
 5. Let Gradle sync, then run the `app` configuration on an emulator or connected Android device.
 
 Project coordinates:
 - Namespace / application ID: `com.nawakai.fsw`
-- Version: `0.1.0-beta` (versionCode 1)
-- Minimum SDK: 26
-- Compile / target SDK: 36
+- Version: `0.1.0-beta` (`versionCode = 1`)
+- Minimum SDK: `26`
+- Compile / target SDK: `36`
 - UI: Kotlin + Jetpack Compose + Material 3
 
-## What is implemented
+## What is implemented (Stage 4 refinement)
 
-- Aurora Signature fallback theme and Android Dynamic Color on Android 12+.
-- Component gallery, tabs, overflow menu, modal bottom sheet.
-- Conversation preview with simulated streaming and local composer.
-- Attachment affordance placeholder.
-- Message action placeholders.
-- Empty, error, offline, and loading/skeleton states.
+- Complete Aurora Signature semantic `ColorScheme` (`design-tokens.proposal.json`) + Android 12+ Dynamic Color + in-app `System / Light / Dark / Dynamic` preview mode selector (`NawakTheme.kt`).
+- Adaptive `BoxWithConstraints` layout: `NavigationBar` (`< 600dp`), `NavigationRail` (`600–839dp`, `>= 840dp`), width-constrained workspaces (`900dp` / `1120dp`), and edge-to-edge IME/navigation-bar insets.
+- Multi-turn local preview `ConversationWorkspace` with User & Assistant bubbles, metadata timestamps, `Copy`, `Retry`, `ThumbUp`/`ThumbDown` feedback, `More actions` overflow menu, coroutine streaming simulation + `Stop`, multiline composer, and dedicated `Attachment placeholder` dialog + removable `InputChip`.
+- Organized `PrimaryTabRow`, `FilterChip`, `SingleChoiceSegmentedButtonRow`, `ModalBottomSheet`, `DropdownMenu`, `AlertDialog`, `SnackbarHost`, `LinearProgressIndicator` & `CircularProgressIndicator`, and `Empty / Loading / Error / Offline` system states.
+- Unit tests (`src/test/java/com/nawakai/fsw/NawakPreviewLogicTest.kt`) and Compose UI instrumentation tests (`src/androidTest/java/com/nawakai/fsw/NawakAiComposeUiTest.kt`).
 
 All interactions are local demonstrations. No Gemini, Firebase, account, persistence, upload, or Skills execution is connected.
 
-## Known limitations
+## Known limitations & build status
 
-- **Verified build:** GitHub Actions run [47465356940](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940) passed `:app:assembleDebug` with JDK 17, Gradle 8.11.1, and Android SDK 36. It uploaded the `nawakai-android-preview-debug` artifact. This proves compilation and packaging only; installation and runtime/device validation remain pending.
-- The official Owner-supplied launcher pack is not yet present in the repository workspace; no replacement artwork is being created. Until the original pack is copied and verified, the app uses the platform default icon.
-- This module is a preview harness. It does not constitute production navigation, data architecture, or Phase 02 implementation.
-- Physical device, keyboard/IME, font scale, screen reader, and OEM launcher validation must be recorded separately.
-
-
-## CI build
-
-A GitHub Actions workflow at `.github/workflows/android-preview-build.yml` builds `:app:assembleDebug` on Android-module changes and uploads the debug APK as a workflow artifact. Check the repository Actions tab for the actual run result; source availability alone is not a build pass.
+- **Prior upstream CI build:** GitHub Actions run [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212) passed `:app:assembleDebug` on commit `d99a8d6e53c37dd76448c82d8e5671cea7ebd157` (`nawakai-android-preview-debug`).
+- **Stage 4 updated Kotlin/test files:** **IMPLEMENTED BUT NOT VERIFIED** in the Gemini sandbox (no JDK 17, Gradle, or Android SDK installed locally). Must be compiled via CI or Android Studio (`gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest`).
+- **Launcher integration:** **BLOCKED** pending Owner upload of `assets/launcher/NawakAi-Android-Launcher-Resources.zip`. No substitute launcher artwork has been added.
