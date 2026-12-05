@@ -172,7 +172,7 @@ private fun ComponentCoverageScreen() {
             Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Skill & tools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Bottom sheet preview dengan handle, konten, dan area aksi.")
-                listOf("Research", "Writing", "Coding").forEach { item -> AssistChip(onClick = { onSnackbar("$item dipilih (demo)") }, label = { Text(item) }) }
+                listOf("Research", "Writing", "Coding").forEach { item -> AssistChip(onClick = { notify("$item dipilih (demo)") }, label = { Text(item) }) }
                 Button(onClick = { sheetVisible = false }, modifier = Modifier.fillMaxWidth()) { Text("Selesai") }
                 Spacer(Modifier.height(24.dp))
             }
