@@ -398,8 +398,8 @@ fun NawakAiPhase01Screen(
                                 onClick = { startNewChat() },
                                 shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = AuroraBrandTokens.RoseLight,
-                                    contentColor = Color.White
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1226,7 +1226,7 @@ private fun ColumnScope.ChatWorkspaceView(
                         onClick = { if (canSend) onSend() },
                         enabled = canSend,
                         shape = RoundedCornerShape(14.dp),
-                        color = if (canSend) AuroraBrandTokens.RoseLight else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Box(
@@ -1236,7 +1236,7 @@ private fun ColumnScope.ChatWorkspaceView(
                             Icon(
                                 Icons.Outlined.ArrowUpward,
                                 contentDescription = "Kirim pesan lokal",
-                                tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (canSend) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
