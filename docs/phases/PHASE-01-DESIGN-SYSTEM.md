@@ -211,3 +211,32 @@ The Owner has authorized creation of a preview-only Android app module for Phase
 - ChatGPT preliminary audit: `../reports/chatgpt-reviews/PHASE-01-FINAL-AUDIT-CHATGPT-001.md`.
 
 Phase 01 remains IN_PROGRESS. The preview module and independent review do not constitute runtime/device validation or Owner approval.
+
+
+## 18. Gemini Final Audit cross-review and remediation — 2026-12-05
+
+The Owner supplied a Gemini audit screenshot with verdict **NEEDS REVISION**. Findings were cross-checked against current repository source and corrected where safely possible.
+
+Applied:
+- Compose `CoverageCard` duplicate content-lambda correction.
+- Separated local composer draft state from the assistant demo message.
+- Added local clipboard copy and snackbar feedback for demo actions.
+- Replaced no-op bottom-sheet chips with snackbar feedback.
+- Added local feedback affordances.
+- Made system bars follow the active Material color scheme rather than hard-coded Aurora Ink.
+- Reconciled legacy Indigo palette documents as superseded by Aurora Signature.
+- Corrected Master Builder preview SDK target from API 37 to API 36.
+- Corrected Responsive Validation 003 class labels to Medium 600–839px and Expanded >=840px; improved meaningful border tokens.
+
+Evidence:
+- ChatGPT cross-review and correction log: `../reports/chatgpt-reviews/PHASE-01-FINAL-AUDIT-CHATGPT-001.md`.
+- Android CI run 47332707623 caught the original duplicate Column content argument.
+- Android CI run 47465145306 caught an unresolved bottom-sheet snackbar callback after the first fix.
+- Latest source commits trigger another CI build; no successful APK is claimed until that run completes successfully.
+
+Gemini's screenshot shows an independent report and HTML review in its Owner Inspection Portal. The expected `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md` and `docs/GEMINI/review/phase-01-final-review-001/index.html` paths were not found in GitHub at cross-review time (404). They are not yet verified as committed repository artifacts.
+
+Still blocked / unverified:
+- Official launcher ZIP unavailable in the repository workspace; `app/src/main/res/` still needs original resources.
+- Live browser matrix, Android emulator/physical device, keyboard/IME, font scale, TalkBack, screen reader, and rendered border checks remain untested.
+- Phase 01 remains IN_PROGRESS; Phase 02 is NOT AUTHORIZED.
