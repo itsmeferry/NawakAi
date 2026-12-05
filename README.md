@@ -104,3 +104,9 @@ This is compile/package evidence only. Emulator/physical-device installation and
 - [Open interactive responsive review](docs/showcase/adaptive-layout-006/index.html)
 - [Read UI Refinement 006 report](docs/reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md)
 - Build passed: [GitHub Actions 47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212).
+
+### Phase 01 Finalization & Gemini-Adapted Preview (2026-12-05)
+- **Launcher Integration (`VERIFIED` CI Packaging):** Organized `assets/launcher/NawakAi-Launcher-W.zip` + compact Android ZIP, extracted **129 official resource files** into `app/src/main/res/`, linked `AndroidManifest.xml`, and enforced transparent in-app foreground rendering (`Color.Transparent`) per `PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`.
+- **Gemini-Adapted Mobile UX & Mockup 1 Parity:** Replaced compact bottom navigation with swipeable/slideable `ModalNavigationDrawer`, minimalist top header, ultra-rounded chat bubbles (`24dp`), Mockup 1 rounded step cards (`01`/`02`/`03`), and floating `28dp` pill composer.
+- **Latest Verified CI Build:** [GitHub Actions 47478100329](https://github.com/itsmeferry/NawakAi/actions/runs/47478100329) passed `:app:testDebugUnitTest`, `:app:assembleDebug`, and `Upload debug APK` (`nawakai-android-preview-debug`).
+- **Disposition (`PHASE-01-FINAL-AUDIT-GEMINI-002.md`):** `READY FOR OWNER PHASE 01 SIGN-OFF REVIEW` — physical Android device, TalkBack, and live browser visual validation remain `NOT TESTED`. **Phase 01: `IN_PROGRESS` · Phase 02: `NOT AUTHORIZED`.**

@@ -5,6 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NawakPreviewLogicTest {
+
     @Test
     fun classifyWindowWidthDp_matchesApprovedBreakpoints() {
         assertEquals(NawakWindowSizeClass.COMPACT, classifyWindowWidthDp(360f))
@@ -23,6 +24,14 @@ class NawakPreviewLogicTest {
         assertEquals(MessageRole.ASSISTANT, initial[1].role)
         assertEquals(3, initial[1].steps.size)
         assertEquals("01", initial[1].steps[0].number)
+    }
+
+    @Test
+    fun recentConversations_containsPhase01SampleThreads() {
+        val recent = NawakPreviewDefaults.recentConversations
+        assertEquals(3, recent.size)
+        assertTrue(recent.any { it.title == "Campaign concept" })
+        assertTrue(recent.any { it.title == "Product roadmap" })
     }
 
     @Test

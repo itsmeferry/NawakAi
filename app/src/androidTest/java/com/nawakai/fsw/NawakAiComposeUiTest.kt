@@ -10,6 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class NawakAiComposeUiTest {
+
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
@@ -19,6 +20,13 @@ class NawakAiComposeUiTest {
         composeRule.onNodeWithText("01 Persiapan & validasi").assertIsDisplayed()
         composeRule.onNodeWithText("02 Build & soft launch").assertIsDisplayed()
         composeRule.onNodeWithText("03 Launch & optimasi").assertIsDisplayed()
+    }
+
+    @Test
+    fun slideNavigationDrawer_opensMenuAndRecentConversations() {
+        composeRule.onNodeWithContentDescription("Buka menu geser").performClick()
+        composeRule.onNodeWithText("Percakapan baru").assertIsDisplayed()
+        composeRule.onNodeWithText("Semua").assertIsDisplayed()
     }
 
     @Test

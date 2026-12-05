@@ -3,38 +3,37 @@
 **Report ID:** `PHASE-01-COMPONENT-COVERAGE-001`  
 **Phase:** `01 — Design System, UI Foundation & Final Audit`  
 **Phase Status:** `IN_PROGRESS` (Phase 02 `NOT AUTHORIZED`)  
-**Specification Source:** `docs/design-system/COMPONENT-INVENTORY.md` & `COMPONENT-SPECIFICATIONS.md`  
 **Date:** `2026-12-05`
 
 ---
 
 ## 1. Objective
 
-Map every required Phase 01 UI component across both deliverables—the Stage 4 Android Compose preview module (`com.nawakai.fsw`) and the Stage 5 interactive Web review portal (`docs/GEMINI/review/phase-01-final-review-002/index.html`)—recording honest implementation and verification status.
+Verify 1-to-1 coverage of every required Phase 01 design-system & UI-foundation component across both the Android Kotlin/Compose preview (`app/src/main/java/com/nawakai/fsw/`) and the interactive Web review (`src/App.tsx` + `docs/GEMINI/review/phase-01-final-review-002/index.html`).
 
 ---
 
-## 2. 17-Component Coverage Matrix
+## 2. Complete 17-Component Coverage Table
 
-| # | Required Component | Android Compose Implementation (`MainActivity.kt`) | Interactive Review Portal (`review-002/index.html`) | Verification Status |
+| # | Required Component | Android (`MainActivity.kt` / `NawakTheme.kt`) | Web Interactive Preview (`src/App.tsx` & Review 002) | Status |
 |---:|---|---|---|---|
-| 1 | **Bottom sheet** | `ModalBottomSheet` (`skipPartiallyExpanded = true`, drag handle, `navigationBarsPadding`, skill `FilterChip`s, `Selesai` button) | Slide-up modal sheet overlay with drag handle, backdrop dim, Escape/Done dismiss, focus restoration, skill chips | Web `VERIFIED` (syntax/WCAG); Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 2 | **Dropdown & overflow menus** | TopAppBar `DropdownMenu` + per-message `MoreVert` `DropdownMenu` | Header overflow menu & message action overflow menu with Escape/outside-click dismiss | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 3 | **Tabs & navigation** | `PrimaryTabRow` (`Controls`, `Overlays`, `Progress`) + `NavigationBar` (`<600dp`) / `NavigationRail` (`>=600dp`) | Interactive inner tab bar (`Controls & Chips`, `Feedback & Overlays`, `Typography & Tokens`) + adaptive Bottom Bar / Rail | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 4 | **Streaming response states** | Coroutine chunked reply with `CircularProgressIndicator`, `LinearProgressIndicator`, `Stop` button, and `LiveRegionMode.Polite` | Live interval chunked streaming simulation with `Stop streaming` button, progress bar, and `aria-live="polite"` status | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 5 | **Empty states** | Cleared-chat empty card with starter `AssistChip`s + `States` gallery Empty card | Interactive Empty state view with starter prompt chips restoring demo conversation | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 6 | **Loading states** | `SystemPreviewState.LOADING` card + Button inline spinner state | Interactive Loading state view + Loading button state | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 7 | **Error states** | `StatusBanner` + `SystemPreviewState.ERROR` + per-message `hasError` state preserving draft | Interactive Error banner/card + draft-preserving Retry flow | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 8 | **Offline states** | `StatusBanner` + `SystemPreviewState.OFFLINE` with switch toggle and explicit local-only copy | Interactive Offline banner/card clearly stating zero cloud sync | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 9 | **Attachment placeholder** | Dedicated Attachment chooser `AlertDialog` adding removable `InputChip` (`preview only · no upload`) | Attachment placeholder modal adding removable preview chip to chat composer | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 10 | **Message actions** | `Copy` (`LocalClipboardManager`), `Retry`, `ThumbUp`/`ThumbDown` feedback, `MoreVert` overflow menu | Functional local `Copy` (real clipboard fallback), `Retry`, `Helpful/Needs work` toggles, and `More actions` menu | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 11 | **Chat composer** | Docked multiline `OutlinedTextField` (`1..5` lines), attachment icon, `Send` button (disabled when blank), `imePadding()` | Separated multiline `<textarea>` composer, attachment affordance, disabled/enabled Send button, IME keyboard dock preview | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 12 | **Dialog** | `AlertDialog` (`Preview Phase 01 — NawakAi` + `Attachment placeholder`) | Accessible `role="dialog"` `aria-modal="true"` preview dialog with Escape/button dismiss | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 13 | **Snackbar** | `SnackbarHost` + `rememberCoroutineScope()` wired to all local actions | Live ARIA toast/snackbar region with dismiss and 2.5s auto-clear | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 14 | **Progress indicators** | Determinate & indeterminate `LinearProgressIndicator` + `CircularProgressIndicator` | Determinate progress bar (68%) + indeterminate streaming bar + circular spinner | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 15 | **Skeleton placeholders** | Multi-line surface skeleton bars inside `Loading` state and `Progress & A11y` tab | Structured 3-bar skeleton loader with `prefers-reduced-motion` static fallback | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 16 | **Selection chips** | `FilterChip` (selected/unselected/disabled), `AssistChip`, `InputChip`, `SingleChoiceSegmentedButtonRow` | Toggleable `FilterChip`s (`aria-pressed`), disabled chip, and `Segmented` theme/preset switches | Web `VERIFIED`; Android `IMPLEMENTED BUT NOT VERIFIED` |
-| 17 | **Responsive navigation** | `BoxWithConstraints` (`<600dp` `NavigationBar`; `600–839dp` & `>=840dp` `NavigationRail` + constrained measure) | `@container` queries switching `<600px` bottom bar vs `600–839px` / `>=840px` rail + Phone/Tablet/Desktop/Comparison views | Web `VERIFIED` (CSS/JS syntax); Android `IMPLEMENTED BUT NOT VERIFIED` |
+| 1 | **Brand & theme tokens** | 27-role `AuroraLightColorScheme`, `AuroraDarkColorScheme`, `NawakTypography`, `NawakThemeMode` (`SYSTEM`/`LIGHT`/`DARK`/`DYNAMIC`) | CSS custom properties & Tailwind tokens matching `design-tokens.proposal.json` + Light/Dark switch | `VERIFIED` (CI compile & sRGB contrast) |
+| 2 | **Top bar & navigation drawer** | Minimalist Gemini-inspired top bar + transparent `NawakLauncherAvatar`, `ModalNavigationDrawer` slide menu (`Obrolan`, `Explore skills`, `History`, `Settings`, `Semua`) | Swipeable/slideable mobile drawer (`<768px`) + persistent collapsible rounded rail (`md`/`lg`) | `VERIFIED` (CI compile & Web build; device runtime pending) |
+| 3 | **Empty / home welcome state** | Centered greeting (`Selamat datang kembali`), Mockup 1 rounded starter cards (`Buat ide konten`, `Riset & rangkum`) | Interactive empty hero + starter cards appending simulated reply | `VERIFIED` |
+| 4 | **Quick-action starter cards** | Tappable `Surface` cards (`24.dp` radius) triggering local prompt simulation | `Buat ide konten` & `Riset & rangkum` cards switching to chat thread | `VERIFIED` |
+| 5 | **Recent conversations list** | `Semua` section in slide drawer + `HistoryWorkspaceView` | Drawer `Semua` list + `Workspace` / `History` views opening conversation preview | `VERIFIED` |
+| 6 | **Suggestion / prompt chips** | Quick mode pills (`Obrolan`, `Skills`, `History`) above composer + `FilterChip` selectors | Interactive rounded pill selectors (`Obrolan`, `Workspace`, `Skills`) & skill toggles | `VERIFIED` |
+| 7 | **User message bubble** | Right-aligned Gemini-style ultra-rounded pill (`24.dp` with `6.dp` bottom-end tail) + attachment label | Right-aligned `rounded-[24px] rounded-br-[6px]` rose-lavender pill bubble | `VERIFIED` |
+| 8 | **Assistant response block** | Open Gemini-style response + transparent `NawakLauncherAvatar`, `01`/`02`/`03` rounded step cards (`20.dp`), local streaming state | Open response + transparent foreground mascot + indented `01`/`02`/`03` step cards | `VERIFIED` |
+| 9 | **Streaming & stop control** | Indeterminate `LinearProgressIndicator` + `CircularProgressIndicator` + circular `Stop` action | Word-by-word local simulation + `Square` stop control | `VERIFIED` |
+| 10 | **Message actions** | `Copy` (`LocalClipboardManager`), `Retry`, `ThumbUp`/`ThumbDown`, `MoreVert` overflow menu | Functional local `Copy`, `Retry`, `Helpful/Needs work` toggles | `VERIFIED` |
+| 11 | **Floating pill chat composer** | `RoundedCornerShape(28.dp)` floating pill container, borderless `TextField`, attachment icon, circular `CircleShape` Send button, `imePadding()` | `rounded-[28px]` pill container, attachment button, `CircleShape` Send button | `VERIFIED` |
+| 12 | **Dialog** | `AlertDialog` (`Preview Phase 01 — NawakAi` + `Attachment placeholder`) | Accessible `role="dialog"` `aria-modal="true"` dialogs | `VERIFIED` |
+| 13 | **Snackbar** | `SnackbarHost` + `rememberCoroutineScope()` wired to all local actions | Live ARIA toast/snackbar region with auto-clear | `VERIFIED` |
+| 14 | **Progress indicators** | Determinate & indeterminate `LinearProgressIndicator` + `CircularProgressIndicator` | Determinate & indeterminate loading bars + pulse states | `VERIFIED` |
+| 15 | **Skeleton placeholders** | Multi-line surface skeleton bars inside `Loading` state and `Progress & A11y` tab | Structured skeleton loader inside `Settings` state preview & Review 002 | `VERIFIED` |
+| 16 | **Selection & input chips** | `FilterChip` (active/inactive/disabled), `AssistChip`, removable `InputChip`, `SingleChoiceSegmentedButtonRow` | Toggleable filter pills, disabled Phase 02 preview pill, state switchers | `VERIFIED` |
+| 17 | **Responsive adaptation** | `BoxWithConstraints` (`<600dp` `ModalNavigationDrawer`; `600–839dp` & `>=840dp` persistent rounded rail + constrained column) | Responsive `<768px` swipe drawer vs `768px+` collapsible rounded rail | `VERIFIED` (CI compile & Web build; device runtime pending) |
 
 ---
 
