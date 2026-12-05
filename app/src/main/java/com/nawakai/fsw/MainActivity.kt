@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,7 +44,11 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
@@ -56,6 +61,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,10 +74,9 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -84,7 +89,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -174,6 +182,7 @@ fun NawakAiPhase01Screen(
     var previewSystemState by rememberSaveable { mutableStateOf(SystemPreviewState.EMPTY) }
     var simulatedLoadingButton by remember { mutableStateOf(false) }
 
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -181,8 +190,11 @@ fun NawakAiPhase01Screen(
     val listState = rememberLazyListState()
     var streamingJob by remember { mutableStateOf<Job?>(null) }
 
-    BackHandler(enabled = showSkillsSheet || showAttachmentDialog || showAboutDialog || destination != NawakDestination.CHAT) {
+    BackHandler(
+        enabled = drawerState.isOpen || showSkillsSheet || showAttachmentDialog || showAboutDialog || destination != NawakDestination.CHAT
+    ) {
         when {
+            drawerState.isOpen -> scope.launch { drawerState.close() }
             showSkillsSheet -> showSkillsSheet = false
             showAttachmentDialog -> showAttachmentDialog = false
             showAboutDialog -> showAboutDialog = false
@@ -197,14 +209,15 @@ fun NawakAiPhase01Screen(
         }
     }
 
-    fun startNewChat() {
+    fun startNewChat(clearToEmpty: Boolean = false) {
         streamingJob?.cancel()
         isStreaming = false
-        messages = NawakPreviewDefaults.initialMessages()
+        messages = if (clearToEmpty) emptyList() else NawakPreviewDefaults.initialMessages()
         activeAttachment = null
         draft = ""
         destination = NawakDestination.CHAT
-        showMessage("Percakapan preview dimulai ulang (lokal)")
+        scope.launch { drawerState.close() }
+        showMessage(if (clearToEmpty) "Obrolan baru siap (lokal)" else "Percakapan contoh dimuat")
     }
 
     fun cancelStreaming() {
@@ -253,10 +266,12 @@ fun NawakAiPhase01Screen(
         if (customPrompt == null) draft = ""
         activeAttachment = null
         showErrorBanner = false
+        destination = NawakDestination.CHAT
         isStreaming = true
 
         streamingJob?.cancel()
         streamingJob = scope.launch {
+            drawerState.close()
             listState.animateScrollToItem((messages.size - 1).coerceAtLeast(0))
             val fullReply = buildSimulatedAssistantReply(textToSend, attachedForMessage)
             val chunks = fullReply.split(" ")
@@ -284,8 +299,8 @@ fun NawakAiPhase01Screen(
     }
 
     fun retryAssistantMessage(msgId: String) {
-        val idx = messages.indexOfFirst { it.id == msgId }
-        val priorPrompt = if (idx > 0) messages[idx - 1].text else "Bantu susun rencana peluncuran produk digital."
+        val idxMsg = messages.indexOfFirst { it.id == msgId }
+        val priorPrompt = if (idxMsg > 0) messages[idxMsg - 1].text else "Bantu susun rencana peluncuran produk digital."
         messages = messages.map { m ->
             if (m.id == msgId) {
                 m.copy(
@@ -299,294 +314,310 @@ fun NawakAiPhase01Screen(
         showMessage("Respons lokal diulang")
     }
 
+    @Composable
+    fun NavigationMenuContent(
+        modifier: Modifier = Modifier,
+        headerSubtitle: String
+    ) {
+        Column(
+            modifier = modifier
+                .fillMaxHeight()
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            ) {
+                NawakLauncherAvatar(size = 38.dp, cornerRadius = 10.dp)
+                Column {
+                    Text(
+                        text = "NawakAi",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = headerSubtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Gemini-style pill "Percakapan baru"
+            Button(
+                onClick = { startNewChat(clearToEmpty = true) },
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+            ) {
+                Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Percakapan baru", fontWeight = FontWeight.SemiBold)
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            val drawerDestinations = listOf(
+                NawakDestination.CHAT to Icons.Outlined.ChatBubbleOutline,
+                NawakDestination.EXPLORE_SKILLS to Icons.Outlined.AutoAwesome,
+                NawakDestination.HISTORY to Icons.Outlined.History,
+                NawakDestination.SETTINGS to Icons.Outlined.Settings
+            )
+            drawerDestinations.forEach { (item, icon) ->
+                val selected = destination == item
+                Surface(
+                    onClick = {
+                        destination = item
+                        scope.launch { drawerState.close() }
+                    },
+                    shape = CircleShape,
+                    color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Text(
+                            text = if (item == NawakDestination.CHAT) "Obrolan" else item.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+
+            Text(
+                text = "Semua",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                NawakPreviewDefaults.recentConversations.forEach { conv ->
+                    Surface(
+                        onClick = {
+                            if (conv.id == "hist-3") {
+                                startNewChat(clearToEmpty = false)
+                            } else {
+                                triggerLocalSend("Ringkas topik: ${conv.title}")
+                            }
+                        },
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = conv.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "I",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "itsmefsw",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Phase 01 Preview",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        val nextMode = if (themeMode == NawakThemeMode.DARK) NawakThemeMode.LIGHT else NawakThemeMode.DARK
+                        onThemeModeChange(nextMode)
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (themeMode == NawakThemeMode.DARK) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = "Ganti tema"
+                    )
+                }
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.surface)
     ) {
         val availableWidthDp = maxWidth.value.toInt()
         val windowSizeClass = classifyWindowWidthDp(maxWidth.value)
         val isCompact = windowSizeClass == NawakWindowSizeClass.COMPACT
         val isExpanded = windowSizeClass == NawakWindowSizeClass.EXPANDED
 
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            bottomBar = {
-                if (isCompact) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        val compactItems = listOf(
-                            NawakDestination.CHAT to Icons.Outlined.ChatBubbleOutline,
-                            NawakDestination.EXPLORE_SKILLS to Icons.Outlined.AutoAwesome,
-                            NawakDestination.HISTORY to Icons.Outlined.History,
-                            NawakDestination.SETTINGS to Icons.Outlined.Settings
-                        )
-                        compactItems.forEach { (item, icon) ->
-                            val selected = destination == item
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { destination = item },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = {
-                                    Text(
-                                        text = when (item) {
-                                            NawakDestination.EXPLORE_SKILLS -> "Skills"
-                                            else -> item.label
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = isCompact,
+            drawerContent = {
+                ModalDrawerSheet(
+                    drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.width(296.dp)
+                ) {
+                    NavigationMenuContent(
+                        modifier = Modifier.statusBarsPadding().navigationBarsPadding(),
+                        headerSubtitle = "Aurora Signature"
+                    )
+                }
+            }
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = MaterialTheme.colorScheme.surface,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    // Persistent rounded rail on Tablet & Desktop matching Mockup 1
+                    if (!isCompact) {
+                        Surface(
+                            modifier = Modifier
+                                .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
+                                .width(if (isExpanded) 268.dp else 232.dp)
+                                .fillMaxHeight()
+                                .statusBarsPadding(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            NavigationMenuContent(
+                                headerSubtitle = "${windowSizeClass.label} ($availableWidthDp dp)"
                             )
                         }
                     }
-                }
-            }
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                // Medium uses Soft Pearl-Lavender Rail; Expanded uses Aurora Ink Dark Sidebar (matching the mockups)
-                if (!isCompact) {
-                    val darkRail = isExpanded
-                    val railBg = if (darkRail) AuroraBrandTokens.AuroraInk else MaterialTheme.colorScheme.surfaceContainerLow
-                    val railFg = if (darkRail) Color(0xFFF3EDF7) else MaterialTheme.colorScheme.onSurface
-                    val railMuted = if (darkRail) Color(0xFFBDB2C8) else MaterialTheme.colorScheme.onSurfaceVariant
-                    val activePillBg = if (darkRail) Color(0xFF2C2235) else MaterialTheme.colorScheme.surfaceContainerHighest
-                    val activePillFg = if (darkRail) Color(0xFFF9A8D4) else MaterialTheme.colorScheme.primary
 
-                    Surface(
+                    // Clean Main Chat & Workspace Canvas (Gemini-style uncluttered header & chat)
+                    Box(
                         modifier = Modifier
-                            .width(if (isExpanded) 244.dp else 212.dp)
-                            .fillMaxHeight()
-                            .statusBarsPadding(),
-                        color = railBg,
-                        contentColor = railFg
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.TopCenter
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp, vertical = 18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .fillMaxHeight()
+                                .widthIn(max = windowSizeClass.maxContentWidthDp.dp)
+                                .padding(horizontal = if (isCompact) 14.dp else 24.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            ) {
-                                NawakLauncherAvatar(size = 38.dp, cornerRadius = 10.dp)
-                                Column {
-                                    Text(
-                                        text = "NawakAi",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = railFg
-                                    )
-                                    Text(
-                                        text = if (isExpanded) "Aurora Signature" else "Phase 01 Preview",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = railMuted
-                                    )
-                                }
-                            }
-
-                            Button(
-                                onClick = { startNewChat() },
-                                shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .minimumInteractiveComponentSize()
-                            ) {
-                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("New chat", fontWeight = FontWeight.SemiBold)
-                            }
-
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = "WORKSPACE",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = railMuted,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            )
-
-                            val railDestinations = listOf(
-                                NawakDestination.CHAT to Icons.Outlined.ChatBubbleOutline,
-                                NawakDestination.EXPLORE_SKILLS to Icons.Outlined.AutoAwesome,
-                                NawakDestination.HISTORY to Icons.Outlined.History,
-                                NawakDestination.SETTINGS to Icons.Outlined.Settings
-                            )
-                            railDestinations.forEach { (item, icon) ->
-                                val selected = destination == item
-                                Surface(
-                                    onClick = { destination = item },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) activePillBg else Color.Transparent,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .minimumInteractiveComponentSize()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = null,
-                                            tint = if (selected) activePillFg else railMuted,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = item.label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (selected) activePillFg else railFg,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(Modifier.weight(1f))
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (darkRail) Color(0xFF231D2D) else MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = "${windowSizeClass.label} ($availableWidthDp dp)",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = railFg
-                                    )
-                                    Text(
-                                        text = "Phase 01 Preview Only",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = railMuted
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Main Content Workspace
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .widthIn(max = windowSizeClass.maxContentWidthDp.dp)
-                            .padding(horizontal = if (isCompact) 14.dp else 24.dp)
-                    ) {
-                        // Top Compact/Medium/Expanded Workspace Header
-                        if (isCompact) {
-                            Spacer(Modifier.height(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    NawakLauncherAvatar(size = 42.dp, cornerRadius = 12.dp)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "NawakAi",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "Your personal AI",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    IconButton(onClick = { showSkillsSheet = true }) {
-                                        Icon(Icons.Outlined.Tune, contentDescription = "Buka skill preview")
-                                    }
-                                    Box {
-                                        IconButton(onClick = { showOverflowMenu = true }) {
-                                            Icon(Icons.Outlined.MoreVert, contentDescription = "Menu lainnya")
-                                        }
-                                        OverflowMenuContent(
-                                            expanded = showOverflowMenu,
-                                            onDismiss = { showOverflowMenu = false },
-                                            onNewChat = {
-                                                showOverflowMenu = false
-                                                startNewChat()
-                                            },
-                                            onOpenSkills = {
-                                                showOverflowMenu = false
-                                                showSkillsSheet = true
-                                            },
-                                            onClearChat = {
-                                                showOverflowMenu = false
-                                                messages = emptyList()
-                                                showMessage("Percakapan preview dibersihkan")
-                                            },
-                                            onShowAbout = {
-                                                showOverflowMenu = false
-                                                showAboutDialog = true
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
+                            // Minimalist Top App Bar (Menu slide toggle + Transparent NawakAi Mascot + Skills + Overflow)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 14.dp, bottom = 8.dp),
+                                    .padding(top = 6.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (isCompact) {
+                                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                            Icon(Icons.Outlined.Menu, contentDescription = "Buka menu geser")
+                                        }
+                                    }
+                                    NawakLauncherAvatar(size = 30.dp, cornerRadius = 8.dp)
                                     Text(
                                         text = when (destination) {
-                                            NawakDestination.CHAT ->
-                                                if (isExpanded) "Chat" else "Chat / New conversation"
+                                            NawakDestination.CHAT -> "NawakAi"
                                             else -> destination.label
                                         },
-                                        style = MaterialTheme.typography.titleLarge,
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.semantics { heading() }
                                     )
-                                    Text(
-                                        text = "Your personal AI workspace",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                                    ) {
+                                        Text(
+                                            text = "Aurora",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    FilledTonalButton(onClick = { showSkillsSheet = true }) {
-                                        Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Skills")
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    IconButton(onClick = { showSkillsSheet = true }) {
+                                        Icon(Icons.Outlined.Tune, contentDescription = "Buka skill preview")
+                                    }
+                                    IconButton(onClick = { startNewChat(clearToEmpty = true) }) {
+                                        Icon(Icons.Outlined.EditNote, contentDescription = "Percakapan baru")
                                     }
                                     Box {
                                         IconButton(onClick = { showOverflowMenu = true }) {
@@ -597,7 +628,7 @@ fun NawakAiPhase01Screen(
                                             onDismiss = { showOverflowMenu = false },
                                             onNewChat = {
                                                 showOverflowMenu = false
-                                                startNewChat()
+                                                startNewChat(clearToEmpty = false)
                                             },
                                             onOpenSkills = {
                                                 showOverflowMenu = false
@@ -616,110 +647,105 @@ fun NawakAiPhase01Screen(
                                     }
                                 }
                             }
-                        }
 
-                        if (isOffline) {
-                            StatusBanner(
-                                text = "Offline preview — pesan tetap lokal tanpa sinkronisasi cloud.",
-                                isError = false,
-                                actionLabel = "Online",
-                                onAction = { isOffline = false }
-                            )
-                        }
-                        if (showErrorBanner) {
-                            StatusBanner(
-                                text = "Simulasi error aktif — draf pesan tetap tersimpan.",
-                                isError = true,
-                                actionLabel = "Coba lagi",
-                                onAction = {
-                                    showErrorBanner = false
-                                    isOffline = false
-                                    showMessage("State pulih (lokal)")
+                            if (isOffline) {
+                                StatusBanner(
+                                    text = "Offline preview — pesan tetap lokal tanpa sinkronisasi cloud.",
+                                    isError = false,
+                                    actionLabel = "Online",
+                                    onAction = { isOffline = false }
+                                )
+                            }
+                            if (showErrorBanner) {
+                                StatusBanner(
+                                    text = "Simulasi error aktif — draf pesan tetap tersimpan.",
+                                    isError = true,
+                                    actionLabel = "Coba lagi",
+                                    onAction = {
+                                        showErrorBanner = false
+                                        isOffline = false
+                                        showMessage("State pulih (lokal)")
+                                    }
+                                )
+                            }
+
+                            when (destination) {
+                                NawakDestination.CHAT -> {
+                                    ChatWorkspaceView(
+                                        messages = messages,
+                                        draft = draft,
+                                        activeAttachment = activeAttachment,
+                                        isStreaming = isStreaming,
+                                        listState = listState,
+                                        onDraftChange = { draft = it },
+                                        onSend = { triggerLocalSend() },
+                                        onStarterSelect = { triggerLocalSend(it) },
+                                        onStopStreaming = { cancelStreaming() },
+                                        onOpenAttachmentDialog = { showAttachmentDialog = true },
+                                        onRemoveAttachment = { activeAttachment = null },
+                                        onCopyMessage = { text ->
+                                            clipboard.setText(AnnotatedString(text))
+                                            showMessage("Teks disalin ke clipboard")
+                                        },
+                                        onRetryMessage = { msgId -> retryAssistantMessage(msgId) },
+                                        onFeedbackChange = { msgId, feedback ->
+                                            messages = messages.map { m ->
+                                                if (m.id == msgId) m.copy(feedback = feedback) else m
+                                            }
+                                        },
+                                        onRestoreInitial = { startNewChat(clearToEmpty = false) },
+                                        onOpenSkills = { showSkillsSheet = true },
+                                        onOpenHistory = { destination = NawakDestination.HISTORY }
+                                    )
                                 }
-                            )
-                        }
 
-                        when (destination) {
-                            NawakDestination.CHAT -> {
-                                ChatWorkspaceView(
-                                    messages = messages,
-                                    draft = draft,
-                                    activeAttachment = activeAttachment,
-                                    isStreaming = isStreaming,
-                                    listState = listState,
-                                    onDraftChange = { draft = it },
-                                    onSend = { triggerLocalSend() },
-                                    onStarterSelect = { triggerLocalSend(it) },
-                                    onStopStreaming = { cancelStreaming() },
-                                    onOpenAttachmentDialog = { showAttachmentDialog = true },
-                                    onRemoveAttachment = { activeAttachment = null },
-                                    onCopyMessage = { content ->
-                                        clipboard.setText(AnnotatedString(content))
-                                        showMessage("Pesan disalin ke clipboard")
-                                    },
-                                    onRetryMessage = { msgId -> retryAssistantMessage(msgId) },
-                                    onFeedbackChange = { msgId, nextFeedback ->
-                                        messages = messages.map { m ->
-                                            if (m.id == msgId) m.copy(feedback = nextFeedback) else m
-                                        }
-                                    },
-                                    onRestoreInitial = { startNewChat() }
-                                )
-                            }
+                                NawakDestination.EXPLORE_SKILLS -> {
+                                    ExploreSkillsView(
+                                        selectedSkills = selectedSkills,
+                                        onToggleSkill = { skill ->
+                                            selectedSkills = if (skill in selectedSkills) selectedSkills - skill else selectedSkills + skill
+                                        },
+                                        onApplyPrompt = { prompt -> triggerLocalSend(prompt) },
+                                        onOpenSheet = { showSkillsSheet = true }
+                                    )
+                                }
 
-                            NawakDestination.EXPLORE_SKILLS -> {
-                                ExploreSkillsView(
-                                    selectedSkills = selectedSkills,
-                                    onToggleSkill = { skill ->
-                                        selectedSkills = if (skill in selectedSkills) {
-                                            selectedSkills - skill
-                                        } else {
-                                            selectedSkills + skill
-                                        }
-                                    },
-                                    onApplyPrompt = { prompt ->
-                                        destination = NawakDestination.CHAT
-                                        triggerLocalSend(prompt)
-                                    },
-                                    onOpenSheet = { showSkillsSheet = true }
-                                )
-                            }
+                                NawakDestination.HISTORY -> {
+                                    HistoryWorkspaceView(
+                                        onOpenConversation = { title ->
+                                            destination = NawakDestination.CHAT
+                                            showMessage("Membuka preview: $title")
+                                        },
+                                        onStartNewChat = { startNewChat(clearToEmpty = false) }
+                                    )
+                                }
 
-                            NawakDestination.HISTORY -> {
-                                HistoryWorkspaceView(
-                                    onOpenConversation = { title ->
-                                        destination = NawakDestination.CHAT
-                                        showMessage("Membuka preview: $title")
-                                    },
-                                    onStartNewChat = { startNewChat() }
-                                )
-                            }
-
-                            NawakDestination.SETTINGS -> {
-                                SettingsAndGalleryView(
-                                    themeMode = themeMode,
-                                    onThemeModeChange = onThemeModeChange,
-                                    isOffline = isOffline,
-                                    onOfflineToggle = { isOffline = it },
-                                    showErrorBanner = showErrorBanner,
-                                    onErrorToggle = { showErrorBanner = it },
-                                    selectedTab = selectedSettingsTab,
-                                    onTabSelect = { selectedSettingsTab = it },
-                                    previewState = previewSystemState,
-                                    onPreviewStateChange = { previewSystemState = it },
-                                    simulatedLoadingButton = simulatedLoadingButton,
-                                    onTriggerLoading = {
-                                        scope.launch {
-                                            simulatedLoadingButton = true
-                                            delay(900)
-                                            simulatedLoadingButton = false
-                                            showMessage("Simulasi loading selesai")
-                                        }
-                                    },
-                                    onOpenDialog = { showAboutDialog = true },
-                                    onShowSnackbar = { showMessage("Snackbar preview Aurora Signature aktif") },
-                                    isTwoColumn = !isCompact
-                                )
+                                NawakDestination.SETTINGS -> {
+                                    SettingsAndGalleryView(
+                                        themeMode = themeMode,
+                                        onThemeModeChange = onThemeModeChange,
+                                        isOffline = isOffline,
+                                        onOfflineToggle = { isOffline = it },
+                                        showErrorBanner = showErrorBanner,
+                                        onErrorToggle = { showErrorBanner = it },
+                                        selectedTab = selectedSettingsTab,
+                                        onTabSelect = { selectedSettingsTab = it },
+                                        previewState = previewSystemState,
+                                        onPreviewStateChange = { previewSystemState = it },
+                                        simulatedLoadingButton = simulatedLoadingButton,
+                                        onTriggerLoading = {
+                                            scope.launch {
+                                                simulatedLoadingButton = true
+                                                delay(900)
+                                                simulatedLoadingButton = false
+                                                showMessage("Simulasi loading selesai")
+                                            }
+                                        },
+                                        onOpenDialog = { showAboutDialog = true },
+                                        onShowSnackbar = { showMessage("Snackbar preview Aurora Signature aktif") },
+                                        isTwoColumn = !isCompact
+                                    )
+                                }
                             }
                         }
                     }
@@ -908,7 +934,9 @@ private fun ColumnScope.ChatWorkspaceView(
     onCopyMessage: (String) -> Unit,
     onRetryMessage: (String) -> Unit,
     onFeedbackChange: (String, MessageFeedback) -> Unit,
-    onRestoreInitial: () -> Unit
+    onRestoreInitial: () -> Unit,
+    onOpenSkills: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     LazyColumn(
         state = listState,
@@ -916,7 +944,7 @@ private fun ColumnScope.ChatWorkspaceView(
             .weight(1f)
             .fillMaxWidth(),
         contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "hero-greeting") {
             Column(
@@ -941,32 +969,27 @@ private fun ColumnScope.ChatWorkspaceView(
             item(key = "empty-state-hub") {
                 Column(
                     modifier = Modifier.widthIn(max = 720.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     NawakPreviewDefaults.starterCards.forEach { card ->
                         Surface(
                             onClick = { onStarterSelect(card.prompt) },
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = if (card.isSkyAccent) {
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
                             } else {
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = card.title,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (card.isSkyAccent) {
-                                        MaterialTheme.colorScheme.onTertiaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    }
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = card.subtitle,
@@ -977,30 +1000,11 @@ private fun ColumnScope.ChatWorkspaceView(
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
+                    OutlinedButton(
+                        onClick = onRestoreInitial,
+                        shape = CircleShape
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "NawakAi Assistant",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Siap bantu kamu menyusun ide, riset, dan workflow.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(onClick = onRestoreInitial) {
-                                Text("Muat contoh percakapan")
-                            }
-                        }
+                        Text("Muat contoh percakapan")
                     }
                 }
             }
@@ -1009,17 +1013,23 @@ private fun ColumnScope.ChatWorkspaceView(
                 var itemMenuOpen by remember { mutableStateOf(false) }
 
                 if (msg.role == MessageRole.USER) {
+                    // Gemini-style ultra-rounded pill chat bubble
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(
+                                topStart = 24.dp,
+                                topEnd = 24.dp,
+                                bottomStart = 24.dp,
+                                bottomEnd = 6.dp
+                            ),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f),
                             modifier = Modifier.widthIn(max = 520.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 msg.attachmentLabel?.let { label ->
@@ -1038,6 +1048,7 @@ private fun ColumnScope.ChatWorkspaceView(
                         }
                     }
                 } else {
+                    // Clean open Gemini-style assistant response + Mockup 1 rounded step cards
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1070,7 +1081,7 @@ private fun ColumnScope.ChatWorkspaceView(
 
                         msg.steps.forEach { step ->
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()
@@ -1159,86 +1170,142 @@ private fun ColumnScope.ChatWorkspaceView(
         }
     }
 
-    // Composer matching mockup pill-border + Rose squircle ↑ send button
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    // Subtle Gemini-style mode pills ("Obrolan", "Skills", "History") above floating pill composer
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 720.dp)
-            .padding(vertical = 8.dp)
             .imePadding()
+            .padding(bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (activeAttachment != null) {
-                FlowRow {
-                    InputChip(
-                        selected = true,
-                        onClick = onRemoveAttachment,
-                        label = { Text("${activeAttachment.fileName} (preview)") },
-                        trailingIcon = {
-                            Icon(Icons.Outlined.Close, contentDescription = "Hapus lampiran", modifier = Modifier.size(16.dp))
-                        }
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
             ) {
-                IconButton(onClick = onOpenAttachmentDialog) {
-                    Icon(Icons.Outlined.AttachFile, contentDescription = "Tambah lampiran placeholder")
+                Text(
+                    text = "Obrolan",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+            Surface(
+                onClick = onOpenSkills,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Text(
+                    text = "Skills",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+            Surface(
+                onClick = onOpenHistory,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Text(
+                    text = "History",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        // Gemini-style Floating Ultra-Rounded Pill Composer (borderless TextField + Circular ↑ button)
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (activeAttachment != null) {
+                    FlowRow(modifier = Modifier.padding(horizontal = 4.dp)) {
+                        InputChip(
+                            selected = true,
+                            onClick = onRemoveAttachment,
+                            label = { Text("${activeAttachment.fileName} (preview)") },
+                            trailingIcon = {
+                                Icon(Icons.Outlined.Close, contentDescription = "Hapus lampiran", modifier = Modifier.size(16.dp))
+                            }
+                        )
+                    }
                 }
 
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = onDraftChange,
-                    placeholder = { Text("Tulis pesan untuk NawakAi...") },
-                    maxLines = 4,
-                    modifier = Modifier.weight(1f)
-                )
-
-                if (isStreaming) {
-                    Surface(
-                        onClick = onStopStreaming,
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Box(
-                            modifier = Modifier.size(44.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Outlined.Stop,
-                                contentDescription = "Hentikan simulasi streaming",
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    IconButton(onClick = onOpenAttachmentDialog) {
+                        Icon(Icons.Outlined.AttachFile, contentDescription = "Tambah lampiran placeholder")
                     }
-                } else {
-                    val canSend = draft.isNotBlank()
-                    Surface(
-                        onClick = { if (canSend) onSend() },
-                        enabled = canSend,
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Box(
-                            modifier = Modifier.size(44.dp),
-                            contentAlignment = Alignment.Center
+
+                    TextField(
+                        value = draft,
+                        onValueChange = onDraftChange,
+                        placeholder = { Text("Tulis pesan untuk NawakAi...") },
+                        maxLines = 4,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    if (isStreaming) {
+                        Surface(
+                            onClick = onStopStreaming,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
-                            Icon(
-                                Icons.Outlined.ArrowUpward,
-                                contentDescription = "Kirim pesan lokal",
-                                tint = if (canSend) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Box(
+                                modifier = Modifier.size(42.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Stop,
+                                    contentDescription = "Hentikan simulasi streaming",
+                                    tint = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    } else {
+                        val canSend = draft.isNotBlank()
+                        Surface(
+                            onClick = { if (canSend) onSend() },
+                            enabled = canSend,
+                            shape = CircleShape,
+                            color = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Box(
+                                modifier = Modifier.size(42.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Outlined.ArrowUpward,
+                                    contentDescription = "Kirim pesan lokal",
+                                    tint = if (canSend) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
