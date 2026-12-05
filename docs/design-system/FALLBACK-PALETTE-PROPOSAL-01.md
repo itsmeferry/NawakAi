@@ -5,7 +5,7 @@
 **Primary theme strategy:** Android Dynamic Color first  
 **Purpose:** Deterministic fallback when system Dynamic Color is unavailable or not selected.
 
-The Owner approved the Indigo Blue + Soft Violet direction and Cool Neutral surface treatment. This approves the palette direction, not a claim that every token has passed full component-level accessibility validation.
+This proposal records the earlier Indigo Blue + Soft Violet / Cool Neutral direction. It was superseded by the later launcher-led Aurora Signature decision. Do not use these tokens as the current NawakAi fallback.
 
 ## 1. Light fallback
 
@@ -97,16 +97,13 @@ These are preliminary pair checks only, not a complete WCAG audit. Actual compon
 - Translucent/frosted surfaces require an opaque fallback and contrast testing.
 - Dynamic Color must be allowed to change the semantic palette without breaking component hierarchy.
 
-## 6. Owner decision
+## 6. Historical Owner decision (superseded)
 
-- Palette direction: **A — Indigo Blue + Soft Violet**.
-- Surface direction: **Cool Neutral**.
-- Dynamic Color: **Primary Android theme strategy**.
-- Additional Owner notes: none.
+The earlier Palette A — Indigo Blue + Soft Violet and Cool Neutral direction is retained here for traceability only. It is not the current fallback palette. See `COLOR-THEME-SPEC.md` and `ADR-001-DYNAMIC-COLOR-AND-BRAND-FALLBACK.md` for the active Aurora Signature decision.
 
 ## 7. Remaining validation
 
-The palette direction is approved. Final token freeze remains subject to:
+This historical proposal is not an active palette specification. The active Aurora Signature token set remains subject to:
 1. Contrast validation across complete component compositions.
 2. Light/dark screenshots at representative screen sizes.
 3. Android Dynamic Color generated-scheme checks.
