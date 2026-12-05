@@ -8,20 +8,40 @@ enum class NawakWindowSizeClass(val label: String, val maxContentWidthDp: Int) {
 
 enum class NawakDestination(val label: String) {
     CHAT("Chat"),
-    UI_KIT("UI Kit"),
-    STATES("States")
+    EXPLORE_SKILLS("Explore skills"),
+    HISTORY("History"),
+    SETTINGS("Settings")
 }
 
 enum class MessageRole { USER, ASSISTANT }
-
 enum class MessageFeedback { NONE, HELPFUL, NEEDS_WORK }
-
 enum class SystemPreviewState(val label: String) {
     EMPTY("Empty"),
     LOADING("Loading"),
     ERROR("Error"),
     OFFLINE("Offline")
 }
+
+data class PlanStepItem(
+    val number: String,
+    val title: String,
+    val subtitle: String
+)
+
+data class StarterCardItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val prompt: String,
+    val isSkyAccent: Boolean = false
+)
+
+data class RecentHistoryItem(
+    val id: String,
+    val title: String,
+    val category: String,
+    val updatedAt: String
+)
 
 data class AttachmentDraft(
     val id: String,
@@ -34,6 +54,7 @@ data class PreviewMessage(
     val role: MessageRole,
     val text: String,
     val timestamp: String,
+    val steps: List<PlanStepItem> = emptyList(),
     val attachmentLabel: String? = null,
     val isStreaming: Boolean = false,
     val hasError: Boolean = false,
@@ -42,11 +63,41 @@ data class PreviewMessage(
 
 object NawakPreviewDefaults {
     val sampleSkills = listOf("Research", "Writing", "Coding", "Summary")
+
+    val starterCards = listOf(
+        StarterCardItem(
+            id = "idea",
+            title = "Buat ide konten",
+            subtitle = "Mulai dari brief sederhana",
+            prompt = "Buat ide konten peluncuran NawakAi secara ringkas."
+        ),
+        StarterCardItem(
+            id = "research",
+            title = "Riset & rangkum",
+            subtitle = "Ubah informasi jadi insight",
+            prompt = "Rangkum poin utama Aurora Signature Phase 01.",
+            isSkyAccent = true
+        )
+    )
+
     val starterPrompts = listOf(
-        "Rangkum checklist Phase 01",
-        "Jelaskan Aurora Signature tokens",
+        "Bantu susun rencana peluncuran produk digital.",
+        "Jelaskan token Aurora Signature",
         "Uji tata letak responsif"
     )
+
+    val defaultLaunchSteps = listOf(
+        PlanStepItem("01", "Persiapan & validasi", "Target pengguna · riset · positioning"),
+        PlanStepItem("02", "Build & soft launch", "MVP · uji terbatas · feedback"),
+        PlanStepItem("03", "Launch & optimasi", "Rilis · pantau · iterasi")
+    )
+
+    val recentConversations = listOf(
+        RecentHistoryItem("hist-1", "Campaign concept", "Creative · Workspace", "Hari ini · 09:41"),
+        RecentHistoryItem("hist-2", "Web3 research notes", "Research · Summary", "Kemarin · 16:20"),
+        RecentHistoryItem("hist-3", "Product roadmap", "Planning · Launch", "Senin · 10:08")
+    )
+
     val sampleAttachments = listOf(
         AttachmentDraft("att-1", "phase-01-spec.pdf", "240 KB · placeholder"),
         AttachmentDraft("att-2", "aurora-launcher-notes.txt", "12 KB · placeholder")
@@ -56,14 +107,15 @@ object NawakPreviewDefaults {
         PreviewMessage(
             id = "msg-1",
             role = MessageRole.USER,
-            text = "Bantu siapkan ringkasan fondasi UI Phase 01 NawakAi.",
+            text = "Bantu susun rencana peluncuran produk digital.",
             timestamp = "09:41 · Local preview"
         ),
         PreviewMessage(
             id = "msg-2",
             role = MessageRole.ASSISTANT,
-            text = "Hai! Aku NawakAi. Ini adalah workspace preview Phase 01 dengan palet Aurora Signature, navigasi adaptif, dan aksi pesan lokal—belum terhubung ke Gemini API atau backend.",
-            timestamp = "09:41 · Preview assistant"
+            text = "Tentu. Kita bagi menjadi tiga tahap agar terukur:",
+            timestamp = "09:41 · NawakAi Preview",
+            steps = defaultLaunchSteps
         )
     )
 }
@@ -76,5 +128,5 @@ fun classifyWindowWidthDp(widthDp: Float): NawakWindowSizeClass = when {
 
 fun buildSimulatedAssistantReply(prompt: String, attachment: AttachmentDraft?): String {
     val attachNote = if (attachment != null) " Lampiran placeholder '${attachment.fileName}' ikut ditandai (tanpa upload)." else ""
-    return "Preview respons lokal untuk: \"${prompt.trim()}\".$attachNote Komponen UI berjalan secara lokal tanpa panggilan jaringan atau AI."
+    return "Tentu. Ringkasan rencana lokal untuk: \"${prompt.trim()}\".$attachNote Semua langkah berjalan lokal tanpa koneksi backend atau AI."
 }

@@ -1,21 +1,23 @@
 package com.nawakai.fsw
 
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,48 +36,41 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -88,11 +84,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -102,17 +96,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -120,254 +118,229 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { NawakPreviewRoot() }
+        setContent {
+            var themeMode by rememberSaveable { mutableStateOf(NawakThemeMode.LIGHT) }
+            NawakTheme(themeMode = themeMode) {
+                NawakAiPhase01Screen(
+                    themeMode = themeMode,
+                    onThemeModeChange = { themeMode = it }
+                )
+            }
+        }
     }
 }
 
 @Composable
-fun NawakPreviewRoot() {
-    var themeMode by rememberSaveable { mutableStateOf(NawakThemeMode.SYSTEM) }
-    NawakTheme(themeMode = themeMode) {
-        NawakPreviewApp(
-            themeMode = themeMode,
-            onThemeModeChange = { themeMode = it }
+private fun NawakLauncherAvatar(
+    size: Dp,
+    cornerRadius: Dp = 12.dp,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.size(size),
+        shape = RoundedCornerShape(cornerRadius),
+        color = AuroraBrandTokens.AuroraInk
+    ) {
+        Image(
+            painter = painterResource(id = R.mipmap.ic_launcher_foreground),
+            contentDescription = "Ikon resmi NawakAi Aurora Signature",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(cornerRadius))
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun NawakPreviewApp(
-    themeMode: NawakThemeMode = NawakThemeMode.SYSTEM,
-    onThemeModeChange: (NawakThemeMode) -> Unit = {}
+fun NawakAiPhase01Screen(
+    themeMode: NawakThemeMode,
+    onThemeModeChange: (NawakThemeMode) -> Unit
 ) {
     var destination by rememberSaveable { mutableStateOf(NawakDestination.CHAT) }
-    var overflowExpanded by remember { mutableStateOf(false) }
-    var skillsSheetVisible by remember { mutableStateOf(false) }
-    var attachmentDialogVisible by remember { mutableStateOf(false) }
-    var aboutDialogVisible by remember { mutableStateOf(false) }
-
-    var showOffline by rememberSaveable { mutableStateOf(false) }
-    var showError by rememberSaveable { mutableStateOf(false) }
-    var systemState by rememberSaveable { mutableStateOf(SystemPreviewState.EMPTY) }
-
-    var messages by remember { mutableStateOf(NawakPreviewDefaults.initialMessages()) }
     var draft by rememberSaveable { mutableStateOf("") }
-    var selectedAttachment by remember { mutableStateOf<AttachmentDraft?>(null) }
-    var selectedSkill by rememberSaveable { mutableStateOf(NawakPreviewDefaults.sampleSkills.first()) }
+    var activeAttachment by remember { mutableStateOf<AttachmentDraft?>(null) }
+    var messages by remember { mutableStateOf(NawakPreviewDefaults.initialMessages()) }
     var isStreaming by remember { mutableStateOf(false) }
-    var streamingTargetId by remember { mutableStateOf<String?>(null) }
-    var messageCounter by rememberSaveable { mutableIntStateOf(3) }
+    var isOffline by rememberSaveable { mutableStateOf(false) }
+    var showErrorBanner by rememberSaveable { mutableStateOf(false) }
+    var selectedSkills by remember { mutableStateOf(setOf("Research", "Summary")) }
+    var showSkillsSheet by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    var showAttachmentDialog by remember { mutableStateOf(false) }
+    var selectedSettingsTab by rememberSaveable { mutableIntStateOf(0) }
+    var previewSystemState by rememberSaveable { mutableStateOf(SystemPreviewState.EMPTY) }
+    var simulatedLoadingButton by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val notify: (String) -> Unit = { text ->
+    val clipboard = LocalClipboardManager.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val listState = rememberLazyListState()
+    var streamingJob by remember { mutableStateOf<Job?>(null) }
+
+    BackHandler(enabled = showSkillsSheet || showAttachmentDialog || showAboutDialog || destination != NawakDestination.CHAT) {
+        when {
+            showSkillsSheet -> showSkillsSheet = false
+            showAttachmentDialog -> showAttachmentDialog = false
+            showAboutDialog -> showAboutDialog = false
+            destination != NawakDestination.CHAT -> destination = NawakDestination.CHAT
+        }
+    }
+
+    fun showMessage(text: String) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(text)
         }
     }
 
-    // Back button behavior for overlays and secondary tabs
-    BackHandler(enabled = skillsSheetVisible || attachmentDialogVisible || aboutDialogVisible || destination != NawakDestination.CHAT) {
-        when {
-            aboutDialogVisible -> aboutDialogVisible = false
-            attachmentDialogVisible -> attachmentDialogVisible = false
-            skillsSheetVisible -> skillsSheetVisible = false
-            destination != NawakDestination.CHAT -> destination = NawakDestination.CHAT
-        }
-    }
-
-    // Coroutine-driven simulated response streaming (local preview only)
-    LaunchedEffect(streamingTargetId, isStreaming) {
-        val targetId = streamingTargetId
-        if (!isStreaming || targetId == null) return@LaunchedEffect
-        val targetMsg = messages.firstOrNull { it.id == targetId } ?: return@LaunchedEffect
-        val fullText = targetMsg.text
-        val chunks = listOf(0.28f, 0.58f, 0.84f, 1.0f)
-        for (fraction in chunks) {
-            if (!isStreaming) break
-            val endIndex = (fullText.length * fraction).toInt().coerceIn(1, fullText.length)
-            messages = messages.map {
-                if (it.id == targetId) {
-                    it.copy(
-                        text = fullText.substring(0, endIndex),
-                        isStreaming = fraction < 1.0f
-                    )
-                } else it
-            }
-            if (fraction < 1.0f) delay(320L)
-        }
-        messages = messages.map { if (it.id == targetId) it.copy(text = fullText, isStreaming = false) else it }
+    fun startNewChat() {
+        streamingJob?.cancel()
         isStreaming = false
-        streamingTargetId = null
+        messages = NawakPreviewDefaults.initialMessages()
+        activeAttachment = null
+        draft = ""
+        destination = NawakDestination.CHAT
+        showMessage("Percakapan preview dimulai ulang (lokal)")
     }
 
-    fun sendLocalPreviewMessage(customText: String? = null) {
-        val textToSend = (customText ?: draft).trim()
-        if (textToSend.isBlank()) {
-            notify("Tulis pesan preview terlebih dahulu")
-            return
+    fun cancelStreaming() {
+        streamingJob?.cancel()
+        streamingJob = null
+        isStreaming = false
+        messages = messages.map { msg ->
+            if (msg.isStreaming) {
+                msg.copy(
+                    isStreaming = false,
+                    text = if (msg.text.isBlank()) "Respons dihentikan (preview lokal)." else "${msg.text} [Dihentikan]"
+                )
+            } else msg
         }
-        if (showOffline) {
-            notify("Mode offline aktif — pesan tetap tersimpan di draft lokal")
-            return
-        }
-        val userId = "msg-${messageCounter++}"
-        val aiId = "msg-${messageCounter++}"
-        val attachment = selectedAttachment
-        val simulatedFullReply = buildSimulatedAssistantReply(textToSend, attachment)
+        showMessage("Simulasi streaming dihentikan")
+    }
 
+    fun triggerLocalSend(customPrompt: String? = null) {
+        val textToSend = (customPrompt ?: draft).trim()
+        if (textToSend.isEmpty()) return
+
+        if (isOffline) {
+            showErrorBanner = true
+            showMessage("Offline: pesan tidak dapat dikirim pada mode offline.")
+            return
+        }
+
+        val attachedForMessage = activeAttachment
         val userMsg = PreviewMessage(
-            id = userId,
+            id = "u-${System.currentTimeMillis()}",
             role = MessageRole.USER,
             text = textToSend,
-            timestamp = "Just now · Local",
-            attachmentLabel = attachment?.fileName
+            timestamp = "Baru saja · Lokal",
+            attachmentLabel = attachedForMessage?.fileName
         )
-        val aiMsg = PreviewMessage(
-            id = aiId,
+        val assistantId = "a-${System.currentTimeMillis() + 1}"
+        val assistantPlaceholder = PreviewMessage(
+            id = assistantId,
             role = MessageRole.ASSISTANT,
-            text = simulatedFullReply,
-            timestamp = "Just now · Preview stream",
+            text = "",
+            timestamp = "Menyusun · Preview",
             isStreaming = true
         )
-        messages = messages + userMsg + aiMsg
-        if (customText == null) {
-            draft = ""
-            selectedAttachment = null
-        }
-        streamingTargetId = aiId
+
+        messages = messages + userMsg + assistantPlaceholder
+        if (customPrompt == null) draft = ""
+        activeAttachment = null
+        showErrorBanner = false
         isStreaming = true
+
+        streamingJob?.cancel()
+        streamingJob = scope.launch {
+            listState.animateScrollToItem((messages.size - 1).coerceAtLeast(0))
+            val fullReply = buildSimulatedAssistantReply(textToSend, attachedForMessage)
+            val chunks = fullReply.split(" ")
+            val acc = StringBuilder()
+            for (word in chunks) {
+                delay(40)
+                if (acc.isNotEmpty()) acc.append(' ')
+                acc.append(word)
+                val partial = acc.toString()
+                messages = messages.map { m ->
+                    if (m.id == assistantId) m.copy(text = partial) else m
+                }
+            }
+            messages = messages.map { m ->
+                if (m.id == assistantId) {
+                    m.copy(
+                        isStreaming = false,
+                        timestamp = "Baru saja · NawakAi Preview",
+                        steps = NawakPreviewDefaults.defaultLaunchSteps
+                    )
+                } else m
+            }
+            isStreaming = false
+        }
     }
 
-    fun retryMessage(messageId: String) {
-        val existing = messages.firstOrNull { it.id == messageId } ?: return
-        messages = messages.map {
-            if (it.id == messageId) {
-                it.copy(
-                    text = existing.text,
+    fun retryAssistantMessage(msgId: String) {
+        val idx = messages.indexOfFirst { it.id == msgId }
+        val priorPrompt = if (idx > 0) messages[idx - 1].text else "Bantu susun rencana peluncuran produk digital."
+        messages = messages.map { m ->
+            if (m.id == msgId) {
+                m.copy(
                     hasError = false,
-                    isStreaming = true,
-                    timestamp = "Retried · Local preview"
+                    text = buildSimulatedAssistantReply(priorPrompt, null),
+                    timestamp = "Diulang · NawakAi Preview",
+                    steps = NawakPreviewDefaults.defaultLaunchSteps
                 )
-            } else it
+            } else m
         }
-        streamingTargetId = messageId
-        isStreaming = true
-        notify("Mengulang simulasi respons lokal")
+        showMessage("Respons lokal diulang")
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val windowClass = classifyWindowWidthDp(maxWidth.value)
-        val compact = windowClass == NawakWindowSizeClass.COMPACT
-        val expanded = windowClass == NawakWindowSizeClass.EXPANDED
-        val gutter = when (windowClass) {
-            NawakWindowSizeClass.COMPACT -> 16.dp
-            NawakWindowSizeClass.MEDIUM -> 24.dp
-            NawakWindowSizeClass.EXPANDED -> 32.dp
-        }
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        val windowSizeClass = classifyWindowWidthDp(maxWidth.value)
+        val isCompact = windowSizeClass == NawakWindowSizeClass.COMPACT
+        val isExpanded = windowSizeClass == NawakWindowSizeClass.EXPANDED
 
         Scaffold(
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("NawakAi", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                text = "${windowClass.label} · Phase 01 Preview",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            bottomBar = {
+                if (isCompact) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        val compactItems = listOf(
+                            NawakDestination.CHAT to Icons.Outlined.ChatBubbleOutline,
+                            NawakDestination.EXPLORE_SKILLS to Icons.Outlined.AutoAwesome,
+                            NawakDestination.HISTORY to Icons.Outlined.History,
+                            NawakDestination.SETTINGS to Icons.Outlined.Settings
+                        )
+                        compactItems.forEach { (item, icon) ->
+                            val selected = destination == item
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { destination = item },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = {
+                                    Text(
+                                        text = when (item) {
+                                            NawakDestination.EXPLORE_SKILLS -> "Skills"
+                                            else -> item.label
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             )
                         }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = { skillsSheetVisible = true },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Icon(Icons.Default.Tune, contentDescription = "Buka bottom sheet skill & tema")
-                        }
-                        Box {
-                            IconButton(
-                                onClick = { overflowExpanded = true },
-                                modifier = Modifier.minimumInteractiveComponentSize().testTag("overflow_menu_btn")
-                            ) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "Buka menu lainnya")
-                            }
-                            DropdownMenu(
-                                expanded = overflowExpanded,
-                                onDismissRequest = { overflowExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Tentang Phase 01 Preview") },
-                                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        aboutDialogVisible = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (showOffline) "Nonaktifkan simulasi offline" else "Simulasikan offline") },
-                                    leadingIcon = { Icon(Icons.Default.WifiOff, contentDescription = null) },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        showOffline = !showOffline
-                                        systemState = if (showOffline) SystemPreviewState.OFFLINE else SystemPreviewState.EMPTY
-                                        notify(if (showOffline) "Simulasi offline aktif" else "Simulasi offline dimatikan")
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (showError) "Pulihkan status error" else "Simulasikan error") },
-                                    leadingIcon = { Icon(Icons.Default.ErrorOutline, contentDescription = null) },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        showError = !showError
-                                        systemState = if (showError) SystemPreviewState.ERROR else SystemPreviewState.EMPTY
-                                        notify(if (showError) "Simulasi error aktif (draft aman)" else "Status error dipulihkan")
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Kosongkan percakapan (Empty)") },
-                                    leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        isStreaming = false
-                                        messages = emptyList()
-                                        destination = NawakDestination.CHAT
-                                        notify("Percakapan demo dikosongkan")
-                                    }
-                                )
-                            }
-                        }
-                    }
-                )
-            },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            bottomBar = {
-                if (compact) {
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = destination == NawakDestination.CHAT,
-                            onClick = { destination = NawakDestination.CHAT },
-                            icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null) },
-                            label = { Text("Chat", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        )
-                        NavigationBarItem(
-                            selected = destination == NawakDestination.UI_KIT,
-                            onClick = { destination = NawakDestination.UI_KIT },
-                            icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                            label = { Text("UI Kit", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        )
-                        NavigationBarItem(
-                            selected = destination == NawakDestination.STATES,
-                            onClick = { destination = NawakDestination.STATES },
-                            icon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                            label = { Text("States", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        )
                     }
                 }
             }
@@ -377,47 +350,142 @@ fun NawakPreviewApp(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (!compact) {
-                    NavigationRail(
-                        header = {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier
-                                    .padding(top = 8.dp, bottom = 12.dp)
-                                    .size(48.dp)
+                // Medium uses Soft Pearl-Lavender Rail; Expanded uses Aurora Ink Dark Sidebar (matching the mockups)
+                if (!isCompact) {
+                    val darkRail = isExpanded
+                    val railBg = if (darkRail) AuroraBrandTokens.AuroraInk else MaterialTheme.colorScheme.surfaceContainerLow
+                    val railFg = if (darkRail) Color(0xFFF3EDF7) else MaterialTheme.colorScheme.onSurface
+                    val railMuted = if (darkRail) Color(0xFFBDB2C8) else MaterialTheme.colorScheme.onSurfaceVariant
+                    val activePillBg = if (darkRail) Color(0xFF2C2235) else MaterialTheme.colorScheme.surfaceContainerHighest
+                    val activePillFg = if (darkRail) Color(0xFFF9A8D4) else MaterialTheme.colorScheme.primary
+
+                    Surface(
+                        modifier = Modifier
+                            .width(if (isExpanded) 244.dp else 212.dp)
+                            .fillMaxHeight()
+                            .statusBarsPadding(),
+                        color = railBg,
+                        contentColor = railFg
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp, vertical = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(bottom = 8.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Default.SmartToy,
-                                        contentDescription = "NawakAi icon placeholder",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                NawakLauncherAvatar(size = 38.dp, cornerRadius = 10.dp)
+                                Column {
+                                    Text(
+                                        text = "NawakAi",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = railFg
+                                    )
+                                    Text(
+                                        text = if (isExpanded) "Aurora Signature" else "Phase 01 Preview",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = railMuted
+                                    )
+                                }
+                            }
+
+                            Button(
+                                onClick = { startNewChat() },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AuroraBrandTokens.RoseLight,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("New chat", fontWeight = FontWeight.SemiBold)
+                            }
+
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "WORKSPACE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = railMuted,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
+
+                            val railDestinations = listOf(
+                                NawakDestination.CHAT to Icons.Outlined.ChatBubbleOutline,
+                                NawakDestination.EXPLORE_SKILLS to Icons.Outlined.AutoAwesome,
+                                NawakDestination.HISTORY to Icons.Outlined.History,
+                                NawakDestination.SETTINGS to Icons.Outlined.Settings
+                            )
+                            railDestinations.forEach { (item, icon) ->
+                                val selected = destination == item
+                                Surface(
+                                    onClick = { destination = item },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (selected) activePillBg else Color.Transparent,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (selected) activePillFg else railMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = item.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (selected) activePillFg else railFg,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.weight(1f))
+
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (darkRail) Color(0xFF231D2D) else MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "${windowSizeClass.label} (${maxWidth.value.toInt()} dp)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = railFg
+                                    )
+                                    Text(
+                                        text = "Phase 01 Preview Only",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = railMuted
                                     )
                                 }
                             }
                         }
-                    ) {
-                        NavigationRailItem(
-                            selected = destination == NawakDestination.CHAT,
-                            onClick = { destination = NawakDestination.CHAT },
-                            icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null) },
-                            label = { Text("Chat", maxLines = 1) }
-                        )
-                        NavigationRailItem(
-                            selected = destination == NawakDestination.UI_KIT,
-                            onClick = { destination = NawakDestination.UI_KIT },
-                            icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                            label = { Text("UI Kit", maxLines = 1) }
-                        )
-                        NavigationRailItem(
-                            selected = destination == NawakDestination.STATES,
-                            onClick = { destination = NawakDestination.STATES },
-                            icon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                            label = { Text("States", maxLines = 1) }
-                        )
                     }
                 }
 
+                // Main Content Workspace
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -426,91 +494,232 @@ fun NawakPreviewApp(
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = windowClass.maxContentWidthDp.dp)
                             .fillMaxHeight()
-                            .padding(horizontal = gutter)
+                            .widthIn(max = windowSizeClass.maxContentWidthDp.dp)
+                            .padding(horizontal = if (isCompact) 14.dp else 24.dp)
                     ) {
-                        if (showOffline || showError) {
+                        // Top Compact/Medium/Expanded Workspace Header
+                        if (isCompact) {
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    NawakLauncherAvatar(size = 42.dp, cornerRadius = 12.dp)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "NawakAi",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "Your personal AI",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { showSkillsSheet = true }) {
+                                        Icon(Icons.Outlined.Tune, contentDescription = "Buka skill preview")
+                                    }
+                                    Box {
+                                        IconButton(onClick = { showOverflowMenu = true }) {
+                                            Icon(Icons.Outlined.MoreVert, contentDescription = "Menu lainnya")
+                                        }
+                                        OverflowMenuContent(
+                                            expanded = showOverflowMenu,
+                                            onDismiss = { showOverflowMenu = false },
+                                            onNewChat = {
+                                                showOverflowMenu = false
+                                                startNewChat()
+                                            },
+                                            onOpenSkills = {
+                                                showOverflowMenu = false
+                                                showSkillsSheet = true
+                                            },
+                                            onClearChat = {
+                                                showOverflowMenu = false
+                                                messages = emptyList()
+                                                showMessage("Percakapan preview dibersihkan")
+                                            },
+                                            onShowAbout = {
+                                                showOverflowMenu = false
+                                                showAboutDialog = true
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 14.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(
+                                        text = when (destination) {
+                                            NawakDestination.CHAT ->
+                                                if (isExpanded) "Chat" else "Chat / New conversation"
+                                            else -> destination.label
+                                        },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.semantics { heading() }
+                                    )
+                                    Text(
+                                        text = "Your personal AI workspace",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    FilledTonalButton(onClick = { showSkillsSheet = true }) {
+                                        Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Skills")
+                                    }
+                                    Box {
+                                        IconButton(onClick = { showOverflowMenu = true }) {
+                                            Icon(Icons.Outlined.MoreVert, contentDescription = "Menu lainnya")
+                                        }
+                                        OverflowMenuContent(
+                                            expanded = showOverflowMenu,
+                                            onDismiss = { showOverflowMenu = false },
+                                            onNewChat = {
+                                                showOverflowMenu = false
+                                                startNewChat()
+                                            },
+                                            onOpenSkills = {
+                                                showOverflowMenu = false
+                                                showSkillsSheet = true
+                                            },
+                                            onClearChat = {
+                                                showOverflowMenu = false
+                                                messages = emptyList()
+                                                showMessage("Percakapan preview dibersihkan")
+                                            },
+                                            onShowAbout = {
+                                                showOverflowMenu = false
+                                                showAboutDialog = true
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (isOffline) {
                             StatusBanner(
-                                offline = showOffline,
-                                error = showError,
-                                onRecover = {
-                                    showOffline = false
-                                    showError = false
-                                    systemState = SystemPreviewState.EMPTY
-                                    notify("Status simulasi dipulihkan")
+                                text = "Offline preview — pesan tetap lokal tanpa sinkronisasi cloud.",
+                                isError = false,
+                                actionLabel = "Online",
+                                onAction = { isOffline = false }
+                            )
+                        }
+                        if (showErrorBanner) {
+                            StatusBanner(
+                                text = "Simulasi error aktif — draf pesan tetap tersimpan.",
+                                isError = true,
+                                actionLabel = "Coba lagi",
+                                onAction = {
+                                    showErrorBanner = false
+                                    isOffline = false
+                                    showMessage("State pulih (lokal)")
                                 }
                             )
                         }
 
                         when (destination) {
-                            NawakDestination.CHAT -> ConversationWorkspace(
-                                messages = messages,
-                                draft = draft,
-                                onDraftChange = { draft = it },
-                                selectedAttachment = selectedAttachment,
-                                onRemoveAttachment = { selectedAttachment = null },
-                                onOpenAttachmentDialog = { attachmentDialogVisible = true },
-                                isStreaming = isStreaming,
-                                onStopStreaming = {
-                                    isStreaming = false
-                                    messages = messages.map { it.copy(isStreaming = false) }
-                                    notify("Simulasi streaming dihentikan")
-                                },
-                                onSend = { sendLocalPreviewMessage() },
-                                onStarterClick = { starter -> sendLocalPreviewMessage(starter) },
-                                onResetConversation = { messages = NawakPreviewDefaults.initialMessages() },
-                                onRetryMessage = { id -> retryMessage(id) },
-                                onFeedbackMessage = { id, fb ->
-                                    messages = messages.map { if (it.id == id) it.copy(feedback = fb) else it }
-                                    notify(
-                                        when (fb) {
-                                            MessageFeedback.HELPFUL -> "Feedback lokal: Bermanfaat"
-                                            MessageFeedback.NEEDS_WORK -> "Feedback lokal: Perlu perbaikan"
-                                            MessageFeedback.NONE -> "Feedback direset"
+                            NawakDestination.CHAT -> {
+                                ChatWorkspaceView(
+                                    messages = messages,
+                                    draft = draft,
+                                    activeAttachment = activeAttachment,
+                                    isStreaming = isStreaming,
+                                    listState = listState,
+                                    onDraftChange = { draft = it },
+                                    onSend = { triggerLocalSend() },
+                                    onStarterSelect = { triggerLocalSend(it) },
+                                    onStopStreaming = { cancelStreaming() },
+                                    onOpenAttachmentDialog = { showAttachmentDialog = true },
+                                    onRemoveAttachment = { activeAttachment = null },
+                                    onCopyMessage = { content ->
+                                        clipboard.setText(AnnotatedString(content))
+                                        showMessage("Pesan disalin ke clipboard")
+                                    },
+                                    onRetryMessage = { msgId -> retryAssistantMessage(msgId) },
+                                    onFeedbackChange = { msgId, nextFeedback ->
+                                        messages = messages.map { m ->
+                                            if (m.id == msgId) m.copy(feedback = nextFeedback) else m
                                         }
-                                    )
-                                },
-                                onMarkMessageError = { id ->
-                                    messages = messages.map { if (it.id == id) it.copy(hasError = !it.hasError) else it }
-                                },
-                                onNotify = notify,
-                                expanded = expanded
-                            )
+                                    },
+                                    onRestoreInitial = { startNewChat() }
+                                )
+                            }
 
-                            NawakDestination.UI_KIT -> ComponentGallery(
-                                themeMode = themeMode,
-                                onThemeModeChange = onThemeModeChange,
-                                selectedSkill = selectedSkill,
-                                onSkillChange = { selectedSkill = it },
-                                onOpenSheet = { skillsSheetVisible = true },
-                                onOpenMenu = { overflowExpanded = true },
-                                onOpenDialog = { aboutDialogVisible = true },
-                                onOpenAttachment = { attachmentDialogVisible = true },
-                                onJumpToChat = { destination = NawakDestination.CHAT },
-                                onNotify = notify,
-                                twoColumn = !compact
-                            )
+                            NawakDestination.EXPLORE_SKILLS -> {
+                                ExploreSkillsView(
+                                    selectedSkills = selectedSkills,
+                                    onToggleSkill = { skill ->
+                                        selectedSkills = if (skill in selectedSkills) {
+                                            selectedSkills - skill
+                                        } else {
+                                            selectedSkills + skill
+                                        }
+                                    },
+                                    onApplyPrompt = { prompt ->
+                                        destination = NawakDestination.CHAT
+                                        triggerLocalSend(prompt)
+                                    },
+                                    onOpenSheet = { showSkillsSheet = true }
+                                )
+                            }
 
-                            NawakDestination.STATES -> StateGallery(
-                                activeState = systemState,
-                                onStateSelect = { state ->
-                                    systemState = state
-                                    showOffline = state == SystemPreviewState.OFFLINE
-                                    showError = state == SystemPreviewState.ERROR
-                                },
-                                onRetry = {
-                                    showOffline = false
-                                    showError = false
-                                    systemState = SystemPreviewState.EMPTY
-                                    notify("Retry lokal berhasil (draft tetap aman)")
-                                },
-                                onRestoreChat = {
-                                    messages = NawakPreviewDefaults.initialMessages()
-                                    destination = NawakDestination.CHAT
-                                }
-                            )
+                            NawakDestination.HISTORY -> {
+                                HistoryWorkspaceView(
+                                    onOpenConversation = { title ->
+                                        destination = NawakDestination.CHAT
+                                        showMessage("Membuka preview: $title")
+                                    },
+                                    onStartNewChat = { startNewChat() }
+                                )
+                            }
+
+                            NawakDestination.SETTINGS -> {
+                                SettingsAndGalleryView(
+                                    themeMode = themeMode,
+                                    onThemeModeChange = onThemeModeChange,
+                                    isOffline = isOffline,
+                                    onOfflineToggle = { isOffline = it },
+                                    showErrorBanner = showErrorBanner,
+                                    onErrorToggle = { showErrorBanner = it },
+                                    selectedTab = selectedSettingsTab,
+                                    onTabSelect = { selectedSettingsTab = it },
+                                    previewState = previewSystemState,
+                                    onPreviewStateChange = { previewSystemState = it },
+                                    simulatedLoadingButton = simulatedLoadingButton,
+                                    onTriggerLoading = {
+                                        scope.launch {
+                                            simulatedLoadingButton = true
+                                            delay(900)
+                                            simulatedLoadingButton = false
+                                            showMessage("Simulasi loading selesai")
+                                        }
+                                    },
+                                    onOpenDialog = { showAboutDialog = true },
+                                    onShowSnackbar = { showMessage("Snackbar preview Aurora Signature aktif") },
+                                    isTwoColumn = !isCompact
+                                )
+                            }
                         }
                     }
                 }
@@ -518,765 +727,517 @@ fun NawakPreviewApp(
         }
     }
 
-    if (skillsSheetVisible) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    if (showSkillsSheet) {
         ModalBottomSheet(
-            onDismissRequest = { skillsSheetVisible = false },
+            onDismissRequest = { showSkillsSheet = false },
             sheetState = sheetState
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Skill & workspace preview",
-                    style = MaterialTheme.typography.headlineSmall,
+                    text = "Explore skills (Preview lokal)",
+                    style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    "Bottom sheet preview dengan drag handle, safe-area inset, dan pilihan chip lokal. Tidak terhubung ke agent-itsmefsw runtime.",
+                    text = "Pilih skill preview UI Phase 01 tanpa eksekusi agent atau jaringan.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NawakPreviewDefaults.sampleSkills.forEach { skill ->
-                        val selected = selectedSkill == skill
                         FilterChip(
-                            selected = selected,
+                            selected = skill in selectedSkills,
                             onClick = {
-                                selectedSkill = skill
-                                notify("$skill dipilih (preview lokal)")
+                                selectedSkills = if (skill in selectedSkills) {
+                                    selectedSkills - skill
+                                } else {
+                                    selectedSkills + skill
+                                }
                             },
-                            label = { Text(skill, maxLines = 1) },
-                            leadingIcon = if (selected) {
-                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                            } else null
+                            label = { Text(skill) }
                         )
                     }
                 }
-                Button(
-                    onClick = { skillsSheetVisible = false },
-                    modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
                 ) {
-                    Text("Selesai")
+                    Button(
+                        onClick = {
+                            showSkillsSheet = false
+                            showMessage("Skill aktif: ${selectedSkills.joinToString().ifEmpty { "None" }}")
+                        }
+                    ) {
+                        Text("Selesai")
+                    }
                 }
-                Spacer(Modifier.height(8.dp))
             }
         }
     }
 
-    if (attachmentDialogVisible) {
+    if (showAttachmentDialog) {
         AlertDialog(
-            onDismissRequest = { attachmentDialogVisible = false },
-            title = { Text("Attachment placeholder (Preview)") },
+            onDismissRequest = { showAttachmentDialog = false },
+            title = { Text("Attachment placeholder") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Pilih contoh lampiran untuk menguji chip di composer. Tidak ada file picker sistem atau upload ke server pada Phase 01.",
-                        style = MaterialTheme.typography.bodyMedium
+                        "Preview saja — tidak mengunggah berkas atau mengirim ke backend.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    NawakPreviewDefaults.sampleAttachments.forEach { att ->
-                        OutlinedCard(
+                    NawakPreviewDefaults.sampleAttachments.forEach { sample ->
+                        OutlinedButton(
                             onClick = {
-                                selectedAttachment = att
-                                attachmentDialogVisible = false
-                                notify("Lampiran placeholder dipilih: ${att.fileName}")
+                                activeAttachment = sample
+                                showAttachmentDialog = false
+                                showMessage("Lampiran placeholder dipilih: ${sample.fileName}")
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(Icons.Default.AttachFile, contentDescription = null)
-                                Column {
-                                    Text(att.fileName, fontWeight = FontWeight.Medium)
-                                    Text(att.sizeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
+                            Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("${sample.fileName} (${sample.sizeLabel})")
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { attachmentDialogVisible = false }) { Text("Tutup") }
+                TextButton(onClick = { showAttachmentDialog = false }) {
+                    Text("Tutup")
+                }
             }
         )
     }
 
-    if (aboutDialogVisible) {
+    if (showAboutDialog) {
         AlertDialog(
-            onDismissRequest = { aboutDialogVisible = false },
+            onDismissRequest = { showAboutDialog = false },
             title = { Text("Preview Phase 01 — NawakAi") },
             text = {
                 Text(
-                    "Aplikasi ini adalah Android Compose UI validation harness (com.nawakai.fsw). Gemini API, Firebase, Auth, penyimpanan riwayat, upload file, dan eksekusi Skills belum diaktifkan."
+                    "Build fondasi UI Phase 01 berbasis palet Aurora Signature serta paket ikon resmi com.nawakai.fsw. Belum terhubung ke Gemini API, database, atau Phase 02."
                 )
             },
             confirmButton = {
-                TextButton(onClick = { aboutDialogVisible = false }) { Text("Mengerti") }
+                TextButton(onClick = { showAboutDialog = false }) {
+                    Text("Tutup")
+                }
             }
         )
     }
 }
 
 @Composable
-private fun StatusBanner(offline: Boolean, error: Boolean, onRecover: () -> Unit) {
+private fun OverflowMenuContent(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onNewChat: () -> Unit,
+    onOpenSkills: () -> Unit,
+    onClearChat: () -> Unit,
+    onShowAbout: () -> Unit
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text("New chat") }, onClick = onNewChat)
+        DropdownMenuItem(text = { Text("Explore skills") }, onClick = onOpenSkills)
+        DropdownMenuItem(text = { Text("Clear preview chat") }, onClick = onClearChat)
+        DropdownMenuItem(text = { Text("Tentang Phase 01") }, onClick = onShowAbout)
+    }
+}
+
+@Composable
+private fun StatusBanner(
+    text: String,
+    isError: Boolean,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    val bg = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer
+    val fg = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer
+
     Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = bg,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 6.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(14.dp),
-        color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+            .padding(vertical = 4.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = if (offline) Icons.Default.WifiOff else Icons.Default.ErrorOutline,
-                contentDescription = null,
-                tint = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Spacer(Modifier.width(10.dp))
             Text(
-                text = if (offline) "Offline preview aktif · tidak ada sinkronisasi cloud" else "Error preview aktif · draft tetap terjaga",
+                text = text,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                color = fg,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onRecover) { Text("Pulihkan") }
+            TextButton(onClick = onAction) {
+                Text(actionLabel, color = fg, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConversationWorkspace(
+private fun ColumnScope.ChatWorkspaceView(
     messages: List<PreviewMessage>,
     draft: String,
-    onDraftChange: (String) -> Unit,
-    selectedAttachment: AttachmentDraft?,
-    onRemoveAttachment: () -> Unit,
-    onOpenAttachmentDialog: () -> Unit,
+    activeAttachment: AttachmentDraft?,
     isStreaming: Boolean,
-    onStopStreaming: () -> Unit,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
-    onStarterClick: (String) -> Unit,
-    onResetConversation: () -> Unit,
+    onStarterSelect: (String) -> Unit,
+    onStopStreaming: () -> Unit,
+    onOpenAttachmentDialog: () -> Unit,
+    onRemoveAttachment: () -> Unit,
+    onCopyMessage: (String) -> Unit,
     onRetryMessage: (String) -> Unit,
-    onFeedbackMessage: (String, MessageFeedback) -> Unit,
-    onMarkMessageError: (String) -> Unit,
-    onNotify: (String) -> Unit,
-    expanded: Boolean
+    onFeedbackChange: (String, MessageFeedback) -> Unit,
+    onRestoreInitial: () -> Unit
 ) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-            .padding(bottom = 12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            if (messages.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = if (expanded) 720.dp else 900.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(64.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.SmartToy,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        "Belum ada percakapan",
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        "Pilih prompt contoh atau ketik pesan di bawah untuk melihat preview percakapan lokal.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        NawakPreviewDefaults.starterPrompts.forEach { prompt ->
-                            AssistChip(onClick = { onStarterClick(prompt) }, label = { Text(prompt) })
-                        }
-                    }
-                    TextButton(onClick = onResetConversation) {
-                        Text("Muat ulang contoh percakapan")
-                    }
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .widthIn(max = if (expanded) 720.dp else 900.dp)
-                        .fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                "Conversation",
-                                style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                            Text(
-                                "Local-only UI preview · No Gemini/API requests are sent.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    items(messages, key = { it.id }) { msg ->
-                        MessageBubbleCard(
-                            message = msg,
-                            onRetry = { onRetryMessage(msg.id) },
-                            onFeedback = { fb -> onFeedbackMessage(msg.id, fb) },
-                            onToggleError = { onMarkMessageError(msg.id) },
-                            onNotify = onNotify
-                        )
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(8.dp))
-
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Surface(
-                modifier = Modifier
-                    .widthIn(max = if (expanded) 720.dp else 900.dp)
-                    .fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (selectedAttachment != null) {
-                        InputChip(
-                            selected = true,
-                            onClick = onRemoveAttachment,
-                            label = {
-                                Text(
-                                    "${selectedAttachment.fileName} (preview)",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.AttachFile,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(InputChipDefaults.IconSize)
-                                )
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = "Hapus lampiran placeholder",
-                                    modifier = Modifier.size(InputChipDefaults.IconSize)
-                                )
-                            }
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = onDraftChange,
-                        modifier = Modifier.fillMaxWidth().testTag("composer_input"),
-                        minLines = 1,
-                        maxLines = 5,
-                        placeholder = { Text("Message NawakAi…") },
-                        shape = RoundedCornerShape(18.dp)
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = onOpenAttachmentDialog,
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Icon(Icons.Default.AttachFile, contentDescription = "Tambahkan lampiran placeholder")
-                        }
-                        Text(
-                            "Attachment · preview only",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.weight(1f))
-                        if (isStreaming) {
-                            TextButton(onClick = onStopStreaming) { Text("Stop") }
-                        }
-                        FilledIconButton(
-                            onClick = onSend,
-                            enabled = draft.isNotBlank() && !isStreaming,
-                            modifier = Modifier.minimumInteractiveComponentSize().testTag("send_btn")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Kirim pesan preview")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MessageBubbleCard(
-    message: PreviewMessage,
-    onRetry: () -> Unit,
-    onFeedback: (MessageFeedback) -> Unit,
-    onToggleError: () -> Unit,
-    onNotify: (String) -> Unit
-) {
-    val clipboard = LocalClipboardManager.current
-    var moreExpanded by remember { mutableStateOf(false) }
-    val isUser = message.role == MessageRole.USER
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
-    ) {
-        Surface(
-            modifier = Modifier.widthIn(max = if (isUser) 460.dp else 640.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = when {
-                message.hasError -> MaterialTheme.colorScheme.errorContainer
-                isUser -> MaterialTheme.colorScheme.primaryContainer
-                else -> MaterialTheme.colorScheme.surfaceContainerLow
-            }
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!isUser) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.SmartToy,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = if (isUser) "Owner / User" else "NawakAi",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isUser) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = message.timestamp,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isUser) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (message.isStreaming) {
-                        CircularProgressIndicator(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .semantics {
-                                    liveRegion = LiveRegionMode.Polite
-                                    contentDescription = "Sedang mengetik respons preview"
-                                },
-                            strokeWidth = 2.dp
-                        )
-                    }
-                }
-
-                if (message.attachmentLabel != null) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Text(
-                                "${message.attachmentLabel} · placeholder",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                }
-
-                Text(
-                    text = if (message.hasError) {
-                        "Simulasi error pesan: respons belum selesai dimuat. Tekan Retry untuk mengulang secara lokal."
-                    } else {
-                        message.text
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = when {
-                        message.hasError -> MaterialTheme.colorScheme.onErrorContainer
-                        isUser -> MaterialTheme.colorScheme.onPrimaryContainer
-                        else -> MaterialTheme.colorScheme.onSurface
-                    }
-                )
-
-                if (message.isStreaming) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-
-                if (!isUser) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        TextButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(message.text))
-                                onNotify("Pesan preview disalin ke clipboard")
-                            }
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Copy")
-                        }
-                        TextButton(onClick = onRetry) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Retry")
-                        }
-                        IconButton(
-                            onClick = {
-                                val next = if (message.feedback == MessageFeedback.HELPFUL) MessageFeedback.NONE else MessageFeedback.HELPFUL
-                                onFeedback(next)
-                            },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Icon(
-                                Icons.Default.ThumbUp,
-                                contentDescription = "Tandai bermanfaat",
-                                tint = if (message.feedback == MessageFeedback.HELPFUL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                val next = if (message.feedback == MessageFeedback.NEEDS_WORK) MessageFeedback.NONE else MessageFeedback.NEEDS_WORK
-                                onFeedback(next)
-                            },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Icon(
-                                Icons.Default.ThumbDown,
-                                contentDescription = "Tandai perlu perbaikan",
-                                tint = if (message.feedback == MessageFeedback.NEEDS_WORK) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Box {
-                            IconButton(
-                                onClick = { moreExpanded = true },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "Aksi pesan lainnya")
-                            }
-                            DropdownMenu(expanded = moreExpanded, onDismissRequest = { moreExpanded = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Copy text") },
-                                    onClick = {
-                                        moreExpanded = false
-                                        clipboard.setText(AnnotatedString(message.text))
-                                        onNotify("Pesan disalin")
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Retry simulation") },
-                                    onClick = {
-                                        moreExpanded = false
-                                        onRetry()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (message.hasError) "Clear simulated error" else "Simulate error state") },
-                                    onClick = {
-                                        moreExpanded = false
-                                        onToggleError()
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ComponentGallery(
-    themeMode: NawakThemeMode,
-    onThemeModeChange: (NawakThemeMode) -> Unit,
-    selectedSkill: String,
-    onSkillChange: (String) -> Unit,
-    onOpenSheet: () -> Unit,
-    onOpenMenu: () -> Unit,
-    onOpenDialog: () -> Unit,
-    onOpenAttachment: () -> Unit,
-    onJumpToChat: () -> Unit,
-    onNotify: (String) -> Unit,
-    twoColumn: Boolean
-) {
-    var kitTabIndex by rememberSaveable { mutableIntStateOf(0) }
-    var sampleInput by rememberSaveable { mutableStateOf("NawakAi workspace") }
-    var errorInput by rememberSaveable { mutableStateOf("email-tidak-valid") }
-    var loadingDemo by remember { mutableStateOf(false) }
-
-    val kitTabs = listOf("Controls & Inputs", "Overlays & Tabs", "Progress & A11y")
-
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        state = listState,
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth(),
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Text(
-                "Component foundation",
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                "Material 3 Expressive · Aurora Signature fallback & Android 12+ Dynamic Color",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        item(key = "hero-greeting") {
+            Column(
+                modifier = Modifier.widthIn(max = 720.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Selamat datang kembali",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = "Ada yang bisa kita kerjakan hari ini?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
-        item {
-            CoverageCard("Theme preview mode", "Segmented control · Dynamic Color vs deterministic Aurora fallback") {
-                val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                val modes = if (dynamicAvailable) NawakThemeMode.entries else listOf(NawakThemeMode.SYSTEM, NawakThemeMode.LIGHT, NawakThemeMode.DARK)
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    modes.forEachIndexed { idx, mode ->
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size),
-                            selected = themeMode == mode,
-                            onClick = {
-                                onThemeModeChange(mode)
-                                onNotify("Tema preview: ${mode.label}")
+        if (messages.isEmpty()) {
+            item(key = "empty-state-hub") {
+                Column(
+                    modifier = Modifier.widthIn(max = 720.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    NawakPreviewDefaults.starterCards.forEach { card ->
+                        Surface(
+                            onClick = { onStarterSelect(card.prompt) },
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (card.isSkyAccent) {
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
                             },
-                            label = { Text(mode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = card.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (card.isSkyAccent) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    }
+                                )
+                                Text(
+                                    text = card.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "NawakAi Assistant",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Siap bantu kamu menyusun ide, riset, dan workflow.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onRestoreInitial) {
+                                Text("Muat contoh percakapan")
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            items(messages, key = { it.id }) { msg ->
+                var itemMenuOpen by remember { mutableStateOf(false) }
+
+                if (msg.role == MessageRole.USER) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            modifier = Modifier.widthIn(max = 520.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                msg.attachmentLabel?.let { label ->
+                                    Text(
+                                        text = "Lampiran: $label",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Text(
+                                    text = msg.text,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 720.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            NawakLauncherAvatar(size = 28.dp, cornerRadius = 8.dp)
+                            Text(
+                                text = "NawakAi",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (msg.isStreaming) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                            }
+                        }
+
+                        if (msg.isStreaming) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+
+                        Text(
+                            text = if (msg.text.isEmpty() && msg.isStreaming) "Menyusun rencana..." else msg.text,
+                            style = MaterialTheme.typography.bodyLarge
                         )
+
+                        msg.steps.forEach { step ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "${step.number} ${step.title}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = step.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!msg.isStreaming) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                IconButton(onClick = { onCopyMessage(msg.text) }) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Salin pesan", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(onClick = { onRetryMessage(msg.id) }) {
+                                    Icon(Icons.Outlined.Refresh, contentDescription = "Ulangi pesan", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(onClick = {
+                                    val next = if (msg.feedback == MessageFeedback.HELPFUL) MessageFeedback.NONE else MessageFeedback.HELPFUL
+                                    onFeedbackChange(msg.id, next)
+                                }) {
+                                    Icon(
+                                        Icons.Outlined.ThumbUp,
+                                        contentDescription = "Respons membantu",
+                                        tint = if (msg.feedback == MessageFeedback.HELPFUL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    val next = if (msg.feedback == MessageFeedback.NEEDS_WORK) MessageFeedback.NONE else MessageFeedback.NEEDS_WORK
+                                    onFeedbackChange(msg.id, next)
+                                }) {
+                                    Icon(
+                                        Icons.Outlined.ThumbDown,
+                                        contentDescription = "Perlu perbaikan",
+                                        tint = if (msg.feedback == MessageFeedback.NEEDS_WORK) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Box {
+                                    IconButton(onClick = { itemMenuOpen = true }) {
+                                        Icon(Icons.Outlined.MoreVert, contentDescription = "Aksi lainnya", modifier = Modifier.size(18.dp))
+                                    }
+                                    DropdownMenu(
+                                        expanded = itemMenuOpen,
+                                        onDismissRequest = { itemMenuOpen = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Salin teks") },
+                                            onClick = {
+                                                itemMenuOpen = false
+                                                onCopyMessage(msg.text)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Ulangi simulasi") },
+                                            onClick = {
+                                                itemMenuOpen = false
+                                                onRetryMessage(msg.id)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
 
-        item {
-            PrimaryTabRow(selectedTabIndex = kitTabIndex) {
-                kitTabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = kitTabIndex == index,
-                        onClick = { kitTabIndex = index },
-                        text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    // Composer matching mockup pill-border + Rose squircle ↑ send button
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 720.dp)
+            .padding(vertical = 8.dp)
+            .imePadding()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (activeAttachment != null) {
+                FlowRow {
+                    InputChip(
+                        selected = true,
+                        onClick = onRemoveAttachment,
+                        label = { Text("${activeAttachment.fileName} (preview)") },
+                        trailingIcon = {
+                            Icon(Icons.Outlined.Close, contentDescription = "Hapus lampiran", modifier = Modifier.size(16.dp))
+                        }
                     )
                 }
             }
-        }
 
-        when (kitTabIndex) {
-            0 -> {
-                item {
-                    CoverageCard("Buttons & loading state", "Filled, Tonal, Outlined, Text, Disabled, Loading") {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(onClick = onOpenAttachmentDialog) {
+                    Icon(Icons.Outlined.AttachFile, contentDescription = "Tambah lampiran placeholder")
+                }
+
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = onDraftChange,
+                    placeholder = { Text("Tulis pesan untuk NawakAi...") },
+                    maxLines = 4,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (isStreaming) {
+                    Surface(
+                        onClick = onStopStreaming,
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Box(
+                            modifier = Modifier.size(44.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Button(onClick = { loadingDemo = !loadingDemo; onNotify("Primary action") }) {
-                                if (loadingDemo) {
-                                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Loading...")
-                                } else {
-                                    Text("Primary")
-                                }
-                            }
-                            FilledTonalButton(onClick = { onNotify("Tonal action") }) { Text("Tonal") }
-                            OutlinedButton(onClick = { onNotify("Outlined action") }) { Text("Outlined") }
-                            TextButton(onClick = { onNotify("Text action") }) { Text("Text") }
-                            Button(onClick = {}, enabled = false) { Text("Disabled") }
+                            Icon(
+                                Icons.Outlined.Stop,
+                                contentDescription = "Hentikan simulasi streaming",
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                            )
                         }
                     }
-                }
-                item {
-                    CoverageCard("Selection chips", "Selected, unselected, and disabled states") {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                } else {
+                    val canSend = draft.isNotBlank()
+                    Surface(
+                        onClick = { if (canSend) onSend() },
+                        enabled = canSend,
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (canSend) AuroraBrandTokens.RoseLight else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Box(
+                            modifier = Modifier.size(44.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            NawakPreviewDefaults.sampleSkills.forEach { skill ->
-                                val selected = selectedSkill == skill
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onSkillChange(skill) },
-                                    label = { Text(skill) },
-                                    leadingIcon = if (selected) {
-                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                                    } else null
-                                )
-                            }
-                            FilterChip(selected = false, onClick = {}, enabled = false, label = { Text("Disabled") })
-                        }
-                    }
-                }
-                item {
-                    CoverageCard("Text fields", "Standard, validation error, and disabled inputs") {
-                        OutlinedTextField(
-                            value = sampleInput,
-                            onValueChange = { sampleInput = it },
-                            label = { Text("Workspace name") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = errorInput,
-                            onValueChange = { errorInput = it },
-                            isError = !errorInput.contains("@"),
-                            label = { Text("Verification input") },
-                            supportingText = {
-                                Text(if (!errorInput.contains("@")) "Format perlu mengandung '@'" else "Format valid (preview)")
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-
-            1 -> {
-                item {
-                    if (twoColumn) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Box(Modifier.weight(1f)) {
-                                    CoverageCard("Bottom sheet", "ModalBottomSheet dengan drag handle & safe insets") {
-                                        Button(onClick = onOpenSheet) { Text("Buka bottom sheet") }
-                                    }
-                                }
-                                Box(Modifier.weight(1f)) {
-                                    CoverageCard("Overflow & dialogs", "DropdownMenu dan AlertDialog preview") {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(onClick = onOpenMenu) { Text("Menu") }
-                                            FilledTonalButton(onClick = onOpenDialog) { Text("Dialog") }
-                                        }
-                                    }
-                                }
-                            }
-                            CoverageCard("Attachment & conversation", "Placeholder lampiran & navigasi ke workspace chat") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = onOpenAttachment) {
-                                        Icon(Icons.Default.AttachFile, contentDescription = null)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Attachment demo")
-                                    }
-                                    Button(onClick = onJumpToChat) { Text("Buka Chat") }
-                                }
-                            }
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CoverageCard("Bottom sheet", "ModalBottomSheet dengan drag handle & safe insets") {
-                                Button(onClick = onOpenSheet) { Text("Buka bottom sheet") }
-                            }
-                            CoverageCard("Overflow & dialogs", "DropdownMenu dan AlertDialog preview") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = onOpenMenu) { Text("Overflow menu") }
-                                    FilledTonalButton(onClick = onOpenDialog) { Text("About dialog") }
-                                }
-                            }
-                            CoverageCard("Attachment & conversation", "Placeholder lampiran & navigasi ke workspace chat") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = onOpenAttachment) {
-                                        Icon(Icons.Default.AttachFile, contentDescription = null)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Attachment demo")
-                                    }
-                                    Button(onClick = onJumpToChat) { Text("Buka Chat") }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            else -> {
-                item {
-                    CoverageCard("Progress & skeleton", "Determinate, indeterminate, dan placeholder skeleton") {
-                        Text("Determinate progress (68%)", style = MaterialTheme.typography.labelMedium)
-                        LinearProgressIndicator(progress = { 0.68f }, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(6.dp))
-                        Text("Indeterminate streaming", style = MaterialTheme.typography.labelMedium)
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        repeat(3) { idx ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth(fraction = listOf(1f, 0.82f, 0.6f)[idx])
-                                    .height(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {}
-                        }
-                    }
-                }
-                item {
-                    CoverageCard("Snackbar notification", "Non-blocking transient feedback") {
-                        Button(onClick = { onNotify("Snackbar preview · aksi tetap lokal") }) {
-                            Text("Tampilkan Snackbar")
+                            Icon(
+                                Icons.Outlined.ArrowUpward,
+                                contentDescription = "Kirim pesan lokal",
+                                tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -1285,12 +1246,13 @@ private fun ComponentGallery(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StateGallery(
-    activeState: SystemPreviewState,
-    onStateSelect: (SystemPreviewState) -> Unit,
-    onRetry: () -> Unit,
-    onRestoreChat: () -> Unit
+private fun ExploreSkillsView(
+    selectedSkills: Set<String>,
+    onToggleSkill: (String) -> Unit,
+    onApplyPrompt: (String) -> Unit,
+    onOpenSheet: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1300,127 +1262,306 @@ private fun StateGallery(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            "System states",
-            style = MaterialTheme.typography.headlineSmall,
+            text = "Template & Skill Cepat",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() }
         )
-        Text(
-            "Uji Empty, Loading, Error, dan Offline secara interaktif.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
 
+        NawakPreviewDefaults.starterCards.forEach { card ->
+            Surface(
+                onClick = { onApplyPrompt(card.prompt) },
+                shape = RoundedCornerShape(18.dp),
+                color = if (card.isSkyAccent) {
+                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(card.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(card.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Skill Preview Aktif", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NawakPreviewDefaults.sampleSkills.forEach { skill ->
+                        FilterChip(
+                            selected = skill in selectedSkills,
+                            onClick = { onToggleSkill(skill) },
+                            label = { Text(skill) }
+                        )
+                    }
+                    FilterChip(
+                        selected = false,
+                        enabled = false,
+                        onClick = {},
+                        label = { Text("Cloud Sync (Phase 02)") }
+                    )
+                }
+                OutlinedButton(onClick = onOpenSheet) {
+                    Text("Buka ModalBottomSheet Skills")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryWorkspaceView(
+    onOpenConversation: (String) -> Unit,
+    onStartNewChat: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Recent conversations",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+            FilledTonalButton(onClick = onStartNewChat) {
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("New chat")
+            }
+        }
+
+        NawakPreviewDefaults.recentConversations.forEach { item ->
+            Surface(
+                onClick = { onOpenConversation(item.title) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${item.category} · ${item.updatedAt}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsAndGalleryView(
+    themeMode: NawakThemeMode,
+    onThemeModeChange: (NawakThemeMode) -> Unit,
+    isOffline: Boolean,
+    onOfflineToggle: (Boolean) -> Unit,
+    showErrorBanner: Boolean,
+    onErrorToggle: (Boolean) -> Unit,
+    selectedTab: Int,
+    onTabSelect: (Int) -> Unit,
+    previewState: SystemPreviewState,
+    onPreviewStateChange: (SystemPreviewState) -> Unit,
+    simulatedLoadingButton: Boolean,
+    onTriggerLoading: () -> Unit,
+    onOpenDialog: () -> Unit,
+    onShowSnackbar: () -> Unit,
+    isTwoColumn: Boolean
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            SystemPreviewState.entries.forEachIndexed { idx, state ->
+            NawakThemeMode.entries.forEachIndexed { index, mode ->
                 SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = SystemPreviewState.entries.size),
-                    selected = activeState == state,
-                    onClick = { onStateSelect(state) },
-                    label = { Text(state.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    selected = themeMode == mode,
+                    onClick = { onThemeModeChange(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index, NawakThemeMode.entries.size),
+                    label = { Text(mode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Simulasi Offline aktif")
-            Spacer(Modifier.weight(1f))
-            Switch(
-                checked = activeState == SystemPreviewState.OFFLINE,
-                onCheckedChange = { checked ->
-                    onStateSelect(if (checked) SystemPreviewState.OFFLINE else SystemPreviewState.EMPTY)
-                }
-            )
+        PrimaryTabRow(selectedTabIndex = selectedTab) {
+            listOf("Controls", "States", "Tokens").forEachIndexed { index, title ->
+                Tab(
+                    selected = selectedTab == index,
+                    onClick = { onTabSelect(index) },
+                    text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                )
+            }
         }
 
-        when (activeState) {
-            SystemPreviewState.EMPTY -> StateCard(
-                title = "Belum ada percakapan",
-                description = "Mulai percakapan baru untuk melihat riwayat demo di sini.",
-                action = "Buka contoh percakapan",
-                onClick = onRestoreChat,
-                icon = Icons.Default.ChatBubbleOutline
-            )
-            SystemPreviewState.LOADING -> CoverageCard(
-                title = "Menyiapkan workspace…",
-                subtitle = "Skeleton & progress placeholder tanpa mengklaim data sudah dimuat."
-            ) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                repeat(3) { idx ->
+        when (selectedTab) {
+            0 -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction = listOf(1f, 0.85f, 0.62f)[idx])
-                            .height(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {}
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Actions & Dialogs", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Button(onClick = onTriggerLoading, enabled = !simulatedLoadingButton) {
+                                if (simulatedLoadingButton) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(if (simulatedLoadingButton) "Loading..." else "Simulasi Loading")
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(onClick = onOpenDialog) { Text("Dialog") }
+                                OutlinedButton(onClick = onShowSnackbar) { Text("Snackbar") }
+                            }
+                        }
+                    }
+
+                    if (isTwoColumn) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("Quick Switches", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Offline Mode")
+                                    Switch(checked = isOffline, onCheckedChange = onOfflineToggle)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Error Banner")
+                                    Switch(checked = showErrorBanner, onCheckedChange = onErrorToggle)
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            SystemPreviewState.ERROR -> StateCard(
-                title = "Terjadi kendala preview",
-                description = "Simulasi error aktif. Draft pengguna tidak dihapus saat terjadi error.",
-                action = "Coba lagi",
-                onClick = onRetry,
-                icon = Icons.Default.ErrorOutline
-            )
-            SystemPreviewState.OFFLINE -> StateCard(
-                title = "Kamu sedang offline",
-                description = "Simulasi offline aktif. Tidak ada sinkronisasi cloud atau panggilan AI.",
-                action = "Periksa & pulihkan",
-                onClick = onRetry,
-                icon = Icons.Default.WifiOff
-            )
-        }
-    }
-}
 
-@Composable
-private fun CoverageCard(
-    title: String,
-    subtitle: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            content()
-        }
-    }
-}
-
-@Composable
-private fun StateCard(
-    title: String,
-    description: String,
-    action: String,
-    onClick: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector
-) {
-    ElevatedCard(shape = RoundedCornerShape(24.dp)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(64.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(30.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
+            1 -> {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SystemPreviewState.entries.forEachIndexed { index, item ->
+                        SegmentedButton(
+                            selected = previewState == item,
+                            onClick = { onPreviewStateChange(item) },
+                            shape = SegmentedButtonDefaults.itemShape(index, SystemPreviewState.entries.size),
+                            label = { Text(item.label, maxLines = 1) }
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        when (previewState) {
+                            SystemPreviewState.EMPTY -> Text("Empty State: siap memilih prompt awal secara lokal.")
+                            SystemPreviewState.LOADING -> {
+                                Text("Skeleton & Progress State")
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.75f)
+                                        .height(14.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                )
+                            }
+                            SystemPreviewState.ERROR -> {
+                                Text("Error State: koneksi preview gagal (simulasi lokal).", color = MaterialTheme.colorScheme.error)
+                            }
+                            SystemPreviewState.OFFLINE -> {
+                                Text("Offline State: perubahan tetap disimpan di memori preview.")
+                            }
+                        }
+                    }
                 }
             }
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = onClick, modifier = Modifier.minimumInteractiveComponentSize()) { Text(action) }
+
+            else -> {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Aurora Signature Tokens + Official Launcher", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        HorizontalDivider()
+                        Text(
+                            "Primary #B83280 · Pearl #FAF5FF · Ink #181622 · Sky #0284C7 · Official Adaptive Mipmaps Active (129 resources)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AssistChip(
+                            onClick = onOpenDialog,
+                            label = { Text("com.nawakai.fsw · Phase 01 Preview") }
+                        )
+                    }
+                }
+            }
         }
     }
 }

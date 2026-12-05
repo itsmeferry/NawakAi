@@ -3,7 +3,6 @@ package com.nawakai.fsw
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -11,35 +10,32 @@ import org.junit.Rule
 import org.junit.Test
 
 class NawakAiComposeUiTest {
-
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun bottomSheet_andOverflowDialog_openAndDismissCleanly() {
-        composeRule.onNodeWithContentDescription("Buka bottom sheet skill & tema").performClick()
-        composeRule.onNodeWithText("Skill & workspace preview").assertIsDisplayed()
+    fun mockupGreetingAndPlanSteps_areDisplayed() {
+        composeRule.onNodeWithText("Selamat datang kembali").assertIsDisplayed()
+        composeRule.onNodeWithText("01 Persiapan & validasi").assertIsDisplayed()
+        composeRule.onNodeWithText("02 Build & soft launch").assertIsDisplayed()
+        composeRule.onNodeWithText("03 Launch & optimasi").assertIsDisplayed()
+    }
+
+    @Test
+    fun bottomSheet_and_attachmentDialog_openCorrectly() {
+        composeRule.onNodeWithContentDescription("Buka skill preview").performClick()
+        composeRule.onNodeWithText("Explore skills (Preview lokal)").assertIsDisplayed()
         composeRule.onNodeWithText("Selesai").performClick()
 
-        composeRule.onNodeWithTag("overflow_menu_btn").performClick()
-        composeRule.onNodeWithText("Tentang Phase 01 Preview").performClick()
-        composeRule.onNodeWithText("Preview Phase 01 — NawakAi").assertIsDisplayed()
-        composeRule.onNodeWithText("Mengerti").performClick()
+        composeRule.onNodeWithContentDescription("Tambah lampiran placeholder").performClick()
+        composeRule.onNodeWithText("Attachment placeholder").assertIsDisplayed()
+        composeRule.onNodeWithText("Tutup").performClick()
     }
 
     @Test
-    fun composerSend_appendsUserMessageLocally() {
-        composeRule.onNodeWithTag("composer_input").performTextInput("Cek UI Kit")
-        composeRule.onNodeWithTag("send_btn").performClick()
-        composeRule.onNodeWithText("Cek UI Kit").assertIsDisplayed()
-    }
-
-    @Test
-    fun navigationTabs_switchBetweenUiKitAndStates() {
-        composeRule.onNodeWithText("UI Kit").performClick()
-        composeRule.onNodeWithText("Component foundation").assertIsDisplayed()
-
-        composeRule.onNodeWithText("States").performClick()
-        composeRule.onNodeWithText("System states").assertIsDisplayed()
+    fun composer_appendsUserMessageLocally() {
+        composeRule.onNodeWithText("Tulis pesan untuk NawakAi...").performTextInput("Uji UI Mockup")
+        composeRule.onNodeWithContentDescription("Kirim pesan lokal").performClick()
+        composeRule.onNodeWithText("Uji UI Mockup").assertIsDisplayed()
     }
 }
