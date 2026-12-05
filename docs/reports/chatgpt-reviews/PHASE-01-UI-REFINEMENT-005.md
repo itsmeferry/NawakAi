@@ -20,7 +20,7 @@ File: `app/src/main/java/com/nawakai/fsw/MainActivity.kt`
 
 The UI refinement commit triggered GitHub Actions run [47466753833](https://github.com/itsmeferry/NawakAi/actions/runs/47466753833). The build reached Kotlin compilation and failed because the new scroll modifiers and state were missing imports. This is a source-level import defect, not an SDK setup failure.
 
-The missing imports were added in commit `1a9c529816bd9bf1cd5312df2be8c7432241fc07`. Follow-up build: [47466918128](https://github.com/itsmeferry/NawakAi/actions/runs/47466918128). Its final result must be checked before calling this refinement build-verified.
+The missing imports were added in commit `1a9c529816bd9bf1cd5312df2be8c7432241fc07`. Follow-up build [47466918128](https://github.com/itsmeferry/NawakAi/actions/runs/47466918128) completed with **SUCCESS**. The `:app:assembleDebug` and APK artifact upload steps both passed. This verifies compilation/package only, not runtime rendering on device.
 
 ## 3. Launcher archive received and preserved
 
