@@ -268,3 +268,10 @@ Build run: [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/4746
 The width classes are initial Compose window-width rules. They still require rendered checks on phone, tablet, landscape, split-screen, keyboard-open, and large-font configurations. This does not constitute a desktop app or browser/PWA implementation.
 
 **Phase 01 remains IN_PROGRESS. Phase 02 is NOT AUTHORIZED.**
+
+
+### UI Refinement 006 — build verification update
+
+GitHub Actions run [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212) passed `:app:assembleDebug` for commit `d99a8d6e53c37dd76448c82d8e5671cea7ebd157`. Artifact `nawakai-android-preview-debug` (ID `15910251476`) was uploaded. Interactive responsive review: `../showcase/adaptive-layout-006/index.html`. Full evidence: `../reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md`.
+
+Compilation and packaging are verified; physical-device/tablet rendering, keyboard/IME, font scale, TalkBack, and desktop/browser parity are still not verified.
