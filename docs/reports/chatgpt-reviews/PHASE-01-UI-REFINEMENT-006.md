@@ -60,3 +60,15 @@ GitHub Actions run [47467289212](https://github.com/itsmeferry/NawakAi/actions/r
 
 **UI Refinement 006: SOURCE COMMITTED — CI PENDING.**  
 **Phase 01: IN_PROGRESS. Phase 02: NOT AUTHORIZED.**
+
+
+## 8. Build verification — PASSED
+
+The adaptive UI source commit `d99a8d6e53c37dd76448c82d8e5671cea7ebd157` passed GitHub Actions run [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212).
+
+- `:app:assembleDebug`: PASSED.
+- APK artifact: `nawakai-android-preview-debug`.
+- Artifact ID: `15910251476`.
+- Artifact SHA-256: `f986e72d54a9e9e5d51e6fd27c72aa7a84e061ef59e0cbc289e05e843b6e8f73`.
+
+This confirms compilation and APK packaging only. It does not confirm runtime rendering or device accessibility behavior.
