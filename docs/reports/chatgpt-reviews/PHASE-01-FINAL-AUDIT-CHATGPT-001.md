@@ -212,3 +212,20 @@ Gemini verdict: **NEEDS REVISION**; Phase 01 remains IN_PROGRESS and Phase 02 is
 - Browser, physical-device, keyboard/IME, font scaling, TalkBack, and screen-reader validation: NOT TESTED.
 - Phase 01: IN_PROGRESS — FINAL AUDIT OPEN.
 - Phase 02: NOT AUTHORIZED.
+
+
+### Android debug build — VERIFIED (2026-12-05)
+
+The Android preview module now has a successful GitHub Actions debug build.
+
+- Successful workflow: [Run 47465356940](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940)
+- Build command: `gradle --no-daemon :app:assembleDebug`
+- Runner: GitHub-hosted Ubuntu
+- JDK: Temurin 17
+- Gradle: 8.11.1
+- Android SDK: Platform 36 and Build Tools 36.0.0
+- Result: `:app:assembleDebug` PASSED; APK artifact uploaded.
+- Artifact: `nawakai-android-preview-debug` (GitHub Actions artifact ID `15909555997`)
+- Built APK SHA-256 (downloaded and extracted for verification): `a8bc77eca5e48fc5ede3e75acc48c33a120f2a2d86ffc07548e7e80bd156a3a1`
+
+This verifies compilation and APK packaging for the preview module source at commit `eef5584d6e61c360313953f6c88cbeef5c09da50`. It does **not** verify installation, emulator rendering, physical device behavior, launcher icon appearance, Dynamic Color behavior, IME, font scaling, or accessibility. Those remain open.
