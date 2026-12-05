@@ -16,7 +16,7 @@ jobs:
         shell: bash
         run: |
           test -f assets/launcher/NawakAi-Android-Launcher-Resources.zip
-          echo "e0818aec91df2dd9fde94f395ab1422cbfd1c51490132bcb77e39c4f58ca9f91  assets/launcher/NawakAi-Android-Launcher-Resources.zip" | sha256sum -c -
+          echo "13e15224eeb1e26384d62a186a1e75e27fdc034b974cf9ace76e0919ce9efb64  assets/launcher/NawakAi-Android-Launcher-Resources.zip" | sha256sum -c -
       - name: Extract official Android resources
         shell: bash
         run: |
