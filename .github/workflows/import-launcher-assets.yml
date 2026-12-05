@@ -30,7 +30,8 @@ jobs:
           from pathlib import Path
           p = Path("app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          s = s.replace('android:label="NawakAi"', 'android:label="NawakAi"\\n        android:icon="@mipmap/ic_launcher"\\n        android:roundIcon="@mipmap/ic_launcher_round"')
+          if 'android:icon=' not in s:
+              s = s.replace('android:label="NawakAi"', 'android:label="NawakAi"\n        android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"')
           p.write_text(s)
           PY
       - name: Commit extracted resources
