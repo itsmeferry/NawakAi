@@ -19,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,10 +81,13 @@ private fun ComponentCoverageScreen() {
     var showDialog by remember { mutableStateOf(false) }
     var showOffline by remember { mutableStateOf(false) }
     var showError by remember { mutableStateOf(false) }
-    var streaming by remember { mutableStateOf(true) }
-    var message by remember { mutableStateOf("Hai! Aku NawakAi. Komponen ini adalah preview UI, belum terhubung ke AI.") }
+    var streaming by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    val assistantMessage = "Hai! Aku NawakAi. Komponen ini adalah preview UI, belum terhubung ke AI."
     val tabs = listOf("Komponen", "Percakapan", "States")
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val notify: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
 
     Scaffold(
         topBar = {
@@ -124,15 +130,17 @@ private fun ComponentCoverageScreen() {
                     onSheet = { sheetVisible = true },
                     onDialog = { showDialog = true },
                     onMenu = { menuExpanded = true },
-                    onSnackbar = { text -> /* snackbar launched below through state */ },
+                    onSnackbar = notify,
                     onRetry = { showError = false; showOffline = false }
                 )
                 1 -> ConversationPreview(
-                    message = message,
-                    onMessageChange = { message = it },
+                    message = assistantMessage,
+                    draft = draft,
+                    onDraftChange = { draft = it },
                     streaming = streaming,
                     onStreaming = { streaming = !streaming },
-                    onAttach = { showDialog = true }
+                    onAttach = { showDialog = true },
+                    onNotify = notify
                 )
                 else -> StateGallery(
                     offline = showOffline,
@@ -150,7 +158,7 @@ private fun ComponentCoverageScreen() {
             Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Skill & tools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Bottom sheet preview dengan handle, konten, dan area aksi.")
-                listOf("Research", "Writing", "Coding").forEach { AssistChip(onClick = {}, label = { Text(it) }) }
+                listOf("Research", "Writing", "Coding").forEach { item -> AssistChip(onClick = { onSnackbar("$item dipilih (demo)") }, label = { Text(item) }) }
                 Button(onClick = { sheetVisible = false }, modifier = Modifier.fillMaxWidth()) { Text("Selesai") }
                 Spacer(Modifier.height(24.dp))
             }
@@ -209,7 +217,7 @@ private fun ComponentGallery(
         item {
             CoverageCard("Message actions", "Copy, retry, feedback; aksi lokal preview") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = {}) { Icon(Icons.Default.ContentCopy, contentDescription = "Salin (demo)") }
+                    IconButton(onClick = { onSnackbar("Aksi salin tersedia pada pesan percakapan (demo)") }) { Icon(Icons.Default.ContentCopy, contentDescription = "Salin (demo)") }
                     IconButton(onClick = onRetry) { Icon(Icons.Default.Refresh, contentDescription = "Coba lagi / reset state") }
                     Text("Aksi pesan", Modifier.align(Alignment.CenterVertically))
                 }
@@ -220,9 +228,10 @@ private fun ComponentGallery(
 
 @Composable
 private fun ConversationPreview(
-    message: String, onMessageChange: (String) -> Unit, streaming: Boolean,
-    onStreaming: () -> Unit, onAttach: () -> Unit
+    message: String, draft: String, onDraftChange: (String) -> Unit, streaming: Boolean,
+    onStreaming: () -> Unit, onAttach: () -> Unit, onNotify: (String) -> Unit
 ) {
+    val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxSize().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Conversation preview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -238,19 +247,19 @@ private fun ConversationPreview(
                     }
                 }
                 Row {
-                    TextButton(onClick = {}) { Icon(Icons.Default.ContentCopy, null); Text("Copy") }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(message)); onNotify("Pesan demo disalin") }) { Icon(Icons.Default.ContentCopy, null); Text("Copy") }
                     TextButton(onClick = onStreaming) { Text(if (streaming) "Stop demo" else "Resume demo") }
                 }
             }
         }
         OutlinedTextField(
-            value = message, onValueChange = onMessageChange,
+            value = draft, onValueChange = onDraftChange,
             modifier = Modifier.fillMaxWidth(), minLines = 2,
             label = { Text("Composer (local preview)") },
             trailingIcon = {
                 Row {
                     IconButton(onClick = onAttach) { Icon(Icons.Default.AttachFile, "Lampiran") }
-                    IconButton(onClick = onStreaming) { Icon(Icons.AutoMirrored.Filled.Send, "Kirim demo") }
+                    IconButton(onClick = { onNotify(if (draft.isBlank()) "Tulis pesan demo terlebih dahulu" else "Pesan demo siap — AI belum terhubung"); onStreaming() }) { Icon(Icons.AutoMirrored.Filled.Send, "Kirim demo") }
                 }
             }
         )
@@ -292,9 +301,10 @@ private fun StateGallery(
 @Composable
 private fun CoverageCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
         }
     }
 }
