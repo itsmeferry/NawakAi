@@ -240,3 +240,8 @@ Still blocked / unverified:
 - Official launcher ZIP unavailable in the repository workspace; `app/src/main/res/` still needs original resources.
 - Live browser matrix, Android emulator/physical device, keyboard/IME, font scale, TalkBack, screen reader, and rendered border checks remain untested.
 - Phase 01 remains IN_PROGRESS; Phase 02 is NOT AUTHORIZED.
+
+
+### Android build evidence update — 2026-12-05
+
+The preview-only Android module successfully passed GitHub Actions run [47465356940](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940), executing `:app:assembleDebug` with JDK 17, Gradle 8.11.1, Android SDK 36. Artifact `nawakai-android-preview-debug` was uploaded. This is compile/package evidence only; emulator/device installation, launcher, Dynamic Color, IME, font-scale, and assistive-technology checks remain pending. See the detailed ChatGPT audit report.
