@@ -23,12 +23,22 @@ jobs:
           mkdir -p app/src/main/res
           unzip -oq assets/launcher/NawakAi-Android-Launcher-Resources.zip -d app/src/main/res
           test "$(find app/src/main/res -type f | wc -l)" -eq 129
+      - name: Configure launcher manifest
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          s = s.replace('android:label="NawakAi"', 'android:label="NawakAi"\\n        android:icon="@mipmap/ic_launcher"\\n        android:roundIcon="@mipmap/ic_launcher_round"')
+          p.write_text(s)
+          PY
       - name: Commit extracted resources
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/res
+          git add app/src/main/res app/src/main/AndroidManifest.xml
           if git diff --cached --quiet; then
             echo "No launcher resource changes to commit."
           else
