@@ -7,14 +7,17 @@ enum class NawakWindowSizeClass(val label: String, val maxContentWidthDp: Int) {
 }
 
 enum class NawakDestination(val label: String) {
-    CHAT("Chat"),
+    CHAT("Obrolan"),
+    WORKSPACE("Workspace"),
     EXPLORE_SKILLS("Explore skills"),
     HISTORY("History"),
     SETTINGS("Settings")
 }
 
 enum class MessageRole { USER, ASSISTANT }
+
 enum class MessageFeedback { NONE, HELPFUL, NEEDS_WORK }
+
 enum class SystemPreviewState(val label: String) {
     EMPTY("Empty"),
     LOADING("Loading"),
@@ -67,15 +70,15 @@ object NawakPreviewDefaults {
     val starterCards = listOf(
         StarterCardItem(
             id = "idea",
-            title = "Buat ide konten",
+            title = "✦ Buat ide konten",
             subtitle = "Mulai dari brief sederhana",
-            prompt = "Buat ide konten peluncuran NawakAi secara ringkas."
+            prompt = "Buat ide konten peluncuran produk digital NawakAi."
         ),
         StarterCardItem(
             id = "research",
-            title = "Riset & rangkum",
+            title = "⌘ Riset & rangkum",
             subtitle = "Ubah informasi jadi insight",
-            prompt = "Rangkum poin utama Aurora Signature Phase 01.",
+            prompt = "Riset & rangkum kebutuhan utama rilis NawakAi.",
             isSkyAccent = true
         )
     )
@@ -128,5 +131,5 @@ fun classifyWindowWidthDp(widthDp: Float): NawakWindowSizeClass = when {
 
 fun buildSimulatedAssistantReply(prompt: String, attachment: AttachmentDraft?): String {
     val attachNote = if (attachment != null) " Lampiran placeholder '${attachment.fileName}' ikut ditandai (tanpa upload)." else ""
-    return "Tentu. Ringkasan rencana lokal untuk: \"${prompt.trim()}\".$attachNote Semua langkah berjalan lokal tanpa koneksi backend atau AI."
+    return "Tentu. Ringkasan rencana lokal untuk: "${prompt.trim()}".$attachNote Semua langkah berjalan lokal tanpa koneksi backend atau AI."
 }

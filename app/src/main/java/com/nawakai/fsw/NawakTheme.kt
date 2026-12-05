@@ -29,7 +29,7 @@ enum class NawakThemeMode(val label: String) {
 }
 
 object AuroraBrandTokens {
-    val AuroraInk = Color(0xFF181622)
+    val AuroraInk = Color(0xFF13111C)
     val AuroraPink = Color(0xFFF472B6)
     val AuroraPearl = Color(0xFFFAF5FF)
     val AuroraRose = Color(0xFFEC4899)
@@ -41,69 +41,71 @@ object AuroraBrandTokens {
 val AuroraLightColorScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFFB83280),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF9D7EB),
-    onPrimaryContainer = Color(0xFF4A1234),
+    primaryContainer = Color(0xFFF5E6F3),
+    onPrimaryContainer = Color(0xFFB83280),
     secondary = Color(0xFF7541A8),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFEBDDFA),
-    onSecondaryContainer = Color(0xFF2C1645),
+    secondaryContainer = Color(0xFFEFE6FC),
+    onSecondaryContainer = Color(0xFF3B2356),
     tertiary = Color(0xFF176A91),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFD7F1FF),
-    onTertiaryContainer = Color(0xFF07344A),
-    background = AuroraBrandTokens.AuroraPearl,
+    tertiaryContainer = Color(0xFFE3F1FD),
+    onTertiaryContainer = Color(0xFF06364D),
+    background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF241B2B),
-    surface = AuroraBrandTokens.AuroraPearl,
+    surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF241B2B),
-    surfaceVariant = Color(0xFFF0E8F5),
+    surfaceVariant = Color(0xFFF5EEFA),
     onSurfaceVariant = Color(0xFF62566B),
     outline = Color(0xFF85768D),
-    outlineVariant = Color(0xFFD8CBDD),
+    outlineVariant = Color(0xFFE3D4EB),
     error = Color(0xFFBA1A1A),
     onError = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7EFF9),
-    surfaceContainer = Color(0xFFF1EAF5),
-    surfaceContainerHigh = Color(0xFFEAE1F0),
-    surfaceContainerHighest = Color(0xFFE2D8EA)
+    surfaceContainerLow = Color(0xFFF5EEFA),
+    surfaceContainer = Color(0xFFFAF6FD),
+    surfaceContainerHigh = Color(0xFFF5E6F3),
+    surfaceContainerHighest = Color(0xFFEAE1F0)
 )
 
 val AuroraDarkColorScheme: ColorScheme = darkColorScheme(
     primary = Color(0xFFF9A8D4),
     onPrimary = Color(0xFF48132F),
-    primaryContainer = Color(0xFF7B2856),
-    onPrimaryContainer = Color(0xFFFFD9EC),
+    primaryContainer = Color(0xFF3B263F),
+    onPrimaryContainer = Color(0xFFF9A8D4),
     secondary = Color(0xFFD7B8F4),
     onSecondary = Color(0xFF3B2356),
-    secondaryContainer = Color(0xFF573A72),
-    onSecondaryContainer = Color(0xFFF0DFFF),
+    secondaryContainer = Color(0xFF29203B),
+    onSecondaryContainer = Color(0xFFE9DCFF),
     tertiary = Color(0xFF8DD8FA),
     onTertiary = Color(0xFF06364D),
-    tertiaryContainer = Color(0xFF15536D),
+    tertiaryContainer = Color(0xFF193042),
     onTertiaryContainer = Color(0xFFC7EDFF),
-    background = AuroraBrandTokens.AuroraInk,
+    background = Color(0xFF13111C),
     onBackground = Color(0xFFF3EDF7),
-    surface = Color(0xFF1D1A29),
+    surface = Color(0xFF13111C),
     onSurface = Color(0xFFF3EDF7),
-    surfaceVariant = Color(0xFF393344),
-    onSurfaceVariant = Color(0xFFD0C5D8),
+    surfaceVariant = Color(0xFF2E273B),
+    onSurfaceVariant = Color(0xFFC5B9D1),
     outline = Color(0xFF978A9E),
-    outlineVariant = Color(0xFF494253),
+    outlineVariant = Color(0xFF352D46),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
-    surfaceContainerLowest = Color(0xFF14121D),
-    surfaceContainerLow = Color(0xFF211D2B),
-    surfaceContainer = Color(0xFF282332),
-    surfaceContainerHigh = Color(0xFF302A3B),
-    surfaceContainerHighest = Color(0xFF393244)
+    errorContainer = Color(0xFF4A1D1B),
+    onErrorContainer = Color(0xFFFFB4AB),
+    surfaceContainerLowest = Color(0xFF13111C),
+    surfaceContainerLow = Color(0xFF1B1726),
+    surfaceContainer = Color(0xFF1E1A2A),
+    surfaceContainerHigh = Color(0xFF2E223B),
+    surfaceContainerHighest = Color(0xFF2F253E)
 )
 
 val NawakTypography = Typography(
-    headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
-    titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-    titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal),
+    headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
+    titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
+    titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal),
     bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal),
     labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
@@ -113,7 +115,7 @@ val NawakTypography = Typography(
 
 @Composable
 fun NawakTheme(
-    themeMode: NawakThemeMode = NawakThemeMode.SYSTEM,
+    themeMode: NawakThemeMode = NawakThemeMode.LIGHT,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -124,8 +126,7 @@ fun NawakTheme(
         NawakThemeMode.SYSTEM, NawakThemeMode.DYNAMIC -> systemDark
     }
     val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val useDynamic = dynamicSupported && (themeMode == NawakThemeMode.DYNAMIC || themeMode == NawakThemeMode.SYSTEM)
-
+    val useDynamic = dynamicSupported && themeMode == NawakThemeMode.DYNAMIC
     val scheme = when {
         useDynamic && useDark -> dynamicDarkColorScheme(context)
         useDynamic && !useDark -> dynamicLightColorScheme(context)
