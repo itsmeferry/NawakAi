@@ -105,7 +105,7 @@ Initial statuses: Planned, Available, Disabled, Coming Soon, Requires Configurat
 | 07 | UI/UX audit | Owner approval |
 | 08+ | App foundation, Firebase, Gemini, router, skills, platform, CI/CD | Individually authorized |
 
-The current authorization is Phase 01. Later phases remain planned and are not implicitly approved for implementation.
+The current authorization is Phase 01. A preview-only Android Compose module is explicitly authorized for Phase 01 validation. Later phases remain planned and are not implicitly approved for implementation.
 
 ## 9. Phase 01 scope
 
@@ -127,7 +127,7 @@ Phase 01 is design-system work. It does not authorize implementation of authenti
 - Keep design-system specifications under `docs/design-system/`.
 - Keep decision records under `docs/decisions/`.
 - Keep audit evidence under `docs/audits/`.
-- Keep Gemini AI Studio reports under `docs/reports/gemini-ai-studio/`.
+- Keep Gemini AI Studio reports under `docs/GEMINI/` (independent report and interactive review).
 - Keep ChatGPT review reports separately under `docs/reports/chatgpt-reviews/`.
 
 Each report should identify phase, report ID, date, scope, changed files, implementation/design details, validation evidence, known issues, pending decisions, and approval status.
@@ -158,8 +158,9 @@ Do not infer approval from silence or from approval of a different phase. Any ma
 
 - Repository initialization: approved.
 - Android Dynamic Color: primary theme strategy.
-- Brand fallback direction: Indigo Blue + Soft Violet.
-- Surface direction: Cool Neutral.
+- Brand fallback direction: Aurora Signature from official launcher #01.
+- Default anchors: Aurora Ink `#181622`, Aurora Pink `#F472B6`, Aurora Pearl `#FAF5FF`, Aurora Rose `#EC4899`.
+- Earlier Indigo Blue + Soft Violet / Cool Neutral proposal is superseded; retained for historical traceability.
 - Detailed token values remain subject to visual and accessibility audit.
 - Phase 01 is currently IN_PROGRESS; no implementation or later-phase authorization is implied.
 
