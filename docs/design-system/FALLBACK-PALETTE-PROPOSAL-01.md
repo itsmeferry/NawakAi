@@ -1,8 +1,8 @@
 # NawakAi Fallback Palette — Proposal 01
 
-**Status:** OWNER-APPROVED DIRECTION — token-level visual audit pending  
-**Owner decision:** Palette A (Indigo Blue + Soft Violet), Cool Neutral surface  
-**Primary theme strategy:** Android Dynamic Color first  
+**Status:** SUPERSEDED — historical proposal only  
+**Superseded direction:** Palette A (Indigo Blue + Soft Violet), Cool Neutral surface  
+**Historical strategy:** Android Dynamic Color first; see current Aurora Signature specification  
 **Purpose:** Deterministic fallback when system Dynamic Color is unavailable or not selected.
 
 This proposal records the earlier Indigo Blue + Soft Violet / Cool Neutral direction. It was superseded by the later launcher-led Aurora Signature decision. Do not use these tokens as the current NawakAi fallback.
