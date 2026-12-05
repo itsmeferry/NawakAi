@@ -6,7 +6,7 @@ This directory is the independent review and Phase 01 execution workspace for Go
 
 1. [Repository Reconnaissance 001](PHASE-01-REPOSITORY-RECONNAISSANCE-001.md) — Stage 1 inspection of commit `2f0aa04eae8ae7bd16132d710aaf886382e6c876`.
 2. [Source-of-Truth Reconciliation 001](PHASE-01-SOURCE-OF-TRUTH-RECONCILIATION-001.md) — Stage 2 conflict resolution across `PHASE-01-DESIGN-SYSTEM.md`, `COLOR-THEME-SPEC.md`, `LAUNCHER-PACK-INTEGRATION.md`, and `adaptive-layout-006`.
-3. [Launcher Asset Integration 001](LAUNCHER-ASSET-INTEGRATION-001.md) — Stage 3 validation (`BLOCKED` pending Owner upload of `NawakAi-Android-Launcher-Resources.zip`) & `.github/workflows/import-launcher-assets.yml` fix.
+3. [Launcher Asset Integration 001](LAUNCHER-ASSET-INTEGRATION-001.md) — Organized `assets/launcher/NawakAi-Launcher-W.zip` + compact ZIP, extracted 129 official files into `app/src/main/res/`, linked `AndroidManifest.xml`, and fixed import workflow.
 4. [Android Implementation 001](PHASE-01-ANDROID-IMPLEMENTATION-001.md) — Stage 4 completion of `MainActivity.kt`, `NawakTheme.kt`, `NawakPreviewState.kt`, unit tests, and Compose UI tests.
 5. [Component Inventory Coverage 001](PHASE-01-COMPONENT-COVERAGE-001.md) — Mapping of all 17 required Phase 01 components across Android & Web.
 6. [Cross-Platform Validation 001](PHASE-01-CROSS-PLATFORM-VALIDATION-001.md) — Stage 6 verification matrix (`VERIFIED`, `IMPLEMENTED BUT NOT VERIFIED`, `NOT TESTED`, `BLOCKED`).

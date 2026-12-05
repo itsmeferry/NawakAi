@@ -53,7 +53,7 @@ Perform an independent Stage 7 Final Audit of the complete NawakAi Phase 01 exec
 | Source-of-truth contradictions resolved | `VERIFIED` | Reconciled across `MASTER_BUILDER.md`, `ADR-001`, `COLOR-THEME-SPEC.md`, `PHASE-01-DESIGN-SYSTEM.md`, `LAUNCHER-PACK-INTEGRATION.md`. |
 | Android module compiles successfully | `VERIFIED` (for `d99a8d6`) / `IMPLEMENTED BUT NOT VERIFIED` (Stage 4) | CI run `47467289212` passed on `d99a8d6`; Stage 4 commits require CI re-run after Owner pushes staged patch/bundle. |
 | Android 17 UI components implemented | `IMPLEMENTED BUT NOT VERIFIED` | All 17 components + unit/UI tests committed locally (`ad5452d`). |
-| Launcher resources integrated | `BLOCKED` | Owner must upload `assets/launcher/NawakAi-Android-Launcher-Resources.zip` and run `Import Official Launcher Resources`. |
+| Launcher resources integrated | `IMPLEMENTED BUT NOT VERIFIED` | `NawakAi-Launcher-W.zip` organized under `assets/launcher/`; 129 official files extracted to `app/src/main/res/` and linked in `AndroidManifest.xml`. Pending Android CI build & launcher inspection. |
 | Responsive, Browser, Accessibility & Cross-Platform checks | `NOT TESTED` (live devices/browsers) / `VERIFIED` (automated HTML/JS/WCAG/TS) | Sandbox lacks browsers, Android emulator, and physical devices. |
 | Interactive visual review portal & reports ready | `VERIFIED` | `phase-01-final-review-002/index.html`, `launcher-preview.html`, and Reports 001–002 complete and syntax-checked. |
 
@@ -61,7 +61,6 @@ Perform an independent Stage 7 Final Audit of the complete NawakAi Phase 01 exec
 
 ## 5. Remaining Blockers & Next Recommended Step
 
-1. **Owner pushes local execution commits to GitHub** using the exported git patch/bundle (`public/handoff/nawakai-phase01-execution.patch` or `.bundle`).
-2. **Owner uploads `assets/launcher/NawakAi-Android-Launcher-Resources.zip`** (SHA-256 `e0818aec91df2dd9fde94f395ab1422cbfd1c51490132bcb77e39c4f58ca9f91`) and executes **Import Official Launcher Resources** workflow.
-3. **Run Android CI (`android-preview-build.yml`)** to verify Stage 4 `:app:testDebugUnitTest` and `:app:assembleDebug` with the extracted launcher resources, then capture real emulator/device + Chrome/Firefox/Safari + TalkBack evidence before Owner sign-off.
+1. **Run Android CI (`android-preview-build.yml`)** to verify Stage 4 `:app:testDebugUnitTest` and `:app:assembleDebug` with the newly extracted 129 launcher resources.
+2. **Capture real runtime evidence** across Android phone/tablet emulator/device, TalkBack, and desktop/mobile browsers before Owner Phase 01 sign-off.
 4. **Explicit Governance Reminder:** Phase 01 remains **`IN_PROGRESS`**; Phase 02 remains **`NOT AUTHORIZED`**.
