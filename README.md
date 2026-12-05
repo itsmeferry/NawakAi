@@ -61,25 +61,24 @@ A phase is marked complete only after deliverables are reviewed, validation evid
 - [Android app source](app/src/main/java/com/nawakai/fsw/MainActivity.kt)
 - [Android preview build workflow](.github/workflows/android-preview-build.yml)
 
-The Android module is a local UI validation harness only. Build/runtime validation is pending; production AI/backend features remain out of scope.
+The Android module is a local UI validation harness only. Debug APK builds are verified in GitHub Actions; runtime/device validation remains pending. Production AI/backend features remain out of scope.
 
 ## Gemini Final Audit — Owner Visual Review
 
 - [Gemini review workspace](docs/GEMINI/README.md)
 - [Gemini Final Audit prompt](docs/GEMINI/PROMPT-PHASE-01-FINAL-AUDIT-001.md)
-- Expected independent report: `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md`
-- Expected interactive visual review: `docs/GEMINI/review/phase-01-final-review-001/index.html`
+- [Independent Gemini report (committed)](docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md)
+- Interactive visual review HTML: not yet committed; request export from Gemini Owner Inspection Portal
 
-Run the prompt in Google AI Studio, then return the Gemini report and review page for independent reconciliation. Phase 01 remains open until evidence and Owner approval.
+Gemini report has been returned and archived. The interactive review HTML still needs export/commit for direct repository review. Phase 01 remains open until evidence and Owner approval.
 
 
 ## Phase 01 Final Audit — latest status (2026-12-05)
 
-- Gemini verdict from Owner-supplied screenshot: **NEEDS REVISION**.
+- Gemini verdict: **NEEDS REVISION**; report is committed under `docs/GEMINI/`.
 - ChatGPT cross-review/remediation log: [Final Audit 001](docs/reports/chatgpt-reviews/PHASE-01-FINAL-AUDIT-CHATGPT-001.md).
-- Android Compose source corrections and documentation reconciliation are committed; latest CI build must pass before APK success is claimed.
-- Gemini report and interactive HTML are visible in the supplied Gemini portal screenshot but have not yet been verified in the GitHub paths under `docs/GEMINI/`.
-- Official launcher integration remains blocked pending the original ZIP in the repository workspace.
+- Android debug build: verified on run [47465356940](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940); adaptive UI pass [006](docs/reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md) is awaiting CI.
+- Official launcher archive is available in the Owner-provided attachment/Library; repository import still requires one upload to `assets/launcher/NawakAi-Android-Launcher-Resources.zip`.
 - Browser/device/IME/font-scale/accessibility validation remains pending.
 
 **Phase 01: IN_PROGRESS — Final Audit Open. Phase 02: NOT AUTHORIZED.**
@@ -90,3 +89,11 @@ Run the prompt in Google AI Studio, then return the Gemini report and review pag
 The preview-only Android module successfully passed `:app:assembleDebug` on GitHub Actions (JDK 17, Gradle 8.11.1, Android SDK 36). [View successful build run](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940). APK artifact is available in that run as `nawakai-android-preview-debug`.
 
 This is compile/package evidence only. Emulator/physical-device installation and UI/accessibility validation remain pending.
+
+
+### Adaptive UI Refinement 006
+
+- [UI Refinement 006 report](docs/reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md)
+- Compact Android windows use bottom navigation; Medium and Expanded windows use Navigation Rail.
+- Workspace width is constrained and centered; conversation composer is docked separately from scrollable message content.
+- CI run [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212) is the build evidence for this change; verify its final status before calling the refinement build-passed.
