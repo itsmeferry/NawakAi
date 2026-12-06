@@ -22,6 +22,7 @@ import {
   ConversationItem,
   HistoryFilter,
   NawakDestination,
+  NawakLauncherPalette,
   NawakSurfaceStyle,
 } from '../types/nawak';
 import { NawakMascotAvatar } from './NawakMascotAvatar';
@@ -41,6 +42,7 @@ interface NavigationDrawerProps {
   onHistoryFilterChange: (f: HistoryFilter) => void;
   isDark: boolean;
   onToggleTheme: () => void;
+  palette: NawakLauncherPalette;
   surfaceStyle: NawakSurfaceStyle;
   strings: NawakStrings;
   showCloseButton?: boolean;
@@ -82,6 +84,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   onHistoryFilterChange,
   isDark,
   onToggleTheme,
+  palette,
   surfaceStyle,
   strings,
   showCloseButton = false,
@@ -136,7 +139,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       {/* ChatGPT-Inspired Clean Header with Brand + Search Icon */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3.5 pb-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <NawakMascotAvatar size={30} />
+          <NawakMascotAvatar size={32} palette={palette} />
           <div className="min-w-0">
             <div className="truncate text-lg font-bold tracking-tight text-[var(--nawak-text)]">
               NawakAi

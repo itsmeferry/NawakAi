@@ -15,7 +15,11 @@ export type PersonalityMode = 'humble' | 'ceria' | 'studio';
 
 export type NawakThemeMode = 'light' | 'dark' | 'system';
 
-export type NawakLauncherPalette = 'dinamis' | 'aurora_pink' | 'rose' | 'violet' | 'sky';
+export type NawakLauncherPalette =
+  | 'nebula_lavender'
+  | 'golden_amber'
+  | 'deep_indigo'
+  | 'dinamis';
 
 export type NawakSurfaceStyle = 'kaca' | 'solid';
 

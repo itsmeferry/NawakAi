@@ -1,13 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
+  ArrowUpRight,
   AudioWaveform,
   Copy,
   ExternalLink,
   Menu,
+  MessageSquare,
   Mic,
+  MoreVertical,
   PanelRight,
   Plus,
+  Sparkles,
   Square,
   SquarePen,
   ThumbsDown,
@@ -86,6 +90,7 @@ export default function App() {
 
   const prefersReduced = useReducedMotion();
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
 
@@ -127,7 +132,19 @@ export default function App() {
     document.documentElement.setAttribute('data-palette', state.palette);
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      themeMeta.setAttribute('content', isDark ? '#13111C' : '#FAF5FF');
+      const hex =
+        state.palette === 'golden_amber'
+          ? isDark
+            ? '#0D0B08'
+            : '#FCF9F2'
+          : state.palette === 'deep_indigo'
+            ? isDark
+              ? '#020126'
+              : '#F6F6FF'
+            : isDark
+              ? '#0D0D0D'
+              : '#FAF8FF';
+      themeMeta.setAttribute('content', hex);
     }
   }, [isDark, state.palette]);
 
@@ -144,9 +161,9 @@ export default function App() {
 
   const activeConversation = useMemo(
     () =>
-      state.conversations.find((c) => c.id === state.activeConvId) ??
-      state.conversations[0] ??
-      null,
+      state.activeConvId
+        ? state.conversations.find((c) => c.id === state.activeConvId) ?? null
+        : null,
     [state.conversations, state.activeConvId]
   );
 
@@ -186,19 +203,9 @@ export default function App() {
 
   const handleNewChat = () => {
     streamAbortRef.current?.abort();
-    const id = `conv-${Date.now()}`;
-    const fresh: ConversationItem = {
-      id,
-      title: strings.newChat,
-      mode: 'obrolan',
-      pinned: false,
-      bucket: 'Hari Ini',
-      messages: [],
-    };
     updateState((prev) => ({
       ...prev,
-      activeConvId: id,
-      conversations: [fresh, ...prev.conversations],
+      activeConvId: '',
     }));
     setDestination('obrolan');
     setBottomMode('obrolan');
@@ -596,6 +603,7 @@ export default function App() {
           onToggleTheme={() =>
             updateState((prev) => ({ ...prev, themeMode: isDark ? 'light' : 'dark' }))
           }
+          palette={state.palette}
           surfaceStyle={state.surfaceStyle}
           strings={strings}
         />
@@ -632,6 +640,7 @@ export default function App() {
               onToggleTheme={() =>
                 updateState((prev) => ({ ...prev, themeMode: isDark ? 'light' : 'dark' }))
               }
+              palette={state.palette}
               surfaceStyle={state.surfaceStyle}
               strings={strings}
               showCloseButton
@@ -708,10 +717,27 @@ export default function App() {
 
         {/* Scrollable Workspace + Optional Right Foldable/Desktop Studio Split */}
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-            <div className="mx-auto w-full max-w-[740px]">
+          <main className="nawak-a17-aura relative flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+            {/* Ambient Android 17 Contour Curves (Image 4 Style) */}
+            <svg
+              viewBox="0 0 280 170"
+              className="pointer-events-none absolute top-0 right-0 h-44 w-64 opacity-20"
+              fill="none"
+              aria-hidden="true"
+            >
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <path
+                  key={i}
+                  d={`M ${70 + i * 16} -12 C ${115 + i * 7} 48, ${150 - i * 5} 112, 286 ${70 + i * 14}`}
+                  stroke="var(--nawak-primary)"
+                  strokeWidth="1.05"
+                />
+              ))}
+            </svg>
+
+            <div className="relative z-10 mx-auto w-full max-w-[740px]">
               {destination === 'obrolan' && isEmptyChat && (
-                <div className="flex min-h-[calc(100dvh-220px)] flex-col items-center justify-center px-2 py-8 text-center">
+                <div className="pb-4">
                   <AnimatePresence mode="wait">
                     {bottomMode === 'obrolan' ? (
                       <motion.div
@@ -720,26 +746,168 @@ export default function App() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
                         transition={{ duration: 0.22 }}
-                        className="flex max-w-md flex-col items-center space-y-4"
+                        className="space-y-5"
                       >
-                        <NawakMascotAvatar size={52} />
-                        <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)] text-balance sm:text-[28px]">
+                        {/* Greeting Header Row (Image 4 Top Section) */}
+                        <div className="flex items-center justify-between gap-3 pt-1">
+                          <div className="flex items-center gap-2.5">
+                            <NawakMascotAvatar size={36} palette={state.palette} />
+                            <div>
+                              <div className="text-sm font-bold text-[var(--nawak-text)]">
+                                {strings.greetingTitle} <span aria-hidden="true">👋</span>
+                              </div>
+                              <div className="text-[11px] font-medium text-[var(--nawak-text-muted)]">
+                                {strings.taglineShort} · {activeWorkspace?.name}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDestination('settings')}
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] text-xs font-bold text-[var(--nawak-text)] cursor-pointer"
+                            aria-label="Profil NawakAi"
+                          >
+                            IF
+                          </button>
+                        </div>
+
+                        {/* Hero Headline */}
+                        <h1 className="max-w-md text-[28px] font-bold leading-[1.15] tracking-tight text-[var(--nawak-text)] text-balance sm:text-[34px]">
                           {strings.heroChatTitle}
                         </h1>
-                        <p className="text-xs font-medium text-[var(--nawak-text-muted)]">
-                          {strings.taglineShort} · {activeWorkspace?.name}
-                        </p>
+
+                        {/* Asymmetric 1 + 2 Android 17 Rounded Bento Grid (Image 4) */}
+                        <div className="grid grid-cols-2 gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setShowVoiceLive(true)}
+                            className="group flex min-h-[176px] flex-col justify-between rounded-[28px] bg-[var(--nawak-bento-1)] p-4 text-left text-[var(--nawak-bento-1-fg)] shadow-sm transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/15">
+                                <AudioWaveform className="h-[18px] w-[18px]" />
+                              </span>
+                              <ArrowUpRight className="h-[18px] w-[18px] opacity-85 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                            </div>
+                            <div className="space-y-1">
+                              <div className="text-lg font-bold leading-tight sm:text-xl">
+                                {state.language === 'en' ? 'Talk with Nawak' : 'Bicara dengan Nawak'}
+                              </div>
+                              <div className="text-[11px] font-semibold opacity-75">
+                                NawakLive Voice
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="grid grid-rows-2 gap-3">
+                            <button
+                              type="button"
+                              onClick={() => composerInputRef.current?.focus()}
+                              className="group flex min-h-[82px] flex-col justify-between rounded-[24px] bg-[var(--nawak-bento-2)] p-3.5 text-left text-[var(--nawak-bento-2-fg)] shadow-sm transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/15">
+                                  <MessageSquare className="h-3.5 w-3.5" />
+                                </span>
+                                <ArrowUpRight className="h-4 w-4 opacity-85" />
+                              </div>
+                              <div className="text-sm font-bold leading-tight">
+                                {state.language === 'en' ? 'Smart Chat' : 'Obrolan Pintar'}
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBottomMode('studio');
+                                setModeConfirmed(true);
+                                setDestination('studio');
+                              }}
+                              className="group flex min-h-[82px] flex-col justify-between rounded-[24px] border border-[var(--nawak-border)]/70 bg-[var(--nawak-bento-3)] p-3.5 text-left text-[var(--nawak-bento-3-fg)] shadow-sm transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/12">
+                                  <Sparkles className="h-3.5 w-3.5" />
+                                </span>
+                                <ArrowUpRight className="h-4 w-4 opacity-85" />
+                              </div>
+                              <div className="text-sm font-bold leading-tight">
+                                NawakStudio 3-Agen
+                              </div>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Quick Prompt Chip */}
                         <button
                           type="button"
                           onClick={() => {
                             setBottomMode('obrolan');
                             void sendChatPrompt(strings.startPromptSuggestion);
                           }}
-                          className="mt-1 inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/85 px-4 py-2 text-left text-xs font-medium text-[var(--nawak-text)] transition hover:border-[var(--nawak-primary)] cursor-pointer"
+                          className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--nawak-border)]/80 bg-[var(--nawak-surface)]/90 px-4 py-2 text-left text-xs font-medium text-[var(--nawak-text)] transition hover:border-[var(--nawak-primary)] cursor-pointer"
                         >
                           <span className="shrink-0 font-bold text-[var(--nawak-primary)]">01</span>
-                          <span className="leading-snug">{strings.startPromptSuggestion}</span>
+                          <span className="truncate">{strings.startPromptSuggestion}</span>
                         </button>
+
+                        {/* History + See All (Image 4 Bottom List) */}
+                        {state.conversations.length > 0 && (
+                          <section className="space-y-2.5 pt-1">
+                            <div className="flex items-center justify-between">
+                              <h2 className="text-sm font-bold text-[var(--nawak-text)]">
+                                History
+                              </h2>
+                              <button
+                                type="button"
+                                onClick={() => setDestination('history')}
+                                className="text-xs font-semibold text-[var(--nawak-text-muted)] hover:text-[var(--nawak-primary)] cursor-pointer"
+                              >
+                                {state.language === 'en' ? 'See all' : 'Lihat semua'}
+                              </button>
+                            </div>
+
+                            <div className="space-y-2">
+                              {state.conversations.slice(0, 3).map((conv, idx) => {
+                                const badgeClass =
+                                  idx === 0
+                                    ? 'bg-[var(--nawak-bento-1)] text-[var(--nawak-bento-1-fg)]'
+                                    : idx === 1
+                                      ? 'bg-[var(--nawak-bento-2)] text-[var(--nawak-bento-2-fg)]'
+                                      : 'bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]';
+                                return (
+                                  <button
+                                    key={conv.id}
+                                    type="button"
+                                    onClick={() => handleSelectConversation(conv)}
+                                    className="flex min-h-[54px] w-full items-center gap-3 rounded-[22px] border border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/92 px-3.5 py-2.5 text-left transition hover:border-[var(--nawak-primary)] cursor-pointer"
+                                  >
+                                    <span
+                                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${badgeClass}`}
+                                    >
+                                      {conv.mode === 'studio' ? (
+                                        <Sparkles className="h-3.5 w-3.5" />
+                                      ) : idx === 0 ? (
+                                        <AudioWaveform className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <MessageSquare className="h-3.5 w-3.5" />
+                                      )}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="truncate text-xs font-semibold text-[var(--nawak-text)]">
+                                        {conv.title}
+                                      </div>
+                                      <div className="text-[10.5px] text-[var(--nawak-text-muted)]">
+                                        {conv.mode === 'studio' ? 'Studio' : 'Obrolan'} · {conv.bucket}
+                                      </div>
+                                    </div>
+                                    <MoreVertical className="h-4 w-4 shrink-0 text-[var(--nawak-text-muted)]" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </section>
+                        )}
                       </motion.div>
                     ) : (
                       <motion.div
@@ -748,9 +916,9 @@ export default function App() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
                         transition={{ duration: 0.22 }}
-                        className="flex max-w-md flex-col items-center space-y-4"
+                        className="flex min-h-[calc(100dvh-260px)] flex-col items-center justify-center space-y-4 text-center"
                       >
-                        <NawakMascotAvatar size={52} />
+                        <NawakMascotAvatar size={56} palette={state.palette} />
                         <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)] text-balance sm:text-[28px]">
                           {strings.heroStudioTitle}
                         </h1>
@@ -761,7 +929,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setStudioJsonSchema((v) => !v)}
-                            className={`min-h-[34px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                            className={`min-h-[36px] rounded-full border px-4 py-1.5 text-xs font-medium transition cursor-pointer ${
                               studioJsonSchema
                                 ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
                                 : 'border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/80 text-[var(--nawak-text-muted)]'
@@ -772,7 +940,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setStudioGrounding((v) => !v)}
-                            className={`min-h-[34px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                            className={`min-h-[36px] rounded-full border px-4 py-1.5 text-xs font-medium transition cursor-pointer ${
                               studioGrounding
                                 ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
                                 : 'border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/80 text-[var(--nawak-text-muted)]'
@@ -787,7 +955,7 @@ export default function App() {
                               setModeConfirmed(true);
                               setDestination('studio');
                             }}
-                            className="min-h-[34px] rounded-full border border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/80 px-3.5 py-1.5 text-xs font-medium text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
+                            className="min-h-[36px] rounded-full border border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/80 px-4 py-1.5 text-xs font-medium text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
                           >
                             Buka Panel
                           </button>
@@ -800,7 +968,6 @@ export default function App() {
 
               {destination === 'obrolan' && !isEmptyChat && (
                 <div className="space-y-6 pb-4">
-
                   {/* Messages */}
                   {activeConversation?.messages.map((msg) => {
                     if (msg.role === 'user') {
@@ -809,7 +976,7 @@ export default function App() {
                           <span className="mb-1 pr-2 text-[11px] font-medium text-[var(--nawak-text-muted)]">
                             User{msg.attachmentLabel ? ` · ${msg.attachmentLabel}` : ''}
                           </span>
-                          <div className="max-w-[85%] sm:max-w-[75%] rounded-3xl rounded-br-md bg-[var(--nawak-primary-container)] px-4 py-3 text-sm leading-relaxed text-[var(--nawak-on-primary-container)]">
+                          <div className="max-w-[85%] sm:max-w-[75%] rounded-[24px] rounded-br-md bg-[var(--nawak-primary-container)] px-4 py-3 text-sm leading-relaxed text-[var(--nawak-on-primary-container)]">
                             {msg.text}
                           </div>
                         </div>
@@ -819,7 +986,7 @@ export default function App() {
                     return (
                       <article key={msg.id} className="space-y-3">
                         <div className="flex items-center gap-2">
-                          <NawakMascotAvatar size={28} />
+                          <NawakMascotAvatar size={28} palette={state.palette} />
                           <span className="text-sm font-bold text-[var(--nawak-text)]">NawakAi</span>
                         </div>
 
@@ -836,7 +1003,7 @@ export default function App() {
                             {msg.steps.map((step) => (
                               <div
                                 key={step.number}
-                                className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 py-3"
+                                className="rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 py-3"
                               >
                                 <div className="text-sm font-bold text-[var(--nawak-primary)]">
                                   {step.number} {step.title}
@@ -1166,6 +1333,7 @@ export default function App() {
                   </button>
 
                   <input
+                    ref={composerInputRef}
                     type="text"
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
@@ -1225,6 +1393,7 @@ export default function App() {
       {showOnboardingOverlay && (
         <OnboardingOverlay
           personality={state.personality}
+          palette={state.palette}
           onSelectPersonality={(personality) =>
             updateState((prev) => ({ ...prev, personality }))
           }

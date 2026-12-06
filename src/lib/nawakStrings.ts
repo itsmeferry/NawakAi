@@ -31,8 +31,8 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         tagline: 'One Companion, Endless Ingenuity. Casual Chat, Fast Execution!',
         taglineShort: 'One Companion, Endless Ideas',
         newChat: 'New chat',
-        greetingTitle: 'Welcome back',
-        heroChatTitle: "Hello, let's discuss more",
+        greetingTitle: 'Hi, Nawak',
+        heroChatTitle: 'How may I help you today?',
         heroStudioTitle: 'How can I help you?',
         composerPlaceholder: 'Ask NawakAi...',
         studioPromptShort: 'Describe studio task...',
@@ -48,8 +48,8 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         tagline: 'Siji Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepet!',
         taglineShort: 'Siji Nawak, Sejuta Akal',
         newChat: 'Obrolan anyar',
-        greetingTitle: 'Sugeng rawuh malih',
-        heroChatTitle: 'Halo, ayo dirembug bareng',
+        greetingTitle: 'Halo, Nawak',
+        heroChatTitle: 'Ana sing bisa dakrewangi dina iki?',
         heroStudioTitle: 'Ana sing bisa dakrewangi?',
         composerPlaceholder: 'Takon NawakAi...',
         studioPromptShort: 'Jlentrehno tugas studio...',
@@ -66,8 +66,8 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         tagline: 'Satu Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepat!',
         taglineShort: 'Satu Nawak, Sejuta Akal',
         newChat: 'Obrolan baru',
-        greetingTitle: 'Selamat datang kembali',
-        heroChatTitle: 'Halo, mari kita bahas lebih lanjut',
+        greetingTitle: 'Hai, Nawak',
+        heroChatTitle: 'Ada yang bisa saya bantu hari ini?',
         heroStudioTitle: 'Ada yang bisa saya bantu?',
         composerPlaceholder: 'Tanya NawakAi...',
         studioPromptShort: 'Deskripsikan tugas...',
@@ -104,11 +104,10 @@ export const PERSONALITY_OPTIONS: Array<{
 ];
 
 export const PALETTE_OPTIONS = [
-  { id: 'dinamis', label: 'Dinamis', swatch: '#9333EA' },
-  { id: 'aurora_pink', label: 'Aurora Pink', swatch: '#C0267D' },
-  { id: 'rose', label: 'Rose', swatch: '#E11D48' },
-  { id: 'violet', label: 'Violet', swatch: '#6D28D9' },
-  { id: 'sky', label: 'Sky', swatch: '#0369A1' },
+  { id: 'nebula_lavender', label: 'Nebula', swatch: '#B78DF2', accent: '#644BBF' },
+  { id: 'golden_amber', label: 'Amber', swatch: '#D9A407', accent: '#BF800A' },
+  { id: 'deep_indigo', label: 'Indigo', swatch: '#6863F2', accent: '#4630D9' },
+  { id: 'dinamis', label: 'Dinamis', swatch: '#9333EA', accent: '#311F73' },
 ] as const;
 
 export const DEFAULT_WORKSPACES: WorkspaceProjectItem[] = [

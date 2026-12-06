@@ -77,7 +77,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
       subtitle: subtitle.trim() || 'Proyek Kustom',
       status: 'Aktif',
       brief: brief.trim(),
-      paletteBadge: 'Aurora Pink',
+      paletteBadge: 'Nebula Lavender',
     };
     onAddWorkspace(item);
     setName('');
@@ -880,7 +880,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <NawakMascotAvatar size={40} />
+          <NawakMascotAvatar size={40} palette={palette} />
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">
               {strings.settingsTitle}
@@ -909,11 +909,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* 5 Palettes + Theme + Surface */}
-      <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-4">
-        <h2 className="text-sm font-bold text-[var(--nawak-text)]">Tema & Palet Launcher</h2>
+      {/* 4 Android 17 Palettes (Images 1, 2, 3 + Dinamis) + Theme + Surface */}
+      <div className="rounded-[28px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-4">
+        <h2 className="text-sm font-bold text-[var(--nawak-text)]">Tema &amp; Palet Launcher</h2>
 
-        <div className="grid grid-cols-5 gap-1.5">
+        <div className="grid grid-cols-4 gap-2">
           {PALETTE_OPTIONS.map((opt) => {
             const active = palette === opt.id;
             return (
@@ -921,18 +921,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => onPaletteChange(opt.id)}
-                className="flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2 hover:bg-[var(--nawak-surface)] cursor-pointer"
+                className={`flex flex-col items-center gap-1.5 rounded-[20px] px-1.5 py-2.5 transition cursor-pointer ${
+                  active
+                    ? 'bg-[var(--nawak-surface)] ring-1 ring-[var(--nawak-primary)]/40'
+                    : 'hover:bg-[var(--nawak-surface)]/70'
+                }`}
               >
                 <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
                     active ? 'border-[var(--nawak-text)] scale-105' : 'border-transparent'
                   }`}
-                  style={{ backgroundColor: opt.swatch }}
+                  style={{
+                    background: `linear-gradient(135deg, ${opt.swatch} 0%, ${opt.accent} 100%)`,
+                  }}
                 >
-                  {active && <Check className="h-4 w-4 text-white" />}
+                  {active && <Check className="h-4 w-4 text-white drop-shadow-xs" />}
                 </span>
-                <span className="text-center text-[10.5px] font-medium leading-tight text-[var(--nawak-text)]">
-                  {opt.label === 'Aurora Pink' ? 'Aurora' : opt.label}
+                <span className="text-center text-[11px] font-semibold leading-tight text-[var(--nawak-text)]">
+                  {opt.label}
                 </span>
               </button>
             );

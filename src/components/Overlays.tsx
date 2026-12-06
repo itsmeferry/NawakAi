@@ -6,6 +6,7 @@ import {
   FileText,
   Heart,
   HeartHandshake,
+  Keyboard,
   Mic,
   MicOff,
   Smile,
@@ -15,13 +16,15 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NawakStrings, PERSONALITY_OPTIONS, SAMPLE_ATTACHMENTS } from '../lib/nawakStrings';
-import { LanguageCode, PersonalityMode } from '../types/nawak';
+import { LanguageCode, NawakLauncherPalette, PersonalityMode } from '../types/nawak';
 import { NawakMascotAvatar } from './NawakMascotAvatar';
+import { NawakVoiceOrb } from './NawakVoiceOrb';
 
-/* -------------------- 1. Onboarding Overlay (Mockup 13) -------------------- */
+/* -------------------- 1. Onboarding Overlay -------------------- */
 
 interface OnboardingOverlayProps {
   personality: PersonalityMode;
+  palette: NawakLauncherPalette;
   onSelectPersonality: (p: PersonalityMode) => void;
   onStartChat: () => void;
   onOpenOmniBrain: () => void;
@@ -33,28 +36,25 @@ const PERSONALITY_META: Record<
   {
     icon: React.ComponentType<{ className?: string }>;
     moodText: string;
-    accentColor: string;
   }
 > = {
   humble: {
     icon: HeartHandshake,
     moodText: 'Hangat, ramah, dan siap nemenin ngobrol santai.',
-    accentColor: 'text-rose-500',
   },
   ceria: {
     icon: Smile,
     moodText: 'Asik & seru! Siap bikin diskusi penuh energi.',
-    accentColor: 'text-amber-500',
   },
   studio: {
     icon: Cpu,
     moodText: 'Fokus tinggi, presisi, & eksekusi teknis cepat.',
-    accentColor: 'text-sky-500',
   },
 };
 
 export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
   personality,
+  palette,
   onSelectPersonality,
   onStartChat,
   onOpenOmniBrain,
@@ -114,10 +114,9 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Selamat datang di NawakAi"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--nawak-bg)]/96 px-5 py-6 backdrop-blur-xl"
+      className="nawak-a17-aura fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--nawak-bg)]/96 px-5 py-6 backdrop-blur-xl"
     >
       <div className="my-auto w-full max-w-sm space-y-5 text-center">
-        {/* Transparent Floating Mascot (No background circle or foreground ring) */}
         <div className="relative mx-auto flex h-28 w-44 items-center justify-center">
           {!prefersReduced && (
             <AnimatePresence mode="wait">
@@ -164,7 +163,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
                   <motion.div
                     animate={{ y: [0, -10, 0], rotate: [0, -18, 18, 0] }}
                     transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut', delay: 0.2 }}
-                    className="absolute left-6 top-3 text-fuchsia-400"
+                    className="absolute left-6 top-3 text-violet-400"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                   </motion.div>
@@ -198,7 +197,6 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
             </AnimatePresence>
           )}
 
-          {/* Idle + Selection Animation Wrapper */}
           <motion.div
             animate={
               prefersReduced
@@ -219,12 +217,11 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
               animate={mascotAnimate}
               transition={mascotTransition}
             >
-              <NawakMascotAvatar size={96} className="drop-shadow-sm" />
+              <NawakMascotAvatar size={96} palette={palette} className="drop-shadow-md" />
             </motion.div>
           </motion.div>
         </div>
 
-        {/* Title + Live Personality Mood Caption */}
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">
             Halo, aku NawakAi!
@@ -246,7 +243,6 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
           </div>
         </div>
 
-        {/* Neat Uniform Character Selection Cards */}
         <div className="space-y-2 text-left">
           <div className="text-center text-xs font-semibold text-[var(--nawak-text-muted)]">
             Pilih Karakter Awal
@@ -260,14 +256,14 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
                   key={p.id}
                   type="button"
                   onClick={() => handleChoose(p.id)}
-                  className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                  className={`flex min-h-[56px] w-full items-center gap-3 rounded-[22px] border px-3.5 py-2.5 text-left transition cursor-pointer ${
                     selected
                       ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)]/55 shadow-xs'
                       : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] hover:bg-[var(--nawak-surface-container)]'
                   }`}
                 >
                   <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                       selected
                         ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
                         : 'bg-[var(--nawak-surface-container)] text-[var(--nawak-text-muted)]'
@@ -317,7 +313,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
   );
 };
 
-/* -------------------- 2. Siri-Style Voice Live Overlay (Mockup 14) -------------------- */
+/* -------------------- 2. Animated Sound-Reactive Voice Live Overlay (Image 5) -------------------- */
 
 interface VoiceLiveOverlayProps {
   personality: PersonalityMode;
@@ -350,8 +346,79 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
   const [voiceInput, setVoiceInput] = useState('');
   const [replyText, setReplyText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [speakingTts, setSpeakingTts] = useState(false);
+  const [micAmplitude, setMicAmplitude] = useState(0);
   const recognitionRef = useRef<SpeechRecLike | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // Live microphone audio reactivity via AudioContext + AnalyserNode
+  useEffect(() => {
+    if (muted || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setMicAmplitude(0);
+      return;
+    }
+
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    let audioCtx: AudioContext | null = null;
+    let rafId = 0;
+
+    const startMeter = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (cancelled) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
+        const Ctx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctx) return;
+
+        audioCtx = new Ctx();
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.72;
+        source.connect(analyser);
+
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          if (cancelled) return;
+          analyser.getByteTimeDomainData(data);
+          let sumSq = 0;
+          for (let i = 0; i < data.length; i++) {
+            const norm = (data[i] - 128) / 128;
+            sumSq += norm * norm;
+          }
+          const rms = Math.sqrt(sumSq / data.length);
+          const scaled = Math.min(1, Math.max(0, (rms - 0.015) * 4.5));
+          setMicAmplitude(scaled);
+          rafId = window.requestAnimationFrame(tick);
+        };
+        rafId = window.requestAnimationFrame(tick);
+      } catch {
+        // Fallback smoothly if mic permission is blocked or headless
+        setMicAmplitude(0);
+      }
+    };
+
+    void startMeter();
+
+    return () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (stream) {
+        stream.getTracks().forEach((tr) => tr.stop());
+      }
+      if (audioCtx && audioCtx.state !== 'closed') {
+        void audioCtx.close().catch(() => undefined);
+      }
+      setMicAmplitude(0);
+    };
+  }, [muted]);
+
+  // Speech-to-text listener
   useEffect(() => {
     const win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecLike;
@@ -427,6 +494,9 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
           window.speechSynthesis.cancel();
           const utter = new SpeechSynthesisUtterance(data.reply);
           utter.lang = language === 'en' ? 'en-US' : 'id-ID';
+          utter.onstart = () => setSpeakingTts(true);
+          utter.onend = () => setSpeakingTts(false);
+          utter.onerror = () => setSpeakingTts(false);
           window.speechSynthesis.speak(utter);
         }
       } else {
@@ -439,48 +509,102 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
     }
   };
 
+  const closeCleanly = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingTts(false);
+    onClose();
+  };
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="NawakLive Voice Mode"
-      className="nawak-live-frame fixed inset-0 z-50 flex flex-col items-center justify-between bg-[var(--nawak-bg)]/95 p-6 backdrop-blur-2xl"
+      className="nawak-live-frame fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden bg-[#070510]/98 px-5 py-6 text-white backdrop-blur-2xl"
     >
-      <div className="text-xs font-semibold tracking-wide text-[var(--nawak-text-muted)]">
-        NawakLive
+      {/* Top-right ambient contour wave lines (Image 4 style) */}
+      <svg
+        viewBox="0 0 260 160"
+        className="pointer-events-none absolute top-0 right-0 h-44 w-64 opacity-25"
+        fill="none"
+        aria-hidden="true"
+      >
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <path
+            key={i}
+            d={`M ${65 + i * 16} -10 C ${110 + i * 8} 45, ${145 - i * 6} 110, 270 ${72 + i * 14}`}
+            stroke="var(--nawak-orb-1)"
+            strokeWidth="1"
+          />
+        ))}
+      </svg>
+
+      {/* Top Header: NawakLive Pill + Live Status */}
+      <div className="relative z-10 flex flex-col items-center gap-2 pt-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-bento-1)] px-4 py-1 text-xs font-bold text-[var(--nawak-bento-1-fg)] shadow-sm">
+          NawakLive
+        </span>
+        <div className="flex items-center gap-1.5 text-xs font-medium text-white/75">
+          <span
+            className={`h-2 w-2 rounded-full ${
+              muted
+                ? 'bg-zinc-500'
+                : busy || speakingTts
+                  ? 'animate-pulse bg-[var(--nawak-orb-3)]'
+                  : 'animate-pulse bg-emerald-400'
+            }`}
+          />
+          <span>
+            {busy
+              ? 'Menjawab...'
+              : speakingTts
+                ? 'Berbicara...'
+                : muted
+                  ? 'Mikrofon dibisukan'
+                  : 'Online · Mendengarkan'}
+          </span>
+        </div>
       </div>
 
-      <div className="max-w-lg space-y-4 text-center">
-        <p className="text-xl font-bold text-[var(--nawak-text)] sm:text-2xl">
-          {voiceInput.trim() || 'Jadwalkan rapat warga besok jam 8 malam...'}
+      {/* Center Animated Image-5 Sound-Reactive Orb + Live Transcript */}
+      <div className="relative z-10 flex w-full max-w-md flex-col items-center justify-center gap-4 text-center">
+        <div className="relative flex items-center justify-center">
+          <NawakVoiceOrb
+            amplitude={micAmplitude}
+            speaking={busy || speakingTts}
+            muted={muted}
+            size={256}
+          />
+        </div>
+
+        <p className="max-w-sm text-lg font-semibold leading-snug tracking-tight text-white/95 sm:text-xl">
+          {voiceInput.trim() || strings.listeningLabel}
         </p>
+
         {replyText && (
-          <p className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4 text-sm text-[var(--nawak-text)]">
+          <div className="max-h-32 w-full overflow-y-auto rounded-[24px] border border-white/12 bg-white/8 px-4 py-3 text-sm leading-relaxed text-white/90 backdrop-blur-md">
             {replyText}
-          </p>
+          </div>
         )}
       </div>
 
-      <div className="w-full max-w-md space-y-4 text-center">
-        <div className="mx-auto flex items-center justify-center">
-          <NawakMascotAvatar size={72} />
-        </div>
-        <div className="text-sm font-medium text-[var(--nawak-text-muted)]">
-          {busy ? 'Menjawab...' : muted ? 'Mikrofon dibisukan' : strings.listeningLabel}
-        </div>
-
+      {/* Bottom Compact Input + Image-4-Left Circular Dock */}
+      <div className="relative z-10 w-full max-w-md space-y-4">
         <form onSubmit={(e) => void handleVoiceTurn(e)} className="flex items-center gap-2">
           <input
+            ref={inputRef}
             type="text"
             value={voiceInput}
             onChange={(e) => setVoiceInput(e.target.value)}
             placeholder="Ucapkan atau ketik perintah suara..."
-            className="min-h-[46px] flex-1 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+            className="min-h-[44px] flex-1 rounded-full border border-white/15 bg-white/8 px-4 text-sm text-white placeholder:text-white/45 focus:border-[var(--nawak-orb-1)] focus:outline-none"
           />
           <button
             type="submit"
             disabled={busy || !voiceInput.trim()}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--nawak-bento-1)] text-[var(--nawak-bento-1-fg)] disabled:opacity-45 cursor-pointer"
             aria-label="Kirim suara"
           >
             <ArrowUp className="h-4 w-4" />
@@ -489,37 +613,62 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                  window.speechSynthesis.cancel();
-                }
-                onSendToChat(voiceInput.trim());
-                onClose();
+                const text = voiceInput.trim();
+                closeCleanly();
+                onSendToChat(text);
               }}
-              className="min-h-[44px] shrink-0 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5 text-xs font-semibold text-[var(--nawak-text)] cursor-pointer"
+              className="min-h-[44px] shrink-0 rounded-full border border-white/15 bg-white/10 px-3.5 text-xs font-semibold text-white hover:bg-white/15 cursor-pointer"
             >
               Ke Obrolan
             </button>
           )}
         </form>
 
-        <div className="flex items-center justify-center gap-5 pt-1">
+        <div className="flex items-center justify-center gap-6 pt-0.5">
           <button
             type="button"
-            onClick={() => setMuted((v) => !v)}
-            className="inline-flex h-[52px] w-[52px] items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
-            aria-label={muted ? 'Aktifkan mikrofon' : 'Bisukan mikrofon'}
+            onClick={() => inputRef.current?.focus()}
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/12 bg-white/8 text-white/85 transition hover:bg-white/15 cursor-pointer"
+            aria-label="Ketik perintah"
           >
-            {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+            <Keyboard className="h-5 w-5" />
           </button>
+
+          <div className="relative flex items-center justify-center">
+            <span
+              className="pointer-events-none absolute rounded-full border border-[var(--nawak-orb-1)]/35 transition-transform duration-100"
+              style={{
+                width: 82,
+                height: 82,
+                transform: `scale(${1 + micAmplitude * 0.28})`,
+              }}
+            />
+            <span
+              className="pointer-events-none absolute rounded-full border border-[var(--nawak-orb-2)]/25 transition-transform duration-150"
+              style={{
+                width: 96,
+                height: 96,
+                transform: `scale(${1 + micAmplitude * 0.36})`,
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setMuted((v) => !v)}
+              className={`relative inline-flex h-16 w-16 items-center justify-center rounded-full shadow-lg transition cursor-pointer ${
+                muted
+                  ? 'bg-white/14 text-white/75 ring-1 ring-white/20'
+                  : 'bg-[var(--nawak-bento-1)] text-[var(--nawak-bento-1-fg)]'
+              }`}
+              aria-label={muted ? 'Aktifkan mikrofon' : 'Bisukan mikrofon'}
+            >
+              {muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
-              }
-              onClose();
-            }}
-            className="inline-flex h-[52px] w-[52px] items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+            onClick={closeCleanly}
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/12 bg-white/8 text-white/85 transition hover:bg-white/15 cursor-pointer"
             aria-label="Tutup NawakLive"
           >
             <X className="h-5 w-5" />
@@ -543,9 +692,9 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({ onSelect, onCl
       role="dialog"
       aria-modal="true"
       aria-label="Lampirkan Konteks"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-sm space-y-3 rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-5 shadow-xl">
+      <div className="w-full max-w-sm space-y-3 rounded-[28px] border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-5 shadow-xl">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-[var(--nawak-text)]">Lampirkan Konteks</h2>
           <button
@@ -567,7 +716,7 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({ onSelect, onCl
                 onSelect(file);
                 onClose();
               }}
-              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-3.5 py-2 text-left text-xs font-medium text-[var(--nawak-text)] hover:border-[var(--nawak-primary)] cursor-pointer"
+              className="flex min-h-[46px] w-full items-center gap-2.5 rounded-[20px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-3.5 py-2 text-left text-xs font-medium text-[var(--nawak-text)] hover:border-[var(--nawak-primary)] cursor-pointer"
             >
               <FileText className="h-4 w-4 shrink-0 text-[var(--nawak-primary)]" />
               <span className="truncate">{file}</span>

@@ -69,8 +69,8 @@ fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
         tagline = "Satu Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepat!",
         taglineShort = "Satu Nawak, Sejuta Akal",
         newChat = "Obrolan baru",
-        greetingTitle = "Selamat datang kembali",
-        heroChatTitle = "Halo, mari kita bahas lebih lanjut",
+        greetingTitle = "Hai, Nawak",
+        heroChatTitle = "Ada yang bisa saya bantu hari ini?",
         heroStudioTitle = "Ada yang bisa saya bantu?",
         composerPlaceholder = "Tanya NawakAi...",
         studioPromptShort = "Deskripsikan tugas...",
@@ -85,8 +85,8 @@ fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
         tagline = "One Companion, Endless Ingenuity. Casual Chat, Fast Execution!",
         taglineShort = "One Companion, Endless Ideas",
         newChat = "New chat",
-        greetingTitle = "Welcome back",
-        heroChatTitle = "Hello, let's discuss more",
+        greetingTitle = "Hi, Nawak",
+        heroChatTitle = "How may I help you today?",
         heroStudioTitle = "How can I help you?",
         composerPlaceholder = "Ask NawakAi...",
         studioPromptShort = "Describe studio task...",
@@ -101,8 +101,8 @@ fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
         tagline = "Siji Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepet!",
         taglineShort = "Siji Nawak, Sejuta Akal",
         newChat = "Obrolan anyar",
-        greetingTitle = "Sugeng rawuh malih",
-        heroChatTitle = "Halo, ayo dirembug bareng",
+        greetingTitle = "Halo, Nawak",
+        heroChatTitle = "Ana sing bisa dakrewangi dina iki?",
         heroStudioTitle = "Ana sing bisa dakrewangi?",
         composerPlaceholder = "Takon NawakAi...",
         studioPromptShort = "Jlentrehno tugas studio...",
@@ -356,14 +356,18 @@ class NawakLocalStore(context: Context) {
     fun savePersonality(p: PersonalityMode) = prefs.edit().putString("personality", p.id).apply()
 
     fun loadThemeMode(): NawakThemeMode {
-        val name = prefs.getString("theme_mode", NawakThemeMode.SYSTEM.name)
-        return NawakThemeMode.entries.firstOrNull { it.name == name } ?: NawakThemeMode.SYSTEM
+        val name = prefs.getString("theme_mode", NawakThemeMode.DARK.name)
+        return NawakThemeMode.entries.firstOrNull { it.name == name } ?: NawakThemeMode.DARK
     }
     fun saveThemeMode(mode: NawakThemeMode) = prefs.edit().putString("theme_mode", mode.name).apply()
 
     fun loadPalette(): NawakLauncherPalette {
-        val name = prefs.getString("palette", NawakLauncherPalette.AURORA_PINK.name)
-        return NawakLauncherPalette.entries.firstOrNull { it.name == name } ?: NawakLauncherPalette.AURORA_PINK
+        val name = prefs.getString("palette", NawakLauncherPalette.NEBULA_LAVENDER.name)
+        return NawakLauncherPalette.entries.firstOrNull { it.name == name } ?: when (name) {
+            "ROSE" -> NawakLauncherPalette.GOLDEN_AMBER
+            "SKY" -> NawakLauncherPalette.DEEP_INDIGO
+            else -> NawakLauncherPalette.NEBULA_LAVENDER
+        }
     }
     fun savePalette(p: NawakLauncherPalette) = prefs.edit().putString("palette", p.name).apply()
 

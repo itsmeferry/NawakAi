@@ -1,10 +1,14 @@
 package com.nawakai.fsw
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
@@ -16,7 +20,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,10 +74,12 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.PushPin
@@ -113,6 +118,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -121,7 +127,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -130,11 +140,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -147,6 +156,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -195,14 +205,138 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class NawakMascotPaletteColors(
+    val start: Color,
+    val mid: Color,
+    val end: Color,
+    val spark: Color,
+    val face: Color,
+    val blush: Color
+)
+
 @Composable
-private fun NawakLauncherAvatar(size: Dp, modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(id = R.drawable.nawakai_mascot_foreground),
-        contentDescription = "Ikon resmi NawakAi Aurora Signature",
-        contentScale = ContentScale.Fit,
-        modifier = modifier.size(size)
-    )
+private fun NawakLauncherAvatar(
+    size: Dp,
+    palette: NawakLauncherPalette = NawakLauncherPalette.NEBULA_LAVENDER,
+    modifier: Modifier = Modifier
+) {
+    val (cStart, cMid, cEnd, sparkColor, faceColor, blushColor) = when (palette) {
+        NawakLauncherPalette.NEBULA_LAVENDER -> NawakMascotPaletteColors(
+            Color(0xFFD5BBFC),
+            Color(0xFFB78DF2),
+            Color(0xFF644BBF),
+            Color(0xFFD9A407),
+            Color(0xFF150C2B),
+            Color(0xFFF472B6)
+        )
+        NawakLauncherPalette.GOLDEN_AMBER -> NawakMascotPaletteColors(
+            Color(0xFFF3D69A),
+            Color(0xFFD9A407),
+            Color(0xFF8C4E03),
+            Color(0xFFD9BD8B),
+            Color(0xFF1F1302),
+            Color(0xFFEA580C)
+        )
+        NawakLauncherPalette.DEEP_INDIGO -> NawakMascotPaletteColors(
+            Color(0xFF9D99FA),
+            Color(0xFF6863F2),
+            Color(0xFF4630D9),
+            Color(0xFFB78DF2),
+            Color(0xFF0A0140),
+            Color(0xFF38BDF8)
+        )
+        NawakLauncherPalette.DINAMIS -> NawakMascotPaletteColors(
+            Color(0xFFE9D5FF),
+            Color(0xFFC084FC),
+            Color(0xFF7E22CE),
+            Color(0xFFD9A407),
+            Color(0xFF2E1065),
+            Color(0xFFF472B6)
+        )
+    }
+
+    Canvas(modifier = modifier.size(size)) {
+        val sx = this.size.width / 120f
+        val sy = this.size.height / 120f
+        val s = minOf(sx, sy)
+
+        // Subtle Android 17 orbital ring
+        rotate(degrees = -18f, pivot = Offset(60f * sx, 62f * sy)) {
+            drawOval(
+                color = cMid.copy(alpha = 0.38f),
+                topLeft = Offset(12f * sx, 41f * sy),
+                size = Size(96f * sx, 42f * sy),
+                style = Stroke(width = 2.4f * s)
+            )
+        }
+
+        // Expressive Blob Body
+        val bodyPath = Path().apply {
+            moveTo(27f * sx, 42f * sy)
+            cubicTo(24f * sx, 27f * sy, 37f * sx, 22f * sy, 47f * sx, 32f * sy)
+            cubicTo(54f * sx, 38f * sy, 66f * sx, 38f * sy, 73f * sx, 32f * sy)
+            cubicTo(83f * sx, 22f * sy, 96f * sx, 27f * sy, 93f * sx, 42f * sy)
+            cubicTo(90f * sx, 52f * sy, 91f * sx, 65f * sy, 95f * sx, 75f * sy)
+            cubicTo(100f * sx, 89f * sy, 87f * sx, 98f * sy, 74f * sx, 91f * sy)
+            cubicTo(65f * sx, 86f * sy, 55f * sx, 86f * sy, 46f * sx, 91f * sy)
+            cubicTo(33f * sx, 98f * sy, 20f * sx, 89f * sy, 25f * sx, 75f * sy)
+            cubicTo(29f * sx, 65f * sy, 30f * sx, 52f * sy, 27f * sx, 42f * sy)
+            close()
+        }
+        drawPath(
+            path = bodyPath,
+            brush = Brush.linearGradient(
+                colors = listOf(cStart, cMid, cEnd),
+                start = Offset(20f * sx, 18f * sy),
+                end = Offset(100f * sx, 106f * sy)
+            )
+        )
+
+        // Eyes & smile
+        drawCircle(faceColor, radius = 4.2f * s, center = Offset(48f * sx, 59f * sy))
+        drawCircle(faceColor, radius = 4.2f * s, center = Offset(72f * sx, 59f * sy))
+        drawCircle(Color.White.copy(alpha = 0.9f), radius = 1.4f * s, center = Offset(49.5f * sx, 57.6f * sy))
+        drawCircle(Color.White.copy(alpha = 0.9f), radius = 1.4f * s, center = Offset(73.5f * sx, 57.6f * sy))
+        drawOval(blushColor.copy(alpha = 0.55f), topLeft = Offset(36.8f * sx, 63f * sy), size = Size(8.4f * sx, 5f * sy))
+        drawOval(blushColor.copy(alpha = 0.55f), topLeft = Offset(74.8f * sx, 63f * sy), size = Size(8.4f * sx, 5f * sy))
+
+        val smile = Path().apply {
+            moveTo(52f * sx, 67.5f * sy)
+            cubicTo(55.5f * sx, 72.5f * sy, 64.5f * sx, 72.5f * sy, 68f * sx, 67.5f * sy)
+        }
+        drawPath(smile, color = faceColor, style = Stroke(width = 3.2f * s, cap = StrokeCap.Round))
+
+        // Gold 4-point spark
+        val spark = Path().apply {
+            moveTo(95f * sx, 22f * sy)
+            lineTo(97.5f * sx, 29.5f * sy)
+            lineTo(105f * sx, 32f * sy)
+            lineTo(97.5f * sx, 34.5f * sy)
+            lineTo(95f * sx, 42f * sy)
+            lineTo(92.5f * sx, 34.5f * sy)
+            lineTo(85f * sx, 32f * sy)
+            lineTo(92.5f * sx, 29.5f * sy)
+            close()
+        }
+        drawPath(spark, color = sparkColor)
+    }
+}
+
+@Composable
+private fun NawakArrowUpRightIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val sw = size.minDimension * 0.13f
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        drawLine(tint, Offset(w * 0.24f, h * 0.76f), Offset(w * 0.76f, h * 0.24f), strokeWidth = sw, cap = StrokeCap.Round)
+        val head = Path().apply {
+            moveTo(w * 0.34f, h * 0.24f)
+            lineTo(w * 0.76f, h * 0.24f)
+            lineTo(w * 0.76f, h * 0.66f)
+        }
+        drawPath(head, color = tint, style = stroke)
+    }
 }
 
 @Composable
@@ -286,7 +420,7 @@ fun NawakAiPhase02App(
     var modeConfirmed by rememberSaveable { mutableStateOf(false) }
 
     var conversations by remember { mutableStateOf(store.loadConversations()) }
-    var activeConvId by rememberSaveable { mutableStateOf(conversations.firstOrNull()?.id ?: "conv-launch") }
+    var activeConvId by rememberSaveable { mutableStateOf("") }
 
     var workspaces by remember { mutableStateOf(store.loadWorkspaces()) }
     var activeWorkspaceId by rememberSaveable { mutableStateOf(store.loadActiveWorkspaceId()) }
@@ -330,9 +464,10 @@ fun NawakAiPhase02App(
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val listState = rememberLazyListState()
+    val composerFocusRequester = remember { FocusRequester() }
     val t = stringsFor(language)
 
-    val activeConversation = conversations.firstOrNull { it.id == activeConvId } ?: conversations.firstOrNull()
+    val activeConversation = if (activeConvId.isNotBlank()) conversations.firstOrNull { it.id == activeConvId } else null
     val activeWorkspace = workspaces.firstOrNull { it.id == activeWorkspaceId } ?: workspaces.first()
     val isEmptyChat = activeConversation == null || activeConversation.messages.isEmpty()
     val showModeSwitcher = destination == NawakDestination.OBROLAN && isEmptyChat && !isStreaming && !modeConfirmed
@@ -468,17 +603,7 @@ fun NawakAiPhase02App(
 
     fun startNewChat() {
         cancelActiveStream()
-        val id = "conv-${System.currentTimeMillis()}"
-        val fresh = ConversationItem(
-            id = id,
-            title = t.newChat,
-            mode = BottomSwitchMode.OBROLAN,
-            pinned = false,
-            bucket = "Hari Ini",
-            messages = emptyList()
-        )
-        persistConvs(listOf(fresh) + conversations)
-        activeConvId = id
+        activeConvId = ""
         destination = NawakDestination.OBROLAN
         bottomMode = BottomSwitchMode.OBROLAN
         modeConfirmed = false
@@ -689,7 +814,7 @@ fun NawakAiPhase02App(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    NawakLauncherAvatar(size = 30.dp)
+                    NawakLauncherAvatar(size = 32.dp, palette = palette)
                     Text(
                         "NawakAi",
                         style = MaterialTheme.typography.titleMedium,
@@ -1580,7 +1705,9 @@ fun NawakAiPhase02App(
                                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                                 keyboardActions = KeyboardActions(onSend = { sendChatPrompt() }),
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusRequester(composerFocusRequester)
                                             )
                                         }
 
@@ -1664,6 +1791,44 @@ fun NawakAiPhase02App(
                             .fillMaxHeight(),
                         contentAlignment = Alignment.TopCenter
                     ) {
+                        val isDarkUi = themeMode == NawakThemeMode.DARK || (themeMode == NawakThemeMode.SYSTEM && isSystemInDarkTheme())
+                        val auraColor = MaterialTheme.colorScheme.primary
+
+                        // Subtle Android 17 Ambient Aura & Top-Right Contour Curves (Image 4 Style)
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0f to auraColor.copy(alpha = 0.16f),
+                                        0.7f to Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.5f, -size.height * 0.05f),
+                                    radius = size.maxDimension * 0.65f
+                                )
+                            )
+                            val contourStroke = Stroke(width = 1.dp.toPx())
+                            for (i in 0..5) {
+                                val startX = size.width * (0.48f + i * 0.04f)
+                                val endY = size.height * (0.12f + i * 0.025f)
+                                val p = Path().apply {
+                                    moveTo(startX, -12f)
+                                    cubicTo(
+                                        startX + size.width * 0.10f,
+                                        size.height * 0.07f,
+                                        startX + size.width * 0.16f,
+                                        size.height * 0.15f,
+                                        size.width + 12f,
+                                        endY
+                                    )
+                                }
+                                drawPath(
+                                    path = p,
+                                    color = auraColor.copy(alpha = 0.20f),
+                                    style = contourStroke
+                                )
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
                                 .widthIn(max = 740.dp)
@@ -1673,66 +1838,388 @@ fun NawakAiPhase02App(
                             when (destination) {
                                 NawakDestination.OBROLAN -> {
                                     if (isEmptyChat) {
-                                        // Centered Empty Hero matching Web Preview
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(vertical = 24.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Crossfade(
-                                                targetState = bottomMode,
-                                                animationSpec = tween(220),
-                                                label = "heroCrossfade"
-                                            ) { mode ->
+                                        Crossfade(
+                                            targetState = bottomMode,
+                                            animationSpec = tween(220),
+                                            label = "heroCrossfade"
+                                        ) { mode ->
+                                            if (mode == BottomSwitchMode.OBROLAN) {
+                                                val bento1Bg = if (isDarkUi) palette.bento1Dark else palette.bento1Light
+                                                val bento1Fg = if (isDarkUi) palette.bento1FgDark else palette.bento1FgLight
+                                                val bento2Bg = if (isDarkUi) palette.bento2Dark else palette.bento2Light
+                                                val bento2Fg = if (isDarkUi) palette.bento2FgDark else palette.bento2FgLight
+                                                val bento3Bg = if (isDarkUi) palette.bento3Dark else palette.bento3Light
+                                                val bento3Fg = if (isDarkUi) palette.bento3FgDark else palette.bento3FgLight
+
                                                 Column(
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(14.dp),
                                                     modifier = Modifier
-                                                        .widthIn(max = 420.dp)
-                                                        .padding(horizontal = 8.dp)
+                                                        .fillMaxSize()
+                                                        .verticalScroll(rememberScrollState())
+                                                        .padding(top = 10.dp, bottom = 16.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(16.dp)
                                                 ) {
-                                                    if (mode == BottomSwitchMode.OBROLAN) {
-                                                        NawakLauncherAvatar(size = 52.dp)
-                                                        Text(
-                                                            t.heroChatTitle,
-                                                            style = MaterialTheme.typography.headlineSmall,
-                                                            fontWeight = FontWeight.Bold,
-                                                            textAlign = TextAlign.Center,
-                                                            modifier = Modifier.semantics { heading() }
-                                                        )
-                                                        Text(
-                                                            "${t.taglineShort} · ${activeWorkspace.name}",
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            textAlign = TextAlign.Center
-                                                        )
-                                                        Surface(
-                                                            onClick = { sendChatPrompt(t.startPromptSuggestion) },
-                                                            shape = CircleShape,
-                                                            color = MaterialTheme.colorScheme.surface,
-                                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+                                                    // Greeting Header Row (Image 4 Top Section)
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                            modifier = Modifier.weight(1f)
                                                         ) {
-                                                            Row(
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
-                                                            ) {
+                                                            NawakLauncherAvatar(size = 36.dp, palette = palette)
+                                                            Column {
                                                                 Text(
-                                                                    "01",
-                                                                    style = MaterialTheme.typography.labelMedium,
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    color = MaterialTheme.colorScheme.primary
+                                                                    "${t.greetingTitle} 👋",
+                                                                    style = MaterialTheme.typography.titleSmall,
+                                                                    fontWeight = FontWeight.Bold
                                                                 )
                                                                 Text(
-                                                                    t.startPromptSuggestion,
-                                                                    style = MaterialTheme.typography.labelMedium,
-                                                                    color = MaterialTheme.colorScheme.onSurface
+                                                                    "${t.taglineShort} · ${activeWorkspace.name}",
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
                                                                 )
                                                             }
                                                         }
-                                                    } else {
-                                                        NawakLauncherAvatar(size = 52.dp)
+                                                        Surface(
+                                                            onClick = { destination = NawakDestination.SETTINGS },
+                                                            shape = CircleShape,
+                                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                            modifier = Modifier.size(36.dp)
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Text(
+                                                                    "IF",
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+
+                                                    // Headline
+                                                    Text(
+                                                        t.heroChatTitle,
+                                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                                            fontSize = 27.sp,
+                                                            lineHeight = 33.sp
+                                                        ),
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.semantics { heading() }
+                                                    )
+
+                                                    // Asymmetric 1 + 2 Android 17 Rounded Bento Grid (Image 4)
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                    ) {
+                                                        Surface(
+                                                            onClick = { showVoiceLive = true },
+                                                            shape = RoundedCornerShape(28.dp),
+                                                            color = bento1Bg,
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .height(178.dp)
+                                                        ) {
+                                                            Column(
+                                                                modifier = Modifier
+                                                                    .fillMaxSize()
+                                                                    .padding(16.dp),
+                                                                verticalArrangement = Arrangement.SpaceBetween
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                ) {
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .size(36.dp)
+                                                                            .clip(CircleShape)
+                                                                            .background(Color.Black.copy(alpha = 0.14f)),
+                                                                        contentAlignment = Alignment.Center
+                                                                    ) {
+                                                                        Icon(
+                                                                            Icons.Outlined.GraphicEq,
+                                                                            contentDescription = null,
+                                                                            tint = bento1Fg,
+                                                                            modifier = Modifier.size(18.dp)
+                                                                        )
+                                                                    }
+                                                                    NawakArrowUpRightIcon(
+                                                                        tint = bento1Fg.copy(alpha = 0.85f),
+                                                                        modifier = Modifier.size(18.dp)
+                                                                    )
+                                                                }
+                                                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                                    Text(
+                                                                        if (language == LanguageCode.EN) "Talk with Nawak" else "Bicara dengan Nawak",
+                                                                        style = MaterialTheme.typography.titleMedium,
+                                                                        fontSize = 17.sp,
+                                                                        lineHeight = 21.sp,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        color = bento1Fg
+                                                                    )
+                                                                    Text(
+                                                                        "NawakLive Voice",
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = bento1Fg.copy(alpha = 0.78f)
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Column(
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .height(178.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                        ) {
+                                                            Surface(
+                                                                onClick = { composerFocusRequester.requestFocus() },
+                                                                shape = RoundedCornerShape(24.dp),
+                                                                color = bento2Bg,
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .weight(1f)
+                                                            ) {
+                                                                Column(
+                                                                    modifier = Modifier
+                                                                        .fillMaxSize()
+                                                                        .padding(14.dp),
+                                                                    verticalArrangement = Arrangement.SpaceBetween
+                                                                ) {
+                                                                    Row(
+                                                                        modifier = Modifier.fillMaxWidth(),
+                                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                                        verticalAlignment = Alignment.CenterVertically
+                                                                    ) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .size(28.dp)
+                                                                                .clip(CircleShape)
+                                                                                .background(Color.Black.copy(alpha = 0.14f)),
+                                                                            contentAlignment = Alignment.Center
+                                                                        ) {
+                                                                            Icon(
+                                                                                Icons.Outlined.ChatBubbleOutline,
+                                                                                contentDescription = null,
+                                                                                tint = bento2Fg,
+                                                                                modifier = Modifier.size(14.dp)
+                                                                            )
+                                                                        }
+                                                                        NawakArrowUpRightIcon(
+                                                                            tint = bento2Fg.copy(alpha = 0.85f),
+                                                                            modifier = Modifier.size(16.dp)
+                                                                        )
+                                                                    }
+                                                                    Text(
+                                                                        if (language == LanguageCode.EN) "Smart Chat" else "Obrolan Pintar",
+                                                                        style = MaterialTheme.typography.titleSmall,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        color = bento2Fg,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                }
+                                                            }
+
+                                                            Surface(
+                                                                onClick = {
+                                                                    bottomMode = BottomSwitchMode.STUDIO
+                                                                    modeConfirmed = true
+                                                                    destination = NawakDestination.STUDIO
+                                                                },
+                                                                shape = RoundedCornerShape(24.dp),
+                                                                color = bento3Bg,
+                                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .weight(1f)
+                                                            ) {
+                                                                Column(
+                                                                    modifier = Modifier
+                                                                        .fillMaxSize()
+                                                                        .padding(14.dp),
+                                                                    verticalArrangement = Arrangement.SpaceBetween
+                                                                ) {
+                                                                    Row(
+                                                                        modifier = Modifier.fillMaxWidth(),
+                                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                                        verticalAlignment = Alignment.CenterVertically
+                                                                    ) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .size(28.dp)
+                                                                                .clip(CircleShape)
+                                                                                .background(Color.White.copy(alpha = 0.12f)),
+                                                                            contentAlignment = Alignment.Center
+                                                                        ) {
+                                                                            Icon(
+                                                                                Icons.Outlined.AutoAwesome,
+                                                                                contentDescription = null,
+                                                                                tint = bento3Fg,
+                                                                                modifier = Modifier.size(14.dp)
+                                                                            )
+                                                                        }
+                                                                        NawakArrowUpRightIcon(
+                                                                            tint = bento3Fg.copy(alpha = 0.85f),
+                                                                            modifier = Modifier.size(16.dp)
+                                                                        )
+                                                                    }
+                                                                    Text(
+                                                                        "NawakStudio 3-Agen",
+                                                                        style = MaterialTheme.typography.titleSmall,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        color = bento3Fg,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+
+                                                    // Quick Suggestion Chip
+                                                    Surface(
+                                                        onClick = { sendChatPrompt(t.startPromptSuggestion) },
+                                                        shape = CircleShape,
+                                                        color = MaterialTheme.colorScheme.surface,
+                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                                                        ) {
+                                                            Text(
+                                                                "01",
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.primary
+                                                            )
+                                                            Text(
+                                                                t.startPromptSuggestion,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+
+                                                    // History + Lihat semua (Image 4 Bottom Section)
+                                                    if (conversations.isNotEmpty()) {
+                                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                                verticalAlignment = Alignment.CenterVertically
+                                                            ) {
+                                                                Text(
+                                                                    "History",
+                                                                    style = MaterialTheme.typography.titleSmall,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                                Text(
+                                                                    if (language == LanguageCode.EN) "See all" else "Lihat semua",
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier
+                                                                        .clip(CircleShape)
+                                                                        .clickable { destination = NawakDestination.HISTORY }
+                                                                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                                                                )
+                                                            }
+
+                                                            conversations.take(3).forEachIndexed { idx, conv ->
+                                                                val badgeBg = when (idx) {
+                                                                    0 -> bento1Bg
+                                                                    1 -> bento2Bg
+                                                                    else -> MaterialTheme.colorScheme.primaryContainer
+                                                                }
+                                                                val badgeFg = when (idx) {
+                                                                    0 -> bento1Fg
+                                                                    1 -> bento2Fg
+                                                                    else -> MaterialTheme.colorScheme.onPrimaryContainer
+                                                                }
+                                                                Surface(
+                                                                    onClick = { selectConversation(conv) },
+                                                                    shape = RoundedCornerShape(22.dp),
+                                                                    color = MaterialTheme.colorScheme.surface,
+                                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+                                                                    modifier = Modifier.fillMaxWidth()
+                                                                ) {
+                                                                    Row(
+                                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                                    ) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .size(34.dp)
+                                                                                .clip(CircleShape)
+                                                                                .background(badgeBg),
+                                                                            contentAlignment = Alignment.Center
+                                                                        ) {
+                                                                            Icon(
+                                                                                when {
+                                                                                    conv.mode == BottomSwitchMode.STUDIO -> Icons.Outlined.AutoAwesome
+                                                                                    idx == 0 -> Icons.Outlined.GraphicEq
+                                                                                    else -> Icons.Outlined.ChatBubbleOutline
+                                                                                },
+                                                                                contentDescription = null,
+                                                                                tint = badgeFg,
+                                                                                modifier = Modifier.size(16.dp)
+                                                                            )
+                                                                        }
+                                                                        Column(modifier = Modifier.weight(1f)) {
+                                                                            Text(
+                                                                                conv.title,
+                                                                                style = MaterialTheme.typography.bodySmall,
+                                                                                fontWeight = FontWeight.SemiBold,
+                                                                                maxLines = 1,
+                                                                                overflow = TextOverflow.Ellipsis
+                                                                            )
+                                                                            Text(
+                                                                                "${conv.mode.label} · ${conv.bucket}",
+                                                                                style = MaterialTheme.typography.labelSmall,
+                                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                            )
+                                                                        }
+                                                                        Icon(
+                                                                            Icons.Outlined.MoreVert,
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                            modifier = Modifier.size(18.dp)
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(vertical = 24.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                                                        modifier = Modifier
+                                                            .widthIn(max = 420.dp)
+                                                            .padding(horizontal = 8.dp)
+                                                    ) {
+                                                        NawakLauncherAvatar(size = 56.dp, palette = palette)
                                                         Text(
                                                             t.heroStudioTitle,
                                                             style = MaterialTheme.typography.headlineSmall,
@@ -1842,7 +2329,7 @@ fun NawakAiPhase02App(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                         ) {
-                                                            NawakLauncherAvatar(size = 28.dp)
+                                                            NawakLauncherAvatar(size = 28.dp, palette = palette)
                                                             Text("NawakAi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                                         }
                                                         Text(
@@ -2707,7 +3194,7 @@ fun NawakAiPhase02App(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                NawakLauncherAvatar(size = 38.dp)
+                                                NawakLauncherAvatar(size = 38.dp, palette = palette)
                                                 Column {
                                                     Text(t.settingsTitle, style = MaterialTheme.typography.headlineSmall)
                                                     Text(
@@ -2731,51 +3218,62 @@ fun NawakAiPhase02App(
                                             }
                                         }
 
-                                        // 5 Palet Launcher (Aurora Signature)
+                                        // 4 Palet Launcher (Images 1, 2, 3 + Dinamis)
                                         Surface(
-                                            shape = RoundedCornerShape(24.dp),
+                                            shape = RoundedCornerShape(28.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainer,
                                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                                 Text("Tema & Palet Launcher", style = MaterialTheme.typography.titleSmall)
-                                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     NawakLauncherPalette.entries.forEach { p ->
-                                                        Column(
-                                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .clickable { onPaletteChange(p) }
-                                                                .padding(4.dp)
+                                                        val selected = palette == p
+                                                        Surface(
+                                                            onClick = { onPaletteChange(p) },
+                                                            shape = RoundedCornerShape(20.dp),
+                                                            color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                                            border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
+                                                            modifier = Modifier.weight(1f)
                                                         ) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(36.dp)
-                                                                    .clip(CircleShape)
-                                                                    .background(p.primaryLight)
-                                                                    .then(
-                                                                        if (palette == p) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier
-                                                                    ),
-                                                                contentAlignment = Alignment.Center
+                                                            Column(
+                                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
                                                             ) {
-                                                                if (palette == p) {
-                                                                    Icon(
-                                                                        Icons.Outlined.Check,
-                                                                        contentDescription = null,
-                                                                        tint = Color.White,
-                                                                        modifier = Modifier.size(16.dp)
-                                                                    )
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .size(38.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(
+                                                                            Brush.linearGradient(
+                                                                                listOf(p.swatch, p.swatchAccent)
+                                                                            )
+                                                                        )
+                                                                        .then(
+                                                                            if (selected) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier
+                                                                        ),
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    if (selected) {
+                                                                        Icon(
+                                                                            Icons.Outlined.Check,
+                                                                            contentDescription = null,
+                                                                            tint = Color.White,
+                                                                            modifier = Modifier.size(16.dp)
+                                                                        )
+                                                                    }
                                                                 }
+                                                                Spacer(Modifier.height(6.dp))
+                                                                Text(
+                                                                    p.shortLabel,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    textAlign = TextAlign.Center,
+                                                                    maxLines = 1
+                                                                )
                                                             }
-                                                            Spacer(Modifier.height(4.dp))
-                                                            Text(
-                                                                p.shortLabel,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                fontSize = 10.5.sp,
-                                                                textAlign = TextAlign.Center,
-                                                                maxLines = 1
-                                                            )
                                                         }
                                                     }
                                                 }
@@ -3102,7 +3600,7 @@ fun NawakAiPhase02App(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Box(modifier = Modifier.offset(y = floatY.dp)) {
-                        NawakLauncherAvatar(size = 96.dp)
+                        NawakLauncherAvatar(size = 96.dp, palette = palette)
                     }
                     Spacer(Modifier.height(14.dp))
                     Text("Halo, aku NawakAi!", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
@@ -3232,12 +3730,43 @@ fun NawakAiPhase02App(
             }
         }
 
-        // Siri-Style Voice Live Overlay
+        // Sound-Reactive Animated Voice Launcher Overlay (Image 5)
         if (showVoiceLive) {
             var voiceMuted by remember { mutableStateOf(false) }
             var voiceInput by remember { mutableStateOf("") }
             var voiceReply by remember { mutableStateOf("") }
             var voiceBusy by remember { mutableStateOf(false) }
+            var micAmplitude by remember { mutableFloatStateOf(0f) }
+            var hasMicPermission by remember {
+                mutableStateOf(
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                )
+            }
+            val voiceInputFocusRequester = remember { FocusRequester() }
+            val micPermLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                hasMicPermission = granted
+            }
+
+            LaunchedEffect(showVoiceLive) {
+                if (!hasMicPermission) {
+                    micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+
+            LaunchedEffect(showVoiceLive, voiceMuted, hasMicPermission) {
+                collectMicAmplitude(
+                    context = context,
+                    active = showVoiceLive && !voiceMuted && hasMicPermission
+                ) { amp ->
+                    micAmplitude = amp
+                }
+            }
+
             val sendVoiceTurn = {
                 val q = voiceInput.trim()
                 if (q.isNotEmpty() && !voiceBusy) {
@@ -3259,143 +3788,282 @@ fun NawakAiPhase02App(
                     }
                 }
             }
+
+            val livePillBg = palette.bento1Dark
+            val livePillFg = palette.bento1FgDark
+
             Surface(
-                color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
+                color = Color(0xFF070510).copy(alpha = 0.98f),
                 modifier = Modifier
                     .fillMaxSize()
                     .border(
-                        width = 6.dp,
+                        width = 4.dp,
                         brush = Brush.linearGradient(
-                            listOf(Color(0xFFF472B6), Color(0xFFA78BFA), Color(0xFF38BDF8))
+                            listOf(palette.orb1, palette.orb2, palette.orb3)
                         ),
                         shape = RectangleShape
                     )
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("NawakLive", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.widthIn(max = 480.dp)
-                    ) {
-                        Text(
-                            if (voiceInput.isBlank()) "Jadwalkan rapat warga besok jam 8 malam..." else voiceInput,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                        if (voiceReply.isNotBlank()) {
-                            Surface(
-                                shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    voiceReply,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(16.dp),
-                                    textAlign = TextAlign.Center
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // Subtle contour wave curve on top-right
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val contourStroke = Stroke(width = 1.dp.toPx())
+                        for (i in 0..5) {
+                            val sx = size.width * (0.48f + i * 0.04f)
+                            val ey = size.height * (0.12f + i * 0.025f)
+                            val p = Path().apply {
+                                moveTo(sx, -12f)
+                                cubicTo(
+                                    sx + size.width * 0.10f,
+                                    size.height * 0.07f,
+                                    sx + size.width * 0.16f,
+                                    size.height * 0.15f,
+                                    size.width + 12f,
+                                    ey
                                 )
                             }
+                            drawPath(
+                                path = p,
+                                color = palette.orb1.copy(alpha = 0.22f),
+                                style = contourStroke
+                            )
                         }
                     }
 
                     Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 22.dp, vertical = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth()
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        NawakLauncherAvatar(size = 72.dp)
-                        Text(
-                            when {
-                                voiceBusy -> "Menjawab..."
-                                voiceMuted -> "Mikrofon dibisukan"
-                                else -> t.listeningLabel
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedTextField(
-                                value = voiceInput,
-                                onValueChange = { voiceInput = it },
-                                placeholder = { Text("Ucapkan / ketik perintah suara...") },
-                                singleLine = true,
-                                shape = CircleShape,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { sendVoiceTurn() }),
-                                modifier = Modifier.weight(1f)
-                            )
                             Surface(
-                                onClick = { sendVoiceTurn() },
-                                enabled = !voiceBusy && voiceInput.isNotBlank(),
                                 shape = CircleShape,
-                                color = if (!voiceBusy && voiceInput.isNotBlank()) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                },
-                                modifier = Modifier.size(44.dp)
+                                color = livePillBg
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Outlined.ArrowUpward,
-                                        contentDescription = "Kirim Voice",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(18.dp)
+                                Text(
+                                    "NawakLive",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = livePillFg,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                voiceMuted -> Color(0xFF71717A)
+                                                voiceBusy -> palette.orb3
+                                                else -> Color(0xFF34D399)
+                                            }
+                                        )
+                                )
+                                Text(
+                                    when {
+                                        voiceBusy -> "Menjawab..."
+                                        voiceMuted -> "Mikrofon dibisukan"
+                                        else -> "Online · Mendengarkan"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.78f)
+                                )
+                            }
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.widthIn(max = 480.dp)
+                        ) {
+                            NawakVoiceOrb(
+                                amplitude = micAmplitude,
+                                speaking = voiceBusy,
+                                muted = voiceMuted,
+                                palette = palette,
+                                size = 248.dp
+                            )
+                            Text(
+                                if (voiceInput.isBlank()) t.listeningLabel else voiceInput,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White.copy(alpha = 0.94f),
+                                textAlign = TextAlign.Center
+                            )
+                            if (voiceReply.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(24.dp),
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        voiceReply,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.92f),
+                                        modifier = Modifier.padding(16.dp),
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
-                            if (voiceInput.isNotBlank()) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val q = voiceInput.trim()
-                                        voiceInput = ""
-                                        showVoiceLive = false
-                                        sendChatPrompt(q)
-                                    },
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                    modifier = Modifier.height(44.dp)
-                                ) {
-                                    Text("Ke Obrolan", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            Surface(
-                                onClick = { voiceMuted = !voiceMuted },
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(54.dp)
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(if (voiceMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic, contentDescription = "Mute")
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.CenterStart,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    ) {
+                                        if (voiceInput.isEmpty()) {
+                                            Text(
+                                                "Ucapkan / ketik perintah suara...",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Color.White.copy(alpha = 0.48f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = voiceInput,
+                                            onValueChange = { voiceInput = it },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+                                            cursorBrush = SolidColor(palette.orb1),
+                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                            keyboardActions = KeyboardActions(onSend = { sendVoiceTurn() }),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(voiceInputFocusRequester)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { sendVoiceTurn() },
+                                    enabled = !voiceBusy && voiceInput.isNotBlank(),
+                                    shape = CircleShape,
+                                    color = if (!voiceBusy && voiceInput.isNotBlank()) livePillBg else livePillBg.copy(alpha = 0.45f),
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Outlined.ArrowUpward,
+                                            contentDescription = "Kirim Voice",
+                                            tint = livePillFg,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                if (voiceInput.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val q = voiceInput.trim()
+                                            voiceInput = ""
+                                            showVoiceLive = false
+                                            sendChatPrompt(q)
+                                        },
+                                        shape = CircleShape,
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(44.dp)
+                                    ) {
+                                        Text("Ke Obrolan", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                                    }
                                 }
                             }
-                            Surface(
-                                onClick = { showVoiceLive = false },
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(54.dp)
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Surface(
+                                    onClick = { voiceInputFocusRequester.requestFocus() },
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Outlined.Keyboard,
+                                            contentDescription = "Ketik perintah",
+                                            tint = Color.White.copy(alpha = 0.86f)
+                                        )
+                                    }
+                                }
+
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Tutup Voice Live")
+                                    Box(
+                                        modifier = Modifier
+                                            .size(84.dp)
+                                            .scale(1f + micAmplitude * 0.25f)
+                                            .border(1.dp, palette.orb1.copy(alpha = 0.35f), CircleShape)
+                                    )
+                                    Surface(
+                                        onClick = {
+                                            if (voiceMuted && !hasMicPermission) {
+                                                micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            }
+                                            voiceMuted = !voiceMuted
+                                        },
+                                        shape = CircleShape,
+                                        color = if (voiceMuted) Color.White.copy(alpha = 0.14f) else livePillBg,
+                                        modifier = Modifier.size(64.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                if (voiceMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
+                                                contentDescription = "Mute",
+                                                tint = if (voiceMuted) Color.White else livePillFg,
+                                                modifier = Modifier.size(26.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = { showVoiceLive = false },
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = "Tutup Voice Live",
+                                            tint = Color.White.copy(alpha = 0.86f)
+                                        )
+                                    }
                                 }
                             }
                         }

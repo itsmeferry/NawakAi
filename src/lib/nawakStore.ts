@@ -33,11 +33,11 @@ export const INITIAL_STATE: NawakPersistedState = {
   onboardingDone: false,
   language: 'id',
   personality: 'humble',
-  themeMode: 'system',
-  palette: 'aurora_pink',
+  themeMode: 'dark',
+  palette: 'nebula_lavender',
   surfaceStyle: 'kaca',
   activeWorkspaceId: 'ws-nawakai',
-  activeConvId: 'conv-launch',
+  activeConvId: '',
   customGatewayUrl: '',
   conversations: DEFAULT_CONVERSATIONS,
   workspaces: DEFAULT_WORKSPACES,
@@ -71,8 +71,22 @@ function openDb(): Promise<IDBDatabase> {
 const VALID_LANGUAGES: LanguageCode[] = ['id', 'en', 'jv'];
 const VALID_PERSONALITIES: PersonalityMode[] = ['humble', 'ceria', 'studio'];
 const VALID_THEMES: NawakThemeMode[] = ['light', 'dark', 'system'];
-const VALID_PALETTES: NawakLauncherPalette[] = ['dinamis', 'aurora_pink', 'rose', 'violet', 'sky'];
+const VALID_PALETTES: NawakLauncherPalette[] = [
+  'nebula_lavender',
+  'golden_amber',
+  'deep_indigo',
+  'dinamis',
+];
 const VALID_SURFACES: NawakSurfaceStyle[] = ['kaca', 'solid'];
+
+function normalizePalette(raw?: string): NawakLauncherPalette {
+  if (VALID_PALETTES.includes(raw as NawakLauncherPalette)) {
+    return raw as NawakLauncherPalette;
+  }
+  if (raw === 'rose') return 'golden_amber';
+  if (raw === 'sky') return 'deep_indigo';
+  return 'nebula_lavender';
+}
 
 function sanitizeState(raw: Partial<NawakPersistedState>): NawakPersistedState {
   const merged: NawakPersistedState = {
@@ -87,9 +101,7 @@ function sanitizeState(raw: Partial<NawakPersistedState>): NawakPersistedState {
     themeMode: VALID_THEMES.includes(raw.themeMode as NawakThemeMode)
       ? (raw.themeMode as NawakThemeMode)
       : INITIAL_STATE.themeMode,
-    palette: VALID_PALETTES.includes(raw.palette as NawakLauncherPalette)
-      ? (raw.palette as NawakLauncherPalette)
-      : INITIAL_STATE.palette,
+    palette: normalizePalette(raw.palette),
     surfaceStyle: VALID_SURFACES.includes(raw.surfaceStyle as NawakSurfaceStyle)
       ? (raw.surfaceStyle as NawakSurfaceStyle)
       : INITIAL_STATE.surfaceStyle,

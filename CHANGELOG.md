@@ -5,6 +5,17 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ---
 
+## [0.3.0] - 2026-12-06
+
+### Changed & Added
+- **Konsep Penuh Android 17 Expressive Rounded Redesign (`1:1 Web & APK`)**:
+  - **Palet Warna Resmi Baru** (dari referensi gambar 1, 2, 3 + Dinamis): **Nebula Lavender** (`#B78DF2`, `#231540`, `#311F73`, `#644BBF`, `#0D0D0D`, menjadi bawaan gelap), **Golden Amber** (`#D9A407`, `#BF800A`, `#D9BD8B`, `#8C4E03`, `#A69C94`), **Deep Indigo** (`#150259`, `#0A0140`, `#4630D9`, `#020126`, `#6863F2`), dan **Dinamis** (Material You Android S+).
+  - **Ikon Launcher & Maskot Adaptif**: Memperbarui ikon peluncur Android (`ic_launcher_v17_bg/fg` & mipmap) serta ikon PWA/SVG dan avatar maskot dalam aplikasi agar selaras dengan palet warna aktif dan gaya cincin orbital Android 17.
+  - **Home Chat Bento Dashboard (Gambar 4)**: Mengubah beranda awal Obrolan menjadi kanvas gelap dengan kurva kontur atas, sapaan `Hai, Nawak 👋`, headline utama, **Bento Grid Asimetris 1+2** (`Bicara dengan Nawak`, `Obrolan Pintar`, `NawakStudio 3-Agen`) bersudut `24dp–28dp`, chip prompt cepat `01`, dan daftar **History · Lihat semua** (3 obrolan terbaru).
+  - **Voice Launcher Reaktif Suara (Gambar 5)**: Membuat komponen `NawakVoiceOrb` berbasis Canvas (lapisan gelombang harmonik + partikel mesh bercahaya) pada Web (`AudioContext` + `AnalyserNode`) dan Android (`AudioRecord` + izin `RECORD_AUDIO`) yang beranimasi langsung mengikuti amplitudo suara pengguna dan respons asisten.
+
+---
+
 ## [0.2.3] - 2026-12-06
 
 ### Fixed & Changed
