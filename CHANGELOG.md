@@ -5,6 +5,18 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ---
 
+## [0.2.3] - 2026-12-06
+
+### Fixed & Changed
+- **Penyelarasan Penuh Preview Web & Aplikasi Android APK (`1:1 Parity`)**:
+  - Menghapus alpha transparansi pada token warna permukaan Compose (`NawakTheme.kt`), menghilangkan *tonal elevation tint* dan *double windowInsets* pada `ModalDrawerSheet` agar warna latar gelap (`#13111C`), drawer (`#1D1A29`), kartu (`#181622`), dan kapsul chat (`#242032`) identik dengan tampilan Preview.
+  - Mengganti `TextField` default Material 3 pada kapsul composer Android dengan `BasicTextField` kompak (`minHeight = 42dp`, kapsul `54dp`, serta tombol kirim keyboard `ImeAction.Send`) agar proporsinya sama persis dengan kapsul Gemini di Web.
+  - Menyelaraskan empty hero **Obrolan** (menambahkan badge nomor `01` pada chip saran awal) dan empty hero **Studio** (menggunakan `NawakMascotAvatar` resmi + subjudul lokal `NawakStudio · 3 Agen Paralel Siap Eksekusi`), serta mengganti ikon tombol *Obrolan baru* dan pin sematan di drawer agar selaras dengan Web.
+  - Menambahkan fitur penuh pada Android agar setara dengan Web: pembuat proyek `+ Proyek Baru` & persistensi Workspace, pembuat `+ Skill Baru` & persistensi Skills, telemetri live `/api/omnibrain/status` + tombol **Segarkan** & **Putar Rute**, tombol **Salin** & **Kirim ke Obrolan** + tautan *grounding sources* di NawakStudio & Obrolan, kartu deskripsi kepribadian di Settings, serta pemanggilan nyata `POST /api/live/turn` pada **NawakLive**.
+  - Memperbaiki `.github/workflows/release-apk.yml` agar tag `v*` dan pembacaan versi `app/build.gradle.kts` selalu akurat untuk setiap rilis APK.
+
+---
+
 ## [0.2.2] - 2026-12-06
 
 ### Added

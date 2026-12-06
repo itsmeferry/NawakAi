@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,10 +30,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -47,6 +50,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -60,7 +66,6 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -70,6 +75,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
@@ -102,8 +108,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -117,17 +121,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -190,6 +205,59 @@ private fun NawakLauncherAvatar(size: Dp, modifier: Modifier = Modifier) {
     )
 }
 
+@Composable
+private fun NawakSquarePenIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = size.minDimension * 0.105f
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        val boxPath = Path().apply {
+            moveTo(w * 0.50f, h * 0.16f)
+            lineTo(w * 0.22f, h * 0.16f)
+            quadraticTo(w * 0.14f, h * 0.16f, w * 0.14f, h * 0.24f)
+            lineTo(w * 0.14f, h * 0.78f)
+            quadraticTo(w * 0.14f, h * 0.86f, w * 0.22f, h * 0.86f)
+            lineTo(w * 0.76f, h * 0.86f)
+            quadraticTo(w * 0.84f, h * 0.86f, w * 0.84f, h * 0.78f)
+            lineTo(w * 0.84f, h * 0.50f)
+        }
+        drawPath(path = boxPath, color = tint, style = stroke)
+        val penPath = Path().apply {
+            moveTo(w * 0.77f, h * 0.13f)
+            lineTo(w * 0.87f, h * 0.23f)
+            lineTo(w * 0.48f, h * 0.62f)
+            lineTo(w * 0.36f, h * 0.64f)
+            lineTo(w * 0.38f, h * 0.52f)
+            close()
+        }
+        drawPath(path = penPath, color = tint, style = stroke)
+    }
+}
+
+@Composable
+private fun NawakPinToggleIcon(pinned: Boolean, tint: Color, modifier: Modifier = Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Icon(
+            Icons.Outlined.PushPin,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.fillMaxSize()
+        )
+        if (pinned) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawLine(
+                    color = tint,
+                    start = Offset(size.width * 0.15f, size.height * 0.15f),
+                    end = Offset(size.width * 0.85f, size.height * 0.85f),
+                    strokeWidth = size.minDimension * 0.11f,
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NawakAiPhase02App(
@@ -205,6 +273,8 @@ fun NawakAiPhase02App(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboard = LocalClipboardManager.current
+    val uriHandler = LocalUriHandler.current
+    val installedVersion = remember { NawakApkUpdater.getInstalledVersionName(context) }
 
     var language by remember { mutableStateOf(store.loadLanguage()) }
     var personality by remember { mutableStateOf(store.loadPersonality()) }
@@ -218,8 +288,8 @@ fun NawakAiPhase02App(
     var conversations by remember { mutableStateOf(store.loadConversations()) }
     var activeConvId by rememberSaveable { mutableStateOf(conversations.firstOrNull()?.id ?: "conv-launch") }
 
-    var workspaces by remember { mutableStateOf(NawakPreviewDefaults.defaultWorkspaces) }
-    var activeWorkspaceId by rememberSaveable { mutableStateOf("ws-nawakai") }
+    var workspaces by remember { mutableStateOf(store.loadWorkspaces()) }
+    var activeWorkspaceId by rememberSaveable { mutableStateOf(store.loadActiveWorkspaceId()) }
     var skills by remember { mutableStateOf(store.loadActiveSkills(NawakPreviewDefaults.defaultSkills)) }
 
     var historyQuery by rememberSaveable { mutableStateOf("") }
@@ -304,7 +374,7 @@ fun NawakAiPhase02App(
         if (checkingApkUpdate) return
         checkingApkUpdate = true
         scope.launch {
-            val result = NawakApkUpdater.checkLatestRelease(NawakApkUpdater.CURRENT_VERSION)
+            val result = NawakApkUpdater.checkLatestRelease(installedVersion)
             apkCheckResult = result
             checkingApkUpdate = false
             val release = result.release
@@ -559,6 +629,7 @@ fun NawakAiPhase02App(
                                 },
                                 modelLabel = if (result.ok) result.model else null,
                                 latencyMs = if (result.ok) result.latencyMs else null,
+                                groundingSources = if (result.ok) result.groundingSources else emptyList(),
                                 timestamp = "Baru saja"
                             )
                         }
@@ -677,46 +748,98 @@ fun NawakAiPhase02App(
                 }
             }
 
-            // Collapsible Instant Search & Filter Chips
+            // Collapsible Instant Search & 4-Column Quick Filters matching Web
             AnimatedVisibility(visible = searchOpen) {
                 Column(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = historyQuery,
-                        onValueChange = { historyQuery = it },
-                        placeholder = { Text(t.searchHistoryPlaceholder, style = MaterialTheme.typography.bodySmall) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        trailingIcon = {
-                            if (historyQuery.isNotBlank()) {
-                                IconButton(onClick = { historyQuery = "" }) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Bersihkan pencarian", modifier = Modifier.size(15.dp))
-                                }
-                            }
-                        },
-                        singleLine = true,
+                    Surface(
                         shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (historyQuery.isEmpty()) {
+                                    Text(
+                                        t.searchHistoryPlaceholder,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = historyQuery,
+                                    onValueChange = { historyQuery = it },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (historyQuery.isNotBlank()) {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = "Bersihkan pencarian",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clickable { historyQuery = "" }
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HistoryFilter.entries.forEach { f ->
-                            val selected = historyFilter == f
-                            Surface(
-                                onClick = { historyFilter = f },
-                                shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                )
-                            ) {
-                                Text(
-                                    f.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            HistoryFilter.entries.forEach { f ->
+                                val selected = historyFilter == f
+                                Surface(
+                                    onClick = { historyFilter = f },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(28.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            f.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -828,9 +951,8 @@ fun NawakAiPhase02App(
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Outlined.PushPin,
-                                        contentDescription = "Lepas sematan ${conv.title}",
+                                    NawakPinToggleIcon(
+                                        pinned = true,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(15.dp)
                                     )
@@ -890,9 +1012,8 @@ fun NawakAiPhase02App(
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Outlined.PushPin,
-                                        contentDescription = "Sematkan ${conv.title}",
+                                    NawakPinToggleIcon(
+                                        pinned = false,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                         modifier = Modifier.size(15.dp)
                                     )
@@ -925,8 +1046,11 @@ fun NawakAiPhase02App(
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     modifier = Modifier.height(40.dp)
                 ) {
-                    Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
+                    NawakSquarePenIcon(
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
                     Text(
                         t.newChat,
                         style = MaterialTheme.typography.labelLarge,
@@ -979,13 +1103,25 @@ fun NawakAiPhase02App(
     }
 
     @Composable
-    fun StudioPanelContent() {
+    fun StudioPanelContent(showHeader: Boolean = true) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (showHeader) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("NawakStudio", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Eksekusi 3 agen paralel dengan kontrol System Instruction, JSON Schema, dan Search Grounding.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -998,6 +1134,7 @@ fun NawakAiPhase02App(
                         onValueChange = { studioSystemInstruction = it },
                         minLines = 2,
                         maxLines = 4,
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -1008,22 +1145,37 @@ fun NawakAiPhase02App(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Fitur Tambahan", style = MaterialTheme.typography.titleSmall)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Opsi Eksekusi", style = MaterialTheme.typography.titleSmall)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("JSON Schema", style = MaterialTheme.typography.bodySmall)
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text("JSON Schema", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                "Format terstruktur untuk ringkasan dan poin aksi",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Switch(checked = studioJsonSchema, onCheckedChange = { studioJsonSchema = it })
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Grounding (Search)", style = MaterialTheme.typography.bodySmall)
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text("Grounding (Google Search)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                "Sertakan referensi web terbaru saat JSON Schema nonaktif",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Switch(checked = studioGrounding, onCheckedChange = { studioGrounding = it })
                     }
                 }
@@ -1033,8 +1185,8 @@ fun NawakAiPhase02App(
                 value = studioPrompt,
                 onValueChange = { studioPrompt = it },
                 placeholder = { Text(t.studioPlaceholder) },
-                minLines = 2,
-                shape = RoundedCornerShape(20.dp),
+                minLines = 3,
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1052,6 +1204,9 @@ fun NawakAiPhase02App(
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
+                    Spacer(Modifier.width(8.dp))
+                } else {
+                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(if (studioRunning) "Menjalankan 3 Agen Paralel..." else "Run 3 Agents Parallel")
@@ -1079,24 +1234,102 @@ fun NawakAiPhase02App(
 
             studioResults.forEach { agent ->
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(agent.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                             Text(
                                 "${agent.model} · ${agent.latencyMs}ms",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Text(agent.text, style = MaterialTheme.typography.bodySmall)
+                        if (agent.sources.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                agent.sources.forEach { src ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.clickable {
+                                            runCatching { uriHandler.openUri(src.uri) }
+                                        }
+                                    ) {
+                                        Text(
+                                            src.title,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.tertiary,
+                                            textDecoration = TextDecoration.Underline,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Icon(
+                                            Icons.Outlined.OpenInNew,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(agent.text))
+                                    showSnack("Disalin ke clipboard")
+                                },
+                                shape = CircleShape,
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.ContentCopy,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        "Salin",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if (showHeader) {
+                                Surface(
+                                    onClick = {
+                                        destination = NawakDestination.OBROLAN
+                                        bottomMode = BottomSwitchMode.OBROLAN
+                                        draft = agent.text.take(320)
+                                    },
+                                    shape = CircleShape,
+                                    color = Color.Transparent,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Text(
+                                        "Kirim ke Obrolan",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1130,23 +1363,27 @@ fun NawakAiPhase02App(
                                 .fillMaxWidth()
                                 .statusBarsPadding()
                                 .height(56.dp)
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 if (!usePersistentSidebar) {
-                                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                    IconButton(
+                                        onClick = { scope.launch { drawerState.open() } },
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
                                         Icon(Icons.Outlined.Menu, contentDescription = "Buka menu geser")
                                     }
                                 }
                                 Text(
                                     headerTitle,
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1161,14 +1398,13 @@ fun NawakAiPhase02App(
                                     Surface(
                                         onClick = { startNewChat() },
                                         shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                        color = MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                Icons.Outlined.EditNote,
-                                                contentDescription = t.newChat,
+                                            NawakSquarePenIcon(
+                                                tint = MaterialTheme.colorScheme.onSurface,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -1178,7 +1414,7 @@ fun NawakAiPhase02App(
                                 Surface(
                                     onClick = { showVoiceLive = true },
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                    color = MaterialTheme.colorScheme.surface,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
                                 ) {
                                     Row(
@@ -1202,7 +1438,7 @@ fun NawakAiPhase02App(
                                 }
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                     }
                 },
                 bottomBar = {
@@ -1212,7 +1448,7 @@ fun NawakAiPhase02App(
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
                                 .imePadding()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             // Compact Transparent Auto-Hiding Mode Switcher (Obrolan | Studio)
@@ -1223,7 +1459,7 @@ fun NawakAiPhase02App(
                             ) {
                                 Row(
                                     modifier = Modifier.padding(bottom = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     BottomSwitchMode.entries.forEach { mode ->
@@ -1232,7 +1468,7 @@ fun NawakAiPhase02App(
                                             onClick = { bottomMode = mode },
                                             shape = CircleShape,
                                             color = if (selected) {
-                                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
+                                                MaterialTheme.colorScheme.surfaceContainer
                                             } else {
                                                 Color.Transparent
                                             },
@@ -1245,7 +1481,7 @@ fun NawakAiPhase02App(
                                             Text(
                                                 mode.label,
                                                 style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                fontWeight = FontWeight.Medium,
                                                 color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                             )
@@ -1254,12 +1490,12 @@ fun NawakAiPhase02App(
                                 }
                             }
 
-                            // Gemini-Style Concentric Capsule Chatbox
+                            // Gemini-Style Compact Concentric Capsule Chatbox (54dp height matching Web)
                             val hasText = draft.isNotBlank()
                             Surface(
                                 shape = if (activeAttachment != null) RoundedCornerShape(26.dp) else CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                                 modifier = Modifier
                                     .widthIn(max = 740.dp)
                                     .fillMaxWidth()
@@ -1300,7 +1536,11 @@ fun NawakAiPhase02App(
                                         }
                                     }
 
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.heightIn(min = 42.dp)
+                                    ) {
                                         IconButton(
                                             onClick = { showAttachmentDialog = true },
                                             modifier = Modifier.size(42.dp)
@@ -1308,30 +1548,41 @@ fun NawakAiPhase02App(
                                             Icon(
                                                 Icons.Outlined.Add,
                                                 contentDescription = "Tambah lampiran",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
 
-                                        TextField(
-                                            value = draft,
-                                            onValueChange = { draft = it },
-                                            placeholder = {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 42.dp)
+                                                .padding(horizontal = 4.dp),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            if (draft.isEmpty()) {
                                                 Text(
                                                     if (bottomMode == BottomSwitchMode.STUDIO) t.studioPromptShort else t.composerPlaceholder,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
+                                                    fontSize = 15.sp,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
-                                            },
-                                            colors = TextFieldDefaults.colors(
-                                                focusedContainerColor = Color.Transparent,
-                                                unfocusedContainerColor = Color.Transparent,
-                                                focusedIndicatorColor = Color.Transparent,
-                                                unfocusedIndicatorColor = Color.Transparent
-                                            ),
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                            }
+                                            BasicTextField(
+                                                value = draft,
+                                                onValueChange = { draft = it },
+                                                singleLine = true,
+                                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                                    fontSize = 15.sp,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                ),
+                                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                                keyboardActions = KeyboardActions(onSend = { sendChatPrompt() }),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
 
                                         IconButton(
                                             onClick = { showVoiceLive = true },
@@ -1460,31 +1711,28 @@ fun NawakAiPhase02App(
                                                             onClick = { sendChatPrompt(t.startPromptSuggestion) },
                                                             shape = CircleShape,
                                                             color = MaterialTheme.colorScheme.surface,
-                                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
                                                         ) {
-                                                            Text(
-                                                                t.startPromptSuggestion,
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                color = MaterialTheme.colorScheme.onSurface,
-                                                                textAlign = TextAlign.Center,
-                                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                                                            )
-                                                        }
-                                                    } else {
-                                                        Surface(
-                                                            shape = CircleShape,
-                                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                                                            modifier = Modifier.size(48.dp)
-                                                        ) {
-                                                            Box(contentAlignment = Alignment.Center) {
-                                                                Icon(
-                                                                    Icons.Outlined.AutoAwesome,
-                                                                    contentDescription = null,
-                                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                                    modifier = Modifier.size(22.dp)
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                                                            ) {
+                                                                Text(
+                                                                    "01",
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = MaterialTheme.colorScheme.primary
+                                                                )
+                                                                Text(
+                                                                    t.startPromptSuggestion,
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    color = MaterialTheme.colorScheme.onSurface
                                                                 )
                                                             }
                                                         }
+                                                    } else {
+                                                        NawakLauncherAvatar(size = 52.dp)
                                                         Text(
                                                             t.heroStudioTitle,
                                                             style = MaterialTheme.typography.headlineSmall,
@@ -1493,7 +1741,7 @@ fun NawakAiPhase02App(
                                                             modifier = Modifier.semantics { heading() }
                                                         )
                                                         Text(
-                                                            "NawakStudio · 3-Agent Parallel · ${activeWorkspace.name}",
+                                                            t.heroStudioSubtitle,
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             textAlign = TextAlign.Center
@@ -1506,7 +1754,7 @@ fun NawakAiPhase02App(
                                                                 onClick = { studioJsonSchema = !studioJsonSchema },
                                                                 shape = CircleShape,
                                                                 color = if (studioJsonSchema) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                                                border = BorderStroke(1.dp, if (studioJsonSchema) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                                                                border = BorderStroke(1.dp, if (studioJsonSchema) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
                                                             ) {
                                                                 Text(
                                                                     "JSON Schema",
@@ -1519,7 +1767,7 @@ fun NawakAiPhase02App(
                                                                 onClick = { studioGrounding = !studioGrounding },
                                                                 shape = CircleShape,
                                                                 color = if (studioGrounding) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                                                border = BorderStroke(1.dp, if (studioGrounding) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                                                                border = BorderStroke(1.dp, if (studioGrounding) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
                                                             ) {
                                                                 Text(
                                                                     "Google Search",
@@ -1530,17 +1778,18 @@ fun NawakAiPhase02App(
                                                             }
                                                             Surface(
                                                                 onClick = {
+                                                                    bottomMode = BottomSwitchMode.STUDIO
                                                                     modeConfirmed = true
                                                                     destination = NawakDestination.STUDIO
                                                                 },
                                                                 shape = CircleShape,
                                                                 color = MaterialTheme.colorScheme.surface,
-                                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
                                                             ) {
                                                                 Text(
                                                                     "Buka Panel",
                                                                     style = MaterialTheme.typography.labelMedium,
-                                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                                                 )
                                                             }
@@ -1627,6 +1876,37 @@ fun NawakAiPhase02App(
                                                                 }
                                                             }
                                                         }
+                                                        if (m.groundingSources.isNotEmpty()) {
+                                                            FlowRow(
+                                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                            ) {
+                                                                m.groundingSources.forEach { src ->
+                                                                    Row(
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                                        modifier = Modifier.clickable {
+                                                                            runCatching { uriHandler.openUri(src.uri) }
+                                                                        }
+                                                                    ) {
+                                                                        Text(
+                                                                            src.title,
+                                                                            style = MaterialTheme.typography.labelSmall,
+                                                                            color = MaterialTheme.colorScheme.tertiary,
+                                                                            textDecoration = TextDecoration.Underline,
+                                                                            maxLines = 1,
+                                                                            overflow = TextOverflow.Ellipsis
+                                                                        )
+                                                                        Icon(
+                                                                            Icons.Outlined.OpenInNew,
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.tertiary,
+                                                                            modifier = Modifier.size(12.dp)
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
                                                         if (!m.isStreaming) {
                                                             Row(
                                                                 modifier = Modifier.fillMaxWidth(),
@@ -1698,6 +1978,10 @@ fun NawakAiPhase02App(
                                 }
 
                                 NawakDestination.WORKSPACE -> {
+                                    var showNewWsForm by rememberSaveable { mutableStateOf(false) }
+                                    var newWsName by rememberSaveable { mutableStateOf("") }
+                                    var newWsSubtitle by rememberSaveable { mutableStateOf("") }
+                                    var newWsBrief by rememberSaveable { mutableStateOf("") }
                                     Column(
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -1705,27 +1989,139 @@ fun NawakAiPhase02App(
                                             .padding(vertical = 12.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Text("Workspace", style = MaterialTheme.typography.headlineSmall)
-                                        Text("${workspaces.size} Proyek Aktif · Tersimpan di perangkat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text("Workspace", style = MaterialTheme.typography.headlineSmall)
+                                                Text(
+                                                    "${workspaces.size} Proyek Aktif · Tersimpan di perangkat",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = { showNewWsForm = !showNewWsForm },
+                                                shape = CircleShape
+                                            ) {
+                                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Proyek Baru")
+                                            }
+                                        }
+
+                                        AnimatedVisibility(visible = showNewWsForm) {
+                                            Surface(
+                                                shape = RoundedCornerShape(24.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(16.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Text("Tambah Proyek Workspace", style = MaterialTheme.typography.titleSmall)
+                                                    OutlinedTextField(
+                                                        value = newWsName,
+                                                        onValueChange = { newWsName = it },
+                                                        placeholder = { Text("Nama proyek (mis. Katalog Produk)") },
+                                                        singleLine = true,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                    OutlinedTextField(
+                                                        value = newWsSubtitle,
+                                                        onValueChange = { newWsSubtitle = it },
+                                                        placeholder = { Text("Subjudul (mis. Desain & Konten)") },
+                                                        singleLine = true,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                    OutlinedTextField(
+                                                        value = newWsBrief,
+                                                        onValueChange = { newWsBrief = it },
+                                                        placeholder = { Text("Ringkasan konteks proyek untuk sesi obrolan...") },
+                                                        minLines = 2,
+                                                        maxLines = 3,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.End
+                                                    ) {
+                                                        TextButton(onClick = { showNewWsForm = false }) { Text("Batal") }
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Button(
+                                                            enabled = newWsName.isNotBlank() && newWsBrief.isNotBlank(),
+                                                            onClick = {
+                                                                val item = WorkspaceProjectItem(
+                                                                    id = "ws-${System.currentTimeMillis()}",
+                                                                    name = newWsName.trim(),
+                                                                    subtitle = newWsSubtitle.trim().ifEmpty { "Proyek Kustom" },
+                                                                    status = "Aktif",
+                                                                    brief = newWsBrief.trim(),
+                                                                    paletteBadge = "Aurora Pink"
+                                                                )
+                                                                val next = listOf(item) + workspaces
+                                                                workspaces = next
+                                                                store.saveWorkspaces(next)
+                                                                activeWorkspaceId = item.id
+                                                                store.saveActiveWorkspaceId(item.id)
+                                                                newWsName = ""
+                                                                newWsSubtitle = ""
+                                                                newWsBrief = ""
+                                                                showNewWsForm = false
+                                                                showSnack("Proyek ${item.name} ditambahkan")
+                                                            },
+                                                            shape = CircleShape
+                                                        ) {
+                                                            Text("Simpan Proyek")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
                                         workspaces.forEach { ws ->
                                             val isSelected = ws.id == activeWorkspaceId
                                             Surface(
                                                 onClick = {
                                                     activeWorkspaceId = ws.id
+                                                    store.saveActiveWorkspaceId(ws.id)
                                                     showSnack("Proyek aktif: ${ws.name}")
                                                 },
                                                 shape = RoundedCornerShape(24.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                                border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                                                color = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                                                border = BorderStroke(
+                                                    if (isSelected) 2.dp else 1.dp,
+                                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                                ),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Column(modifier = Modifier.padding(16.dp)) {
-                                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
                                                         Text(ws.name, style = MaterialTheme.typography.titleSmall)
-                                                        Text(ws.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                        Text(
+                                                            if (isSelected) "Dipilih · ${ws.status}" else ws.status,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
                                                     }
-                                                    Text(ws.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                    Spacer(Modifier.height(4.dp))
+                                                    Text(
+                                                        "${ws.subtitle} · ${ws.paletteBadge}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Spacer(Modifier.height(6.dp))
                                                     Text(ws.brief, style = MaterialTheme.typography.bodySmall)
                                                 }
                                             }
@@ -1745,17 +2141,26 @@ fun NawakAiPhase02App(
                                                 ) {
                                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                                         Text(tpl.title, style = MaterialTheme.typography.titleSmall)
-                                                        Text(tpl.prompt, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Text(
+                                                            tpl.prompt,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
                                                     }
-                                                    Button(onClick = {
-                                                        studioSystemInstruction = tpl.systemInstruction
-                                                        studioPrompt = tpl.prompt
-                                                        bottomMode = BottomSwitchMode.STUDIO
-                                                        modeConfirmed = true
-                                                        destination = NawakDestination.STUDIO
-                                                        runStudio(tpl.prompt)
-                                                    }) {
-                                                        Text("Studio ↗")
+                                                    Button(
+                                                        onClick = {
+                                                            studioSystemInstruction = tpl.systemInstruction
+                                                            studioPrompt = tpl.prompt
+                                                            bottomMode = BottomSwitchMode.STUDIO
+                                                            modeConfirmed = true
+                                                            destination = NawakDestination.STUDIO
+                                                            runStudio(tpl.prompt)
+                                                        },
+                                                        shape = CircleShape
+                                                    ) {
+                                                        Text("Jalankan di Studio ↗", style = MaterialTheme.typography.labelMedium)
                                                     }
                                                 }
                                             }
@@ -1765,6 +2170,12 @@ fun NawakAiPhase02App(
 
                                 NawakDestination.EXPLORE_SKILLS -> {
                                     var skillFilter by rememberSaveable { mutableStateOf("Semua") }
+                                    var showAddSkill by rememberSaveable { mutableStateOf(false) }
+                                    var newSkillName by rememberSaveable { mutableStateOf("") }
+                                    var newSkillCategory by rememberSaveable { mutableStateOf("Kreatif") }
+                                    var newSkillDesc by rememberSaveable { mutableStateOf("") }
+                                    var newSkillInstruction by rememberSaveable { mutableStateOf("") }
+                                    val activeCount = skills.count { it.active }
                                     Column(
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -1772,16 +2183,121 @@ fun NawakAiPhase02App(
                                             .padding(vertical = 12.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Text("Workspace Skills", style = MaterialTheme.typography.headlineSmall)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text("Workspace Skills", style = MaterialTheme.typography.headlineSmall)
+                                                Text(
+                                                    "$activeCount skill aktif disuntikkan ke konteks Obrolan & Studio",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = { showAddSkill = !showAddSkill },
+                                                shape = CircleShape
+                                            ) {
+                                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Skill Baru")
+                                            }
+                                        }
+
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             listOf("Semua", "Aktif", "Coding", "Kreatif").forEach { tab ->
+                                                val labelText = if (tab == "Aktif") "Aktif ($activeCount)" else tab
                                                 FilterChip(
                                                     selected = skillFilter == tab,
                                                     onClick = { skillFilter = tab },
-                                                    label = { Text(tab) }
+                                                    label = { Text(labelText) }
                                                 )
                                             }
                                         }
+
+                                        AnimatedVisibility(visible = showAddSkill) {
+                                            Surface(
+                                                shape = RoundedCornerShape(24.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(16.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Text("Tambah Skill Baru", style = MaterialTheme.typography.titleSmall)
+                                                    OutlinedTextField(
+                                                        value = newSkillName,
+                                                        onValueChange = { newSkillName = it },
+                                                        placeholder = { Text("Nama skill") },
+                                                        singleLine = true,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        listOf("Kreatif", "Coding", "Produktivitas").forEach { cat ->
+                                                            FilterChip(
+                                                                selected = newSkillCategory == cat,
+                                                                onClick = { newSkillCategory = cat },
+                                                                label = { Text(cat) }
+                                                            )
+                                                        }
+                                                    }
+                                                    OutlinedTextField(
+                                                        value = newSkillDesc,
+                                                        onValueChange = { newSkillDesc = it },
+                                                        placeholder = { Text("Deskripsi singkat") },
+                                                        singleLine = true,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                    OutlinedTextField(
+                                                        value = newSkillInstruction,
+                                                        onValueChange = { newSkillInstruction = it },
+                                                        placeholder = { Text("Instruksi sistem untuk skill ini...") },
+                                                        minLines = 2,
+                                                        maxLines = 3,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.End
+                                                    ) {
+                                                        TextButton(onClick = { showAddSkill = false }) { Text("Batal") }
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Button(
+                                                            enabled = newSkillName.isNotBlank() && newSkillInstruction.isNotBlank(),
+                                                            onClick = {
+                                                                val item = SkillModuleItem(
+                                                                    id = "sk-${System.currentTimeMillis()}",
+                                                                    name = newSkillName.trim(),
+                                                                    description = newSkillDesc.trim().ifEmpty { newSkillInstruction.trim() },
+                                                                    category = newSkillCategory,
+                                                                    active = true,
+                                                                    instruction = newSkillInstruction.trim()
+                                                                )
+                                                                val next = listOf(item) + skills
+                                                                skills = next
+                                                                store.saveActiveSkills(next)
+                                                                newSkillName = ""
+                                                                newSkillDesc = ""
+                                                                newSkillInstruction = ""
+                                                                showAddSkill = false
+                                                                showSnack("Skill ${item.name} aktif")
+                                                            },
+                                                            shape = CircleShape
+                                                        ) {
+                                                            Text("Tambah Skill")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
                                         skills.filter {
                                             when (skillFilter) {
                                                 "Aktif" -> it.active
@@ -1791,8 +2307,11 @@ fun NawakAiPhase02App(
                                         }.forEach { skill ->
                                             Surface(
                                                 shape = RoundedCornerShape(24.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                                border = BorderStroke(1.dp, if (skill.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                                                color = if (skill.active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (skill.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                                ),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Row(
@@ -1801,6 +2320,12 @@ fun NawakAiPhase02App(
                                                     horizontalArrangement = Arrangement.SpaceBetween
                                                 ) {
                                                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                                        Text(
+                                                            "${skill.category} · ${if (skill.active) "Aktif" else "Nonaktif"}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                        Spacer(Modifier.height(2.dp))
                                                         Text(skill.name, style = MaterialTheme.typography.titleSmall)
                                                         Text(skill.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
@@ -1821,6 +2346,19 @@ fun NawakAiPhase02App(
                                 NawakDestination.OMNIBRAIN -> {
                                     var probeStatus by remember { mutableStateOf<String?>(null) }
                                     var probing by remember { mutableStateOf(false) }
+                                    var omniStatus by remember { mutableStateOf<OmniBrainStatusResult?>(null) }
+                                    var loadingOmni by remember { mutableStateOf(false) }
+                                    var rotatingOmni by remember { mutableStateOf(false) }
+
+                                    LaunchedEffect(destination, serverUrl) {
+                                        if (destination == NawakDestination.OMNIBRAIN && serverUrl.isNotBlank()) {
+                                            loadingOmni = true
+                                            val st = NawakApiClient.fetchOmniBrainStatus(serverUrl)
+                                            if (st.ok) omniStatus = st
+                                            loadingOmni = false
+                                        }
+                                    }
+
                                     Column(
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -1828,44 +2366,110 @@ fun NawakAiPhase02App(
                                             .padding(vertical = 12.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Text("OmniBrain", style = MaterialTheme.typography.headlineSmall)
-                                        Text("agent-itsmefsw gateway & NawakAi Server Bridge", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                                        Surface(
-                                            shape = RoundedCornerShape(24.dp),
-                                            color = MaterialTheme.colorScheme.surfaceContainer,
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                            modifier = Modifier.fillMaxWidth()
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text("URL Server NawakAi / OmniRoute", style = MaterialTheme.typography.titleSmall)
-                                                OutlinedTextField(
-                                                    value = serverUrl,
-                                                    onValueChange = {
-                                                        serverUrl = it
-                                                        store.saveServerUrl(it)
-                                                    },
-                                                    placeholder = { Text("https://app-url-kamu.run.app") },
-                                                    singleLine = true,
-                                                    modifier = Modifier.fillMaxWidth()
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text("OmniBrain", style = MaterialTheme.typography.headlineSmall)
+                                                Text(
+                                                    omniStatus?.gateway ?: "agent-itsmefsw gateway & NawakAi Server Bridge",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
-                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    Button(
-                                                        enabled = !probing,
-                                                        onClick = {
-                                                            probing = true
-                                                            scope.launch {
-                                                                val res = NawakApiClient.probeServer(serverUrl)
-                                                                probing = false
-                                                                probeStatus = res.message
-                                                            }
+                                            }
+                                            OutlinedButton(
+                                                enabled = !loadingOmni && serverUrl.isNotBlank(),
+                                                onClick = {
+                                                    loadingOmni = true
+                                                    scope.launch {
+                                                        val st = NawakApiClient.fetchOmniBrainStatus(serverUrl)
+                                                        loadingOmni = false
+                                                        if (st.ok) {
+                                                            omniStatus = st
+                                                        } else {
+                                                            probeStatus = st.error
                                                         }
-                                                    ) {
-                                                        Text(if (probing) "Mengecek..." else "Cek Koneksi")
                                                     }
+                                                },
+                                                shape = CircleShape
+                                            ) {
+                                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(if (loadingOmni) "..." else "Segarkan")
+                                            }
+                                        }
+
+                                        // 2x2 Live Telemetry Grid matching Web Preview
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(24.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text("Circuit Breaker", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(
+                                                        omniStatus?.circuitState ?: "CLOSED",
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontFamily = FontFamily.Monospace,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
                                                 }
-                                                if (probeStatus != null) {
-                                                    Text(probeStatus.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(24.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text("Rata-rata Latensi", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(
+                                                        "${omniStatus?.avgLatencyMs ?: 142} ms",
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontFamily = FontFamily.Monospace
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(24.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text("Skor Auto-Combo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(
+                                                        "${omniStatus?.comboScore ?: 0.94}",
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontFamily = FontFamily.Monospace
+                                                    )
+                                                }
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(24.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text("MCP Tools", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(
+                                                        "${omniStatus?.mcpToolsCount ?: 25} aktif",
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontFamily = FontFamily.Monospace
+                                                    )
                                                 }
                                             }
                                         }
@@ -1876,14 +2480,136 @@ fun NawakAiPhase02App(
                                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Text("Auto-Combo 6-Factor Formula", style = MaterialTheme.typography.titleSmall)
+                                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                        Text("Auto-Combo 6-Factor Routing", style = MaterialTheme.typography.titleSmall)
+                                                        Text(
+                                                            "Jalur aktif: ${omniStatus?.activeRoute ?: "Primary · Gemini Hydrogen"}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    Button(
+                                                        enabled = !rotatingOmni && serverUrl.isNotBlank(),
+                                                        onClick = {
+                                                            rotatingOmni = true
+                                                            scope.launch {
+                                                                val st = NawakApiClient.resetOmniBrainCircuit(serverUrl)
+                                                                rotatingOmni = false
+                                                                if (st.ok) {
+                                                                    omniStatus = st
+                                                                    showSnack("Rute OmniBrain diputar")
+                                                                } else {
+                                                                    probeStatus = st.error
+                                                                }
+                                                            }
+                                                        },
+                                                        shape = CircleShape
+                                                    ) {
+                                                        Text(if (rotatingOmni) "Memutar..." else "Putar Rute")
+                                                    }
+                                                }
                                                 Text(
                                                     "0.25(Health) + 0.20(Quota) + 0.20(CostInv) + 0.15(LatencyInv) + 0.10(TaskFit) + 0.10(Stability)",
                                                     style = MaterialTheme.typography.bodySmall,
+                                                    fontFamily = FontFamily.Monospace,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
-                                                LinearProgressIndicator(progress = { 0.92f }, modifier = Modifier.fillMaxWidth())
+                                                LinearProgressIndicator(
+                                                    progress = { (omniStatus?.comboScore ?: 0.94).toFloat().coerceIn(0f, 1f) },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+
+                                        Surface(
+                                            shape = RoundedCornerShape(24.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Text("URL Server NawakAi / OmniRoute", style = MaterialTheme.typography.titleSmall)
+                                                Text(
+                                                    "Masukkan URL HTTPS NawakAi Web Preview untuk menyinkronkan Obrolan, NawakStudio, & NawakLive.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                OutlinedTextField(
+                                                    value = serverUrl,
+                                                    onValueChange = {
+                                                        serverUrl = it
+                                                        store.saveServerUrl(it)
+                                                    },
+                                                    placeholder = { Text("https://app-url-kamu.run.app") },
+                                                    singleLine = true,
+                                                    shape = CircleShape,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Button(
+                                                        enabled = !probing,
+                                                        onClick = {
+                                                            probing = true
+                                                            scope.launch {
+                                                                val res = NawakApiClient.probeServer(serverUrl)
+                                                                if (res.ok) {
+                                                                    val st = NawakApiClient.fetchOmniBrainStatus(serverUrl)
+                                                                    if (st.ok) omniStatus = st
+                                                                }
+                                                                probing = false
+                                                                probeStatus = res.message
+                                                            }
+                                                        },
+                                                        shape = CircleShape
+                                                    ) {
+                                                        Text(if (probing) "Mengecek..." else "Cek Koneksi")
+                                                    }
+                                                }
+                                                if (probeStatus != null) {
+                                                    Text(probeStatus.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                                                }
+                                            }
+                                        }
+
+                                        val events = omniStatus?.recentEvents.orEmpty()
+                                        if (events.isNotEmpty()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(24.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Text("Log Permintaan Terakhir", style = MaterialTheme.typography.titleSmall)
+                                                    events.take(6).forEach { ev ->
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Text(
+                                                                "${ev.endpoint} · ${ev.model}",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                fontFamily = FontFamily.Monospace,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                                            )
+                                                            Text(
+                                                                "${if (ev.ok) "OK" else "ERR"} · ${ev.latencyMs}ms",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontFamily = FontFamily.Monospace,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1981,8 +2707,15 @@ fun NawakAiPhase02App(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                NawakLauncherAvatar(size = 36.dp)
-                                                Text(t.settingsTitle, style = MaterialTheme.typography.headlineSmall)
+                                                NawakLauncherAvatar(size = 38.dp)
+                                                Column {
+                                                    Text(t.settingsTitle, style = MaterialTheme.typography.headlineSmall)
+                                                    Text(
+                                                        "NawakAi v$installedVersion · itsmefsw",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 LanguageCode.entries.forEach { lang ->
@@ -2057,25 +2790,43 @@ fun NawakAiPhase02App(
                                             }
                                         }
 
-                                        // Kepribadian
+                                        // Kepribadian NawakAi (dengan deskripsi lengkap sesuai Web Preview)
                                         Surface(
                                             shape = RoundedCornerShape(24.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainer,
                                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Text("Kepribadian", style = MaterialTheme.typography.titleSmall)
-                                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    PersonalityMode.entries.forEach { p ->
-                                                        FilterChip(
-                                                            selected = personality == p,
-                                                            onClick = {
-                                                                personality = p
-                                                                store.savePersonality(p)
-                                                            },
-                                                            label = { Text(p.label) }
-                                                        )
+                                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Text("Kepribadian NawakAi", style = MaterialTheme.typography.titleSmall)
+                                                PersonalityMode.entries.forEach { p ->
+                                                    val active = personality == p
+                                                    Surface(
+                                                        onClick = {
+                                                            personality = p
+                                                            store.savePersonality(p)
+                                                        },
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                                        border = BorderStroke(
+                                                            1.dp,
+                                                            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                                        ),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                            Text(
+                                                                p.label,
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.primary
+                                                            )
+                                                            Text(
+                                                                p.desc,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2107,7 +2858,7 @@ fun NawakAiPhase02App(
                                                             style = MaterialTheme.typography.titleSmall
                                                         )
                                                         Text(
-                                                            "Versi terpasang: v${NawakApkUpdater.CURRENT_VERSION} • ${apkCheckResult.message}",
+                                                            "Versi terpasang: v$installedVersion • ${apkCheckResult.message}",
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
@@ -2272,7 +3023,7 @@ fun NawakAiPhase02App(
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("NawakStudio", style = MaterialTheme.typography.titleMedium)
-                                StudioPanelContent()
+                                StudioPanelContent(showHeader = false)
                             }
                         }
                     }
@@ -2285,6 +3036,12 @@ fun NawakAiPhase02App(
                 Box(modifier = Modifier.width(276.dp).fillMaxHeight()) {
                     DrawerBody(showCloseButton = false)
                 }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
+                )
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     MainWorkspaceScaffold()
                 }
@@ -2293,8 +3050,24 @@ fun NawakAiPhase02App(
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 drawerContent = {
-                    ModalDrawerSheet(modifier = Modifier.width(296.dp)) {
-                        DrawerBody(showCloseButton = true)
+                    ModalDrawerSheet(
+                        modifier = Modifier.width(304.dp),
+                        drawerShape = RectangleShape,
+                        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        drawerTonalElevation = 0.dp,
+                        windowInsets = WindowInsets(0, 0, 0, 0)
+                    ) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                DrawerBody(showCloseButton = true)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
+                            )
+                        }
                     }
                 }
             ) {
@@ -2453,7 +3226,7 @@ fun NawakAiPhase02App(
                             .fillMaxWidth()
                             .height(46.dp)
                     ) {
-                        Text("Hubungkan OmniRoute (agent-itsmefsw)")
+                        Text("Jelajahi OmniBrain")
                     }
                 }
             }
@@ -2463,6 +3236,29 @@ fun NawakAiPhase02App(
         if (showVoiceLive) {
             var voiceMuted by remember { mutableStateOf(false) }
             var voiceInput by remember { mutableStateOf("") }
+            var voiceReply by remember { mutableStateOf("") }
+            var voiceBusy by remember { mutableStateOf(false) }
+            val sendVoiceTurn = {
+                val q = voiceInput.trim()
+                if (q.isNotEmpty() && !voiceBusy) {
+                    voiceBusy = true
+                    scope.launch {
+                        val res = NawakApiClient.sendLiveTurn(
+                            baseUrlRaw = serverUrl,
+                            transcript = q,
+                            personality = personality,
+                            language = language,
+                            workspaceBrief = activeWorkspace.brief
+                        )
+                        voiceBusy = false
+                        voiceReply = if (res.ok && res.reply.isNotBlank()) {
+                            res.reply
+                        } else {
+                            res.error ?: "Gagal memproses NawakLive."
+                        }
+                    }
+                }
+            }
             Surface(
                 color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
                 modifier = Modifier
@@ -2472,7 +3268,7 @@ fun NawakAiPhase02App(
                         brush = Brush.linearGradient(
                             listOf(Color(0xFFF472B6), Color(0xFFA78BFA), Color(0xFF38BDF8))
                         ),
-                        shape = RoundedCornerShape(24.dp)
+                        shape = RectangleShape
                     )
             ) {
                 Column(
@@ -2480,44 +3276,107 @@ fun NawakAiPhase02App(
                         .fillMaxSize()
                         .statusBarsPadding()
                         .navigationBarsPadding()
+                        .imePadding()
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("NawakLive", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Aurora Signature", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.widthIn(max = 480.dp)
+                    ) {
                         Text(
                             if (voiceInput.isBlank()) "Jadwalkan rapat warga besok jam 8 malam..." else voiceInput,
                             style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
+                        if (voiceReply.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    voiceReply,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(16.dp),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth()
+                    ) {
                         NawakLauncherAvatar(size = 72.dp)
-                        Text(if (voiceMuted) "Mikrofon dibisukan" else t.listeningLabel, style = MaterialTheme.typography.bodyMedium)
-                        OutlinedTextField(
-                            value = voiceInput,
-                            onValueChange = { voiceInput = it },
-                            placeholder = { Text("Ucapkan / ketik perintah suara...") },
-                            singleLine = true,
-                            shape = CircleShape,
-                            trailingIcon = {
-                                IconButton(onClick = {
-                                    if (voiceInput.isNotBlank()) {
-                                        val q = voiceInput
+                        Text(
+                            when {
+                                voiceBusy -> "Menjawab..."
+                                voiceMuted -> "Mikrofon dibisukan"
+                                else -> t.listeningLabel
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = voiceInput,
+                                onValueChange = { voiceInput = it },
+                                placeholder = { Text("Ucapkan / ketik perintah suara...") },
+                                singleLine = true,
+                                shape = CircleShape,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(onSend = { sendVoiceTurn() }),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                onClick = { sendVoiceTurn() },
+                                enabled = !voiceBusy && voiceInput.isNotBlank(),
+                                shape = CircleShape,
+                                color = if (!voiceBusy && voiceInput.isNotBlank()) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                },
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.ArrowUpward,
+                                        contentDescription = "Kirim Voice",
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            if (voiceInput.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val q = voiceInput.trim()
                                         voiceInput = ""
                                         showVoiceLive = false
                                         sendChatPrompt(q)
-                                    }
-                                }) {
-                                    Icon(Icons.Outlined.ArrowUpward, contentDescription = "Kirim Voice")
+                                    },
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(44.dp)
+                                ) {
+                                    Text("Ke Obrolan", style = MaterialTheme.typography.labelMedium)
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             Surface(
                                 onClick = { voiceMuted = !voiceMuted },

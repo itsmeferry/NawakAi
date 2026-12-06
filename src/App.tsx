@@ -236,11 +236,21 @@ export default function App() {
           language: state.language,
         }),
       });
-      const data = (await res.json()) as {
-        ok: boolean;
+      const rawText = await res.text();
+      let data: {
+        ok?: boolean;
         agents?: StudioAgentResultItem[];
         error?: string;
-      };
+      } = {};
+      try {
+        data = JSON.parse(rawText) as {
+          ok?: boolean;
+          agents?: StudioAgentResultItem[];
+          error?: string;
+        };
+      } catch {
+        data = { ok: false, error: `HTTP ${res.status} dari server NawakStudio.` };
+      }
       if (!res.ok || !data.ok) {
         setStudioError(data.error ?? 'Eksekusi paralel NawakStudio gagal.');
       } else {
@@ -745,7 +755,7 @@ export default function App() {
                           {strings.heroStudioTitle}
                         </h1>
                         <p className="text-xs font-medium text-[var(--nawak-text-muted)]">
-                          NawakStudio · 3 Agen Paralel Siap Eksekusi
+                          {strings.heroStudioSubtitle}
                         </p>
                         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                           <button

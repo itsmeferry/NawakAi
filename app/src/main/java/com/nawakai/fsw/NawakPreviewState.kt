@@ -60,7 +60,8 @@ data class NawakStrings(
     val searchHistoryPlaceholder: String,
     val settingsTitle: String,
     val listeningLabel: String,
-    val startPromptSuggestion: String
+    val startPromptSuggestion: String,
+    val heroStudioSubtitle: String
 )
 
 fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
@@ -77,7 +78,8 @@ fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
         searchHistoryPlaceholder = "Cari obrolan...",
         settingsTitle = "Pengaturan",
         listeningLabel = "Aku dengerin, Nawak...",
-        startPromptSuggestion = "Susun rencana peluncuran produk digital"
+        startPromptSuggestion = "Susun rencana peluncuran produk digital",
+        heroStudioSubtitle = "NawakStudio · 3 Agen Paralel Siap Eksekusi"
     )
     LanguageCode.EN -> NawakStrings(
         tagline = "One Companion, Endless Ingenuity. Casual Chat, Fast Execution!",
@@ -92,7 +94,8 @@ fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
         searchHistoryPlaceholder = "Search chats...",
         settingsTitle = "Settings",
         listeningLabel = "Listening closely, Nawak...",
-        startPromptSuggestion = "Draft a digital product launch plan"
+        startPromptSuggestion = "Draft a digital product launch plan",
+        heroStudioSubtitle = "NawakStudio · 3-Agent Parallel Ready"
     )
     LanguageCode.JV -> NawakStrings(
         tagline = "Siji Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepet!",
@@ -107,7 +110,8 @@ fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
         searchHistoryPlaceholder = "Golek obrolan...",
         settingsTitle = "Setelan",
         listeningLabel = "Aku ngrungokno, Nawak...",
-        startPromptSuggestion = "Gawe rencana peluncuran produk digital"
+        startPromptSuggestion = "Gawe rencana peluncuran produk digital",
+        heroStudioSubtitle = "NawakStudio · 3 Agen Paralel Siap Eksekusi"
     )
 }
 
@@ -115,6 +119,11 @@ data class PlanStepItem(
     val number: String,
     val title: String,
     val subtitle: String
+)
+
+data class GroundingSourceItem(
+    val title: String,
+    val uri: String
 )
 
 data class PreviewMessage(
@@ -125,6 +134,7 @@ data class PreviewMessage(
     val modelLabel: String? = null,
     val latencyMs: Long? = null,
     val steps: List<PlanStepItem> = emptyList(),
+    val groundingSources: List<GroundingSourceItem> = emptyList(),
     val attachmentLabel: String? = null,
     val isStreaming: Boolean = false,
     val hasError: Boolean = false,
@@ -145,7 +155,8 @@ data class WorkspaceProjectItem(
     val name: String,
     val subtitle: String,
     val status: String,
-    val brief: String
+    val brief: String,
+    val paletteBadge: String = "Aurora Pink"
 )
 
 data class SavedPromptItem(
@@ -169,7 +180,8 @@ data class StudioAgentResultItem(
     val label: String,
     val model: String,
     val latencyMs: Long,
-    val text: String
+    val text: String,
+    val sources: List<GroundingSourceItem> = emptyList()
 )
 
 object NawakPreviewDefaults {
@@ -185,21 +197,24 @@ object NawakPreviewDefaults {
             name = "WargaKITA App (v1.16)",
             subtitle = "Kolaborasi Tim & UI",
             status = "Aktif",
-            brief = "Aplikasi komunitas warga dengan fitur laporan cepat dan jadwal ronda."
+            brief = "Aplikasi komunitas warga dengan fitur laporan cepat dan jadwal ronda.",
+            paletteBadge = "Rose"
         ),
         WorkspaceProjectItem(
             id = "ws-nawakai",
             name = "NawakAi Phase 02",
             subtitle = "Model & Integrasi API",
             status = "Pengembangan",
-            brief = "Asisten AI multi-platform NawakAi dengan Gemini API, NawakStudio & OmniBrain."
+            brief = "Asisten AI multi-platform NawakAi dengan Gemini API, NawakStudio & OmniBrain.",
+            paletteBadge = "Aurora Pink"
         ),
         WorkspaceProjectItem(
             id = "ws-horor",
             name = "Konten Horor FBiohazardID",
             subtitle = "Skrip & Storyboard",
             status = "Draf",
-            brief = "Narasi cerita misteri atmosferik dengan hook pembuka kuat."
+            brief = "Narasi cerita misteri atmosferik dengan hook pembuka kuat.",
+            paletteBadge = "Violet"
         )
     )
 
@@ -358,7 +373,62 @@ class NawakLocalStore(context: Context) {
     }
     fun saveSurfaceStyle(s: NawakSurfaceStyle) = prefs.edit().putString("surface_style", s.name).apply()
 
+    fun loadActiveWorkspaceId(): String = prefs.getString("active_workspace_id", "ws-nawakai") ?: "ws-nawakai"
+    fun saveActiveWorkspaceId(id: String) = prefs.edit().putString("active_workspace_id", id).apply()
+
+    fun loadWorkspaces(): List<WorkspaceProjectItem> {
+        val raw = prefs.getString("workspaces_json", null) ?: return NawakPreviewDefaults.defaultWorkspaces
+        return runCatching {
+            val arr = JSONArray(raw)
+            val list = (0 until arr.length()).map { idx ->
+                val obj = arr.getJSONObject(idx)
+                WorkspaceProjectItem(
+                    id = obj.getString("id"),
+                    name = obj.getString("name"),
+                    subtitle = obj.optString("subtitle", "Proyek Kustom"),
+                    status = obj.optString("status", "Aktif"),
+                    brief = obj.optString("brief", ""),
+                    paletteBadge = obj.optString("paletteBadge", "Aurora Pink")
+                )
+            }
+            list.ifEmpty { NawakPreviewDefaults.defaultWorkspaces }
+        }.getOrElse { NawakPreviewDefaults.defaultWorkspaces }
+    }
+
+    fun saveWorkspaces(items: List<WorkspaceProjectItem>) {
+        val arr = JSONArray()
+        items.forEach { ws ->
+            arr.put(JSONObject().apply {
+                put("id", ws.id)
+                put("name", ws.name)
+                put("subtitle", ws.subtitle)
+                put("status", ws.status)
+                put("brief", ws.brief)
+                put("paletteBadge", ws.paletteBadge)
+            })
+        }
+        prefs.edit().putString("workspaces_json", arr.toString()).apply()
+    }
+
     fun loadActiveSkills(defaultList: List<SkillModuleItem>): List<SkillModuleItem> {
+        val fullRaw = prefs.getString("skills_json", null)
+        if (fullRaw != null) {
+            val parsed = runCatching {
+                val arr = JSONArray(fullRaw)
+                (0 until arr.length()).map { idx ->
+                    val obj = arr.getJSONObject(idx)
+                    SkillModuleItem(
+                        id = obj.getString("id"),
+                        name = obj.getString("name"),
+                        description = obj.optString("description", ""),
+                        category = obj.optString("category", "Kreatif"),
+                        active = obj.optBoolean("active", true),
+                        instruction = obj.optString("instruction", "")
+                    )
+                }
+            }.getOrNull()
+            if (!parsed.isNullOrEmpty()) return parsed
+        }
         val raw = prefs.getString("active_skills", null) ?: return defaultList
         val activeIds = runCatching {
             val arr = JSONArray(raw)
@@ -368,9 +438,23 @@ class NawakLocalStore(context: Context) {
     }
 
     fun saveActiveSkills(skills: List<SkillModuleItem>) {
-        val arr = JSONArray()
-        skills.filter { it.active }.forEach { arr.put(it.id) }
-        prefs.edit().putString("active_skills", arr.toString()).apply()
+        val idArr = JSONArray()
+        val fullArr = JSONArray()
+        skills.forEach { skill ->
+            if (skill.active) idArr.put(skill.id)
+            fullArr.put(JSONObject().apply {
+                put("id", skill.id)
+                put("name", skill.name)
+                put("description", skill.description)
+                put("category", skill.category)
+                put("active", skill.active)
+                put("instruction", skill.instruction)
+            })
+        }
+        prefs.edit()
+            .putString("active_skills", idArr.toString())
+            .putString("skills_json", fullArr.toString())
+            .apply()
     }
 
     fun loadConversations(): List<ConversationItem> {
@@ -395,6 +479,19 @@ class NawakLocalStore(context: Context) {
                     } else {
                         emptyList()
                     }
+                    val srcArr = mObj.optJSONArray("groundingSources")
+                    val sources = if (srcArr != null) {
+                        (0 until srcArr.length()).mapNotNull { gIdx ->
+                            val gObj = srcArr.optJSONObject(gIdx) ?: return@mapNotNull null
+                            val uri = gObj.optString("uri", "")
+                            if (uri.isBlank()) null else GroundingSourceItem(
+                                title = gObj.optString("title", uri),
+                                uri = uri
+                            )
+                        }
+                    } else {
+                        emptyList()
+                    }
                     val feedbackName = mObj.optString("feedback", MessageFeedback.NONE.name)
                     val feedback = MessageFeedback.entries.firstOrNull { it.name == feedbackName } ?: MessageFeedback.NONE
                     PreviewMessage(
@@ -405,6 +502,7 @@ class NawakLocalStore(context: Context) {
                         modelLabel = mObj.optString("modelLabel", "").ifBlank { null },
                         latencyMs = if (mObj.has("latencyMs")) mObj.getLong("latencyMs") else null,
                         steps = steps,
+                        groundingSources = sources,
                         attachmentLabel = mObj.optString("attachmentLabel", "").ifBlank { null },
                         isStreaming = false,
                         hasError = mObj.optBoolean("hasError", false),
@@ -454,6 +552,16 @@ class NawakLocalStore(context: Context) {
                         })
                     }
                     mObj.put("steps", stepsArr)
+                }
+                if (msg.groundingSources.isNotEmpty()) {
+                    val srcArr = JSONArray()
+                    msg.groundingSources.forEach { src ->
+                        srcArr.put(JSONObject().apply {
+                            put("title", src.title)
+                            put("uri", src.uri)
+                        })
+                    }
+                    mObj.put("groundingSources", srcArr)
                 }
                 msgsArr.put(mObj)
             }

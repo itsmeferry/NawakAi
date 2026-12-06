@@ -54,9 +54,16 @@ enum class NawakApkInstallOutcome {
 }
 
 object NawakApkUpdater {
-    const val CURRENT_VERSION = "0.2.2"
+    const val CURRENT_VERSION = "0.2.3"
     private const val RELEASES_URL =
         "https://api.github.com/repos/itsmeferry/NawakAi/releases?per_page=10"
+
+    fun getInstalledVersionName(context: Context): String {
+        return runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.versionName?.takeIf { it.isNotBlank() } ?: CURRENT_VERSION
+        }.getOrElse { CURRENT_VERSION }
+    }
 
     fun normalizeVersionTag(rawTag: String): String {
         val cleaned = rawTag.trim().removePrefix("v").removePrefix("V")

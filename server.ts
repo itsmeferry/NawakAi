@@ -222,7 +222,7 @@ async function startServer() {
     res.json({
       ok: true,
       service: 'NawakAi',
-      version: '0.2.2',
+      version: '0.2.3',
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
       circuitState: omniTelemetry.circuitState,
       avgLatencyMs,

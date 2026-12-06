@@ -25,6 +25,7 @@ data class ServerStreamResult(
     val text: String,
     val model: String? = null,
     val latencyMs: Long? = null,
+    val groundingSources: List<GroundingSourceItem> = emptyList(),
     val error: String? = null,
     val cancelled: Boolean = false
 )
@@ -39,6 +40,32 @@ data class HealthCheckResponse(
     val ok: Boolean,
     val message: String,
     val latencyMs: Long
+)
+
+data class LiveTurnResponse(
+    val ok: Boolean,
+    val reply: String = "",
+    val error: String? = null
+)
+
+data class OmniBrainLogEvent(
+    val id: String,
+    val endpoint: String,
+    val model: String,
+    val latencyMs: Long,
+    val ok: Boolean
+)
+
+data class OmniBrainStatusResult(
+    val ok: Boolean,
+    val gateway: String = "agent-itsmefsw / OmniBrain Bridge",
+    val circuitState: String = "CLOSED",
+    val activeRoute: String = "Primary · Gemini Hydrogen",
+    val avgLatencyMs: Long = 142L,
+    val comboScore: Double = 0.94,
+    val mcpToolsCount: Int = 25,
+    val recentEvents: List<OmniBrainLogEvent> = emptyList(),
+    val error: String? = null
 )
 
 object NawakApiClient {
@@ -159,6 +186,7 @@ object NawakApiClient {
 
             var finalModel: String? = null
             var finalLatency: Long? = null
+            var groundingSources: List<GroundingSourceItem> = emptyList()
             var streamErr: String? = null
 
             BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
@@ -183,6 +211,17 @@ object NawakApiClient {
                                     "done" -> {
                                         finalModel = obj.optString("model", "gemini-4-hydrogen")
                                         finalLatency = obj.optLong("latencyMs", System.currentTimeMillis() - start)
+                                        val srcArr = obj.optJSONArray("groundingSources")
+                                        if (srcArr != null) {
+                                            groundingSources = (0 until srcArr.length()).mapNotNull { i ->
+                                                val sObj = srcArr.optJSONObject(i) ?: return@mapNotNull null
+                                                val uri = sObj.optString("uri", "")
+                                                if (uri.isBlank()) null else GroundingSourceItem(
+                                                    title = sObj.optString("title", uri),
+                                                    uri = uri
+                                                )
+                                            }
+                                        }
                                     }
                                     "error" -> {
                                         streamErr = obj.optString("error", "Streaming gagal")
@@ -210,7 +249,8 @@ object NawakApiClient {
                     ok = true,
                     text = accumulated.toString(),
                     model = finalModel ?: "gemini-4-hydrogen",
-                    latencyMs = finalLatency ?: (System.currentTimeMillis() - start)
+                    latencyMs = finalLatency ?: (System.currentTimeMillis() - start),
+                    groundingSources = groundingSources
                 )
             }
         } catch (err: Exception) {
@@ -276,18 +316,158 @@ object NawakApiClient {
             val arr = parsed.optJSONArray("agents") ?: JSONArray()
             val list = (0 until arr.length()).map { i ->
                 val a = arr.getJSONObject(i)
+                val srcArr = a.optJSONArray("sources")
+                val sources = if (srcArr != null) {
+                    (0 until srcArr.length()).mapNotNull { j ->
+                        val sObj = srcArr.optJSONObject(j) ?: return@mapNotNull null
+                        val uri = sObj.optString("uri", "")
+                        if (uri.isBlank()) null else GroundingSourceItem(
+                            title = sObj.optString("title", uri),
+                            uri = uri
+                        )
+                    }
+                } else {
+                    emptyList()
+                }
                 StudioAgentResultItem(
                     id = a.optString("id"),
                     label = a.optString("label"),
                     model = a.optString("model", "gemini-4-hydrogen"),
                     latencyMs = a.optLong("latencyMs", 0L),
-                    text = a.optString("text", "")
+                    text = a.optString("text", ""),
+                    sources = sources
                 )
             }
             StudioRunResponse(ok = true, agents = list)
         } catch (err: Exception) {
             if (err is CancellationException) throw err
             StudioRunResponse(ok = false, error = err.message ?: "Eksekusi NawakStudio gagal.")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    suspend fun sendLiveTurn(
+        baseUrlRaw: String,
+        transcript: String,
+        personality: PersonalityMode,
+        language: LanguageCode,
+        workspaceBrief: String
+    ): LiveTurnResponse = withContext(Dispatchers.IO) {
+        val base = normalizeBaseUrl(baseUrlRaw)
+        if (base.isEmpty()) {
+            return@withContext LiveTurnResponse(
+                ok = false,
+                error = "URL server NawakAi belum diisi di OmniBrain."
+            )
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL("$base/api/live/turn").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 10000
+                readTimeout = 30000
+                setRequestProperty("Content-Type", "application/json")
+            }
+            val body = JSONObject().apply {
+                put("transcript", transcript)
+                put("personality", personality.id)
+                put("language", language.code)
+                put("workspaceProject", workspaceBrief)
+            }
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.readText().orEmpty()
+            val obj = JSONObject(raw)
+            if (code in 200..299 && obj.optBoolean("ok", false)) {
+                LiveTurnResponse(ok = true, reply = obj.optString("reply", ""))
+            } else {
+                LiveTurnResponse(ok = false, error = obj.optString("error", "HTTP $code dari server NawakLive."))
+            }
+        } catch (err: Exception) {
+            if (err is CancellationException) throw err
+            LiveTurnResponse(ok = false, error = err.message ?: "Tidak dapat terhubung ke server NawakLive.")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    suspend fun fetchOmniBrainStatus(baseUrlRaw: String): OmniBrainStatusResult = withContext(Dispatchers.IO) {
+        val base = normalizeBaseUrl(baseUrlRaw)
+        if (base.isEmpty()) {
+            return@withContext OmniBrainStatusResult(ok = false, error = "Server belum dikonfigurasi")
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL("$base/api/omnibrain/status").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 6000
+                readTimeout = 6000
+            }
+            val code = conn.responseCode
+            val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.readText().orEmpty()
+            val obj = JSONObject(raw)
+            if (code !in 200..299 || !obj.optBoolean("ok", false)) {
+                return@withContext OmniBrainStatusResult(ok = false, error = "HTTP $code")
+            }
+            val evArr = obj.optJSONArray("recentEvents") ?: JSONArray()
+            val events = (0 until evArr.length()).mapNotNull { idx ->
+                val e = evArr.optJSONObject(idx) ?: return@mapNotNull null
+                OmniBrainLogEvent(
+                    id = e.optString("id", "ev-$idx"),
+                    endpoint = e.optString("endpoint", ""),
+                    model = e.optString("model", ""),
+                    latencyMs = e.optLong("latencyMs", 0L),
+                    ok = e.optBoolean("ok", true)
+                )
+            }
+            OmniBrainStatusResult(
+                ok = true,
+                gateway = obj.optString("gateway", "agent-itsmefsw / OmniBrain Bridge"),
+                circuitState = obj.optString("circuitState", "CLOSED"),
+                activeRoute = obj.optString("activeRoute", "Primary · Gemini Hydrogen"),
+                avgLatencyMs = obj.optLong("avgLatencyMs", 142L),
+                comboScore = obj.optDouble("comboScore", 0.94),
+                mcpToolsCount = obj.optInt("mcpToolsCount", 25),
+                recentEvents = events
+            )
+        } catch (err: Exception) {
+            if (err is CancellationException) throw err
+            OmniBrainStatusResult(ok = false, error = err.message ?: "Gagal mengambil status OmniBrain")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    suspend fun resetOmniBrainCircuit(baseUrlRaw: String): OmniBrainStatusResult = withContext(Dispatchers.IO) {
+        val base = normalizeBaseUrl(baseUrlRaw)
+        if (base.isEmpty()) {
+            return@withContext OmniBrainStatusResult(ok = false, error = "URL server belum diisi")
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL("$base/api/omnibrain/reset-circuit").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 6000
+                readTimeout = 6000
+            }
+            conn.outputStream.use { it.write(ByteArray(0)) }
+            val code = conn.responseCode
+            val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.readText().orEmpty()
+            val obj = JSONObject(raw)
+            if (code in 200..299 && obj.optBoolean("ok", false)) {
+                fetchOmniBrainStatus(base)
+            } else {
+                OmniBrainStatusResult(ok = false, error = "HTTP $code")
+            }
+        } catch (err: Exception) {
+            if (err is CancellationException) throw err
+            OmniBrainStatusResult(ok = false, error = err.message ?: "Gagal memutar rute")
         } finally {
             conn?.disconnect()
         }

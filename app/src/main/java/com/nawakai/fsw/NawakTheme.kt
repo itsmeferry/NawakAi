@@ -101,7 +101,6 @@ enum class NawakSurfaceStyle(val label: String) {
 }
 
 private fun buildLightScheme(palette: NawakLauncherPalette, glass: Boolean): ColorScheme {
-    val bgAlpha = if (glass) 0.92f else 1f
     return lightColorScheme(
         primary = palette.primaryLight,
         onPrimary = Color.White,
@@ -126,15 +125,14 @@ private fun buildLightScheme(palette: NawakLauncherPalette, glass: Boolean): Col
         error = Color(0xFFBA1A1A),
         onError = Color.White,
         surfaceContainerLowest = Color(0xFFFFFFFF),
-        surfaceContainerLow = Color(0xFFF6EFFA).copy(alpha = bgAlpha),
-        surfaceContainer = Color(0xFFF2EAF7).copy(alpha = bgAlpha),
+        surfaceContainerLow = Color(0xFFF6EFFA),
+        surfaceContainer = Color(0xFFF2EAF7),
         surfaceContainerHigh = Color(0xFFEAE1F0),
         surfaceContainerHighest = Color(0xFFE3D4EB)
     )
 }
 
 private fun buildDarkScheme(palette: NawakLauncherPalette, glass: Boolean): ColorScheme {
-    val bgAlpha = if (glass) 0.90f else 1f
     return darkColorScheme(
         primary = palette.primaryDark,
         onPrimary = palette.onPrimaryDark,
@@ -161,8 +159,8 @@ private fun buildDarkScheme(palette: NawakLauncherPalette, glass: Boolean): Colo
         errorContainer = Color(0xFF4A1D1B),
         onErrorContainer = Color(0xFFFFB4AB),
         surfaceContainerLowest = Color(0xFF181622),
-        surfaceContainerLow = Color(0xFF1D1A29).copy(alpha = bgAlpha),
-        surfaceContainer = Color(0xFF242032).copy(alpha = bgAlpha),
+        surfaceContainerLow = Color(0xFF1D1A29),
+        surfaceContainer = Color(0xFF242032),
         surfaceContainerHigh = Color(0xFF2E283F),
         surfaceContainerHighest = Color(0xFF362E47)
     )

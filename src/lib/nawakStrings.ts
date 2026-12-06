@@ -21,6 +21,7 @@ export interface NawakStrings {
   settingsTitle: string;
   listeningLabel: string;
   startPromptSuggestion: string;
+  heroStudioSubtitle: string;
 }
 
 export function stringsFor(lang: LanguageCode): NawakStrings {
@@ -40,6 +41,7 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         settingsTitle: 'Settings',
         listeningLabel: 'Listening closely, Nawak...',
         startPromptSuggestion: 'Draft a digital product launch plan',
+        heroStudioSubtitle: 'NawakStudio · 3-Agent Parallel Ready',
       };
     case 'jv':
       return {
@@ -56,6 +58,7 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         settingsTitle: 'Setelan',
         listeningLabel: 'Aku ngrungokno, Nawak...',
         startPromptSuggestion: 'Gawe rencana peluncuran produk digital',
+        heroStudioSubtitle: 'NawakStudio · 3 Agen Paralel Siap Eksekusi',
       };
     case 'id':
     default:
@@ -73,6 +76,7 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         settingsTitle: 'Pengaturan',
         listeningLabel: 'Aku dengerin, Nawak...',
         startPromptSuggestion: 'Susun rencana peluncuran produk digital',
+        heroStudioSubtitle: 'NawakStudio · 3 Agen Paralel Siap Eksekusi',
       };
   }
 }

@@ -4,15 +4,10 @@ on:
   push:
     tags:
       - "v*"
-    paths:
-      - "app/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
-      - ".github/workflows/release-apk.yml"
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag rilis opsional (contoh: v0.2.2)"
+        description: "Tag rilis opsional (contoh: v0.2.3)"
         required: false
         default: ""
 
@@ -58,7 +53,8 @@ jobs:
         run: |
           VERSION_TAG="${{ inputs.release_tag || github.ref_name }}"
           if [[ ! "$VERSION_TAG" =~ ^v[0-9] ]]; then
-            VERSION_TAG="v0.2.2"
+            GRADLE_VER="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+            VERSION_TAG="v${GRADLE_VER:-0.2.3}"
           fi
           mkdir -p release-output
           APK_SOURCE="app/build/outputs/apk/debug/app-debug.apk"
