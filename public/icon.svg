@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="nawakBlob" x1="22" y1="22" x2="106" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF59C7" />
+      <stop offset="48%" stop-color="#FFE6DF" />
+      <stop offset="100%" stop-color="#53B8FF" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="#FFFFFF" />
+  <path
+    d="M36 28C43 28 48 34 54 36C60 38 68 38 74 36C80 34 85 28 92 28C101 28 106 38 101 48C97 56 96 68 100 79C104 90 96 101 86 100C78 99 72 93 64 93C56 93 50 99 42 100C32 101 24 90 28 79C32 68 31 56 27 48C22 38 27 28 36 28Z"
+    fill="url(#nawakBlob)"
+  />
+  <circle cx="52" cy="59" r="5" fill="#FFFFFF" opacity="0.92" />
+  <circle cx="76" cy="59" r="5" fill="#FFFFFF" opacity="0.92" />
+  <path
+    d="M54 70C57.5 75.5 70.5 75.5 74 70"
+    stroke="#FFFFFF"
+    stroke-width="4.5"
+    stroke-linecap="round"
+  />
+</svg>

@@ -26,3 +26,13 @@ Phase 02 menerapkan spesifikasi `assets/Nawakai Concept Blueprint.md` dan 16 lay
 - **Android SDK Target CI:** `app/build.gradle.kts` mempertahankan `compileSdk = 36` / `targetSdk = 36` (dengan `versionCode = 2`, `versionName = "0.2.0"`) agar pipeline GitHub Actions `platforms;android-36` tetap stabil; label UI menampilkan `API 37` sesuai target spesifikasi, sedangkan API 37 native (`Handoff` OS API khusus API 37 / `ProgressStyle` OS-level) didelegasikan ke intent Android `ACTION_SEND` dan `NotificationCompat` progress notification standar yang kompatibel lintas versi Android.
 - **Cloud Sync (Firestore):** Persistensi lintas sesi saat ini berjalan penuh secara lokal-first (`IndexedDB` di Web, `SharedPreferences` di Android); sinkronisasi cloud multi-perangkat via Firebase Firestore belum diaktifkan dan dapat ditambahkan setelah provisioning proyek Firebase disetujui.
 - **Uji Perangkat Fisik:** Pengujian audio mikrofon fisik NawakLive dan tampilan lipat fisik Foldable bergantung pada perangkat nyata/emulator yang tidak berjalan di sandbox CI headless.
+
+---
+
+## Pembaruan `v0.2.1` — Polish UI, Ikon Putih & Gemini Composer
+
+- **Onboarding Interaktif Tanpa Backdrop**: Maskot NawakAi tampil tanpa lingkaran latar belakang/foreground dengan animasi `motion/react` unik per kepribadian (`Humble & Ramah`, `Ceria & Funny`, `Mode Serius Studio`) dan tata letak kartu pilihan yang rapi.
+- **NavigationDrawer Gaya ChatGPT**: Menata ulang sidebar menjadi bagian **Disematkan** (*Tampilkan lainnya* + pin/unpin langsung), daftar **Obrolan**, pencarian cepat pada tombol header, serta bilah bawah **Obrolan baru** + lencana profil **IF**.
+- **Hero Tengah & Gemini Capsule Composer**: Pada kanvas kosong, switcher mode transparan `Obrolan | Studio` bergeser dengan animasi pill (`layoutId`), menukar hero tengah (*"Halo, mari kita bahas lebih lanjut"* ↔ *"Ada yang bisa saya bantu?"*), lalu otomatis menghilang saat pengguna mengirim pesan/tugas; chatbox bawah disesuaikan ukuran & bentuk kapsulnya (`rounded-[32px]`, tinggi `min-h-[64px]`, ikon `44px`, dan tombol `Stop` `AbortController` saat streaming).
+- **Ikon Peluncur PWA Latar Putih**: Seluruh ikon PWA (`pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`, `favicon.ico`, `icon.svg`) diperbarui berlatar putih bersih (`#FFFFFF`) dan *safe-zone* bebas potong.
+- **Audit Stabilitas**: Penambahan guard pemutusan koneksi SSE (`/api/chat/stream`), pembatalan body probe eksternal (`/api/omnibrain/probe`), pengecekan `readyState` WebSocket `/api/live`, sanitasi hidrasi IndexedDB, dan pembersihan cache Workbox otomatis.

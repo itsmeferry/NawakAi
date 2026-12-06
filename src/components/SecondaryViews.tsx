@@ -1,0 +1,921 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowUpRight,
+  Check,
+  Loader2,
+  Pin,
+  Plus,
+  RefreshCw,
+  Share2,
+  Trash2,
+} from 'lucide-react';
+import {
+  DEFAULT_SAVED_PROMPTS,
+  NawakStrings,
+  PALETTE_OPTIONS,
+  PERSONALITY_OPTIONS,
+} from '../lib/nawakStrings';
+import {
+  ConversationItem,
+  HistoryFilter,
+  LanguageCode,
+  NawakDestination,
+  NawakLauncherPalette,
+  NawakSurfaceStyle,
+  NawakThemeMode,
+  OmniBrainStatusResponse,
+  PersonalityMode,
+  SavedPromptItem,
+  SkillModuleItem,
+  WorkspaceProjectItem,
+} from '../types/nawak';
+import { NawakMascotAvatar } from './NawakMascotAvatar';
+import { PWAInstallButton } from './PWAControls';
+
+/* -------------------- 1. Workspace View -------------------- */
+
+interface WorkspaceViewProps {
+  workspaces: WorkspaceProjectItem[];
+  activeWorkspaceId: string;
+  onSelectWorkspace: (ws: WorkspaceProjectItem) => void;
+  onAddWorkspace: (ws: WorkspaceProjectItem) => void;
+  onRunSavedPrompt: (tpl: SavedPromptItem) => void;
+}
+
+export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
+  workspaces,
+  activeWorkspaceId,
+  onSelectWorkspace,
+  onAddWorkspace,
+  onRunSavedPrompt,
+}) => {
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [name, setName] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [brief, setBrief] = useState('');
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !brief.trim()) return;
+    const item: WorkspaceProjectItem = {
+      id: `ws-${Date.now()}`,
+      name: name.trim(),
+      subtitle: subtitle.trim() || 'Proyek Kustom',
+      status: 'Aktif',
+      brief: brief.trim(),
+      paletteBadge: 'Aurora Pink',
+    };
+    onAddWorkspace(item);
+    setName('');
+    setSubtitle('');
+    setBrief('');
+    setShowNewForm(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">Workspace</h1>
+          <p className="mt-1 text-sm text-[var(--nawak-text-muted)]">
+            {workspaces.length} Proyek Aktif · Tersimpan di perangkat
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowNewForm((v) => !v)}
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 py-2 text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Proyek Baru</span>
+        </button>
+      </div>
+
+      {showNewForm && (
+        <form
+          onSubmit={handleCreate}
+          className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-3"
+        >
+          <div className="text-sm font-semibold text-[var(--nawak-text)]">Tambah Proyek Workspace</div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nama proyek (mis. Katalog Produk)"
+              required
+              className="min-h-[42px] rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={subtitle}
+              onChange={(e) => setSubtitle(e.target.value)}
+              placeholder="Subjudul (mis. Desain & Konten)"
+              className="min-h-[42px] rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+            />
+          </div>
+          <textarea
+            value={brief}
+            onChange={(e) => setBrief(e.target.value)}
+            placeholder="Ringkasan konteks proyek untuk disuntikkan ke sesi obrolan..."
+            rows={2}
+            required
+            className="w-full rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-3.5 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowNewForm(false)}
+              className="min-h-[40px] rounded-full px-4 text-xs font-medium text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="min-h-[40px] rounded-full bg-[var(--nawak-primary)] px-5 text-xs font-semibold text-[var(--nawak-on-primary)] cursor-pointer"
+            >
+              Simpan Proyek
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="space-y-3">
+        {workspaces.map((ws) => {
+          const selected = ws.id === activeWorkspaceId;
+          return (
+            <button
+              key={ws.id}
+              type="button"
+              onClick={() => onSelectWorkspace(ws)}
+              className={`w-full rounded-3xl border p-4 text-left transition cursor-pointer ${
+                selected
+                  ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)] shadow-sm'
+                  : 'border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] hover:bg-[var(--nawak-surface)]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-semibold text-[var(--nawak-text)]">{ws.name}</span>
+                <span className="text-xs font-semibold text-[var(--nawak-primary)]">
+                  {selected ? 'Dipilih · ' : ''}
+                  {ws.status}
+                </span>
+              </div>
+              <div className="mt-0.5 text-xs text-[var(--nawak-text-muted)]">
+                {ws.subtitle} · {ws.paletteBadge}
+              </div>
+              <p className="mt-2 text-sm text-[var(--nawak-text)]">{ws.brief}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="space-y-3 pt-2">
+        <h2 className="text-lg font-bold text-[var(--nawak-text)]">
+          Prompt Tersimpan & Template
+        </h2>
+        <div className="space-y-3">
+          {DEFAULT_SAVED_PROMPTS.map((tpl) => (
+            <div
+              key={tpl.id}
+              className="flex flex-col gap-3 rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-[var(--nawak-text)]">{tpl.title}</div>
+                <p className="mt-0.5 truncate text-xs text-[var(--nawak-text-muted)]">{tpl.prompt}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onRunSavedPrompt(tpl)}
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-4 py-2 text-xs font-semibold text-[var(--nawak-on-primary)] transition hover:opacity-90 whitespace-nowrap cursor-pointer"
+              >
+                <span>Jalankan di Studio</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+};
+
+/* -------------------- 2. Explore Skills View -------------------- */
+
+interface SkillsViewProps {
+  skills: SkillModuleItem[];
+  onToggleSkill: (skillId: string) => void;
+  onAddSkill: (skill: SkillModuleItem) => void;
+}
+
+export const SkillsView: React.FC<SkillsViewProps> = ({
+  skills,
+  onToggleSkill,
+  onAddSkill,
+}) => {
+  const [filter, setFilter] = useState<'Semua' | 'Aktif' | 'Coding' | 'Kreatif'>('Semua');
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [desc, setDesc] = useState('');
+  const [instruction, setInstruction] = useState('');
+  const [category, setCategory] = useState<'Coding' | 'Kreatif' | 'Produktivitas'>('Kreatif');
+
+  const activeCount = skills.filter((s) => s.active).length;
+
+  const filtered = skills.filter((s) => {
+    if (filter === 'Aktif') return s.active;
+    if (filter === 'Coding' || filter === 'Kreatif') return s.category === filter;
+    return true;
+  });
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !instruction.trim()) return;
+    onAddSkill({
+      id: `sk-${Date.now()}`,
+      name: name.trim(),
+      description: desc.trim() || instruction.trim(),
+      category,
+      active: true,
+      instruction: instruction.trim(),
+    });
+    setName('');
+    setDesc('');
+    setInstruction('');
+    setShowAdd(false);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">
+            Workspace Skills
+          </h1>
+          <p className="mt-1 text-sm text-[var(--nawak-text-muted)] tabular-nums">
+            {activeCount} skill aktif disuntikkan ke konteks Obrolan & Studio
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAdd((v) => !v)}
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 py-2 text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Skill Baru</span>
+        </button>
+      </div>
+
+      {/* Category Filter */}
+      <div className="inline-flex flex-wrap gap-1 rounded-2xl bg-[var(--nawak-surface-container)] p-1">
+        {(['Semua', 'Aktif', 'Coding', 'Kreatif'] as const).map((tab) => {
+          const selected = filter === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setFilter(tab)}
+              className={`min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                selected
+                  ? 'bg-[var(--nawak-surface)] text-[var(--nawak-primary)] shadow-xs'
+                  : 'text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)]'
+              }`}
+            >
+              {tab === 'Aktif' ? `Aktif (${activeCount})` : tab}
+            </button>
+          );
+        })}
+      </div>
+
+      {showAdd && (
+        <form
+          onSubmit={handleCreate}
+          className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-3"
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nama skill"
+              required
+              className="min-h-[42px] rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+            />
+            <select
+              value={category}
+              onChange={(e) =>
+                setCategory(e.target.value as 'Coding' | 'Kreatif' | 'Produktivitas')
+              }
+              className="min-h-[42px] rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+            >
+              <option value="Kreatif">Kreatif</option>
+              <option value="Coding">Coding</option>
+              <option value="Produktivitas">Produktivitas</option>
+            </select>
+          </div>
+          <input
+            type="text"
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+            placeholder="Deskripsi singkat"
+            className="min-h-[42px] w-full rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+          />
+          <textarea
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+            placeholder="Instruksi sistem untuk skill ini..."
+            rows={2}
+            required
+            className="w-full rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-3.5 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAdd(false)}
+              className="min-h-[40px] rounded-full px-4 text-xs font-medium text-[var(--nawak-text-muted)] cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="min-h-[40px] rounded-full bg-[var(--nawak-primary)] px-5 text-xs font-semibold text-[var(--nawak-on-primary)] cursor-pointer"
+            >
+              Tambah Skill
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="space-y-3">
+        {filtered.map((skill) => (
+          <div
+            key={skill.id}
+            className={`flex items-center justify-between gap-4 rounded-3xl border p-4 transition ${
+              skill.active
+                ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)]'
+                : 'border-[var(--nawak-border)] bg-[var(--nawak-surface-container)]'
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-xs text-[var(--nawak-text-muted)]">
+                <span>{skill.category}</span>
+                <span aria-hidden="true">·</span>
+                <span>{skill.active ? 'Aktif' : 'Nonaktif'}</span>
+              </div>
+              <h3 className="mt-0.5 text-sm font-semibold text-[var(--nawak-text)]">{skill.name}</h3>
+              <p className="mt-0.5 text-xs text-[var(--nawak-text-muted)]">{skill.description}</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={skill.active}
+              aria-label={`Toggle ${skill.name}`}
+              onClick={() => onToggleSkill(skill.id)}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                skill.active ? 'bg-[var(--nawak-primary)]' : 'bg-[var(--nawak-border)]'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                  skill.active ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/* -------------------- 3. OmniBrain View -------------------- */
+
+interface OmniBrainViewProps {
+  customGatewayUrl: string;
+  onChangeCustomGatewayUrl: (url: string) => void;
+}
+
+export const OmniBrainView: React.FC<OmniBrainViewProps> = ({
+  customGatewayUrl,
+  onChangeCustomGatewayUrl,
+}) => {
+  const [status, setStatus] = useState<OmniBrainStatusResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [rotating, setRotating] = useState(false);
+  const [probing, setProbing] = useState(false);
+  const [probeMessage, setProbeMessage] = useState<string | null>(null);
+
+  const fetchStatus = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/omnibrain/status');
+      if (res.ok) {
+        const data = (await res.json()) as OmniBrainStatusResponse;
+        setStatus(data);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchStatus();
+  }, []);
+
+  const handleRotate = async () => {
+    setRotating(true);
+    try {
+      const res = await fetch('/api/omnibrain/reset-circuit', { method: 'POST' });
+      if (res.ok) {
+        await fetchStatus();
+      }
+    } finally {
+      setRotating(false);
+    }
+  };
+
+  const handleProbe = async () => {
+    if (!customGatewayUrl.trim()) return;
+    setProbing(true);
+    setProbeMessage(null);
+    try {
+      const res = await fetch('/api/omnibrain/probe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: customGatewayUrl.trim() }),
+      });
+      const data = (await res.json()) as { ok: boolean; message?: string; error?: string };
+      setProbeMessage(data.ok ? data.message ?? 'Terhubung' : data.error ?? 'Gagal terhubung');
+    } catch {
+      setProbeMessage('Gagal menghubungi server lokal.');
+    } finally {
+      setProbing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">OmniBrain</h1>
+          <p className="mt-1 text-sm text-[var(--nawak-text-muted)]">
+            {status?.gateway ?? 'agent-itsmefsw gateway & NawakAi Server Bridge'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void fetchStatus()}
+          disabled={loading}
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 py-2 text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span>Segarkan</span>
+        </button>
+      </div>
+
+      {/* Live Telemetry Grid */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4">
+          <div className="text-xs text-[var(--nawak-text-muted)]">Circuit Breaker</div>
+          <div className="mt-1 font-mono text-base font-bold text-[var(--nawak-primary)] tabular-nums">
+            {status?.circuitState ?? 'CLOSED'}
+          </div>
+        </div>
+        <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4">
+          <div className="text-xs text-[var(--nawak-text-muted)]">Rata-rata Latensi</div>
+          <div className="mt-1 font-mono text-base font-bold text-[var(--nawak-text)] tabular-nums">
+            {status?.avgLatencyMs ?? 142} ms
+          </div>
+        </div>
+        <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4">
+          <div className="text-xs text-[var(--nawak-text-muted)]">Skor Auto-Combo</div>
+          <div className="mt-1 font-mono text-base font-bold text-[var(--nawak-text)] tabular-nums">
+            {status?.comboScore ?? 0.94}
+          </div>
+        </div>
+        <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4">
+          <div className="text-xs text-[var(--nawak-text-muted)]">MCP Tools</div>
+          <div className="mt-1 font-mono text-base font-bold text-[var(--nawak-text)] tabular-nums">
+            {status?.mcpToolsCount ?? 25} aktif
+          </div>
+        </div>
+      </div>
+
+      {/* Auto-Combo 6-Factor Formula & Route Control */}
+      <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-[var(--nawak-text)]">
+              Auto-Combo 6-Factor Routing
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--nawak-text-muted)]">
+              Jalur aktif: {status?.activeRoute ?? 'Primary · Gemini Hydrogen'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={rotating}
+            onClick={() => void handleRotate()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-4 py-1.5 text-xs font-semibold text-[var(--nawak-on-primary)] cursor-pointer"
+          >
+            {rotating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            <span>Putar Rute</span>
+          </button>
+        </div>
+
+        <p className="font-mono text-xs text-[var(--nawak-text-muted)]">
+          0.25(Health) + 0.20(Quota) + 0.20(CostInv) + 0.15(LatencyInv) + 0.10(TaskFit) + 0.10(Stability)
+        </p>
+
+        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--nawak-border)]">
+          <div
+            className="h-full rounded-full bg-[var(--nawak-primary)] transition-all"
+            style={{ width: `${Math.round((status?.comboScore ?? 0.94) * 100)}%` }}
+          />
+        </div>
+      </div>
+
+      {/* External HTTPS Gateway Probe */}
+      <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-3">
+        <h2 className="text-sm font-bold text-[var(--nawak-text)]">
+          Cek Gateway OmniRoute Eksternal (Opsional)
+        </h2>
+        <p className="text-xs text-[var(--nawak-text-muted)]">
+          Masukkan URL HTTPS publik node agent-itsmefsw untuk memeriksa endpoint /api/health.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="url"
+            value={customGatewayUrl}
+            onChange={(e) => onChangeCustomGatewayUrl(e.target.value)}
+            placeholder="https://gateway-kamu.example.com"
+            className="min-h-[44px] flex-1 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={probing || !customGatewayUrl.trim()}
+            onClick={() => void handleProbe()}
+            className="min-h-[44px] shrink-0 rounded-full bg-[var(--nawak-primary)] px-5 text-xs font-semibold text-[var(--nawak-on-primary)] disabled:opacity-50 cursor-pointer"
+          >
+            {probing ? 'Mengecek...' : 'Cek Koneksi'}
+          </button>
+        </div>
+        {probeMessage && (
+          <p className="text-xs font-medium text-[var(--nawak-text)]">{probeMessage}</p>
+        )}
+      </div>
+
+      {/* Recent Telemetry Events */}
+      {status && status.recentEvents.length > 0 && (
+        <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4 space-y-2">
+          <h2 className="text-sm font-bold text-[var(--nawak-text)]">Log Permintaan Terakhir</h2>
+          <div className="divide-y divide-[var(--nawak-border)]">
+            {status.recentEvents.slice(0, 6).map((ev) => (
+              <div
+                key={ev.id}
+                className="flex items-center justify-between gap-2 py-2 text-xs"
+              >
+                <div className="truncate font-mono text-[var(--nawak-text)]">
+                  {ev.endpoint} · {ev.model}
+                </div>
+                <div className="shrink-0 font-mono text-[var(--nawak-text-muted)] tabular-nums">
+                  {ev.ok ? 'OK' : 'ERR'} · {ev.latencyMs}ms
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* -------------------- 4. History View -------------------- */
+
+interface HistoryViewProps {
+  conversations: ConversationItem[];
+  query: string;
+  onQueryChange: (q: string) => void;
+  filter: HistoryFilter;
+  onFilterChange: (f: HistoryFilter) => void;
+  onOpenConversation: (conv: ConversationItem) => void;
+  onTogglePin: (id: string) => void;
+  onDeleteConversation: (id: string) => void;
+  onNewChat: () => void;
+  strings: NawakStrings;
+}
+
+export const HistoryView: React.FC<HistoryViewProps> = ({
+  conversations,
+  query,
+  onQueryChange,
+  filter,
+  onFilterChange,
+  onOpenConversation,
+  onTogglePin,
+  onDeleteConversation,
+  onNewChat,
+  strings,
+}) => {
+  const q = query.trim().toLowerCase();
+  const filtered = conversations
+    .filter((c) => {
+      const matchesType =
+        filter === 'semua'
+          ? true
+          : filter === 'obrolan'
+            ? c.mode === 'obrolan'
+            : filter === 'studio'
+              ? c.mode === 'studio'
+              : c.pinned;
+      const matchesQuery =
+        !q ||
+        c.title.toLowerCase().includes(q) ||
+        c.messages.some((m) => m.text.toLowerCase().includes(q));
+      return matchesType && matchesQuery;
+    })
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">History</h1>
+        <button
+          type="button"
+          onClick={onNewChat}
+          className="min-h-[42px] rounded-full bg-[var(--nawak-primary)] px-4 py-2 text-xs font-semibold text-[var(--nawak-on-primary)] cursor-pointer"
+        >
+          + {strings.newChat}
+        </button>
+      </div>
+
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => onQueryChange(e.target.value)}
+        placeholder={strings.searchHistoryPlaceholder}
+        className="min-h-[44px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-sm text-[var(--nawak-text)] focus:border-[var(--nawak-primary)] focus:outline-none"
+      />
+
+      <div className="inline-flex gap-1 rounded-2xl bg-[var(--nawak-surface-container)] p-1">
+        {(['semua', 'obrolan', 'studio', 'pin'] as const).map((f) => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => onFilterChange(f)}
+            className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold capitalize cursor-pointer ${
+              filter === f
+                ? 'bg-[var(--nawak-surface)] text-[var(--nawak-primary)] shadow-xs'
+                : 'text-[var(--nawak-text-muted)]'
+            }`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-2.5">
+        {filtered.map((conv) => (
+          <div
+            key={conv.id}
+            className="flex items-center justify-between gap-3 rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4"
+          >
+            <button
+              type="button"
+              onClick={() => onOpenConversation(conv)}
+              className="min-w-0 flex-1 text-left cursor-pointer"
+            >
+              <div className="truncate text-sm font-semibold text-[var(--nawak-text)]">
+                {conv.title}
+              </div>
+              <div className="mt-0.5 text-xs text-[var(--nawak-text-muted)] tabular-nums">
+                {conv.mode === 'studio' ? 'Studio' : 'Obrolan'} · {conv.messages.length} pesan ·{' '}
+                {conv.bucket}
+              </div>
+            </button>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onTogglePin(conv.id)}
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--nawak-surface-container)] cursor-pointer ${
+                  conv.pinned ? 'text-[var(--nawak-primary)]' : 'text-[var(--nawak-text-muted)]'
+                }`}
+                aria-label={conv.pinned ? 'Lepas pin' : 'Pin percakapan'}
+              >
+                <Pin className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeleteConversation(conv.id)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--nawak-text-muted)] hover:bg-red-500/10 hover:text-red-500 cursor-pointer"
+                aria-label="Hapus percakapan"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+
+        {filtered.length === 0 && (
+          <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-6 text-center text-sm text-[var(--nawak-text-muted)]">
+            Belum ada riwayat percakapan yang sesuai.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* -------------------- 5. Settings View -------------------- */
+
+interface SettingsViewProps {
+  language: LanguageCode;
+  onLanguageChange: (lang: LanguageCode) => void;
+  palette: NawakLauncherPalette;
+  onPaletteChange: (p: NawakLauncherPalette) => void;
+  themeMode: NawakThemeMode;
+  onThemeModeChange: (m: NawakThemeMode) => void;
+  surfaceStyle: NawakSurfaceStyle;
+  onSurfaceStyleChange: (s: NawakSurfaceStyle) => void;
+  personality: PersonalityMode;
+  onPersonalityChange: (p: PersonalityMode) => void;
+  onOpenDestination: (dest: NawakDestination) => void;
+  onShowOnboarding: () => void;
+  onHandoffShare: () => void;
+  strings: NawakStrings;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  language,
+  onLanguageChange,
+  palette,
+  onPaletteChange,
+  themeMode,
+  onThemeModeChange,
+  surfaceStyle,
+  onSurfaceStyleChange,
+  personality,
+  onPersonalityChange,
+  onOpenDestination,
+  onShowOnboarding,
+  onHandoffShare,
+  strings,
+}) => {
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <NawakMascotAvatar size={40} />
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">
+            {strings.settingsTitle}
+          </h1>
+        </div>
+
+        <div className="inline-flex gap-1 rounded-2xl bg-[var(--nawak-surface-container)] p-1">
+          {(['id', 'en', 'jv'] as const).map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => onLanguageChange(code)}
+              className={`min-h-[36px] rounded-xl px-3 text-xs font-semibold uppercase cursor-pointer ${
+                language === code
+                  ? 'bg-[var(--nawak-surface)] text-[var(--nawak-primary)] shadow-xs'
+                  : 'text-[var(--nawak-text-muted)]'
+              }`}
+            >
+              {code}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 5 Palettes + Theme + Surface */}
+      <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-4">
+        <h2 className="text-sm font-bold text-[var(--nawak-text)]">Tema & Palet Launcher</h2>
+
+        <div className="grid grid-cols-5 gap-2">
+          {PALETTE_OPTIONS.map((opt) => {
+            const active = palette === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onPaletteChange(opt.id)}
+                className="flex flex-col items-center gap-1.5 rounded-2xl p-2 hover:bg-[var(--nawak-surface)] cursor-pointer"
+              >
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
+                    active ? 'border-[var(--nawak-text)] scale-105' : 'border-transparent'
+                  }`}
+                  style={{ backgroundColor: opt.swatch }}
+                >
+                  {active && <Check className="h-4 w-4 text-white" />}
+                </span>
+                <span className="text-[11px] font-medium text-[var(--nawak-text)] truncate max-w-full">
+                  {opt.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="inline-flex gap-1 rounded-2xl bg-[var(--nawak-surface)] p-1 border border-[var(--nawak-border)]">
+            {([
+              { id: 'light', label: 'Terang' },
+              { id: 'dark', label: 'Gelap' },
+              { id: 'system', label: 'Otomatis' },
+            ] as const).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onThemeModeChange(m.id)}
+                className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold cursor-pointer ${
+                  themeMode === m.id
+                    ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                    : 'text-[var(--nawak-text-muted)]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex gap-1 rounded-2xl bg-[var(--nawak-surface)] p-1 border border-[var(--nawak-border)]">
+            {([
+              { id: 'kaca', label: 'Kaca' },
+              { id: 'solid', label: 'Solid' },
+            ] as const).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => onSurfaceStyleChange(s.id)}
+                className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold cursor-pointer ${
+                  surfaceStyle === s.id
+                    ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                    : 'text-[var(--nawak-text-muted)]'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Personality */}
+      <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-3">
+        <h2 className="text-sm font-bold text-[var(--nawak-text)]">Kepribadian NawakAi</h2>
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          {PERSONALITY_OPTIONS.map((p) => {
+            const active = personality === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onPersonalityChange(p.id)}
+                className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                  active
+                    ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)]'
+                    : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)]/50 hover:bg-[var(--nawak-surface)]'
+                }`}
+              >
+                <div className="text-xs font-bold text-[var(--nawak-primary)]">{p.label}</div>
+                <p className="mt-1 text-xs text-[var(--nawak-text-muted)]">{p.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Shortcuts & PWA */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => onOpenDestination('omnibrain')}
+          className="min-h-[42px] rounded-full bg-[var(--nawak-primary)] px-4 py-2 text-xs font-semibold text-[var(--nawak-on-primary)] cursor-pointer"
+        >
+          Buka OmniBrain
+        </button>
+        <button
+          type="button"
+          onClick={onShowOnboarding}
+          className="min-h-[42px] rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 py-2 text-xs font-semibold text-[var(--nawak-text)] cursor-pointer"
+        >
+          Tampilkan Onboarding
+        </button>
+        <button
+          type="button"
+          onClick={onHandoffShare}
+          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 py-2 text-xs font-semibold text-[var(--nawak-text)] cursor-pointer"
+        >
+          <Share2 className="h-3.5 w-3.5" />
+          <span>Handoff Sesi</span>
+        </button>
+        <PWAInstallButton />
+      </div>
+    </div>
+  );
+};

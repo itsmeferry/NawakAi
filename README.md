@@ -1,112 +1,131 @@
-# NawakAi
+# NAWAKAI — Personal AI Companion
 
-Standalone personal AI assistant for Web PWA and Android.
+<p align="center">
+  <img src="public/nawakai-mascot.png" alt="Maskot Resmi NawakAi" width="112" />
+</p>
 
-The repository uses a documentation-first, Owner-approved workflow. The current authorized work is **Phase 01 — Design System & UI Foundation**.
+<p align="center">
+  <strong>Satu Nawak, Sejuta Akal · Ngobrol Santai, Eksekusi Cepat!</strong>
+</p>
 
-## Start here
+<p align="center">
+  <img src="https://img.shields.io/badge/Version-0.2.1-B83280?style=for-the-badge" alt="Version 0.2.1" />
+  <img src="https://img.shields.io/badge/App%20ID-com.nawakai.fsw-7541A8?style=for-the-badge" alt="App ID" />
+  <img src="https://img.shields.io/badge/Design-Aurora%20Signature-EC4899?style=for-the-badge" alt="Design" />
+  <img src="https://img.shields.io/badge/PWA-Offline%20First-0369A1?style=for-the-badge" alt="PWA" />
+  <img src="https://img.shields.io/badge/Languages-ID%20%C2%B7%20EN%20%C2%B7%20JV-6D28D9?style=for-the-badge" alt="Languages" />
+</p>
 
-- [Master Builder](docs/MASTER_BUILDER.md)
-- [Phase 01 specification](docs/phases/PHASE-01-DESIGN-SYSTEM.md)
-- [Design System baseline](docs/design-system/DESIGN-SYSTEM-BASELINE.md)
-- [Owner decision: Dynamic Color and brand fallback](docs/decisions/ADR-001-DYNAMIC-COLOR-AND-BRAND-FALLBACK.md)
+> **Personal AI Companion**
+>
+> *Asisten AI personal multi-platform yang memadukan obrolan streaming real-time, eksekusi 3 agen paralel (**NawakStudio**), mode suara langsung (**NawakLive**), manajemen konteks proyek (**Workspace & Skills**), serta gateway telemetri (**OmniBrain**) dalam antarmuka **Aurora Signature** yang adaptif.*
+>
+> *(Satu Nawak, Sejuta Akal. Ringkas di genggaman, bertenaga di balik layar.)*
 
-## Design system documents
+---
 
-- [Color and theme specification](docs/design-system/COLOR-THEME-SPEC.md)
-- [Fallback palette proposal](docs/design-system/FALLBACK-PALETTE-PROPOSAL-01.md)
-- [Typography and iconography](docs/design-system/TYPOGRAPHY-ICONOGRAPHY.md)
-- [Type scale proposal](docs/design-system/TYPE-SCALE-PROPOSAL.md)
-- [Spacing, shape, and elevation](docs/design-system/SPACING-SHAPE-ELEVATION.md)
-- [Component inventory](docs/design-system/COMPONENT-INVENTORY.md)
-- [Component specifications](docs/design-system/COMPONENT-SPECIFICATIONS.md)
-- [Motion tokens](docs/design-system/MOTION-TOKENS.md)
-- [Responsive and platform rules](docs/design-system/RESPONSIVE-PLATFORM-RULES.md)
-- [Accessibility baseline](docs/design-system/ACCESSIBILITY-BASELINE.md)
-- [Responsive launcher transparency review 001](docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md)
-- [Component and semantic contrast audit 001](docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-CONTRAST-AUDIT-001.md)
-- [Component State Showcase 002](docs/showcase/component-state-002/index.html)
-- [Component State Showcase 002 review](docs/reports/chatgpt-reviews/PHASE-01-COMPONENT-STATE-SHOWCASE-002.md)
-- [Responsive Validation 003](docs/showcase/responsive-validation-003/index.html)
-- [Responsive Validation 003 review](docs/reports/chatgpt-reviews/PHASE-01-RESPONSIVE-VALIDATION-003.md)
-- [Platform Consistency Audit 004](docs/reports/chatgpt-reviews/PHASE-01-PLATFORM-CONSISTENCY-AUDIT-004.md)
+## Ringkasan Fitur Lengkap
 
-## Phase 01 Final Audit
+- **Onboarding Ekspresif & Kepribadian Dinamis**:
+  - Maskot NawakAi tampil bersih tanpa latar atau bingkai belakang, dilengkapi animasi interaktif unik untuk tiap karakter awal (**Humble & Ramah**, **Ceria & Funny**, dan **Mode Serius Studio**).
+- **Obrolan Cerdas (SSE Streaming) & Composer Gaya Gemini**:
+  - Respons mengalir real-time dari server via `POST /api/chat/stream` (`gemini-4-hydrogen`), menyuntikkan konteks proyek **Workspace**, **Skills** aktif, kepribadian, serta pilihan bahasa secara otomatis.
+  - Pada layar awal (*empty canvas*), switcher mode transparan `Obrolan | Studio` bergeser mulus (*sliding pill*) disertai crossfade judul tengah (**"Halo, mari kita bahas lebih lanjut"** ↔ **"Ada yang bisa saya bantu?"**), lalu otomatis menghilang begitu pesan/tugas dikirim.
+  - Bilah input bawah berkapsul empuk gaya Gemini (`+`, input bersih `16px`, mikrofon, dan tombol lingkaran `AudioWaveform` → `ArrowUp` → `Square` Stop untuk menghentikan stream kapan saja).
+- **Sidebar Navigasi Terstruktur (`Disematkan` & `Obrolan`)**:
+  - Laci navigasi adaptif (slide-out di Mobile, sidebar persisten di Tablet/Desktop) dengan pencarian cepat di header, bagian khusus **Disematkan** (*Tampilkan lainnya* + pin/unpin langsung), daftar **Obrolan**, dan tombol **Obrolan baru** + lencana profil di bagian bawah.
+- **NawakStudio (3-Agent Parallel)**:
+  - Menjalankan 3 agen paralel sekaligus (**Nawak Deep Analyst** `HIGH`, **Nawak Fast Executor** `LOW`, dan **Nawak Creative Strategist** `MEDIUM`) dengan opsi *System Instruction*, *JSON Schema* terstruktur, *Google Search Grounding*, serta mode split **2-Pane Studio** di layar besar.
+- **NawakLive (Voice Mode)**:
+  - Overlay suara bergaya Siri dengan bingkai Aurora, pengenalan suara browser (*SpeechRecognition*) + keluaran suara (*SpeechSynthesis*), endpoint cepat `/api/live/turn`, dan jembatan WebSocket `/api/live` (`gemini-4-live`).
+- **Workspace, Explore Skills & OmniBrain Gateway**:
+  - Pengelolaan proyek aktif (*WargaKITA*, *NawakAi Phase 02*, proyek kustom), *Saved Prompts*, modul *Skills* modular, serta pemantau *Circuit Breaker*, skor routing 6-faktor (*Auto-Combo*), dan probe gateway HTTPS publik anti-SSRF.
 
-- [ChatGPT preliminary Final Audit 001](docs/reports/chatgpt-reviews/PHASE-01-FINAL-AUDIT-CHATGPT-001.md)
-- [Gemini independent audit prompt](docs/GEMINI/PROMPT-PHASE-01-FINAL-AUDIT-001.md)
-- [Gemini review workspace](docs/GEMINI/README.md)
-- Gemini report expected at `docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md` after the Owner runs the prompt in Google AI Studio.
+---
 
-## Current status
+## 5 Palet Tema Aurora Signature
 
-- Repository initialization: approved.
-- Phase 01: in progress; Final Audit 001 opened (ChatGPT preliminary review + Gemini independent review pending).
-- Color direction: Android Dynamic Color when supported; Aurora Signature launcher palette as deterministic fallback.
-- Responsive concept review: recorded for phone, tablet/iPad, and desktop; physical/browser validation pending.
-- Semantic token contrast audit 001: completed for defined text-role pairs.
-- Component State Showcase 002: Owner-approved interactive visual prototype.
-- Responsive Validation 003: Owner-approved responsive composition prototype; container-query correction recorded.
-- Platform Consistency Audit 004: specification consistency corrections applied; final runtime/device validation pending.
-- Production app implementation: not yet authorized by Phase 01.
+Seluruh palet mendukung mode **Terang** (`#FAF5FF` Aurora Pearl), **Gelap** (`#13111C` Aurora Ink), dan **Otomatis**, serta gaya permukaan **Kaca** maupun **Solid** dengan kontras WCAG AA:
 
-## Governance
+| # | ID Palet | Nama Tampilan | Karakter Warna |
+| --- | --- | --- | --- |
+| 1 | `dinamis` | **Dinamis** | Aksen adaptif Aurora Signature berbasis maskot resmi |
+| 2 | `aurora_pink` | **Aurora Pink (Default)** | Magenta-pink hangat dengan permukaan pearl lembut |
+| 3 | `rose` | **Rose** | Merah muda mawar tegas untuk penekanan CTA utama |
+| 4 | `violet` | **Violet** | Ungu elektrik modern yang nyaman untuk sesi studio |
+| 5 | `sky` | **Sky** | Biru langit jernih dan sejuk untuk fokus teknis |
 
-A phase is marked complete only after deliverables are reviewed, validation evidence is recorded, and the Owner explicitly approves the final report.
+---
 
+## 3 Bahasa Antarmuka Aktif
 
-## Android Phase 01 Preview Module
+Perubahan bahasa langsung diterapkan ke antarmuka, placeholder composer, tombol navigasi, serta instruksi sistem AI:
 
-- [Android module setup and limitations](app/README.md)
-- [Android app source](app/src/main/java/com/nawakai/fsw/MainActivity.kt)
-- [Android preview build workflow](.github/workflows/android-preview-build.yml)
+- **ID** — Bahasa Indonesia *(Bawaan)*
+- **EN** — English
+- **JV** — Basa Jawa *(Ngoko / Krama santai)*
 
-The Android module is a local UI validation harness only. Debug APK builds are verified in GitHub Actions; runtime/device validation remains pending. Production AI/backend features remain out of scope.
+---
 
-## Gemini Final Audit — Owner Visual Review
+## Identitas, Endpoint & Struktur Proyek
 
-- [Gemini review workspace](docs/GEMINI/README.md)
-- [Gemini Final Audit prompt](docs/GEMINI/PROMPT-PHASE-01-FINAL-AUDIT-001.md)
-- [Independent Gemini report (committed)](docs/GEMINI/PHASE-01-FINAL-AUDIT-GEMINI-001.md)
-- Interactive visual review HTML: not yet committed; request export from Gemini Owner Inspection Portal
+| Atribut | Keterangan |
+| --- | --- |
+| Nama Aplikasi | **NawakAi** (`Personal AI Companion`) |
+| Application ID | `com.nawakai.fsw` |
+| Versi Saat Ini | `0.2.1` |
+| Pemilik | `itsmefsw` |
+| Repositori | https://github.com/itsmeferry/NawakAi |
 
-Gemini report has been returned and archived. The interactive review HTML still needs export/commit for direct repository review. Phase 01 remains open until evidence and Owner approval.
+```text
+├── public/                        # Maskot transparan & ikon PWA latar putih bebas potong
+├── src/
+│   ├── components/
+│   │   ├── NavigationDrawer.tsx   # Sidebar Disematkan, Obrolan, Search & Obrolan baru
+│   │   ├── NawakMascotAvatar.tsx  # Maskot resmi NawakAi dengan fallback SVG
+│   │   ├── Overlays.tsx           # Onboarding animasi karakter, NawakLive Voice & Lampiran
+│   │   ├── PWAControls.tsx        # Tombol install PWA & indikator offline
+│   │   ├── SecondaryViews.tsx     # Workspace, Explore Skills, OmniBrain, History & Settings
+│   │   └── StudioPanel.tsx        # Workbench NawakStudio 3-Agent Parallel
+│   ├── hooks/                     # usePWAInstall & useOnlineStatus
+│   ├── lib/                       # IndexedDB (nawakai_phase02_db) & lokalisasi ID / EN / JV
+│   ├── types/                     # Kontrak TypeScript NawakAi
+│   ├── App.tsx                    # Tata letak adaptif, composer Gemini & state utama
+│   └── index.css                  # Token semantik Aurora Signature (Tailwind CSS v4)
+├── server.ts                      # Express + Vite middleware + Gemini API + WS /api/live
+├── vite.config.ts                 # Vite 8 & VitePWA (Workbox Offline First)
+├── CHANGELOG.md                   # Catatan rilis terstruktur
+└── README.md
+```
 
+### Ringkasan Endpoint API
 
-## Phase 01 Final Audit — latest status (2026-12-05)
+| Method & Path | Deskripsi |
+| --- | --- |
+| `GET /api/health` | Status kesehatan server, versi, dan kesiapan kunci Gemini |
+| `POST /api/chat/stream` | Streaming obrolan SSE (`text/event-stream`) dengan persona, skills, & grounding |
+| `POST /api/studio/run` | Eksekusi paralel 3 agen NawakStudio (`Promise.all`) |
+| `POST /api/live/turn` | Giliran percakapan cepat untuk mode suara NawakLive |
+| `WS /api/live` | Jembatan audio real-time WebSocket ke `gemini-4-live` |
+| `GET /api/omnibrain/status` | Telemetri permintaan, skor Auto-Combo, dan status Circuit Breaker |
+| `POST /api/omnibrain/reset-circuit` | Reset status Circuit Breaker dan rotasi jalur rute aktif |
+| `POST /api/omnibrain/probe` | Uji konektivitas endpoint `/api/health` gateway HTTPS eksternal |
 
-- Gemini verdict: **NEEDS REVISION**; report is committed under `docs/GEMINI/`.
-- ChatGPT cross-review/remediation log: [Final Audit 001](docs/reports/chatgpt-reviews/PHASE-01-FINAL-AUDIT-CHATGPT-001.md).
-- Android debug build: verified on run [47465356940](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940); adaptive UI pass [006](docs/reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md) is awaiting CI.
-- Official launcher archive is available in the Owner-provided attachment/Library; repository import still requires one upload to `assets/launcher/NawakAi-Android-Launcher-Resources.zip`.
-- Browser/device/IME/font-scale/accessibility validation remains pending.
+---
 
-**Phase 01: IN_PROGRESS — Final Audit Open. Phase 02: NOT AUTHORIZED.**
+## Menjalankan Secara Lokal & Build Produksi
 
+### 1. Prasyarat
+- Node.js 20+ dan npm
+- `GEMINI_API_KEY` (dikonfigurasi via environment variable server)
 
-### Android Preview Build — VERIFIED
+### 2. Instalasi, Validasi & Pengembangan
+```bash
+npm install
+npm run lint      # Pemeriksaan tipe TypeScript (tsc --noEmit)
+npm run dev       # Menjalankan Express + Vite di http://localhost:3000
+npm run build     # Membangun bundel produksi PWA ke folder dist/
+npm start         # Menjalankan server produksi
+```
 
-The preview-only Android module successfully passed `:app:assembleDebug` on GitHub Actions (JDK 17, Gradle 8.11.1, Android SDK 36). [View successful build run](https://github.com/itsmeferry/NawakAi/actions/runs/47465356940). APK artifact is available in that run as `nawakai-android-preview-debug`.
-
-This is compile/package evidence only. Emulator/physical-device installation and UI/accessibility validation remain pending.
-
-
-### Adaptive UI Refinement 006
-
-- [UI Refinement 006 report](docs/reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md)
-- Compact Android windows use bottom navigation; Medium and Expanded windows use Navigation Rail.
-- Workspace width is constrained and centered; conversation composer is docked separately from scrollable message content.
-- CI run [47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212) **PASSED** `:app:assembleDebug`; artifact `nawakai-android-preview-debug` is available (artifact ID `15910251476`).
-
-
-### Adaptive UI Review Showcase 006
-
-- [Open interactive responsive review](docs/showcase/adaptive-layout-006/index.html)
-- [Read UI Refinement 006 report](docs/reports/chatgpt-reviews/PHASE-01-UI-REFINEMENT-006.md)
-- Build passed: [GitHub Actions 47467289212](https://github.com/itsmeferry/NawakAi/actions/runs/47467289212).
-
-### Phase 01 Finalization & Gemini-Adapted Preview (2026-12-05)
-- **Launcher Integration (`VERIFIED` CI Packaging):** Organized `assets/launcher/NawakAi-Launcher-W.zip` + compact Android ZIP, extracted **129 official resource files** into `app/src/main/res/`, linked `AndroidManifest.xml`, and enforced transparent in-app foreground rendering (`Color.Transparent`) per `PHASE-01-RESPONSIVE-LAUNCHER-TRANSPARENCY-REVIEW-001.md`.
-- **Gemini-Adapted Mobile UX & Mockup 1 Parity:** Replaced compact bottom navigation with swipeable/slideable `ModalNavigationDrawer`, minimalist top header, ultra-rounded chat bubbles (`24dp`), Mockup 1 rounded step cards (`01`/`02`/`03`), and floating `28dp` pill composer.
-- **Latest Verified CI Build:** [GitHub Actions 47478100329](https://github.com/itsmeferry/NawakAi/actions/runs/47478100329) passed `:app:testDebugUnitTest`, `:app:assembleDebug`, and `Upload debug APK` (`nawakai-android-preview-debug`).
-- **Disposition (`PHASE-01-FINAL-AUDIT-GEMINI-002.md`):** `READY FOR OWNER PHASE 01 SIGN-OFF REVIEW` — physical Android device, TalkBack, and live browser visual validation remain `NOT TESTED`. **Phase 01: `IN_PROGRESS` · Phase 02: `NOT AUTHORIZED`.**
+Lihat [CHANGELOG.md](./CHANGELOG.md) untuk rincian riwayat pembaruan setiap versi.
