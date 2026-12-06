@@ -561,7 +561,10 @@ export default function App() {
           destination={destination}
           onSelectDestination={(dest) => {
             setDestination(dest);
-            if (dest === 'obrolan') setBottomMode('obrolan');
+            if (dest === 'obrolan') {
+              setBottomMode('obrolan');
+              if (isEmptyChat) setModeConfirmed(false);
+            }
             if (dest === 'studio') {
               setBottomMode('studio');
               setModeConfirmed(true);
@@ -593,7 +596,10 @@ export default function App() {
               destination={destination}
               onSelectDestination={(dest) => {
                 setDestination(dest);
-                if (dest === 'obrolan') setBottomMode('obrolan');
+                if (dest === 'obrolan') {
+                  setBottomMode('obrolan');
+                  if (isEmptyChat) setModeConfirmed(false);
+                }
                 if (dest === 'studio') {
                   setBottomMode('studio');
                   setModeConfirmed(true);
@@ -716,12 +722,10 @@ export default function App() {
                             setBottomMode('obrolan');
                             void sendChatPrompt(strings.startPromptSuggestion);
                           }}
-                          className="mt-1 inline-flex items-center gap-2 rounded-full border border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/85 px-4 py-2 text-xs font-medium text-[var(--nawak-text)] transition hover:border-[var(--nawak-primary)] cursor-pointer"
+                          className="mt-1 inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/85 px-4 py-2 text-left text-xs font-medium text-[var(--nawak-text)] transition hover:border-[var(--nawak-primary)] cursor-pointer"
                         >
-                          <span className="font-bold text-[var(--nawak-primary)]">01</span>
-                          <span className="truncate max-w-[260px] sm:max-w-none">
-                            {strings.startPromptSuggestion}
-                          </span>
+                          <span className="shrink-0 font-bold text-[var(--nawak-primary)]">01</span>
+                          <span className="leading-snug">{strings.startPromptSuggestion}</span>
                         </button>
                       </motion.div>
                     ) : (
@@ -744,7 +748,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setStudioJsonSchema((v) => !v)}
-                            className={`min-h-[32px] rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                            className={`min-h-[34px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                               studioJsonSchema
                                 ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
                                 : 'border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/80 text-[var(--nawak-text-muted)]'
@@ -755,7 +759,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setStudioGrounding((v) => !v)}
-                            className={`min-h-[32px] rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                            className={`min-h-[34px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                               studioGrounding
                                 ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
                                 : 'border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/80 text-[var(--nawak-text-muted)]'
@@ -770,9 +774,9 @@ export default function App() {
                               setModeConfirmed(true);
                               setDestination('studio');
                             }}
-                            className="min-h-[32px] rounded-full border border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/80 px-3 py-1 text-xs font-medium text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
+                            className="min-h-[34px] rounded-full border border-[var(--nawak-border)]/75 bg-[var(--nawak-surface)]/80 px-3.5 py-1.5 text-xs font-medium text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
                           >
-                            Buka Panel Lengkap
+                            Buka Panel
                           </button>
                         </div>
                       </motion.div>
@@ -1058,10 +1062,10 @@ export default function App() {
           )}
         </div>
 
-        {/* Gemini-Style Bottom Dock: Compact Transparent Auto-Hiding Mode Switcher + Plush Pill Chatbox */}
-        {(destination === 'obrolan' || destination === 'studio') && (
+        {/* Gemini-Style Bottom Dock: Compact Transparent Auto-Hiding Mode Switcher + Concentric Capsule Chatbox */}
+        {destination === 'obrolan' && (
           <div className="shrink-0 bg-gradient-to-t from-[var(--nawak-bg)] via-[var(--nawak-bg)]/95 to-transparent px-4 pt-1.5 pb-4">
-            <div className="mx-auto flex w-full max-w-[740px] flex-col items-center gap-3">
+            <div className="mx-auto flex w-full max-w-[740px] flex-col items-center gap-2.5">
               {/* Compact Transparent Sliding Mode Switcher — visible on empty state, auto-hides once chat/studio starts */}
               <AnimatePresence>
                 {showModeSwitcher && (
@@ -1111,17 +1115,15 @@ export default function App() {
                 )}
               </AnimatePresence>
 
-              {/* Gemini-Sized & Shaped Capsule Composer */}
+              {/* Gemini-Sized & Concentric Capsule Composer */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (destination === 'studio') {
-                    void runStudio();
-                  } else {
-                    void sendChatPrompt();
-                  }
+                  void sendChatPrompt();
                 }}
-                className="w-full rounded-[32px] bg-[var(--nawak-surface-container)] px-3 py-2.5 shadow-sm ring-1 ring-[var(--nawak-border)]/30 backdrop-blur-md"
+                className={`w-full bg-[var(--nawak-surface-container)] shadow-sm ring-1 ring-[var(--nawak-border)]/45 backdrop-blur-md ${
+                  activeAttachment ? 'rounded-[26px] px-2 pt-2.5 pb-1.5' : 'rounded-full p-1.5 pl-2'
+                }`}
               >
                 {activeAttachment && (
                   <div className="mb-2 ml-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-primary-container)] px-3 py-1 text-xs font-medium text-[var(--nawak-on-primary-container)]">
@@ -1137,46 +1139,42 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="flex min-h-[44px] items-center gap-1.5">
+                <div className="flex min-h-[42px] items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setShowAttachmentModal(true)}
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--nawak-text-muted)] transition hover:bg-[var(--nawak-surface-high)] hover:text-[var(--nawak-text)] cursor-pointer"
+                    className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[var(--nawak-text-muted)] transition hover:bg-[var(--nawak-surface-high)] hover:text-[var(--nawak-text)] cursor-pointer"
                     aria-label="Tambah lampiran"
                   >
-                    <Plus className="h-[22px] w-[22px] stroke-[1.75]" />
+                    <Plus className="h-5 w-5 stroke-[1.8]" />
                   </button>
 
                   <input
                     type="text"
                     value={currentComposerValue}
-                    onChange={(e) =>
-                      destination === 'studio'
-                        ? setStudioPrompt(e.target.value)
-                        : setDraft(e.target.value)
-                    }
+                    onChange={(e) => setDraft(e.target.value)}
                     placeholder={
-                      destination === 'studio' || bottomMode === 'studio'
+                      bottomMode === 'studio'
                         ? strings.studioPromptShort
                         : strings.composerPlaceholder
                     }
-                    className="min-h-[44px] flex-1 bg-transparent px-1 text-[15.5px] text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:outline-none sm:text-base"
+                    className="min-h-[42px] min-w-0 flex-1 bg-transparent px-1.5 text-[15px] text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:outline-none sm:text-base"
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowVoiceLive(true)}
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--nawak-text-muted)] transition hover:bg-[var(--nawak-surface-high)] hover:text-[var(--nawak-text)] cursor-pointer"
+                    className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[var(--nawak-text-muted)] transition hover:bg-[var(--nawak-surface-high)] hover:text-[var(--nawak-text)] cursor-pointer"
                     aria-label="Input suara NawakLive"
                   >
-                    <Mic className="h-5 w-5 stroke-[1.75]" />
+                    <Mic className="h-[19px] w-[19px] stroke-[1.8]" />
                   </button>
 
                   {isStreaming ? (
                     <button
                       type="button"
                       onClick={() => streamAbortRef.current?.abort()}
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--nawak-surface-high)] text-[var(--nawak-text)] transition hover:opacity-90 cursor-pointer"
+                      className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[var(--nawak-surface-high)] text-[var(--nawak-text)] transition hover:opacity-90 cursor-pointer"
                       aria-label="Hentikan respons"
                     >
                       <Square className="h-4 w-4 fill-current" />
@@ -1185,7 +1183,7 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={composerBusy}
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] transition hover:opacity-90 disabled:opacity-45 cursor-pointer"
+                      className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] transition hover:opacity-90 disabled:opacity-45 cursor-pointer"
                       aria-label="Kirim"
                     >
                       <ArrowUp className="h-5 w-5" />
@@ -1194,10 +1192,10 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setShowVoiceLive(true)}
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)] transition hover:opacity-90 cursor-pointer"
+                      className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[var(--nawak-primary)]/18 text-[var(--nawak-primary)] ring-1 ring-[var(--nawak-primary)]/25 transition hover:bg-[var(--nawak-primary)]/28 cursor-pointer"
                       aria-label="Buka NawakLive"
                     >
-                      <AudioWaveform className="h-5 w-5" />
+                      <AudioWaveform className="h-[19px] w-[19px]" />
                     </button>
                   )}
                 </div>
@@ -1252,7 +1250,7 @@ export default function App() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-24 right-4 z-50 rounded-full bg-[var(--nawak-text)] px-4 py-2 text-xs font-semibold text-[var(--nawak-bg)] shadow-lg"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap rounded-full bg-[var(--nawak-text)] px-4 py-2 text-xs font-semibold text-[var(--nawak-bg)] shadow-lg"
         >
           {toastMessage}
         </div>

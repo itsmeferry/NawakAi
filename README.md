@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-0.2.1-B83280?style=for-the-badge" alt="Version 0.2.1" />
+  <img src="https://img.shields.io/badge/Version-0.2.2-9333EA?style=for-the-badge" alt="Version 0.2.2" />
   <img src="https://img.shields.io/badge/App%20ID-com.nawakai.fsw-7541A8?style=for-the-badge" alt="App ID" />
-  <img src="https://img.shields.io/badge/Design-Aurora%20Signature-EC4899?style=for-the-badge" alt="Design" />
+  <img src="https://img.shields.io/badge/Design-Aurora%20Signature-C0267D?style=for-the-badge" alt="Design" />
   <img src="https://img.shields.io/badge/PWA-Offline%20First-0369A1?style=for-the-badge" alt="PWA" />
-  <img src="https://img.shields.io/badge/Languages-ID%20%C2%B7%20EN%20%C2%B7%20JV-6D28D9?style=for-the-badge" alt="Languages" />
+  <img src="https://img.shields.io/badge/Android-Auto%20Update%20APK-16A34A?style=for-the-badge" alt="Android Auto Update APK" />
 </p>
 
 > **Personal AI Companion**
@@ -31,9 +31,12 @@
 - **Obrolan Cerdas (SSE Streaming) & Composer Gaya Gemini**:
   - Respons mengalir real-time dari server via `POST /api/chat/stream` (`gemini-4-hydrogen`), menyuntikkan konteks proyek **Workspace**, **Skills** aktif, kepribadian, serta pilihan bahasa secara otomatis.
   - Pada layar awal (*empty canvas*), switcher mode transparan `Obrolan | Studio` bergeser mulus (*sliding pill*) disertai crossfade judul tengah (**"Halo, mari kita bahas lebih lanjut"** ↔ **"Ada yang bisa saya bantu?"**), lalu otomatis menghilang begitu pesan/tugas dikirim.
-  - Bilah input bawah berkapsul empuk gaya Gemini (`+`, input bersih `16px`, mikrofon, dan tombol lingkaran `AudioWaveform` → `ArrowUp` → `Square` Stop untuk menghentikan stream kapan saja).
+  - Bilah input bawah berkapsul konsentris gaya Gemini (`rounded-full`, tinggi `54px`, tombol aksi `42px` kontras tinggi di mode terang maupun gelap, serta tombol `Square` Stop untuk menghentikan stream kapan saja).
 - **Sidebar Navigasi Terstruktur (`Disematkan` & `Obrolan`)**:
-  - Laci navigasi adaptif (slide-out di Mobile, sidebar persisten di Tablet/Desktop) dengan pencarian cepat di header, bagian khusus **Disematkan** (*Tampilkan lainnya* + pin/unpin langsung), daftar **Obrolan**, dan tombol **Obrolan baru** + lencana profil di bagian bawah.
+  - Laci navigasi adaptif (slide-out di Mobile, sidebar persisten di Tablet/Desktop) dengan pencarian cepat di header, bagian khusus **Disematkan** (*Tampilkan lainnya* + pin/unpin langsung), daftar **Obrolan**, dan tombol **Obrolan baru** + lencana profil **IF** berkontras tinggi.
+- **Menu Update APK di Settings & Auto-Install di Android**:
+  - Baik Web PWA maupun aplikasi native Android Jetpack Compose (`com.nawakai.fsw`) memiliki menu **Update APK** di **Settings** untuk memeriksa rilis terbaru dari GitHub Releases, menampilkan catatan rilis & bilah progres unduhan real-time, lalu memicu **Auto-Install APK** via `FileProvider` secara otomatis di Android.
+  - Pipeline CI/CD `.github/workflows/release-apk.yml` otomatis menjalankan unit test, membangun berkas `.apk` berikon peluncur latar putih bebas potong, dan menerbitkan **GitHub Release** di setiap tag `v*`.
 - **NawakStudio (3-Agent Parallel)**:
   - Menjalankan 3 agen paralel sekaligus (**Nawak Deep Analyst** `HIGH`, **Nawak Fast Executor** `LOW`, dan **Nawak Creative Strategist** `MEDIUM`) dengan opsi *System Instruction*, *JSON Schema* terstruktur, *Google Search Grounding*, serta mode split **2-Pane Studio** di layar besar.
 - **NawakLive (Voice Mode)**:
@@ -73,14 +76,24 @@ Perubahan bahasa langsung diterapkan ke antarmuka, placeholder composer, tombol 
 | --- | --- |
 | Nama Aplikasi | **NawakAi** (`Personal AI Companion`) |
 | Application ID | `com.nawakai.fsw` |
-| Versi Saat Ini | `0.2.1` |
+| Versi Saat Ini | `0.2.2` (`versionCode 3`) |
 | Pemilik | `itsmefsw` |
 | Repositori | https://github.com/itsmeferry/NawakAi |
+| Rilis APK | https://github.com/itsmeferry/NawakAi/releases |
 
 ```text
+├── .github/workflows/             # CI Android build & rilis APK otomatis (release-apk.yml)
+├── app/                           # Aplikasi native Android Jetpack Compose (com.nawakai.fsw)
+│   └── src/main/java/com/nawakai/fsw/
+│       ├── MainActivity.kt        # Compose adaptive layout + Settings Update APK
+│       ├── NawakApkUpdater.kt     # Cek rilis GitHub, unduh progres & Auto-Install FileProvider
+│       ├── NawakApiClient.kt      # SSE/REST client ke backend NawakAi
+│       ├── NawakPreviewState.kt   # SharedPreferences lokal & state aplikasi
+│       └── NawakTheme.kt          # Material 3 + 5 palet Aurora Signature
 ├── public/                        # Maskot transparan & ikon PWA latar putih bebas potong
 ├── src/
 │   ├── components/
+│   │   ├── ApkUpdateModal.tsx     # Dialog pembaruan APK + progress bar real-time
 │   │   ├── NavigationDrawer.tsx   # Sidebar Disematkan, Obrolan, Search & Obrolan baru
 │   │   ├── NawakMascotAvatar.tsx  # Maskot resmi NawakAi dengan fallback SVG
 │   │   ├── Overlays.tsx           # Onboarding animasi karakter, NawakLive Voice & Lampiran
@@ -88,7 +101,8 @@ Perubahan bahasa langsung diterapkan ke antarmuka, placeholder composer, tombol 
 │   │   ├── SecondaryViews.tsx     # Workspace, Explore Skills, OmniBrain, History & Settings
 │   │   └── StudioPanel.tsx        # Workbench NawakStudio 3-Agent Parallel
 │   ├── hooks/                     # usePWAInstall & useOnlineStatus
-│   ├── lib/                       # IndexedDB (nawakai_phase02_db) & lokalisasi ID / EN / JV
+│   ├── lib/                       # appVersion, IndexedDB & lokalisasi ID / EN / JV
+│   ├── services/                  # apkUpdateService.ts (GitHub Releases & downloader)
 │   ├── types/                     # Kontrak TypeScript NawakAi
 │   ├── App.tsx                    # Tata letak adaptif, composer Gemini & state utama
 │   └── index.css                  # Token semantik Aurora Signature (Tailwind CSS v4)

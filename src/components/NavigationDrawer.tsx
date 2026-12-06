@@ -16,6 +16,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
+import { NAWAK_APP_VERSION } from '../lib/appVersion';
 import { NawakStrings } from '../lib/nawakStrings';
 import {
   ConversationItem,
@@ -327,7 +328,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => onTogglePin(conv.id)}
-                        className="mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--nawak-text-muted)] opacity-0 transition group-hover:opacity-100 focus:opacity-100 hover:bg-[var(--nawak-surface-container)] hover:text-[var(--nawak-primary)] cursor-pointer"
+                        className="mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--nawak-text-muted)] opacity-55 transition md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 hover:bg-[var(--nawak-surface-container)] hover:text-[var(--nawak-primary)] cursor-pointer"
                         aria-label={`Sematkan ${conv.title}`}
                         title="Sematkan"
                       >
@@ -347,15 +348,15 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       </div>
 
       {/* ChatGPT-Inspired Sticky Bottom Dock: Obrolan baru pill + Profile & Quick Controls */}
-      <div className="shrink-0 border-t border-[var(--nawak-border)]/70 px-3.5 py-3">
+      <div className="shrink-0 border-t border-[var(--nawak-border)]/70 px-3 py-3">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onNewChat}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[var(--nawak-primary)] px-4 py-2 text-sm font-semibold text-[var(--nawak-on-primary)] shadow-sm transition hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[40px] min-w-0 items-center gap-2 rounded-full bg-[var(--nawak-primary)] px-3.5 py-2 text-[13px] font-semibold text-[var(--nawak-on-primary)] shadow-sm transition hover:opacity-90 whitespace-nowrap cursor-pointer"
           >
-            <SquarePen className="h-4 w-4" />
-            <span>{strings.newChat}</span>
+            <SquarePen className="h-4 w-4 shrink-0" />
+            <span className="truncate">{strings.newChat}</span>
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -372,9 +373,9 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             <button
               type="button"
               onClick={() => onSelectDestination('settings')}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--nawak-secondary)] text-xs font-bold text-white shadow-xs transition hover:opacity-90 cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-secondary-container)] text-xs font-bold text-[var(--nawak-on-secondary-container)] shadow-xs transition hover:opacity-90 cursor-pointer"
               aria-label="Profil & Pengaturan itsmefsw"
-              title="itsmefsw · v0.2.1"
+              title={`itsmefsw · v${NAWAK_APP_VERSION}`}
             >
               IF
             </button>

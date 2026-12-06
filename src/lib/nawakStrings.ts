@@ -39,7 +39,7 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         searchHistoryPlaceholder: 'Search chats...',
         settingsTitle: 'Settings',
         listeningLabel: 'Listening closely, Nawak...',
-        startPromptSuggestion: 'Help me build a digital product launch plan.',
+        startPromptSuggestion: 'Draft a digital product launch plan',
       };
     case 'jv':
       return {
@@ -55,7 +55,7 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         searchHistoryPlaceholder: 'Golek obrolan...',
         settingsTitle: 'Setelan',
         listeningLabel: 'Aku ngrungokno, Nawak...',
-        startPromptSuggestion: 'Rewangi aku nyusun rencana peluncuran produk digital.',
+        startPromptSuggestion: 'Gawe rencana peluncuran produk digital',
       };
     case 'id':
     default:
@@ -72,7 +72,7 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         searchHistoryPlaceholder: 'Cari obrolan...',
         settingsTitle: 'Pengaturan',
         listeningLabel: 'Aku dengerin, Nawak...',
-        startPromptSuggestion: 'Bantu aku menyusun rencana peluncuran produk digital.',
+        startPromptSuggestion: 'Susun rencana peluncuran produk digital',
       };
   }
 }
@@ -90,21 +90,21 @@ export const PERSONALITY_OPTIONS: Array<{
   {
     id: 'ceria',
     label: 'Ceria & Funny',
-    desc: 'Enerjik, santai, dengan humor ringan khas Nawak.',
+    desc: 'Enerjik, santai, dengan humor ringan Nawak.',
   },
   {
     id: 'studio',
     label: 'Mode Serius Studio',
-    desc: 'Padat, teknis, fokus arsitektur dan eksekusi.',
+    desc: 'Padat, teknis, fokus arsitektur & eksekusi.',
   },
 ];
 
 export const PALETTE_OPTIONS = [
-  { id: 'dinamis', label: 'Dinamis', swatch: '#B83280' },
-  { id: 'aurora_pink', label: 'Aurora Pink', swatch: '#F472B6' },
-  { id: 'rose', label: 'Rose', swatch: '#EC4899' },
-  { id: 'violet', label: 'Violet', swatch: '#7C3AED' },
-  { id: 'sky', label: 'Sky', swatch: '#0284C7' },
+  { id: 'dinamis', label: 'Dinamis', swatch: '#9333EA' },
+  { id: 'aurora_pink', label: 'Aurora Pink', swatch: '#C0267D' },
+  { id: 'rose', label: 'Rose', swatch: '#E11D48' },
+  { id: 'violet', label: 'Violet', swatch: '#6D28D9' },
+  { id: 'sky', label: 'Sky', swatch: '#0369A1' },
 ] as const;
 
 export const DEFAULT_WORKSPACES: WorkspaceProjectItem[] = [

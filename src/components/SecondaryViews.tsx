@@ -1,20 +1,33 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
+  Download,
   Loader2,
   Pin,
   Plus,
   RefreshCw,
   Share2,
+  Smartphone,
   Trash2,
 } from 'lucide-react';
+import { NAWAK_APP_VERSION } from '../lib/appVersion';
 import {
   DEFAULT_SAVED_PROMPTS,
   NawakStrings,
   PALETTE_OPTIONS,
   PERSONALITY_OPTIONS,
 } from '../lib/nawakStrings';
+import {
+  ApkCheckResult,
+  ApkDownloadProgress,
+  checkForLatestApkRelease,
+  downloadApkWithProgress,
+  loadAutoCheckApkPref,
+  loadCachedApkCheck,
+  saveAutoCheckApkPref,
+  triggerApkInstall,
+} from '../services/apkUpdateService';
 import {
   ConversationItem,
   HistoryFilter,
@@ -29,6 +42,7 @@ import {
   SkillModuleItem,
   WorkspaceProjectItem,
 } from '../types/nawak';
+import { ApkUpdateModal } from './ApkUpdateModal';
 import { NawakMascotAvatar } from './NawakMascotAvatar';
 import { PWAInstallButton } from './PWAControls';
 
@@ -762,15 +776,109 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onHandoffShare,
   strings,
 }) => {
+  const [autoCheckApk, setAutoCheckApk] = useState<boolean>(() => loadAutoCheckApkPref());
+  const [apkModalOpen, setApkModalOpen] = useState(false);
+  const [checkingApk, setCheckingApk] = useState(false);
+  const [apkCheck, setApkCheck] = useState<ApkCheckResult>(
+    () =>
+      loadCachedApkCheck() ?? {
+        status: 'idle',
+        release: null,
+        checkedAt: '',
+      }
+  );
+  const [downloadProgress, setDownloadProgress] = useState<ApkDownloadProgress>({
+    phase: 'idle',
+    percent: 0,
+    downloadedBytes: 0,
+    totalBytes: 0,
+    speedBps: 0,
+  });
+  const downloadAbortRef = useRef<AbortController | null>(null);
+
+  const handleCheckApk = async (openModal = false) => {
+    if (checkingApk) return;
+    setCheckingApk(true);
+    try {
+      const res = await checkForLatestApkRelease(NAWAK_APP_VERSION);
+      setApkCheck(res);
+      if (openModal) setApkModalOpen(true);
+    } finally {
+      setCheckingApk(false);
+    }
+  };
+
+  useEffect(() => {
+    if (autoCheckApk && apkCheck.status === 'idle') {
+      void handleCheckApk(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleStartApkDownload = async () => {
+    const release = apkCheck.release;
+    if (!release || downloadProgress.phase === 'downloading') return;
+    const ctrl = new AbortController();
+    downloadAbortRef.current = ctrl;
+    setDownloadProgress({
+      phase: 'downloading',
+      percent: 0,
+      downloadedBytes: 0,
+      totalBytes: release.apkSizeBytes,
+      speedBps: 0,
+      filename: release.apkName,
+    });
+    try {
+      const { objectUrl, filename } = await downloadApkWithProgress(
+        release.apkDownloadUrl,
+        release.apkSizeBytes,
+        release.apkName,
+        (prog) => setDownloadProgress(prog),
+        ctrl.signal
+      );
+      triggerApkInstall(objectUrl, filename);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setDownloadProgress({
+          phase: 'idle',
+          percent: 0,
+          downloadedBytes: 0,
+          totalBytes: 0,
+          speedBps: 0,
+        });
+        return;
+      }
+      setDownloadProgress({
+        phase: 'error',
+        percent: 0,
+        downloadedBytes: 0,
+        totalBytes: release.apkSizeBytes,
+        speedBps: 0,
+        filename: release.apkName,
+        errorMessage:
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengunduh APK dari GitHub Releases.',
+      });
+    } finally {
+      downloadAbortRef.current = null;
+    }
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <NawakMascotAvatar size={40} />
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">
-            {strings.settingsTitle}
-          </h1>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">
+              {strings.settingsTitle}
+            </h1>
+            <p className="text-xs text-[var(--nawak-text-muted)] tabular-nums">
+              NawakAi v{NAWAK_APP_VERSION} · itsmefsw
+            </p>
+          </div>
         </div>
 
         <div className="inline-flex gap-1 rounded-2xl bg-[var(--nawak-surface-container)] p-1">
@@ -795,7 +903,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-4">
         <h2 className="text-sm font-bold text-[var(--nawak-text)]">Tema & Palet Launcher</h2>
 
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-5 gap-1.5">
           {PALETTE_OPTIONS.map((opt) => {
             const active = palette === opt.id;
             return (
@@ -803,7 +911,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => onPaletteChange(opt.id)}
-                className="flex flex-col items-center gap-1.5 rounded-2xl p-2 hover:bg-[var(--nawak-surface)] cursor-pointer"
+                className="flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2 hover:bg-[var(--nawak-surface)] cursor-pointer"
               >
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
@@ -813,8 +921,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 >
                   {active && <Check className="h-4 w-4 text-white" />}
                 </span>
-                <span className="text-[11px] font-medium text-[var(--nawak-text)] truncate max-w-full">
-                  {opt.label}
+                <span className="text-center text-[10.5px] font-medium leading-tight text-[var(--nawak-text)]">
+                  {opt.label === 'Aurora Pink' ? 'Aurora' : opt.label}
                 </span>
               </button>
             );
@@ -883,11 +991,82 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }`}
               >
                 <div className="text-xs font-bold text-[var(--nawak-primary)]">{p.label}</div>
-                <p className="mt-1 text-xs text-[var(--nawak-text-muted)]">{p.desc}</p>
+                <p className="mt-1 text-xs leading-snug text-[var(--nawak-text-muted)]">{p.desc}</p>
               </button>
             );
           })}
         </div>
+      </div>
+
+      {/* Update APK (Android Release + Auto-Install Bridge) */}
+      <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]">
+              <Smartphone className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[var(--nawak-text)]">
+                Update APK Android
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--nawak-text-muted)] tabular-nums">
+                {apkCheck.status === 'update-available' && apkCheck.release
+                  ? `Rilis baru v${apkCheck.release.version} siap diunduh · Terpasang v${NAWAK_APP_VERSION}`
+                  : apkCheck.status === 'up-to-date'
+                    ? `Versi terbaru aktif (v${NAWAK_APP_VERSION})`
+                    : `Rilis resmi GitHub Releases · v${NAWAK_APP_VERSION}`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={checkingApk}
+              onClick={() => void handleCheckApk(true)}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-high)] disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${checkingApk ? 'animate-spin' : ''}`} />
+              <span>{checkingApk ? 'Mengecek...' : 'Cek Update APK'}</span>
+            </button>
+
+            {apkCheck.release && (
+              <button
+                type="button"
+                onClick={() => setApkModalOpen(true)}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--nawak-on-primary)] cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>
+                  {apkCheck.status === 'update-available'
+                    ? `Update v${apkCheck.release.version}`
+                    : 'Unduh APK'}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <label className="flex min-h-[36px] items-center justify-between gap-3 border-t border-[var(--nawak-border)]/70 pt-3 cursor-pointer">
+          <div>
+            <div className="text-xs font-semibold text-[var(--nawak-text)]">
+              Cek Rilis APK Otomatis
+            </div>
+            <div className="text-[11px] text-[var(--nawak-text-muted)]">
+              Di aplikasi APK Android, unduhan juga memicu pemasangan otomatis (Auto-Install).
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={autoCheckApk}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setAutoCheckApk(next);
+              saveAutoCheckApkPref(next);
+            }}
+            className="h-5 w-5 shrink-0 accent-[var(--nawak-primary)] cursor-pointer"
+          />
+        </label>
       </div>
 
       {/* Shortcuts & PWA */}
@@ -916,6 +1095,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </button>
         <PWAInstallButton />
       </div>
+
+      <ApkUpdateModal
+        open={apkModalOpen}
+        onClose={() => setApkModalOpen(false)}
+        checkResult={apkCheck}
+        checking={checkingApk}
+        downloadProgress={downloadProgress}
+        onCheckAgain={() => void handleCheckApk(false)}
+        onStartDownload={() => void handleStartApkDownload()}
+        onCancelDownload={() => downloadAbortRef.current?.abort()}
+      />
     </div>
   );
 };

@@ -91,7 +91,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import java.io.File
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -222,6 +231,19 @@ fun NawakAiPhase02App(
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showAttachmentDialog by remember { mutableStateOf(false) }
     var showVoiceLive by remember { mutableStateOf(false) }
+    var autoInstallApk by remember { mutableStateOf(store.loadAutoInstallApk()) }
+    var checkingApkUpdate by remember { mutableStateOf(false) }
+    var apkCheckResult by remember {
+        mutableStateOf(
+            NawakApkCheckResult(
+                status = NawakApkCheckStatus.IDLE,
+                message = "Ketuk Cek Update untuk memeriksa rilis GitHub."
+            )
+        )
+    }
+    var apkDownloadProgress by remember { mutableStateOf(NawakApkDownloadProgress()) }
+    var downloadedApkFile by remember { mutableStateOf<File?>(null) }
+    var pendingPermissionApkFile by remember { mutableStateOf<File?>(null) }
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val listState = rememberLazyListState()
@@ -236,6 +258,93 @@ fun NawakAiPhase02App(
         } else {
             scope.launch { drawerState.close() }
         }
+    }
+
+    fun runApkCheck(autoProceedInstall: Boolean = false) {
+        if (checkingApkUpdate) return
+        checkingApkUpdate = true
+        scope.launch {
+            val result = NawakApkUpdater.checkLatestRelease(NawakApkUpdater.CURRENT_VERSION)
+            apkCheckResult = result
+            checkingApkUpdate = false
+            val release = result.release
+            if (autoProceedInstall && result.status == NawakApkCheckStatus.UPDATE_AVAILABLE && release != null) {
+                if (!apkDownloadProgress.active) {
+                    apkDownloadProgress = NawakApkDownloadProgress(active = true, percent = 0, totalBytes = release.apkSizeBytes)
+                    val dl = NawakApkUpdater.downloadApkToCache(context, release) { prog ->
+                        apkDownloadProgress = prog
+                    }
+                    dl.onSuccess { file ->
+                        downloadedApkFile = file
+                        if (autoInstallApk) {
+                            when (NawakApkUpdater.installApkFile(context, file)) {
+                                NawakApkInstallOutcome.LAUNCHED ->
+                                    snackbarHostState.showSnackbar("Membuka installer APK v${release.version}...")
+                                NawakApkInstallOutcome.NEEDS_PERMISSION -> {
+                                    pendingPermissionApkFile = file
+                                    snackbarHostState.showSnackbar("Aktifkan izin pasang aplikasi untuk melanjutkan Auto-Install.")
+                                }
+                                NawakApkInstallOutcome.ERROR ->
+                                    snackbarHostState.showSnackbar("Gagal membuka installer APK.")
+                            }
+                        }
+                    }.onFailure { err ->
+                        apkDownloadProgress = NawakApkDownloadProgress(active = false)
+                        snackbarHostState.showSnackbar(err.message ?: "Gagal mengunduh APK.")
+                    }
+                }
+            }
+        }
+    }
+
+    fun startApkDownloadAndInstall() {
+        val release = apkCheckResult.release ?: return
+        if (apkDownloadProgress.active) return
+        scope.launch {
+            apkDownloadProgress = NawakApkDownloadProgress(active = true, percent = 0, totalBytes = release.apkSizeBytes)
+            val dl = NawakApkUpdater.downloadApkToCache(context, release) { prog ->
+                apkDownloadProgress = prog
+            }
+            dl.onSuccess { file ->
+                downloadedApkFile = file
+                if (autoInstallApk) {
+                    when (NawakApkUpdater.installApkFile(context, file)) {
+                        NawakApkInstallOutcome.LAUNCHED ->
+                            snackbarHostState.showSnackbar("Pemasangan otomatis v${release.version} dijalankan...")
+                        NawakApkInstallOutcome.NEEDS_PERMISSION -> {
+                            pendingPermissionApkFile = file
+                            snackbarHostState.showSnackbar("Izinkan sumber aplikasi ini untuk Auto-Install APK.")
+                        }
+                        NawakApkInstallOutcome.ERROR ->
+                            snackbarHostState.showSnackbar("Gagal menjalankan installer APK.")
+                    }
+                } else {
+                    snackbarHostState.showSnackbar("APK siap dipasang dari menu Settings.")
+                }
+            }.onFailure { err ->
+                apkDownloadProgress = NawakApkDownloadProgress(active = false)
+                snackbarHostState.showSnackbar(err.message ?: "Gagal mengunduh APK.")
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        runApkCheck(autoProceedInstall = false)
+    }
+
+    DisposableEffect(context) {
+        val owner = context as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val pending = pendingPermissionApkFile
+                if (pending != null && pending.exists() && NawakApkUpdater.canInstallPackages(context)) {
+                    pendingPermissionApkFile = null
+                    NawakApkUpdater.installApkFile(context, pending)
+                }
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
 
     fun showSnack(msg: String) {
@@ -561,7 +670,7 @@ fun NawakAiPhase02App(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    "itsmefsw • v0.2.0 • API 37",
+                    "itsmefsw • v0.2.2 • API 36",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1342,6 +1451,167 @@ fun NawakAiPhase02App(
                                             }
                                         }
 
+                                        // Menu Update APK & Auto-Install
+                                        Surface(
+                                            shape = RoundedCornerShape(24.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(16.dp),
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Outlined.SystemUpdate,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            "Update APK & Auto-Install",
+                                                            style = MaterialTheme.typography.titleSmall
+                                                        )
+                                                        Text(
+                                                            "Versi terpasang: v${NawakApkUpdater.CURRENT_VERSION} • ${apkCheckResult.message}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                                val rel = apkCheckResult.release
+                                                if (rel != null) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        color = MaterialTheme.colorScheme.surface,
+                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Column(
+                                                            modifier = Modifier.padding(12.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.SpaceBetween
+                                                            ) {
+                                                                Text(
+                                                                    rel.title,
+                                                                    style = MaterialTheme.typography.labelLarge,
+                                                                    color = MaterialTheme.colorScheme.primary
+                                                                )
+                                                                Text(
+                                                                    NawakApkUpdater.formatSizeMb(rel.apkSizeBytes),
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                )
+                                                            }
+                                                            Text(
+                                                                rel.releaseNotes,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 4,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                if (apkDownloadProgress.active || apkDownloadProgress.percent == 100) {
+                                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.SpaceBetween
+                                                        ) {
+                                                            Text(
+                                                                if (apkDownloadProgress.active) "Mengunduh APK..." else "Unduhan selesai",
+                                                                style = MaterialTheme.typography.labelMedium
+                                                            )
+                                                            Text(
+                                                                "${apkDownloadProgress.percent}% (${NawakApkUpdater.formatSizeMb(apkDownloadProgress.downloadedBytes)})",
+                                                                style = MaterialTheme.typography.labelMedium
+                                                            )
+                                                        }
+                                                        LinearProgressIndicator(
+                                                            progress = { apkDownloadProgress.percent / 100f },
+                                                            modifier = Modifier.fillMaxWidth()
+                                                        )
+                                                    }
+                                                }
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            "Auto-Install setelah unduh",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        )
+                                                        Text(
+                                                            "Buka installer Android otomatis begitu APK selesai diunduh.",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    Switch(
+                                                        checked = autoInstallApk,
+                                                        onCheckedChange = { enabled ->
+                                                            autoInstallApk = enabled
+                                                            store.saveAutoInstallApk(enabled)
+                                                        }
+                                                    )
+                                                }
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    OutlinedButton(
+                                                        onClick = { runApkCheck(autoProceedInstall = false) },
+                                                        enabled = !checkingApkUpdate && !apkDownloadProgress.active
+                                                    ) {
+                                                        if (checkingApkUpdate) {
+                                                            CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
+                                                        } else {
+                                                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        }
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text(if (checkingApkUpdate) "Mengecek..." else "Cek Update APK")
+                                                    }
+                                                    if (rel != null) {
+                                                        Button(
+                                                            onClick = { startApkDownloadAndInstall() },
+                                                            enabled = !apkDownloadProgress.active
+                                                        ) {
+                                                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text(
+                                                                if (apkDownloadProgress.active) "Mengunduh ${apkDownloadProgress.percent}%"
+                                                                else if (apkCheckResult.status == NawakApkCheckStatus.UPDATE_AVAILABLE) "Update & Auto-Install v${rel.version}"
+                                                                else "Unduh Ulang v${rel.version}"
+                                                            )
+                                                        }
+                                                    }
+                                                    val readyApk = downloadedApkFile
+                                                    if (readyApk != null && readyApk.exists()) {
+                                                        OutlinedButton(
+                                                            onClick = {
+                                                                val res = NawakApkUpdater.installApkFile(context, readyApk)
+                                                                if (res == NawakApkInstallOutcome.NEEDS_PERMISSION) {
+                                                                    pendingPermissionApkFile = readyApk
+                                                                }
+                                                            }
+                                                        ) {
+                                                            Text("Pasang APK")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                         // Shortcuts: OmniBrain, Onboarding, Handoff
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Button(onClick = { destination = NawakDestination.OMNIBRAIN }) { Text("OmniBrain") }
@@ -1412,23 +1682,7 @@ fun NawakAiPhase02App(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(116.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        Color(0xFFF472B6).copy(alpha = 0.35f),
-                                        Color(0xFF38BDF8).copy(alpha = 0.15f),
-                                        Color.Transparent
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        NawakLauncherAvatar(size = 86.dp)
-                    }
+                    NawakLauncherAvatar(size = 96.dp)
                     Spacer(Modifier.height(16.dp))
                     Text("Halo, aku NawakAi!", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(6.dp))

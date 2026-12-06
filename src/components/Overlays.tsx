@@ -277,7 +277,9 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-bold text-[var(--nawak-text)]">{p.label}</div>
-                    <div className="truncate text-[11px] text-[var(--nawak-text-muted)]">{p.desc}</div>
+                    <div className="mt-0.5 text-[11px] leading-snug text-[var(--nawak-text-muted)]">
+                      {p.desc}
+                    </div>
                   </div>
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${

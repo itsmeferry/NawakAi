@@ -46,4 +46,12 @@ class NawakPreviewLogicTest {
         assertEquals("Settings", stringsFor(LanguageCode.EN).settingsTitle)
         assertEquals("Setelan", stringsFor(LanguageCode.JV).settingsTitle)
     }
+
+    @Test
+    fun apkUpdater_comparesSemverProperly() {
+        assertEquals("0.2.2", NawakApkUpdater.normalizeVersionTag("v0.2.2"))
+        assertEquals(1, NawakApkUpdater.compareVersions("0.2.1", "v0.2.2"))
+        assertEquals(0, NawakApkUpdater.compareVersions("0.2.2", "v0.2.2"))
+        assertEquals(-1, NawakApkUpdater.compareVersions("0.3.0", "v0.2.2"))
+    }
 }

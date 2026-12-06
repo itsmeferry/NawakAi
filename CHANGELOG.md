@@ -5,6 +5,26 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ---
 
+## [0.2.2] - 2026-12-06
+
+### Added
+- **Menu Update APK di Settings (Web PWA & Android)**:
+  - Menambahkan `src/services/apkUpdateService.ts` dan `src/components/ApkUpdateModal.tsx` serta kartu **Update APK Android** di halaman **Settings** untuk memeriksa rilis terbaru dari `itsmeferry/NawakAi` GitHub Releases, menampilkan catatan rilis dan ukuran APK, serta memantau progres unduhan (`%`, `MB`, kecepatan transfer) secara real-time.
+- **Auto-Install APK di Aplikasi Android (`com.nawakai.fsw`)**:
+  - Menambahkan `NawakApkUpdater.kt`, izin `REQUEST_INSTALL_PACKAGES`, dan konfigurasi `FileProvider` (`res/xml/file_paths.xml` + `AndroidManifest.xml`) agar unduhan APK di aplikasi Android otomatis memicu pemasang sistem (`application/vnd.android.package-archive`) dan langsung melanjutkan pemasangan begitu izin sumber tak dikenal diaktifkan (`ON_RESUME`).
+  - Menambahkan kontrol **Update APK & Auto-Install** (termasuk sakelar *Auto-Install setelah unduh* dan progres `LinearProgressIndicator`) di halaman Settings Jetpack Compose.
+- **Workflow GitHub Release APK Otomatis**:
+  - Menambahkan `.github/workflows/release-apk.yml` untuk menjalankan `:app:testDebugUnitTest`, `:app:assembleDebug`, menghasilkan `nawakai-v*.apk` + `SHA256SUMS.txt`, dan menerbitkan **GitHub Release** secara otomatis pada tag `v*` maupun *manual dispatch*.
+
+### Fixed & Changed
+- **Perapihan Menyeluruh UI & Audit Bug**:
+  - Menyempurnakan kapsul composer gaya Gemini di Web (`rounded-full`, tinggi `54px`, jarak konsentris presisi `6px` di sekeliling tombol `42px`, dan kontras tombol `AudioWaveform` yang jelas di mode gelap maupun terang pada seluruh 5 palet).
+  - Menghapus duplikasi bilah composer bawah saat berada di halaman penuh `NawakStudio`, mencegah tumpang-tindih antara indikator *offline* / *toast* dan dock bawah (dipindah ke `top-16`), serta menghilangkan pemotongan teks (`...`) pada kartu onboarding, chip saran awal, dan label palet tema di layar ponsel sempit.
+  - Membedakan token warna palet `Dinamis`, `Aurora Pink`, `Rose`, `Violet`, dan `Sky` secara penuh di CSS, serta memperbaiki kontras lencana profil **IF** pada sidebar mode gelap dan visibilitas tombol *Pin* di perangkat sentuh.
+  - Memperbarui ikon peluncur adaptif Android (`mipmap-anydpi-v26/ic_launcher*.xml` dengan latar putih `#FFFFFF` dan `inset="22%"`, serta aset PNG `mipmap-*`) dan menghapus lingkaran latar belakang di onboarding Android agar selaras dengan Web.
+
+---
+
 ## [0.2.1] - 2026-12-06
 
 ### Changed

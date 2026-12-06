@@ -13,10 +13,10 @@
     --nawak-border: #DECFE6;
     --nawak-outline: #85768D;
 
-    --nawak-primary: #B83280;
+    --nawak-primary: #9333EA;
     --nawak-on-primary: #FFFFFF;
-    --nawak-primary-container: #F9D7EB;
-    --nawak-on-primary-container: #4A1234;
+    --nawak-primary-container: #F3E8FF;
+    --nawak-on-primary-container: #3B0764;
 
     --nawak-secondary: #7541A8;
     --nawak-secondary-container: #EDE9FE;
@@ -29,11 +29,18 @@
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
-  html[data-palette="rose"] {
-    --nawak-primary: #C21867;
+  html[data-palette="aurora_pink"] {
+    --nawak-primary: #C0267D;
     --nawak-on-primary: #FFFFFF;
     --nawak-primary-container: #FCE7F3;
     --nawak-on-primary-container: #500724;
+  }
+
+  html[data-palette="rose"] {
+    --nawak-primary: #E11D48;
+    --nawak-on-primary: #FFFFFF;
+    --nawak-primary-container: #FFE4E6;
+    --nawak-on-primary-container: #4C0519;
   }
 
   html[data-palette="violet"] {
@@ -61,10 +68,10 @@
     --nawak-border: #362E47;
     --nawak-outline: #978A9E;
 
-    --nawak-primary: #F9A8D4;
-    --nawak-on-primary: #48132F;
-    --nawak-primary-container: #5B1E41;
-    --nawak-on-primary-container: #FFD9EC;
+    --nawak-primary: #D8B4FE;
+    --nawak-on-primary: #3B0764;
+    --nawak-primary-container: #4C1D95;
+    --nawak-on-primary-container: #F3E8FF;
 
     --nawak-secondary: #D7B8F4;
     --nawak-secondary-container: #2E2344;
@@ -75,11 +82,18 @@
     --nawak-on-tertiary-container: #C7EDFF;
   }
 
-  html.dark[data-palette="rose"] {
+  html.dark[data-palette="aurora_pink"] {
     --nawak-primary: #F9A8D4;
     --nawak-on-primary: #48132F;
-    --nawak-primary-container: #591C3C;
-    --nawak-on-primary-container: #FCE7F3;
+    --nawak-primary-container: #5B1E41;
+    --nawak-on-primary-container: #FFD9EC;
+  }
+
+  html.dark[data-palette="rose"] {
+    --nawak-primary: #FDA4AF;
+    --nawak-on-primary: #4C0519;
+    --nawak-primary-container: #6E122B;
+    --nawak-on-primary-container: #FFE4E6;
   }
 
   html.dark[data-palette="violet"] {
@@ -90,7 +104,7 @@
   }
 
   html.dark[data-palette="sky"] {
-    --nawak-primary: #BAE6FD;
+    --nawak-primary: #7DD3FC;
     --nawak-on-primary: #06364D;
     --nawak-primary-container: #14364B;
     --nawak-on-primary-container: #E0F2FE;

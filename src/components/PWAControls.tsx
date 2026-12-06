@@ -18,10 +18,16 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         onClick={() => {
           void install();
         }}
-        className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-[var(--nawak-primary)] px-4 py-2 text-xs font-semibold text-[var(--nawak-on-primary)] transition hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+        aria-label="Install NawakAi"
+        title="Install NawakAi"
+        className={
+          compact
+            ? 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] transition hover:opacity-90 cursor-pointer'
+            : 'inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-[var(--nawak-primary)] px-4 py-2 text-xs font-semibold text-[var(--nawak-on-primary)] transition hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer'
+        }
       >
-        <Download className="h-3.5 w-3.5" />
-        <span>{compact ? 'Install' : 'Install NawakAi'}</span>
+        <Download className={compact ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
+        {!compact && <span>Install NawakAi</span>}
       </button>
     );
   }
@@ -87,7 +93,7 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       role="status"
-      className="fixed bottom-24 left-4 z-50 flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg"
+      className="fixed top-16 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 whitespace-nowrap rounded-full border border-amber-500/30 bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg"
     >
       <WifiOff className="h-3.5 w-3.5" />
       <span>Mode Offline — Data lokal aktif</span>

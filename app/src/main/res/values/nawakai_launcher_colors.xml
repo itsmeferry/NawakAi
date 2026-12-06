@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nawakai_dynamic_bg">#181622</color>
-    <color name="nawakai_dynamic_accent">#F472B6</color>
+    <color name="nawakai_dynamic_bg">#FFFFFF</color>
+    <color name="nawakai_dynamic_accent">#9333EA</color>
 </resources>

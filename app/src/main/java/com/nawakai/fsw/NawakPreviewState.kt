@@ -281,6 +281,8 @@ class NawakLocalStore(context: Context) {
 
     fun loadOnboardingDone(): Boolean = prefs.getBoolean("onboarding_done", false)
     fun saveOnboardingDone(done: Boolean) = prefs.edit().putBoolean("onboarding_done", done).apply()
+    fun loadAutoInstallApk(): Boolean = prefs.getBoolean("auto_install_apk", true)
+    fun saveAutoInstallApk(enabled: Boolean) = prefs.edit().putBoolean("auto_install_apk", enabled).apply()
 
     fun loadLanguage(): LanguageCode {
         val code = prefs.getString("language", "id")
