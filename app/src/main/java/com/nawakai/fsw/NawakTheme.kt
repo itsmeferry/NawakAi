@@ -22,83 +22,91 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 enum class NawakThemeMode(val label: String) {
-    SYSTEM("System"),
-    LIGHT("Light"),
-    DARK("Dark"),
-    DYNAMIC("Dynamic")
+    LIGHT("Terang"),
+    DARK("Gelap"),
+    SYSTEM("Otomatis")
 }
 
-object AuroraBrandTokens {
-    val AuroraInk = Color(0xFF13111C)
-    val AuroraPink = Color(0xFFF472B6)
-    val AuroraPearl = Color(0xFFFAF5FF)
-    val AuroraRose = Color(0xFFEC4899)
-    val SupportingVioletLight = Color(0xFF7541A8)
-    val SupportingVioletDark = Color(0xFFD7B8F4)
-    val SupportingSky = Color(0xFF61C6FC)
+enum class NawakLauncherPalette(val label: String, val primaryLight: Color, val primaryDark: Color, val containerLight: Color, val containerDark: Color) {
+    DINAMIS("Dinamis", Color(0xFFB83280), Color(0xFFF472B6), Color(0xFFF5E6F3), Color(0xFF3B263F)),
+    AURORA_PINK("Aurora Pink", Color(0xFFB83280), Color(0xFFF472B6), Color(0xFFF5E6F3), Color(0xFF3B263F)),
+    ROSE("Rose", Color(0xFFEC4899), Color(0xFFF9A8D4), Color(0xFFFCE7F3), Color(0xFF3B2038)),
+    VIOLET("Violet", Color(0xFF7C3AED), Color(0xFFDDD6FE), Color(0xFFEDE9FE), Color(0xFF292043)),
+    SKY("Sky", Color(0xFF0284C7), Color(0xFFBAE6FD), Color(0xFFE0F2FE), Color(0xFF162C3D))
 }
 
-val AuroraLightColorScheme: ColorScheme = lightColorScheme(
-    primary = Color(0xFFB83280),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF5E6F3),
-    onPrimaryContainer = Color(0xFFB83280),
-    secondary = Color(0xFF7541A8),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFEFE6FC),
-    onSecondaryContainer = Color(0xFF3B2356),
-    tertiary = Color(0xFF176A91),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFE3F1FD),
-    onTertiaryContainer = Color(0xFF06364D),
-    background = Color(0xFFFFFFFF),
-    onBackground = Color(0xFF241B2B),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF241B2B),
-    surfaceVariant = Color(0xFFF5EEFA),
-    onSurfaceVariant = Color(0xFF62566B),
-    outline = Color(0xFF85768D),
-    outlineVariant = Color(0xFFE3D4EB),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF5EEFA),
-    surfaceContainer = Color(0xFFFAF6FD),
-    surfaceContainerHigh = Color(0xFFF5E6F3),
-    surfaceContainerHighest = Color(0xFFEAE1F0)
-)
+enum class NawakSurfaceStyle(val label: String) {
+    KACA("Kaca"),
+    SOLID("Solid")
+}
 
-val AuroraDarkColorScheme: ColorScheme = darkColorScheme(
-    primary = Color(0xFFF9A8D4),
-    onPrimary = Color(0xFF48132F),
-    primaryContainer = Color(0xFF3B263F),
-    onPrimaryContainer = Color(0xFFF9A8D4),
-    secondary = Color(0xFFD7B8F4),
-    onSecondary = Color(0xFF3B2356),
-    secondaryContainer = Color(0xFF29203B),
-    onSecondaryContainer = Color(0xFFE9DCFF),
-    tertiary = Color(0xFF8DD8FA),
-    onTertiary = Color(0xFF06364D),
-    tertiaryContainer = Color(0xFF193042),
-    onTertiaryContainer = Color(0xFFC7EDFF),
-    background = Color(0xFF13111C),
-    onBackground = Color(0xFFF3EDF7),
-    surface = Color(0xFF13111C),
-    onSurface = Color(0xFFF3EDF7),
-    surfaceVariant = Color(0xFF2E273B),
-    onSurfaceVariant = Color(0xFFC5B9D1),
-    outline = Color(0xFF978A9E),
-    outlineVariant = Color(0xFF352D46),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF4A1D1B),
-    onErrorContainer = Color(0xFFFFB4AB),
-    surfaceContainerLowest = Color(0xFF13111C),
-    surfaceContainerLow = Color(0xFF1B1726),
-    surfaceContainer = Color(0xFF1E1A2A),
-    surfaceContainerHigh = Color(0xFF2E223B),
-    surfaceContainerHighest = Color(0xFF2F253E)
-)
+private fun buildLightScheme(palette: NawakLauncherPalette, glass: Boolean): ColorScheme {
+    val bgAlpha = if (glass) 0.92f else 1f
+    return lightColorScheme(
+        primary = palette.primaryLight,
+        onPrimary = Color.White,
+        primaryContainer = palette.containerLight,
+        onPrimaryContainer = Color(0xFF3B0E28),
+        secondary = Color(0xFF7541A8),
+        onSecondary = Color.White,
+        secondaryContainer = Color(0xFFEDE9FE),
+        onSecondaryContainer = Color(0xFF3B2356),
+        tertiary = Color(0xFF0284C7),
+        onTertiary = Color.White,
+        tertiaryContainer = Color(0xFFE0F2FE),
+        onTertiaryContainer = Color(0xFF06364D),
+        background = Color(0xFFFFFFFF),
+        onBackground = Color(0xFF181622),
+        surface = Color(0xFFFFFFFF),
+        onSurface = Color(0xFF181622),
+        surfaceVariant = Color(0xFFEAE1F0),
+        onSurfaceVariant = Color(0xFF62566B),
+        outline = Color(0xFF85768D),
+        outlineVariant = Color(0xFFE3D4EB),
+        error = Color(0xFFBA1A1A),
+        onError = Color.White,
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color(0xFFF5EEFA).copy(alpha = bgAlpha),
+        surfaceContainer = Color(0xFFFAF6FD).copy(alpha = bgAlpha),
+        surfaceContainerHigh = palette.containerLight,
+        surfaceContainerHighest = Color(0xFFEAE1F0)
+    )
+}
+
+private fun buildDarkScheme(palette: NawakLauncherPalette, glass: Boolean): ColorScheme {
+    val bgAlpha = if (glass) 0.88f else 1f
+    return darkColorScheme(
+        primary = palette.primaryDark,
+        onPrimary = Color(0xFF2B0C1E),
+        primaryContainer = palette.containerDark,
+        onPrimaryContainer = palette.primaryDark,
+        secondary = Color(0xFFD7B8F4),
+        onSecondary = Color(0xFF3B2356),
+        secondaryContainer = Color(0xFF29203B),
+        onSecondaryContainer = Color(0xFFE9DCFF),
+        tertiary = Color(0xFF8DD8FA),
+        onTertiary = Color(0xFF06364D),
+        tertiaryContainer = Color(0xFF193042),
+        onTertiaryContainer = Color(0xFFC7EDFF),
+        background = Color(0xFF13111C),
+        onBackground = Color(0xFFF3EDF7),
+        surface = Color(0xFF13111C),
+        onSurface = Color(0xFFF3EDF7),
+        surfaceVariant = Color(0xFF2E273B),
+        onSurfaceVariant = Color(0xFFC5B9D1),
+        outline = Color(0xFF978A9E),
+        outlineVariant = Color(0xFF352D46),
+        error = Color(0xFFFFB4AB),
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF4A1D1B),
+        onErrorContainer = Color(0xFFFFB4AB),
+        surfaceContainerLowest = Color(0xFF13111C),
+        surfaceContainerLow = Color(0xFF1B1726).copy(alpha = bgAlpha),
+        surfaceContainer = Color(0xFF1E1A2A).copy(alpha = bgAlpha),
+        surfaceContainerHigh = palette.containerDark,
+        surfaceContainerHighest = Color(0xFF2F253E)
+    )
+}
 
 val NawakTypography = Typography(
     headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
@@ -116,6 +124,8 @@ val NawakTypography = Typography(
 @Composable
 fun NawakTheme(
     themeMode: NawakThemeMode = NawakThemeMode.LIGHT,
+    palette: NawakLauncherPalette = NawakLauncherPalette.AURORA_PINK,
+    surfaceStyle: NawakSurfaceStyle = NawakSurfaceStyle.KACA,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -123,15 +133,16 @@ fun NawakTheme(
     val useDark = when (themeMode) {
         NawakThemeMode.LIGHT -> false
         NawakThemeMode.DARK -> true
-        NawakThemeMode.SYSTEM, NawakThemeMode.DYNAMIC -> systemDark
+        NawakThemeMode.SYSTEM -> systemDark
     }
-    val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val useDynamic = dynamicSupported && themeMode == NawakThemeMode.DYNAMIC
+    val useDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && palette == NawakLauncherPalette.DINAMIS
+    val isGlass = surfaceStyle == NawakSurfaceStyle.KACA
+
     val scheme = when {
         useDynamic && useDark -> dynamicDarkColorScheme(context)
         useDynamic && !useDark -> dynamicLightColorScheme(context)
-        useDark -> AuroraDarkColorScheme
-        else -> AuroraLightColorScheme
+        useDark -> buildDarkScheme(palette, isGlass)
+        else -> buildLightScheme(palette, isGlass)
     }
 
     val view = LocalView.current

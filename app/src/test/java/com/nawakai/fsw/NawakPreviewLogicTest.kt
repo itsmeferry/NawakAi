@@ -7,7 +7,7 @@ import org.junit.Test
 class NawakPreviewLogicTest {
 
     @Test
-    fun classifyWindowWidthDp_matchesApprovedBreakpoints() {
+    fun classifyWindowWidthDp_matchesAdaptiveBreakpoints() {
         assertEquals(NawakWindowSizeClass.COMPACT, classifyWindowWidthDp(360f))
         assertEquals(NawakWindowSizeClass.COMPACT, classifyWindowWidthDp(599.9f))
         assertEquals(NawakWindowSizeClass.MEDIUM, classifyWindowWidthDp(600f))
@@ -17,31 +17,33 @@ class NawakPreviewLogicTest {
     }
 
     @Test
-    fun initialConversation_containsMockupStepsAndUserPrompt() {
-        val initial = NawakPreviewDefaults.initialMessages()
-        assertEquals(2, initial.size)
-        assertEquals(MessageRole.USER, initial[0].role)
-        assertEquals(MessageRole.ASSISTANT, initial[1].role)
-        assertEquals(3, initial[1].steps.size)
-        assertEquals("01", initial[1].steps[0].number)
+    fun bottomSwitcher_hasExactlyTwoOptions() {
+        assertEquals(listOf(BottomSwitchMode.OBROLAN, BottomSwitchMode.STUDIO), BottomSwitchMode.entries)
     }
 
     @Test
-    fun recentConversations_containsPhase01SampleThreads() {
-        val recent = NawakPreviewDefaults.recentConversations
-        assertEquals(3, recent.size)
-        assertTrue(recent.any { it.title == "Campaign concept" })
-        assertTrue(recent.any { it.title == "Product roadmap" })
+    fun navigationDrawer_hasSevenOfficialDestinations() {
+        assertEquals(7, NawakDestination.entries.size)
+        assertTrue(NawakDestination.entries.contains(NawakDestination.STUDIO))
+        assertTrue(NawakDestination.entries.contains(NawakDestination.OMNIBRAIN))
     }
 
     @Test
-    fun simulatedReply_labelsLocalPreviewAndAttachment() {
-        val reply = buildSimulatedAssistantReply(
-            prompt = "Test Phase 01",
-            attachment = AttachmentDraft("att-1", "phase-01-spec.pdf", "240 KB")
-        )
-        assertTrue(reply.contains("Test Phase 01"))
-        assertTrue(reply.contains("phase-01-spec.pdf"))
-        assertTrue(reply.contains("lokal"))
+    fun filterConversations_searchesAndFiltersProperly() {
+        val sample = NawakPreviewDefaults.initialConversations()
+        val pinned = filterConversations(sample, "", HistoryFilter.PIN)
+        assertEquals(1, pinned.size)
+        assertEquals("conv-launch", pinned[0].id)
+
+        val omni = filterConversations(sample, "omniroute", HistoryFilter.SEMUA)
+        assertEquals(1, omni.size)
+        assertEquals("conv-omni", omni[0].id)
+    }
+
+    @Test
+    fun localization_supportsIdEnJv() {
+        assertEquals("Pengaturan", stringsFor(LanguageCode.ID).settingsTitle)
+        assertEquals("Settings", stringsFor(LanguageCode.EN).settingsTitle)
+        assertEquals("Setelan", stringsFor(LanguageCode.JV).settingsTitle)
     }
 }

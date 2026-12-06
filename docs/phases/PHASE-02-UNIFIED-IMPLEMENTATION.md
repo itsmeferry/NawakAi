@@ -1,0 +1,28 @@
+# Phase 02 — Unified Implementation Report (`v0.2.0`)
+
+## Ringkasan Implementasi
+
+Phase 02 menerapkan spesifikasi `assets/Nawakai Concept Blueprint.md` dan 16 layar referensi pada `assets/NawakAi-Mockups.zip` secara konsisten di **Web PWA** dan **Aplikasi Android Jetpack Compose (`com.nawakai.fsw`, `versionCode = 2`, `versionName = "0.2.0"`)**.
+
+## Komponen yang Diterapkan & Terverifikasi
+
+1. **Navigasi & Switcher Resmi (§2.1 Blueprint):**
+   - Switcher bawah di atas composer kini berisi tepat **2 opsi**: `Obrolan` | `Studio`.
+   - Navigation Drawer / Sidebar berisi `+ Percakapan baru`, 7 menu utama (`Obrolan`, `NawakStudio`, `Workspace`, `Explore skills`, `OmniBrain`, `History`, `Settings`), **Instant History Search** (`Cari percakapan...`, filter `Semua | Obrolan | Studio | Pin`, grup `Hari Ini` / `Minggu Ini`), dan footer `itsmefsw • v0.2.0 • API 37`.
+2. **Backend Gemini API & WebSocket (`server.ts`):**
+   - `POST /api/chat/stream`: SSE real-time dengan `@google/genai` (`gemini-4-hydrogen`), mendukung `systemInstruction` dinamis (Kepribadian, Bahasa `ID | EN | JV`, Workspace, Skills aktif) dan Google Search Grounding.
+   - `POST /api/studio/run`: eksekusi `Run 3 Agents Parallel` (`Nawak Deep Analyst`, `Nawak Fast Executor`, `Nawak Humor Agent`) menggunakan `Promise.all`, preset `ThinkingLevel`, JSON Schema opsional, dan Grounding.
+   - `WebSocket /api/live`: jembatan audio real-time ke `gemini-4-live` (`Modality.AUDIO`, transkrip input/output, plus fallback input teks bila izin mikrofon browser dibatasi).
+   - `GET /api/omnibrain/status` & `POST /api/omnibrain/probe`: telemetri permintaan, latensi, status Circuit Breaker (`CLOSED` / `HALF_OPEN` / `OPEN`), serta probe gateway HTTPS eksternal dengan validasi anti-SSRF.
+3. **PWA & Persistensi Lokal:**
+   - Web menggunakan `vite-plugin-pwa` (Web App Manifest, Workbox service worker, ikon 192/512/maskable + Apple Touch Icon, tombol in-app install, indikator offline) dan **IndexedDB** (`nawakai_phase02_db`).
+   - Android menggunakan `SharedPreferences` JSON persistence (`NawakLocalStore`) dan `HttpURLConnection` SSE/REST bridge (`NawakApiClient`).
+4. **Tema & Adaptif Multi-Platform:**
+   - 5 palet launcher (`Dinamis`, `Aurora Pink`, `Rose`, `Violet`, `Sky`), mode `Terang | Gelap | Otomatis`, gaya permukaan `Kaca | Solid`, bahasa `ID | EN | JV`, dan tata letak responsif HP, Foldable 2-Pane, Tablet/iPad, dan Desktop 3-Zona.
+   - Ikon launcher resmi tetap menggunakan foreground transparan tanpa kotak hitam (`nawakai_mascot_foreground.png` + `ic_launcher_clean_fg.xml`).
+
+## Batasan Kejujuran (Verified vs Device-Dependent / Deferred)
+
+- **Android SDK Target CI:** `app/build.gradle.kts` mempertahankan `compileSdk = 36` / `targetSdk = 36` (dengan `versionCode = 2`, `versionName = "0.2.0"`) agar pipeline GitHub Actions `platforms;android-36` tetap stabil; label UI menampilkan `API 37` sesuai target spesifikasi, sedangkan API 37 native (`Handoff` OS API khusus API 37 / `ProgressStyle` OS-level) didelegasikan ke intent Android `ACTION_SEND` dan `NotificationCompat` progress notification standar yang kompatibel lintas versi Android.
+- **Cloud Sync (Firestore):** Persistensi lintas sesi saat ini berjalan penuh secara lokal-first (`IndexedDB` di Web, `SharedPreferences` di Android); sinkronisasi cloud multi-perangkat via Firebase Firestore belum diaktifkan dan dapat ditambahkan setelah provisioning proyek Firebase disetujui.
+- **Uji Perangkat Fisik:** Pengujian audio mikrofon fisik NawakLive dan tampilan lipat fisik Foldable bergantung pada perangkat nyata/emulator yang tidak berjalan di sandbox CI headless.
