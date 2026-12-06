@@ -414,8 +414,14 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
           workspaceProject: workspaceBrief,
         }),
       });
-      const data = (await res.json()) as { ok: boolean; reply?: string; error?: string };
-      if (data.ok && data.reply) {
+      const rawText = await res.text();
+      let data: { ok?: boolean; reply?: string; error?: string } = {};
+      try {
+        data = JSON.parse(rawText) as { ok?: boolean; reply?: string; error?: string };
+      } catch {
+        data = { ok: false, error: `HTTP ${res.status} dari server NawakLive.` };
+      }
+      if (res.ok && data.ok && data.reply) {
         setReplyText(data.reply);
         if (typeof window !== 'undefined' && 'speechSynthesis' in window && !muted) {
           window.speechSynthesis.cancel();
@@ -483,6 +489,9 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                  window.speechSynthesis.cancel();
+                }
                 onSendToChat(voiceInput.trim());
                 onClose();
               }}

@@ -427,6 +427,8 @@ export const OmniBrainView: React.FC<OmniBrainViewProps> = ({
         const data = (await res.json()) as OmniBrainStatusResponse;
         setStatus(data);
       }
+    } catch {
+      setProbeMessage('Tidak dapat terhubung ke server OmniBrain.');
     } finally {
       setLoading(false);
     }
@@ -443,6 +445,8 @@ export const OmniBrainView: React.FC<OmniBrainViewProps> = ({
       if (res.ok) {
         await fetchStatus();
       }
+    } catch {
+      setProbeMessage('Gagal merotasi circuit breaker saat luring.');
     } finally {
       setRotating(false);
     }
@@ -458,7 +462,13 @@ export const OmniBrainView: React.FC<OmniBrainViewProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: customGatewayUrl.trim() }),
       });
-      const data = (await res.json()) as { ok: boolean; message?: string; error?: string };
+      const raw = await res.text();
+      let data: { ok?: boolean; message?: string; error?: string } = {};
+      try {
+        data = JSON.parse(raw) as { ok?: boolean; message?: string; error?: string };
+      } catch {
+        data = { ok: false, error: `HTTP ${res.status} dari gateway.` };
+      }
       setProbeMessage(data.ok ? data.message ?? 'Terhubung' : data.error ?? 'Gagal terhubung');
     } catch {
       setProbeMessage('Gagal menghubungi server lokal.');

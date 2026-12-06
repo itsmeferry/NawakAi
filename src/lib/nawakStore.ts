@@ -33,7 +33,7 @@ export const INITIAL_STATE: NawakPersistedState = {
   onboardingDone: false,
   language: 'id',
   personality: 'humble',
-  themeMode: 'light',
+  themeMode: 'system',
   palette: 'aurora_pink',
   surfaceStyle: 'kaca',
   activeWorkspaceId: 'ws-nawakai',
@@ -68,15 +68,38 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+const VALID_LANGUAGES: LanguageCode[] = ['id', 'en', 'jv'];
+const VALID_PERSONALITIES: PersonalityMode[] = ['humble', 'ceria', 'studio'];
+const VALID_THEMES: NawakThemeMode[] = ['light', 'dark', 'system'];
+const VALID_PALETTES: NawakLauncherPalette[] = ['dinamis', 'aurora_pink', 'rose', 'violet', 'sky'];
+const VALID_SURFACES: NawakSurfaceStyle[] = ['kaca', 'solid'];
+
 function sanitizeState(raw: Partial<NawakPersistedState>): NawakPersistedState {
   const merged: NawakPersistedState = {
     ...INITIAL_STATE,
     ...raw,
+    language: VALID_LANGUAGES.includes(raw.language as LanguageCode)
+      ? (raw.language as LanguageCode)
+      : INITIAL_STATE.language,
+    personality: VALID_PERSONALITIES.includes(raw.personality as PersonalityMode)
+      ? (raw.personality as PersonalityMode)
+      : INITIAL_STATE.personality,
+    themeMode: VALID_THEMES.includes(raw.themeMode as NawakThemeMode)
+      ? (raw.themeMode as NawakThemeMode)
+      : INITIAL_STATE.themeMode,
+    palette: VALID_PALETTES.includes(raw.palette as NawakLauncherPalette)
+      ? (raw.palette as NawakLauncherPalette)
+      : INITIAL_STATE.palette,
+    surfaceStyle: VALID_SURFACES.includes(raw.surfaceStyle as NawakSurfaceStyle)
+      ? (raw.surfaceStyle as NawakSurfaceStyle)
+      : INITIAL_STATE.surfaceStyle,
     conversations: Array.isArray(raw.conversations) && raw.conversations.length > 0
       ? raw.conversations.map((c) => ({
           ...c,
           pinned: Boolean(c.pinned),
-          messages: Array.isArray(c.messages) ? c.messages : [],
+          messages: Array.isArray(c.messages)
+            ? c.messages.map((m) => ({ ...m, isStreaming: false }))
+            : [],
         }))
       : INITIAL_STATE.conversations,
     workspaces: Array.isArray(raw.workspaces) && raw.workspaces.length > 0

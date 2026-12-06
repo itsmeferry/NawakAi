@@ -17,15 +17,15 @@ class NawakAiComposeUiTest {
     fun onboardingOrHome_rendersCleanly() {
         composeRule.onNodeWithText("Halo, aku NawakAi!").assertIsDisplayed()
         composeRule.onNodeWithText("Mulai Ngobrol").performClick()
-        composeRule.onNodeWithText("Selamat datang kembali").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Buka menu geser").assertIsDisplayed()
     }
 
     @Test
-    fun bottomSwitcher_switchesBetweenObrolanAndStudio() {
+    fun drawerAndStudio_navigateCleanly() {
         composeRule.onNodeWithText("Mulai Ngobrol").performClick()
-        composeRule.onNodeWithText("Studio").performClick()
+        composeRule.onNodeWithContentDescription("Buka menu geser").performClick()
+        composeRule.onNodeWithText("NawakStudio").performClick()
         composeRule.onNodeWithText("Run 3 Agents Parallel").assertIsDisplayed()
-        composeRule.onNodeWithText("Obrolan").performClick()
         composeRule.onNodeWithContentDescription("Buka menu geser").performClick()
         composeRule.onNodeWithText("OmniBrain").assertIsDisplayed()
     }

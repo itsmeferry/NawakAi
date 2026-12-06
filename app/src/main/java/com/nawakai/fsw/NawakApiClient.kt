@@ -9,7 +9,9 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,7 +25,8 @@ data class ServerStreamResult(
     val text: String,
     val model: String? = null,
     val latencyMs: Long? = null,
-    val error: String? = null
+    val error: String? = null,
+    val cancelled: Boolean = false
 )
 
 data class StudioRunResponse(
@@ -60,8 +63,9 @@ object NawakApiClient {
             )
         }
         val start = System.currentTimeMillis()
-        runCatching {
-            val conn = (URL("$base/api/health").openConnection() as HttpURLConnection).apply {
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL("$base/api/health").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 6000
                 readTimeout = 6000
@@ -70,18 +74,20 @@ object NawakApiClient {
             val latency = (System.currentTimeMillis() - start).coerceAtLeast(1L)
             val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.readText().orEmpty()
-            conn.disconnect()
             if (code in 200..299) {
                 HealthCheckResponse(ok = true, message = "Terhubung (HTTP $code) · ${latency}ms", latencyMs = latency)
             } else {
                 HealthCheckResponse(ok = false, message = "HTTP $code: $body", latencyMs = latency)
             }
-        }.getOrElse { err ->
+        } catch (err: Exception) {
+            if (err is CancellationException) throw err
             HealthCheckResponse(
                 ok = false,
                 message = err.message ?: "Gagal menghubungi server.",
                 latencyMs = (System.currentTimeMillis() - start).coerceAtLeast(1L)
             )
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -93,6 +99,7 @@ object NawakApiClient {
         language: LanguageCode,
         workspaceBrief: String,
         activeSkills: List<String>,
+        attachmentLabel: String = "",
         onDelta: suspend (String) -> Unit
     ): ServerStreamResult = withContext(Dispatchers.IO) {
         val base = normalizeBaseUrl(baseUrlRaw)
@@ -100,12 +107,15 @@ object NawakApiClient {
             return@withContext ServerStreamResult(
                 ok = false,
                 text = "",
-                error = "URL server NawakAi belum diisi. Buka menu OmniBrain atau Settings untuk mengisi URL aplikasi NawakAi Web kamu."
+                error = "URL server NawakAi belum diisi. Atur URL Web Preview kamu di menu OmniBrain terlebih dahulu."
             )
         }
+
         val start = System.currentTimeMillis()
-        runCatching {
-            val conn = (URL("$base/api/chat/stream").openConnection() as HttpURLConnection).apply {
+        var conn: HttpURLConnection? = null
+        val accumulated = StringBuilder()
+        try {
+            conn = (URL("$base/api/chat/stream").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 12000
@@ -119,6 +129,7 @@ object NawakApiClient {
                 put("personality", personality.id)
                 put("language", language.code)
                 put("workspaceProject", workspaceBrief)
+                put("attachmentLabel", attachmentLabel)
                 val histArr = JSONArray()
                 history.takeLast(10).forEach { m ->
                     histArr.put(JSONObject().apply {
@@ -139,7 +150,6 @@ object NawakApiClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
-                conn.disconnect()
                 return@withContext ServerStreamResult(
                     ok = false,
                     text = "",
@@ -147,34 +157,36 @@ object NawakApiClient {
                 )
             }
 
-            val accumulated = StringBuilder()
             var finalModel: String? = null
             var finalLatency: Long? = null
             var streamErr: String? = null
 
             BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
                 var line = reader.readLine()
-                while (line != null) {
-                    if (line.startsWith("data: ")) {
-                        val jsonStr = line.removePrefix("data: ").trim()
+                while (line != null && isActive) {
+                    val trimmedLine = line.trim()
+                    if (trimmedLine.startsWith("data: ")) {
+                        val jsonStr = trimmedLine.removePrefix("data: ").trim()
                         if (jsonStr.isNotEmpty()) {
-                            val obj = JSONObject(jsonStr)
-                            when (obj.optString("type")) {
-                                "delta" -> {
-                                    val delta = obj.optString("text", "")
-                                    if (delta.isNotEmpty()) {
-                                        accumulated.append(delta)
-                                        withContext(Dispatchers.Main) {
-                                            onDelta(accumulated.toString())
+                            runCatching {
+                                val obj = JSONObject(jsonStr)
+                                when (obj.optString("type")) {
+                                    "delta" -> {
+                                        val delta = obj.optString("text", "")
+                                        if (delta.isNotEmpty()) {
+                                            accumulated.append(delta)
+                                            withContext(Dispatchers.Main) {
+                                                onDelta(accumulated.toString())
+                                            }
                                         }
                                     }
-                                }
-                                "done" -> {
-                                    finalModel = obj.optString("model", "gemini-4-hydrogen")
-                                    finalLatency = obj.optLong("latencyMs", System.currentTimeMillis() - start)
-                                }
-                                "error" -> {
-                                    streamErr = obj.optString("error", "Streaming gagal")
+                                    "done" -> {
+                                        finalModel = obj.optString("model", "gemini-4-hydrogen")
+                                        finalLatency = obj.optLong("latencyMs", System.currentTimeMillis() - start)
+                                    }
+                                    "error" -> {
+                                        streamErr = obj.optString("error", "Streaming gagal")
+                                    }
                                 }
                             }
                         }
@@ -182,7 +194,14 @@ object NawakApiClient {
                     line = reader.readLine()
                 }
             }
-            conn.disconnect()
+
+            if (!isActive) {
+                return@withContext ServerStreamResult(
+                    ok = false,
+                    text = accumulated.toString(),
+                    cancelled = true
+                )
+            }
 
             if (streamErr != null) {
                 ServerStreamResult(ok = false, text = accumulated.toString(), error = streamErr)
@@ -194,12 +213,17 @@ object NawakApiClient {
                     latencyMs = finalLatency ?: (System.currentTimeMillis() - start)
                 )
             }
-        }.getOrElse { err ->
+        } catch (err: Exception) {
+            if (err is CancellationException) {
+                throw err
+            }
             ServerStreamResult(
                 ok = false,
-                text = "",
+                text = accumulated.toString(),
                 error = err.message ?: "Gagal menghubungi server NawakAi."
             )
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -215,17 +239,20 @@ object NawakApiClient {
         if (base.isEmpty()) {
             return@withContext StudioRunResponse(
                 ok = false,
-                error = "URL server NawakAi belum diisi. Atur di menu OmniBrain atau Settings terlebih dahulu."
+                error = "URL server NawakAi belum diisi. Atur URL Web Preview kamu di menu OmniBrain terlebih dahulu."
             )
         }
-        runCatching {
-            val conn = (URL("$base/api/studio/run").openConnection() as HttpURLConnection).apply {
+
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL("$base/api/studio/run").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 15000
                 readTimeout = 60000
                 setRequestProperty("Content-Type", "application/json")
             }
+
             val body = JSONObject().apply {
                 put("prompt", prompt)
                 put("systemInstruction", systemInstruction)
@@ -239,8 +266,6 @@ object NawakApiClient {
             val code = conn.responseCode
             val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.readText().orEmpty()
-            conn.disconnect()
-
             val parsed = JSONObject(raw)
             if (code !in 200..299 || !parsed.optBoolean("ok", false)) {
                 return@withContext StudioRunResponse(
@@ -248,7 +273,6 @@ object NawakApiClient {
                     error = parsed.optString("error", "HTTP $code gagal memanggil /api/studio/run")
                 )
             }
-
             val arr = parsed.optJSONArray("agents") ?: JSONArray()
             val list = (0 until arr.length()).map { i ->
                 val a = arr.getJSONObject(i)
@@ -261,8 +285,11 @@ object NawakApiClient {
                 )
             }
             StudioRunResponse(ok = true, agents = list)
-        }.getOrElse { err ->
+        } catch (err: Exception) {
+            if (err is CancellationException) throw err
             StudioRunResponse(ok = false, error = err.message ?: "Eksekusi NawakStudio gagal.")
+        } finally {
+            conn?.disconnect()
         }
     }
 }
@@ -279,7 +306,6 @@ object NawakSystemIntegration {
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) return
         }
-
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -287,14 +313,12 @@ object NawakSystemIntegration {
             NotificationManager.IMPORTANCE_LOW
         )
         nm.createNotificationChannel(channel)
-
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.nawakai_mascot_foreground)
             .setContentTitle(title)
             .setContentText(if (finished) "3 Agen NawakStudio selesai" else "Menjalankan agen $step/$total")
             .setOngoing(!finished)
             .setProgress(total, step, false)
-
         NotificationManagerCompat.from(context).notify(NOTIF_ID, builder.build())
     }
 

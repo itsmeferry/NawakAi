@@ -185,6 +185,7 @@ export default function App() {
   };
 
   const handleNewChat = () => {
+    streamAbortRef.current?.abort();
     const id = `conv-${Date.now()}`;
     const fresh: ConversationItem = {
       id,
@@ -207,6 +208,9 @@ export default function App() {
   };
 
   const handleSelectConversation = (conv: ConversationItem) => {
+    if (conv.id !== state.activeConvId) {
+      streamAbortRef.current?.abort();
+    }
     updateState((prev) => ({ ...prev, activeConvId: conv.id }));
     setBottomMode(conv.mode);
     setDestination(conv.mode === 'studio' ? 'studio' : 'obrolan');
@@ -549,9 +553,8 @@ export default function App() {
       ? 'bg-[var(--nawak-bg)]/85 backdrop-blur-md'
       : 'bg-[var(--nawak-bg)]';
 
-  const currentComposerValue = destination === 'studio' ? studioPrompt : draft;
-  const hasComposerText = currentComposerValue.trim().length > 0;
-  const composerBusy = destination === 'studio' ? studioRunning : isStreaming;
+  const hasComposerText = draft.trim().length > 0;
+  const composerBusy = isStreaming;
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[var(--nawak-bg)] text-[var(--nawak-text)]">
@@ -986,7 +989,10 @@ export default function App() {
                   onFilterChange={setHistoryFilter}
                   onOpenConversation={handleSelectConversation}
                   onTogglePin={handleTogglePin}
-                  onDeleteConversation={(id) =>
+                  onDeleteConversation={(id) => {
+                    if (id === state.activeConvId) {
+                      streamAbortRef.current?.abort();
+                    }
                     updateState((prev) => {
                       const next = prev.conversations.filter((c) => c.id !== id);
                       return {
@@ -995,8 +1001,8 @@ export default function App() {
                         activeConvId:
                           prev.activeConvId === id ? next[0]?.id ?? '' : prev.activeConvId,
                       };
-                    })
-                  }
+                    });
+                  }}
                   onNewChat={handleNewChat}
                   strings={strings}
                 />
@@ -1151,7 +1157,7 @@ export default function App() {
 
                   <input
                     type="text"
-                    value={currentComposerValue}
+                    value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder={
                       bottomMode === 'studio'

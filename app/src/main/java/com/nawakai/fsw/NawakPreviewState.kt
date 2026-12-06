@@ -31,10 +31,10 @@ enum class LanguageCode(val code: String, val shortLabel: String) {
     JV("jv", "JV")
 }
 
-enum class PersonalityMode(val id: String, val label: String, val desc: String) {
-    HUMBLE("humble", "Humble & Ramah", "Membumi, sopan, hangat, dan solutif."),
-    CERIA("ceria", "Ceria & Funny", "Enerjik, santai, dengan humor ringan khas Nawak."),
-    STUDIO("studio", "Mode Serius Studio", "Padat, teknis, fokus arsitektur dan eksekusi.")
+enum class PersonalityMode(val id: String, val label: String, val desc: String, val moodText: String) {
+    HUMBLE("humble", "Humble & Ramah", "Membumi, sopan, hangat, dan solutif.", "Hangat, santun, siap bantu pelan-pelan"),
+    CERIA("ceria", "Ceria & Funny", "Enerjik, santai, dengan humor ringan khas Nawak.", "Asyik, penuh energi, dan selalu positif!"),
+    STUDIO("studio", "Mode Serius Studio", "Padat, teknis, fokus arsitektur dan eksekusi.", "Fokus arsitektur, padat, & siap eksekusi")
 }
 
 enum class HistoryFilter(val label: String) {
@@ -52,46 +52,62 @@ data class NawakStrings(
     val taglineShort: String,
     val newChat: String,
     val greetingTitle: String,
+    val heroChatTitle: String,
+    val heroStudioTitle: String,
     val composerPlaceholder: String,
+    val studioPromptShort: String,
     val studioPlaceholder: String,
     val searchHistoryPlaceholder: String,
     val settingsTitle: String,
-    val listeningLabel: String
+    val listeningLabel: String,
+    val startPromptSuggestion: String
 )
 
 fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
     LanguageCode.ID -> NawakStrings(
         tagline = "Satu Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepat!",
         taglineShort = "Satu Nawak, Sejuta Akal",
-        newChat = "Percakapan baru",
+        newChat = "Obrolan baru",
         greetingTitle = "Selamat datang kembali",
-        composerPlaceholder = "Tulis pesan untuk NawakAi...",
+        heroChatTitle = "Halo, mari kita bahas lebih lanjut",
+        heroStudioTitle = "Ada yang bisa saya bantu?",
+        composerPlaceholder = "Tanya NawakAi...",
+        studioPromptShort = "Deskripsikan tugas...",
         studioPlaceholder = "Tulis instruksi NawakStudio...",
-        searchHistoryPlaceholder = "Cari percakapan...",
+        searchHistoryPlaceholder = "Cari obrolan...",
         settingsTitle = "Pengaturan",
-        listeningLabel = "Aku dengerin, Nawak..."
+        listeningLabel = "Aku dengerin, Nawak...",
+        startPromptSuggestion = "Susun rencana peluncuran produk digital"
     )
     LanguageCode.EN -> NawakStrings(
         tagline = "One Companion, Endless Ingenuity. Casual Chat, Fast Execution!",
         taglineShort = "One Companion, Endless Ideas",
-        newChat = "New conversation",
+        newChat = "New chat",
         greetingTitle = "Welcome back",
-        composerPlaceholder = "Message NawakAi...",
+        heroChatTitle = "Hello, let's discuss more",
+        heroStudioTitle = "How can I help you?",
+        composerPlaceholder = "Ask NawakAi...",
+        studioPromptShort = "Describe studio task...",
         studioPlaceholder = "Write NawakStudio instruction...",
-        searchHistoryPlaceholder = "Search conversations...",
+        searchHistoryPlaceholder = "Search chats...",
         settingsTitle = "Settings",
-        listeningLabel = "Listening closely, Nawak..."
+        listeningLabel = "Listening closely, Nawak...",
+        startPromptSuggestion = "Draft a digital product launch plan"
     )
     LanguageCode.JV -> NawakStrings(
         tagline = "Siji Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepet!",
         taglineShort = "Siji Nawak, Sejuta Akal",
         newChat = "Obrolan anyar",
         greetingTitle = "Sugeng rawuh malih",
-        composerPlaceholder = "Tulis pesen gawe NawakAi...",
+        heroChatTitle = "Halo, ayo dirembug bareng",
+        heroStudioTitle = "Ana sing bisa dakrewangi?",
+        composerPlaceholder = "Takon NawakAi...",
+        studioPromptShort = "Jlentrehno tugas studio...",
         studioPlaceholder = "Tulis instruksi NawakStudio...",
         searchHistoryPlaceholder = "Golek obrolan...",
         settingsTitle = "Setelan",
-        listeningLabel = "Aku ngrungokno, Nawak..."
+        listeningLabel = "Aku ngrungokno, Nawak...",
+        startPromptSuggestion = "Gawe rencana peluncuran produk digital"
     )
 }
 
@@ -159,27 +175,55 @@ data class StudioAgentResultItem(
 object NawakPreviewDefaults {
     val defaultLaunchSteps = listOf(
         PlanStepItem("01", "Persiapan & validasi", "Target pengguna · riset · positioning"),
-        PlanStepItem("02", "Build & soft launch", "MVP · uji terbatas · feedback"),
-        PlanStepItem("03", "Launch & optimasi", "Rilis · pantau · iterasi")
+        PlanStepItem("02", "Build & soft launch", "MVP · uji terbatas · feedback awal"),
+        PlanStepItem("03", "Launch & optimasi", "Rilis penuh · pantau metrik · iterasi")
     )
 
     val defaultWorkspaces = listOf(
-        WorkspaceProjectItem("ws-wargakita", "WargaKITA App (v1.16)", "Kolaborasi Tim & UI", "Aktif", "Aplikasi komunitas warga dengan fitur laporan cepat dan jadwal ronda."),
-        WorkspaceProjectItem("ws-nawakai", "NawakAi Phase 02", "Model & Integrasi API", "Pengembangan", "Asisten AI multi-platform NawakAi dengan Gemini API, NawakStudio & OmniBrain."),
-        WorkspaceProjectItem("ws-horor", "Konten Horor FBiohazardID", "Skrip & Storyboard", "Draf", "Narasi cerita misteri atmosferik dengan hook pembuka kuat.")
+        WorkspaceProjectItem(
+            id = "ws-wargakita",
+            name = "WargaKITA App (v1.16)",
+            subtitle = "Kolaborasi Tim & UI",
+            status = "Aktif",
+            brief = "Aplikasi komunitas warga dengan fitur laporan cepat dan jadwal ronda."
+        ),
+        WorkspaceProjectItem(
+            id = "ws-nawakai",
+            name = "NawakAi Phase 02",
+            subtitle = "Model & Integrasi API",
+            status = "Pengembangan",
+            brief = "Asisten AI multi-platform NawakAi dengan Gemini API, NawakStudio & OmniBrain."
+        ),
+        WorkspaceProjectItem(
+            id = "ws-horor",
+            name = "Konten Horor FBiohazardID",
+            subtitle = "Skrip & Storyboard",
+            status = "Draf",
+            brief = "Narasi cerita misteri atmosferik dengan hook pembuka kuat."
+        )
     )
 
     val defaultSavedPrompts = listOf(
-        SavedPromptItem("tpl-1", "Template Ideasi Konten", "Buatkan 3 konsep konten peluncuran fitur baru dengan hook kuat.", "Struktur hook, isi ringkas, dan CTA."),
-        SavedPromptItem("tpl-2", "Optimasi Kode & Arsitektur", "Audit bottleneck performa backend async dan langkah optimasi.", "Fokus konkurensi dan error handling.")
+        SavedPromptItem(
+            id = "tpl-1",
+            title = "Template Ideasi Konten",
+            prompt = "Buatkan 3 konsep konten peluncuran fitur baru NawakAi dengan hook pembuka yang kuat.",
+            systemInstruction = "Susun dengan format hook, isi ringkas, dan CTA yang jelas."
+        ),
+        SavedPromptItem(
+            id = "tpl-2",
+            title = "Optimasi Kode & Arsitektur",
+            prompt = "Audit bottleneck performa backend async dan susun langkah optimasi yang terukur.",
+            systemInstruction = "Fokus pada konkurensi, streaming SSE, dan error handling yang tangguh."
+        )
     )
 
     val defaultSkills = listOf(
-        SkillModuleItem("sk-malang", "Malang Slang Buddy", "Asisten bahasa slang khas Malang (walikan).", "Kreatif", true, "Gunakan sapaan akrab Malang seperlunya."),
-        SkillModuleItem("sk-kotlin", "Kotlin & Compose Architect", "Ahli visual, UI, & logic untuk Android modern.", "Coding", true, "Prioritaskan Jetpack Compose bersih dan Material 3."),
-        SkillModuleItem("sk-omni", "OmniRoute Parallel Helper", "Optimasi rute paralel & rotasi fallback.", "Coding", true, "Sertakan strategi concurrency dan fallback."),
-        SkillModuleItem("sk-hook", "Content & Gaming Hook", "Bikin hook tulisan seru & analisis tren kreatif.", "Kreatif", false, "Buka dengan hook 1 kalimat yang memancing rasa ingin tahu."),
-        SkillModuleItem("sk-warga", "WargaKITA Sync", "Hubungkan konteks komunitas & jadwal warga lokal.", "Produktivitas", false, "Format info warga secara ringkas dan jelas.")
+        SkillModuleItem("sk-malang", "Malang Slang Buddy", "Asisten bahasa slang khas Malang (walikan) yang akrab.", "Kreatif", true, "Gunakan sapaan akrab Malang (Nawak/Kera) secara natural bila sesuai konteks."),
+        SkillModuleItem("sk-kotlin", "Kotlin & Compose Architect", "Ahli visual, UI, & arsitektur Android Material 3 modern.", "Coding", true, "Prioritaskan arsitektur bersih, komponen modular, dan aksesibilitas tinggi."),
+        SkillModuleItem("sk-omni", "OmniRoute Parallel Helper", "Optimasi rute paralel, 6-factor scoring, & circuit breaker.", "Coding", true, "Sertakan strategi konkurensi, latensi rendah, dan fallback yang aman."),
+        SkillModuleItem("sk-hook", "Content & Gaming Hook", "Merancang hook tulisan seru dan analisis tren kreatif.", "Kreatif", false, "Buka dengan hook 1 kalimat yang memancing rasa ingin tahu pembaca."),
+        SkillModuleItem("sk-warga", "WargaKITA Sync", "Menghubungkan konteks komunitas & jadwal kegiatan warga.", "Produktivitas", false, "Format informasi komunitas secara ringkas, sopan, dan mudah dibaca.")
     )
 
     val sampleAttachments = listOf(
@@ -199,16 +243,16 @@ object NawakPreviewDefaults {
                 PreviewMessage(
                     id = "msg-1",
                     role = MessageRole.USER,
-                    text = "Bantu aku menyusun rencana peluncuran.",
+                    text = "Bantu aku menyusun rencana peluncuran produk digital.",
                     timestamp = "09:41"
                 ),
                 PreviewMessage(
                     id = "msg-2",
                     role = MessageRole.ASSISTANT,
-                    text = "Tentu. Kita bagi menjadi tiga tahap agar terukur:",
+                    text = "Tentu, kita bagi rencana peluncuran menjadi tiga tahap agar eksekusinya terukur:",
                     timestamp = "09:41",
                     modelLabel = "gemini-4-hydrogen",
-                    latencyMs = 142L,
+                    latencyMs = 142,
                     steps = defaultLaunchSteps
                 )
             )
@@ -297,8 +341,8 @@ class NawakLocalStore(context: Context) {
     fun savePersonality(p: PersonalityMode) = prefs.edit().putString("personality", p.id).apply()
 
     fun loadThemeMode(): NawakThemeMode {
-        val name = prefs.getString("theme_mode", NawakThemeMode.LIGHT.name)
-        return NawakThemeMode.entries.firstOrNull { it.name == name } ?: NawakThemeMode.LIGHT
+        val name = prefs.getString("theme_mode", NawakThemeMode.SYSTEM.name)
+        return NawakThemeMode.entries.firstOrNull { it.name == name } ?: NawakThemeMode.SYSTEM
     }
     fun saveThemeMode(mode: NawakThemeMode) = prefs.edit().putString("theme_mode", mode.name).apply()
 
@@ -338,13 +382,33 @@ class NawakLocalStore(context: Context) {
                 val msgsArr = obj.optJSONArray("messages") ?: JSONArray()
                 val msgs = (0 until msgsArr.length()).map { mIdx ->
                     val mObj = msgsArr.getJSONObject(mIdx)
+                    val stepsArr = mObj.optJSONArray("steps")
+                    val steps = if (stepsArr != null) {
+                        (0 until stepsArr.length()).map { sIdx ->
+                            val sObj = stepsArr.getJSONObject(sIdx)
+                            PlanStepItem(
+                                number = sObj.optString("number", "01"),
+                                title = sObj.optString("title", ""),
+                                subtitle = sObj.optString("subtitle", "")
+                            )
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    val feedbackName = mObj.optString("feedback", MessageFeedback.NONE.name)
+                    val feedback = MessageFeedback.entries.firstOrNull { it.name == feedbackName } ?: MessageFeedback.NONE
                     PreviewMessage(
                         id = mObj.getString("id"),
                         role = MessageRole.valueOf(mObj.getString("role")),
                         text = mObj.getString("text"),
                         timestamp = mObj.optString("timestamp", "Baru saja"),
                         modelLabel = mObj.optString("modelLabel", "").ifBlank { null },
-                        latencyMs = if (mObj.has("latencyMs")) mObj.getLong("latencyMs") else null
+                        latencyMs = if (mObj.has("latencyMs")) mObj.getLong("latencyMs") else null,
+                        steps = steps,
+                        attachmentLabel = mObj.optString("attachmentLabel", "").ifBlank { null },
+                        isStreaming = false,
+                        hasError = mObj.optBoolean("hasError", false),
+                        feedback = feedback
                     )
                 }
                 ConversationItem(
@@ -377,6 +441,20 @@ class NawakLocalStore(context: Context) {
                 mObj.put("timestamp", msg.timestamp)
                 if (msg.modelLabel != null) mObj.put("modelLabel", msg.modelLabel)
                 if (msg.latencyMs != null) mObj.put("latencyMs", msg.latencyMs)
+                if (msg.attachmentLabel != null) mObj.put("attachmentLabel", msg.attachmentLabel)
+                if (msg.hasError) mObj.put("hasError", true)
+                if (msg.feedback != MessageFeedback.NONE) mObj.put("feedback", msg.feedback.name)
+                if (msg.steps.isNotEmpty()) {
+                    val stepsArr = JSONArray()
+                    msg.steps.forEach { step ->
+                        stepsArr.put(JSONObject().apply {
+                            put("number", step.number)
+                            put("title", step.title)
+                            put("subtitle", step.subtitle)
+                        })
+                    }
+                    mObj.put("steps", stepsArr)
+                }
                 msgsArr.put(mObj)
             }
             obj.put("messages", msgsArr)
