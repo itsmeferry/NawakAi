@@ -1,9 +1,11 @@
 import {
   ConversationItem,
   LanguageCode,
+  NawakExpression,
+  NawakLauncherPalette,
   PersonalityMode,
-  SkillModuleItem,
   SavedPromptItem,
+  SkillModuleItem,
   WorkspaceProjectItem,
 } from '../types/nawak';
 
@@ -85,30 +87,185 @@ export const PERSONALITY_OPTIONS: Array<{
   id: PersonalityMode;
   label: string;
   desc: string;
+  expression: NawakExpression;
 }> = [
   {
     id: 'humble',
     label: 'Humble & Ramah',
     desc: 'Membumi, sopan, hangat, dan solutif.',
+    expression: 'hopeful',
   },
   {
     id: 'ceria',
     label: 'Ceria & Funny',
     desc: 'Enerjik, santai, dengan humor ringan Nawak.',
+    expression: 'joyful',
   },
   {
     id: 'studio',
     label: 'Mode Serius Studio',
     desc: 'Padat, teknis, fokus arsitektur & eksekusi.',
+    expression: 'curious',
   },
 ];
 
-export const PALETTE_OPTIONS = [
-  { id: 'nebula_lavender', label: 'Nebula', swatch: '#B78DF2', accent: '#644BBF' },
-  { id: 'golden_amber', label: 'Amber', swatch: '#D9A407', accent: '#BF800A' },
-  { id: 'deep_indigo', label: 'Indigo', swatch: '#6863F2', accent: '#4630D9' },
-  { id: 'dinamis', label: 'Dinamis', swatch: '#9333EA', accent: '#311F73' },
-] as const;
+export interface PaletteOption {
+  id: NawakLauncherPalette;
+  label: string;
+  fullName: string;
+  swatch: string;
+  accent: string;
+  darkBg: string;
+  lightBg: string;
+}
+
+export const PALETTE_OPTIONS: PaletteOption[] = [
+  {
+    id: 'hyper_lavender',
+    label: 'Nebula',
+    fullName: 'Hyper Lavender',
+    swatch: '#B78DF2',
+    accent: '#644BBF',
+    darkBg: '#0D0D0D',
+    lightBg: '#FAF8FF',
+  },
+  {
+    id: 'aurora_signature',
+    label: 'Signature',
+    fullName: 'Signature White',
+    swatch: '#FFFFFF',
+    accent: '#F472B6',
+    darkBg: '#12101A',
+    lightBg: '#FFFFFF',
+  },
+  {
+    id: 'aurora_light',
+    label: 'Pearl',
+    fullName: 'Aurora Pearl',
+    swatch: '#FAF5FF',
+    accent: '#EC4899',
+    darkBg: '#161021',
+    lightBg: '#FAF5FF',
+  },
+  {
+    id: 'cetacean_indigo',
+    label: 'Indigo',
+    fullName: 'Cetacean Indigo',
+    swatch: '#6863F2',
+    accent: '#4630D9',
+    darkBg: '#020126',
+    lightBg: '#F6F6FF',
+  },
+  {
+    id: 'goldenrod_bronze',
+    label: 'Amber',
+    fullName: 'Goldenrod Bronze',
+    swatch: '#D9A407',
+    accent: '#8C4E03',
+    darkBg: '#0D0B08',
+    lightBg: '#FCF9F2',
+  },
+  {
+    id: 'material_blue',
+    label: 'Cobalt',
+    fullName: 'Cobalt Blue',
+    swatch: '#60A5FA',
+    accent: '#0D2144',
+    darkBg: '#091730',
+    lightBg: '#F4F8FF',
+  },
+  {
+    id: 'electric_violet',
+    label: 'Violet',
+    fullName: 'Electric Violet',
+    swatch: '#C084FC',
+    accent: '#221242',
+    darkBg: '#160B2C',
+    lightBg: '#F9F5FF',
+  },
+  {
+    id: 'emerald_mint',
+    label: 'Mint',
+    fullName: 'Emerald Mint',
+    swatch: '#34D399',
+    accent: '#0A2C22',
+    darkBg: '#061D16',
+    lightBg: '#F2FCF7',
+  },
+  {
+    id: 'ocean_teal',
+    label: 'Teal',
+    fullName: 'Ocean Teal',
+    swatch: '#22D3EE',
+    accent: '#0B2A34',
+    darkBg: '#071C23',
+    lightBg: '#F2FDFE',
+  },
+  {
+    id: 'sunset_amber',
+    label: 'Sunset',
+    fullName: 'Sunset Amber',
+    swatch: '#FBBF24',
+    accent: '#341C0C',
+    darkBg: '#241207',
+    lightBg: '#FFFBF2',
+  },
+  {
+    id: 'crimson_coral',
+    label: 'Coral',
+    fullName: 'Crimson Coral',
+    swatch: '#FB7185',
+    accent: '#38101A',
+    darkBg: '#250A11',
+    lightBg: '#FFF5F6',
+  },
+  {
+    id: 'monochrome_white',
+    label: 'Snow',
+    fullName: 'Monochrome Snow',
+    swatch: '#F8FAFC',
+    accent: '#1E2028',
+    darkBg: '#121318',
+    lightBg: '#F8FAFC',
+  },
+  {
+    id: 'monochrome_dark',
+    label: 'Obsidian',
+    fullName: 'Monochrome Obsidian',
+    swatch: '#1E2028',
+    accent: '#94A3B8',
+    darkBg: '#090A0D',
+    lightBg: '#F1F5F9',
+  },
+  {
+    id: 'dinamis',
+    label: 'Dinamis',
+    fullName: 'Material You Dinamis',
+    swatch: '#9333EA',
+    accent: '#311F73',
+    darkBg: '#0D0D0D',
+    lightBg: '#FAF8FF',
+  },
+];
+
+export const EXPRESSION_OPTIONS: Array<{
+  id: Exclude<NawakExpression, 'default'>;
+  label: string;
+  mood: string;
+}> = [
+  { id: 'hopeful', label: 'Hopeful', mood: 'Optimis & ramah' },
+  { id: 'joyful', label: 'Joyful', mood: 'Ceria & bersemangat' },
+  { id: 'proud', label: 'Proud', mood: 'Bangga & puas' },
+  { id: 'curious', label: 'Curious', mood: 'Penasaran & berpikir' },
+  { id: 'nostalgic', label: 'Nostalgic', mood: 'Hangat & reflektif' },
+  { id: 'tired', label: 'Tired', mood: 'Lelah santai' },
+  { id: 'restless', label: 'Restless', mood: 'Gelisah & sigap' },
+  { id: 'overwhelmed', label: 'Overwhelmed', mood: 'Penuh beban' },
+  { id: 'lonely', label: 'Lonely', mood: 'Butuh teman ngobrol' },
+  { id: 'frustrated', label: 'Frustrated', mood: 'Kendala / error' },
+  { id: 'unsettled', label: 'Unsettled', mood: 'Ragu & waspada' },
+  { id: 'bitter', label: 'Bitter', mood: 'Kritis & getir' },
+];
 
 export const DEFAULT_WORKSPACES: WorkspaceProjectItem[] = [
   {
@@ -117,15 +274,15 @@ export const DEFAULT_WORKSPACES: WorkspaceProjectItem[] = [
     subtitle: 'Kolaborasi Tim & UI',
     status: 'Aktif',
     brief: 'Aplikasi komunitas warga dengan fitur laporan cepat dan jadwal ronda.',
-    paletteBadge: 'Rose',
+    paletteBadge: 'Coral',
   },
   {
     id: 'ws-nawakai',
-    name: 'NawakAi Phase 02',
+    name: 'NawakAi v0.3.1',
     subtitle: 'Model & Integrasi API',
     status: 'Pengembangan',
-    brief: 'Asisten AI multi-platform NawakAi dengan Gemini API, NawakStudio & OmniBrain.',
-    paletteBadge: 'Aurora Pink',
+    brief: 'Asisten AI multi-platform NawakAi dengan Gemini API, NawakStudio, 13 Palet Launcher & OmniBrain.',
+    paletteBadge: 'Hyper Lavender',
   },
   {
     id: 'ws-horor',
@@ -133,7 +290,7 @@ export const DEFAULT_WORKSPACES: WorkspaceProjectItem[] = [
     subtitle: 'Skrip & Storyboard',
     status: 'Draf',
     brief: 'Narasi cerita misteri atmosferik dengan hook pembuka kuat.',
-    paletteBadge: 'Violet',
+    paletteBadge: 'Electric Violet',
   },
 ];
 
@@ -159,7 +316,7 @@ export const DEFAULT_SKILLS: SkillModuleItem[] = [
     description: 'Asisten bahasa slang khas Malang (walikan) yang akrab.',
     category: 'Kreatif',
     active: true,
-    instruction: 'Gunakan sapaan akrab Malang (Nawak/Kera) secara natural bila sesuai konteks.',
+    instruction: 'Sisipkan sapaan hangat Nawak khas Malang secara natural saat cocok.',
   },
   {
     id: 'sk-kotlin',

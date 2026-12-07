@@ -37,7 +37,7 @@ import {
   NawakPersistedState,
   saveNawakState,
 } from './lib/nawakStore';
-import { stringsFor } from './lib/nawakStrings';
+import { PALETTE_OPTIONS, stringsFor } from './lib/nawakStrings';
 import {
   BottomSwitchMode,
   ConversationItem,
@@ -132,18 +132,14 @@ export default function App() {
     document.documentElement.setAttribute('data-palette', state.palette);
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      const hex =
-        state.palette === 'golden_amber'
-          ? isDark
-            ? '#0D0B08'
-            : '#FCF9F2'
-          : state.palette === 'deep_indigo'
-            ? isDark
-              ? '#020126'
-              : '#F6F6FF'
-            : isDark
-              ? '#0D0D0D'
-              : '#FAF8FF';
+      const matched = PALETTE_OPTIONS.find((p) => p.id === state.palette);
+      const hex = matched
+        ? isDark
+          ? matched.darkBg
+          : matched.lightBg
+        : isDark
+          ? '#0D0D0D'
+          : '#FAF8FF';
       themeMeta.setAttribute('content', hex);
     }
   }, [isDark, state.palette]);
@@ -751,7 +747,11 @@ export default function App() {
                         {/* Greeting Header Row (Image 4 Top Section) */}
                         <div className="flex items-center justify-between gap-3 pt-1">
                           <div className="flex items-center gap-2.5">
-                            <NawakMascotAvatar size={36} palette={state.palette} />
+                            <NawakMascotAvatar
+                              size={36}
+                              palette={state.palette}
+                              expression={state.expression}
+                            />
                             <div>
                               <div className="text-sm font-bold text-[var(--nawak-text)]">
                                 {strings.greetingTitle} <span aria-hidden="true">👋</span>
@@ -918,7 +918,11 @@ export default function App() {
                         transition={{ duration: 0.22 }}
                         className="flex min-h-[calc(100dvh-260px)] flex-col items-center justify-center space-y-4 text-center"
                       >
-                        <NawakMascotAvatar size={56} palette={state.palette} />
+                        <NawakMascotAvatar
+                          size={56}
+                          palette={state.palette}
+                          expression={state.expression}
+                        />
                         <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)] text-balance sm:text-[28px]">
                           {strings.heroStudioTitle}
                         </h1>
@@ -986,7 +990,21 @@ export default function App() {
                     return (
                       <article key={msg.id} className="space-y-3">
                         <div className="flex items-center gap-2">
-                          <NawakMascotAvatar size={28} palette={state.palette} />
+                          <NawakMascotAvatar
+                            size={28}
+                            palette={state.palette}
+                            expression={
+                              msg.isStreaming
+                                ? 'curious'
+                                : msg.hasError
+                                  ? 'frustrated'
+                                  : msg.feedback === 'helpful'
+                                    ? 'proud'
+                                    : msg.feedback === 'needs_work'
+                                      ? 'unsettled'
+                                      : state.expression
+                            }
+                          />
                           <span className="text-sm font-bold text-[var(--nawak-text)]">NawakAi</span>
                         </div>
 
@@ -1191,6 +1209,14 @@ export default function App() {
                   onLanguageChange={(language) => updateState((prev) => ({ ...prev, language }))}
                   palette={state.palette}
                   onPaletteChange={(palette) => updateState((prev) => ({ ...prev, palette }))}
+                  expression={state.expression}
+                  onExpressionChange={(expression) =>
+                    updateState((prev) => ({ ...prev, expression }))
+                  }
+                  voiceOrbTheme={state.voiceOrbTheme}
+                  onVoiceOrbThemeChange={(voiceOrbTheme) =>
+                    updateState((prev) => ({ ...prev, voiceOrbTheme }))
+                  }
                   themeMode={state.themeMode}
                   onThemeModeChange={(themeMode) => updateState((prev) => ({ ...prev, themeMode }))}
                   surfaceStyle={state.surfaceStyle}
@@ -1416,6 +1442,10 @@ export default function App() {
           language={state.language}
           workspaceBrief={
             activeWorkspace ? `${activeWorkspace.name} — ${activeWorkspace.brief}` : ''
+          }
+          orbTheme={state.voiceOrbTheme}
+          onOrbThemeChange={(voiceOrbTheme) =>
+            updateState((prev) => ({ ...prev, voiceOrbTheme }))
           }
           strings={strings}
           onSendToChat={(prompt) => void sendChatPrompt(prompt)}

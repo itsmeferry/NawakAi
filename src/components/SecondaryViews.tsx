@@ -14,6 +14,7 @@ import {
 import { NAWAK_APP_VERSION } from '../lib/appVersion';
 import {
   DEFAULT_SAVED_PROMPTS,
+  EXPRESSION_OPTIONS,
   NawakStrings,
   PALETTE_OPTIONS,
   PERSONALITY_OPTIONS,
@@ -33,6 +34,7 @@ import {
   HistoryFilter,
   LanguageCode,
   NawakDestination,
+  NawakExpression,
   NawakLauncherPalette,
   NawakSurfaceStyle,
   NawakThemeMode,
@@ -40,6 +42,7 @@ import {
   PersonalityMode,
   SavedPromptItem,
   SkillModuleItem,
+  VoiceOrbThemeKey,
   WorkspaceProjectItem,
 } from '../types/nawak';
 import { ApkUpdateModal } from './ApkUpdateModal';
@@ -758,6 +761,10 @@ interface SettingsViewProps {
   onLanguageChange: (lang: LanguageCode) => void;
   palette: NawakLauncherPalette;
   onPaletteChange: (p: NawakLauncherPalette) => void;
+  expression: NawakExpression;
+  onExpressionChange: (expr: NawakExpression) => void;
+  voiceOrbTheme: VoiceOrbThemeKey;
+  onVoiceOrbThemeChange: (theme: VoiceOrbThemeKey) => void;
   themeMode: NawakThemeMode;
   onThemeModeChange: (m: NawakThemeMode) => void;
   surfaceStyle: NawakSurfaceStyle;
@@ -770,11 +777,27 @@ interface SettingsViewProps {
   strings: NawakStrings;
 }
 
+const ORB_THEME_OPTIONS: Array<{
+  id: VoiceOrbThemeKey;
+  label: string;
+  swatch: string;
+}> = [
+  { id: 'auto', label: 'Ikuti Palet', swatch: 'linear-gradient(135deg, #B78DF2, #EC4899)' },
+  { id: 'lavenderIndigo', label: 'Lavender', swatch: 'linear-gradient(135deg, #B78DF2, #6366F1)' },
+  { id: 'deepVioletBlue', label: 'Deep Violet', swatch: 'linear-gradient(135deg, #6863F2, #150259)' },
+  { id: 'goldenrodAmber', label: 'Goldenrod', swatch: 'linear-gradient(135deg, #FBBF24, #8C4E03)' },
+  { id: 'neonNebula', label: 'Neon Nebula', swatch: 'linear-gradient(135deg, #C084FC, #38BDF8)' },
+];
+
 export const SettingsView: React.FC<SettingsViewProps> = ({
   language,
   onLanguageChange,
   palette,
   onPaletteChange,
+  expression,
+  onExpressionChange,
+  voiceOrbTheme,
+  onVoiceOrbThemeChange,
   themeMode,
   onThemeModeChange,
   surfaceStyle,
@@ -880,7 +903,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <NawakMascotAvatar size={40} palette={palette} />
+          <NawakMascotAvatar size={44} palette={palette} expression={expression} />
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[var(--nawak-text)]">
               {strings.settingsTitle}
@@ -909,35 +932,63 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* 4 Android 17 Palettes (Images 1, 2, 3 + Dinamis) + Theme + Surface */}
+      {/* 13 Official v3 Launcher Palettes + Material You Dinamis + Theme + Surface */}
       <div className="rounded-[28px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-4">
-        <h2 className="text-sm font-bold text-[var(--nawak-text)]">Tema &amp; Palet Launcher</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-[var(--nawak-text)]">
+              Tema &amp; Ikon Launcher v3
+            </h2>
+            <p className="text-[11px] text-[var(--nawak-text-muted)]">
+              13 Palet Resmi 600 DPI + Material You Dinamis · Aktif:{' '}
+              {PALETTE_OPTIONS.find((p) => p.id === palette)?.fullName ?? palette}
+            </p>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-7">
           {PALETTE_OPTIONS.map((opt) => {
             const active = palette === opt.id;
             return (
               <button
                 key={opt.id}
                 type="button"
+                title={opt.fullName}
                 onClick={() => onPaletteChange(opt.id)}
                 className={`flex flex-col items-center gap-1.5 rounded-[20px] px-1.5 py-2.5 transition cursor-pointer ${
                   active
-                    ? 'bg-[var(--nawak-surface)] ring-1 ring-[var(--nawak-primary)]/40'
-                    : 'hover:bg-[var(--nawak-surface)]/70'
+                    ? 'bg-[var(--nawak-surface)] ring-1.5 ring-[var(--nawak-primary)] shadow-xs'
+                    : 'hover:bg-[var(--nawak-surface)]/75'
                 }`}
               >
                 <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
-                    active ? 'border-[var(--nawak-text)] scale-105' : 'border-transparent'
+                  className={`relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 transition ${
+                    active ? 'border-[var(--nawak-primary)] scale-105' : 'border-[var(--nawak-border)]/70'
                   }`}
                   style={{
                     background: `linear-gradient(135deg, ${opt.swatch} 0%, ${opt.accent} 100%)`,
                   }}
                 >
-                  {active && <Check className="h-4 w-4 text-white drop-shadow-xs" />}
+                  {opt.id === 'dinamis' ? (
+                    <NawakMascotAvatar
+                      size={32}
+                      palette="hyper_lavender"
+                      animated={false}
+                    />
+                  ) : (
+                    <NawakMascotAvatar
+                      size={32}
+                      palette={opt.id}
+                      animated={false}
+                    />
+                  )}
+                  {active && (
+                    <span className="absolute right-0 bottom-0 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] shadow-xs">
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    </span>
+                  )}
                 </span>
-                <span className="text-center text-[11px] font-semibold leading-tight text-[var(--nawak-text)]">
+                <span className="max-w-full truncate text-center text-[10.5px] font-semibold leading-tight text-[var(--nawak-text)]">
                   {opt.label}
                 </span>
               </button>
@@ -986,6 +1037,83 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* 12 NawakAi Animated Expressions */}
+      <div className="rounded-[28px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-[var(--nawak-text)]">
+              Ekspresi NawakAi (12 Ekspresi · Animated HD)
+            </h2>
+            <p className="text-[11px] text-[var(--nawak-text-muted)]">
+              Otomatis mengikuti palet aktif &amp; konteks obrolan · Aktif:{' '}
+              {EXPRESSION_OPTIONS.find((e) => e.id === expression)?.label ?? 'Hopeful'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+          {EXPRESSION_OPTIONS.map((opt) => {
+            const active = expression === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                title={opt.mood}
+                onClick={() => onExpressionChange(opt.id)}
+                className={`flex flex-col items-center gap-1 rounded-2xl border px-2 py-2.5 transition cursor-pointer ${
+                  active
+                    ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)] shadow-xs'
+                    : 'border-[var(--nawak-border)]/70 bg-[var(--nawak-surface)]/55 hover:bg-[var(--nawak-surface)]'
+                }`}
+              >
+                <NawakMascotAvatar size={46} palette={palette} expression={opt.id} animated />
+                <span className="text-[11px] font-semibold text-[var(--nawak-text)]">
+                  {opt.label}
+                </span>
+                <span className="line-clamp-1 text-[10px] text-[var(--nawak-text-muted)]">
+                  {opt.mood}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Voice Orb 3D Theme Preset */}
+      <div className="rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-bold text-[var(--nawak-text)]">
+            Tema Voice Orb 3D (NawakLive)
+          </h2>
+          <p className="text-[11px] text-[var(--nawak-text-muted)]">
+            Fibonacci 3D sphere dotted-mesh dengan reaksi FFT bass/mid/treble.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {ORB_THEME_OPTIONS.map((opt) => {
+            const active = voiceOrbTheme === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onVoiceOrbThemeChange(opt.id)}
+                className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  active
+                    ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] shadow-xs'
+                    : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)]/60 text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)]'
+                }`}
+              >
+                <span
+                  className="h-3.5 w-3.5 rounded-full"
+                  style={{ background: opt.swatch }}
+                />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

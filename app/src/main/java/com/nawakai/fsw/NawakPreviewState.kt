@@ -37,6 +37,57 @@ enum class PersonalityMode(val id: String, val label: String, val desc: String, 
     STUDIO("studio", "Mode Serius Studio", "Padat, teknis, fokus arsitektur dan eksekusi.", "Fokus arsitektur, padat, & siap eksekusi")
 }
 
+
+enum class NawakExpression(val id: String, val label: String, val mood: String) {
+    DEFAULT("default", "Default", "Mascot v3 murni"),
+    HOPEFUL("hopeful", "Hopeful", "Optimis & ramah"),
+    JOYFUL("joyful", "Joyful", "Ceria & bersemangat"),
+    PROUD("proud", "Proud", "Bangga & puas"),
+    CURIOUS("curious", "Curious", "Penasaran & berpikir"),
+    NOSTALGIC("nostalgic", "Nostalgic", "Hangat & reflektif"),
+    TIRED("tired", "Tired", "Lelah santai"),
+    RESTLESS("restless", "Restless", "Gelisah & sigap"),
+    OVERWHELMED("overwhelmed", "Overwhelmed", "Penuh beban"),
+    LONELY("lonely", "Lonely", "Butuh teman ngobrol"),
+    FRUSTRATED("frustrated", "Frustrated", "Kendala / error"),
+    UNSETTLED("unsettled", "Unsettled", "Ragu & waspada"),
+    BITTER("bitter", "Bitter", "Kritis & getir");
+
+    companion object {
+        val selectables: List<NawakExpression>
+            get() = entries.filter { it != DEFAULT }
+
+        fun fromId(id: String?): NawakExpression {
+            if (id.isNullOrBlank()) return HOPEFUL
+            return entries.firstOrNull { it.id.equals(id, ignoreCase = true) || it.name.equals(id, ignoreCase = true) }
+                ?: HOPEFUL
+        }
+    }
+}
+
+enum class VoiceOrbMode {
+    IDLE,
+    LISTENING,
+    THINKING,
+    SPEAKING
+}
+
+enum class VoiceOrbThemePreset(val id: String, val label: String) {
+    AUTO("auto", "Auto"),
+    LAVENDER_INDIGO("lavenderIndigo", "Lavender"),
+    DEEP_VIOLET_BLUE("deepVioletBlue", "Deep Violet"),
+    GOLDENROD_AMBER("goldenrodAmber", "Amber"),
+    NEON_NEBULA("neonNebula", "Nebula");
+
+    companion object {
+        fun fromId(id: String?): VoiceOrbThemePreset {
+            if (id.isNullOrBlank()) return AUTO
+            return entries.firstOrNull { it.id.equals(id, ignoreCase = true) || it.name.equals(id, ignoreCase = true) }
+                ?: AUTO
+        }
+    }
+}
+
 enum class HistoryFilter(val label: String) {
     SEMUA("Semua"),
     OBROLAN("Obrolan"),
@@ -362,13 +413,15 @@ class NawakLocalStore(context: Context) {
     fun saveThemeMode(mode: NawakThemeMode) = prefs.edit().putString("theme_mode", mode.name).apply()
 
     fun loadPalette(): NawakLauncherPalette {
-        val name = prefs.getString("palette", NawakLauncherPalette.NEBULA_LAVENDER.name)
-        return NawakLauncherPalette.entries.firstOrNull { it.name == name } ?: when (name) {
-            "ROSE" -> NawakLauncherPalette.GOLDEN_AMBER
-            "SKY" -> NawakLauncherPalette.DEEP_INDIGO
-            else -> NawakLauncherPalette.NEBULA_LAVENDER
-        }
+        val name = prefs.getString("palette", NawakLauncherPalette.HYPER_LAVENDER.name)
+        return NawakLauncherPalette.fromStoredName(name)
     }
+
+    fun loadExpression(): NawakExpression = NawakExpression.fromId(prefs.getString("expression", "hopeful"))
+    fun saveExpression(expr: NawakExpression) = prefs.edit().putString("expression", expr.id).apply()
+
+    fun loadVoiceOrbTheme(): VoiceOrbThemePreset = VoiceOrbThemePreset.fromId(prefs.getString("voice_orb_theme", "auto"))
+    fun saveVoiceOrbTheme(preset: VoiceOrbThemePreset) = prefs.edit().putString("voice_orb_theme", preset.id).apply()
     fun savePalette(p: NawakLauncherPalette) = prefs.edit().putString("palette", p.name).apply()
 
     fun loadSurfaceStyle(): NawakSurfaceStyle {

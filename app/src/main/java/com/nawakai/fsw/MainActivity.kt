@@ -2,7 +2,9 @@ package com.nawakai.fsw
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.util.LruCache
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +22,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -134,6 +137,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
@@ -162,7 +169,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -176,6 +185,8 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(store.loadThemeMode()) }
             var palette by remember { mutableStateOf(store.loadPalette()) }
             var surfaceStyle by remember { mutableStateOf(store.loadSurfaceStyle()) }
+            var expression by remember { mutableStateOf(store.loadExpression()) }
+            var voiceOrbTheme by remember { mutableStateOf(store.loadVoiceOrbTheme()) }
 
             NawakTheme(
                 themeMode = themeMode,
@@ -187,6 +198,8 @@ class MainActivity : ComponentActivity() {
                     themeMode = themeMode,
                     palette = palette,
                     surfaceStyle = surfaceStyle,
+                    expression = expression,
+                    voiceOrbTheme = voiceOrbTheme,
                     onThemeModeChange = {
                         themeMode = it
                         store.saveThemeMode(it)
@@ -194,10 +207,19 @@ class MainActivity : ComponentActivity() {
                     onPaletteChange = {
                         palette = it
                         store.savePalette(it)
+                        NawakAiIconSwitcher.applyTheme(context, it)
                     },
                     onSurfaceStyleChange = {
                         surfaceStyle = it
                         store.saveSurfaceStyle(it)
+                    },
+                    onExpressionChange = {
+                        expression = it
+                        store.saveExpression(it)
+                    },
+                    onVoiceOrbThemeChange = {
+                        voiceOrbTheme = it
+                        store.saveVoiceOrbTheme(it)
                     }
                 )
             }
@@ -205,120 +227,62 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class NawakMascotPaletteColors(
-    val start: Color,
-    val mid: Color,
-    val end: Color,
-    val spark: Color,
-    val face: Color,
-    val blush: Color
-)
+private object NawakExpressionBitmapCache {
+    private val cache = LruCache<String, ImageBitmap>(48)
+
+    fun get(key: String): ImageBitmap? = cache.get(key)
+
+    fun put(key: String, bmp: ImageBitmap) {
+        cache.put(key, bmp)
+    }
+}
 
 @Composable
 private fun NawakLauncherAvatar(
     size: Dp,
-    palette: NawakLauncherPalette = NawakLauncherPalette.NEBULA_LAVENDER,
+    palette: NawakLauncherPalette = NawakLauncherPalette.HYPER_LAVENDER,
+    expression: NawakExpression = NawakExpression.DEFAULT,
     modifier: Modifier = Modifier
 ) {
-    val (cStart, cMid, cEnd, sparkColor, faceColor, blushColor) = when (palette) {
-        NawakLauncherPalette.NEBULA_LAVENDER -> NawakMascotPaletteColors(
-            Color(0xFFD5BBFC),
-            Color(0xFFB78DF2),
-            Color(0xFF644BBF),
-            Color(0xFFD9A407),
-            Color(0xFF150C2B),
-            Color(0xFFF472B6)
-        )
-        NawakLauncherPalette.GOLDEN_AMBER -> NawakMascotPaletteColors(
-            Color(0xFFF3D69A),
-            Color(0xFFD9A407),
-            Color(0xFF8C4E03),
-            Color(0xFFD9BD8B),
-            Color(0xFF1F1302),
-            Color(0xFFEA580C)
-        )
-        NawakLauncherPalette.DEEP_INDIGO -> NawakMascotPaletteColors(
-            Color(0xFF9D99FA),
-            Color(0xFF6863F2),
-            Color(0xFF4630D9),
-            Color(0xFFB78DF2),
-            Color(0xFF0A0140),
-            Color(0xFF38BDF8)
-        )
-        NawakLauncherPalette.DINAMIS -> NawakMascotPaletteColors(
-            Color(0xFFE9D5FF),
-            Color(0xFFC084FC),
-            Color(0xFF7E22CE),
-            Color(0xFFD9A407),
-            Color(0xFF2E1065),
-            Color(0xFFF472B6)
+    val context = LocalContext.current
+    val cacheKey = "${palette.assetKey}/${expression.id}"
+    var exprBitmap by remember(cacheKey) {
+        mutableStateOf(
+            if (expression == NawakExpression.DEFAULT) null else NawakExpressionBitmapCache.get(cacheKey)
         )
     }
 
-    Canvas(modifier = modifier.size(size)) {
-        val sx = this.size.width / 120f
-        val sy = this.size.height / 120f
-        val s = minOf(sx, sy)
-
-        // Subtle Android 17 orbital ring
-        rotate(degrees = -18f, pivot = Offset(60f * sx, 62f * sy)) {
-            drawOval(
-                color = cMid.copy(alpha = 0.38f),
-                topLeft = Offset(12f * sx, 41f * sy),
-                size = Size(96f * sx, 42f * sy),
-                style = Stroke(width = 2.4f * s)
-            )
+    LaunchedEffect(cacheKey) {
+        if (expression != NawakExpression.DEFAULT && exprBitmap == null) {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.assets.open("expressions/${palette.assetKey}/${expression.id}.webp").use { stream ->
+                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    }
+                }.getOrNull()
+            }
+            if (loaded != null) {
+                NawakExpressionBitmapCache.put(cacheKey, loaded)
+                exprBitmap = loaded
+            }
         }
+    }
 
-        // Expressive Blob Body
-        val bodyPath = Path().apply {
-            moveTo(27f * sx, 42f * sy)
-            cubicTo(24f * sx, 27f * sy, 37f * sx, 22f * sy, 47f * sx, 32f * sy)
-            cubicTo(54f * sx, 38f * sy, 66f * sx, 38f * sy, 73f * sx, 32f * sy)
-            cubicTo(83f * sx, 22f * sy, 96f * sx, 27f * sy, 93f * sx, 42f * sy)
-            cubicTo(90f * sx, 52f * sy, 91f * sx, 65f * sy, 95f * sx, 75f * sy)
-            cubicTo(100f * sx, 89f * sy, 87f * sx, 98f * sy, 74f * sx, 91f * sy)
-            cubicTo(65f * sx, 86f * sy, 55f * sx, 86f * sy, 46f * sx, 91f * sy)
-            cubicTo(33f * sx, 98f * sy, 20f * sx, 89f * sy, 25f * sx, 75f * sy)
-            cubicTo(29f * sx, 65f * sy, 30f * sx, 52f * sy, 27f * sx, 42f * sy)
-            close()
-        }
-        drawPath(
-            path = bodyPath,
-            brush = Brush.linearGradient(
-                colors = listOf(cStart, cMid, cEnd),
-                start = Offset(20f * sx, 18f * sy),
-                end = Offset(100f * sx, 106f * sy)
-            )
+    val bmp = exprBitmap
+    if (bmp != null) {
+        Image(
+            bitmap = bmp,
+            contentDescription = "NawakAi Mascot (${expression.label})",
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(size)
         )
-
-        // Eyes & smile
-        drawCircle(faceColor, radius = 4.2f * s, center = Offset(48f * sx, 59f * sy))
-        drawCircle(faceColor, radius = 4.2f * s, center = Offset(72f * sx, 59f * sy))
-        drawCircle(Color.White.copy(alpha = 0.9f), radius = 1.4f * s, center = Offset(49.5f * sx, 57.6f * sy))
-        drawCircle(Color.White.copy(alpha = 0.9f), radius = 1.4f * s, center = Offset(73.5f * sx, 57.6f * sy))
-        drawOval(blushColor.copy(alpha = 0.55f), topLeft = Offset(36.8f * sx, 63f * sy), size = Size(8.4f * sx, 5f * sy))
-        drawOval(blushColor.copy(alpha = 0.55f), topLeft = Offset(74.8f * sx, 63f * sy), size = Size(8.4f * sx, 5f * sy))
-
-        val smile = Path().apply {
-            moveTo(52f * sx, 67.5f * sy)
-            cubicTo(55.5f * sx, 72.5f * sy, 64.5f * sx, 72.5f * sy, 68f * sx, 67.5f * sy)
-        }
-        drawPath(smile, color = faceColor, style = Stroke(width = 3.2f * s, cap = StrokeCap.Round))
-
-        // Gold 4-point spark
-        val spark = Path().apply {
-            moveTo(95f * sx, 22f * sy)
-            lineTo(97.5f * sx, 29.5f * sy)
-            lineTo(105f * sx, 32f * sy)
-            lineTo(97.5f * sx, 34.5f * sy)
-            lineTo(95f * sx, 42f * sy)
-            lineTo(92.5f * sx, 34.5f * sy)
-            lineTo(85f * sx, 32f * sy)
-            lineTo(92.5f * sx, 29.5f * sy)
-            close()
-        }
-        drawPath(spark, color = sparkColor)
+    } else {
+        Image(
+            painter = painterResource(id = palette.mascotDrawableRes),
+            contentDescription = "NawakAi Mascot",
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(size)
+        )
     }
 }
 
@@ -399,9 +363,13 @@ fun NawakAiPhase02App(
     themeMode: NawakThemeMode,
     palette: NawakLauncherPalette,
     surfaceStyle: NawakSurfaceStyle,
+    expression: NawakExpression,
+    voiceOrbTheme: VoiceOrbThemePreset,
     onThemeModeChange: (NawakThemeMode) -> Unit,
     onPaletteChange: (NawakLauncherPalette) -> Unit,
-    onSurfaceStyleChange: (NawakSurfaceStyle) -> Unit
+    onSurfaceStyleChange: (NawakSurfaceStyle) -> Unit,
+    onExpressionChange: (NawakExpression) -> Unit,
+    onVoiceOrbThemeChange: (VoiceOrbThemePreset) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1869,7 +1837,7 @@ fun NawakAiPhase02App(
                                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                                             modifier = Modifier.weight(1f)
                                                         ) {
-                                                            NawakLauncherAvatar(size = 36.dp, palette = palette)
+                                                            NawakLauncherAvatar(size = 36.dp, palette = palette, expression = expression)
                                                             Column {
                                                                 Text(
                                                                     "${t.greetingTitle} 👋",
@@ -2219,7 +2187,7 @@ fun NawakAiPhase02App(
                                                             .widthIn(max = 420.dp)
                                                             .padding(horizontal = 8.dp)
                                                     ) {
-                                                        NawakLauncherAvatar(size = 56.dp, palette = palette)
+                                                        NawakLauncherAvatar(size = 56.dp, palette = palette, expression = expression)
                                                         Text(
                                                             t.heroStudioTitle,
                                                             style = MaterialTheme.typography.headlineSmall,
@@ -2329,7 +2297,14 @@ fun NawakAiPhase02App(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                         ) {
-                                                            NawakLauncherAvatar(size = 28.dp, palette = palette)
+                                                            val msgExpr = when {
+                                                                m.isStreaming -> NawakExpression.CURIOUS
+                                                                m.hasError -> NawakExpression.FRUSTRATED
+                                                                m.feedback == MessageFeedback.HELPFUL -> NawakExpression.PROUD
+                                                                m.feedback == MessageFeedback.NEEDS_WORK -> NawakExpression.UNSETTLED
+                                                                else -> expression
+                                                            }
+                                                            NawakLauncherAvatar(size = 28.dp, palette = palette, expression = msgExpr)
                                                             Text("NawakAi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                                         }
                                                         Text(
@@ -3194,7 +3169,7 @@ fun NawakAiPhase02App(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                NawakLauncherAvatar(size = 38.dp, palette = palette)
+                                                NawakLauncherAvatar(size = 42.dp, palette = palette, expression = expression)
                                                 Column {
                                                     Text(t.settingsTitle, style = MaterialTheme.typography.headlineSmall)
                                                     Text(
@@ -3218,7 +3193,7 @@ fun NawakAiPhase02App(
                                             }
                                         }
 
-                                        // 4 Palet Launcher (Images 1, 2, 3 + Dinamis)
+                                        // 13 Palet Launcher Resmi v3 + Material You Dinamis (with Activity-Alias Icon Switcher)
                                         Surface(
                                             shape = RoundedCornerShape(28.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -3226,54 +3201,65 @@ fun NawakAiPhase02App(
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                Text("Tema & Palet Launcher", style = MaterialTheme.typography.titleSmall)
-                                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    NawakLauncherPalette.entries.forEach { p ->
-                                                        val selected = palette == p
-                                                        Surface(
-                                                            onClick = { onPaletteChange(p) },
-                                                            shape = RoundedCornerShape(20.dp),
-                                                            color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                                            border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
-                                                            modifier = Modifier.weight(1f)
-                                                        ) {
-                                                            Column(
-                                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
-                                                            ) {
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .size(38.dp)
-                                                                        .clip(CircleShape)
-                                                                        .background(
-                                                                            Brush.linearGradient(
-                                                                                listOf(p.swatch, p.swatchAccent)
-                                                                            )
-                                                                        )
-                                                                        .then(
-                                                                            if (selected) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier
-                                                                        ),
-                                                                    contentAlignment = Alignment.Center
-                                                                ) {
-                                                                    if (selected) {
-                                                                        Icon(
-                                                                            Icons.Outlined.Check,
-                                                                            contentDescription = null,
-                                                                            tint = Color.White,
-                                                                            modifier = Modifier.size(16.dp)
-                                                                        )
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("Tema & Ikon Launcher v3", style = MaterialTheme.typography.titleSmall)
+                                                    Text(
+                                                        "13 Palet 600 DPI + Material You · Aktif: ${palette.label}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                NawakLauncherPalette.entries.chunked(4).forEach { rowItems ->
+                                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        rowItems.forEach { p ->
+                                                            val selected = palette == p
+                                                            Surface(
+                                                                onClick = {
+                                                                    onPaletteChange(p)
+                                                                    scope.launch {
+                                                                        snackbarHostState.showSnackbar("Tema & ikon launcher diubah ke ${p.label}")
                                                                     }
+                                                                },
+                                                                shape = RoundedCornerShape(18.dp),
+                                                                color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                                                border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                                                                modifier = Modifier.weight(1f)
+                                                            ) {
+                                                                Column(
+                                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 3.dp)
+                                                                ) {
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .size(42.dp)
+                                                                            .clip(CircleShape)
+                                                                            .background(
+                                                                                Brush.linearGradient(
+                                                                                    listOf(p.swatch, p.swatchAccent)
+                                                                                )
+                                                                            )
+                                                                            .then(
+                                                                                if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier
+                                                                            ),
+                                                                        contentAlignment = Alignment.Center
+                                                                    ) {
+                                                                        NawakLauncherAvatar(size = 30.dp, palette = p)
+                                                                    }
+                                                                    Spacer(Modifier.height(5.dp))
+                                                                    Text(
+                                                                        p.shortLabel,
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        fontSize = 10.5.sp,
+                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        textAlign = TextAlign.Center,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
                                                                 }
-                                                                Spacer(Modifier.height(6.dp))
-                                                                Text(
-                                                                    p.shortLabel,
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    fontSize = 11.sp,
-                                                                    fontWeight = FontWeight.SemiBold,
-                                                                    textAlign = TextAlign.Center,
-                                                                    maxLines = 1
-                                                                )
                                                             }
+                                                        }
+                                                        repeat(4 - rowItems.size) {
+                                                            Spacer(Modifier.weight(1f))
                                                         }
                                                     }
                                                 }
@@ -3283,6 +3269,79 @@ fun NawakAiPhase02App(
                                                     }
                                                     NawakSurfaceStyle.entries.forEach { s ->
                                                         FilterChip(selected = surfaceStyle == s, onClick = { onSurfaceStyleChange(s) }, label = { Text(s.label) })
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // 12 Ekspresi NawakAi v3
+                                        Surface(
+                                            shape = RoundedCornerShape(28.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("Ekspresi NawakAi (12 Ekspresi)", style = MaterialTheme.typography.titleSmall)
+                                                    Text(
+                                                        "Otomatis mengikuti palet aktif · Aktif: ${expression.label}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                NawakExpression.selectables.chunked(4).forEach { rowExprs ->
+                                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        rowExprs.forEach { expr ->
+                                                            val selected = expression == expr
+                                                            Surface(
+                                                                onClick = { onExpressionChange(expr) },
+                                                                shape = RoundedCornerShape(16.dp),
+                                                                color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                                                border = BorderStroke(
+                                                                    1.dp,
+                                                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                                                ),
+                                                                modifier = Modifier.weight(1f)
+                                                            ) {
+                                                                Column(
+                                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                                                                ) {
+                                                                    NawakLauncherAvatar(size = 40.dp, palette = palette, expression = expr)
+                                                                    Spacer(Modifier.height(4.dp))
+                                                                    Text(
+                                                                        expr.label,
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        fontSize = 10.5.sp,
+                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Tema Voice Orb 3D
+                                        Surface(
+                                            shape = RoundedCornerShape(24.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text("Tema Voice Orb 3D (NawakLive)", style = MaterialTheme.typography.titleSmall)
+                                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    VoiceOrbThemePreset.entries.forEach { preset ->
+                                                        FilterChip(
+                                                            selected = voiceOrbTheme == preset,
+                                                            onClick = { onVoiceOrbThemeChange(preset) },
+                                                            label = { Text(preset.label) }
+                                                        )
                                                     }
                                                 }
                                             }
@@ -3600,7 +3659,12 @@ fun NawakAiPhase02App(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Box(modifier = Modifier.offset(y = floatY.dp)) {
-                        NawakLauncherAvatar(size = 96.dp, palette = palette)
+                        val onbExpr = when (personality) {
+                            PersonalityMode.HUMBLE -> NawakExpression.HOPEFUL
+                            PersonalityMode.CERIA -> NawakExpression.JOYFUL
+                            PersonalityMode.STUDIO -> NawakExpression.CURIOUS
+                        }
+                        NawakLauncherAvatar(size = 104.dp, palette = palette, expression = onbExpr)
                     }
                     Spacer(Modifier.height(14.dp))
                     Text("Halo, aku NawakAi!", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
@@ -3737,6 +3801,7 @@ fun NawakAiPhase02App(
             var voiceReply by remember { mutableStateOf("") }
             var voiceBusy by remember { mutableStateOf(false) }
             var micAmplitude by remember { mutableFloatStateOf(0f) }
+            var micBands by remember { mutableStateOf(VoiceAudioBands()) }
             var hasMicPermission by remember {
                 mutableStateOf(
                     ContextCompat.checkSelfPermission(
@@ -3759,11 +3824,12 @@ fun NawakAiPhase02App(
             }
 
             LaunchedEffect(showVoiceLive, voiceMuted, hasMicPermission) {
-                collectMicAmplitude(
+                collectMicAudioBands(
                     context = context,
                     active = showVoiceLive && !voiceMuted && hasMicPermission
-                ) { amp ->
-                    micAmplitude = amp
+                ) { bands ->
+                    micBands = bands
+                    micAmplitude = bands.volume
                 }
             }
 
@@ -3874,13 +3940,38 @@ fun NawakAiPhase02App(
                                 )
                                 Text(
                                     when {
-                                        voiceBusy -> "Menjawab..."
-                                        voiceMuted -> "Mikrofon dibisukan"
+                                        voiceBusy -> "Berpikir..."
+                                        voiceMuted -> "Siaga · Mikrofon dibisukan"
                                         else -> "Online · Mendengarkan"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White.copy(alpha = 0.78f)
                                 )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                VoiceOrbThemePreset.entries.forEach { preset ->
+                                    val selected = voiceOrbTheme == preset
+                                    Surface(
+                                        onClick = { onVoiceOrbThemeChange(preset) },
+                                        shape = CircleShape,
+                                        color = if (selected) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.06f),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) Color.White.copy(alpha = 0.42f) else Color.Transparent
+                                        )
+                                    ) {
+                                        Text(
+                                            preset.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 10.5.sp,
+                                            color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -3889,12 +3980,20 @@ fun NawakAiPhase02App(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier.widthIn(max = 480.dp)
                         ) {
+                            val orbMode = when {
+                                voiceBusy -> VoiceOrbMode.THINKING
+                                voiceMuted -> VoiceOrbMode.IDLE
+                                else -> VoiceOrbMode.LISTENING
+                            }
                             NawakVoiceOrb(
                                 amplitude = micAmplitude,
+                                bands = micBands,
+                                mode = orbMode,
+                                orbTheme = voiceOrbTheme,
                                 speaking = voiceBusy,
                                 muted = voiceMuted,
                                 palette = palette,
-                                size = 248.dp
+                                size = 256.dp
                             )
                             Text(
                                 if (voiceInput.isBlank()) t.listeningLabel else voiceInput,

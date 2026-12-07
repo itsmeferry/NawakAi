@@ -33,21 +33,80 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+data class VoiceAudioBands(
+    val volume: Float = 0f,
+    val bass: Float = 0f,
+    val mid: Float = 0f,
+    val treble: Float = 0f
+)
+
+private data class SpherePoint(
+    val x: Float,
+    val y: Float,
+    val z: Float,
+    val theta: Float,
+    val phi: Float
+)
+
+private data class OrbKitColors(
+    val core: Color,
+    val mid: Color,
+    val outer: Color,
+    val highlight: Color
+)
+
+private fun buildSpherePoints(count: Int): List<SpherePoint> {
+    val pts = ArrayList<SpherePoint>(count)
+    val goldenAngle = (PI * (3.0 - sqrt(5.0))).toFloat()
+    for (i in 0 until count) {
+        val y = 1f - (i.toFloat() / (count - 1).toFloat()) * 2f
+        val r = sqrt(max(0f, 1f - y * y))
+        val theta = goldenAngle * i
+        pts.add(
+            SpherePoint(
+                x = cos(theta) * r,
+                y = y,
+                z = sin(theta) * r,
+                theta = theta,
+                phi = acos(y.coerceIn(-1f, 1f))
+            )
+        )
+    }
+    return pts
+}
+
 /**
  * Samples live microphone PCM16 RMS amplitude [0f..1f] while active.
- * Safely degrades to 0f if permission is absent or AudioRecord is unavailable.
  */
 suspend fun collectMicAmplitude(
     context: Context,
     active: Boolean,
     onAmplitude: (Float) -> Unit
 ) {
+    collectMicAudioBands(context = context, active = active) { bands ->
+        onAmplitude(bands.volume)
+    }
+}
+
+/**
+ * Samples live microphone PCM16 and splits energy into Bass / Mid / Treble / Volume bands
+ * for 3D Fibonacci VoiceOrb reactivity.
+ */
+suspend fun collectMicAudioBands(
+    context: Context,
+    active: Boolean,
+    onBands: (VoiceAudioBands) -> Unit
+) {
     if (!active) {
-        onAmplitude(0f)
+        onBands(VoiceAudioBands())
         return
     }
     val hasPerm = ContextCompat.checkSelfPermission(
@@ -55,7 +114,7 @@ suspend fun collectMicAmplitude(
         Manifest.permission.RECORD_AUDIO
     ) == PackageManager.PERMISSION_GRANTED
     if (!hasPerm) {
-        onAmplitude(0f)
+        onBands(VoiceAudioBands())
         return
     }
 
@@ -85,14 +144,30 @@ suspend fun collectMicAmplitude(
                 val read = recorder.read(buf, 0, buf.size)
                 if (read > 0) {
                     var sumSq = 0.0
+                    var lpSum = 0.0
+                    var hpSum = 0.0
+                    var lpState = 0.0
+                    var prev = 0.0
                     for (i in 0 until read) {
                         val norm = buf[i].toDouble() / 32768.0
                         sumSq += norm * norm
+                        lpState += (norm - lpState) * 0.08
+                        lpSum += lpState * lpState
+                        val hp = norm - prev
+                        hpSum += hp * hp
+                        prev = norm
                     }
                     val rms = sqrt(sumSq / read)
-                    val scaled = ((rms - 0.012) * 5.2).toFloat().coerceIn(0f, 1f)
+                    val bassRms = sqrt(lpSum / read)
+                    val trebleRms = sqrt(hpSum / read)
+
+                    val vol = ((rms - 0.012) * 5.2).toFloat().coerceIn(0f, 1f)
+                    val bass = ((bassRms - 0.008) * 6.4).toFloat().coerceIn(0f, 1f)
+                    val treble = ((trebleRms - 0.006) * 5.4).toFloat().coerceIn(0f, 1f)
+                    val mid = (vol * 0.65f + bass * 0.20f + treble * 0.25f).coerceIn(0f, 1f)
+
                     withContext(Dispatchers.Main) {
-                        onAmplitude(scaled)
+                        onBands(VoiceAudioBands(volume = vol, bass = bass, mid = mid, treble = treble))
                     }
                 }
             }
@@ -102,194 +177,361 @@ suspend fun collectMicAmplitude(
             runCatching { recorder?.stop() }
             runCatching { recorder?.release() }
             withContext(Dispatchers.Main) {
-                onAmplitude(0f)
+                onBands(VoiceAudioBands())
             }
         }
     }
 }
 
-private data class OrbWaveSpec(
-    val scale: Float,
-    val lobesA: Int,
-    val lobesB: Int,
-    val offset: Float,
-    val color: Color,
-    val alpha: Float,
-    val strokePx: Float,
-    val steps: Int
-)
+private fun orbColorsFor(preset: VoiceOrbThemePreset, palette: NawakLauncherPalette): OrbKitColors {
+    return when (preset) {
+        VoiceOrbThemePreset.LAVENDER_INDIGO -> OrbKitColors(
+            core = Color(183, 141, 242),
+            mid = Color(100, 75, 191),
+            outer = Color(49, 31, 115),
+            highlight = Color(240, 228, 255)
+        )
+        VoiceOrbThemePreset.DEEP_VIOLET_BLUE -> OrbKitColors(
+            core = Color(104, 99, 242),
+            mid = Color(70, 48, 217),
+            outer = Color(21, 2, 89),
+            highlight = Color(226, 224, 255)
+        )
+        VoiceOrbThemePreset.GOLDENROD_AMBER -> OrbKitColors(
+            core = Color(217, 164, 7),
+            mid = Color(191, 128, 10),
+            outer = Color(217, 189, 139),
+            highlight = Color(255, 244, 214)
+        )
+        VoiceOrbThemePreset.NEON_NEBULA -> OrbKitColors(
+            core = Color(255, 92, 224),
+            mid = Color(148, 78, 255),
+            outer = Color(76, 201, 240),
+            highlight = Color(255, 242, 255)
+        )
+        VoiceOrbThemePreset.AUTO -> OrbKitColors(
+            core = palette.orb1,
+            mid = palette.orb2,
+            outer = palette.orb3,
+            highlight = Color(244, 236, 255)
+        )
+    }
+}
 
 /**
- * Sound-reactive multi-layer undulating particle-mesh flower orb inspired by Image 5.
+ * Sound-reactive 3D Fibonacci Dotted-Mesh & Multi-Layer Harmonic Wave Orb
+ * synchronized 1:1 with NawakAi voice-orb-kit.
  */
 @Composable
 fun NawakVoiceOrb(
     amplitude: Float,
+    bands: VoiceAudioBands = VoiceAudioBands(volume = amplitude, bass = amplitude * 0.9f, mid = amplitude, treble = amplitude * 0.7f),
+    mode: VoiceOrbMode? = null,
+    orbTheme: VoiceOrbThemePreset = VoiceOrbThemePreset.AUTO,
     speaking: Boolean,
     muted: Boolean,
     palette: NawakLauncherPalette,
     size: Dp = 250.dp,
     modifier: Modifier = Modifier
 ) {
-    var phase by remember { mutableFloatStateOf(0f) }
+    val effectiveMode = mode ?: when {
+        speaking -> VoiceOrbMode.SPEAKING
+        muted -> VoiceOrbMode.IDLE
+        else -> VoiceOrbMode.LISTENING
+    }
+
+    var simTime by remember { mutableFloatStateOf(0f) }
+    var smoothVol by remember { mutableFloatStateOf(0.10f) }
+    var smoothBass by remember { mutableFloatStateOf(0.10f) }
+    var smoothMid by remember { mutableFloatStateOf(0.10f) }
+    var smoothTreble by remember { mutableFloatStateOf(0.06f) }
+
     val smoothAmp by animateFloatAsState(
-        targetValue = if (muted) 0.05f else amplitude.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 80),
+        targetValue = if (muted) 0f else max(amplitude, bands.volume).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 70),
         label = "voiceOrbAmp"
     )
 
-    LaunchedEffect(Unit) {
+    val innerDots = remember { buildSpherePoints(780) }
+    val midDots = remember { buildSpherePoints(520) }
+    val outerDots = remember { buildSpherePoints(360) }
+    val wavePath = remember { Path() }
+
+    LaunchedEffect(effectiveMode, muted) {
         var lastNs = 0L
         while (true) {
             withFrameNanos { nowNs ->
                 if (lastNs != 0L) {
                     val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0.008f, 0.05f)
-                    val speakingBoost = if (speaking) 0.38f else 0f
-                    val effAmp = if (muted) 0.05f else maxOf(smoothAmp, speakingBoost)
-                    phase += dt * (1.05f + effAmp * 2.2f)
+                    val speedMult = if (effectiveMode == VoiceOrbMode.THINKING) 1.65f else 1.0f
+                    simTime += dt * speedMult
+
+                    val sensitivity = 1.4f
+                    val rawAmp = if (muted) 0f else smoothAmp
+
+                    val targetVol: Float
+                    val targetBass: Float
+                    val targetMid: Float
+                    val targetTreble: Float
+
+                    when (effectiveMode) {
+                        VoiceOrbMode.SPEAKING -> {
+                            val gate = max(0f, sin(simTime * 1.15f) + 0.55f)
+                            val syll = 0.38f * abs(sin(simTime * 6.8f)) +
+                                0.25f * abs(sin(simTime * 11.3f + 1.1f)) +
+                                0.15f * abs(cos(simTime * 17.0f))
+                            val lvl = min(1f, max(rawAmp * sensitivity, gate * syll * 0.85f * sensitivity))
+                            targetVol = lvl
+                            targetBass = min(1f, lvl * 0.92f)
+                            targetMid = min(1f, lvl * 1.05f)
+                            targetTreble = min(1f, lvl * 0.65f)
+                        }
+                        VoiceOrbMode.THINKING -> {
+                            val swirl = 0.24f + 0.14f * sin(simTime * 6.0f) * cos(simTime * 2.3f)
+                            targetVol = swirl
+                            targetBass = swirl * 0.85f
+                            targetMid = swirl
+                            targetTreble = 0.28f + 0.15f * sin(simTime * 8.5f)
+                        }
+                        VoiceOrbMode.LISTENING -> {
+                            if (rawAmp > 0.015f) {
+                                targetVol = min(1f, max(rawAmp, bands.volume) * sensitivity)
+                                targetBass = min(1f, max(rawAmp * 0.9f, bands.bass) * sensitivity)
+                                targetMid = min(1f, max(rawAmp, bands.mid) * sensitivity)
+                                targetTreble = min(1f, max(rawAmp * 0.7f, bands.treble) * sensitivity)
+                            } else {
+                                val pulse = 0.14f + 0.09f * sin(simTime * 2.8f) + 0.05f * cos(simTime * 5.1f)
+                                targetVol = pulse
+                                targetBass = pulse
+                                targetMid = pulse * 1.1f
+                                targetTreble = 0.08f
+                            }
+                        }
+                        VoiceOrbMode.IDLE -> {
+                            val breath = 0.06f + 0.04f * sin(simTime * 1.4f)
+                            targetVol = breath
+                            targetBass = breath
+                            targetMid = breath * 0.8f
+                            targetTreble = 0.03f
+                        }
+                    }
+
+                    val atk = 0.24f
+                    val rel = 0.11f
+                    smoothVol += (targetVol - smoothVol) * (if (targetVol > smoothVol) atk else rel)
+                    smoothBass += (targetBass - smoothBass) * (if (targetBass > smoothBass) atk else rel)
+                    smoothMid += (targetMid - smoothMid) * (if (targetMid > smoothMid) atk else rel)
+                    smoothTreble += (targetTreble - smoothTreble) * (if (targetTreble > smoothTreble) atk else rel)
                 }
                 lastNs = nowNs
             }
         }
     }
 
-    val layers = remember(palette) {
-        listOf(
-            OrbWaveSpec(1.18f, 5, 3, 0.0f, palette.orb2, 0.55f, 1.5f, 84),
-            OrbWaveSpec(1.05f, 4, 6, 1.35f, palette.orb1, 0.72f, 1.8f, 96),
-            OrbWaveSpec(0.93f, 6, 4, 2.55f, palette.orb3, 0.85f, 2.0f, 108),
-            OrbWaveSpec(0.81f, 3, 5, 3.9f, palette.orb1, 0.90f, 2.2f, 84)
-        )
-    }
+    val colors = remember(orbTheme, palette) { orbColorsFor(orbTheme, palette) }
 
     Canvas(modifier = modifier.size(size)) {
-        val cx = this.size.width / 2f
-        val cy = this.size.height / 2f
-        val speakingPulse = if (speaking && !muted) {
-            (0.32f + 0.22f * sin(phase * 3.1f) + 0.12f * cos(phase * 4.7f)).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-        val activeAmp = if (muted) 0.05f else maxOf(smoothAmp, speakingPulse)
-        val baseR = this.size.minDimension * 0.295f * (1f + activeAmp * 0.14f)
+        val cx = this.size.width * 0.5f
+        val cy = this.size.height * 0.5f
+        val minDim = this.size.minDimension
+        val baseRadius = max(48f, minDim * 0.255f) * (1f + smoothBass * 0.14f)
+        val ampScale = minDim / 320f
+        val twoPi = (2.0 * PI).toFloat()
 
-        // Outer ambient halo
+        // Radial ambient aura
         drawCircle(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0f to palette.orb3.copy(alpha = 0.30f + activeAmp * 0.22f),
-                    0.45f to palette.orb1.copy(alpha = 0.22f + activeAmp * 0.14f),
-                    0.75f to palette.orb2.copy(alpha = 0.10f + activeAmp * 0.08f),
+                    0f to colors.core.copy(alpha = (0.28f + smoothVol * 0.22f).coerceIn(0f, 1f)),
+                    0.5f to colors.mid.copy(alpha = (0.14f + smoothVol * 0.12f).coerceIn(0f, 1f)),
                     1f to Color.Transparent
                 ),
                 center = Offset(cx, cy),
-                radius = this.size.minDimension * 0.49f
+                radius = baseRadius * 2.1f
             ),
-            radius = this.size.minDimension * 0.49f,
+            radius = baseRadius * 2.1f,
             center = Offset(cx, cy)
         )
 
-        val twoPi = (2.0 * PI).toFloat()
-
-        layers.forEachIndexed { idx, layer ->
-            val waveStrength = (0.065f + activeAmp * 0.18f) * (1f + idx * 0.06f)
-            val xs = FloatArray(layer.steps)
-            val ys = FloatArray(layer.steps)
-            val path = Path()
-
-            for (i in 0 until layer.steps) {
-                val theta = (i.toFloat() / layer.steps.toFloat()) * twoPi
-                val h1 = sin(theta * layer.lobesA + phase * (1.2f + idx * 0.18f) + layer.offset)
-                val h2 = cos(theta * layer.lobesB - phase * (0.95f + idx * 0.14f) + layer.offset * 0.7f)
-                val h3 = sin(theta * 2f + phase * 0.75f - idx)
-                val r = baseR * layer.scale * (1f + waveStrength * (0.52f * h1 + 0.34f * h2 + 0.14f * h3))
-                val px = cx + cos(theta) * r
-                val py = cy + sin(theta) * r
-                xs[i] = px
-                ys[i] = py
-                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        fun drawWaveShell(
+            rBase: Float,
+            amp: Float,
+            t: Float,
+            lobes: Int,
+            phaseOff: Float,
+            color: Color,
+            strokeAlpha: Float,
+            strokeWidth: Float,
+            fillAlpha: Float
+        ) {
+            wavePath.reset()
+            val steps = 120
+            for (i in 0..steps) {
+                val a = (i.toFloat() / steps.toFloat()) * twoPi
+                val n1 = sin(a * lobes + t * 1.7f + phaseOff)
+                val n2 = cos(a * (lobes + 2) - t * 1.3f + phaseOff * 1.7f) * 0.55f
+                val n3 = sin(a * (lobes + 5) + t * 2.5f - phaseOff) * 0.25f
+                val r = rBase + (n1 + n2 + n3) * amp
+                val px = cx + cos(a) * r
+                val py = cy + sin(a) * r
+                if (i == 0) wavePath.moveTo(px, py) else wavePath.lineTo(px, py)
             }
-            path.close()
+            wavePath.close()
 
-            drawPath(
-                path = path,
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0f to palette.orb3.copy(alpha = 0.16f + activeAmp * 0.14f),
-                        0.55f to layer.color.copy(alpha = 0.12f + activeAmp * 0.10f),
-                        1f to palette.orb2.copy(alpha = 0.03f)
+            if (fillAlpha > 0f) {
+                drawPath(
+                    path = wavePath,
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to color.copy(alpha = fillAlpha.coerceIn(0f, 1f)),
+                            0.7f to color.copy(alpha = (fillAlpha * 0.45f).coerceIn(0f, 1f)),
+                            1f to Color.Transparent
+                        ),
+                        center = Offset(cx, cy),
+                        radius = rBase + amp * 1.5f
                     ),
-                    center = Offset(cx - baseR * 0.16f, cy - baseR * 0.16f),
-                    radius = baseR * layer.scale * 1.25f
-                ),
-                blendMode = BlendMode.Plus
-            )
+                    blendMode = BlendMode.Plus
+                )
+            }
 
             drawPath(
-                path = path,
-                color = layer.color.copy(alpha = layer.alpha),
-                style = Stroke(
-                    width = (layer.strokePx + activeAmp * 1.2f).dp.toPx() * 0.55f,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                ),
+                path = wavePath,
+                color = color.copy(alpha = strokeAlpha.coerceIn(0f, 1f)),
+                style = Stroke(width = strokeWidth * ampScale, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 blendMode = BlendMode.Plus
             )
+        }
 
-            // Mesh dots along concentric sub-contours
-            val ringRadii = floatArrayOf(0.98f, 0.86f, 0.72f)
-            ringRadii.forEachIndexed { rIdx, rr ->
-                val dotAlpha = ((0.50f - rIdx * 0.13f) * (if (muted) 0.5f else 0.85f + activeAmp * 0.35f)).coerceIn(0.08f, 0.95f)
-                val dotColor = if (rIdx == 0) Color.White.copy(alpha = dotAlpha) else layer.color.copy(alpha = dotAlpha)
-                val dotRadius = if (rIdx == 0) (1.1f + activeAmp * 0.65f) else 0.85f
-                val stride = if (rIdx == 0) 1 else 2
-                var i = 0
-                while (i < layer.steps) {
-                    val px = cx + (xs[i] - cx) * rr
-                    val py = cy + (ys[i] - cy) * rr
-                    drawCircle(
-                        color = dotColor,
-                        radius = dotRadius.dp.toPx() * 0.55f,
-                        center = Offset(px, py),
-                        blendMode = BlendMode.Plus
-                    )
-                    i += stride
-                }
+        fun drawDottedShell(
+            points: List<SpherePoint>,
+            rBase: Float,
+            amp: Float,
+            t: Float,
+            rotY: Float,
+            rotX: Float,
+            color: Color,
+            dotSize: Float,
+            alphaBase: Float
+        ) {
+            val cosY = cos(rotY)
+            val sinY = sin(rotY)
+            val cosX = cos(rotX)
+            val sinX = sin(rotX)
+            val denom = rBase + amp + 1f
+            val rimDiv = max(1f, rBase * 0.95f)
+
+            for (i in points.indices) {
+                val p = points[i]
+                val wave = sin(p.theta * 4f + t * 1.9f) * cos(p.phi * 3f - t * 1.4f) +
+                    0.5f * sin(p.theta * 7f - t * 2.4f + p.phi * 5f)
+                val r = rBase + wave * amp
+
+                val px = p.x * r
+                val py = p.y * r
+                val pz = p.z * r
+
+                val x1 = px * cosY - pz * sinY
+                val z1 = pz * cosY + px * sinY
+                val y2 = py * cosX - z1 * sinX
+                val z2 = z1 * cosX + py * sinX
+
+                val depth = (z2 / denom + 1f) * 0.5f
+                val rim = max(0f, 1f - abs(z2) / rimDiv)
+                val alpha = (alphaBase * (0.28f + depth * 0.52f + rim * 0.45f)).coerceIn(0f, 1f)
+                val radiusPx = dotSize * ampScale * (0.65f + depth * 0.55f)
+
+                drawCircle(
+                    color = color.copy(alpha = alpha),
+                    radius = radiusPx,
+                    center = Offset(cx + x1, cy + y2),
+                    blendMode = BlendMode.Plus
+                )
             }
         }
 
-        // Luminous inner crest
-        val corePath = Path()
-        val corePts = 72
-        for (i in 0 until corePts) {
-            val theta = (i.toFloat() / corePts.toFloat()) * twoPi
-            val ripple = 1f + (0.08f + activeAmp * 0.2f) * (sin(theta * 4f - phase * 1.6f) * 0.6f + cos(theta * 3f + phase * 1.1f) * 0.4f)
-            val r = baseR * 0.62f * ripple
-            val x = cx + cos(theta) * r
-            val y = cy + sin(theta) * r
-            if (i == 0) corePath.moveTo(x, y) else corePath.lineTo(x, y)
-        }
-        corePath.close()
-
-        drawPath(
-            path = corePath,
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0f to Color.White.copy(alpha = if (muted) 0.40f else (0.68f + activeAmp * 0.25f).coerceIn(0f, 1f)),
-                    0.38f to palette.orb3.copy(alpha = (0.45f + activeAmp * 0.25f).coerceIn(0f, 1f)),
-                    0.78f to palette.orb1.copy(alpha = 0.22f),
-                    1f to Color.Transparent
-                ),
-                center = Offset(cx, cy),
-                radius = baseR * 0.68f
-            ),
-            blendMode = BlendMode.Plus
+        // Outer shell + 3D Fibonacci points
+        drawWaveShell(
+            rBase = baseRadius * (1.16f + smoothVol * 0.12f),
+            amp = (9f + smoothBass * 20f + smoothMid * 8f) * ampScale,
+            t = simTime * 0.85f,
+            lobes = 6,
+            phaseOff = 0.4f,
+            color = colors.outer,
+            strokeAlpha = 0.50f + smoothVol * 0.35f,
+            strokeWidth = 1.8f,
+            fillAlpha = 0.12f + smoothVol * 0.08f
         )
-        drawPath(
-            path = corePath,
-            color = Color.White.copy(alpha = if (muted) 0.35f else (0.72f + activeAmp * 0.22f).coerceIn(0f, 1f)),
-            style = Stroke(width = (1.5f + activeAmp * 0.9f).dp.toPx() * 0.55f),
-            blendMode = BlendMode.Plus
+        drawDottedShell(
+            points = outerDots,
+            rBase = baseRadius * 1.12f,
+            amp = (8f + smoothBass * 17f) * ampScale,
+            t = simTime * 0.9f,
+            rotY = simTime * 0.32f,
+            rotX = simTime * 0.21f,
+            color = colors.outer,
+            dotSize = 1.35f,
+            alphaBase = 0.38f + smoothVol * 0.30f
+        )
+
+        // Middle shell + 3D Fibonacci points
+        drawWaveShell(
+            rBase = baseRadius * (1.02f + smoothMid * 0.08f),
+            amp = (7f + smoothMid * 19f + smoothTreble * 7f) * ampScale,
+            t = simTime * 1.15f,
+            lobes = 5,
+            phaseOff = 2.1f,
+            color = colors.mid,
+            strokeAlpha = 0.62f + smoothVol * 0.35f,
+            strokeWidth = 2.2f,
+            fillAlpha = 0.17f + smoothVol * 0.10f
+        )
+        drawDottedShell(
+            points = midDots,
+            rBase = baseRadius * 0.98f,
+            amp = (6f + smoothMid * 15f) * ampScale,
+            t = simTime * 1.1f,
+            rotY = -simTime * 0.42f,
+            rotX = simTime * 0.28f,
+            color = colors.mid,
+            dotSize = 1.45f,
+            alphaBase = 0.48f + smoothVol * 0.35f
+        )
+
+        // Core shell + 3D Fibonacci points
+        drawWaveShell(
+            rBase = baseRadius * (0.86f + smoothBass * 0.06f),
+            amp = (5f + smoothVol * 16f + smoothTreble * 8f) * ampScale,
+            t = simTime * 1.35f,
+            lobes = 4,
+            phaseOff = 4.2f,
+            color = colors.core,
+            strokeAlpha = 0.80f + smoothVol * 0.20f,
+            strokeWidth = 2.6f,
+            fillAlpha = 0.28f + smoothVol * 0.16f
+        )
+        drawDottedShell(
+            points = innerDots,
+            rBase = baseRadius * 0.84f,
+            amp = (5f + smoothVol * 14f) * ampScale,
+            t = simTime * 1.3f,
+            rotY = simTime * 0.55f,
+            rotX = -simTime * 0.30f,
+            color = colors.core,
+            dotSize = 1.55f,
+            alphaBase = 0.58f + smoothVol * 0.35f
+        )
+
+        // Highlight rim crest
+        drawWaveShell(
+            rBase = baseRadius * (0.85f + smoothBass * 0.05f),
+            amp = (4f + smoothVol * 13f) * ampScale,
+            t = simTime * 1.35f,
+            lobes = 4,
+            phaseOff = 4.2f,
+            color = colors.highlight,
+            strokeAlpha = 0.42f + smoothVol * 0.50f,
+            strokeWidth = 1.4f + smoothVol * 1.2f,
+            fillAlpha = 0f
         )
     }
 }

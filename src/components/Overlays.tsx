@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
-  Check,
   Cpu,
   FileText,
   Heart,
@@ -16,9 +15,16 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NawakStrings, PERSONALITY_OPTIONS, SAMPLE_ATTACHMENTS } from '../lib/nawakStrings';
-import { LanguageCode, NawakLauncherPalette, PersonalityMode } from '../types/nawak';
+import {
+  LanguageCode,
+  NawakExpression,
+  NawakLauncherPalette,
+  PersonalityMode,
+  VoiceOrbMode,
+  VoiceOrbThemeKey,
+} from '../types/nawak';
 import { NawakMascotAvatar } from './NawakMascotAvatar';
-import { NawakVoiceOrb } from './NawakVoiceOrb';
+import { NawakVoiceOrb, VoiceAudioBands } from './NawakVoiceOrb';
 
 /* -------------------- 1. Onboarding Overlay -------------------- */
 
@@ -36,19 +42,23 @@ const PERSONALITY_META: Record<
   {
     icon: React.ComponentType<{ className?: string }>;
     moodText: string;
+    expression: NawakExpression;
   }
 > = {
   humble: {
     icon: HeartHandshake,
     moodText: 'Hangat, ramah, dan siap nemenin ngobrol santai.',
+    expression: 'hopeful',
   },
   ceria: {
     icon: Smile,
     moodText: 'Asik & seru! Siap bikin diskusi penuh energi.',
+    expression: 'joyful',
   },
   studio: {
     icon: Cpu,
     moodText: 'Fokus tinggi, presisi, & eksekusi teknis cepat.',
+    expression: 'curious',
   },
 };
 
@@ -117,7 +127,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
       className="nawak-a17-aura fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--nawak-bg)]/96 px-5 py-6 backdrop-blur-xl"
     >
       <div className="my-auto w-full max-w-sm space-y-5 text-center">
-        <div className="relative mx-auto flex h-28 w-44 items-center justify-center">
+        <div className="relative mx-auto flex h-32 w-48 items-center justify-center">
           {!prefersReduced && (
             <AnimatePresence mode="wait">
               {personality === 'humble' && (
@@ -217,7 +227,12 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
               animate={mascotAnimate}
               transition={mascotTransition}
             >
-              <NawakMascotAvatar size={96} palette={palette} className="drop-shadow-md" />
+              <NawakMascotAvatar
+                size={112}
+                palette={palette}
+                expression={PERSONALITY_META[personality].expression}
+                className="drop-shadow-md"
+              />
             </motion.div>
           </motion.div>
         </div>
@@ -227,6 +242,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
             Halo, aku NawakAi!
           </h1>
           <p className="mt-1.5 text-sm text-[var(--nawak-text-muted)]">{strings.tagline}</p>
+
           <div className="mt-2 min-h-[20px]">
             <AnimatePresence mode="wait">
               <motion.p
@@ -247,65 +263,65 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
           <div className="text-center text-xs font-semibold text-[var(--nawak-text-muted)]">
             Pilih Karakter Awal
           </div>
-          <div className="space-y-2">
-            {PERSONALITY_OPTIONS.map((p) => {
-              const selected = personality === p.id;
-              const MetaIcon = PERSONALITY_META[p.id].icon;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleChoose(p.id)}
-                  className={`flex min-h-[56px] w-full items-center gap-3 rounded-[22px] border px-3.5 py-2.5 text-left transition cursor-pointer ${
-                    selected
-                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)]/55 shadow-xs'
-                      : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] hover:bg-[var(--nawak-surface-container)]'
+          {PERSONALITY_OPTIONS.map((opt) => {
+            const active = personality === opt.id;
+            const meta = PERSONALITY_META[opt.id];
+            const IconComp = meta.icon;
+            return (
+              <motion.button
+                key={opt.id}
+                type="button"
+                whileTap={prefersReduced ? undefined : { scale: 0.985 }}
+                onClick={() => handleChoose(opt.id)}
+                className={`flex w-full items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                  active
+                    ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)]/50 shadow-xs'
+                    : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] hover:bg-[var(--nawak-surface-container)]'
+                }`}
+              >
+                <span
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                    active
+                      ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                      : 'bg-[var(--nawak-surface-container)] text-[var(--nawak-text-muted)]'
                   }`}
                 >
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-                      selected
-                        ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
-                        : 'bg-[var(--nawak-surface-container)] text-[var(--nawak-text-muted)]'
-                    }`}
-                  >
-                    <MetaIcon className="h-4 w-4" />
+                  <IconComp className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold leading-snug text-[var(--nawak-text)]">
+                    {opt.label}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold text-[var(--nawak-text)]">{p.label}</div>
-                    <div className="mt-0.5 text-[11px] leading-snug text-[var(--nawak-text-muted)]">
-                      {p.desc}
-                    </div>
+                  <div className="text-xs leading-snug text-[var(--nawak-text-muted)]">
+                    {opt.desc}
                   </div>
-                  <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
-                      selected
-                        ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
-                        : 'border-[var(--nawak-border)] bg-transparent'
-                    }`}
-                  >
-                    {selected && <Check className="h-3 w-3" />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                </div>
+                <span
+                  className={`h-4 w-4 shrink-0 rounded-full border-2 transition-all ${
+                    active
+                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary)] ring-2 ring-[var(--nawak-primary)]/25'
+                      : 'border-[var(--nawak-border)] bg-transparent'
+                  }`}
+                />
+              </motion.button>
+            );
+          })}
         </div>
 
         <div className="space-y-2.5 pt-1">
           <button
             type="button"
             onClick={onStartChat}
-            className="min-h-[48px] w-full rounded-full bg-[var(--nawak-primary)] text-sm font-semibold text-[var(--nawak-on-primary)] transition hover:opacity-90 cursor-pointer"
+            className="min-h-[48px] w-full rounded-full bg-[var(--nawak-primary)] text-sm font-semibold text-[var(--nawak-on-primary)] shadow-sm transition hover:opacity-95 active:scale-[0.99] cursor-pointer"
           >
             Mulai Ngobrol
           </button>
           <button
             type="button"
             onClick={onOpenOmniBrain}
-            className="min-h-[44px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-sm font-medium text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+            className="min-h-[44px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-xs font-semibold text-[var(--nawak-text)] transition hover:bg-[var(--nawak-surface-container)] cursor-pointer"
           >
-            Jelajahi OmniBrain
+            Atur Koneksi OmniBrain
           </button>
         </div>
       </div>
@@ -313,12 +329,14 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
   );
 };
 
-/* -------------------- 2. Animated Sound-Reactive Voice Live Overlay (Image 5) -------------------- */
+/* -------------------- 2. Voice Live Overlay -------------------- */
 
 interface VoiceLiveOverlayProps {
   personality: PersonalityMode;
   language: LanguageCode;
   workspaceBrief: string;
+  orbTheme: VoiceOrbThemeKey;
+  onOrbThemeChange: (theme: VoiceOrbThemeKey) => void;
   strings: NawakStrings;
   onSendToChat: (prompt: string) => void;
   onClose: () => void;
@@ -334,10 +352,20 @@ interface SpeechRecLike {
   stop: () => void;
 }
 
+const ORB_THEME_CHIPS: Array<{ id: VoiceOrbThemeKey; label: string }> = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'lavenderIndigo', label: 'Lavender' },
+  { id: 'deepVioletBlue', label: 'Deep Violet' },
+  { id: 'goldenrodAmber', label: 'Amber' },
+  { id: 'neonNebula', label: 'Nebula' },
+];
+
 export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
   personality,
   language,
   workspaceBrief,
+  orbTheme,
+  onOrbThemeChange,
   strings,
   onSendToChat,
   onClose,
@@ -348,13 +376,20 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
   const [busy, setBusy] = useState(false);
   const [speakingTts, setSpeakingTts] = useState(false);
   const [micAmplitude, setMicAmplitude] = useState(0);
+  const [audioBands, setAudioBands] = useState<VoiceAudioBands>({
+    volume: 0,
+    bass: 0,
+    mid: 0,
+    treble: 0,
+  });
   const recognitionRef = useRef<SpeechRecLike | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Live microphone audio reactivity via AudioContext + AnalyserNode
+  // Live microphone FFT frequency bands via AudioContext + AnalyserNode (voice-orb-kit)
   useEffect(() => {
     if (muted || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setMicAmplitude(0);
+      setAudioBands({ volume: 0, bass: 0, mid: 0, treble: 0 });
       return;
     }
 
@@ -374,32 +409,40 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
           window.AudioContext ||
           (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!Ctx) return;
-
         audioCtx = new Ctx();
         const source = audioCtx.createMediaStreamSource(stream);
         const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 128;
-        analyser.smoothingTimeConstant = 0.72;
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.78;
         source.connect(analyser);
 
-        const data = new Uint8Array(analyser.frequencyBinCount);
+        const freqData = new Uint8Array(analyser.frequencyBinCount);
         const tick = () => {
           if (cancelled) return;
-          analyser.getByteTimeDomainData(data);
-          let sumSq = 0;
-          for (let i = 0; i < data.length; i++) {
-            const norm = (data[i] - 128) / 128;
-            sumSq += norm * norm;
-          }
-          const rms = Math.sqrt(sumSq / data.length);
-          const scaled = Math.min(1, Math.max(0, (rms - 0.015) * 4.5));
-          setMicAmplitude(scaled);
+          analyser.getByteFrequencyData(freqData);
+          const len = freqData.length;
+          let bSum = 0;
+          let mSum = 0;
+          let tSum = 0;
+          const bEnd = Math.max(1, Math.floor(len * 0.14));
+          const mEnd = Math.max(bEnd + 1, Math.floor(len * 0.48));
+          for (let i = 0; i < bEnd; i++) bSum += freqData[i];
+          for (let i = bEnd; i < mEnd; i++) mSum += freqData[i];
+          for (let i = mEnd; i < len; i++) tSum += freqData[i];
+
+          const bass = Math.min(1, bSum / (bEnd * 255));
+          const mid = Math.min(1, mSum / ((mEnd - bEnd) * 255));
+          const treble = Math.min(1, tSum / (Math.max(1, len - mEnd) * 255));
+          const volume = Math.min(1, bass * 0.45 + mid * 0.4 + treble * 0.15);
+
+          setAudioBands({ volume, bass, mid, treble });
+          setMicAmplitude(volume);
           rafId = window.requestAnimationFrame(tick);
         };
         rafId = window.requestAnimationFrame(tick);
       } catch {
-        // Fallback smoothly if mic permission is blocked or headless
         setMicAmplitude(0);
+        setAudioBands({ volume: 0, bass: 0, mid: 0, treble: 0 });
       }
     };
 
@@ -415,6 +458,7 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
         void audioCtx.close().catch(() => undefined);
       }
       setMicAmplitude(0);
+      setAudioBands({ volume: 0, bass: 0, mid: 0, treble: 0 });
     };
   }, [muted]);
 
@@ -517,6 +561,14 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
     onClose();
   };
 
+  const orbMode: VoiceOrbMode = speakingTts
+    ? 'speaking'
+    : busy
+      ? 'thinking'
+      : muted
+        ? 'idle'
+        : 'listening';
+
   return (
     <div
       role="dialog"
@@ -524,7 +576,7 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
       aria-label="NawakLive Voice Mode"
       className="nawak-live-frame fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden bg-[#070510]/98 px-5 py-6 text-white backdrop-blur-2xl"
     >
-      {/* Top-right ambient contour wave lines (Image 4 style) */}
+      {/* Top-right ambient contour wave lines */}
       <svg
         viewBox="0 0 260 160"
         className="pointer-events-none absolute top-0 right-0 h-44 w-64 opacity-25"
@@ -541,7 +593,7 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
         ))}
       </svg>
 
-      {/* Top Header: NawakLive Pill + Live Status */}
+      {/* Top Header: NawakLive + Live Status + VoiceOrb Theme Selector */}
       <div className="relative z-10 flex flex-col items-center gap-2 pt-1">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-bento-1)] px-4 py-1 text-xs font-bold text-[var(--nawak-bento-1-fg)] shadow-sm">
           NawakLive
@@ -558,24 +610,44 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
           />
           <span>
             {busy
-              ? 'Menjawab...'
+              ? 'Berpikir...'
               : speakingTts
                 ? 'Berbicara...'
                 : muted
-                  ? 'Mikrofon dibisukan'
+                  ? 'Siaga · Mikrofon dibisukan'
                   : 'Online · Mendengarkan'}
           </span>
         </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5">
+          {ORB_THEME_CHIPS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onOrbThemeChange(t.id)}
+              className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
+                orbTheme === t.id
+                  ? 'bg-white/20 text-white ring-1 ring-white/40'
+                  : 'bg-white/6 text-white/60 hover:bg-white/12 hover:text-white/90'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Center Animated Image-5 Sound-Reactive Orb + Live Transcript */}
-      <div className="relative z-10 flex w-full max-w-md flex-col items-center justify-center gap-4 text-center">
+      {/* Center Animated 3D Fibonacci Dotted-Mesh & Wave Orb + Live Transcript */}
+      <div className="relative z-10 flex w-full max-w-md flex-col items-center justify-center gap-3 text-center">
         <div className="relative flex items-center justify-center">
           <NawakVoiceOrb
             amplitude={micAmplitude}
+            bands={audioBands}
+            mode={orbMode}
+            orbTheme={orbTheme}
             speaking={busy || speakingTts}
             muted={muted}
-            size={256}
+            size={268}
           />
         </div>
 
@@ -590,7 +662,7 @@ export const VoiceLiveOverlay: React.FC<VoiceLiveOverlayProps> = ({
         )}
       </div>
 
-      {/* Bottom Compact Input + Image-4-Left Circular Dock */}
+      {/* Bottom Compact Input + Circular Dock */}
       <div className="relative z-10 w-full max-w-md space-y-4">
         <form onSubmit={(e) => void handleVoiceTurn(e)} className="flex items-center gap-2">
           <input

@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NawakPreviewLogicTest {
-
     @Test
     fun classifyWindowWidthDp_matchesAdaptiveBreakpoints() {
         assertEquals(NawakWindowSizeClass.COMPACT, classifyWindowWidthDp(360f))
@@ -29,6 +28,23 @@ class NawakPreviewLogicTest {
     }
 
     @Test
+    fun launcherPalettes_includeAllOfficialV3AndMigrateLegacyNames() {
+        assertEquals(14, NawakLauncherPalette.entries.size)
+        assertEquals(NawakLauncherPalette.HYPER_LAVENDER, NawakLauncherPalette.fromStoredName("NEBULA_LAVENDER"))
+        assertEquals(NawakLauncherPalette.CETACEAN_INDIGO, NawakLauncherPalette.fromStoredName("DEEP_INDIGO"))
+        assertEquals(NawakLauncherPalette.GOLDENROD_BRONZE, NawakLauncherPalette.fromStoredName("GOLDEN_AMBER"))
+        assertEquals(NawakLauncherPalette.AURORA_SIGNATURE, NawakLauncherPalette.fromStoredName("aurora_signature"))
+    }
+
+    @Test
+    fun expressionsAndOrbThemes_haveExpectedV3Counts() {
+        assertEquals(12, NawakExpression.selectables.size)
+        assertEquals(NawakExpression.HOPEFUL, NawakExpression.fromId("hopeful"))
+        assertEquals(5, VoiceOrbThemePreset.entries.size)
+        assertEquals(VoiceOrbThemePreset.NEON_NEBULA, VoiceOrbThemePreset.fromId("neonNebula"))
+    }
+
+    @Test
     fun filterConversations_searchesAndFiltersProperly() {
         val sample = NawakPreviewDefaults.initialConversations()
         val pinned = filterConversations(sample, "", HistoryFilter.PIN)
@@ -49,9 +65,9 @@ class NawakPreviewLogicTest {
 
     @Test
     fun apkUpdater_comparesSemverProperly() {
-        assertEquals("0.3.0", NawakApkUpdater.normalizeVersionTag("v0.3.0"))
-        assertEquals(1, NawakApkUpdater.compareVersions("0.2.3", "v0.3.0"))
-        assertEquals(0, NawakApkUpdater.compareVersions("0.3.0", "v0.3.0"))
-        assertEquals(-1, NawakApkUpdater.compareVersions("0.3.1", "v0.3.0"))
+        assertEquals("0.3.1", NawakApkUpdater.normalizeVersionTag("v0.3.1"))
+        assertEquals(1, NawakApkUpdater.compareVersions("0.3.0", "v0.3.1"))
+        assertEquals(0, NawakApkUpdater.compareVersions("0.3.1", "v0.3.1"))
+        assertEquals(-1, NawakApkUpdater.compareVersions("0.3.2", "v0.3.1"))
     }
 }

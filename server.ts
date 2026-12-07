@@ -1,9 +1,12 @@
 import 'dotenv/config';
+import { execFile } from 'node:child_process';
 import dns from 'node:dns/promises';
+import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import {
   GoogleGenAI,
   LiveServerMessage,
@@ -15,12 +18,30 @@ import express, { Request, Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { WebSocketServer } from 'ws';
 
+const execFileAsync = promisify(execFile);
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const MODEL_TEXT = 'gemini-4-hydrogen';
+const MODEL_FALLBACK = 'gemini-3.1-flash-lite';
 const MODEL_LIVE = 'gemini-4-live';
+
+function isTransientGeminiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return (
+    msg.includes('503') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('429') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.toLowerCase().includes('high demand')
+  );
+}
+const REPO_DIR = '/tmp/NawakAi';
+const REPO_SLUG = 'itsmeferry/NawakAi';
+const TARGET_BRANCH = 'main';
+const REPO_URL = 'https://github.com/itsmeferry/NawakAi.git';
 
 function getGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -47,6 +68,28 @@ function getLiveGeminiClient() {
       },
     },
   });
+}
+
+function redactSecret(text: string, token: string): string {
+  if (!token) return text;
+  const basicB64 = Buffer.from(`x-access-token:${token}`).toString('base64');
+  return text.split(token).join('[REDACTED]').split(basicB64).join('[REDACTED]');
+}
+
+function isSameOriginRequest(req: Request): boolean {
+  const requestedWith = req.get('x-requested-with');
+  if (requestedWith !== 'nawakai-studio') {
+    return false;
+  }
+  const origin = req.get('origin');
+  if (!origin) return true;
+  const host = req.get('x-forwarded-host') || req.get('host');
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
 }
 
 type CircuitState = 'CLOSED' | 'HALF_OPEN' | 'OPEN';
@@ -81,7 +124,11 @@ function recordTelemetry(endpoint: string, model: string, latencyMs: number, ok:
   } else {
     omniTelemetry.errorCount += 1;
     omniTelemetry.consecutiveErrors += 1;
-    omniTelemetry.circuitState = omniTelemetry.consecutiveErrors >= 3 ? 'OPEN' : 'HALF_OPEN';
+    if (omniTelemetry.consecutiveErrors >= 3) {
+      omniTelemetry.circuitState = 'OPEN';
+    } else {
+      omniTelemetry.circuitState = 'HALF_OPEN';
+    }
   }
   omniTelemetry.latencies.push(latencyMs);
   if (omniTelemetry.latencies.length > 30) {
@@ -176,28 +223,25 @@ async function validatePublicHttpsUrl(rawUrl: string): Promise<{ valid: boolean;
   } catch {
     return { valid: false, reason: 'Format URL tidak valid.' };
   }
-
   if (parsed.protocol !== 'https:') {
     return { valid: false, reason: 'Hanya URL HTTPS publik yang diizinkan untuk probe gateway.' };
   }
-
   const host = parsed.hostname.toLowerCase();
   if (
     host === 'localhost' ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
-    host.endsWith('.localhost')
+    host === '0.0.0.0' ||
+    host === '::1'
   ) {
     return { valid: false, reason: 'Host lokal atau internal tidak diizinkan.' };
   }
-
   if (net.isIP(host)) {
     if (isPrivateIpAddress(host)) {
       return { valid: false, reason: 'Alamat IP privat atau loopback diblokir.' };
     }
     return { valid: true, parsed };
   }
-
   try {
     const lookup = await dns.lookup(host, { all: true });
     if (lookup.length === 0 || lookup.some((entry) => isPrivateIpAddress(entry.address))) {
@@ -206,7 +250,6 @@ async function validatePublicHttpsUrl(rawUrl: string): Promise<{ valid: boolean;
   } catch {
     return { valid: false, reason: 'Hostname tidak dapat diresolusi.' };
   }
-
   return { valid: true, parsed };
 }
 
@@ -222,7 +265,7 @@ async function startServer() {
     res.json({
       ok: true,
       service: 'NawakAi',
-      version: '0.3.0',
+      version: '0.3.1',
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
       circuitState: omniTelemetry.circuitState,
       avgLatencyMs,
@@ -261,8 +304,10 @@ async function startServer() {
     res.setHeader('Connection', 'keep-alive');
 
     let clientAborted = false;
-    req.on('close', () => {
-      clientAborted = true;
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        clientAborted = true;
+      }
     });
 
     const start = Date.now();
@@ -287,15 +332,32 @@ async function startServer() {
       { role: 'user', parts: [{ text: prompt.trim() }] },
     ];
 
+    let usedModel = MODEL_TEXT;
     try {
-      const stream = await ai.models.generateContentStream({
-        model: MODEL_TEXT,
-        contents: formattedContents,
-        config: {
-          systemInstruction,
-          ...(useGrounding ? { tools: [{ googleSearch: {} }] } : {}),
-        },
-      });
+      let stream;
+      try {
+        stream = await ai.models.generateContentStream({
+          model: MODEL_TEXT,
+          contents: formattedContents,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            ...(useGrounding ? { tools: [{ googleSearch: {} }] } : {}),
+          },
+        });
+      } catch (primaryErr) {
+        if (!isTransientGeminiError(primaryErr)) throw primaryErr;
+        usedModel = MODEL_FALLBACK;
+        omniTelemetry.activeRouteIndex = 1;
+        stream = await ai.models.generateContentStream({
+          model: MODEL_FALLBACK,
+          contents: formattedContents,
+          config: {
+            systemInstruction,
+            ...(useGrounding ? { tools: [{ googleSearch: {} }] } : {}),
+          },
+        });
+      }
 
       const groundingSources: Array<{ title: string; uri: string }> = [];
       const seenUris = new Set<string>();
@@ -322,12 +384,12 @@ async function startServer() {
       }
 
       const latencyMs = Math.max(1, Date.now() - start);
-      recordTelemetry('/api/chat/stream', MODEL_TEXT, latencyMs, true);
+      recordTelemetry('/api/chat/stream', usedModel, latencyMs, true);
       if (!clientAborted && !res.writableEnded) {
         res.write(
           `data: ${JSON.stringify({
             type: 'done',
-            model: MODEL_TEXT,
+            model: usedModel,
             latencyMs,
             groundingSources,
           })}\n\n`
@@ -336,7 +398,7 @@ async function startServer() {
       }
     } catch (err) {
       const latencyMs = Math.max(1, Date.now() - start);
-      recordTelemetry('/api/chat/stream', MODEL_TEXT, latencyMs, false);
+      recordTelemetry('/api/chat/stream', usedModel, latencyMs, false);
       const message = err instanceof Error ? err.message : 'Gagal memproses respons Gemini.';
       if (!clientAborted && !res.writableEnded) {
         res.write(`data: ${JSON.stringify({ type: 'error', error: message })}\n\n`);
@@ -363,39 +425,39 @@ async function startServer() {
     if (!ai) {
       res.status(503).json({
         ok: false,
-        error: 'GEMINI_API_KEY belum dikonfigurasi di server. Atur di panel Settings > Secrets.',
+        error: 'GEMINI_API_KEY belum dikonfigurasi di server.',
       });
       return;
     }
 
     const langHint =
       language === 'en'
-        ? 'Respond in English.'
+        ? 'Respond in clear English.'
         : language === 'jv'
-          ? 'Respond in polite, clear Javanese.'
-          : 'Jawab dalam Bahasa Indonesia yang terstruktur.';
+          ? 'Gunakan Bahasa Jawa santai yang rapi dan mudah dipahami.'
+          : 'Gunakan Bahasa Indonesia yang jelas, terstruktur, dan praktis.';
 
     const agentsSpec = [
       {
-        id: 'agent-analyst',
+        id: 'analyst',
         label: 'Nawak Deep Analyst',
-        rolePrompt:
-          'Fokus pada analisis mendalam, arsitektur, risiko, serta validasi teknis yang terukur.',
         thinkingLevel: ThinkingLevel.HIGH,
+        rolePrompt:
+          'Berikan analisis arsitektur, risiko teknis, asumsi kritis, dan rencana bertahap yang terstruktur.',
       },
       {
-        id: 'agent-executor',
+        id: 'executor',
         label: 'Nawak Fast Executor',
-        rolePrompt:
-          'Fokus pada langkah eksekusi paling praktis, checklist prioritas, dan hasil cepat.',
         thinkingLevel: ThinkingLevel.LOW,
+        rolePrompt:
+          'Berikan checklist eksekusi singkat, langkah konkret berurutan, dan deliverable cepat tanpa bertele-tele.',
       },
       {
-        id: 'agent-strategist',
-        label: 'Nawak Creative Strategist',
-        rolePrompt:
-          'Fokus pada sudut pandang kreatif, diferensiasi pengalaman pengguna, dan komunikasi yang memikat.',
+        id: 'humor',
+        label: 'Nawak Humor Agent',
         thinkingLevel: ThinkingLevel.MEDIUM,
+        rolePrompt:
+          'Berikan sudut pandang kreatif, analogi segar khas sahabat Nawak, dan ide out-of-the-box yang tetap relevan.',
       },
     ];
 
@@ -438,22 +500,39 @@ async function startServer() {
             config.tools = [{ googleSearch: {} }];
           }
 
-          const response = await ai.models.generateContent({
-            model: MODEL_TEXT,
-            contents: prompt.trim(),
-            config,
-          });
-
+          let agentModel = `${MODEL_TEXT} (${spec.thinkingLevel})`;
+          let response;
+          try {
+            response = await ai.models.generateContent({
+              model: MODEL_TEXT,
+              contents: prompt.trim(),
+              config,
+            });
+          } catch (primaryErr) {
+            if (!isTransientGeminiError(primaryErr)) throw primaryErr;
+            agentModel = `${MODEL_FALLBACK} (fallback)`;
+            const fallbackConfig = { ...config };
+            delete fallbackConfig.thinkingConfig;
+            response = await ai.models.generateContent({
+              model: MODEL_FALLBACK,
+              contents: prompt.trim(),
+              config: fallbackConfig,
+            });
+          }
           const latencyMs = Math.max(1, Date.now() - agentStart);
           const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
           const sources = groundingChunks
-            .map((g) => (g.web?.uri ? { title: g.web.title || g.web.uri, uri: g.web.uri } : null))
+            .map((g) => (g.web?.uri ? { title: g.web.title || uriFallback(g.web.uri), uri: g.web.uri } : null))
             .filter(Boolean);
+
+          function uriFallback(u: string) {
+            return u;
+          }
 
           return {
             id: spec.id,
             label: spec.label,
-            model: `${MODEL_TEXT} (${spec.thinkingLevel})`,
+            model: agentModel,
             latencyMs,
             text: response.text ?? '',
             sources,
@@ -487,31 +566,46 @@ async function startServer() {
     }
 
     const start = Date.now();
+    let usedLiveModel = MODEL_TEXT;
     try {
-      const response = await ai.models.generateContent({
-        model: MODEL_TEXT,
-        contents: transcript.trim(),
-        config: {
-          systemInstruction: buildSystemInstruction({
-            personality,
-            language,
-            workspaceProject,
-            voiceMode: true,
-          }),
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
+      const liveSys = buildSystemInstruction({
+        personality,
+        language,
+        workspaceProject,
+        voiceMode: true,
       });
+      let response;
+      try {
+        response = await ai.models.generateContent({
+          model: MODEL_TEXT,
+          contents: transcript.trim(),
+          config: {
+            systemInstruction: liveSys,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        });
+      } catch (primaryErr) {
+        if (!isTransientGeminiError(primaryErr)) throw primaryErr;
+        usedLiveModel = MODEL_FALLBACK;
+        response = await ai.models.generateContent({
+          model: MODEL_FALLBACK,
+          contents: transcript.trim(),
+          config: {
+            systemInstruction: liveSys,
+          },
+        });
+      }
       const latencyMs = Math.max(1, Date.now() - start);
-      recordTelemetry('/api/live/turn', MODEL_TEXT, latencyMs, true);
+      recordTelemetry('/api/live/turn', usedLiveModel, latencyMs, true);
       res.json({
         ok: true,
         reply: response.text ?? '',
-        model: MODEL_TEXT,
+        model: usedLiveModel,
         latencyMs,
       });
     } catch (err) {
       const latencyMs = Math.max(1, Date.now() - start);
-      recordTelemetry('/api/live/turn', MODEL_TEXT, latencyMs, false);
+      recordTelemetry('/api/live/turn', usedLiveModel, latencyMs, false);
       res.status(500).json({
         ok: false,
         error: err instanceof Error ? err.message : 'Gagal memproses NawakLive.',
@@ -528,7 +622,6 @@ async function startServer() {
       omniTelemetry.totalRequests > 0
         ? Number(((omniTelemetry.successCount / omniTelemetry.totalRequests) * 100).toFixed(1))
         : 100;
-
     const healthScore = omniTelemetry.circuitState === 'CLOSED' ? 0.98 : omniTelemetry.circuitState === 'HALF_OPEN' ? 0.65 : 0.25;
     const latencyNorm = Math.max(0.4, Math.min(1, 1 - avgLatencyMs / 4000));
     const comboScore = Number(
@@ -605,6 +698,211 @@ async function startServer() {
     }
   });
 
+  app.get('/api/github/status', async (_req: Request, res: Response) => {
+    const tokenConfigured = Boolean(process.env.GITHUB_TOKEN && process.env.GITHUB_TOKEN.trim().length > 0);
+    let head = '';
+    try {
+      if (fs.existsSync(path.join(REPO_DIR, '.git'))) {
+        const { stdout } = await execFileAsync('git', ['-C', REPO_DIR, 'rev-parse', '--short', 'HEAD']);
+        head = stdout.trim();
+      }
+    } catch {
+      head = '';
+    }
+    res.json({
+      repo: REPO_SLUG,
+      branch: TARGET_BRANCH,
+      tokenConfigured,
+      head,
+    });
+  });
+
+  app.get('/api/github/ci-latest', async (_req: Request, res: Response) => {
+    const token = process.env.GITHUB_TOKEN?.trim() || '';
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'NawakAi-Studio',
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    try {
+      const runsRes = await fetch(`https://api.github.com/repos/${REPO_SLUG}/actions/runs?per_page=1`, { headers });
+      const runsData = (await runsRes.json()) as {
+        workflow_runs?: Array<{ id: number; name: string; head_sha: string; status: string; conclusion: string | null; html_url: string }>;
+      };
+      const latest = runsData.workflow_runs?.[0];
+      if (!latest) {
+        res.json({ ok: false, error: 'No workflow runs found.' });
+        return;
+      }
+      const jobsRes = await fetch(`https://api.github.com/repos/${REPO_SLUG}/actions/runs/${latest.id}/jobs`, { headers });
+      const jobsData = (await jobsRes.json()) as {
+        jobs?: Array<{ id: number; conclusion: string | null; steps?: Array<{ name: string; conclusion: string | null }> }>;
+      };
+      const job = jobsData.jobs?.[0];
+      res.json({
+        ok: true,
+        runId: latest.id,
+        name: latest.name,
+        headSha: latest.head_sha,
+        status: latest.status,
+        conclusion: latest.conclusion,
+        htmlUrl: latest.html_url,
+        steps: job?.steps ?? [],
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to query GitHub CI' });
+    }
+  });
+
+  app.get('/api/github/latest-apk', async (_req: Request, res: Response) => {
+    const token = process.env.GITHUB_TOKEN?.trim() || '';
+    if (!token) {
+      res.status(412).json({ ok: false, error: 'GITHUB_TOKEN is not configured on the server.' });
+      return;
+    }
+
+    const tmpZip = path.join('/tmp', `nawakai-artifact-${Date.now()}.zip`);
+    const tmpApk = path.join('/tmp', `nawakai-app-debug-${Date.now()}.apk`);
+    try {
+      const headers: Record<string, string> = {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'User-Agent': 'NawakAi-Studio',
+      };
+      const listRes = await fetch(
+        `https://api.github.com/repos/${REPO_SLUG}/actions/artifacts?name=nawakai-android-preview-debug&per_page=1`,
+        { headers }
+      );
+      if (!listRes.ok) {
+        res.status(listRes.status).json({ ok: false, error: 'Unable to query GitHub artifacts.' });
+        return;
+      }
+      const listData = (await listRes.json()) as {
+        artifacts?: Array<{ id: number; name: string; archive_download_url: string; expired?: boolean }>;
+      };
+      const artifact = listData.artifacts?.[0];
+      if (!artifact || artifact.expired) {
+        res.status(404).json({ ok: false, error: 'No active APK artifact found on GitHub Actions.' });
+        return;
+      }
+
+      const redirectRes = await fetch(artifact.archive_download_url, {
+        headers,
+        redirect: 'manual',
+      });
+      const downloadUrl = redirectRes.headers.get('location') || artifact.archive_download_url;
+      const zipRes = await fetch(
+        downloadUrl,
+        redirectRes.headers.get('location') ? undefined : { headers }
+      );
+      if (!zipRes.ok) {
+        res.status(502).json({ ok: false, error: 'Failed to download APK artifact archive.' });
+        return;
+      }
+
+      const zipBuf = Buffer.from(await zipRes.arrayBuffer());
+      fs.writeFileSync(tmpZip, zipBuf);
+
+      await execFileAsync('python3', [
+        '-c',
+        'import sys, zipfile; z=zipfile.ZipFile(sys.argv[1]); open(sys.argv[2],"wb").write(z.read("app-debug.apk"))',
+        tmpZip,
+        tmpApk,
+      ]);
+
+      const apkBuf = fs.readFileSync(tmpApk);
+      res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+      res.setHeader('Content-Disposition', 'attachment; filename="NawakAi-v0.3.1-debug.apk"');
+      res.setHeader('Content-Length', String(apkBuf.length));
+      res.send(apkBuf);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'APK download failed';
+      res.status(500).json({ ok: false, error: redactSecret(msg, token) });
+    } finally {
+      fs.rmSync(tmpZip, { force: true });
+      fs.rmSync(tmpApk, { force: true });
+    }
+  });
+
+  app.post('/api/github/push', async (req: Request, res: Response) => {
+    if (!isSameOriginRequest(req)) {
+      res.status(403).json({ ok: false, error: 'Blocked cross-origin or unverified client request.' });
+      return;
+    }
+
+    const token = process.env.GITHUB_TOKEN?.trim() || '';
+    if (!token) {
+      res.status(412).json({
+        ok: false,
+        code: 'MISSING_GITHUB_TOKEN',
+        error: 'GITHUB_TOKEN is not available in the server runtime environment.',
+      });
+      return;
+    }
+
+    try {
+      let targetDir = REPO_DIR;
+      if (!fs.existsSync(path.join(targetDir, '.git'))) {
+        targetDir = '/tmp/NawakAi-sync';
+        fs.rmSync(targetDir, { recursive: true, force: true });
+        await execFileAsync('git', ['clone', '--branch', TARGET_BRANCH, REPO_URL, targetDir]);
+      }
+
+      const authHeader = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`;
+      const pushEnv = {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0',
+        GIT_CONFIG_COUNT: '1',
+        GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
+        GIT_CONFIG_VALUE_0: authHeader,
+      };
+
+      const rawTag = typeof req.body?.tag === 'string' ? req.body.tag.trim() : '';
+      if (rawTag && !/^v\d+\.\d+\.\d+$/.test(rawTag)) {
+        res.status(400).json({ ok: false, error: 'Invalid release tag format.' });
+        return;
+      }
+
+      await execFileAsync('git', ['-C', targetDir, 'fetch', 'origin', TARGET_BRANCH], { env: pushEnv });
+      const { stdout: pushOut, stderr: pushErr } = await execFileAsync(
+        'git',
+        ['-C', targetDir, 'push', 'origin', TARGET_BRANCH],
+        { env: pushEnv, maxBuffer: 2 * 1024 * 1024 }
+      );
+      let tagOutput = '';
+      if (rawTag) {
+        const { stdout: tOut, stderr: tErr } = await execFileAsync(
+          'git',
+          ['-C', targetDir, 'push', 'origin', rawTag],
+          { env: pushEnv, maxBuffer: 2 * 1024 * 1024 }
+        );
+        tagOutput = `\n${tOut}\n${tErr}`.trim();
+      }
+      const { stdout: headSha } = await execFileAsync('git', ['-C', targetDir, 'rev-parse', 'HEAD']);
+
+      res.json({
+        ok: true,
+        repo: REPO_SLUG,
+        branch: TARGET_BRANCH,
+        tag: rawTag || undefined,
+        pushedHead: headSha.trim(),
+        output: redactSecret(`${pushOut}\n${pushErr}${tagOutput}`.trim(), token),
+      });
+    } catch (err: unknown) {
+      const rawMsg =
+        err && typeof err === 'object' && 'stderr' in err
+          ? String((err as { stderr?: unknown; message?: unknown }).stderr || (err as { message?: unknown }).message)
+          : err instanceof Error
+            ? err.message
+            : 'GitHub push failed.';
+      res.status(500).json({
+        ok: false,
+        error: redactSecret(rawMsg, token),
+      });
+    }
+  });
+
   const server = http.createServer(app);
 
   if (process.env.NODE_ENV !== 'production') {
@@ -627,7 +925,6 @@ async function startServer() {
   }
 
   const wss = new WebSocketServer({ noServer: true });
-
   server.on('upgrade', (request, socket, head) => {
     const pathname = (request.url || '').split('?')[0];
     if (pathname === '/api/live') {

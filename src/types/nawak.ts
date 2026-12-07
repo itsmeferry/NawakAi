@@ -16,10 +16,44 @@ export type PersonalityMode = 'humble' | 'ceria' | 'studio';
 export type NawakThemeMode = 'light' | 'dark' | 'system';
 
 export type NawakLauncherPalette =
-  | 'nebula_lavender'
-  | 'golden_amber'
-  | 'deep_indigo'
+  | 'aurora_signature'
+  | 'aurora_light'
+  | 'material_blue'
+  | 'electric_violet'
+  | 'emerald_mint'
+  | 'ocean_teal'
+  | 'sunset_amber'
+  | 'crimson_coral'
+  | 'monochrome_white'
+  | 'monochrome_dark'
+  | 'hyper_lavender'
+  | 'cetacean_indigo'
+  | 'goldenrod_bronze'
   | 'dinamis';
+
+export type NawakExpression =
+  | 'default'
+  | 'hopeful'
+  | 'proud'
+  | 'curious'
+  | 'joyful'
+  | 'tired'
+  | 'overwhelmed'
+  | 'nostalgic'
+  | 'restless'
+  | 'lonely'
+  | 'frustrated'
+  | 'unsettled'
+  | 'bitter';
+
+export type VoiceOrbMode = 'idle' | 'listening' | 'thinking' | 'speaking';
+
+export type VoiceOrbThemeKey =
+  | 'auto'
+  | 'lavenderIndigo'
+  | 'deepVioletBlue'
+  | 'goldenrodAmber'
+  | 'neonNebula';
 
 export type NawakSurfaceStyle = 'kaca' | 'solid';
 

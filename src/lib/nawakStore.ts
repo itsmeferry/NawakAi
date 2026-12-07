@@ -1,11 +1,13 @@
 import {
   ConversationItem,
   LanguageCode,
+  NawakExpression,
   NawakLauncherPalette,
   NawakSurfaceStyle,
   NawakThemeMode,
   PersonalityMode,
   SkillModuleItem,
+  VoiceOrbThemeKey,
   WorkspaceProjectItem,
 } from '../types/nawak';
 import {
@@ -20,6 +22,8 @@ export interface NawakPersistedState {
   personality: PersonalityMode;
   themeMode: NawakThemeMode;
   palette: NawakLauncherPalette;
+  expression: NawakExpression;
+  voiceOrbTheme: VoiceOrbThemeKey;
   surfaceStyle: NawakSurfaceStyle;
   activeWorkspaceId: string;
   activeConvId: string;
@@ -34,7 +38,9 @@ export const INITIAL_STATE: NawakPersistedState = {
   language: 'id',
   personality: 'humble',
   themeMode: 'dark',
-  palette: 'nebula_lavender',
+  palette: 'hyper_lavender',
+  expression: 'hopeful',
+  voiceOrbTheme: 'auto',
   surfaceStyle: 'kaca',
   activeWorkspaceId: 'ws-nawakai',
   activeConvId: '',
@@ -72,20 +78,54 @@ const VALID_LANGUAGES: LanguageCode[] = ['id', 'en', 'jv'];
 const VALID_PERSONALITIES: PersonalityMode[] = ['humble', 'ceria', 'studio'];
 const VALID_THEMES: NawakThemeMode[] = ['light', 'dark', 'system'];
 const VALID_PALETTES: NawakLauncherPalette[] = [
-  'nebula_lavender',
-  'golden_amber',
-  'deep_indigo',
+  'aurora_signature',
+  'aurora_light',
+  'material_blue',
+  'electric_violet',
+  'emerald_mint',
+  'ocean_teal',
+  'sunset_amber',
+  'crimson_coral',
+  'monochrome_white',
+  'monochrome_dark',
+  'hyper_lavender',
+  'cetacean_indigo',
+  'goldenrod_bronze',
   'dinamis',
+];
+const VALID_EXPRESSIONS: NawakExpression[] = [
+  'default',
+  'hopeful',
+  'proud',
+  'curious',
+  'joyful',
+  'tired',
+  'overwhelmed',
+  'nostalgic',
+  'restless',
+  'lonely',
+  'frustrated',
+  'unsettled',
+  'bitter',
+];
+const VALID_ORB_THEMES: VoiceOrbThemeKey[] = [
+  'auto',
+  'lavenderIndigo',
+  'deepVioletBlue',
+  'goldenrodAmber',
+  'neonNebula',
 ];
 const VALID_SURFACES: NawakSurfaceStyle[] = ['kaca', 'solid'];
 
-function normalizePalette(raw?: string): NawakLauncherPalette {
+export function normalizePalette(raw?: string): NawakLauncherPalette {
   if (VALID_PALETTES.includes(raw as NawakLauncherPalette)) {
     return raw as NawakLauncherPalette;
   }
-  if (raw === 'rose') return 'golden_amber';
-  if (raw === 'sky') return 'deep_indigo';
-  return 'nebula_lavender';
+  if (raw === 'nebula_lavender') return 'hyper_lavender';
+  if (raw === 'deep_indigo') return 'cetacean_indigo';
+  if (raw === 'golden_amber' || raw === 'rose') return 'goldenrod_bronze';
+  if (raw === 'sky') return 'material_blue';
+  return 'hyper_lavender';
 }
 
 function sanitizeState(raw: Partial<NawakPersistedState>): NawakPersistedState {
@@ -102,24 +142,33 @@ function sanitizeState(raw: Partial<NawakPersistedState>): NawakPersistedState {
       ? (raw.themeMode as NawakThemeMode)
       : INITIAL_STATE.themeMode,
     palette: normalizePalette(raw.palette),
+    expression: VALID_EXPRESSIONS.includes(raw.expression as NawakExpression)
+      ? (raw.expression as NawakExpression)
+      : INITIAL_STATE.expression,
+    voiceOrbTheme: VALID_ORB_THEMES.includes(raw.voiceOrbTheme as VoiceOrbThemeKey)
+      ? (raw.voiceOrbTheme as VoiceOrbThemeKey)
+      : INITIAL_STATE.voiceOrbTheme,
     surfaceStyle: VALID_SURFACES.includes(raw.surfaceStyle as NawakSurfaceStyle)
       ? (raw.surfaceStyle as NawakSurfaceStyle)
       : INITIAL_STATE.surfaceStyle,
-    conversations: Array.isArray(raw.conversations) && raw.conversations.length > 0
-      ? raw.conversations.map((c) => ({
-          ...c,
-          pinned: Boolean(c.pinned),
-          messages: Array.isArray(c.messages)
-            ? c.messages.map((m) => ({ ...m, isStreaming: false }))
-            : [],
-        }))
-      : INITIAL_STATE.conversations,
-    workspaces: Array.isArray(raw.workspaces) && raw.workspaces.length > 0
-      ? raw.workspaces
-      : INITIAL_STATE.workspaces,
-    skills: Array.isArray(raw.skills) && raw.skills.length > 0
-      ? raw.skills
-      : INITIAL_STATE.skills,
+    conversations:
+      Array.isArray(raw.conversations) && raw.conversations.length > 0
+        ? raw.conversations.map((c) => ({
+            ...c,
+            pinned: Boolean(c.pinned),
+            messages: Array.isArray(c.messages)
+              ? c.messages.map((m) => ({ ...m, isStreaming: false }))
+              : [],
+          }))
+        : INITIAL_STATE.conversations,
+    workspaces:
+      Array.isArray(raw.workspaces) && raw.workspaces.length > 0
+        ? raw.workspaces
+        : INITIAL_STATE.workspaces,
+    skills:
+      Array.isArray(raw.skills) && raw.skills.length > 0
+        ? raw.skills
+        : INITIAL_STATE.skills,
   };
   return merged;
 }
@@ -141,7 +190,6 @@ export async function loadNawakState(): Promise<NawakPersistedState> {
   } catch {
     // Fallback to localStorage below
   }
-
   try {
     const raw = localStorage.getItem(LS_FALLBACK_KEY);
     if (raw) {
@@ -151,7 +199,6 @@ export async function loadNawakState(): Promise<NawakPersistedState> {
   } catch {
     // Ignore parse errors
   }
-
   return INITIAL_STATE;
 }
 
@@ -161,7 +208,6 @@ export async function saveNawakState(state: NawakPersistedState): Promise<void> 
   } catch {
     // Ignore quota errors
   }
-
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {

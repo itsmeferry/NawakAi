@@ -54,7 +54,7 @@ enum class NawakApkInstallOutcome {
 }
 
 object NawakApkUpdater {
-    const val CURRENT_VERSION = "0.3.0"
+    const val CURRENT_VERSION = "0.3.1"
     private const val RELEASES_URL =
         "https://api.github.com/repos/itsmeferry/NawakAi/releases?per_page=10"
 

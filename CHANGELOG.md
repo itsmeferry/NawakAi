@@ -5,6 +5,21 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ---
 
+## [0.3.1] - 2026-12-07
+
+### Added & Updated
+- **Launcher Icon Pack v3 (`NawakAi-Launcher-W-v3`)**:
+  - Memperbarui ikon peluncur adaptif 600 DPI untuk **13 palet resmi** (`Signature White` default, `Aurora Pearl`, `Cobalt Blue`, `Electric Violet`, `Emerald Mint`, `Ocean Teal`, `Sunset Amber`, `Crimson Coral`, `Monochrome Snow`, `Monochrome Obsidian`, `Hyper Lavender`, `Cetacean Indigo`, `Goldenrod Bronze`) plus **Material You Wallpaper Dynamic** (`values-v31/nawakai_launcher_colors.xml`).
+  - Menambahkan `<activity-alias>` dan `NawakAiIconSwitcher.kt` agar pergantian tema di **Settings** Android langsung mengubah ikon peluncur aktif di home screen tanpa menutup aplikasi (`DONT_KILL_APP`).
+  - Menambahkan 13 maskot PNG borderless (`512px`) pada `public/assets/mascots/` & `res/drawable-nodpi/nawakai_mascot_*.png` serta menyelaraskan ikon PWA & favicon v3.
+- **12 Ekspresi NawakAi (`NawakAi-Expressions-13Palettes-HD-v3`)**:
+  - Mengintegrasikan **156 aset ekspresi** (`hopeful`, `joyful`, `proud`, `curious`, `nostalgic`, `tired`, `restless`, `overwhelmed`, `lonely`, `frustrated`, `unsettled`, `bitter` × 13 palet) sebagai Animated WebP HD di Web dan aset ringkas 256px WebP (`674 KB`) di APK Android.
+  - Menghadirkan pemilih **Ekspresi NawakAi (12 Ekspresi)** di Settings, ekspresi otomatis di Onboarding karakter, Hero, dan status gelembung chat (`curious` saat mengetik, `proud` saat membantu, `frustrated` saat kendala).
+- **Voice Orb 3D Dotted-Mesh (`voice-orb-kit`)**:
+  - Mengupgrade `NawakVoiceOrb` pada Web & Android menjadi **3D Fibonacci Sphere Dotted-Mesh** dengan proyeksi rotasi `rotY/rotX`, kedalaman/rim shading, shell gelombang harmonik berlapis, 4 mode (`idle`, `listening`, `thinking`, `speaking`), 5 tema orb (`auto`, `lavenderIndigo`, `deepVioletBlue`, `goldenrodAmber`, `neonNebula`), serta pemisahan frekuensi real-time `bass / mid / treble / volume`.
+- **Reliability & Backend Parity**:
+  - Memperbaiki deteksi abort SSE (`/api/chat/stream` `res.on('close')`), menambahkan fallback otomatis OmniBrain ke `gemini-3.1-flash-lite` saat terjadi lonjakan `503`/`429`, dan memulihkan rute `/api/github/*`.
+
 ## [0.3.0] - 2026-12-06
 
 ### Changed & Added
