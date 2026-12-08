@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NawakAi — Phase 01 Interactive Visual Review 002</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#FAF5FF;--surface:#FFFFFF;--surface-low:#F7EFF9;--surface-2:#F1EAF5;--surface-3:#EAE1F0;
+  --text:#241B2B;--muted:#62566B;
+  --primary:#B83280;--on-primary:#FFFFFF;--container:#F9D7EB;--on-container:#4A1234;
+  --secondary:#7541A8;--on-secondary:#FFFFFF;--sec-container:#EBDDFA;--on-sec-container:#2C1645;
+  --outline:#85768D;--outline-soft:#D8CBDD;
+  --error:#BA1A1A;--on-error:#FFFFFF;--error-bg:#FCE8E6;
+  --warn:#845007;--warn-bg:#FFF1D6;
+  --ok:#1D6846;--ok-bg:#DCF5E7;
+  --shadow:0 16px 44px rgba(33,21,42,.10);
+  --font-scale:1;
+}
+body.dark{
+  color-scheme:dark;
+  --bg:#181622;--surface:#1D1A29;--surface-low:#211D2B;--surface-2:#282332;--surface-3:#302A3B;
+  --text:#F3EDF7;--muted:#D0C5D8;
+  --primary:#F9A8D4;--on-primary:#48132F;--container:#7B2856;--on-container:#FFD9EC;
+  --secondary:#D7B8F4;--on-secondary:#3B2356;--sec-container:#573A72;--on-sec-container:#F0DFFF;
+  --outline:#978A9E;--outline-soft:#494253;
+  --error:#FFB4AB;--on-error:#690005;--error-bg:#4A1D1B;
+  --warn:#F0C77B;--warn-bg:#493516;
+  --ok:#8BD6AA;--ok-bg:#143B28;
+  --shadow:0 20px 56px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--secondary);outline-offset:3px}
+
+/* Strict 3-zone top bar */
+.topbar{
+  position:sticky;top:0;z-index:40;background:var(--surface);
+  border-bottom:1px solid var(--outline-soft);
+}
+.topbar-inner{
+  max-width:1440px;margin:0 auto;padding:12px 20px;
+  display:flex;align-items:center;justify-content:space-between;gap:32px;flex-wrap:wrap;
+}
+.brand-link{
+  font-size:18px;font-weight:700;letter-spacing:-0.01em;text-decoration:none;color:var(--text);
+  white-space:nowrap;flex-shrink:0;
+}
+.topnav{display:flex;align-items:center;gap:20px;overflow-x:auto}
+.topnav a,.topnav button{
+  background:transparent;border:0;border-bottom:2px solid transparent;
+  min-height:44px;padding:8px 2px;font-size:14px;font-weight:500;color:var(--muted);
+  cursor:pointer;white-space:nowrap;flex-shrink:0;text-decoration:none;
+}
+.topnav button.active,.topnav a:hover,.topnav button:hover{color:var(--text)}
+.topnav button.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+.btn-top{
+  min-height:44px;padding:9px 16px;border-radius:12px;border:1px solid var(--outline);
+  background:var(--surface);color:var(--text);font-size:13px;font-weight:600;
+  cursor:pointer;white-space:nowrap;flex-shrink:0;
+}
+.btn-top:hover{background:var(--surface-low)}
+
+/* Workspace container */
+.shell{max-width:1440px;margin:0 auto;padding:20px}
+.context-bar{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+  background:var(--surface);border:1px solid var(--outline-soft);border-radius:18px;
+  padding:14px 18px;margin-bottom:16px;
+}
+.context-title{margin:0;font-size:18px;font-weight:700}
+.context-meta{font-size:13px;color:var(--muted);margin:2px 0 0}
+.toolbar-groups{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{
+  display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:12px;
+  background:var(--surface-2);border:1px solid var(--outline-soft);
+}
+.seg button{
+  min-height:40px;padding:6px 12px;border-radius:9px;border:0;background:transparent;
+  color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.seg button[aria-pressed="true"]{
+  background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12);
+}
+
+/* Preview Stage */
+.stage{
+  background:var(--surface-2);border:1px solid var(--outline-soft);border-radius:24px;
+  padding:20px;overflow-x:auto;
+}
+.device-frame{
+  margin:0 auto;width:390px;max-width:100%;height:760px;
+  background:var(--bg);color:var(--text);border:6px solid #2A2535;border-radius:30px;
+  box-shadow:var(--shadow);overflow:hidden;position:relative;display:flex;flex-direction:column;
+  container-type:inline-size;font-size:calc(16px * var(--font-scale));
+  transition:width .24s cubic-bezier(.16,1,.3,1);
+}
+.device-frame.preset-tablet{width:768px;border-radius:24px}
+.device-frame.preset-desktop{width:1120px;border-radius:18px}
+.device-frame.dark-inner{
+  color-scheme:dark;
+  --bg:#181622;--surface:#1D1A29;--surface-low:#211D2B;--surface-2:#282332;--surface-3:#302A3B;
+  --text:#F3EDF7;--muted:#D0C5D8;
+  --primary:#F9A8D4;--on-primary:#48132F;--container:#7B2856;--on-container:#FFD9EC;
+  --secondary:#D7B8F4;--on-secondary:#3B2356;--sec-container:#573A72;--on-sec-container:#F0DFFF;
+  --outline:#978A9E;--outline-soft:#494253;
+  --error:#FFB4AB;--on-error:#690005;--error-bg:#4A1D1B;
+  --warn:#F0C77B;--warn-bg:#493516;
+  --ok:#8BD6AA;--ok-bg:#143B28;
+}
+body.reduced *,body.reduced *::before,body.reduced *::after{
+  animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;
+}
+
+/* Inside App Shell */
+.app-topbar{
+  flex:none;min-height:58px;padding:8px 16px;background:var(--surface);
+  border-bottom:1px solid var(--outline-soft);display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.app-brand{display:flex;flex-direction:column;min-width:0}
+.app-brand strong{font-size:calc(16px * var(--font-scale));line-height:1.2}
+.app-brand small{font-size:calc(11px * var(--font-scale));color:var(--muted)}
+.app-actions{display:flex;align-items:center;gap:4px;position:relative}
+.iconbtn{
+  min-width:44px;min-height:44px;border-radius:12px;border:1px solid transparent;
+  background:transparent;color:var(--text);display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:18px;
+}
+.iconbtn:hover{background:var(--surface-2)}
+
+.app-body-row{flex:1;min-height:0;display:flex;overflow:hidden}
+.rail{
+  display:none;flex:none;width:88px;background:var(--surface);
+  border-right:1px solid var(--outline-soft);padding:14px 8px;flex-direction:column;align-items:center;gap:8px;
+}
+.rail-mark{
+  width:44px;height:44px;border-radius:14px;background:var(--primary);color:var(--on-primary);
+  display:grid;place-items:center;font-weight:700;margin-bottom:8px;font-size:16px;
+}
+.navbtn{
+  width:100%;min-height:48px;border:0;border-radius:14px;background:transparent;color:var(--muted);
+  padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.navbtn[aria-current="page"]{background:var(--container);color:var(--on-container)}
+.navbtn:hover:not([aria-current="page"]){background:var(--surface-2);color:var(--text)}
+
+.main-col{
+  flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;
+}
+.content-wrap{
+  width:100%;max-width:1120px;flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px;
+}
+.bottombar{
+  flex:none;min-height:64px;background:var(--surface);border-top:1px solid var(--outline-soft);
+  display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:4px 8px;
+}
+
+@container (min-width:600px){
+  .rail{display:flex}
+  .bottombar{display:none}
+  .content-wrap{padding:16px 24px}
+}
+@container (min-width:840px){
+  .content-wrap{padding:20px 32px}
+}
+
+/* Status Banner */
+.status-banner{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 14px;border-radius:14px;margin-bottom:10px;font-size:calc(13px * var(--font-scale));
+  background:var(--sec-container);color:var(--on-sec-container);
+}
+.status-banner.is-error{background:var(--error-bg);color:var(--error)}
+.btn-inline{
+  min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--outline);
+  background:var(--surface);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+
+/* Conversation Area */
+.scroll-area{flex:1;min-height:0;overflow-y:auto;padding-right:4px}
+.chat-measure{width:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.bubble{
+  border-radius:20px;padding:14px 16px;border:1px solid var(--outline-soft);
+  background:var(--surface);max-width:88%;
+}
+.bubble.user{
+  align-self:flex-end;background:var(--container);color:var(--on-container);border-color:transparent;
+}
+.bubble.assistant{align-self:flex-start;background:var(--surface-low)}
+.bubble.is-err{background:var(--error-bg);color:var(--error);border-color:var(--error)}
+.bubble-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:calc(12px * var(--font-scale))}
+.bubble-meta{color:var(--muted);font-size:calc(11px * var(--font-scale));font-variant-numeric:tabular-nums}
+.bubble.user .bubble-meta{color:var(--on-container)}
+.bubble-body{margin:0;font-size:calc(14.5px * var(--font-scale));line-height:1.55;overflow-wrap:anywhere}
+.bubble-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
+.act-btn{
+  min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--outline);
+  background:var(--surface);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.act-btn.active{background:var(--container);color:var(--on-container);border-color:var(--primary)}
+
+.composer{
+  flex:none;width:100%;max-width:720px;margin:10px auto 0;
+  background:var(--surface);border:1px solid var(--outline);border-radius:22px;padding:10px 12px;
+}
+.attach-chip{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;
+  background:var(--sec-container);color:var(--on-sec-container);font-size:12px;font-weight:600;margin-bottom:8px;
+}
+.composer textarea{
+  width:100%;min-height:44px;max-height:120px;resize:none;border:0;outline:0;
+  background:transparent;color:var(--text);font-size:calc(14.5px * var(--font-scale));padding:4px;
+}
+.composer-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.send-btn{
+  min-width:44px;min-height:44px;padding:0 16px;border-radius:12px;border:0;
+  background:var(--primary);color:var(--on-primary);font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.send-btn:disabled{opacity:.42;cursor:not-allowed}
+
+/* IME Mock Dock */
+.keyboard-dock{
+  flex:none;background:#DCD6E2;color:#241B2B;padding:8px 6px 10px;border-top:1px solid var(--outline-soft);
+  display:none;flex-direction:column;gap:5px;
+}
+.device-frame.dark-inner .keyboard-dock{background:#2B2635;color:#F3EDF7}
+.keyboard-dock.open{display:flex}
+.krow{display:flex;gap:4px;justify-content:center}
+.kkey{
+  flex:1;min-height:32px;border-radius:6px;background:var(--surface);color:var(--text);
+  display:grid;place-items:center;font-size:12px;font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.18);
+}
+
+/* UI Kit Cards & Tabs */
+.tabs-row{display:flex;gap:4px;border-bottom:1px solid var(--outline-soft);margin-bottom:12px;overflow-x:auto}
+.tab-btn{
+  min-height:44px;padding:8px 14px;border:0;border-bottom:2px solid transparent;background:transparent;
+  color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;
+}
+.tab-btn[aria-selected="true"]{color:var(--primary);border-bottom-color:var(--primary)}
+.cards-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@container (min-width:600px){
+  .cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.card{
+  background:var(--surface);border:1px solid var(--outline-soft);border-radius:18px;padding:16px;min-width:0;
+}
+.card h3{margin:0 0 4px;font-size:calc(15px * var(--font-scale))}
+.card p{margin:0 0 12px;font-size:calc(13px * var(--font-scale));color:var(--muted)}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{
+  min-height:44px;padding:9px 16px;border-radius:12px;border:1px solid var(--outline);
+  background:var(--surface);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.btn.primary{background:var(--primary);color:var(--on-primary);border-color:transparent}
+.btn.tonal{background:var(--container);color:var(--on-container);border-color:transparent}
+.btn:disabled{opacity:.44;cursor:not-allowed}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+  min-height:40px;padding:7px 14px;border-radius:999px;border:1px solid var(--outline);
+  background:var(--surface);color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.chip[aria-pressed="true"]{background:var(--container);color:var(--on-container);border-color:var(--primary)}
+.chip:disabled{opacity:.44;cursor:not-allowed}
+
+.field{
+  width:100%;min-height:44px;border:1px solid var(--outline);border-radius:12px;padding:10px 12px;
+  background:var(--surface);color:var(--text);font-size:14px;
+}
+.field[aria-invalid="true"]{border:2px solid var(--error)}
+.progress-track{height:8px;border-radius:999px;background:var(--surface-3);overflow:hidden}
+.progress-fill{height:100%;background:var(--primary);border-radius:999px;transition:width .2s ease}
+.progress-fill.indet{width:42%;animation:slide 1.2s infinite ease-in-out}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.skel{height:12px;border-radius:99px;background:var(--surface-3);margin-top:8px}
+
+/* In-device overlays (Bottom sheet, Dialog, Menu, Snackbar) */
+.scrim{
+  position:absolute;inset:0;background:rgba(16,13,24,.56);display:none;align-items:flex-end;justify-content:center;z-index:25;
+}
+.scrim.center{align-items:center;padding:20px}
+.scrim.open{display:flex}
+.sheet{
+  width:100%;max-width:560px;background:var(--surface);color:var(--text);
+  border-radius:26px 26px 0 0;padding:14px 20px 22px;border-top:1px solid var(--outline-soft);
+}
+.drag-handle{width:40px;height:5px;border-radius:999px;background:var(--outline);margin:0 auto 14px}
+.dialog-box{
+  width:100%;max-width:420px;background:var(--surface);color:var(--text);
+  border-radius:24px;padding:20px;border:1px solid var(--outline);box-shadow:var(--shadow);
+}
+.menu-pop{
+  position:absolute;top:48px;right:0;min-width:220px;background:var(--surface);color:var(--text);
+  border:1px solid var(--outline);border-radius:16px;padding:6px;box-shadow:var(--shadow);z-index:30;display:none;
+}
+.menu-pop.open{display:block}
+.menu-pop button{
+  width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:transparent;
+  color:var(--text);text-align:left;font-size:13px;font-weight:500;cursor:pointer;
+}
+.menu-pop button:hover{background:var(--surface-2)}
+.snackbar{
+  position:absolute;left:16px;right:16px;bottom:76px;max-width:520px;margin:0 auto;
+  background:var(--text);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:13px;
+  display:none;align-items:center;justify-content:space-between;gap:12px;z-index:28;
+}
+.snackbar.show{display:flex}
+
+/* Comparison grids */
+.compare-grid{display:grid;grid-template-columns:1fr;gap:20px}
+@media (min-width:1024px){
+  .compare-grid.two-col{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.snapshot-card{
+  background:var(--surface);border:1px solid var(--outline-soft);border-radius:20px;padding:16px;overflow:auto;
+}
+.snapshot-card h3{margin:0 0 4px;font-size:16px}
+.snapshot-card p{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.img-ref{width:100%;height:auto;border-radius:14px;border:1px solid var(--outline-soft);display:block;background:#181622}
+.notice-warn{
+  background:var(--warn-bg);color:var(--warn);border:1px solid var(--outline);
+  border-radius:14px;padding:12px 14px;font-size:13px;margin-bottom:12px;
+}
+.audit-section{
+  margin-top:20px;background:var(--surface);border:1px solid var(--outline-soft);border-radius:20px;padding:20px;
+}
+.audit-section h2{margin:0 0 6px;font-size:18px}
+.checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px}
+.check-item{
+  display:flex;align-items:flex-start;gap:10px;padding:12px;border-radius:14px;
+  background:var(--surface-low);border:1px solid var(--outline-soft);font-size:13px;
+}
+.check-item input{width:20px;height:20px;margin-top:2px;accent-color:var(--primary)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="#stage" class="brand-link">NawakAi Visual Review</a>
+    <nav class="topnav" aria-label="Portal sections">
+      <button type="button" class="active" data-portal-mode="interactive">Interactive Device</button>
+      <button type="button" data-portal-mode="responsive-compare">Side-by-Side Sizes</button>
+      <button type="button" data-portal-mode="theme-compare">Light vs Dark</button>
+      <a href="./launcher-preview.html">Launcher Validation</a>
+    </nav>
+    <button type="button" class="btn-top" id="portalThemeBtn">Dark Portal</button>
+  </div>
+</header>
+
+<main class="shell" id="stage">
+  <section class="context-bar" aria-label="Review Controls">
+    <div>
+      <h1 class="context-title">Phase 01 Visual &amp; Interactive Review 002</h1>
+      <p class="context-meta">Browser HTML preview · Zero external network calls · Aurora Signature (#181622 / #F472B6 / #FAF5FF / #EC4899)</p>
+    </div>
+    <div class="toolbar-groups">
+      <div class="seg" role="group" aria-label="Device preset">
+        <button type="button" data-preset="phone" aria-pressed="true">Phone 390px</button>
+        <button type="button" data-preset="tablet" aria-pressed="false">Tablet 768px</button>
+        <button type="button" data-preset="desktop" aria-pressed="false">Expanded 1120px</button>
+      </div>
+      <div class="seg" role="group" aria-label="Preview color scheme">
+        <button type="button" data-device-theme="light" aria-pressed="true">Light Mode</button>
+        <button type="button" data-device-theme="dark" aria-pressed="false">Dark Mode</button>
+      </div>
+      <div class="seg" role="group" aria-label="Text scaling">
+        <button type="button" data-scale="1" aria-pressed="true">100%</button>
+        <button type="button" data-scale="1.5" aria-pressed="false">150%</button>
+        <button type="button" data-scale="2" aria-pressed="false">200%</button>
+      </div>
+      <button type="button" class="btn-top" id="imeToggleBtn" aria-pressed="false">Keyboard Closed</button>
+      <button type="button" class="btn-top" id="motionToggleBtn" aria-pressed="false">Motion: Standard</button>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE SINGLE DEVICE STAGE -->
+  <section class="stage" id="interactiveStage" aria-label="Interactive NawakAi Application Frame">
+    <div class="device-frame" id="deviceFrame">
+      <header class="app-topbar">
+        <div class="app-brand">
+          <strong>NawakAi</strong>
+          <small id="layoutClassLabel">Compact · Bottom Nav · Browser Preview</small>
+        </div>
+        <div class="app-actions">
+          <button type="button" class="iconbtn" id="openSheetTop" aria-label="Open skills bottom sheet">⊞</button>
+          <button type="button" class="iconbtn" id="openMenuTop" aria-label="Open overflow menu" aria-expanded="false">⋮</button>
+          <div class="menu-pop" id="topOverflowMenu" role="menu" aria-label="Workspace actions">
+            <button type="button" role="menuitem" id="menuAbout">About Phase 01 Preview</button>
+            <button type="button" role="menuitem" id="menuOffline">Toggle Offline State</button>
+            <button type="button" role="menuitem" id="menuError">Toggle Error State</button>
+            <button type="button" role="menuitem" id="menuEmpty">Clear Chat (Empty State)</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="app-body-row">
+        <nav class="rail" aria-label="Workspace navigation rail">
+          <div class="rail-mark" aria-hidden="true">N</div>
+          <button type="button" class="navbtn" data-app-view="chat" aria-current="page"><span>💬</span><span>Chat</span></button>
+          <button type="button" class="navbtn" data-app-view="uikit"><span>◫</span><span>UI Kit</span></button>
+          <button type="button" class="navbtn" data-app-view="states"><span>⚠</span><span>States</span></button>
+          <button type="button" class="navbtn" data-app-view="launcher"><span>★</span><span>Launcher</span></button>
+        </nav>
+
+        <div class="main-col">
+          <div class="content-wrap">
+            <div class="status-banner" id="globalBanner" hidden>
+              <span id="globalBannerText">Offline preview active</span>
+              <button type="button" class="btn-inline" id="globalRecoverBtn">Recover</button>
+            </div>
+
+            <div class="scroll-area" id="appScrollArea">
+              <!-- VIEW 1: CHAT -->
+              <div id="viewChat" class="chat-measure"></div>
+
+              <!-- VIEW 2: UI KIT -->
+              <div id="viewUiKit" hidden>
+                <div class="tabs-row" role="tablist" aria-label="UI Kit categories">
+                  <button type="button" class="tab-btn" role="tab" aria-selected="true" data-kit-tab="controls">Controls &amp; Chips</button>
+                  <button type="button" class="tab-btn" role="tab" aria-selected="false" data-kit-tab="overlays">Bottom Sheet &amp; Menus</button>
+                  <button type="button" class="tab-btn" role="tab" aria-selected="false" data-kit-tab="progress">Progress &amp; Tokens</button>
+                </div>
+                <div id="kitTabContent" class="cards-grid"></div>
+              </div>
+
+              <!-- VIEW 3: SYSTEM STATES -->
+              <div id="viewStates" hidden>
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+                  <div class="seg" role="group" aria-label="Select system state">
+                    <button type="button" data-sys-state="empty" aria-pressed="true">Empty</button>
+                    <button type="button" data-sys-state="loading" aria-pressed="false">Loading</button>
+                    <button type="button" data-sys-state="error" aria-pressed="false">Error</button>
+                    <button type="button" data-sys-state="offline" aria-pressed="false">Offline</button>
+                  </div>
+                </div>
+                <div id="stateCardMount"></div>
+              </div>
+
+              <!-- VIEW 4: LAUNCHER PREVIEW -->
+              <div id="viewLauncher" hidden>
+                <div class="notice-warn">
+                  <strong>Official Launcher Status: BLOCKED on binary ZIP upload.</strong>
+                  <code>assets/launcher/NawakAi-Android-Launcher-Resources.zip</code> is absent and <code>app/src/main/res/</code> has no extracted files yet. Below are the Owner-supplied <strong>Conceptual Mockups</strong> (not runtime APK captures).
+                </div>
+                <div class="cards-grid">
+                  <article class="card">
+                    <h3>Concept Mockup — Light Aurora Pearl</h3>
+                    <p>Conceptual visual reference displaying official #01 Aurora Signature icon across frames.</p>
+                    <img class="img-ref" src="./assets/nawakai-concept-aurora-light.png" alt="Owner conceptual light Aurora Pearl layout with #01 launcher icon">
+                  </article>
+                  <article class="card">
+                    <h3>Concept Mockup — Dark Aurora Ink</h3>
+                    <p>Conceptual visual reference on Aurora Ink (#181622) dark showcase canvas.</p>
+                    <img class="img-ref" src="./assets/nawakai-concept-aurora-dark.png" alt="Owner conceptual dark Aurora Ink showcase with #01 launcher icon">
+                  </article>
+                </div>
+              </div>
+            </div>
+
+            <!-- DOCKED CHAT COMPOSER -->
+            <div class="composer" id="chatComposer">
+              <div id="attachmentChipMount"></div>
+              <textarea id="composerInput" rows="1" placeholder="Message NawakAi… (local preview only)" aria-label="Message NawakAi"></textarea>
+              <div class="composer-row">
+                <div style="display:flex;align-items:center;gap:6px">
+                  <button type="button" class="btn-inline" id="attachBtn">+ Attachment (demo)</button>
+                  <span style="font-size:11px;color:var(--muted)" id="composerStatus">Local preview · no AI backend</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <button type="button" class="btn-inline" id="stopStreamBtn" hidden>Stop</button>
+                  <button type="button" class="send-btn" id="sendBtn" disabled aria-label="Send preview message">Send ↑</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="bottombar" aria-label="Compact bottom navigation">
+        <button type="button" class="navbtn" data-app-view="chat" aria-current="page"><span>💬</span><span>Chat</span></button>
+        <button type="button" class="navbtn" data-app-view="uikit"><span>◫</span><span>UI Kit</span></button>
+        <button type="button" class="navbtn" data-app-view="states"><span>⚠</span><span>States</span></button>
+        <button type="button" class="navbtn" data-app-view="launcher"><span>★</span><span>Launcher</span></button>
+      </nav>
+
+      <!-- IME SIMULATED KEYBOARD -->
+      <div class="keyboard-dock" id="keyboardDock" aria-hidden="true">
+        <div class="krow"><span class="kkey">Q</span><span class="kkey">W</span><span class="kkey">E</span><span class="kkey">R</span><span class="kkey">T</span><span class="kkey">Y</span><span class="kkey">U</span><span class="kkey">I</span><span class="kkey">O</span><span class="kkey">P</span></div>
+        <div class="krow"><span class="kkey">A</span><span class="kkey">S</span><span class="kkey">D</span><span class="kkey">F</span><span class="kkey">G</span><span class="kkey">H</span><span class="kkey">J</span><span class="kkey">K</span><span class="kkey">L</span></div>
+        <div class="krow"><span class="kkey" style="flex:4">Indonesian / English Space</span><span class="kkey">↵</span></div>
+      </div>
+
+      <!-- MODAL BOTTOM SHEET -->
+      <div class="scrim" id="sheetScrim" role="dialog" aria-modal="true" aria-labelledby="sheetHeading">
+        <div class="sheet">
+          <div class="drag-handle" aria-hidden="true"></div>
+          <h2 id="sheetHeading" style="margin:0 0 6px;font-size:18px">Skills &amp; Workspace Sheet</h2>
+          <p style="margin:0 0 14px;font-size:13px;color:var(--muted)">ModalBottomSheet preview with drag handle, safe bottom area, and Escape/Done dismissal.</p>
+          <div class="chip-row" style="margin-bottom:16px" id="sheetChips">
+            <button type="button" class="chip" aria-pressed="true" data-skill="Research">Research</button>
+            <button type="button" class="chip" aria-pressed="false" data-skill="Writing">Writing</button>
+            <button type="button" class="chip" aria-pressed="false" data-skill="Coding">Coding</button>
+            <button type="button" class="chip" disabled>Agent runtime (Phase 02+)</button>
+          </div>
+          <button type="button" class="btn primary" style="width:100%" id="closeSheetBtn">Done</button>
+        </div>
+      </div>
+
+      <!-- DIALOG OVERLAY (ABOUT / ATTACHMENT) -->
+      <div class="scrim center" id="dialogScrim" role="dialog" aria-modal="true" aria-labelledby="dialogHeading">
+        <div class="dialog-box">
+          <h2 id="dialogHeading" style="margin:0 0 8px;font-size:18px">Dialog Preview</h2>
+          <div id="dialogBody" style="font-size:13.5px;color:var(--muted);margin-bottom:16px"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px" id="dialogFooter"></div>
+        </div>
+      </div>
+
+      <!-- LIVE SNACKBAR -->
+      <div class="snackbar" id="deviceSnackbar" role="status" aria-live="polite">
+        <span id="snackbarMsg"></span>
+        <button type="button" id="snackbarClose" style="background:transparent;border:0;color:inherit;font-weight:700;cursor:pointer;min-height:36px">OK</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIDE-BY-SIDE RESPONSIVE COMPARISON -->
+  <section id="responsiveCompareStage" hidden aria-label="Side-by-Side Responsive Breakpoint Comparison">
+    <div class="compare-grid" id="responsiveCompareMount"></div>
+  </section>
+
+  <!-- SIDE-BY-SIDE LIGHT VS DARK COMPARISON -->
+  <section id="themeCompareStage" hidden aria-label="Side-by-Side Light and Dark Comparison">
+    <div class="compare-grid two-col" id="themeCompareMount"></div>
+  </section>
+
+  <!-- OWNER REVIEW CHECKLIST & EVIDENCE DISTINCTION -->
+  <section class="audit-section" aria-label="Owner Sign-Off Inspection Checklist">
+    <h2>Owner Review Checklist &amp; Evidence Classification</h2>
+    <p class="context-meta">This interactive portal is a <strong>Browser HTML Preview</strong>. Live Android emulator/device screenshots remain pending CI/device execution; official launcher PNG extraction remains <code>BLOCKED</code> pending ZIP upload.</p>
+    <div class="checklist">
+      <label class="check-item"><input type="checkbox"><span><strong>Compact &lt;600px:</strong> Bottom navigation, single-column layout, composer visible above IME.</span></label>
+      <label class="check-item"><input type="checkbox"><span><strong>Medium 600–839px:</strong> Navigation Rail appears, 2-column grid balanced.</span></label>
+      <label class="check-item"><input type="checkbox"><span><strong>Expanded &ge;840px:</strong> Navigation Rail + 720px conversation measure + whitespace.</span></label>
+      <label class="check-item"><input type="checkbox"><span><strong>Light &amp; Dark Contrast:</strong> #F9A8D4 pairs with #48132F (8.21:1) in Dark; outlines &ge;3:1.</span></label>
+      <label class="check-item"><input type="checkbox"><span><strong>17 Components Interactive:</strong> Sheet, Menu, Tabs, Dialog, Snackbar, Streaming, States, Attachment.</span></label>
+      <label class="check-item"><input type="checkbox"><span><strong>200% Text Scale &amp; Reduced Motion:</strong> Zero horizontal clipping; transitions minimized.</span></label>
+    </div>
+  </section>
+</main>
+
+<script>
+const state = {
+  portalMode: 'interactive',
+  preset: 'phone',
+  deviceTheme: 'light',
+  fontScale: 1,
+  imeOpen: false,
+  reducedMotion: false,
+  appView: 'chat',
+  kitTab: 'controls',
+  sysState: 'empty',
+  offline: false,
+  error: false,
+  streamingTimer: null,
+  isStreaming: false,
+  selectedSkill: 'Research',
+  attachment: null,
+  draft: '',
+  lastFocus: null,
+  messages: [
+    {
+      id: 'm1',
+      role: 'user',
+      author: 'Owner / User',
+      time: '09:41 · Local preview',
+      text: 'Tampilkan ringkasan komponen Phase 01 dengan tema Aurora Signature.',
+      error: false,
+      feedback: null,
+      attachment: null
+    },
+    {
+      id: 'm2',
+      role: 'assistant',
+      author: 'NawakAi',
+      time: '09:41 · Preview assistant',
+      text: 'Halo! Ini adalah pratinjau interaktif Phase 01 (lokal saja, belum terhubung ke Gemini API). Anda dapat menguji streaming, salin pesan, attachment placeholder, bottom sheet, dialog, dan state offline/error.',
+      error: false,
+      feedback: null,
+      attachment: null
+    }
+  ]
+};
+
+const deviceFrame = document.getElementById('deviceFrame');
+const layoutClassLabel = document.getElementById('layoutClassLabel');
+const viewChat = document.getElementById('viewChat');
+const viewUiKit = document.getElementById('viewUiKit');
+const viewStates = document.getElementById('viewStates');
+const viewLauncher = document.getElementById('viewLauncher');
+const chatComposer = document.getElementById('chatComposer');
+const composerInput = document.getElementById('composerInput');
+const sendBtn = document.getElementById('sendBtn');
+const stopStreamBtn = document.getElementById('stopStreamBtn');
+const attachmentChipMount = document.getElementById('attachmentChipMount');
+const globalBanner = document.getElementById('globalBanner');
+const globalBannerText = document.getElementById('globalBannerText');
+const sheetScrim = document.getElementById('sheetScrim');
+const dialogScrim = document.getElementById('dialogScrim');
+const topOverflowMenu = document.getElementById('topOverflowMenu');
+const openMenuTop = document.getElementById('openMenuTop');
+const deviceSnackbar = document.getElementById('deviceSnackbar');
+const snackbarMsg = document.getElementById('snackbarMsg');
+let snackbarTimer = null;
+
+function showSnack(msg) {
+  snackbarMsg.textContent = msg;
+  deviceSnackbar.classList.add('show');
+  clearTimeout(snackbarTimer);
+  snackbarTimer = setTimeout(() => deviceSnackbar.classList.remove('show'), 2400);
+}
+document.getElementById('snackbarClose').onclick = () => deviceSnackbar.classList.remove('show');
+
+function updateBanner() {
+  if (!state.offline && !state.error) {
+    globalBanner.hidden = true;
+    return;
+  }
+  globalBanner.hidden = false;
+  globalBanner.classList.toggle('is-error', state.error);
+  globalBannerText.textContent = state.offline
+    ? 'Offline simulation active · local preview only, no cloud sync'
+    : 'Error simulation active · composer draft preserved';
+}
+
+function updateLayoutLabel() {
+  const map = {
+    phone: 'Compact (<600px) · Bottom Nav · HTML Preview',
+    tablet: 'Medium (600–839px) · Navigation Rail · HTML Preview',
+    desktop: 'Expanded (>=840px) · Rail + 720px Measure · HTML Preview'
+  };
+  layoutClassLabel.textContent = map[state.preset];
+}
+
+function renderAttachmentChip() {
+  if (!state.attachment) {
+    attachmentChipMount.innerHTML = '';
+    return;
+  }
+  attachmentChipMount.innerHTML =
+    `<div class="attach-chip"><span>📎 ${escapeHtml(state.attachment)} · preview</span>` +
+    `<button type="button" class="btn-inline" style="min-height:28px;padding:2px 8px" id="removeAttachBtn" aria-label="Remove attachment placeholder">✕</button></div>`;
+  document.getElementById('removeAttachBtn').onclick = () => {
+    state.attachment = null;
+    renderAttachmentChip();
+    showSnack('Attachment placeholder removed');
+  };
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderChat() {
+  if (state.messages.length === 0) {
+    viewChat.innerHTML = `
+      <article class="card" style="text-align:center;margin-top:20px">
+        <h3>Belum ada percakapan</h3>
+        <p>Start a local demo conversation with a starter chip or type a message below.</p>
+        <div class="chip-row" style="justify-content:center;margin-bottom:12px">
+          <button type="button" class="chip" data-starter="Rangkum status Phase 01">Rangkum status Phase 01</button>
+          <button type="button" class="chip" data-starter="Uji token Aurora Signature">Uji token Aurora Signature</button>
+        </div>
+        <button type="button" class="btn tonal" id="restoreChatBtn">Restore Sample Messages</button>
+      </article>`;
+    viewChat.querySelectorAll('[data-starter]').forEach((b) => {
+      b.onclick = () => sendMessage(b.dataset.starter);
+    });
+    document.getElementById('restoreChatBtn').onclick = () => {
+      state.messages = [
+        { id: 'm1', role: 'user', author: 'Owner / User', time: '09:41 · Local preview', text: 'Tampilkan ringkasan komponen Phase 01 dengan tema Aurora Signature.', error: false, feedback: null, attachment: null },
+        { id: 'm2', role: 'assistant', author: 'NawakAi', time: '09:41 · Preview assistant', text: 'Halo! Ini adalah pratinjau interaktif Phase 01 (lokal saja, belum terhubung ke Gemini API).', error: false, feedback: null, attachment: null }
+      ];
+      renderChat();
+    };
+    return;
+  }
+
+  viewChat.innerHTML = state.messages.map((m) => {
+    const isErr = m.error ? 'is-err' : '';
+    const attachHtml = m.attachment ? `<div class="attach-chip">📎 ${escapeHtml(m.attachment)} (placeholder)</div>` : '';
+    const bodyText = m.error ? 'Simulated message error: preview failed cleanly. Click Retry to simulate recovery.' : m.text;
+    const streamingHtml = m.streaming
+      ? `<div style="margin-top:10px"><div class="progress-track"><div class="progress-fill indet"></div></div><div class="bubble-meta" style="margin-top:4px">Streaming response simulation…</div></div>`
+      : '';
+    const actionsHtml = m.role === 'assistant' ? `
+      <div class="bubble-actions">
+        <button type="button" class="act-btn" data-copy="${m.id}">Copy</button>
+        <button type="button" class="act-btn" data-retry="${m.id}">Retry</button>
+        <button type="button" class="act-btn ${m.feedback === 'up' ? 'active' : ''}" data-fb-up="${m.id}" aria-pressed="${m.feedback === 'up'}">Helpful</button>
+        <button type="button" class="act-btn ${m.feedback === 'down' ? 'active' : ''}" data-fb-down="${m.id}" aria-pressed="${m.feedback === 'down'}">Needs work</button>
+        <button type="button" class="act-btn" data-more="${m.id}">More ▾</button>
+        <div class="menu-pop" id="msgMenu-${m.id}" style="top:44px;left:0;right:auto">
+          <button type="button" data-toggle-err="${m.id}">${m.error ? 'Clear message error' : 'Simulate message error'}</button>
+          <button type="button" data-info-msg="${m.id}">Inspect metadata (local)</button>
+        </div>
+      </div>` : '';
+    return `
+      <article class="bubble ${m.role} ${isErr}">
+        <div class="bubble-head">
+          <strong>${escapeHtml(m.author)}</strong>
+          <span class="bubble-meta">${escapeHtml(m.time)}</span>
+        </div>
+        ${attachHtml}
+        <p class="bubble-body">${escapeHtml(bodyText)}</p>
+        ${streamingHtml}
+        ${actionsHtml}
+      </article>`;
+  }).join('');
+
+  viewChat.querySelectorAll('[data-copy]').forEach((b) => {
+    b.onclick = async () => {
+      const m = state.messages.find((x) => x.id === b.dataset.copy);
+      if (!m) return;
+      try { await navigator.clipboard.writeText(m.text); } catch (_) {}
+      showSnack('Message copied locally');
+    };
+  });
+  viewChat.querySelectorAll('[data-retry]').forEach((b) => {
+    b.onclick = () => streamIntoMessage(b.dataset.retry, null);
+  });
+  viewChat.querySelectorAll('[data-fb-up]').forEach((b) => {
+    b.onclick = () => {
+      const m = state.messages.find((x) => x.id === b.dataset.fbUp);
+      if (!m) return;
+      m.feedback = m.feedback === 'up' ? null : 'up';
+      renderChat();
+      showSnack(m.feedback ? 'Feedback marked Helpful (local only)' : 'Feedback cleared');
+    };
+  });
+  viewChat.querySelectorAll('[data-fb-down]').forEach((b) => {
+    b.onclick = () => {
+      const m = state.messages.find((x) => x.id === b.dataset.fbDown);
+      if (!m) return;
+      m.feedback = m.feedback === 'down' ? null : 'down';
+      renderChat();
+      showSnack(m.feedback ? 'Feedback marked Needs work (local only)' : 'Feedback cleared');
+    };
+  });
+  viewChat.querySelectorAll('[data-more]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('msgMenu-' + b.dataset.more);
+      const wasOpen = pop.classList.contains('open');
+      document.querySelectorAll('.menu-pop').forEach((p) => p.classList.remove('open'));
+      if (!wasOpen) pop.classList.add('open');
+    };
+  });
+  viewChat.querySelectorAll('[data-toggle-err]').forEach((b) => {
+    b.onclick = () => {
+      const m = state.messages.find((x) => x.id === b.dataset.toggleErr);
+      if (m) { m.error = !m.error; renderChat(); }
+    };
+  });
+  viewChat.querySelectorAll('[data-info-msg]').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('.menu-pop').forEach((p) => p.classList.remove('open'));
+      openDialog('Message Metadata (Preview)', `<p>Role: Assistant · Local preview state · No server ID or API tokens.</p>`, [{ label: 'Close', primary: true, action: closeDialog }]);
+    };
+  });
+}
+
+function streamIntoMessage(msgId, fullTextOverride) {
+  clearInterval(state.streamingTimer);
+  const m = state.messages.find((x) => x.id === msgId);
+  if (!m) return;
+  const fullText = fullTextOverride || m.text;
+  m.error = false;
+  m.streaming = true;
+  state.isStreaming = true;
+  stopStreamBtn.hidden = false;
+  let step = 1;
+  const chunks = [0.25, 0.55, 0.85, 1.0];
+  m.text = fullText.slice(0, Math.max(8, Math.floor(fullText.length * chunks[0])));
+  renderChat();
+  state.streamingTimer = setInterval(() => {
+    if (step >= chunks.length) {
+      clearInterval(state.streamingTimer);
+      m.text = fullText;
+      m.streaming = false;
+      state.isStreaming = false;
+      stopStreamBtn.hidden = true;
+      renderChat();
+      return;
+    }
+    m.text = fullText.slice(0, Math.floor(fullText.length * chunks[step]));
+    step++;
+    renderChat();
+  }, state.reducedMotion ? 80 : 320);
+}
+
+function sendMessage(customText) {
+  const txt = (customText !== undefined ? customText : composerInput.value).trim();
+  if (!txt) return;
+  if (state.offline) {
+    showSnack('Offline preview active · draft preserved');
+    return;
+  }
+  const att = state.attachment;
+  const idBase = Date.now();
+  state.messages.push({
+    id: 'u-' + idBase,
+    role: 'user',
+    author: 'Owner / User',
+    time: 'Just now · Local',
+    text: txt,
+    error: false,
+    feedback: null,
+    attachment: att
+  });
+  const aiId = 'a-' + (idBase + 1);
+  const reply = `Preview response untuk "${txt}"${att ? ` dengan lampiran placeholder "${att}"` : ''}. Tidak ada request jaringan atau Gemini API yang dikirim.`;
+  state.messages.push({
+    id: aiId,
+    role: 'assistant',
+    author: 'NawakAi',
+    time: 'Just now · Preview stream',
+    text: reply,
+    error: false,
+    feedback: null,
+    attachment: null,
+    streaming: true
+  });
+  if (customText === undefined) {
+    composerInput.value = '';
+    state.draft = '';
+    state.attachment = null;
+    sendBtn.disabled = true;
+    renderAttachmentChip();
+  }
+  renderChat();
+  streamIntoMessage(aiId, reply);
+}
+
+stopStreamBtn.onclick = () => {
+  clearInterval(state.streamingTimer);
+  state.isStreaming = false;
+  stopStreamBtn.hidden = true;
+  state.messages.forEach((m) => { m.streaming = false; });
+  renderChat();
+  showSnack('Streaming simulation stopped');
+};
+
+composerInput.addEventListener('input', () => {
+  state.draft = composerInput.value;
+  sendBtn.disabled = !state.draft.trim() || state.isStreaming;
+});
+sendBtn.onclick = () => sendMessage();
+
+function renderUiKit() {
+  const mount = document.getElementById('kitTabContent');
+  if (state.kitTab === 'controls') {
+    mount.innerHTML = `
+      <article class="card">
+        <h3>Buttons &amp; Interactive Contrast</h3>
+        <p>Filled, Tonal, Outlined (>=3:1 border), Disabled, and Loading states.</p>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="kitPrimary">Primary</button>
+          <button type="button" class="btn tonal" id="kitTonal">Tonal</button>
+          <button type="button" class="btn" id="kitOutline">Outlined</button>
+          <button type="button" class="btn" disabled>Disabled</button>
+        </div>
+      </article>
+      <article class="card">
+        <h3>Filter Chips</h3>
+        <p>Selected, unselected, and disabled chips using state + border cues.</p>
+        <div class="chip-row">
+          <button type="button" class="chip" aria-pressed="true" data-kit-chip>All</button>
+          <button type="button" class="chip" aria-pressed="false" data-kit-chip>Design System</button>
+          <button type="button" class="chip" aria-pressed="false" data-kit-chip>Android</button>
+          <button type="button" class="chip" disabled>Disabled</button>
+        </div>
+      </article>
+      <article class="card">
+        <h3>Text Fields</h3>
+        <p>Standard field and invalid validation sample.</p>
+        <div style="display:grid;gap:8px">
+          <input class="field" aria-label="Workspace sample" value="NawakAi Phase 01">
+          <input class="field" aria-label="Error sample" aria-invalid="true" value="invalid-format">
+        </div>
+      </article>`;
+    document.getElementById('kitPrimary').onclick = () => showSnack('Primary button clicked (local)');
+    document.getElementById('kitTonal').onclick = () => showSnack('Tonal button clicked (local)');
+    document.getElementById('kitOutline').onclick = () => showSnack('Outlined button clicked (local)');
+    mount.querySelectorAll('[data-kit-chip]').forEach((c) => {
+      c.onclick = () => {
+        const next = c.getAttribute('aria-pressed') !== 'true';
+        c.setAttribute('aria-pressed', String(next));
+        showSnack(`Chip "${c.textContent}": ${next ? 'selected' : 'unselected'}`);
+      };
+    });
+  } else if (state.kitTab === 'overlays') {
+    mount.innerHTML = `
+      <article class="card">
+        <h3>Modal Bottom Sheet</h3>
+        <p>Opens inside the preview stage with drag handle and focus return.</p>
+        <button type="button" class="btn primary" id="kitOpenSheet">Open Bottom Sheet</button>
+      </article>
+      <article class="card">
+        <h3>Dialog &amp; Snackbar</h3>
+        <p>Modal AlertDialog and non-blocking ARIA Snackbar.</p>
+        <div class="btn-row">
+          <button type="button" class="btn tonal" id="kitOpenDialog">Open Dialog</button>
+          <button type="button" class="btn" id="kitSnack">Show Snackbar</button>
+        </div>
+      </article>
+      <article class="card">
+        <h3>Attachment Placeholder</h3>
+        <p>Adds a local removable attachment chip to the chat composer.</p>
+        <button type="button" class="btn" id="kitOpenAttach">Select Mock Attachment</button>
+      </article>`;
+    document.getElementById('kitOpenSheet').onclick = openSheet;
+    document.getElementById('kitOpenDialog').onclick = openAboutDialog;
+    document.getElementById('kitSnack').onclick = () => showSnack('Snackbar live-region preview');
+    document.getElementById('kitOpenAttach').onclick = openAttachmentDialog;
+  } else {
+    mount.innerHTML = `
+      <article class="card">
+        <h3>Progress Indicators</h3>
+        <p>Determinate (68%) and indeterminate progress bars.</p>
+        <div class="progress-track" style="margin-bottom:10px"><div class="progress-fill" style="width:68%"></div></div>
+        <div class="progress-track"><div class="progress-fill indet"></div></div>
+      </article>
+      <article class="card">
+        <h3>Skeleton Placeholders</h3>
+        <p>Approximate structure while preview content loads.</p>
+        <div class="skel" style="width:100%"></div>
+        <div class="skel" style="width:82%"></div>
+        <div class="skel" style="width:58%"></div>
+      </article>`;
+  }
+}
+
+function renderSystemStateCard() {
+  const mount = document.getElementById('stateCardMount');
+  if (state.sysState === 'empty') {
+    mount.innerHTML = `<article class="card" style="text-align:center;padding:24px"><h3>Empty State</h3><p>Belum ada percakapan. Mulai percakapan baru untuk melihat riwayat demo di sini.</p><button type="button" class="btn primary" id="stEmptyBtn">Open Conversation</button></article>`;
+    document.getElementById('stEmptyBtn').onclick = () => switchAppView('chat');
+  } else if (state.sysState === 'loading') {
+    mount.innerHTML = `<article class="card"><h3>Loading / Skeleton State</h3><p>Menyiapkan pratinjau workspace secara lokal…</p><div class="progress-track"><div class="progress-fill indet"></div></div><div class="skel" style="width:100%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div></article>`;
+  } else if (state.sysState === 'error') {
+    mount.innerHTML = `<article class="card" style="background:var(--error-bg);color:var(--error);border-color:var(--error)"><h3>Error State (Recoverable)</h3><p style="color:var(--error)">Simulasi error aktif. Draft pesan pengguna tetap aman.</p><button type="button" class="btn primary" id="stRetryBtn">Retry Locally</button></article>`;
+    document.getElementById('stRetryBtn').onclick = () => {
+      state.error = false;
+      state.sysState = 'empty';
+      syncSystemButtons();
+      updateBanner();
+      renderSystemStateCard();
+      showSnack('Error recovered · draft intact');
+    };
+  } else {
+    mount.innerHTML = `<article class="card"><h3>Offline State</h3><p>Simulasi offline aktif. Sinkronisasi cloud dan AI dinonaktifkan pada Phase 01.</p><button type="button" class="btn tonal" id="stOfflineBtn">Check &amp; Recover</button></article>`;
+    document.getElementById('stOfflineBtn').onclick = () => {
+      state.offline = false;
+      state.sysState = 'empty';
+      syncSystemButtons();
+      updateBanner();
+      renderSystemStateCard();
+      showSnack('Offline preview cleared');
+    };
+  }
+}
+
+function syncSystemButtons() {
+  document.querySelectorAll('[data-sys-state]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.sysState === state.sysState));
+  });
+}
+
+function switchAppView(viewName) {
+  state.appView = viewName;
+  viewChat.hidden = viewName !== 'chat';
+  viewUiKit.hidden = viewName !== 'uikit';
+  viewStates.hidden = viewName !== 'states';
+  viewLauncher.hidden = viewName !== 'launcher';
+  chatComposer.hidden = viewName !== 'chat';
+  document.querySelectorAll('[data-app-view]').forEach((b) => {
+    if (b.dataset.appView === viewName) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+}
+
+function openSheet() {
+  state.lastFocus = document.activeElement;
+  sheetScrim.classList.add('open');
+  document.getElementById('closeSheetBtn').focus();
+}
+function closeSheet() {
+  sheetScrim.classList.remove('open');
+  state.lastFocus?.focus?.();
+}
+document.getElementById('openSheetTop').onclick = openSheet;
+document.getElementById('closeSheetBtn').onclick = closeSheet;
+sheetScrim.onclick = (e) => { if (e.target === sheetScrim) closeSheet(); };
+document.getElementById('sheetChips').querySelectorAll('[data-skill]').forEach((btn) => {
+  btn.onclick = () => {
+    state.selectedSkill = btn.dataset.skill;
+    document.getElementById('sheetChips').querySelectorAll('[data-skill]').forEach((x) => {
+      x.setAttribute('aria-pressed', String(x === btn));
+    });
+    showSnack(`Skill chip selected: ${state.selectedSkill} (demo)`);
+  };
+});
+
+function openDialog(title, bodyHtml, buttons) {
+  state.lastFocus = document.activeElement;
+  document.getElementById('dialogHeading').textContent = title;
+  document.getElementById('dialogBody').innerHTML = bodyHtml;
+  const footer = document.getElementById('dialogFooter');
+  footer.innerHTML = '';
+  buttons.forEach((cfg) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn ' + (cfg.primary ? 'primary' : '');
+    b.textContent = cfg.label;
+    b.onclick = cfg.action;
+    footer.appendChild(b);
+  });
+  dialogScrim.classList.add('open');
+  footer.querySelector('button')?.focus();
+}
+function closeDialog() {
+  dialogScrim.classList.remove('open');
+  state.lastFocus?.focus?.();
+}
+function openAboutDialog() {
+  openDialog(
+    'About NawakAi Phase 01 Preview',
+    '<p>This interactive HTML preview demonstrates the Phase 01 UI foundation and Aurora Signature design system. Gemini API, Firebase, Auth, and real uploads remain inactive.</p>',
+    [{ label: 'Understood', primary: true, action: closeDialog }]
+  );
+}
+function openAttachmentDialog() {
+  openDialog(
+    'Attachment Placeholder (Preview)',
+    '<p>Select a sample placeholder attachment to preview the removable composer chip (no file upload occurs):</p>' +
+    '<div style="display:grid;gap:8px;margin-top:10px">' +
+    '<button type="button" class="btn" id="pickPdf">phase-01-spec.pdf · 240 KB</button>' +
+    '<button type="button" class="btn" id="pickTxt">aurora-launcher-notes.txt · 12 KB</button>' +
+    '</div>',
+    [{ label: 'Cancel', primary: false, action: closeDialog }]
+  );
+  document.getElementById('pickPdf').onclick = () => { state.attachment = 'phase-01-spec.pdf'; renderAttachmentChip(); closeDialog(); showSnack('Attachment placeholder added'); };
+  document.getElementById('pickTxt').onclick = () => { state.attachment = 'aurora-launcher-notes.txt'; renderAttachmentChip(); closeDialog(); showSnack('Attachment placeholder added'); };
+}
+document.getElementById('attachBtn').onclick = openAttachmentDialog;
+dialogScrim.onclick = (e) => { if (e.target === dialogScrim) closeDialog(); };
+
+openMenuTop.onclick = (e) => {
+  e.stopPropagation();
+  const open = topOverflowMenu.classList.toggle('open');
+  openMenuTop.setAttribute('aria-expanded', String(open));
+};
+document.addEventListener('click', () => {
+  topOverflowMenu.classList.remove('open');
+  openMenuTop.setAttribute('aria-expanded', 'false');
+  document.querySelectorAll('.menu-pop').forEach((p) => p.classList.remove('open'));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeSheet();
+    closeDialog();
+    topOverflowMenu.classList.remove('open');
+  }
+});
+document.getElementById('menuAbout').onclick = () => openAboutDialog();
+document.getElementById('menuOffline').onclick = () => {
+  state.offline = !state.offline;
+  state.sysState = state.offline ? 'offline' : 'empty';
+  syncSystemButtons(); updateBanner(); renderSystemStateCard();
+  showSnack(state.offline ? 'Offline simulation enabled' : 'Offline simulation disabled');
+};
+document.getElementById('menuError').onclick = () => {
+  state.error = !state.error;
+  state.sysState = state.error ? 'error' : 'empty';
+  syncSystemButtons(); updateBanner(); renderSystemStateCard();
+  showSnack(state.error ? 'Error simulation enabled' : 'Error simulation disabled');
+};
+document.getElementById('menuEmpty').onclick = () => {
+  state.messages = [];
+  switchAppView('chat');
+  renderChat();
+  showSnack('Chat cleared (Empty state)');
+};
+document.getElementById('globalRecoverBtn').onclick = () => {
+  state.offline = false; state.error = false; state.sysState = 'empty';
+  syncSystemButtons(); updateBanner(); renderSystemStateCard();
+  showSnack('Recovered locally');
+};
+
+/* Controls wiring */
+document.querySelectorAll('[data-app-view]').forEach((b) => {
+  b.onclick = () => switchAppView(b.dataset.appView);
+});
+document.querySelectorAll('[data-kit-tab]').forEach((b) => {
+  b.onclick = () => {
+    state.kitTab = b.dataset.kitTab;
+    document.querySelectorAll('[data-kit-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    renderUiKit();
+  };
+});
+document.querySelectorAll('[data-sys-state]').forEach((b) => {
+  b.onclick = () => {
+    state.sysState = b.dataset.sysState;
+    state.offline = state.sysState === 'offline';
+    state.error = state.sysState === 'error';
+    syncSystemButtons(); updateBanner(); renderSystemStateCard();
+  };
+});
+document.querySelectorAll('[data-preset]').forEach((b) => {
+  b.onclick = () => {
+    state.preset = b.dataset.preset;
+    document.querySelectorAll('[data-preset]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    deviceFrame.classList.remove('preset-tablet', 'preset-desktop');
+    if (state.preset === 'tablet') deviceFrame.classList.add('preset-tablet');
+    if (state.preset === 'desktop') deviceFrame.classList.add('preset-desktop');
+    updateLayoutLabel();
+  };
+});
+document.querySelectorAll('[data-device-theme]').forEach((b) => {
+  b.onclick = () => {
+    state.deviceTheme = b.dataset.deviceTheme;
+    document.querySelectorAll('[data-device-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    deviceFrame.classList.toggle('dark-inner', state.deviceTheme === 'dark');
+  };
+});
+document.querySelectorAll('[data-scale]').forEach((b) => {
+  b.onclick = () => {
+    state.fontScale = Number(b.dataset.scale);
+    document.querySelectorAll('[data-scale]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    deviceFrame.style.setProperty('--font-scale', String(state.fontScale));
+  };
+});
+document.getElementById('imeToggleBtn').onclick = (e) => {
+  state.imeOpen = !state.imeOpen;
+  e.target.setAttribute('aria-pressed', String(state.imeOpen));
+  e.target.textContent = state.imeOpen ? 'Keyboard Open' : 'Keyboard Closed';
+  document.getElementById('keyboardDock').classList.toggle('open', state.imeOpen);
+};
+document.getElementById('motionToggleBtn').onclick = (e) => {
+  state.reducedMotion = !state.reducedMotion;
+  e.target.setAttribute('aria-pressed', String(state.reducedMotion));
+  e.target.textContent = state.reducedMotion ? 'Motion: Reduced' : 'Motion: Standard';
+  document.body.classList.toggle('reduced', state.reducedMotion);
+};
+document.getElementById('portalThemeBtn').onclick = (e) => {
+  const dark = document.body.classList.toggle('dark');
+  e.target.textContent = dark ? 'Light Portal' : 'Dark Portal';
+};
+
+/* Portal Comparison Views */
+function renderResponsiveCompare() {
+  const specs = [
+    { name: 'Compact · Phone (390px)', nav: 'Bottom Bar', cls: '390px', desc: 'Single-column content, 16px gutters, docked multiline composer above bottom bar.' },
+    { name: 'Medium · Tablet (768px)', nav: 'Navigation Rail', cls: '768px', desc: 'Left 88px Navigation Rail + balanced workspace container + 24px gutters.' },
+    { name: 'Expanded · Desktop (1120px)', nav: 'Navigation Rail', cls: '1120px', desc: 'Persistent Navigation Rail + 720px constrained conversation column + 32px gutters.' }
+  ];
+  document.getElementById('responsiveCompareMount').innerHTML = specs.map((s) => `
+    <article class="snapshot-card">
+      <h3>${s.name}</h3>
+      <p>${s.nav} · ${s.desc}</p>
+      <div style="overflow:auto">
+        <div style="width:${s.cls};max-width:100%;border:2px solid var(--outline);border-radius:20px;padding:14px;background:var(--bg);display:grid;grid-template-columns:${s.name.startsWith('Compact') ? '1fr' : '80px 1fr'};gap:12px">
+          ${s.name.startsWith('Compact') ? '' : '<div style="background:var(--surface);border:1px solid var(--outline-soft);border-radius:14px;padding:10px;text-align:center;font-size:12px;font-weight:600">Rail<br><br>Chat<br>UI Kit<br>States</div>'}
+          <div style="display:grid;gap:10px">
+            <div style="background:var(--container);color:var(--on-container);padding:12px;border-radius:14px;font-weight:600;font-size:13px">NawakAi · ${s.name}</div>
+            <div style="background:var(--surface-low);border:1px solid var(--outline-soft);padding:12px;border-radius:14px;font-size:13px">Assistant bubble constrained for comfortable line length and local actions (Copy · Retry · Feedback).</div>
+            <div style="background:var(--surface);border:1px solid var(--outline);padding:10px;border-radius:14px;font-size:12px;color:var(--muted)">Composer · Message NawakAi…</div>
+          </div>
+        </div>
+      </div>
+    </article>`).join('');
+}
+
+function renderThemeCompare() {
+  const themes = [
+    { title: 'Light Mode — Aurora Pearl (#FAF5FF)', bg: '#FAF5FF', surf: '#FFFFFF', text: '#241B2B', pri: '#B83280', onPri: '#FFFFFF', cont: '#F9D7EB', onCont: '#4A1234', out: '#85768D', soft: '#D8CBDD', ratio: '5.52:1 Primary · 15.45:1 Text' },
+    { title: 'Dark Mode — Aurora Ink (#181622)', bg: '#181622', surf: '#1D1A29', text: '#F3EDF7', pri: '#F9A8D4', onPri: '#48132F', cont: '#7B2856', onCont: '#FFD9EC', out: '#978A9E', soft: '#494253', ratio: '8.21:1 Primary · 15.52:1 Text' }
+  ];
+  document.getElementById('themeCompareMount').innerHTML = themes.map((t) => `
+    <article class="snapshot-card" style="background:${t.bg};color:${t.text};border-color:${t.soft}">
+      <h3>${t.title}</h3>
+      <p style="color:${t.text};opacity:.85">${t.ratio}</p>
+      <div style="background:${t.surf};border:1px solid ${t.soft};border-radius:16px;padding:14px;display:grid;gap:10px">
+        <div style="background:${t.cont};color:${t.onCont};padding:12px;border-radius:12px;font-size:13px;font-weight:600">Container Surface · onPrimaryContainer</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <span style="background:${t.pri};color:${t.onPri};padding:9px 14px;border-radius:10px;font-size:13px;font-weight:700">Primary Action</span>
+          <span style="border:1px solid ${t.out};color:${t.text};padding:9px 14px;border-radius:10px;font-size:13px;font-weight:600">Outlined (&ge;3:1)</span>
+        </div>
+      </div>
+    </article>`).join('');
+}
+
+document.querySelectorAll('[data-portal-mode]').forEach((b) => {
+  b.onclick = () => {
+    state.portalMode = b.dataset.portalMode;
+    document.querySelectorAll('[data-portal-mode]').forEach((x) => x.classList.toggle('active', x === b));
+    document.getElementById('interactiveStage').hidden = state.portalMode !== 'interactive';
+    document.getElementById('responsiveCompareStage').hidden = state.portalMode !== 'responsive-compare';
+    document.getElementById('themeCompareStage').hidden = state.portalMode !== 'theme-compare';
+    if (state.portalMode === 'responsive-compare') renderResponsiveCompare();
+    if (state.portalMode === 'theme-compare') renderThemeCompare();
+  };
+});
+
+renderChat();
+renderUiKit();
+renderSystemStateCard();
+updateBanner();
+updateLayoutLabel();
+</script>
+</body>
+</html>

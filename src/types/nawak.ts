@@ -1,17 +1,38 @@
 export type NawakDestination =
+  | 'home'
   | 'obrolan'
   | 'studio'
   | 'workspace'
   | 'explore_skills'
   | 'omnibrain'
   | 'history'
-  | 'settings';
+  | 'settings'
+  | 'profile';
 
 export type BottomSwitchMode = 'obrolan' | 'studio';
 
 export type LanguageCode = 'id' | 'en' | 'jv';
 
 export type PersonalityMode = 'humble' | 'ceria' | 'studio';
+
+export type AgentPersonaId = 'santai' | 'mikir' | 'studio' | 'koding';
+
+export type StudioAgentMode = 'default' | 'plan' | 'max';
+
+export type DockDestinationId =
+  | 'home'
+  | 'obrolan'
+  | 'studio'
+  | 'live'
+  | 'workspace'
+  | 'explore_skills'
+  | 'settings';
+
+export type DockStyleMode = 'glass' | 'solid';
+
+export type DockLabelMode = 'icon_label' | 'icon_only';
+
+export type VisualAnswerMode = 'default' | 'ringkas' | 'selalu_kartu';
 
 export type NawakThemeMode = 'light' | 'dark' | 'system';
 
@@ -79,6 +100,14 @@ export interface PreviewMessage {
   role: MessageRole;
   text: string;
   timestamp: string;
+  agentLabel?: string;
+  liveStatus?: string;
+  codeSnippet?: {
+    lang: string;
+    filename: string;
+    code: string;
+  };
+  noteText?: string;
   modelLabel?: string;
   latencyMs?: number;
   steps?: PlanStepItem[];
@@ -107,6 +136,21 @@ export interface WorkspaceProjectItem {
   paletteBadge: string;
 }
 
+export interface WorkspaceConnectorItem {
+  id: 'drive' | 'gmail' | 'calendar' | 'keep' | 'termux';
+  name: string;
+  detail: string;
+  scope: string;
+  connected: boolean;
+}
+
+export interface MemoryEntryItem {
+  id: string;
+  title: string;
+  items: string;
+  updated: string;
+}
+
 export interface SavedPromptItem {
   id: string;
   title: string;
@@ -118,7 +162,8 @@ export interface SkillModuleItem {
   id: string;
   name: string;
   description: string;
-  category: 'Coding' | 'Kreatif' | 'Produktivitas';
+  category: 'Coding' | 'Kreatif' | 'Produktivitas' | 'Dev';
+  badge?: string;
   active: boolean;
   instruction: string;
 }

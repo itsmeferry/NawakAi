@@ -813,7 +813,7 @@ async function startServer() {
 
       const apkBuf = fs.readFileSync(tmpApk);
       res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-      res.setHeader('Content-Disposition', 'attachment; filename="NawakAi-v0.3.1-debug.apk"');
+      res.setHeader('Content-Disposition', 'attachment; filename="NawakAi-v0.3.2-debug.apk"');
       res.setHeader('Content-Length', String(apkBuf.length));
       res.send(apkBuf);
     } catch (err: unknown) {

@@ -1,5 +1,22 @@
 package com.nawakai.fsw
 
+import androidx.compose.ui.graphics.Color
+import com.nawakai.fsw.state.AgentPersona
+import com.nawakai.fsw.state.BottomSwitchMode
+import com.nawakai.fsw.state.DockDestination
+import com.nawakai.fsw.state.HistoryFilter
+import com.nawakai.fsw.state.LanguageCode
+import com.nawakai.fsw.state.NawakDestination
+import com.nawakai.fsw.state.NawakExpression
+import com.nawakai.fsw.state.NawakPreviewDefaults
+import com.nawakai.fsw.state.NawakWindowSizeClass
+import com.nawakai.fsw.state.StudioAgentMode
+import com.nawakai.fsw.state.VoiceOrbThemePreset
+import com.nawakai.fsw.state.classifyWindowWidthDp
+import com.nawakai.fsw.state.filterConversations
+import com.nawakai.fsw.state.stringsFor
+import com.nawakai.fsw.theme.NawakLauncherPalette
+import com.nawakai.fsw.theme.wcagContrastRatio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,19 +38,92 @@ class NawakPreviewLogicTest {
     }
 
     @Test
-    fun navigationDrawer_hasSevenOfficialDestinations() {
-        assertEquals(7, NawakDestination.entries.size)
+    fun destinations_includeAllNineMockupScreens() {
+        assertEquals(9, NawakDestination.entries.size)
+        assertTrue(NawakDestination.entries.contains(NawakDestination.HOME))
+        assertTrue(NawakDestination.entries.contains(NawakDestination.OBROLAN))
         assertTrue(NawakDestination.entries.contains(NawakDestination.STUDIO))
+        assertTrue(NawakDestination.entries.contains(NawakDestination.WORKSPACE))
+        assertTrue(NawakDestination.entries.contains(NawakDestination.EXPLORE_SKILLS))
         assertTrue(NawakDestination.entries.contains(NawakDestination.OMNIBRAIN))
+        assertTrue(NawakDestination.entries.contains(NawakDestination.HISTORY))
+        assertTrue(NawakDestination.entries.contains(NawakDestination.SETTINGS))
+        assertTrue(NawakDestination.entries.contains(NawakDestination.PROFILE))
     }
 
     @Test
-    fun launcherPalettes_includeAllOfficialV3AndMigrateLegacyNames() {
+    fun dockDestination_enforcesTwoToFiveItemBounds() {
+        assertEquals(4, DockDestination.defaultDock.size)
+        assertEquals(DockDestination.defaultDock, DockDestination.fromIds(listOf("home")))
+        assertEquals(
+            DockDestination.defaultDock,
+            DockDestination.fromIds(listOf("home", "obrolan", "studio", "workspace", "explore_skills", "settings"))
+        )
+        assertEquals(
+            listOf(DockDestination.HOME, DockDestination.STUDIO, DockDestination.SETTINGS),
+            DockDestination.fromIds(listOf("home", "studio", "settings"))
+        )
+    }
+
+    @Test
+    fun agentPersonasAndStudioModes_matchSpec() {
+        assertEquals(4, AgentPersona.entries.size)
+        assertEquals(AgentPersona.STUDIO_3X, AgentPersona.fromId("studio-3x"))
+        assertEquals(3, StudioAgentMode.entries.size)
+        assertEquals(StudioAgentMode.PLAN, StudioAgentMode.fromId("plan"))
+        assertEquals(StudioAgentMode.MAX, StudioAgentMode.fromId("max"))
+    }
+
+    @Test
+    fun launcherPalettes_include13CoreAndDynamicPlusLegacyMigration() {
         assertEquals(14, NawakLauncherPalette.entries.size)
+        assertEquals(13, NawakLauncherPalette.core13.size)
         assertEquals(NawakLauncherPalette.HYPER_LAVENDER, NawakLauncherPalette.fromStoredName("NEBULA_LAVENDER"))
         assertEquals(NawakLauncherPalette.CETACEAN_INDIGO, NawakLauncherPalette.fromStoredName("DEEP_INDIGO"))
         assertEquals(NawakLauncherPalette.GOLDENROD_BRONZE, NawakLauncherPalette.fromStoredName("GOLDEN_AMBER"))
         assertEquals(NawakLauncherPalette.AURORA_SIGNATURE, NawakLauncherPalette.fromStoredName("aurora_signature"))
+    }
+
+    @Test
+    fun allFourteenPalettes_satisfyWcagAaContrastInLightAndDark() {
+        NawakLauncherPalette.entries.forEach { p ->
+            assertTrue(
+                "${p.name} textLight/bgLight < 4.5",
+                wcagContrastRatio(p.textLight, p.bgLight) >= 4.5
+            )
+            assertTrue(
+                "${p.name} textMutedLight/surfaceContainerLight < 4.5",
+                wcagContrastRatio(p.textMutedLight, p.surfaceContainerLight) >= 4.5
+            )
+            assertTrue(
+                "${p.name} onPrimaryLight/primaryLight < 4.5",
+                wcagContrastRatio(p.onPrimaryLight, p.primaryLight) >= 4.5
+            )
+            assertTrue(
+                "${p.name} onContainerLight/containerLight < 4.5",
+                wcagContrastRatio(p.onContainerLight, p.containerLight) >= 4.5
+            )
+            assertTrue(
+                "${p.name} textDark/bgDark < 4.5",
+                wcagContrastRatio(p.textDark, p.bgDark) >= 4.5
+            )
+            assertTrue(
+                "${p.name} textMutedDark/surfaceContainerDark < 4.5",
+                wcagContrastRatio(p.textMutedDark, p.surfaceContainerDark) >= 4.5
+            )
+            assertTrue(
+                "${p.name} onPrimaryDark/primaryDark < 4.5",
+                wcagContrastRatio(p.onPrimaryDark, p.primaryDark) >= 4.5
+            )
+            assertTrue(
+                "${p.name} onContainerDark/containerDark < 4.5",
+                wcagContrastRatio(p.onContainerDark, p.containerDark) >= 4.5
+            )
+            assertTrue(
+                "${p.name} secondaryLight/white < 4.5",
+                wcagContrastRatio(Color.White, p.secondaryLight) >= 4.5
+            )
+        }
     }
 
     @Test
@@ -48,7 +138,7 @@ class NawakPreviewLogicTest {
     fun filterConversations_searchesAndFiltersProperly() {
         val sample = NawakPreviewDefaults.initialConversations()
         val pinned = filterConversations(sample, "", HistoryFilter.PIN)
-        assertEquals(1, pinned.size)
+        assertEquals(2, pinned.size)
         assertEquals("conv-launch", pinned[0].id)
 
         val omni = filterConversations(sample, "omniroute", HistoryFilter.SEMUA)
@@ -58,16 +148,16 @@ class NawakPreviewLogicTest {
 
     @Test
     fun localization_supportsIdEnJv() {
-        assertEquals("Pengaturan", stringsFor(LanguageCode.ID).settingsTitle)
-        assertEquals("Settings", stringsFor(LanguageCode.EN).settingsTitle)
+        assertEquals("Umum", stringsFor(LanguageCode.ID).settingsTitle)
+        assertEquals("General", stringsFor(LanguageCode.EN).settingsTitle)
         assertEquals("Setelan", stringsFor(LanguageCode.JV).settingsTitle)
     }
 
     @Test
     fun apkUpdater_comparesSemverProperly() {
-        assertEquals("0.3.1", NawakApkUpdater.normalizeVersionTag("v0.3.1"))
-        assertEquals(1, NawakApkUpdater.compareVersions("0.3.0", "v0.3.1"))
-        assertEquals(0, NawakApkUpdater.compareVersions("0.3.1", "v0.3.1"))
-        assertEquals(-1, NawakApkUpdater.compareVersions("0.3.2", "v0.3.1"))
+        assertEquals("0.3.2", NawakApkUpdater.normalizeVersionTag("v0.3.2"))
+        assertEquals(1, NawakApkUpdater.compareVersions("0.3.1", "v0.3.2"))
+        assertEquals(0, NawakApkUpdater.compareVersions("0.3.2", "v0.3.2"))
+        assertEquals(-1, NawakApkUpdater.compareVersions("0.3.3", "v0.3.2"))
     }
 }

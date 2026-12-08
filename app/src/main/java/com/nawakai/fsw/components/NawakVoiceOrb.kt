@@ -1,4 +1,4 @@
-package com.nawakai.fsw
+package com.nawakai.fsw.components
 
 import android.Manifest
 import android.content.Context
@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.nawakai.fsw.state.VoiceOrbMode
+import com.nawakai.fsw.state.VoiceOrbThemePreset
+import com.nawakai.fsw.theme.NawakLauncherPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -37,7 +40,6 @@ import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -83,9 +85,6 @@ private fun buildSpherePoints(count: Int): List<SpherePoint> {
     return pts
 }
 
-/**
- * Samples live microphone PCM16 RMS amplitude [0f..1f] while active.
- */
 suspend fun collectMicAmplitude(
     context: Context,
     active: Boolean,
@@ -96,10 +95,6 @@ suspend fun collectMicAmplitude(
     }
 }
 
-/**
- * Samples live microphone PCM16 and splits energy into Bass / Mid / Treble / Volume bands
- * for 3D Fibonacci VoiceOrb reactivity.
- */
 suspend fun collectMicAudioBands(
     context: Context,
     active: Boolean,
@@ -125,7 +120,6 @@ suspend fun collectMicAudioBands(
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT
         ).coerceAtLeast(1024)
-
         var recorder: AudioRecord? = null
         try {
             recorder = AudioRecord(
@@ -160,19 +154,16 @@ suspend fun collectMicAudioBands(
                     val rms = sqrt(sumSq / read)
                     val bassRms = sqrt(lpSum / read)
                     val trebleRms = sqrt(hpSum / read)
-
                     val vol = ((rms - 0.012) * 5.2).toFloat().coerceIn(0f, 1f)
                     val bass = ((bassRms - 0.008) * 6.4).toFloat().coerceIn(0f, 1f)
                     val treble = ((trebleRms - 0.006) * 5.4).toFloat().coerceIn(0f, 1f)
                     val mid = (vol * 0.65f + bass * 0.20f + treble * 0.25f).coerceIn(0f, 1f)
-
                     withContext(Dispatchers.Main) {
                         onBands(VoiceAudioBands(volume = vol, bass = bass, mid = mid, treble = treble))
                     }
                 }
             }
         } catch (_: Throwable) {
-            // Safe fallback when emulator/device blocks AudioRecord
         } finally {
             runCatching { recorder?.stop() }
             runCatching { recorder?.release() }
@@ -218,138 +209,93 @@ private fun orbColorsFor(preset: VoiceOrbThemePreset, palette: NawakLauncherPale
     }
 }
 
-/**
- * Sound-reactive 3D Fibonacci Dotted-Mesh & Multi-Layer Harmonic Wave Orb
- * synchronized 1:1 with NawakAi voice-orb-kit.
- */
 @Composable
 fun NawakVoiceOrb(
     amplitude: Float,
-    bands: VoiceAudioBands = VoiceAudioBands(volume = amplitude, bass = amplitude * 0.9f, mid = amplitude, treble = amplitude * 0.7f),
+    bands: VoiceAudioBands = VoiceAudioBands(
+        volume = amplitude,
+        bass = amplitude * 0.9f,
+        mid = amplitude,
+        treble = amplitude * 0.7f
+    ),
     mode: VoiceOrbMode? = null,
     orbTheme: VoiceOrbThemePreset = VoiceOrbThemePreset.AUTO,
     speaking: Boolean,
     muted: Boolean,
     palette: NawakLauncherPalette,
-    size: Dp = 250.dp,
+    size: Dp = 240.dp,
     modifier: Modifier = Modifier
 ) {
-    val effectiveMode = mode ?: when {
-        speaking -> VoiceOrbMode.SPEAKING
+    val activeMode = mode ?: when {
         muted -> VoiceOrbMode.IDLE
-        else -> VoiceOrbMode.LISTENING
+        speaking -> VoiceOrbMode.SPEAKING
+        amplitude > 0.03f -> VoiceOrbMode.LISTENING
+        else -> VoiceOrbMode.IDLE
     }
 
-    var simTime by remember { mutableFloatStateOf(0f) }
-    var smoothVol by remember { mutableFloatStateOf(0.10f) }
-    var smoothBass by remember { mutableFloatStateOf(0.10f) }
-    var smoothMid by remember { mutableFloatStateOf(0.10f) }
-    var smoothTreble by remember { mutableFloatStateOf(0.06f) }
-
-    val smoothAmp by animateFloatAsState(
-        targetValue = if (muted) 0f else max(amplitude, bands.volume).coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 70),
-        label = "voiceOrbAmp"
-    )
-
-    val innerDots = remember { buildSpherePoints(780) }
-    val midDots = remember { buildSpherePoints(520) }
-    val outerDots = remember { buildSpherePoints(360) }
+    val colors = remember(orbTheme, palette) { orbColorsFor(orbTheme, palette) }
+    val innerDots = remember { buildSpherePoints(120) }
+    val midDots = remember { buildSpherePoints(170) }
+    val outerDots = remember { buildSpherePoints(220) }
     val wavePath = remember { Path() }
 
-    LaunchedEffect(effectiveMode, muted) {
+    val smoothVol by animateFloatAsState(
+        targetValue = if (muted) 0f else bands.volume.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 80),
+        label = "orbVol"
+    )
+    val smoothBass by animateFloatAsState(
+        targetValue = if (muted) 0f else bands.bass.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 80),
+        label = "orbBass"
+    )
+    val smoothMid by animateFloatAsState(
+        targetValue = if (muted) 0f else bands.mid.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 80),
+        label = "orbMid"
+    )
+    val smoothTreble by animateFloatAsState(
+        targetValue = if (muted) 0f else bands.treble.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 80),
+        label = "orbTreble"
+    )
+
+    var simTime by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(activeMode, muted) {
         var lastNs = 0L
-        while (true) {
-            withFrameNanos { nowNs ->
-                if (lastNs != 0L) {
-                    val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0.008f, 0.05f)
-                    val speedMult = if (effectiveMode == VoiceOrbMode.THINKING) 1.65f else 1.0f
-                    simTime += dt * speedMult
-
-                    val sensitivity = 1.4f
-                    val rawAmp = if (muted) 0f else smoothAmp
-
-                    val targetVol: Float
-                    val targetBass: Float
-                    val targetMid: Float
-                    val targetTreble: Float
-
-                    when (effectiveMode) {
-                        VoiceOrbMode.SPEAKING -> {
-                            val gate = max(0f, sin(simTime * 1.15f) + 0.55f)
-                            val syll = 0.38f * abs(sin(simTime * 6.8f)) +
-                                0.25f * abs(sin(simTime * 11.3f + 1.1f)) +
-                                0.15f * abs(cos(simTime * 17.0f))
-                            val lvl = min(1f, max(rawAmp * sensitivity, gate * syll * 0.85f * sensitivity))
-                            targetVol = lvl
-                            targetBass = min(1f, lvl * 0.92f)
-                            targetMid = min(1f, lvl * 1.05f)
-                            targetTreble = min(1f, lvl * 0.65f)
-                        }
-                        VoiceOrbMode.THINKING -> {
-                            val swirl = 0.24f + 0.14f * sin(simTime * 6.0f) * cos(simTime * 2.3f)
-                            targetVol = swirl
-                            targetBass = swirl * 0.85f
-                            targetMid = swirl
-                            targetTreble = 0.28f + 0.15f * sin(simTime * 8.5f)
-                        }
-                        VoiceOrbMode.LISTENING -> {
-                            if (rawAmp > 0.015f) {
-                                targetVol = min(1f, max(rawAmp, bands.volume) * sensitivity)
-                                targetBass = min(1f, max(rawAmp * 0.9f, bands.bass) * sensitivity)
-                                targetMid = min(1f, max(rawAmp, bands.mid) * sensitivity)
-                                targetTreble = min(1f, max(rawAmp * 0.7f, bands.treble) * sensitivity)
-                            } else {
-                                val pulse = 0.14f + 0.09f * sin(simTime * 2.8f) + 0.05f * cos(simTime * 5.1f)
-                                targetVol = pulse
-                                targetBass = pulse
-                                targetMid = pulse * 1.1f
-                                targetTreble = 0.08f
-                            }
-                        }
-                        VoiceOrbMode.IDLE -> {
-                            val breath = 0.06f + 0.04f * sin(simTime * 1.4f)
-                            targetVol = breath
-                            targetBass = breath
-                            targetMid = breath * 0.8f
-                            targetTreble = 0.03f
-                        }
-                    }
-
-                    val atk = 0.24f
-                    val rel = 0.11f
-                    smoothVol += (targetVol - smoothVol) * (if (targetVol > smoothVol) atk else rel)
-                    smoothBass += (targetBass - smoothBass) * (if (targetBass > smoothBass) atk else rel)
-                    smoothMid += (targetMid - smoothMid) * (if (targetMid > smoothMid) atk else rel)
-                    smoothTreble += (targetTreble - smoothTreble) * (if (targetTreble > smoothTreble) atk else rel)
+        while (isActive) {
+            withFrameNanos { frameNs ->
+                val dt = if (lastNs == 0L) 0.016f else ((frameNs - lastNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                lastNs = frameNs
+                val speed = when (activeMode) {
+                    VoiceOrbMode.IDLE -> 0.9f
+                    VoiceOrbMode.LISTENING -> 1.55f + smoothVol * 0.9f
+                    VoiceOrbMode.THINKING -> 2.4f
+                    VoiceOrbMode.SPEAKING -> 1.95f + smoothVol * 1.1f
                 }
-                lastNs = nowNs
+                simTime += dt * speed
             }
         }
     }
 
-    val colors = remember(orbTheme, palette) { orbColorsFor(orbTheme, palette) }
-
     Canvas(modifier = modifier.size(size)) {
-        val cx = this.size.width * 0.5f
-        val cy = this.size.height * 0.5f
-        val minDim = this.size.minDimension
-        val baseRadius = max(48f, minDim * 0.255f) * (1f + smoothBass * 0.14f)
-        val ampScale = minDim / 320f
-        val twoPi = (2.0 * PI).toFloat()
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+        val baseRadius = this.size.minDimension * 0.30f
+        val ampScale = this.size.minDimension / 260f
+        val twoPi = (PI * 2.0).toFloat()
 
-        // Radial ambient aura
         drawCircle(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0f to colors.core.copy(alpha = (0.28f + smoothVol * 0.22f).coerceIn(0f, 1f)),
-                    0.5f to colors.mid.copy(alpha = (0.14f + smoothVol * 0.12f).coerceIn(0f, 1f)),
+                    0f to colors.core.copy(alpha = (0.34f + smoothVol * 0.24f).coerceIn(0f, 1f)),
+                    0.52f to colors.mid.copy(alpha = (0.20f + smoothBass * 0.14f).coerceIn(0f, 1f)),
                     1f to Color.Transparent
                 ),
                 center = Offset(cx, cy),
-                radius = baseRadius * 2.1f
+                radius = baseRadius * (1.72f + smoothVol * 0.32f)
             ),
-            radius = baseRadius * 2.1f,
+            radius = baseRadius * (1.72f + smoothVol * 0.32f),
             center = Offset(cx, cy)
         )
 
@@ -365,7 +311,7 @@ fun NawakVoiceOrb(
             fillAlpha: Float
         ) {
             wavePath.reset()
-            val steps = 120
+            val steps = 110
             for (i in 0..steps) {
                 val a = (i.toFloat() / steps.toFloat()) * twoPi
                 val n1 = sin(a * lobes + t * 1.7f + phaseOff)
@@ -377,7 +323,6 @@ fun NawakVoiceOrb(
                 if (i == 0) wavePath.moveTo(px, py) else wavePath.lineTo(px, py)
             }
             wavePath.close()
-
             if (fillAlpha > 0f) {
                 drawPath(
                     path = wavePath,
@@ -393,7 +338,6 @@ fun NawakVoiceOrb(
                     blendMode = BlendMode.Plus
                 )
             }
-
             drawPath(
                 path = wavePath,
                 color = color.copy(alpha = strokeAlpha.coerceIn(0f, 1f)),
@@ -419,27 +363,22 @@ fun NawakVoiceOrb(
             val sinX = sin(rotX)
             val denom = rBase + amp + 1f
             val rimDiv = max(1f, rBase * 0.95f)
-
             for (i in points.indices) {
                 val p = points[i]
                 val wave = sin(p.theta * 4f + t * 1.9f) * cos(p.phi * 3f - t * 1.4f) +
                     0.5f * sin(p.theta * 7f - t * 2.4f + p.phi * 5f)
                 val r = rBase + wave * amp
-
                 val px = p.x * r
                 val py = p.y * r
                 val pz = p.z * r
-
                 val x1 = px * cosY - pz * sinY
                 val z1 = pz * cosY + px * sinY
                 val y2 = py * cosX - z1 * sinX
                 val z2 = z1 * cosX + py * sinX
-
                 val depth = (z2 / denom + 1f) * 0.5f
                 val rim = max(0f, 1f - abs(z2) / rimDiv)
                 val alpha = (alphaBase * (0.28f + depth * 0.52f + rim * 0.45f)).coerceIn(0f, 1f)
                 val radiusPx = dotSize * ampScale * (0.65f + depth * 0.55f)
-
                 drawCircle(
                     color = color.copy(alpha = alpha),
                     radius = radiusPx,
@@ -449,7 +388,6 @@ fun NawakVoiceOrb(
             }
         }
 
-        // Outer shell + 3D Fibonacci points
         drawWaveShell(
             rBase = baseRadius * (1.16f + smoothVol * 0.12f),
             amp = (9f + smoothBass * 20f + smoothMid * 8f) * ampScale,
@@ -472,8 +410,6 @@ fun NawakVoiceOrb(
             dotSize = 1.35f,
             alphaBase = 0.38f + smoothVol * 0.30f
         )
-
-        // Middle shell + 3D Fibonacci points
         drawWaveShell(
             rBase = baseRadius * (1.02f + smoothMid * 0.08f),
             amp = (7f + smoothMid * 19f + smoothTreble * 7f) * ampScale,
@@ -496,8 +432,6 @@ fun NawakVoiceOrb(
             dotSize = 1.45f,
             alphaBase = 0.48f + smoothVol * 0.35f
         )
-
-        // Core shell + 3D Fibonacci points
         drawWaveShell(
             rBase = baseRadius * (0.86f + smoothBass * 0.06f),
             amp = (5f + smoothVol * 16f + smoothTreble * 8f) * ampScale,
@@ -520,8 +454,6 @@ fun NawakVoiceOrb(
             dotSize = 1.55f,
             alphaBase = 0.58f + smoothVol * 0.35f
         )
-
-        // Highlight rim crest
         drawWaveShell(
             rBase = baseRadius * (0.85f + smoothBass * 0.05f),
             amp = (4f + smoothVol * 13f) * ampScale,

@@ -3,6 +3,7 @@ package com.nawakai.fsw
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import com.nawakai.fsw.theme.NawakLauncherPalette
 
 /**
  * Dynamically toggles the Android adaptive launcher icon across all 13 official

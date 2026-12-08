@@ -1,0 +1,2133 @@
+<!doctype html>
+<html lang="id" data-theme="light" data-motion="normal">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>NawakAi — Phase 01 Final Interactive Visual Review (001)</title>
+  <style>
+    :root {
+      --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius-xs: 6px;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 28px;
+      --radius-full: 999px;
+      --motion-short: 120ms;
+      --motion-standard: 220ms;
+      --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    :root[data-theme="light"] {
+      --bg: #FAF5FF;
+      --surface: #FFFFFF;
+      --surface-low: #F7EFF9;
+      --surface-container: #F1EAF5;
+      --surface-high: #EAE1F0;
+      --surface-highest: #E2D8EA;
+      --text: #241B2B;
+      --muted: #62566B;
+      --outline: #85768D;
+      --outline-variant: #D8CBDD;
+      --primary: #B83280;
+      --on-primary: #FFFFFF;
+      --primary-container: #F9D7EB;
+      --on-primary-container: #4A1234;
+      --secondary: #7541A8;
+      --on-secondary: #FFFFFF;
+      --secondary-container: #EBDDFA;
+      --on-secondary-container: #2C1645;
+      --tertiary: #176A91;
+      --tertiary-container: #D7F1FF;
+      --on-tertiary-container: #07344A;
+      --success: #1D6846;
+      --success-bg: #E3F4EA;
+      --warning: #845007;
+      --warning-bg: #FFF1D6;
+      --error: #BA1A1A;
+      --on-error: #FFFFFF;
+      --error-bg: #FCE8E6;
+      --brand-ink: #181622;
+      --brand-pink: #F472B6;
+      --brand-rose: #EC4899;
+      --scrim: rgba(24, 22, 34, 0.56);
+      --shadow: 0 18px 46px rgba(58, 22, 48, 0.10);
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #181622;
+      --surface: #1D1A29;
+      --surface-low: #211D2B;
+      --surface-container: #282332;
+      --surface-high: #302A3B;
+      --surface-highest: #393244;
+      --text: #F3EDF7;
+      --muted: #D0C5D8;
+      --outline: #978A9E;
+      --outline-variant: #494253;
+      --primary: #F9A8D4;
+      --on-primary: #48132F;
+      --primary-container: #7B2856;
+      --on-primary-container: #FFD9EC;
+      --secondary: #D7B8F4;
+      --on-secondary: #3B2356;
+      --secondary-container: #573A72;
+      --on-secondary-container: #F0DFFF;
+      --tertiary: #8DD8FA;
+      --tertiary-container: #15536D;
+      --on-tertiary-container: #C7EDFF;
+      --success: #8BD6AA;
+      --success-bg: #173B2B;
+      --warning: #F0C77B;
+      --warning-bg: #493516;
+      --error: #FFB4AB;
+      --on-error: #690005;
+      --error-bg: #4A1D1B;
+      --brand-ink: #181622;
+      --brand-pink: #F472B6;
+      --brand-rose: #EC4899;
+      --scrim: rgba(8, 7, 12, 0.72);
+      --shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button { cursor: pointer; }
+
+    :focus-visible {
+      outline: 3px solid var(--secondary);
+      outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    :root[data-motion="reduced"] *,
+    :root[data-motion="reduced"] *::before,
+    :root[data-motion="reduced"] *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .page-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px clamp(14px, 3vw, 28px) 64px;
+    }
+
+    .review-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--outline-variant);
+      margin-bottom: 18px;
+    }
+
+    .kicker {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .review-header h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 30px);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .review-sub {
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+      max-width: 72ch;
+    }
+
+    .honesty-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+
+    .honesty-strip strong {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      margin-bottom: 16px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .group-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-md);
+      background: var(--surface-container);
+    }
+
+    .seg-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background var(--motion-short) var(--ease-standard), color var(--motion-short) var(--ease-standard);
+    }
+
+    .seg-btn:hover { color: var(--text); }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--outline);
+    }
+
+    .toggle-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .toggle-btn[aria-pressed="true"] {
+      background: var(--secondary-container);
+      color: var(--on-secondary-container);
+      border-color: var(--secondary);
+    }
+
+    .stage-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .stage-meta code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-container);
+      color: var(--text);
+    }
+
+    .stage-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      padding: 16px;
+      border-radius: var(--radius-xl);
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      margin-bottom: 24px;
+    }
+
+    .preview-frame {
+      margin: 0 auto;
+      width: 390px;
+      min-height: 680px;
+      container-type: inline-size;
+      container-name: nawakframe;
+      background: var(--bg);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+      transition: width var(--motion-standard) var(--ease-standard);
+    }
+
+    .preview-frame.preset-phone { width: 390px; }
+    .preview-frame.preset-tablet { width: 820px; }
+    .preview-frame.preset-desktop { width: 1120px; }
+    .preview-frame.fit-outer { max-width: 100%; }
+
+    /* App Shell inside Container Query Frame */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 232px minmax(0, 1fr);
+      min-height: 680px;
+      position: relative;
+      background: var(--bg);
+    }
+
+    .app-sidebar {
+      background: var(--surface-low);
+      border-right: 1px solid var(--outline-variant);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 6px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--brand-ink);
+      color: var(--brand-pink);
+      border: 1px solid var(--outline);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand-text strong {
+      display: block;
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .brand-text span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .nav-btn:hover {
+      background: var(--surface-container);
+      color: var(--text);
+    }
+
+    .nav-btn[aria-current="page"] {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--outline);
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--outline-variant);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .app-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 680px;
+    }
+
+    .app-topbar {
+      min-height: 60px;
+      padding: 8px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--outline-variant);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .topbar-left {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .topbar-title {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-sub {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .icon-btn:hover { background: var(--surface-low); }
+
+    /* Tabs */
+    .tablist {
+      display: flex;
+      gap: 4px;
+      padding: 8px 16px 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--outline-variant);
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    .app-content {
+      flex: 1;
+      padding: 18px 20px 24px;
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .panel-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .card.full { grid-column: 1 / -1; }
+
+    .card h2 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.3;
+    }
+
+    .card-desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: transform var(--motion-short) var(--ease-standard), background var(--motion-short) var(--ease-standard);
+    }
+
+    .btn:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--surface-low);
+    }
+
+    .btn:active:not(:disabled):not([aria-disabled="true"]) {
+      transform: scale(0.98);
+    }
+
+    .btn.primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: transparent;
+    }
+
+    .btn.primary:hover:not(:disabled):not([aria-disabled="true"]) {
+      filter: brightness(0.95);
+      background: var(--primary);
+    }
+
+    .btn.tonal {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: transparent;
+    }
+
+    .btn.tonal:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--surface-high);
+    }
+
+    .btn.text {
+      background: transparent;
+      border-color: transparent;
+      color: var(--primary);
+    }
+
+    .btn:disabled,
+    .btn[aria-disabled="true"] {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      display: inline-block;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .chip {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip[aria-pressed="true"] {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--primary);
+    }
+
+    .chip:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .field-label {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .field {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .field:disabled {
+      background: var(--surface-container);
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .field[aria-invalid="true"] {
+      border: 2px solid var(--error);
+    }
+
+    .field-msg {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .field-msg.error { color: var(--error); }
+
+    /* Feedback Banners */
+    .banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      border: 1px solid var(--outline-variant);
+    }
+
+    .banner-icon {
+      font-weight: 800;
+      min-width: 22px;
+      text-align: center;
+    }
+
+    .banner.info { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+    .banner.success { background: var(--success-bg); color: var(--success); }
+    .banner.warning { background: var(--warning-bg); color: var(--warning); }
+    .banner.error { background: var(--error-bg); color: var(--error); }
+
+    /* Conversation View */
+    .chat-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      max-width: 82%;
+      padding: 12px 16px;
+      border-radius: 20px 20px 6px 20px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: 15px;
+    }
+
+    .msg-assistant {
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .msg-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .msg-meta strong { color: var(--primary); }
+
+    .msg-body {
+      font-size: 15px;
+      line-height: 1.6;
+      min-height: 48px;
+      white-space: pre-wrap;
+    }
+
+    .stream-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--secondary);
+    }
+
+    .msg-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      position: relative;
+      padding-top: 6px;
+      border-top: 1px solid var(--outline-variant);
+    }
+
+    .action-pill-btn {
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .action-pill-btn[aria-pressed="true"] {
+      background: var(--secondary-container);
+      color: var(--on-secondary-container);
+      border-color: var(--secondary);
+    }
+
+    .composer-box {
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .composer-box.error-mode {
+      border: 2px solid var(--error);
+    }
+
+    .composer-textarea {
+      width: 100%;
+      min-height: 48px;
+      max-height: 140px;
+      border: 0;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .composer-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .demo-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--warning);
+      background: var(--warning-bg);
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+    }
+
+    /* System States */
+    .state-card {
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--radius-xl);
+      padding: 28px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .state-symbol {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .skeleton-line {
+      height: 14px;
+      width: 100%;
+      border-radius: var(--radius-full);
+      background: linear-gradient(90deg, var(--surface-container), var(--surface-highest), var(--surface-container));
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+
+    .skeleton-line.w-80 { width: 80%; }
+    .skeleton-line.w-55 { width: 55%; }
+
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    /* Menu Dropdown */
+    .menu-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 224px;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow);
+      padding: 6px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 30;
+    }
+
+    .menu-popover.open { display: flex; }
+
+    .menu-item {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .menu-item:hover,
+    .menu-item:focus-visible {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    /* Bottom Sheet & Dialog inside Preview Frame */
+    .scrim-overlay {
+      position: absolute;
+      inset: 0;
+      background: var(--scrim);
+      display: none;
+      z-index: 40;
+    }
+
+    .scrim-overlay.open { display: flex; }
+
+    .scrim-overlay.sheet-align {
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .scrim-overlay.dialog-align {
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .bottom-sheet {
+      width: min(100%, 560px);
+      background: var(--surface);
+      border-top: 1px solid var(--outline);
+      border-radius: 28px 28px 0 0;
+      padding: 12px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 5px;
+      border-radius: var(--radius-full);
+      background: var(--outline);
+      margin: 2px auto 6px;
+    }
+
+    .modal-dialog {
+      width: min(100%, 420px);
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Snackbar inside Frame */
+    .snackbar-host {
+      position: sticky;
+      bottom: 70px;
+      margin: 0 auto 10px;
+      width: calc(100% - 28px);
+      max-width: 460px;
+      background: var(--text);
+      color: var(--bg);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      z-index: 25;
+      box-shadow: var(--shadow);
+    }
+
+    .snackbar-host.show { display: flex; }
+
+    .snackbar-action {
+      min-height: 36px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid currentColor;
+      background: transparent;
+      color: var(--brand-pink);
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    /* Compact Mobile Bottom Nav (hidden in Medium/Expanded) */
+    .mobile-bottom-nav {
+      display: none;
+      background: var(--surface);
+      border-top: 1px solid var(--outline-variant);
+      padding: 6px 8px;
+      justify-content: space-around;
+      gap: 4px;
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+    }
+
+    .bottom-nav-btn {
+      flex: 1;
+      min-height: 48px;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .bottom-nav-btn[aria-current="page"] {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    /* Container Queries for Exact Phase 01 Responsive Classes */
+    @container nawakframe (max-width: 599px) {
+      .app-shell { display: block; }
+      .app-sidebar { display: none; }
+      .app-content { padding: 14px 16px 20px; }
+      .panel-grid { grid-template-columns: 1fr; }
+      .mobile-bottom-nav { display: flex; }
+      .topbar-sub { display: none; }
+    }
+
+    @container nawakframe (min-width: 600px) and (max-width: 839px) {
+      .app-shell { grid-template-columns: 88px minmax(0, 1fr); }
+      .app-sidebar { padding: 14px 8px; align-items: center; }
+      .brand-text, .nav-label-text, .sidebar-foot { display: none; }
+      .nav-btn { justify-content: center; padding: 10px; }
+      .app-content { padding: 18px 24px 24px; }
+      .panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @container nawakframe (min-width: 840px) {
+      .app-shell { grid-template-columns: 232px minmax(0, 1fr); }
+      .app-content { padding: 22px 32px 28px; }
+      .panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* Lower Inspection Sections (Checklist + Android Honest Status) */
+    .inspection-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 860px) {
+      .inspection-grid { grid-template-columns: 1fr; }
+    }
+
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--outline-variant);
+      background: var(--surface-low);
+      cursor: pointer;
+    }
+
+    .checklist-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--outline-variant);
+      font-size: 13px;
+    }
+
+    .status-row:last-child { border-bottom: 0; }
+
+    .label-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      white-space: nowrap;
+    }
+
+    .label-tag.blocked { background: var(--error-bg); color: var(--error); }
+    .label-tag.not-tested { background: var(--warning-bg); color: var(--warning); }
+    .label-tag.observed { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="review-header">
+      <div>
+        <div class="kicker">NawakAi · Phase 01 Final Audit · Gemini Independent Review</div>
+        <h1>Interactive Visual Review 001</h1>
+        <p class="review-sub">
+          Halaman review mandiri untuk Owner &amp; ChatGPT cross-review. Seluruh interaksi di bawah berjalan lokal di browser (tanpa API, tanpa Gemini live, tanpa Firebase, tanpa upload file).
+        </p>
+      </div>
+      <div class="control-group" aria-label="Theme and motion settings">
+        <button type="button" class="toggle-btn" id="themeToggle" aria-pressed="false">Dark Mode</button>
+        <button type="button" class="toggle-btn" id="motionToggle" aria-pressed="false">Reduced Motion</button>
+      </div>
+    </header>
+
+    <div class="honesty-strip" role="note">
+      <strong>HONEST PREVIEW BOUNDARY:</strong>
+      <span>All AI responses, streaming tokens, attachments, and offline/error toggles are <strong>LOCAL SIMULATIONS</strong>.</span>
+      <span>·</span>
+      <span>Android APK / Emulator: <strong>NOT TESTED</strong> (no fabricated screenshots).</span>
+      <span>·</span>
+      <span>Launcher Pack: <strong>BLOCKED</strong> (<code>NawakAi-Launcher-W.zip</code> absent from repo).</span>
+    </div>
+
+    <div class="controls-bar" role="region" aria-label="Responsive viewport controls">
+      <div class="control-group">
+        <span class="group-label">Viewport Preset:</span>
+        <div class="seg-group" role="group" aria-label="Preset width">
+          <button type="button" class="seg-btn" data-preset="phone" aria-pressed="true">Phone · 390px</button>
+          <button type="button" class="seg-btn" data-preset="tablet" aria-pressed="false">Tablet · 820px</button>
+          <button type="button" class="seg-btn" data-preset="desktop" aria-pressed="false">Desktop · 1120px</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <button type="button" class="toggle-btn" id="fitToggle" aria-pressed="false">Fit Outer Browser Width</button>
+      </div>
+    </div>
+
+    <div class="stage-meta">
+      <div>
+        Active frame: <code id="frameDimensionLabel">390px · Compact (&lt;600px)</code>
+      </div>
+      <div>
+        Container rules: <code>&lt;600px Bottom Nav</code> · <code>600–839px Rail</code> · <code>&ge;840px Sidebar</code>
+      </div>
+    </div>
+
+    <section class="stage-wrapper" aria-label="Interactive component preview frame">
+      <div class="preview-frame preset-phone" id="previewFrame">
+        <div class="app-shell">
+          <!-- Medium Rail / Expanded Sidebar -->
+          <aside class="app-sidebar" aria-label="Workspace navigation">
+            <div class="brand-row">
+              <div class="brand-mark" aria-hidden="true">N</div>
+              <div class="brand-text">
+                <strong>NawakAi</strong>
+                <span>Phase 01 Preview</span>
+              </div>
+            </div>
+
+            <nav class="nav-list" aria-label="Primary sections">
+              <button type="button" class="nav-btn" data-nav-target="0" aria-current="page">
+                <span aria-hidden="true">◫</span>
+                <span class="nav-label-text">Komponen</span>
+              </button>
+              <button type="button" class="nav-btn" data-nav-target="1">
+                <span aria-hidden="true">✉</span>
+                <span class="nav-label-text">Percakapan</span>
+              </button>
+              <button type="button" class="nav-btn" data-nav-target="2">
+                <span aria-hidden="true">◉</span>
+                <span class="nav-label-text">System States</span>
+              </button>
+            </nav>
+
+            <div class="sidebar-foot">
+              Aurora Signature fallback<br />
+              Local preview only
+            </div>
+          </aside>
+
+          <!-- Main Application Area -->
+          <div class="app-main">
+            <header class="app-topbar">
+              <div class="topbar-left">
+                <span class="topbar-title">NawakAi</span>
+                <span class="topbar-sub">Phase 01 · Design Review</span>
+              </div>
+              <div class="topbar-actions">
+                <button type="button" class="icon-btn" id="openSheetTopBtn" aria-label="Open skills bottom sheet">
+                  <span aria-hidden="true">⌘</span>
+                  <span>Skills</span>
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  id="topMenuBtn"
+                  aria-label="Open overflow menu"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-controls="topMenuPopover"
+                >⋮</button>
+
+                <div class="menu-popover" id="topMenuPopover" role="menu" aria-labelledby="topMenuBtn">
+                  <button type="button" class="menu-item" role="menuitem" data-menu-action="about">Tentang preview (Dialog)</button>
+                  <button type="button" class="menu-item" role="menuitem" data-menu-action="offline">Simulasikan Offline</button>
+                  <button type="button" class="menu-item" role="menuitem" data-menu-action="error">Simulasikan Error</button>
+                  <button type="button" class="menu-item" role="menuitem" data-menu-action="sheet">Buka Bottom Sheet</button>
+                  <button type="button" class="menu-item" role="menuitem" data-menu-action="reset">Reset Semua State</button>
+                </div>
+              </div>
+            </header>
+
+            <!-- Accessible Tabs -->
+            <div class="tablist" role="tablist" aria-label="Review surfaces">
+              <button type="button" class="tab-btn" role="tab" id="tab-0" aria-controls="panel-0" aria-selected="true" data-tab-index="0">Komponen</button>
+              <button type="button" class="tab-btn" role="tab" id="tab-1" aria-controls="panel-1" aria-selected="false" data-tab-index="1">Percakapan</button>
+              <button type="button" class="tab-btn" role="tab" id="tab-2" aria-controls="panel-2" aria-selected="false" data-tab-index="2">States</button>
+            </div>
+
+            <main class="app-content">
+              <!-- TAB 0: Component Coverage -->
+              <section id="panel-0" role="tabpanel" aria-labelledby="tab-0">
+                <div class="panel-grid">
+                  <article class="card">
+                    <h2>01 · Buttons &amp; Loading</h2>
+                    <p class="card-desc">Rest, hover, focus, pressed, disabled, dan loading toggle (`aria-busy`).</p>
+                    <div class="btn-row">
+                      <button type="button" class="btn primary" id="demoPrimaryBtn">Primary</button>
+                      <button type="button" class="btn tonal" id="demoTonalBtn">Tonal</button>
+                      <button type="button" class="btn text" id="demoTextBtn">Text</button>
+                    </div>
+                    <div class="btn-row">
+                      <button type="button" class="btn" disabled>Disabled</button>
+                      <button type="button" class="btn primary" id="demoLoadingBtn" aria-busy="false">
+                        <span id="demoLoadingText">Trigger Loading</span>
+                      </button>
+                    </div>
+                  </article>
+
+                  <article class="card">
+                    <h2>02 · Overlays &amp; Feedback</h2>
+                    <p class="card-desc">Bottom sheet dengan drag handle, modal dialog, dan snackbar.</p>
+                    <div class="btn-row">
+                      <button type="button" class="btn primary" id="openSheetBtn">Open Bottom Sheet</button>
+                      <button type="button" class="btn" id="openDialogBtn">Open Dialog</button>
+                      <button type="button" class="btn tonal" id="triggerSnackbarBtn">Show Snackbar</button>
+                    </div>
+                  </article>
+
+                  <article class="card">
+                    <h2>03 · Text Fields &amp; Validation</h2>
+                    <p class="card-desc">Empty, filled, invalid (`aria-invalid`), dan disabled.</p>
+                    <label class="field-label">
+                      <span>Workspace name (Editable)</span>
+                      <input class="field" id="workspaceNameInput" value="NawakAi Preview" placeholder="Ketik nama workspace..." />
+                    </label>
+                    <label class="field-label">
+                      <span>Invalid input state</span>
+                      <input class="field" id="invalidDemoInput" value="invalid@" aria-invalid="true" aria-describedby="invalidDemoHelp" />
+                      <span class="field-msg error" id="invalidDemoHelp">Format belum valid — contoh pesan error dengan teks jelas.</span>
+                    </label>
+                    <label class="field-label">
+                      <span>Disabled field</span>
+                      <input class="field" value="Read-only preview value" disabled />
+                    </label>
+                  </article>
+
+                  <article class="card">
+                    <h2>04 · Chips, Segmented &amp; Banners</h2>
+                    <p class="card-desc">Status tidak bergantung warna saja (ikon + label teks).</p>
+                    <div class="btn-row" role="group" aria-label="Skill filter chips">
+                      <button type="button" class="chip" aria-pressed="true" data-chip="Research">Research</button>
+                      <button type="button" class="chip" aria-pressed="false" data-chip="Writing">Writing</button>
+                      <button type="button" class="chip" aria-pressed="false" data-chip="Coding">Coding</button>
+                      <button type="button" class="chip" disabled>Skills (Locked)</button>
+                    </div>
+                    <div class="banner info"><span class="banner-icon">ⓘ</span><span><strong>Info:</strong> Warna fallback mengikuti Aurora Signature.</span></div>
+                    <div class="banner success"><span class="banner-icon">✓</span><span><strong>Success:</strong> Aksi lokal berhasil dijalankan.</span></div>
+                    <div class="banner warning"><span class="banner-icon">!</span><span><strong>Warning:</strong> Attachment &amp; AI belum terhubung.</span></div>
+                    <div class="banner error"><span class="banner-icon">×</span><span><strong>Error:</strong> Contoh pesan kesalahan terstruktur.</span></div>
+                  </article>
+                </div>
+              </section>
+
+              <!-- TAB 1: Conversation, Streaming, Composer, Attachment, Message Actions -->
+              <section id="panel-1" role="tabpanel" aria-labelledby="tab-1" hidden>
+                <div class="chat-stack">
+                  <div class="card">
+                    <div class="btn-row" style="justify-content: space-between;">
+                      <div>
+                        <h2>Streaming &amp; Conversation Demo</h2>
+                        <p class="card-desc">Uji pending, incremental stream, stop/cancel, failure, retry, dan message actions.</p>
+                      </div>
+                      <span class="demo-tag">SIMULATED LOCAL</span>
+                    </div>
+                    <div class="btn-row">
+                      <button type="button" class="btn primary" id="streamStartBtn">Start / Replay Stream</button>
+                      <button type="button" class="btn" id="streamStopBtn">Stop / Cancel</button>
+                      <button type="button" class="btn tonal" id="streamFailBtn">Simulate Failure</button>
+                    </div>
+                  </div>
+
+                  <div class="msg-user" id="userBubble">Bantu susun ringkasan audit Phase 01 NawakAi.</div>
+
+                  <article class="msg-assistant" aria-label="Simulated assistant response">
+                    <div class="msg-meta">
+                      <strong>NAWAKAI · SIMULATED</strong>
+                      <span id="streamPhaseLabel">Completed</span>
+                    </div>
+
+                    <div class="stream-status" id="streamStatusRow" aria-live="polite" hidden>
+                      <span class="spinner" aria-hidden="true"></span>
+                      <span id="streamStatusText">Menyiapkan respons simulasi...</span>
+                    </div>
+
+                    <div class="msg-body" id="assistantMsgBody">Hai! Aku NawakAi (mode preview lokal). Desain Aurora Signature sudah aktif, namun build Android dan integrasi launcher resmi masih menunggu verifikasi sebelum Phase 01 ditutup.</div>
+
+                    <div class="banner error" id="streamErrorBanner" hidden>
+                      <span class="banner-icon">×</span>
+                      <div style="flex:1;">
+                        <strong>Simulasi Gagal:</strong> Respons terputus sebelum selesai. Tekan Retry untuk mengulang stream lokal.
+                      </div>
+                      <button type="button" class="btn" id="inlineRetryStreamBtn">Retry</button>
+                    </div>
+
+                    <div class="msg-actions">
+                      <button type="button" class="action-pill-btn" id="copyMsgBtn">Copy</button>
+                      <button type="button" class="action-pill-btn" id="retryMsgBtn">Retry</button>
+                      <button type="button" class="action-pill-btn" id="helpfulBtn" aria-pressed="false">Helpful</button>
+                      <button type="button" class="action-pill-btn" id="notHelpfulBtn" aria-pressed="false">Not helpful</button>
+                      <button
+                        type="button"
+                        class="action-pill-btn"
+                        id="msgOverflowBtn"
+                        aria-label="More message actions"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        aria-controls="msgOverflowMenu"
+                      >More ⋮</button>
+
+                      <div class="menu-popover" id="msgOverflowMenu" role="menu" aria-labelledby="msgOverflowBtn">
+                        <button type="button" class="menu-item" role="menuitem" data-msg-menu="copy">Copy plain text</button>
+                        <button type="button" class="menu-item" role="menuitem" data-msg-menu="fail">Simulate stream failure</button>
+                        <button type="button" class="menu-item" role="menuitem" data-msg-menu="reset">Reset message feedback</button>
+                      </div>
+                    </div>
+                  </article>
+
+                  <!-- Local Composer -->
+                  <div class="composer-box" id="composerBox">
+                    <div class="btn-row" style="justify-content: space-between;">
+                      <label for="composerInput" style="font-size:12px; font-weight:700; color:var(--muted);">Composer (Local Preview Only · Enter to send, Shift+Enter for newline)</label>
+                      <button type="button" class="chip" id="composerErrorToggle" aria-pressed="false" style="min-height:36px; padding:4px 10px; font-size:12px;">Test Composer Error</button>
+                    </div>
+                    <textarea
+                      id="composerInput"
+                      class="composer-textarea"
+                      rows="2"
+                      placeholder="Tulis pesan demo lokal (tidak dikirim ke AI/server)..."
+                    ></textarea>
+                    <span class="field-msg error" id="composerErrorMsg" hidden>Pesan tidak boleh kosong atau simulasi validasi composer aktif.</span>
+                    <div class="composer-footer">
+                      <div class="btn-row">
+                        <button type="button" class="btn" id="attachPlaceholderBtn" aria-label="Attachment placeholder, demo only, not connected">
+                          <span aria-hidden="true">📎</span>
+                          <span>Attach</span>
+                          <span class="demo-tag">DEMO / NOT CONNECTED</span>
+                        </button>
+                        <button type="button" class="btn tonal" id="composerSkillsBtn">Skills Sheet</button>
+                      </div>
+                      <button type="button" class="btn primary" id="sendDemoBtn">Send Demo</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- TAB 2: Empty, Error, Offline, Loading Skeleton -->
+              <section id="panel-2" role="tabpanel" aria-labelledby="tab-2" hidden>
+                <div class="chat-stack">
+                  <div class="card">
+                    <h2>System States Switcher</h2>
+                    <p class="card-desc">Beralih antar state Empty, Error, Offline, dan Loading Skeleton serta uji tombol Retry.</p>
+                    <div class="seg-group" role="group" aria-label="Select system state">
+                      <button type="button" class="seg-btn" data-sys-state="empty" aria-pressed="true">Empty</button>
+                      <button type="button" class="seg-btn" data-sys-state="offline" aria-pressed="false">Offline</button>
+                      <button type="button" class="seg-btn" data-sys-state="error" aria-pressed="false">Error</button>
+                      <button type="button" class="seg-btn" data-sys-state="loading" aria-pressed="false">Skeleton</button>
+                      <button type="button" class="seg-btn" data-sys-state="ready" aria-pressed="false">Recovered</button>
+                    </div>
+                  </div>
+
+                  <div class="state-card" id="systemStateCard" role="status" aria-live="polite">
+                    <div class="state-symbol" id="stateSymbol" aria-hidden="true">◌</div>
+                    <h2 id="stateTitle">Belum ada percakapan</h2>
+                    <p class="card-desc" id="stateDesc" style="max-width:44ch;">Mulai percakapan demo untuk menguji tampilan riwayat di ruang kerja NawakAi.</p>
+                    <div id="stateSkeletonGroup" style="width:100%; display:none; flex-direction:column; gap:10px;" aria-label="Loading skeleton placeholder">
+                      <div class="skeleton-line"></div>
+                      <div class="skeleton-line w-80"></div>
+                      <div class="skeleton-line w-55"></div>
+                    </div>
+                    <button type="button" class="btn primary" id="stateRetryBtn">Mulai Demo</button>
+                  </div>
+                </div>
+              </section>
+            </main>
+
+            <!-- Snackbar Host -->
+            <div class="snackbar-host" id="snackbarHost" role="status" aria-live="polite">
+              <span id="snackbarText">Feedback ready</span>
+              <button type="button" class="snackbar-action" id="snackbarCloseBtn">Dismiss</button>
+            </div>
+
+            <!-- Compact Bottom Navigation (<600px) -->
+            <nav class="mobile-bottom-nav" aria-label="Compact bottom navigation">
+              <button type="button" class="bottom-nav-btn" data-nav-target="0" aria-current="page">
+                <span aria-hidden="true">◫</span>
+                <span>Komponen</span>
+              </button>
+              <button type="button" class="bottom-nav-btn" data-nav-target="1">
+                <span aria-hidden="true">✉</span>
+                <span>Chat</span>
+              </button>
+              <button type="button" class="bottom-nav-btn" data-nav-target="2">
+                <span aria-hidden="true">◉</span>
+                <span>States</span>
+              </button>
+            </nav>
+          </div>
+        </div>
+
+        <!-- Modal Bottom Sheet -->
+        <div class="scrim-overlay sheet-align" id="sheetScrim" role="presentation">
+          <section
+            class="bottom-sheet"
+            id="bottomSheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sheetTitle"
+            aria-describedby="sheetDesc"
+          >
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+              <h2 id="sheetTitle" style="margin:0; font-size:18px;">Skills &amp; Tools (Preview)</h2>
+              <button type="button" class="icon-btn" id="closeSheetXBtn" aria-label="Close bottom sheet">✕</button>
+            </div>
+            <p id="sheetDesc" class="card-desc" style="margin:0;">
+              Bottom sheet dengan drag handle, safe bottom padding, focus containment, dan tombol tutup eksplisit (bukan swipe-only).
+            </p>
+            <div class="btn-row" role="group" aria-label="Bottom sheet skills">
+              <button type="button" class="chip" aria-pressed="true" data-sheet-chip="Research">Research</button>
+              <button type="button" class="chip" aria-pressed="false" data-sheet-chip="Writing">Writing</button>
+              <button type="button" class="chip" aria-pressed="false" data-sheet-chip="Coding">Coding</button>
+            </div>
+            <button type="button" class="btn primary" id="closeSheetDoneBtn" style="width:100%;">Selesai</button>
+          </section>
+        </div>
+
+        <!-- Confirmation / Info Dialog -->
+        <div class="scrim-overlay dialog-align" id="dialogScrim" role="presentation">
+          <section
+            class="modal-dialog"
+            id="modalDialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dialogTitle"
+            aria-describedby="dialogDesc"
+          >
+            <h2 id="dialogTitle" style="margin:0; font-size:18px;">Preview NawakAi</h2>
+            <p id="dialogDesc" class="card-desc" style="margin:0;">
+              Ini adalah preview UI Phase 01 lokal. Gemini API, Firebase, akun, penyimpanan permanen, dan upload lampiran asli belum diaktifkan.
+            </p>
+            <div class="btn-row" style="justify-content:flex-end;">
+              <button type="button" class="btn" id="dialogCancelBtn">Tutup</button>
+              <button type="button" class="btn primary" id="dialogConfirmBtn">Mengerti</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- Owner Review Checklist & Honest Android/Launcher Status -->
+    <section class="inspection-grid" aria-label="Owner inspection checklist and platform status">
+      <article class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <h2>Owner Review Checklist</h2>
+          <button type="button" class="btn tonal" id="copyChecklistBtn" style="min-height:40px; padding:6px 12px; font-size:12px;">Copy Notes (MD)</button>
+        </div>
+        <p class="card-desc">Centang item yang sudah Anda verifikasi di browser &amp; perangkat, lalu salin catatan untuk rekonsiliasi bersama ChatGPT.</p>
+
+        <label class="checklist-item">
+          <input type="checkbox" data-check-id="c1" />
+          <span><strong>Responsive presets:</strong> Phone 390px (bottom nav), Tablet 820px (rail), Desktop 1120px (sidebar) &amp; outer browser resize tanpa clipping.</span>
+        </label>
+        <label class="checklist-item">
+          <input type="checkbox" data-check-id="c2" />
+          <span><strong>Aurora Signature Light &amp; Dark:</strong> Kontras teks, tombol primary, divider, dan focus ring jelas di kedua tema.</span>
+        </label>
+        <label class="checklist-item">
+          <input type="checkbox" data-check-id="c3" />
+          <span><strong>Overlays &amp; Menus:</strong> Bottom sheet, overflow menu, dan dialog terbuka/tutup via klik, Escape, dan keyboard Tab.</span>
+        </label>
+        <label class="checklist-item">
+          <input type="checkbox" data-check-id="c4" />
+          <span><strong>Conversation &amp; States:</strong> Streaming start/stop/fail/retry, Empty/Error/Offline, composer lokal, dan attachment DEMO badge.</span>
+        </label>
+        <label class="checklist-item">
+          <input type="checkbox" data-check-id="c5" />
+          <span><strong>Android &amp; Launcher Gate:</strong> Perbaiki <code>CoverageCard</code> di <code>MainActivity.kt</code>, jalankan <code>:app:assembleDebug</code>, dan masukkan <code>NawakAi-Launcher-W.zip</code> ke repo.</span>
+        </label>
+
+        <label class="field-label">
+          <span>Owner Notes for ChatGPT / Next Pass</span>
+          <textarea class="field" id="ownerNotes" rows="3" placeholder="Catat koreksi atau keputusan Owner di sini..."></textarea>
+        </label>
+      </article>
+
+      <article class="card">
+        <h2>Android &amp; Launcher Gate Status (Honest Reporting)</h2>
+        <p class="card-desc">Status aktual berdasarkan inspeksi statis commit <code>028b8703</code>. Tidak ada screenshot emulator palsu yang dibuat.</p>
+
+        <div class="status-row">
+          <span>Android <code>:app:assembleDebug</code></span>
+          <span class="label-tag not-tested">NOT TESTED (No JDK/SDK in sandbox)</span>
+        </div>
+        <div class="status-row">
+          <span><code>MainActivity.kt</code> <code>CoverageCard</code></span>
+          <span class="label-tag blocked">COMPILE DEFECT (double content arg)</span>
+        </div>
+        <div class="status-row">
+          <span>Dynamic Color &amp; Emulator Screenshots</span>
+          <span class="label-tag not-tested">NOT TESTED (Owner emulator required)</span>
+        </div>
+        <div class="status-row">
+          <span>Official Launcher Pack (<code>NawakAi-Launcher-W.zip</code>)</span>
+          <span class="label-tag blocked">BLOCKED (Archive absent in repo)</span>
+        </div>
+        <div class="status-row">
+          <span>Browser Matrix (Chrome / Edge / Firefox / Safari)</span>
+          <span class="label-tag not-tested">NOT TESTED in headless container</span>
+        </div>
+        <div class="status-row">
+          <span>TalkBack / VoiceOver / 200% Zoom</span>
+          <span class="label-tag not-tested">NOT TESTED</span>
+        </div>
+
+        <div class="banner warning" style="margin-top:6px;">
+          <span class="banner-icon">!</span>
+          <div>
+            <strong>Exact Owner Build Command:</strong><br />
+            <code>gradle --no-daemon :app:assembleDebug</code>
+          </div>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const previewFrame = document.getElementById('previewFrame');
+      const frameDimLabel = document.getElementById('frameDimensionLabel');
+      const snackbarHost = document.getElementById('snackbarHost');
+      const snackbarText = document.getElementById('snackbarText');
+      let snackbarTimer = null;
+
+      function showSnackbar(msg) {
+        snackbarText.textContent = msg;
+        snackbarHost.classList.add('show');
+        clearTimeout(snackbarTimer);
+        snackbarTimer = setTimeout(() => snackbarHost.classList.remove('show'), 2800);
+      }
+
+      document.getElementById('snackbarCloseBtn').addEventListener('click', () => {
+        snackbarHost.classList.remove('show');
+      });
+
+      // Theme & Reduced Motion toggles
+      const themeToggle = document.getElementById('themeToggle');
+      themeToggle.addEventListener('click', () => {
+        const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+        root.dataset.theme = next;
+        themeToggle.setAttribute('aria-pressed', String(next === 'dark'));
+        themeToggle.textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+        showSnackbar('Theme: ' + next.toUpperCase());
+      });
+
+      const motionToggle = document.getElementById('motionToggle');
+      motionToggle.addEventListener('click', () => {
+        const reduced = root.dataset.motion === 'reduced';
+        root.dataset.motion = reduced ? 'normal' : 'reduced';
+        motionToggle.setAttribute('aria-pressed', String(!reduced));
+        showSnackbar(!reduced ? 'Reduced motion simulation ON' : 'Reduced motion simulation OFF');
+      });
+
+      // Responsive Presets
+      let currentPreset = 'phone';
+      let fitOuter = false;
+      const presetMeta = {
+        phone: '390px · Compact (<600px)',
+        tablet: '820px · Medium (600–839px)',
+        desktop: '1120px · Expanded (>=840px)'
+      };
+
+      function syncPreset() {
+        previewFrame.className = 'preview-frame preset-' + currentPreset + (fitOuter ? ' fit-outer' : '');
+        frameDimLabel.textContent = presetMeta[currentPreset] + (fitOuter ? ' [Fit-Outer ON]' : '');
+        document.querySelectorAll('[data-preset]').forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.preset === currentPreset));
+        });
+      }
+
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentPreset = btn.dataset.preset;
+          syncPreset();
+        });
+      });
+
+      const fitToggle = document.getElementById('fitToggle');
+      fitToggle.addEventListener('click', () => {
+        fitOuter = !fitOuter;
+        fitToggle.setAttribute('aria-pressed', String(fitOuter));
+        syncPreset();
+      });
+
+      // Tabs & Navigation Sync
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+      function selectTab(index) {
+        tabs.forEach((t, i) => {
+          const active = i === index;
+          t.setAttribute('aria-selected', String(active));
+          t.tabIndex = active ? 0 : -1;
+        });
+        panels.forEach((p, i) => {
+          p.hidden = i !== index;
+        });
+        document.querySelectorAll('[data-nav-target]').forEach(navBtn => {
+          const active = Number(navBtn.dataset.navTarget) === index;
+          if (active) navBtn.setAttribute('aria-current', 'page');
+          else navBtn.removeAttribute('aria-current');
+        });
+      }
+
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => selectTab(idx));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            const next = (idx + 1) % tabs.length;
+            selectTab(next);
+            tabs[next].focus();
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const prev = (idx - 1 + tabs.length) % tabs.length;
+            selectTab(prev);
+            tabs[prev].focus();
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-nav-target]').forEach(btn => {
+        btn.addEventListener('click', () => selectTab(Number(btn.dataset.navTarget)));
+      });
+
+      // Component Gallery Actions
+      document.getElementById('demoPrimaryBtn').addEventListener('click', () => showSnackbar('Primary button pressed (local demo)'));
+      document.getElementById('demoTonalBtn').addEventListener('click', () => showSnackbar('Tonal button pressed (local demo)'));
+      document.getElementById('demoTextBtn').addEventListener('click', () => showSnackbar('Text button pressed (local demo)'));
+
+      const demoLoadingBtn = document.getElementById('demoLoadingBtn');
+      const demoLoadingText = document.getElementById('demoLoadingText');
+      let loadingTimer = null;
+      demoLoadingBtn.addEventListener('click', () => {
+        if (demoLoadingBtn.getAttribute('aria-busy') === 'true') return;
+        demoLoadingBtn.setAttribute('aria-busy', 'true');
+        demoLoadingText.innerHTML = '<span class="spinner" aria-hidden="true"></span> Processing...';
+        clearTimeout(loadingTimer);
+        loadingTimer = setTimeout(() => {
+          demoLoadingBtn.setAttribute('aria-busy', 'false');
+          demoLoadingText.textContent = 'Trigger Loading';
+          showSnackbar('Loading simulation completed');
+        }, 1600);
+      });
+
+      document.getElementById('triggerSnackbarBtn').addEventListener('click', () => {
+        showSnackbar('Snackbar preview — no network action');
+      });
+
+      document.querySelectorAll('[data-chip]').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const next = chip.getAttribute('aria-pressed') !== 'true';
+          chip.setAttribute('aria-pressed', String(next));
+          showSnackbar(chip.dataset.chip + (next ? ' selected' : ' deselected'));
+        });
+      });
+
+      // Menus (Top Overflow & Message Overflow)
+      function setupMenu(btnId, menuId) {
+        const btn = document.getElementById(btnId);
+        const menu = document.getElementById(menuId);
+        const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+
+        function closeMenu(returnFocus) {
+          menu.classList.remove('open');
+          btn.setAttribute('aria-expanded', 'false');
+          if (returnFocus) btn.focus();
+        }
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = !menu.classList.contains('open');
+          document.querySelectorAll('.menu-popover.open').forEach(m => m.classList.remove('open'));
+          if (willOpen) {
+            menu.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+            items[0].focus();
+          } else {
+            closeMenu(false);
+          }
+        });
+
+        menu.addEventListener('keydown', (e) => {
+          const idx = items.indexOf(document.activeElement);
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeMenu(true);
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            items[(idx + 1) % items.length].focus();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            items[(idx - 1 + items.length) % items.length].focus();
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (menu.classList.contains('open') && !menu.contains(e.target) && e.target !== btn) {
+            closeMenu(false);
+          }
+        });
+
+        return { closeMenu };
+      }
+
+      const topMenu = setupMenu('topMenuBtn', 'topMenuPopover');
+      const msgMenu = setupMenu('msgOverflowBtn', 'msgOverflowMenu');
+
+      // Modals: Bottom Sheet & Dialog
+      let lastFocused = null;
+      const sheetScrim = document.getElementById('sheetScrim');
+      const closeSheetX = document.getElementById('closeSheetXBtn');
+      const closeSheetDone = document.getElementById('closeSheetDoneBtn');
+
+      function openSheet(trigger) {
+        lastFocused = trigger || document.activeElement;
+        sheetScrim.classList.add('open');
+        closeSheetDone.focus();
+      }
+      function closeSheet() {
+        sheetScrim.classList.remove('open');
+        if (lastFocused) lastFocused.focus();
+      }
+
+      document.getElementById('openSheetBtn').addEventListener('click', (e) => openSheet(e.currentTarget));
+      document.getElementById('openSheetTopBtn').addEventListener('click', (e) => openSheet(e.currentTarget));
+      document.getElementById('composerSkillsBtn').addEventListener('click', (e) => openSheet(e.currentTarget));
+      closeSheetX.addEventListener('click', closeSheet);
+      closeSheetDone.addEventListener('click', () => { closeSheet(); showSnackbar('Bottom sheet closed'); });
+      sheetScrim.addEventListener('click', (e) => { if (e.target === sheetScrim) closeSheet(); });
+
+      document.querySelectorAll('[data-sheet-chip]').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const next = chip.getAttribute('aria-pressed') !== 'true';
+          chip.setAttribute('aria-pressed', String(next));
+        });
+      });
+
+      const dialogScrim = document.getElementById('dialogScrim');
+      const dialogTitle = document.getElementById('dialogTitle');
+      const dialogDesc = document.getElementById('dialogDesc');
+      const dialogCancel = document.getElementById('dialogCancelBtn');
+      const dialogConfirm = document.getElementById('dialogConfirmBtn');
+
+      function openDialog(title, desc, trigger) {
+        lastFocused = trigger || document.activeElement;
+        dialogTitle.textContent = title;
+        dialogDesc.textContent = desc;
+        dialogScrim.classList.add('open');
+        dialogConfirm.focus();
+      }
+      function closeDialog() {
+        dialogScrim.classList.remove('open');
+        if (lastFocused) lastFocused.focus();
+      }
+
+      document.getElementById('openDialogBtn').addEventListener('click', (e) => {
+        openDialog('Preview NawakAi', 'Ini adalah preview UI Phase 01 lokal. Gemini API, Firebase, akun, penyimpanan permanen, dan upload lampiran asli belum diaktifkan.', e.currentTarget);
+      });
+      dialogCancel.addEventListener('click', closeDialog);
+      dialogConfirm.addEventListener('click', closeDialog);
+      dialogScrim.addEventListener('click', (e) => { if (e.target === dialogScrim) closeDialog(); });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (sheetScrim.classList.contains('open')) closeSheet();
+          if (dialogScrim.classList.contains('open')) closeDialog();
+        }
+        if (e.key === 'Tab' && dialogScrim.classList.contains('open')) {
+          const focusables = [dialogCancel, dialogConfirm];
+          const idx = focusables.indexOf(document.activeElement);
+          if (e.shiftKey && idx === 0) { e.preventDefault(); dialogConfirm.focus(); }
+          else if (!e.shiftKey && idx === 1) { e.preventDefault(); dialogCancel.focus(); }
+        }
+        if (e.key === 'Tab' && sheetScrim.classList.contains('open')) {
+          const focusables = Array.from(sheetScrim.querySelectorAll('button'));
+          const first = focusables[0], last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      });
+
+      // System States Switcher
+      const stateMeta = {
+        empty: {
+          symbol: '◌',
+          title: 'Belum ada percakapan',
+          desc: 'Mulai percakapan demo untuk menguji tampilan riwayat di ruang kerja NawakAi.',
+          action: 'Mulai Demo',
+          skeleton: false
+        },
+        offline: {
+          symbol: '⚠',
+          title: 'Kamu sedang offline (Simulasi)',
+          desc: 'Periksa koneksi internet Anda lalu tekan Coba Lagi untuk memulihkan state preview.',
+          action: 'Coba Lagi',
+          skeleton: false
+        },
+        error: {
+          symbol: '×',
+          title: 'Terjadi kendala (Simulasi)',
+          desc: 'Respons gagal dimuat. Tidak ada permintaan jaringan asli yang dijalankan.',
+          action: 'Retry',
+          skeleton: false
+        },
+        loading: {
+          symbol: '⋯',
+          title: 'Menyiapkan data preview...',
+          desc: 'Skeleton placeholder menampilkan perkiraan struktur konten.',
+          action: 'Selesaikan Simulasi',
+          skeleton: true
+        },
+        ready: {
+          symbol: '✓',
+          title: 'State pulih kembali',
+          desc: 'Simulasi recovery berhasil. Pilih state lain atau kembali ke tab Percakapan.',
+          action: 'Reset ke Empty',
+          skeleton: false
+        }
+      };
+
+      let activeSysState = 'empty';
+      function setSystemState(stateKey) {
+        activeSysState = stateKey;
+        const cfg = stateMeta[stateKey];
+        document.getElementById('stateSymbol').textContent = cfg.symbol;
+        document.getElementById('stateTitle').textContent = cfg.title;
+        document.getElementById('stateDesc').textContent = cfg.desc;
+        document.getElementById('stateRetryBtn').textContent = cfg.action;
+        document.getElementById('stateSkeletonGroup').style.display = cfg.skeleton ? 'flex' : 'none';
+        document.querySelectorAll('[data-sys-state]').forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.sysState === stateKey));
+        });
+      }
+
+      document.querySelectorAll('[data-sys-state]').forEach(btn => {
+        btn.addEventListener('click', () => setSystemState(btn.dataset.sysState));
+      });
+
+      document.getElementById('stateRetryBtn').addEventListener('click', () => {
+        if (activeSysState === 'ready') {
+          setSystemState('empty');
+        } else {
+          setSystemState('ready');
+          showSnackbar('State recovered locally');
+        }
+      });
+
+      // Top Menu Actions
+      document.querySelectorAll('[data-menu-action]').forEach(item => {
+        item.addEventListener('click', () => {
+          const act = item.dataset.menuAction;
+          topMenu.closeMenu(false);
+          if (act === 'about') {
+            openDialog('Tentang Preview NawakAi', 'Phase 01 Design System & UI Foundation Review. Tidak ada backend, Gemini API, atau akun aktif.', document.getElementById('topMenuBtn'));
+          } else if (act === 'offline') {
+            selectTab(2);
+            setSystemState('offline');
+            showSnackbar('Offline state activated');
+          } else if (act === 'error') {
+            selectTab(2);
+            setSystemState('error');
+            showSnackbar('Error state activated');
+          } else if (act === 'sheet') {
+            openSheet(document.getElementById('topMenuBtn'));
+          } else if (act === 'reset') {
+            setSystemState('empty');
+            selectTab(0);
+            showSnackbar('All local preview states reset');
+          }
+        });
+      });
+
+      // Conversation Streaming Simulation & Message Actions
+      const streamSamples = [
+        'Hai! Aku NawakAi (simulasi stream lokal). ',
+        'Warna Aurora Signature (#181622 / #F472B6 / #FAF5FF / #EC4899) aktif sebagai fallback deterministik di Web. ',
+        'Pada Phase 01 ini belum ada request Gemini API, Firebase, atau upload lampiran yang terhubung.'
+      ].join('');
+
+      const assistantBody = document.getElementById('assistantMsgBody');
+      const streamPhaseLabel = document.getElementById('streamPhaseLabel');
+      const streamStatusRow = document.getElementById('streamStatusRow');
+      const streamStatusText = document.getElementById('streamStatusText');
+      const streamErrorBanner = document.getElementById('streamErrorBanner');
+      let streamInterval = null;
+      let streamIndex = 0;
+
+      function startStream() {
+        clearInterval(streamInterval);
+        streamErrorBanner.hidden = true;
+        streamStatusRow.hidden = false;
+        streamPhaseLabel.textContent = 'Pending...';
+        streamStatusText.textContent = 'Pending (simulasi lokal)...';
+        assistantBody.textContent = '';
+        streamIndex = 0;
+
+        setTimeout(() => {
+          streamPhaseLabel.textContent = 'Streaming';
+          streamStatusText.textContent = 'Streaming token lokal...';
+          streamInterval = setInterval(() => {
+            streamIndex += 4;
+            assistantBody.textContent = streamSamples.slice(0, streamIndex);
+            if (streamIndex >= streamSamples.length) {
+              clearInterval(streamInterval);
+              streamStatusRow.hidden = true;
+              streamPhaseLabel.textContent = 'Completed';
+              showSnackbar('Simulated stream completed');
+            }
+          }, 40);
+        }, 300);
+      }
+
+      function stopStream() {
+        clearInterval(streamInterval);
+        streamStatusRow.hidden = true;
+        streamPhaseLabel.textContent = 'Cancelled by user';
+        showSnackbar('Stream stopped locally');
+      }
+
+      function failStream() {
+        clearInterval(streamInterval);
+        streamStatusRow.hidden = true;
+        streamPhaseLabel.textContent = 'Failed (Simulated)';
+        streamErrorBanner.hidden = false;
+        showSnackbar('Simulated stream failure');
+      }
+
+      document.getElementById('streamStartBtn').addEventListener('click', startStream);
+      document.getElementById('streamStopBtn').addEventListener('click', stopStream);
+      document.getElementById('streamFailBtn').addEventListener('click', failStream);
+      document.getElementById('inlineRetryStreamBtn').addEventListener('click', startStream);
+      document.getElementById('retryMsgBtn').addEventListener('click', startStream);
+
+      function copyMessageText() {
+        const text = assistantBody.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showSnackbar('Copied response to clipboard (local demo)'),
+            () => showSnackbar('Copied locally (clipboard permission unavailable)')
+          );
+        } else {
+          showSnackbar('Copy simulated locally');
+        }
+      }
+
+      document.getElementById('copyMsgBtn').addEventListener('click', copyMessageText);
+
+      const helpfulBtn = document.getElementById('helpfulBtn');
+      const notHelpfulBtn = document.getElementById('notHelpfulBtn');
+      helpfulBtn.addEventListener('click', () => {
+        const next = helpfulBtn.getAttribute('aria-pressed') !== 'true';
+        helpfulBtn.setAttribute('aria-pressed', String(next));
+        if (next) notHelpfulBtn.setAttribute('aria-pressed', 'false');
+        showSnackbar(next ? 'Marked helpful (local demo)' : 'Feedback cleared');
+      });
+      notHelpfulBtn.addEventListener('click', () => {
+        const next = notHelpfulBtn.getAttribute('aria-pressed') !== 'true';
+        notHelpfulBtn.setAttribute('aria-pressed', String(next));
+        if (next) helpfulBtn.setAttribute('aria-pressed', 'false');
+        showSnackbar(next ? 'Marked not helpful (local demo)' : 'Feedback cleared');
+      });
+
+      document.querySelectorAll('[data-msg-menu]').forEach(item => {
+        item.addEventListener('click', () => {
+          const act = item.dataset.msgMenu;
+          msgMenu.closeMenu(false);
+          if (act === 'copy') copyMessageText();
+          else if (act === 'fail') failStream();
+          else if (act === 'reset') {
+            helpfulBtn.setAttribute('aria-pressed', 'false');
+            notHelpfulBtn.setAttribute('aria-pressed', 'false');
+            showSnackbar('Message feedback reset');
+          }
+        });
+      });
+
+      // Local Composer & Attachment Placeholder
+      const composerInput = document.getElementById('composerInput');
+      const composerBox = document.getElementById('composerBox');
+      const composerErrorMsg = document.getElementById('composerErrorMsg');
+      const composerErrorToggle = document.getElementById('composerErrorToggle');
+      const userBubble = document.getElementById('userBubble');
+      let forceComposerError = false;
+
+      composerInput.addEventListener('input', () => {
+        composerInput.style.height = 'auto';
+        composerInput.style.height = Math.min(composerInput.scrollHeight, 140) + 'px';
+        if (!forceComposerError && composerInput.value.trim()) {
+          composerBox.classList.remove('error-mode');
+          composerErrorMsg.hidden = true;
+        }
+      });
+
+      composerErrorToggle.addEventListener('click', () => {
+        forceComposerError = !forceComposerError;
+        composerErrorToggle.setAttribute('aria-pressed', String(forceComposerError));
+        composerBox.classList.toggle('error-mode', forceComposerError);
+        composerErrorMsg.hidden = !forceComposerError;
+      });
+
+      function handleDemoSend() {
+        const val = composerInput.value.trim();
+        if (forceComposerError || !val) {
+          composerBox.classList.add('error-mode');
+          composerErrorMsg.hidden = false;
+          composerInput.focus();
+          return;
+        }
+        userBubble.textContent = val;
+        composerInput.value = '';
+        composerInput.style.height = 'auto';
+        composerBox.classList.remove('error-mode');
+        composerErrorMsg.hidden = true;
+        showSnackbar('Local echo updated (no AI request sent)');
+        startStream();
+      }
+
+      document.getElementById('sendDemoBtn').addEventListener('click', handleDemoSend);
+      composerInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleDemoSend();
+        }
+      });
+
+      document.getElementById('attachPlaceholderBtn').addEventListener('click', (e) => {
+        openDialog(
+          'Attachment — DEMO / NOT CONNECTED',
+          'Tombol Attach hanya placeholder visual Phase 01. File picker dan upload dokumen tidak diaktifkan hingga fase implementasi berikutnya.',
+          e.currentTarget
+        );
+      });
+
+      // Owner Checklist Copy
+      document.getElementById('copyChecklistBtn').addEventListener('click', () => {
+        const checks = Array.from(document.querySelectorAll('[data-check-id]')).map(cb => {
+          const label = cb.parentElement.innerText.trim();
+          return `- [${cb.checked ? 'x' : ' '}] ${label}`;
+        });
+        const notes = document.getElementById('ownerNotes').value.trim();
+        const md = [
+          '### NawakAi Phase 01 — Owner Visual Review Notes',
+          ...checks,
+          '',
+          '**Owner Notes:**',
+          notes || '(none)'
+        ].join('\n');
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(md).then(
+            () => showSnackbar('Checklist Markdown copied to clipboard'),
+            () => showSnackbar('Checklist ready (clipboard blocked)')
+          );
+        } else {
+          showSnackbar('Checklist copy simulated');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

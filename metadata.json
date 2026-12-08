@@ -1,6 +1,6 @@
 {
-  "name": "NawakAi",
-  "description": "Satu Nawak, Sejuta Akal — Asisten AI personal multi-platform dengan Obrolan cerdas, NawakStudio 3-Agent Parallel, Voice Live, Workspace, dan OmniBrain.",
-  "requestFramePermissions": ["microphone"],
+  "name": "NawakAi Phase 01 Final Audit",
+  "description": "Independent Gemini Final Audit report and interactive visual review for NawakAi Phase 01.",
+  "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

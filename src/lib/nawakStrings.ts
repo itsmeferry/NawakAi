@@ -1,13 +1,19 @@
 import {
+  AgentPersonaId,
   ConversationItem,
+  DockDestinationId,
   LanguageCode,
+  MemoryEntryItem,
   NawakExpression,
   NawakLauncherPalette,
   PersonalityMode,
   SavedPromptItem,
   SkillModuleItem,
+  StudioAgentMode,
+  WorkspaceConnectorItem,
   WorkspaceProjectItem,
 } from '../types/nawak';
+import { OFFICIAL_LAUNCHER_PALETTES, NawakPaletteToken } from '../theme/nawakPalettes';
 
 export interface NawakStrings {
   tagline: string;
@@ -33,52 +39,52 @@ export function stringsFor(lang: LanguageCode): NawakStrings {
         tagline: 'One Companion, Endless Ingenuity. Casual Chat, Fast Execution!',
         taglineShort: 'One Companion, Endless Ideas',
         newChat: 'New chat',
-        greetingTitle: 'Hi, Nawak',
-        heroChatTitle: 'How may I help you today?',
-        heroStudioTitle: 'How can I help you?',
-        composerPlaceholder: 'Ask NawakAi...',
-        studioPromptShort: 'Describe studio task...',
-        studioPlaceholder: 'Write NawakStudio instruction...',
-        searchHistoryPlaceholder: 'Search chats...',
-        settingsTitle: 'Settings',
-        listeningLabel: 'Listening closely, Nawak...',
-        startPromptSuggestion: 'Draft a digital product launch plan',
-        heroStudioSubtitle: 'NawakStudio · 3-Agent Parallel Ready',
+        greetingTitle: 'Hi',
+        heroChatTitle: 'How can Nawak help you today?',
+        heroStudioTitle: 'Build your ideas with NawakAi',
+        composerPlaceholder: 'Ask Nawak anything...',
+        studioPromptShort: 'Make changes, add new features, ask for anything',
+        studioPlaceholder: 'Describe an app and let NawakAi do the rest',
+        searchHistoryPlaceholder: 'Search conversations...',
+        settingsTitle: 'Umum',
+        listeningLabel: "I'm Listening",
+        startPromptSuggestion: 'Write a Jetpack Compose function for Aurora card',
+        heroStudioSubtitle: 'NawakStudio 3x is here',
       };
     case 'jv':
       return {
         tagline: 'Siji Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepet!',
         taglineShort: 'Siji Nawak, Sejuta Akal',
         newChat: 'Obrolan anyar',
-        greetingTitle: 'Halo, Nawak',
-        heroChatTitle: 'Ana sing bisa dakrewangi dina iki?',
-        heroStudioTitle: 'Ana sing bisa dakrewangi?',
-        composerPlaceholder: 'Takon NawakAi...',
-        studioPromptShort: 'Jlentrehno tugas studio...',
-        studioPlaceholder: 'Tulis instruksi NawakStudio...',
-        searchHistoryPlaceholder: 'Golek obrolan...',
-        settingsTitle: 'Setelan',
-        listeningLabel: 'Aku ngrungokno, Nawak...',
-        startPromptSuggestion: 'Gawe rencana peluncuran produk digital',
-        heroStudioSubtitle: 'NawakStudio · 3 Agen Paralel Siap Eksekusi',
+        greetingTitle: 'Halo',
+        heroChatTitle: 'Ana sing bisa Nawak bantu dina iki?',
+        heroStudioTitle: 'Build your ideas with NawakAi',
+        composerPlaceholder: 'Takon Nawak opo wae...',
+        studioPromptShort: 'Gawe owah-owahan, tambah fitur, takon opo wae',
+        studioPlaceholder: 'Jlentrehno aplikasi sing arep digawe...',
+        searchHistoryPlaceholder: 'Golek riwayat obrolan...',
+        settingsTitle: 'Umum',
+        listeningLabel: 'Aku ngrungokno',
+        startPromptSuggestion: 'Gawe fungsi Jetpack Compose kanggo kertu Aurora',
+        heroStudioSubtitle: 'NawakStudio 3x is here',
       };
     case 'id':
     default:
       return {
-        tagline: 'Satu Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepat!',
+        tagline: 'Satu Nawak, Sejuta Akal. Ringkas di genggaman, bertenaga di balik layar.',
         taglineShort: 'Satu Nawak, Sejuta Akal',
         newChat: 'Obrolan baru',
-        greetingTitle: 'Hai, Nawak',
-        heroChatTitle: 'Ada yang bisa saya bantu hari ini?',
-        heroStudioTitle: 'Ada yang bisa saya bantu?',
-        composerPlaceholder: 'Tanya NawakAi...',
-        studioPromptShort: 'Deskripsikan tugas...',
-        studioPlaceholder: 'Tulis instruksi NawakStudio...',
-        searchHistoryPlaceholder: 'Cari obrolan...',
-        settingsTitle: 'Pengaturan',
-        listeningLabel: 'Aku dengerin, Nawak...',
-        startPromptSuggestion: 'Susun rencana peluncuran produk digital',
-        heroStudioSubtitle: 'NawakStudio · 3 Agen Paralel Siap Eksekusi',
+        greetingTitle: 'Hai',
+        heroChatTitle: 'Ada yang bisa Nawak bantu hari ini?',
+        heroStudioTitle: 'Build your ideas with NawakAi',
+        composerPlaceholder: 'Tanya Nawak apa saja...',
+        studioPromptShort: 'Make changes, add new features, ask for anything',
+        studioPlaceholder: 'Describe an app and let NawakAi do the rest',
+        searchHistoryPlaceholder: 'Cari riwayat obrolan...',
+        settingsTitle: 'Umum',
+        listeningLabel: "I'm Listening",
+        startPromptSuggestion: 'Buat fungsi Jetpack Compose untuk kartu Aurora',
+        heroStudioSubtitle: 'NawakStudio 3x is here',
       };
   }
 }
@@ -109,144 +115,137 @@ export const PERSONALITY_OPTIONS: Array<{
   },
 ];
 
-export interface PaletteOption {
-  id: NawakLauncherPalette;
-  label: string;
-  fullName: string;
-  swatch: string;
-  accent: string;
-  darkBg: string;
-  lightBg: string;
+export interface AgentPersonaOption {
+  id: AgentPersonaId;
+  shortLabel: string;
+  name: string;
+  mood: string;
+  role: string;
+  desc: string;
+  expression: NawakExpression;
+  personality: PersonalityMode;
 }
 
-export const PALETTE_OPTIONS: PaletteOption[] = [
+export const AGENT_PERSONAS: AgentPersonaOption[] = [
   {
-    id: 'hyper_lavender',
-    label: 'Nebula',
-    fullName: 'Hyper Lavender',
-    swatch: '#B78DF2',
-    accent: '#644BBF',
-    darkBg: '#0D0D0D',
-    lightBg: '#FAF8FF',
+    id: 'santai',
+    shortLabel: 'Santai',
+    name: 'Nawak Santai',
+    mood: 'Ceria',
+    role: 'Cepat & Ringkas',
+    desc: 'Respons cepat, hangat & ramah untuk obrolan harian.',
+    expression: 'hopeful',
+    personality: 'humble',
   },
   {
-    id: 'aurora_signature',
-    label: 'Signature',
-    fullName: 'Signature White',
-    swatch: '#FFFFFF',
-    accent: '#F472B6',
-    darkBg: '#12101A',
-    lightBg: '#FFFFFF',
+    id: 'mikir',
+    shortLabel: 'Mikir',
+    name: 'Nawak Mikir',
+    mood: 'Fokus',
+    role: 'Analisis Mendalam',
+    desc: 'Penalaran mendalam untuk riset & strategi.',
+    expression: 'curious',
+    personality: 'studio',
   },
   {
-    id: 'aurora_light',
-    label: 'Pearl',
-    fullName: 'Aurora Pearl',
-    swatch: '#FAF5FF',
-    accent: '#EC4899',
-    darkBg: '#161021',
-    lightBg: '#FAF5FF',
+    id: 'studio',
+    shortLabel: 'Studio',
+    name: 'Nawak Studio',
+    mood: '3 Agen',
+    role: 'Planner · Researcher · Executor',
+    desc: '3 agen paralel: Planner, Researcher, Executor.',
+    expression: 'joyful',
+    personality: 'studio',
   },
   {
-    id: 'cetacean_indigo',
-    label: 'Indigo',
-    fullName: 'Cetacean Indigo',
-    swatch: '#6863F2',
-    accent: '#4630D9',
-    darkBg: '#020126',
-    lightBg: '#F6F6FF',
-  },
-  {
-    id: 'goldenrod_bronze',
-    label: 'Amber',
-    fullName: 'Goldenrod Bronze',
-    swatch: '#D9A407',
-    accent: '#8C4E03',
-    darkBg: '#0D0B08',
-    lightBg: '#FCF9F2',
-  },
-  {
-    id: 'material_blue',
-    label: 'Cobalt',
-    fullName: 'Cobalt Blue',
-    swatch: '#60A5FA',
-    accent: '#0D2144',
-    darkBg: '#091730',
-    lightBg: '#F4F8FF',
-  },
-  {
-    id: 'electric_violet',
-    label: 'Violet',
-    fullName: 'Electric Violet',
-    swatch: '#C084FC',
-    accent: '#221242',
-    darkBg: '#160B2C',
-    lightBg: '#F9F5FF',
-  },
-  {
-    id: 'emerald_mint',
-    label: 'Mint',
-    fullName: 'Emerald Mint',
-    swatch: '#34D399',
-    accent: '#0A2C22',
-    darkBg: '#061D16',
-    lightBg: '#F2FCF7',
-  },
-  {
-    id: 'ocean_teal',
-    label: 'Teal',
-    fullName: 'Ocean Teal',
-    swatch: '#22D3EE',
-    accent: '#0B2A34',
-    darkBg: '#071C23',
-    lightBg: '#F2FDFE',
-  },
-  {
-    id: 'sunset_amber',
-    label: 'Sunset',
-    fullName: 'Sunset Amber',
-    swatch: '#FBBF24',
-    accent: '#341C0C',
-    darkBg: '#241207',
-    lightBg: '#FFFBF2',
-  },
-  {
-    id: 'crimson_coral',
-    label: 'Coral',
-    fullName: 'Crimson Coral',
-    swatch: '#FB7185',
-    accent: '#38101A',
-    darkBg: '#250A11',
-    lightBg: '#FFF5F6',
-  },
-  {
-    id: 'monochrome_white',
-    label: 'Snow',
-    fullName: 'Monochrome Snow',
-    swatch: '#F8FAFC',
-    accent: '#1E2028',
-    darkBg: '#121318',
-    lightBg: '#F8FAFC',
-  },
-  {
-    id: 'monochrome_dark',
-    label: 'Obsidian',
-    fullName: 'Monochrome Obsidian',
-    swatch: '#1E2028',
-    accent: '#94A3B8',
-    darkBg: '#090A0D',
-    lightBg: '#F1F5F9',
-  },
-  {
-    id: 'dinamis',
-    label: 'Dinamis',
-    fullName: 'Material You Dinamis',
-    swatch: '#9333EA',
-    accent: '#311F73',
-    darkBg: '#0D0D0D',
-    lightBg: '#FAF8FF',
+    id: 'koding',
+    shortLabel: 'Koding',
+    name: 'Nawak Koding',
+    mood: 'Teliti',
+    role: 'Kotlin · Compose · TS',
+    desc: 'Spesialis Kotlin, Compose, TypeScript & API.',
+    expression: 'proud',
+    personality: 'studio',
   },
 ];
+
+export const STUDIO_AGENT_MODES: Array<{
+  id: StudioAgentMode;
+  label: string;
+  shortLabel: string;
+  title: string;
+  desc: string;
+}> = [
+  {
+    id: 'default',
+    label: 'Default',
+    shortLabel: 'DEFAULT',
+    title: 'Default mode',
+    desc: 'Langsung bangun & ubah kode seketika',
+  },
+  {
+    id: 'plan',
+    label: 'Plan',
+    shortLabel: 'PLAN',
+    title: 'Planner mode',
+    desc: 'Rancang arsitektur & alur sebelum menulis kode',
+  },
+  {
+    id: 'max',
+    label: 'Max 3x',
+    shortLabel: 'MAX',
+    title: '3-Agent Parallel (Max)',
+    desc: 'Planner + Researcher + Executor berjalan paralel',
+  },
+];
+
+export const DOCK_DESTINATIONS: Array<{
+  id: DockDestinationId;
+  label: string;
+}> = [
+  { id: 'home', label: 'Home' },
+  { id: 'obrolan', label: 'Obrolan' },
+  { id: 'studio', label: 'Studio' },
+  { id: 'live', label: 'Live' },
+  { id: 'workspace', label: 'Proyek' },
+  { id: 'explore_skills', label: 'Skills' },
+  { id: 'settings', label: 'Setelan' },
+];
+
+export const CHAT_STARTER_SUGGESTIONS: string[] = [
+  'Buat fungsi Jetpack Compose untuk kartu Aurora',
+  'Ringkas progres proyek NawakAi minggu ini',
+  'Bantu ide caption rilis versi beta',
+];
+
+export const STUDIO_STARTER_CHIPS: Array<{
+  id: string;
+  label: string;
+  accent: string;
+  prompt: string;
+}> = [
+  {
+    id: 'android',
+    label: 'Build an Android app',
+    accent: '#4ADE80',
+    prompt: 'Buatkan aplikasi Android 17 Material 3 Expressive lengkap dengan Live Updates.',
+  },
+  {
+    id: 'analyze',
+    label: 'Sort, score & analyze',
+    accent: '#60A5FA',
+    prompt: 'Analisis dan urutkan komponen UI NawakAi beserta skor kontras WCAG AA.',
+  },
+  {
+    id: 'game',
+    label: 'Create a 2D Game',
+    accent: '#F472B6',
+    prompt: 'Buat game 2D HTML5 Canvas responsif sentuh dengan skor tersimpan.',
+  },
+];
+
+export type PaletteOption = NawakPaletteToken;
+export const PALETTE_OPTIONS: NawakPaletteToken[] = OFFICIAL_LAUNCHER_PALETTES;
 
 export const EXPRESSION_OPTIONS: Array<{
   id: Exclude<NawakExpression, 'default'>;
@@ -269,28 +268,87 @@ export const EXPRESSION_OPTIONS: Array<{
 
 export const DEFAULT_WORKSPACES: WorkspaceProjectItem[] = [
   {
+    id: 'ws-nawakai',
+    name: 'NawakAi Android 17',
+    subtitle: 'Material 3 Expressive & API',
+    status: 'Aktif',
+    brief: 'Asisten AI personal NawakAi dengan 13 Palet Launcher, NawakStudio 3x, VoiceOrb 3D & OmniRoute.',
+    paletteBadge: 'Signature White',
+  },
+  {
     id: 'ws-wargakita',
     name: 'WargaKITA App (v1.16)',
     subtitle: 'Kolaborasi Tim & UI',
     status: 'Aktif',
     brief: 'Aplikasi komunitas warga dengan fitur laporan cepat dan jadwal ronda.',
-    paletteBadge: 'Coral',
+    paletteBadge: 'Crimson Coral',
   },
   {
-    id: 'ws-nawakai',
-    name: 'NawakAi v0.3.1',
-    subtitle: 'Model & Integrasi API',
-    status: 'Pengembangan',
-    brief: 'Asisten AI multi-platform NawakAi dengan Gemini API, NawakStudio, 13 Palet Launcher & OmniBrain.',
-    paletteBadge: 'Hyper Lavender',
-  },
-  {
-    id: 'ws-horor',
-    name: 'Konten Horor FBiohazardID',
+    id: 'ws-nashira',
+    name: 'NASHIRA & Portofolio',
     subtitle: 'Skrip & Storyboard',
     status: 'Draf',
-    brief: 'Narasi cerita misteri atmosferik dengan hook pembuka kuat.',
+    brief: 'Proyek showcase dan dokumentasi sistem lintas perangkat itsmefsw.',
     paletteBadge: 'Electric Violet',
+  },
+];
+
+export const DEFAULT_CONNECTORS: WorkspaceConnectorItem[] = [
+  {
+    id: 'drive',
+    name: 'Google Drive',
+    detail: '14 folder & aset NawakAi tersinkron',
+    scope: 'Terhubung · Scoped Picker API 37',
+    connected: true,
+  },
+  {
+    id: 'gmail',
+    name: 'Gmail',
+    detail: 'Ringkasan thread & draf balasan cerdas',
+    scope: 'Terhubung · Read + Draft',
+    connected: true,
+  },
+  {
+    id: 'calendar',
+    name: 'Google Calendar',
+    detail: 'Jadwal harian & pengingat otomatis',
+    scope: 'Terhubung · Events + RSVP',
+    connected: true,
+  },
+  {
+    id: 'keep',
+    name: 'Google Keep & Tasks',
+    detail: 'Catatan cepat suara NawakLive & checklist',
+    scope: 'Terhubung · Sync Real-time',
+    connected: true,
+  },
+  {
+    id: 'termux',
+    name: 'Termux / Local Git',
+    detail: 'Akses repo lokal Android untuk NawakStudio',
+    scope: 'Perlu Izin Lokal',
+    connected: false,
+  },
+];
+
+export const DEFAULT_MEMORIES: MemoryEntryItem[] = [
+  {
+    id: 'm1',
+    title: 'Proyek Utama Aktif',
+    items: 'NawakAi (Android 17), WargaKITA 17, NASHIRA, Portofolio-itsmefsw',
+    updated: 'Diperbarui hari ini',
+  },
+  {
+    id: 'm2',
+    title: 'Preferensi Desain & UI',
+    items: 'Material 3 Expressive, Flat UI, 13 Palet Launcher, HD 600 DPI',
+    updated: 'Terkunci',
+  },
+  {
+    id: 'm3',
+    title: 'Gaya Komunikasi',
+    items: 'Bahasa Indonesia santai-profesional, ringkas, langsung ke inti',
+    updated: 'Voice Card Aktif',
   },
 ];
 
@@ -311,121 +369,152 @@ export const DEFAULT_SAVED_PROMPTS: SavedPromptItem[] = [
 
 export const DEFAULT_SKILLS: SkillModuleItem[] = [
   {
-    id: 'sk-malang',
-    name: 'Malang Slang Buddy',
-    description: 'Asisten bahasa slang khas Malang (walikan) yang akrab.',
+    id: 'sk-writing',
+    name: 'Match My Writing Style',
+    description: 'Menyesuaikan gaya bahasa draf agar persis seperti tulisanmu.',
     category: 'Kreatif',
+    badge: 'Always-On',
     active: true,
-    instruction: 'Sisipkan sapaan hangat Nawak khas Malang secara natural saat cocok.',
+    instruction: 'Gunakan nada bahasa personal yang hangat, lugas, dan autentik sesuai pengguna.',
   },
   {
-    id: 'sk-kotlin',
-    name: 'Kotlin & Compose Architect',
-    description: 'Ahli visual, UI, & arsitektur Android Material 3 modern.',
-    category: 'Coding',
-    active: true,
-    instruction: 'Prioritaskan arsitektur bersih, komponen modular, dan aksesibilitas tinggi.',
-  },
-  {
-    id: 'sk-omni',
-    name: 'OmniRoute Parallel Helper',
-    description: 'Optimasi rute paralel, 6-factor scoring, & circuit breaker.',
-    category: 'Coding',
-    active: true,
-    instruction: 'Sertakan strategi konkurensi, latensi rendah, dan fallback yang aman.',
-  },
-  {
-    id: 'sk-hook',
-    name: 'Content & Gaming Hook',
-    description: 'Merancang hook tulisan seru dan analisis tren kreatif.',
-    category: 'Kreatif',
-    active: false,
-    instruction: 'Buka dengan hook 1 kalimat yang memancing rasa ingin tahu pembaca.',
-  },
-  {
-    id: 'sk-warga',
-    name: 'WargaKITA Sync',
-    description: 'Menghubungkan konteks komunitas & jadwal kegiatan warga.',
+    id: 'sk-meetings',
+    name: 'Prep for Meetings',
+    description: 'Memindai catatan & tugas rapat untuk ringkasan TL;DR 30 detik.',
     category: 'Produktivitas',
+    badge: 'Workspace',
+    active: true,
+    instruction: 'Ringkas poin rapat menjadi keputusan, PIC, dan tenggat dalam 30 detik baca.',
+  },
+  {
+    id: 'sk-energy',
+    name: 'Focus My Energy',
+    description: 'Menyesuaikan daftar tugas dengan level energi & fokus saat ini.',
+    category: 'Produktivitas',
+    badge: 'Harian',
+    active: true,
+    instruction: 'Urutkan rekomendasi tugas dari beban kognitif ringan ke berat.',
+  },
+  {
+    id: 'sk-perspectives',
+    name: 'Get More Perspectives',
+    description: 'Panel 5 pakar virtual untuk membedah keputusan strategis.',
+    category: 'Kreatif',
+    badge: 'Strategi',
     active: false,
-    instruction: 'Format informasi komunitas secara ringkas, sopan, dan mudah dibaca.',
+    instruction: 'Tinjau topik dari sudut produk, engineering, UX, bisnis, dan pengguna akhir.',
+  },
+  {
+    id: 'sk-replica',
+    name: 'Replica Studio Pack',
+    description: '11 skill riset, arsitektur, desain & build aplikasi.',
+    category: 'Dev',
+    badge: '11 Modul',
+    active: true,
+    instruction: 'Prioritaskan arsitektur bersih, komponen modular Material 3 Expressive, & aksesibilitas AA.',
   },
 ];
 
 export const SAMPLE_ATTACHMENTS = [
+  'Screenshot_NawakAi_Android17.png',
   'Nawakai-Concept-Blueprint.md',
   'WargaKITA-Roadmap.txt',
-  'Android-17-Notes.md',
 ];
 
 export const DEFAULT_CONVERSATIONS: ConversationItem[] = [
   {
-    id: 'conv-launch',
-    title: 'Rencana peluncuran produk',
+    id: 'conv-aurora-token',
+    title: 'Token Warna Aurora Android 17',
     mode: 'obrolan',
     pinned: true,
     bucket: 'Hari Ini',
     messages: [
       {
-        id: 'msg-1',
+        id: 'msg-aurora-1',
         role: 'user',
-        text: 'Bantu aku menyusun rencana peluncuran produk digital.',
-        timestamp: '09:41',
+        text: 'Buatkan contoh token warna Aurora Signature di Jetpack Compose Android 17.',
+        timestamp: '08:37',
       },
       {
-        id: 'msg-2',
+        id: 'msg-aurora-2',
         role: 'assistant',
-        text: 'Tentu, kita bagi rencana peluncuran menjadi tiga tahap agar eksekusinya terukur:',
-        timestamp: '09:41',
+        agentLabel: 'Nawak Koding',
+        liveStatus: 'Auto-Combo OmniRoute • 3 langkah selesai',
+        text: 'Siap! Ini struktur `NawakTheme.kt` yang langsung menyelaraskan 13 palet launcher dengan Material 3 Expressive di Android 17:',
+        codeSnippet: {
+          lang: 'kotlin',
+          filename: 'NawakTheme.kt',
+          code: `val NawakAuroraScheme = darkColorScheme(\n  primary = Color(0xFFF472B6),\n  secondary = Color(0xFFC084FC),\n  tertiary = Color(0xFF60A5FA),\n  background = Color(0xFF0C0D14)\n)`,
+        },
+        noteText: 'Warna permukaan otomatis adaptif dengan fitur Dynamic Color & App Bubbles.',
+        timestamp: '08:37',
         modelLabel: 'gemini-4-hydrogen',
         latencyMs: 142,
-        steps: [
-          {
-            number: '01',
-            title: 'Persiapan & validasi',
-            subtitle: 'Target pengguna · riset · positioning',
-          },
-          {
-            number: '02',
-            title: 'Build & soft launch',
-            subtitle: 'MVP · uji terbatas · feedback awal',
-          },
-          {
-            number: '03',
-            title: 'Launch & optimasi',
-            subtitle: 'Rilis penuh · pantau metrik · iterasi',
-          },
-        ],
       },
     ],
   },
   {
-    id: 'conv-omni',
-    title: 'Debug OmniRoute API',
+    id: 'conv-studio-3x',
+    title: 'Rancang UI Android 17 NawakAi & palet',
     mode: 'studio',
-    pinned: false,
+    pinned: true,
     bucket: 'Hari Ini',
     messages: [
       {
-        id: 'msg-3',
+        id: 'msg-studio-1',
         role: 'user',
-        text: 'Bandingkan arsitektur 3-agent parallel dengan circuit breaker.',
-        timestamp: '08:15',
+        text: 'Oke lanjutkan, rapikan UI Android 17 dan sesuaikan menu bar bawah dengan desain mockup.',
+        attachmentLabel: 'Screenshot_NawakAi_Android17.png',
+        timestamp: '09:07',
+      },
+      {
+        id: 'msg-studio-2',
+        role: 'assistant',
+        agentLabel: 'NawakStudio OmniRoute',
+        liveStatus: 'Ran for 2m 26s',
+        text: 'File `NawakTheme.kt` sudah diperbarui pada cabang utama dengan token warna AuroraScheme & ProgressStyle API 37.',
+        timestamp: '09:09',
+        modelLabel: 'OmniRoute 3x',
+        latencyMs: 2260,
       },
     ],
   },
   {
-    id: 'conv-campaign',
-    title: 'Campaign concept',
+    id: 'conv-mascot-placement',
+    title: 'Ide penempatan Expression Mascot',
+    mode: 'obrolan',
+    pinned: true,
+    bucket: 'Hari Ini',
+    messages: [],
+  },
+  {
+    id: 'conv-voice-orb',
+    title: 'Prompt Voice Orb NawakLive',
+    mode: 'obrolan',
+    pinned: true,
+    bucket: 'Hari Ini',
+    messages: [],
+  },
+  {
+    id: 'conv-redesign',
+    title: 'Redesign NawakAi Android',
+    mode: 'obrolan',
+    pinned: false,
+    bucket: 'Hari Ini',
+    messages: [],
+  },
+  {
+    id: 'conv-ronda',
+    title: 'Ringkas catatan rapat warga RT 17',
     mode: 'obrolan',
     pinned: false,
     bucket: 'Minggu Ini',
     messages: [],
   },
   {
-    id: 'conv-ronda',
-    title: 'Jadwal Ronda WargaKITA',
-    mode: 'obrolan',
+    id: 'conv-gh-release',
+    title: 'Setup GitHub Actions APK Release',
+    mode: 'studio',
     pinned: false,
     bucket: 'Minggu Ini',
     messages: [],

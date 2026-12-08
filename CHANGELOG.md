@@ -5,6 +5,24 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ---
 
+## [0.3.2] - 2026-12-08
+
+### Added & Updated
+- **Implementasi Penuh 9 Layar Mockup Resmi (`01`–`09`) Web PWA & Android Jetpack Compose**:
+  - `01 Onboarding (1.1–1.4)`: alur sambutan ekspresif dengan maskot NawakAi, pengenalan kapabilitas, pemilihan awal bahasa/tema/palet & agent persona.
+  - `02 Home Hub Dinamis`: bento grid asimetris 1+2 dengan stagger animation, pemilih Agent/Persona dengan avatar ekspresi, serta Bottom Navigation Dock yang dapat dikustomisasi (2–5 item, gaya Glass Blur/Solid M3, Icon+Label/Icon Ringkas).
+  - `03 Obrolan Utama`: antarmuka chat ala Gemini dengan streaming teks real-time, kartu rencana & blok kode, switcher `Obrolan | Studio`, serta Scoped Document Picker.
+  - `04 Navigation Drawer`: drawer bersih dengan pencarian riwayat, pin sematan, akses proyek Workspace & Profil.
+  - `05 NawakStudio (4-State)`: transisi mulus State Idle, Build Active (`← | Chat | Preview | Files | ⋯`), popover lampiran `(+)`, dan slider mode `DEFAULT | PLAN | MAX` 3x Multi-Agent.
+  - `06 NawakLive`: integrasi `VoiceOrb` 3D audio-reactive (State Idle & Listening/Speaking, transkrip, equalizer reaktif mikrofon, TTS output, dan 5 preset orb).
+  - `07 Workspace & Skills` (`Skills / Workspace / Memori`), `08 Pengaturan` (Umum + 13 palet + 12 ekspresi + Dock customizer + APK Self-Updater), dan `09 Profil & Akun` (edit profil, Google Workspace, Handoff, ekspor backup JSON).
+- **Theme Engine & Kontras WCAG AA (>= 4.5:1)**:
+  - Menyelaraskan seluruh 13 palet resmi launcher + Material You Dinamis pada mode Light, Dark, dan System dengan token corner radius `24dp–28dp` / `full-pill`, Material 3 Expressive spring physics (`NawakMotionScheme`), dan unit test otomatis untuk verifikasi kontras WCAG AA di setiap palet.
+- **Modularisasi Arsitektur Android (`com.nawakai.fsw`)**:
+  - Memecah monolit `MainActivity.kt` ke subpaket modular `theme/`, `state/`, `components/`, dan `screens/`, dilengkapi `BackHandler` prediktif, `TextToSpeech` berbahasa ID/EN/JV, dan `OpenMultipleDocuments` Scoped Picker.
+
+---
+
 ## [0.3.1] - 2026-12-07
 
 ### Added & Updated
