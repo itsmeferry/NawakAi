@@ -1,12 +1,11 @@
 import React, { useRef, useState } from 'react';
 import {
-  BrainCircuit,
+  AudioWaveform,
   Compass,
   FolderOpen,
   History,
-  Home,
   MessageCircle,
-  MessageSquare,
+  MessageSquarePlus,
   Pin,
   PinOff,
   Search,
@@ -23,6 +22,7 @@ import {
   NawakLauncherPalette,
   NawakSurfaceStyle,
 } from '../types/nawak';
+import { NawakMascotAvatar } from './NawakMascotAvatar';
 import { PWAInstallButton } from './PWAControls';
 
 interface NavigationDrawerProps {
@@ -30,6 +30,7 @@ interface NavigationDrawerProps {
   nickname: string;
   onSelectDestination: (dest: NawakDestination) => void;
   onNewChat: () => void;
+  onOpenLive: () => void;
   conversations: ConversationItem[];
   activeConvId: string;
   onSelectConversation: (conv: ConversationItem) => void;
@@ -47,25 +48,12 @@ interface NavigationDrawerProps {
   onClose?: () => void;
 }
 
-const DRAWER_NAV_ITEMS: Array<{
-  id: NawakDestination;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'home', label: 'Home Hub', icon: Home },
-  { id: 'studio', label: 'NawakStudio', icon: Sparkles },
-  { id: 'explore_skills', label: 'Sesuaikan & Skills', icon: Compass },
-  { id: 'workspace', label: 'Proyek Workspace', icon: FolderOpen },
-  { id: 'omnibrain', label: 'Kendali Jarak Jauh', icon: BrainCircuit },
-  { id: 'history', label: 'Jelajahi', icon: History },
-  { id: 'settings', label: 'Setelan Umum', icon: Settings },
-];
-
 export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   destination,
   nickname,
   onSelectDestination,
   onNewChat,
+  onOpenLive,
   conversations,
   activeConvId,
   onSelectConversation,
@@ -74,6 +62,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   onHistoryQueryChange,
   historyFilter,
   onHistoryFilterChange,
+  palette,
   surfaceStyle,
   strings,
   showCloseButton = false,
@@ -129,23 +118,82 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
     onHistoryFilterChange('semua');
   };
 
+  const navItems: Array<{
+    id: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    selected: boolean;
+    onClick: () => void;
+  }> = [
+    {
+      id: 'obrolan',
+      label: 'NawakNgobrol',
+      icon: MessageCircle,
+      selected: destination === 'obrolan',
+      onClick: () => onSelectDestination('obrolan'),
+    },
+    {
+      id: 'studio',
+      label: 'NawakStudio',
+      icon: Sparkles,
+      selected: destination === 'studio',
+      onClick: () => onSelectDestination('studio'),
+    },
+    {
+      id: 'live',
+      label: 'NawakLive',
+      icon: AudioWaveform,
+      selected: false,
+      onClick: () => {
+        onClose?.();
+        onOpenLive();
+      },
+    },
+    {
+      id: 'explore_skills',
+      label: 'Workspace & Skills',
+      icon: Compass,
+      selected: destination === 'explore_skills' || destination === 'workspace',
+      onClick: () => onSelectDestination('explore_skills'),
+    },
+    {
+      id: 'history',
+      label: 'Riwayat',
+      icon: History,
+      selected: destination === 'history',
+      onClick: () => onSelectDestination('history'),
+    },
+    {
+      id: 'settings',
+      label: 'Setelan',
+      icon: Settings,
+      selected: destination === 'settings',
+      onClick: () => onSelectDestination('settings'),
+    },
+  ];
+
   return (
     <aside
       className={`flex h-full w-full flex-col border-r border-[var(--nawak-border)]/75 ${glassClass}`}
       aria-label="Navigasi NawakAi"
     >
-      {/* Mockup 04 Header: Clean NawakAi + Search Circle or Active Search + Batal */}
-      <div className="shrink-0 px-4 pt-4 pb-2.5">
+      {/* Clean ChatGPT Header: NawakAi + Search + New Chat */}
+      <div className="shrink-0 space-y-2.5 px-4 pt-4 pb-2">
         {!searchOpen ? (
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xl font-bold tracking-tight text-[var(--nawak-text)]">
-              NawakAi
-            </span>
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-2xs ring-1 ring-black/5">
+                <NawakMascotAvatar size={22} palette={palette} expression="hopeful" />
+              </div>
+              <span className="text-lg font-bold tracking-tight text-[var(--nawak-text)]">
+                NawakAi
+              </span>
+            </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={openSearch}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nawak-border)]/80 bg-[var(--nawak-surface)] text-[var(--nawak-text)] transition hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)]/80 bg-[var(--nawak-surface)] text-[var(--nawak-text)] transition hover:bg-[var(--nawak-surface-container)] cursor-pointer"
                 aria-label="Cari riwayat"
               >
                 <Search className="h-4 w-4" />
@@ -154,10 +202,10 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
                   aria-label="Tutup menu"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
@@ -172,40 +220,48 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 value={historyQuery}
                 onChange={(e) => onHistoryQueryChange(e.target.value)}
                 placeholder={strings.searchHistoryPlaceholder}
-                className="min-h-[40px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] pl-9 pr-3 text-xs text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:border-[var(--nawak-primary)] focus:outline-none"
+                className="min-h-[38px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] pl-9 pr-3 text-xs text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:border-[var(--nawak-primary)] focus:outline-none"
               />
             </div>
             <button
               type="button"
               onClick={cancelSearch}
-              className="min-h-[40px] shrink-0 px-2 text-xs font-semibold text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
+              className="min-h-[38px] shrink-0 px-2 text-xs font-semibold text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
             >
               Batal
             </button>
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={onNewChat}
+          className="flex min-h-[42px] w-full items-center gap-2.5 rounded-full bg-[var(--nawak-primary)] px-4 text-xs font-bold text-[var(--nawak-on-primary)] shadow-xs transition hover:brightness-105 cursor-pointer"
+        >
+          <MessageSquarePlus className="h-4 w-4 shrink-0" />
+          <span>Percakapan baru</span>
+        </button>
       </div>
 
       {/* Scrollable Navigation + Disematkan + Obrolan */}
       <div className="flex-1 overflow-y-auto px-3 py-1">
-        <nav className="space-y-0.5" aria-label="Menu utama">
-          {DRAWER_NAV_ITEMS.map((item) => {
+        <nav className="space-y-0.5" aria-label="Mode dan menu utama">
+          {navItems.map((item) => {
             const Icon = item.icon;
-            const selected = destination === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onSelectDestination(item.id)}
-                className={`flex min-h-[42px] w-full items-center gap-3 rounded-2xl px-3 py-1.5 text-left text-[13.5px] transition whitespace-nowrap cursor-pointer ${
-                  selected
+                onClick={item.onClick}
+                className={`flex min-h-[40px] w-full items-center gap-3 rounded-2xl px-3 py-1.5 text-left text-[13.5px] transition whitespace-nowrap cursor-pointer ${
+                  item.selected
                     ? 'bg-[var(--nawak-surface)] font-semibold text-[var(--nawak-primary)] shadow-xs'
                     : 'font-medium text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
                 }`}
               >
                 <Icon
-                  className={`h-[18px] w-[18px] shrink-0 ${
-                    selected ? 'text-[var(--nawak-primary)]' : 'text-[var(--nawak-text-muted)]'
+                  className={`h-[17px] w-[17px] shrink-0 ${
+                    item.selected ? 'text-[var(--nawak-primary)]' : 'text-[var(--nawak-text-muted)]'
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -217,7 +273,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         {/* Disematkan */}
         {pinnedConversations.length > 0 && (
           <section className="mt-5">
-            <div className="px-3 pb-1.5 text-xs font-semibold text-[var(--nawak-text-muted)]">
+            <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--nawak-text-muted)]">
               Disematkan
             </div>
             <div className="space-y-0.5">
@@ -226,7 +282,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 return (
                   <div
                     key={conv.id}
-                    className={`group flex min-h-[40px] items-center gap-1 rounded-2xl transition ${
+                    className={`group flex min-h-[38px] items-center gap-1 rounded-2xl transition ${
                       active
                         ? 'bg-[var(--nawak-surface)] text-[var(--nawak-text)] shadow-xs'
                         : 'text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
@@ -235,7 +291,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectConversation(conv)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left text-[13px] cursor-pointer"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-1.5 text-left text-[13px] cursor-pointer"
                     >
                       {conv.mode === 'studio' ? (
                         <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--nawak-primary)]" />
@@ -273,9 +329,9 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           </section>
         )}
 
-        {/* Obrolan */}
+        {/* Obrolan Terbaru */}
         <section className="mt-5 pb-3">
-          <div className="px-3 pb-1.5 text-xs font-semibold text-[var(--nawak-text-muted)]">
+          <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--nawak-text-muted)]">
             Obrolan
           </div>
           {unpinnedConversations.length > 0 ? (
@@ -285,7 +341,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 return (
                   <div
                     key={conv.id}
-                    className={`group flex min-h-[40px] items-center gap-1 rounded-2xl transition ${
+                    className={`group flex min-h-[38px] items-center gap-1 rounded-2xl transition ${
                       active
                         ? 'bg-[var(--nawak-surface)] text-[var(--nawak-text)] shadow-xs'
                         : 'text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] hover:text-[var(--nawak-text)]'
@@ -294,7 +350,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectConversation(conv)}
-                      className="min-w-0 flex-1 truncate px-3 py-2 text-left text-[13px] cursor-pointer"
+                      className="min-w-0 flex-1 truncate px-3 py-1.5 text-left text-[13px] cursor-pointer"
                     >
                       <span className={active ? 'font-semibold text-[var(--nawak-text)]' : ''}>
                         {conv.title}
@@ -322,29 +378,36 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         </section>
       </div>
 
-      {/* Mockup 04 Bottom Dock: Primary Obrolan Pill + User Avatar Pill */}
+      {/* Footer: Profile Badge & PWA Install */}
       <div className="shrink-0 border-t border-[var(--nawak-border)]/70 px-3.5 py-3">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={onNewChat}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[var(--nawak-primary)] px-5 py-2 text-xs font-bold text-[var(--nawak-on-primary)] shadow-sm transition hover:opacity-92 whitespace-nowrap cursor-pointer"
+            onClick={() => onSelectDestination('profile')}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full px-1.5 py-1 text-left transition hover:bg-[var(--nawak-surface-container)] cursor-pointer"
           >
-            <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-            <span>Obrolan</span>
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-secondary-container)] text-xs font-bold text-[var(--nawak-on-secondary-container)]">
+              {initials}
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-bold text-[var(--nawak-text)]">{nickname}</div>
+              <div className="text-[10.5px] text-[var(--nawak-text-muted)] tabular-nums">
+                NawakAi v{NAWAK_APP_VERSION}
+              </div>
+            </div>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <PWAInstallButton compact />
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              onClick={() => onSelectDestination('profile')}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-secondary-container)] text-xs font-bold text-[var(--nawak-on-secondary-container)] shadow-xs transition hover:brightness-105 cursor-pointer"
-              aria-label={`Profil & Akun ${nickname}`}
-              title={`${nickname} · v${NAWAK_APP_VERSION}`}
+              onClick={() => onSelectDestination('workspace')}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
+              aria-label="Proyek Workspace"
+              title="Proyek Workspace"
             >
-              {initials}
+              <FolderOpen className="h-4 w-4" />
             </button>
+            <PWAInstallButton compact />
           </div>
         </div>
       </div>

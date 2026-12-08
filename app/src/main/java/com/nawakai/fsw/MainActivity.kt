@@ -61,7 +61,6 @@ import com.nawakai.fsw.screens.ChatScreen
 import com.nawakai.fsw.screens.HistoryExplorerScreen
 import com.nawakai.fsw.screens.HomeHubScreen
 import com.nawakai.fsw.screens.NawakDrawerContent
-import com.nawakai.fsw.screens.OmniBrainScreen
 import com.nawakai.fsw.screens.OnboardingScreen
 import com.nawakai.fsw.screens.ProfileScreen
 import com.nawakai.fsw.screens.SettingsScreen
@@ -69,37 +68,26 @@ import com.nawakai.fsw.screens.StudioScreen
 import com.nawakai.fsw.screens.VoiceLiveScreen
 import com.nawakai.fsw.screens.WorkspaceSkillsScreen
 import com.nawakai.fsw.screens.WorkspaceSkillsTab
-import com.nawakai.fsw.state.AgentPersona
 import com.nawakai.fsw.state.BottomSwitchMode
 import com.nawakai.fsw.state.ConversationItem
 import com.nawakai.fsw.state.DockDestination
-import com.nawakai.fsw.state.DockLabelMode
-import com.nawakai.fsw.state.DockStyleMode
+import com.nawakai.fsw.state.FlowGenerateKind
 import com.nawakai.fsw.state.HistoryFilter
 import com.nawakai.fsw.state.LanguageCode
 import com.nawakai.fsw.state.MemoryEntryItem
 import com.nawakai.fsw.state.MessageFeedback
 import com.nawakai.fsw.state.MessageRole
+import com.nawakai.fsw.state.NawakCoreMode
 import com.nawakai.fsw.state.NawakDestination
-import com.nawakai.fsw.state.NawakExpression
 import com.nawakai.fsw.state.NawakLocalStore
 import com.nawakai.fsw.state.NawakPreviewDefaults
 import com.nawakai.fsw.state.NawakWindowSizeClass
-import com.nawakai.fsw.state.PersonalityMode
 import com.nawakai.fsw.state.PreviewMessage
-import com.nawakai.fsw.state.SkillModuleItem
-import com.nawakai.fsw.state.StudioAgentMode
-import com.nawakai.fsw.state.StudioAgentResultItem
-import com.nawakai.fsw.state.VisualAnswerMode
-import com.nawakai.fsw.state.VoiceOrbThemePreset
-import com.nawakai.fsw.state.WorkspaceConnectorItem
-import com.nawakai.fsw.state.WorkspaceProjectItem
+import com.nawakai.fsw.state.StudioBuildResultData
 import com.nawakai.fsw.state.classifyWindowWidthDp
 import com.nawakai.fsw.state.stringsFor
 import com.nawakai.fsw.theme.NawakLauncherPalette
-import com.nawakai.fsw.theme.NawakSurfaceStyle
 import com.nawakai.fsw.theme.NawakTheme
-import com.nawakai.fsw.theme.NawakThemeMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
@@ -135,6 +123,12 @@ fun NawakAiRootApp() {
 
     var showOnboarding by remember { mutableStateOf(!store.loadOnboardingDone()) }
     var serverUrl by remember { mutableStateOf(store.loadServerUrl()) }
+    var lanAccessEnabled by remember { mutableStateOf(store.loadLanAccessEnabled()) }
+    var lanServerUrl by remember { mutableStateOf(store.loadLanServerUrl()) }
+    var appBubbles by remember { mutableStateOf(store.loadAppBubbles()) }
+    var liveUpdates by remember { mutableStateOf(store.loadLiveUpdates()) }
+    var handoffApi by remember { mutableStateOf(store.loadHandoffApi()) }
+
     var nickname by remember { mutableStateOf(store.loadNickname()) }
     var profileHandle by remember { mutableStateOf(store.loadProfileHandle()) }
     var googleConnected by remember { mutableStateOf(store.loadGoogleConnected()) }
@@ -158,18 +152,15 @@ fun NawakAiRootApp() {
     var dockStyle by remember { mutableStateOf(store.loadDockStyle()) }
     var dockLabelMode by remember { mutableStateOf(store.loadDockLabelMode()) }
 
-    var destination by rememberSaveable { mutableStateOf(NawakDestination.HOME) }
+    var destination by rememberSaveable { mutableStateOf(NawakDestination.OBROLAN) }
     var workspaceInitialTab by rememberSaveable { mutableStateOf(WorkspaceSkillsTab.SKILLS) }
-    var bottomMode by rememberSaveable { mutableStateOf(BottomSwitchMode.OBROLAN) }
     var showVoiceLive by rememberSaveable { mutableStateOf(false) }
     var showDockCustomizer by rememberSaveable { mutableStateOf(false) }
     var showAttachmentDialog by rememberSaveable { mutableStateOf(false) }
     var showApkDialog by rememberSaveable { mutableStateOf(false) }
 
     var conversations by remember { mutableStateOf(store.loadConversations()) }
-    var activeConvId by rememberSaveable {
-        mutableStateOf(conversations.firstOrNull()?.id.orEmpty())
-    }
+    var activeConvId by rememberSaveable { mutableStateOf("") }
     var historyQuery by rememberSaveable { mutableStateOf("") }
     var historyFilter by rememberSaveable { mutableStateOf(HistoryFilter.SEMUA) }
 
@@ -193,7 +184,7 @@ fun NawakAiRootApp() {
     var studioGrounding by rememberSaveable { mutableStateOf(true) }
     var studioRunning by remember { mutableStateOf(false) }
     var studioError by remember { mutableStateOf<String?>(null) }
-    var studioResults by remember { mutableStateOf<List<StudioAgentResultItem>>(emptyList()) }
+    var studioBuildResult by remember { mutableStateOf<StudioBuildResultData?>(null) }
     var studioAttachment by rememberSaveable { mutableStateOf<String?>(null) }
 
     val installedVersion = remember(context) { NawakApkUpdater.getInstalledVersionName(context) }
@@ -205,6 +196,7 @@ fun NawakAiRootApp() {
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val strings = remember(language) { stringsFor(language) }
+
     val activeWorkspace = remember(workspaces, activeWorkspaceId) {
         workspaces.firstOrNull { it.id == activeWorkspaceId } ?: workspaces.firstOrNull()
     }
@@ -331,7 +323,6 @@ fun NawakAiRootApp() {
         }
     }
 
-    // Android 17 Scoped Picker (OpenMultipleDocuments — no blanket storage permissions)
     val scopedPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
@@ -355,7 +346,7 @@ fun NawakAiRootApp() {
         }
     }
 
-    fun runStudio(overridePrompt: String? = null) {
+    fun runStudioBuild(overridePrompt: String? = null) {
         val targetPrompt = (overridePrompt ?: studioPrompt).trim()
         if (targetPrompt.isEmpty() || studioRunning) return
         val composedPrompt = buildString {
@@ -367,48 +358,49 @@ fun NawakAiRootApp() {
         }
         studioRunning = true
         studioError = null
-        NawakSystemIntegration.postStudioProgressNotification(context, "NawakStudio ${studioMode.shortLabel}", 1, 3, false)
+        if (liveUpdates) {
+            NawakSystemIntegration.postStudioProgressNotification(context, "NawakStudio · ${studioMode.label}", 1, 3, false)
+        }
         scope.launch {
-            val res = NawakApiClient.runStudioParallel(
+            val res = NawakApiClient.buildStudioProject(
                 baseUrlRaw = serverUrl,
+                lanEnabled = lanAccessEnabled,
+                lanUrlRaw = lanServerUrl,
                 prompt = composedPrompt,
                 systemInstruction = studioSystemInstruction,
-                useJsonSchema = studioJsonSchema,
-                useGrounding = studioGrounding,
-                language = language
+                mode = studioMode,
+                language = language,
+                previousSummary = studioBuildResult?.summary.orEmpty()
             )
             studioRunning = false
-            if (res.ok) {
-                studioResults = res.agents
-                NawakSystemIntegration.postStudioProgressNotification(context, "NawakStudio ${studioMode.shortLabel}", 3, 3, true)
+            if (res.ok && res.result != null) {
+                studioBuildResult = res.result
+                if (liveUpdates) {
+                    NawakSystemIntegration.postStudioProgressNotification(context, res.result.appTitle, 3, 3, true)
+                }
             } else {
-                studioError = res.error ?: "Gagal menjalankan NawakStudio."
-                NawakSystemIntegration.postStudioProgressNotification(context, "NawakStudio", 3, 3, true)
+                studioError = res.error ?: "Gagal membangun proyek NawakStudio."
+                if (liveUpdates) {
+                    NawakSystemIntegration.postStudioProgressNotification(context, "NawakStudio", 3, 3, true)
+                }
             }
         }
     }
 
-    fun sendChatPrompt(rawPrompt: String? = null) {
+    fun sendChatPrompt(rawPrompt: String? = null, flowKind: FlowGenerateKind? = null) {
         val clean = (rawPrompt ?: chatDraft).trim()
         if (clean.isEmpty() || isStreaming) return
-
-        if (bottomMode == BottomSwitchMode.STUDIO && destination == NawakDestination.OBROLAN) {
-            studioPrompt = clean
-            if (rawPrompt == null) chatDraft = ""
-            destination = NawakDestination.STUDIO
-            runStudio(clean)
-            return
-        }
 
         val currentActive = activeConversation
         val targetId: String
         val priorHistory: List<PreviewMessage>
+
         val userMsg = PreviewMessage(
             id = "u-${System.currentTimeMillis()}",
             role = MessageRole.USER,
             text = clean,
             timestamp = "Baru saja",
-            attachmentLabel = activeAttachment
+            attachmentLabel = activeAttachment ?: flowKind?.badgeLabel
         )
         val replyId = "a-${System.currentTimeMillis() + 1}"
         val placeholder = PreviewMessage(
@@ -417,7 +409,11 @@ fun NawakAiRootApp() {
             text = "",
             timestamp = "Menyusun...",
             modelLabel = agentPersona.nameLabel,
-            agentLabel = agentPersona.role,
+            agentLabel = if (flowKind != null) "Google Flow" else "NawakNgobrol",
+            liveStatus = if (flowKind == FlowGenerateKind.VIDEO) "Merender video Flow..."
+            else if (flowKind == FlowGenerateKind.IMAGE) "Melukis gambar..."
+            else if (flowKind == FlowGenerateKind.PDF) "Menyusun PDF..."
+            else "Menyusun...",
             isStreaming = true
         )
 
@@ -450,56 +446,91 @@ fun NawakAiRootApp() {
         if (rawPrompt == null) chatDraft = ""
         activeAttachment = null
         destination = NawakDestination.OBROLAN
-        bottomMode = BottomSwitchMode.OBROLAN
         scope.launch { drawerState.close() }
         isStreaming = true
         triggerHaptic()
 
         streamJob = scope.launch {
             try {
-                val brief = activeWorkspace?.let { "${it.name}: ${it.brief}" }.orEmpty()
-                val activeSkillNames = skills.filter { it.active }.map { "${it.name}: ${it.instruction}" }
-                val sb = StringBuilder()
-                val result = NawakApiClient.streamChat(
-                    baseUrlRaw = serverUrl,
-                    prompt = clean,
-                    history = priorHistory,
-                    personality = personality,
-                    language = language,
-                    workspaceBrief = brief,
-                    activeSkills = activeSkillNames,
-                    attachmentLabel = attachmentUsed,
-                    onDelta = { delta ->
-                        sb.append(delta)
-                        val partial = sb.toString()
-                        conversations = conversations.map { c ->
-                            if (c.id != targetId) c else c.copy(
-                                messages = c.messages.map { m ->
-                                    if (m.id != replyId) m else m.copy(text = partial, isStreaming = true)
-                                }
-                            )
-                        }
+                if (flowKind != null) {
+                    if (liveUpdates) {
+                        NawakSystemIntegration.postStudioProgressNotification(context, flowKind.badgeLabel, 1, 2, false)
                     }
-                )
-                val finalText = result.text.ifBlank {
-                    result.error ?: "Belum bisa terhubung ke OmniRoute NawakAi."
-                }
-                val finalList = conversations.map { c ->
-                    if (c.id != targetId) c else c.copy(
-                        messages = c.messages.map { m ->
-                            if (m.id != replyId) m else m.copy(
-                                text = finalText,
-                                timestamp = "Baru saja",
-                                modelLabel = result.model?.takeIf { it.isNotBlank() } ?: agentPersona.nameLabel,
-                                latencyMs = result.latencyMs,
-                                groundingSources = result.groundingSources,
-                                isStreaming = false,
-                                hasError = !result.ok
-                            )
+                    val res = NawakApiClient.generateFlowMedia(
+                        baseUrlRaw = serverUrl,
+                        lanEnabled = lanAccessEnabled,
+                        lanUrlRaw = lanServerUrl,
+                        prompt = clean,
+                        kind = flowKind,
+                        language = language,
+                        personality = personality
+                    )
+                    val finalList = conversations.map { c ->
+                        if (c.id != targetId) c else c.copy(
+                            messages = c.messages.map { m ->
+                                if (m.id != replyId) m else m.copy(
+                                    text = if (res.ok) res.summary.ifBlank { "Berhasil dibuat!" }
+                                    else (res.error ?: "Gagal memproses permintaan Google Flow."),
+                                    timestamp = "Baru saja",
+                                    agentLabel = "Google Flow",
+                                    liveStatus = if (res.ok) "Siap diunduh" else "Gagal",
+                                    media = res.media,
+                                    isStreaming = false,
+                                    hasError = !res.ok
+                                )
+                            }
+                        )
+                    }
+                    persistConvs(finalList)
+                    if (liveUpdates) {
+                        NawakSystemIntegration.postStudioProgressNotification(context, flowKind.badgeLabel, 2, 2, true)
+                    }
+                } else {
+                    val brief = activeWorkspace?.let { "${it.name}: ${it.brief}" }.orEmpty()
+                    val activeSkillNames = skills.filter { it.active }.map { "${it.name}: ${it.instruction}" }
+                    val result = NawakApiClient.streamChat(
+                        baseUrlRaw = serverUrl,
+                        lanEnabled = lanAccessEnabled,
+                        lanUrlRaw = lanServerUrl,
+                        prompt = clean,
+                        history = priorHistory,
+                        personality = personality,
+                        language = language,
+                        workspaceBrief = brief,
+                        activeSkills = activeSkillNames,
+                        attachmentLabel = attachmentUsed,
+                        onDelta = { partial ->
+                            conversations = conversations.map { c ->
+                                if (c.id != targetId) c else c.copy(
+                                    messages = c.messages.map { m ->
+                                        if (m.id != replyId) m else m.copy(text = partial, isStreaming = true)
+                                    }
+                                )
+                            }
                         }
                     )
+                    val finalText = result.text.ifBlank {
+                        result.error ?: "Belum bisa terhubung ke server NawakAi."
+                    }
+                    val finalList = conversations.map { c ->
+                        if (c.id != targetId) c else c.copy(
+                            messages = c.messages.map { m ->
+                                if (m.id != replyId) m else m.copy(
+                                    text = finalText,
+                                    timestamp = "Baru saja",
+                                    agentLabel = "NawakNgobrol",
+                                    liveStatus = if (result.ok) "Siap membantu" else "Terputus",
+                                    modelLabel = result.model?.takeIf { it.isNotBlank() } ?: agentPersona.nameLabel,
+                                    latencyMs = result.latencyMs,
+                                    groundingSources = result.groundingSources,
+                                    isStreaming = false,
+                                    hasError = !result.ok
+                                )
+                            }
+                        )
+                    }
+                    persistConvs(finalList)
                 }
-                persistConvs(finalList)
             } finally {
                 isStreaming = false
             }
@@ -509,25 +540,44 @@ fun NawakAiRootApp() {
     fun startNewChat() {
         streamJob?.cancel()
         isStreaming = false
-        val newId = "conv-${System.currentTimeMillis()}"
-        val blank = ConversationItem(
-            id = newId,
-            title = strings.newChat,
-            mode = BottomSwitchMode.OBROLAN,
-            pinned = false,
-            bucket = "Hari Ini",
-            messages = emptyList()
-        )
-        persistConvs(listOf(blank) + conversations)
-        activeConvId = newId
-        bottomMode = BottomSwitchMode.OBROLAN
+        activeConvId = ""
+        chatDraft = ""
+        activeAttachment = null
         destination = NawakDestination.OBROLAN
         scope.launch { drawerState.close() }
     }
 
+    fun handleSwitchCoreMode(mode: NawakCoreMode) {
+        triggerHaptic()
+        when (mode) {
+            NawakCoreMode.NGOBROL -> destination = NawakDestination.OBROLAN
+            NawakCoreMode.STUDIO -> destination = NawakDestination.STUDIO
+            NawakCoreMode.LIVE -> showVoiceLive = true
+        }
+    }
+
+    fun handleVoiceDispatchAction(targetMode: String, actionType: String, actionPrompt: String) {
+        stopSpeech()
+        showVoiceLive = false
+        if (targetMode == "studio") {
+            destination = NawakDestination.STUDIO
+            studioPrompt = actionPrompt
+            runStudioBuild(actionPrompt)
+        } else {
+            val flowKind = when (actionType.lowercase()) {
+                "image" -> FlowGenerateKind.IMAGE
+                "video" -> FlowGenerateKind.VIDEO
+                "pdf" -> FlowGenerateKind.PDF
+                else -> null
+            }
+            destination = NawakDestination.OBROLAN
+            sendChatPrompt(actionPrompt, flowKind)
+        }
+    }
+
     BackHandler(
         enabled = showVoiceLive || showDockCustomizer || showAttachmentDialog || showApkDialog ||
-            drawerState.isOpen || destination != NawakDestination.HOME
+            drawerState.isOpen || destination != NawakDestination.OBROLAN
     ) {
         when {
             showVoiceLive -> {
@@ -538,7 +588,7 @@ fun NawakAiRootApp() {
             showAttachmentDialog -> showAttachmentDialog = false
             showApkDialog -> showApkDialog = false
             drawerState.isOpen -> scope.launch { drawerState.close() }
-            destination != NawakDestination.HOME -> destination = NawakDestination.HOME
+            destination != NawakDestination.OBROLAN -> destination = NawakDestination.OBROLAN
         }
     }
 
@@ -581,7 +631,7 @@ fun NawakAiRootApp() {
                 onFinish = {
                     store.saveOnboardingDone(true)
                     showOnboarding = false
-                    destination = NawakDestination.HOME
+                    destination = NawakDestination.OBROLAN
                     checkApkUpdates(openModalIfAvailable = false)
                 }
             )
@@ -595,12 +645,10 @@ fun NawakAiRootApp() {
         ) {
             val sizeClass = classifyWindowWidthDp(maxWidth.value)
             val usePersistentDrawer = sizeClass == NawakWindowSizeClass.EXPANDED
-
             val showBottomDock = destination in setOf(
                 NawakDestination.HOME,
                 NawakDestination.WORKSPACE,
                 NawakDestination.EXPLORE_SKILLS,
-                NawakDestination.OMNIBRAIN,
                 NawakDestination.HISTORY,
                 NawakDestination.SETTINGS,
                 NawakDestination.PROFILE
@@ -611,6 +659,7 @@ fun NawakAiRootApp() {
                 NawakDrawerContent(
                     destination = destination,
                     nickname = nickname,
+                    palette = palette,
                     conversations = conversations,
                     activeConvId = activeConvId,
                     historyQuery = historyQuery,
@@ -623,13 +672,15 @@ fun NawakAiRootApp() {
                             else -> Unit
                         }
                         destination = next
-                        bottomMode = if (next == NawakDestination.STUDIO) BottomSwitchMode.STUDIO else BottomSwitchMode.OBROLAN
                         scope.launch { drawerState.close() }
+                    },
+                    onOpenLive = {
+                        scope.launch { drawerState.close() }
+                        showVoiceLive = true
                     },
                     onNewChat = ::startNewChat,
                     onSelectConversation = { conv ->
                         activeConvId = conv.id
-                        bottomMode = conv.mode
                         destination = if (conv.mode == BottomSwitchMode.STUDIO) {
                             NawakDestination.STUDIO
                         } else {
@@ -729,7 +780,6 @@ fun NawakAiRootApp() {
                                         },
                                         onSelectConversation = { conv ->
                                             activeConvId = conv.id
-                                            bottomMode = conv.mode
                                             destination = if (conv.mode == BottomSwitchMode.STUDIO) {
                                                 NawakDestination.STUDIO
                                             } else {
@@ -737,7 +787,7 @@ fun NawakAiRootApp() {
                                             }
                                         },
                                         onQuickPrompt = { promptText ->
-                                            sendChatPrompt(promptText)
+                                            sendChatPrompt(promptText, null)
                                         }
                                     )
 
@@ -759,47 +809,40 @@ fun NawakAiRootApp() {
                                             activeWorkspaceId = it
                                             store.saveActiveWorkspaceId(it)
                                         },
-                                        bottomMode = bottomMode,
-                                        onChangeBottomMode = { nextMode ->
-                                            bottomMode = nextMode
-                                            if (nextMode == BottomSwitchMode.STUDIO) {
-                                                destination = NawakDestination.STUDIO
-                                            }
-                                        },
                                         draft = chatDraft,
                                         onDraftChange = { chatDraft = it },
                                         activeAttachment = activeAttachment,
                                         onClearAttachment = { activeAttachment = null },
                                         onOpenAttachmentPicker = { showAttachmentDialog = true },
                                         isStreaming = isStreaming,
-                                        onSend = { prompt -> sendChatPrompt(prompt) },
+                                        onSend = { prompt, kind -> sendChatPrompt(prompt, kind) },
                                         onStopStreaming = {
                                             streamJob?.cancel()
                                             isStreaming = false
                                         },
                                         onNewChat = ::startNewChat,
+                                        onSwitchCoreMode = ::handleSwitchCoreMode,
                                         onOpenDrawer = { scope.launch { drawerState.open() } },
                                         onOpenProfile = { destination = NawakDestination.PROFILE },
                                         onOpenLive = { showVoiceLive = true },
                                         onCopy = ::copyToClipboard,
                                         onSpeakText = ::speakText,
                                         onFeedback = { msgId, fb ->
-                                            val next = conversations.map { conv ->
-                                                conv.copy(
-                                                    messages = conv.messages.map { m ->
+                                            val updated = conversations.map { c ->
+                                                if (c.id != activeConvId) c else c.copy(
+                                                    messages = c.messages.map { m ->
                                                         if (m.id == msgId) m.copy(feedback = fb) else m
                                                     }
                                                 )
                                             }
-                                            persistConvs(next)
+                                            persistConvs(updated)
                                         },
                                         onHandoffShare = {
-                                            val summary = activeConversation?.messages?.lastOrNull()?.text
-                                                ?: strings.tagline
+                                            val text = activeConversation?.messages?.lastOrNull()?.text.orEmpty()
                                             NawakSystemIntegration.shareHandoffSummary(
                                                 context,
-                                                "NawakAi Handoff",
-                                                summary.take(500)
+                                                activeConversation?.title ?: "NawakAi Sesi",
+                                                text.ifBlank { "Lanjutkan obrolan NawakAi" }
                                             )
                                         }
                                     )
@@ -810,7 +853,6 @@ fun NawakAiRootApp() {
                                         onChangeStudioMode = {
                                             studioMode = it
                                             store.saveStudioMode(it)
-                                            triggerHaptic()
                                         },
                                         prompt = studioPrompt,
                                         onPromptChange = { studioPrompt = it },
@@ -822,24 +864,24 @@ fun NawakAiRootApp() {
                                         onToggleGrounding = { studioGrounding = it },
                                         running = studioRunning,
                                         error = studioError,
-                                        results = studioResults,
+                                        buildResult = studioBuildResult,
                                         activeWorkspace = activeWorkspace,
                                         attachmentName = studioAttachment,
                                         onSelectAttachment = { studioAttachment = it },
-                                        onLaunchScopedPicker = {
-                                            scopedPickerLauncher.launch(arrayOf("*/*"))
-                                        },
-                                        onRunStudio = { overridePrompt -> runStudio(overridePrompt) },
+                                        onLaunchScopedPicker = { scopedPickerLauncher.launch(arrayOf("*/*")) },
+                                        onRunStudio = ::runStudioBuild,
                                         onResetToIdle = {
-                                            bottomMode = BottomSwitchMode.OBROLAN
-                                            destination = NawakDestination.HOME
+                                            studioPrompt = ""
+                                            studioBuildResult = null
+                                            studioError = null
+                                            studioAttachment = null
                                         },
+                                        onSwitchCoreMode = ::handleSwitchCoreMode,
                                         onOpenDrawer = { scope.launch { drawerState.open() } },
                                         onOpenVoiceLive = { showVoiceLive = true },
                                         onCopyText = ::copyToClipboard,
                                         onApplyToChat = { text ->
                                             chatDraft = text
-                                            bottomMode = BottomSwitchMode.OBROLAN
                                             destination = NawakDestination.OBROLAN
                                         }
                                     )
@@ -893,16 +935,7 @@ fun NawakAiRootApp() {
                                         onLaunchScopedPicker = {
                                             scopedPickerLauncher.launch(arrayOf("*/*"))
                                         },
-                                        onBack = { destination = NawakDestination.HOME }
-                                    )
-
-                                    NawakDestination.OMNIBRAIN -> OmniBrainScreen(
-                                        serverUrl = serverUrl,
-                                        onServerUrlChange = {
-                                            serverUrl = it
-                                            store.saveServerUrl(it)
-                                        },
-                                        onBack = { destination = NawakDestination.HOME }
+                                        onBack = { destination = NawakDestination.OBROLAN }
                                     )
 
                                     NawakDestination.HISTORY -> HistoryExplorerScreen(
@@ -913,7 +946,6 @@ fun NawakAiRootApp() {
                                         onFilterChange = { historyFilter = it },
                                         onSelectConversation = { conv ->
                                             activeConvId = conv.id
-                                            bottomMode = conv.mode
                                             destination = if (conv.mode == BottomSwitchMode.STUDIO) {
                                                 NawakDestination.STUDIO
                                             } else {
@@ -924,7 +956,7 @@ fun NawakAiRootApp() {
                                             val next = conversations.map { if (it.id == id) it.copy(pinned = !it.pinned) else it }
                                             persistConvs(next)
                                         },
-                                        onBack = { destination = NawakDestination.HOME },
+                                        onBack = { destination = NawakDestination.OBROLAN },
                                         strings = strings
                                     )
 
@@ -981,6 +1013,31 @@ fun NawakAiRootApp() {
                                             homeSuggestions = it
                                             store.saveHomeSuggestions(it)
                                         },
+                                        appBubbles = appBubbles,
+                                        onToggleAppBubbles = {
+                                            appBubbles = it
+                                            store.saveAppBubbles(it)
+                                        },
+                                        liveUpdates = liveUpdates,
+                                        onToggleLiveUpdates = {
+                                            liveUpdates = it
+                                            store.saveLiveUpdates(it)
+                                        },
+                                        handoffApi = handoffApi,
+                                        onToggleHandoffApi = {
+                                            handoffApi = it
+                                            store.saveHandoffApi(it)
+                                        },
+                                        lanAccessEnabled = lanAccessEnabled,
+                                        onToggleLanAccessEnabled = {
+                                            lanAccessEnabled = it
+                                            store.saveLanAccessEnabled(it)
+                                        },
+                                        lanServerUrl = lanServerUrl,
+                                        onLanServerUrlChange = {
+                                            lanServerUrl = it
+                                            store.saveLanServerUrl(it)
+                                        },
                                         autoInstallApk = autoInstallApk,
                                         onToggleAutoInstallApk = {
                                             autoInstallApk = it
@@ -1003,10 +1060,10 @@ fun NawakAiRootApp() {
                                             NawakSystemIntegration.shareHandoffSummary(
                                                 context,
                                                 "NawakAi Setup v$installedVersion",
-                                                "Tema: ${palette.label}, Bahasa: ${language.shortLabel}, Bridge: $serverUrl"
+                                                "Tema: ${palette.label}, Bahasa: ${language.shortLabel}"
                                             )
                                         },
-                                        onBack = { destination = NawakDestination.HOME },
+                                        onBack = { destination = NawakDestination.OBROLAN },
                                         strings = strings
                                     )
 
@@ -1031,15 +1088,14 @@ fun NawakAiRootApp() {
                                             crossDeviceHandoff = it
                                             store.saveCrossDeviceHandoff(it)
                                         },
-                                        onOpenOmniBrain = { destination = NawakDestination.OMNIBRAIN },
                                         onExportBackupJson = ::exportBackupJson,
                                         onResetAndSignOut = {
                                             store.resetSessionToOnboarding()
                                             conversations = store.loadConversations()
-                                            activeConvId = conversations.firstOrNull()?.id.orEmpty()
+                                            activeConvId = ""
                                             showOnboarding = true
                                         },
-                                        onBack = { destination = NawakDestination.HOME }
+                                        onBack = { destination = NawakDestination.OBROLAN }
                                     )
                                 }
                             }
@@ -1085,10 +1141,11 @@ fun NawakAiRootApp() {
                 }
             }
 
-            // Full-Screen NawakLive (Mockup 06 Voice Assistant Mode)
             if (showVoiceLive) {
                 VoiceLiveScreen(
                     serverUrl = serverUrl,
+                    lanAccessEnabled = lanAccessEnabled,
+                    lanServerUrl = lanServerUrl,
                     personality = personality,
                     language = language,
                     workspaceBrief = activeWorkspace?.let { "${it.name}: ${it.brief}" }.orEmpty(),
@@ -1102,8 +1159,9 @@ fun NawakAiRootApp() {
                     onStopSpeech = ::stopSpeech,
                     onSendToChat = { transcript ->
                         showVoiceLive = false
-                        sendChatPrompt(transcript)
+                        sendChatPrompt(transcript, null)
                     },
+                    onDispatchAction = ::handleVoiceDispatchAction,
                     onClose = {
                         stopSpeech()
                         showVoiceLive = false

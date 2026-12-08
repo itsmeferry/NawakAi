@@ -4,8 +4,10 @@ import androidx.compose.ui.graphics.Color
 import com.nawakai.fsw.state.AgentPersona
 import com.nawakai.fsw.state.BottomSwitchMode
 import com.nawakai.fsw.state.DockDestination
+import com.nawakai.fsw.state.FlowGenerateKind
 import com.nawakai.fsw.state.HistoryFilter
 import com.nawakai.fsw.state.LanguageCode
+import com.nawakai.fsw.state.NawakCoreMode
 import com.nawakai.fsw.state.NawakDestination
 import com.nawakai.fsw.state.NawakExpression
 import com.nawakai.fsw.state.NawakPreviewDefaults
@@ -33,19 +35,26 @@ class NawakPreviewLogicTest {
     }
 
     @Test
-    fun bottomSwitcher_hasExactlyTwoOptions() {
+    fun coreModesAndFlowKinds_matchUnifiedThreeModeArchitecture() {
+        assertEquals(
+            listOf(NawakCoreMode.NGOBROL, NawakCoreMode.STUDIO, NawakCoreMode.LIVE),
+            NawakCoreMode.entries
+        )
+        assertEquals(
+            listOf(FlowGenerateKind.IMAGE, FlowGenerateKind.VIDEO, FlowGenerateKind.PDF),
+            FlowGenerateKind.entries
+        )
         assertEquals(listOf(BottomSwitchMode.OBROLAN, BottomSwitchMode.STUDIO), BottomSwitchMode.entries)
     }
 
     @Test
-    fun destinations_includeAllNineMockupScreens() {
-        assertEquals(9, NawakDestination.entries.size)
+    fun destinations_excludeOmniBrainAndIncludeUnifiedScreens() {
+        assertEquals(8, NawakDestination.entries.size)
         assertTrue(NawakDestination.entries.contains(NawakDestination.HOME))
         assertTrue(NawakDestination.entries.contains(NawakDestination.OBROLAN))
         assertTrue(NawakDestination.entries.contains(NawakDestination.STUDIO))
         assertTrue(NawakDestination.entries.contains(NawakDestination.WORKSPACE))
         assertTrue(NawakDestination.entries.contains(NawakDestination.EXPLORE_SKILLS))
-        assertTrue(NawakDestination.entries.contains(NawakDestination.OMNIBRAIN))
         assertTrue(NawakDestination.entries.contains(NawakDestination.HISTORY))
         assertTrue(NawakDestination.entries.contains(NawakDestination.SETTINGS))
         assertTrue(NawakDestination.entries.contains(NawakDestination.PROFILE))
@@ -140,10 +149,9 @@ class NawakPreviewLogicTest {
         val pinned = filterConversations(sample, "", HistoryFilter.PIN)
         assertEquals(2, pinned.size)
         assertEquals("conv-launch", pinned[0].id)
-
-        val omni = filterConversations(sample, "omniroute", HistoryFilter.SEMUA)
-        assertEquals(1, omni.size)
-        assertEquals("conv-omni", omni[0].id)
+        val studioMatch = filterConversations(sample, "nawakstudio", HistoryFilter.SEMUA)
+        assertEquals(1, studioMatch.size)
+        assertEquals("conv-studio-3x", studioMatch[0].id)
     }
 
     @Test
@@ -155,9 +163,9 @@ class NawakPreviewLogicTest {
 
     @Test
     fun apkUpdater_comparesSemverProperly() {
-        assertEquals("0.3.2", NawakApkUpdater.normalizeVersionTag("v0.3.2"))
-        assertEquals(1, NawakApkUpdater.compareVersions("0.3.1", "v0.3.2"))
-        assertEquals(0, NawakApkUpdater.compareVersions("0.3.2", "v0.3.2"))
-        assertEquals(-1, NawakApkUpdater.compareVersions("0.3.3", "v0.3.2"))
+        assertEquals("0.4.0", NawakApkUpdater.normalizeVersionTag("v0.4.0"))
+        assertEquals(1, NawakApkUpdater.compareVersions("0.3.2", "v0.4.0"))
+        assertEquals(0, NawakApkUpdater.compareVersions("0.4.0", "v0.4.0"))
+        assertEquals(-1, NawakApkUpdater.compareVersions("0.4.1", "v0.4.0"))
     }
 }

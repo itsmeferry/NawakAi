@@ -4,8 +4,7 @@ import { BottomDockBar, DockCustomizerSheet } from './components/BottomDockBar';
 import { NavigationDrawer } from './components/NavigationDrawer';
 import { AttachmentModal } from './components/Overlays';
 import { OfflineIndicator } from './components/PWAControls';
-import { HistoryView, OmniBrainView } from './components/SecondaryViews';
-import { StudioPanel } from './components/StudioPanel';
+import { HistoryView } from './components/SecondaryViews';
 import {
   INITIAL_STATE,
   loadNawakState,
@@ -24,15 +23,17 @@ import { VoiceLiveScreen } from './screens/VoiceLiveScreen';
 import { WorkspaceSkillsScreen } from './screens/WorkspaceSkillsScreen';
 import { getPaletteToken } from './theme/nawakPalettes';
 import {
-  BottomSwitchMode,
   ConversationItem,
   DockDestinationId,
+  FlowGenerateKind,
   GroundingSource,
   HistoryFilter,
+  MediaAttachment,
+  NawakCoreMode,
   NawakDestination,
   PreviewMessage,
   SkillModuleItem,
-  StudioAgentResultItem,
+  StudioBuildResult,
   WorkspaceProjectItem,
 } from './types/nawak';
 
@@ -41,7 +42,6 @@ const DOCK_VISIBLE_DESTINATIONS = new Set<NawakDestination>([
   'workspace',
   'explore_skills',
   'history',
-  'omnibrain',
   'settings',
 ]);
 
@@ -49,11 +49,11 @@ export default function App() {
   const [state, setState] = useState<NawakPersistedState>(INITIAL_STATE);
   const [hydrated, setHydrated] = useState(false);
 
-  const [destination, setDestination] = useState<NawakDestination>('home');
-  const [bottomMode, setBottomMode] = useState<BottomSwitchMode>('obrolan');
+  // Unified 3-Mode Default Landing: NawakNgobrol
+  const [destination, setDestination] = useState<NawakDestination>('obrolan');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showDockCustomizer, setShowDockCustomizer] = useState(false);
-  const [showDesktopInspector, setShowDesktopInspector] = useState(false);
+  const [showDesktopSplit, setShowDesktopSplit] = useState(false);
 
   const [historyQuery, setHistoryQuery] = useState('');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('semua');
@@ -62,9 +62,9 @@ export default function App() {
   const [activeAttachment, setActiveAttachment] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
 
-  // NawakStudio state
+  // NawakStudio Builder state
   const [studioSystemInstruction, setStudioSystemInstruction] = useState(
-    'Fokus pada eksekusi teknis yang bersih, terukur, dan ramah pengguna.'
+    'Fokus pada UI bersih, interaktif penuh, dan responsif di Android maupun Web.'
   );
   const [studioPrompt, setStudioPrompt] = useState('');
   const [studioAttachment, setStudioAttachment] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export default function App() {
   const [studioGrounding, setStudioGrounding] = useState(false);
   const [studioRunning, setStudioRunning] = useState(false);
   const [studioError, setStudioError] = useState<string | null>(null);
-  const [studioResults, setStudioResults] = useState<StudioAgentResultItem[]>([]);
+  const [studioBuildResult, setStudioBuildResult] = useState<StudioBuildResult | null>(null);
 
   // Overlays & Feedback
   const [showOnboardingOverlay, setShowOnboardingOverlay] = useState(false);
@@ -135,8 +135,8 @@ export default function App() {
         setShowVoiceLive(false);
       } else if (drawerOpen) {
         setDrawerOpen(false);
-      } else if (destination !== 'home') {
-        setDestination('home');
+      } else if (destination !== 'obrolan') {
+        setDestination('obrolan');
       }
     };
     window.addEventListener('popstate', handlePop);
@@ -181,8 +181,18 @@ export default function App() {
   const navigateTo = (dest: NawakDestination) => {
     triggerNawakHaptic(state.hapticFeedback, 8);
     setDestination(dest);
-    if (dest === 'obrolan') setBottomMode('obrolan');
-    if (dest === 'studio') setBottomMode('studio');
+    setDrawerOpen(false);
+  };
+
+  const handleSwitchCoreMode = (mode: NawakCoreMode) => {
+    triggerNawakHaptic(state.hapticFeedback, 10);
+    if (mode === 'live') {
+      setShowVoiceLive(true);
+    } else if (mode === 'studio') {
+      setDestination('studio');
+    } else {
+      setDestination('obrolan');
+    }
     setDrawerOpen(false);
   };
 
@@ -201,7 +211,6 @@ export default function App() {
     streamAbortRef.current?.abort();
     updateState((prev) => ({ ...prev, activeConvId: '' }));
     setDestination('obrolan');
-    setBottomMode('obrolan');
     setActiveAttachment(null);
     setDrawerOpen(false);
   };
@@ -212,50 +221,40 @@ export default function App() {
       streamAbortRef.current?.abort();
     }
     updateState((prev) => ({ ...prev, activeConvId: conv.id }));
-    setBottomMode(conv.mode);
     setDestination(conv.mode === 'studio' ? 'studio' : 'obrolan');
     setDrawerOpen(false);
   };
 
-  const runStudio = async (overridePrompt?: string) => {
+  const runStudioBuild = async (overridePrompt?: string) => {
     const targetPrompt = (overridePrompt ?? studioPrompt).trim();
     if (!targetPrompt || studioRunning) return;
     triggerNawakHaptic(state.hapticFeedback, 14);
     setStudioRunning(true);
     setStudioError(null);
     try {
-      const modePrefix =
-        state.studioMode === 'plan'
-          ? '[MODE PLANNER: Susun arsitektur & rencana terstruktur] '
-          : state.studioMode === 'max'
-            ? '[MODE MAX 3X PARALEL: Planner + Researcher + Executor] '
-            : '';
-      const res = await fetch('/api/studio/run', {
+      const res = await fetch('/api/studio/build', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: `${modePrefix}${targetPrompt}`,
+          prompt: targetPrompt,
           systemInstruction: studioSystemInstruction,
-          useJsonSchema: studioJsonSchema,
-          useGrounding: studioGrounding,
+          mode: state.studioMode,
           language: state.language,
+          previousSummary: studioBuildResult?.summary ?? '',
         }),
       });
       const rawText = await res.text();
-      let data: { ok?: boolean; agents?: StudioAgentResultItem[]; error?: string } = {};
+      let data: { ok?: boolean; build?: StudioBuildResult; error?: string } = {};
       try {
-        data = JSON.parse(rawText) as {
-          ok?: boolean;
-          agents?: StudioAgentResultItem[];
-          error?: string;
-        };
+        data = JSON.parse(rawText) as typeof data;
       } catch {
         data = { ok: false, error: `HTTP ${res.status} dari server NawakStudio.` };
       }
-      if (!res.ok || !data.ok) {
-        setStudioError(data.error ?? 'Eksekusi paralel NawakStudio gagal.');
+      if (!res.ok || !data.ok || !data.build) {
+        setStudioError(data.error ?? 'Gagal membangun proyek di NawakStudio.');
       } else {
-        setStudioResults(data.agents ?? []);
+        setStudioBuildResult(data.build);
+        setShowDesktopSplit(true);
       }
     } catch {
       setStudioError('Gagal menghubungi server NawakStudio.');
@@ -264,37 +263,28 @@ export default function App() {
     }
   };
 
-  const sendChatPrompt = async (overridePrompt?: string) => {
-    const clean = (overridePrompt ?? draft).trim();
-    if (!clean || isStreaming) return;
-    triggerNawakHaptic(state.hapticFeedback, 12);
-
-    if (bottomMode === 'studio' && destination === 'obrolan') {
-      setStudioPrompt(clean);
-      if (!overridePrompt) setDraft('');
-      setDestination('studio');
-      void runStudio(clean);
-      return;
-    }
-
-    let targetId = activeConversation?.id;
+  const appendPlaceholderConversation = (
+    clean: string,
+    agentLabel: string,
+    liveStatus: string,
+    attachmentUsed: string | null
+  ): { targetId: string; replyId: string; priorHistory: PreviewMessage[] } => {
+    let targetId = activeConversation?.id ?? '';
     const priorHistory = activeConversation?.messages ?? [];
-    const activePersonaObj =
-      AGENT_PERSONAS.find((a) => a.id === state.agentPersona) ?? AGENT_PERSONAS[0];
 
     const userMsg: PreviewMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
       text: clean,
       timestamp: 'Baru saja',
-      attachmentLabel: activeAttachment ?? undefined,
+      attachmentLabel: attachmentUsed ?? undefined,
     };
     const replyId = `a-${Date.now() + 1}`;
     const placeholder: PreviewMessage = {
       id: replyId,
       role: 'assistant',
-      agentLabel: activePersonaObj.name,
-      liveStatus: 'Auto-Combo OmniRoute',
+      agentLabel,
+      liveStatus,
       text: '',
       timestamp: 'Menyusun...',
       isStreaming: true,
@@ -312,7 +302,7 @@ export default function App() {
       };
       updateState((prev) => ({
         ...prev,
-        activeConvId: targetId!,
+        activeConvId: targetId,
         conversations: [created, ...prev.conversations],
       }));
     } else {
@@ -330,8 +320,161 @@ export default function App() {
       }));
     }
 
-    const attachmentUsed = activeAttachment ?? '';
+    return { targetId, replyId, priorHistory };
+  };
+
+  const runFlowGenerate = async (clean: string, kind: FlowGenerateKind) => {
+    const labelMap: Record<FlowGenerateKind, { agent: string; status: string }> = {
+      image: { agent: 'NawakNgobrol', status: 'Membuat Gambar...' },
+      video: { agent: 'Google Flow', status: 'Merender Video...' },
+      pdf: { agent: 'NawakNgobrol', status: 'Menyusun PDF...' },
+    };
+
+    const { targetId, replyId } = appendPlaceholderConversation(
+      clean,
+      labelMap[kind].agent,
+      labelMap[kind].status,
+      activeAttachment
+    );
+
+    setActiveAttachment(null);
+    setDestination('obrolan');
+    setDrawerOpen(false);
+    setIsStreaming(true);
+
+    window.setTimeout(() => {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+
+    try {
+      const response = await fetch('/api/flow/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind,
+          prompt: clean,
+          language: state.language,
+        }),
+      });
+      const raw = await response.text();
+      let payload: {
+        ok?: boolean;
+        kind?: FlowGenerateKind;
+        mediaUrl?: string;
+        mimeType?: string;
+        filename?: string;
+        caption?: string;
+        title?: string;
+        subtitle?: string;
+        summary?: string;
+        pageCount?: number;
+        sizeBytes?: number;
+        latencyMs?: number;
+        error?: string;
+      } = {};
+      try {
+        payload = JSON.parse(raw) as typeof payload;
+      } catch {
+        payload = { ok: false, error: `HTTP ${response.status} dari server.` };
+      }
+
+      if (!response.ok || !payload.ok || !payload.mediaUrl) {
+        throw new Error(payload.error ?? 'Gagal membuat konten Google Flow.');
+      }
+
+      const attachment: MediaAttachment = {
+        kind: payload.kind ?? kind,
+        url: payload.mediaUrl,
+        filename: payload.filename ?? `nawakai-${kind}`,
+        mimeType: payload.mimeType ?? 'application/octet-stream',
+        title: payload.title,
+        subtitle: payload.subtitle,
+        sizeBytes: payload.sizeBytes,
+        pageCount: payload.pageCount,
+      };
+
+      const bodyText =
+        kind === 'pdf'
+          ? payload.summary || `Dokumen PDF "${payload.title ?? clean}" siap diunduh.`
+          : payload.caption || `Hasil ${kind} berhasil dibuat.`;
+
+      updateState((prev) => ({
+        ...prev,
+        conversations: prev.conversations.map((c) =>
+          c.id !== targetId
+            ? c
+            : {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === replyId
+                    ? {
+                        ...m,
+                        isStreaming: false,
+                        hasError: false,
+                        liveStatus: kind === 'video' ? 'Google Flow' : kind === 'pdf' ? 'PDF Siap' : 'Gambar Siap',
+                        text: bodyText,
+                        media: attachment,
+                        latencyMs: payload.latencyMs,
+                        timestamp: 'Baru saja',
+                      }
+                    : m
+                ),
+              }
+        ),
+      }));
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Gagal membuat media di NawakNgobrol.';
+      updateState((prev) => ({
+        ...prev,
+        conversations: prev.conversations.map((c) =>
+          c.id !== targetId
+            ? c
+            : {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === replyId
+                    ? {
+                        ...m,
+                        isStreaming: false,
+                        hasError: true,
+                        liveStatus: 'Gagal',
+                        text: message,
+                        timestamp: 'Baru saja',
+                      }
+                    : m
+                ),
+              }
+        ),
+      }));
+    } finally {
+      setIsStreaming(false);
+    }
+  };
+
+  const sendChatPrompt = async (overridePrompt?: string, flowKind?: FlowGenerateKind) => {
+    const clean = (overridePrompt ?? draft).trim();
+    if (!clean || isStreaming) return;
+    triggerNawakHaptic(state.hapticFeedback, 12);
+
     if (!overridePrompt) setDraft('');
+
+    if (flowKind) {
+      await runFlowGenerate(clean, flowKind);
+      return;
+    }
+
+    const activePersonaObj =
+      AGENT_PERSONAS.find((a) => a.id === state.agentPersona) ?? AGENT_PERSONAS[0];
+
+    const { targetId, replyId, priorHistory } = appendPlaceholderConversation(
+      clean,
+      activePersonaObj.name,
+      'Menyusun...',
+      activeAttachment
+    );
+
+    const attachmentUsed = activeAttachment ?? '';
     setActiveAttachment(null);
     setDestination('obrolan');
     setDrawerOpen(false);
@@ -376,7 +519,6 @@ export default function App() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
-      let finalModel = 'gemini-4-hydrogen';
       let finalLatency: number | undefined;
       let groundingSources: GroundingSource[] = [];
       let streamError: string | null = null;
@@ -397,7 +539,6 @@ export default function App() {
             const event = JSON.parse(jsonStr) as {
               type: string;
               text?: string;
-              model?: string;
               latencyMs?: number;
               groundingSources?: GroundingSource[];
               error?: string;
@@ -418,7 +559,6 @@ export default function App() {
                 ),
               }));
             } else if (event.type === 'done') {
-              finalModel = event.model ?? finalModel;
               finalLatency = event.latencyMs;
               groundingSources = event.groundingSources ?? [];
             } else if (event.type === 'error') {
@@ -443,10 +583,10 @@ export default function App() {
                         ...m,
                         isStreaming: false,
                         hasError: Boolean(streamError),
+                        liveStatus: streamError ? 'Terhenti' : 'Siap membantu',
                         text: streamError
                           ? streamError
                           : accumulated || 'Respons kosong diterima.',
-                        modelLabel: streamError ? undefined : finalModel,
                         latencyMs: streamError ? undefined : finalLatency,
                         groundingSources,
                         timestamp: 'Baru saja',
@@ -476,6 +616,7 @@ export default function App() {
                         ...m,
                         isStreaming: false,
                         hasError: !isAbort,
+                        liveStatus: isAbort ? 'Dihentikan' : 'Gagal',
                         text: message,
                         timestamp: 'Baru saja',
                       }
@@ -578,6 +719,27 @@ export default function App() {
     navigateTo(dockId);
   };
 
+  const handleVoiceDispatchAction = (
+    targetMode: 'ngobrol' | 'studio',
+    actionType: string,
+    actionPrompt: string
+  ) => {
+    setShowVoiceLive(false);
+    if (targetMode === 'studio') {
+      setDestination('studio');
+      setStudioPrompt(actionPrompt);
+      void runStudioBuild(actionPrompt);
+      return;
+    }
+
+    setDestination('obrolan');
+    const kind: FlowGenerateKind | undefined =
+      actionType === 'image' || actionType === 'video' || actionType === 'pdf'
+        ? actionType
+        : undefined;
+    void sendChatPrompt(actionPrompt, kind);
+  };
+
   const activeDockId: DockDestinationId = DOCK_VISIBLE_DESTINATIONS.has(destination)
     ? (destination as DockDestinationId)
     : destination === 'studio'
@@ -589,12 +751,13 @@ export default function App() {
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[var(--nawak-bg)] text-[var(--nawak-text)]">
       {/* Persistent Drawer on Tablet/Desktop (md+) */}
-      <div className="hidden md:block md:w-[276px] md:shrink-0">
+      <div className="hidden md:block md:w-[272px] md:shrink-0">
         <NavigationDrawer
           destination={destination}
           nickname={state.nickname}
           onSelectDestination={navigateTo}
           onNewChat={handleNewChat}
+          onOpenLive={() => setShowVoiceLive(true)}
           conversations={state.conversations}
           activeConvId={state.activeConvId}
           onSelectConversation={handleSelectConversation}
@@ -613,7 +776,7 @@ export default function App() {
         />
       </div>
 
-      {/* Mobile Slide-Out Drawer (Mockup 04: 80% width, 20% scrim) */}
+      {/* Mobile Slide-Out Drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
           <div className="h-full w-4/5 max-w-[310px] shadow-2xl">
@@ -622,6 +785,7 @@ export default function App() {
               nickname={state.nickname}
               onSelectDestination={navigateTo}
               onNewChat={handleNewChat}
+              onOpenLive={() => setShowVoiceLive(true)}
               conversations={state.conversations}
               activeConvId={state.activeConvId}
               onSelectConversation={handleSelectConversation}
@@ -667,7 +831,7 @@ export default function App() {
                     agentPersona,
                     personality: found?.personality ?? prev.personality,
                   }));
-                  notify(`Model aktif: ${found?.name ?? agentPersona}`);
+                  notify(`Gaya Nawak: ${found?.name ?? agentPersona}`);
                 }}
                 conversation={activeConversation}
                 workspaces={state.workspaces}
@@ -675,22 +839,16 @@ export default function App() {
                 onSelectWorkspaceId={(activeWorkspaceId) =>
                   updateState((prev) => ({ ...prev, activeWorkspaceId }))
                 }
-                bottomMode={bottomMode}
-                onChangeBottomMode={(m) => {
-                  setBottomMode(m);
-                  if (m === 'studio') {
-                    navigateTo('studio');
-                  }
-                }}
                 draft={draft}
                 onDraftChange={setDraft}
                 activeAttachment={activeAttachment}
                 onClearAttachment={() => setActiveAttachment(null)}
                 onOpenAttachmentPicker={() => setShowAttachmentModal(true)}
                 isStreaming={isStreaming}
-                onSend={(override) => void sendChatPrompt(override)}
+                onSend={(override, flowKind) => void sendChatPrompt(override, flowKind)}
                 onStopStreaming={() => streamAbortRef.current?.abort()}
                 onNewChat={handleNewChat}
+                onSwitchCoreMode={handleSwitchCoreMode}
                 onOpenDrawer={() => setDrawerOpen(true)}
                 onOpenProfile={() => navigateTo('profile')}
                 onOpenLive={() => setShowVoiceLive(true)}
@@ -720,21 +878,21 @@ export default function App() {
                 onToggleGrounding={setStudioGrounding}
                 running={studioRunning}
                 error={studioError}
-                results={studioResults}
+                buildResult={studioBuildResult}
                 activeWorkspace={activeWorkspace}
                 attachmentName={studioAttachment}
                 onSelectAttachment={setStudioAttachment}
-                onRunStudio={(override) => void runStudio(override)}
+                onRunStudio={(override) => void runStudioBuild(override)}
                 onResetToIdle={() => {
-                  setStudioResults([]);
+                  setStudioBuildResult(null);
                   setStudioError(null);
                 }}
+                onSwitchCoreMode={handleSwitchCoreMode}
                 onOpenDrawer={() => setDrawerOpen(true)}
                 onOpenVoiceLive={() => setShowVoiceLive(true)}
                 onCopyText={(txt) => void handleCopy(txt)}
                 onApplyToChat={(txt) => {
                   setDestination('obrolan');
-                  setBottomMode('obrolan');
                   setDraft(txt.slice(0, 320));
                 }}
               />
@@ -753,7 +911,7 @@ export default function App() {
                       agentPersona,
                       personality: found?.personality ?? prev.personality,
                     }));
-                    notify(`Agen dipilih: ${found?.name ?? agentPersona}`);
+                    notify(`Gaya dipilih: ${found?.name ?? agentPersona}`);
                   }}
                   workspaces={state.workspaces}
                   skills={state.skills}
@@ -768,7 +926,6 @@ export default function App() {
                   onQuickPrompt={(p) => {
                     updateState((prev) => ({ ...prev, activeConvId: '' }));
                     setDestination('obrolan');
-                    setBottomMode('obrolan');
                     void sendChatPrompt(p);
                   }}
                 />
@@ -821,7 +978,7 @@ export default function App() {
                     setActiveAttachment(names[0]);
                     notify(`${names.length} berkas dipilih via Scoped Picker`);
                   }}
-                  onBack={() => navigateTo('home')}
+                  onBack={() => navigateTo('obrolan')}
                 />
               )}
 
@@ -874,11 +1031,31 @@ export default function App() {
                   onToggleHomeSuggestions={(homeSuggestions) =>
                     updateState((prev) => ({ ...prev, homeSuggestions }))
                   }
+                  appBubbles={state.appBubbles}
+                  onToggleAppBubbles={(appBubbles) =>
+                    updateState((prev) => ({ ...prev, appBubbles }))
+                  }
+                  liveUpdates={state.liveUpdates}
+                  onToggleLiveUpdates={(liveUpdates) =>
+                    updateState((prev) => ({ ...prev, liveUpdates }))
+                  }
+                  handoffApi={state.handoffApi}
+                  onToggleHandoffApi={(handoffApi) =>
+                    updateState((prev) => ({ ...prev, handoffApi }))
+                  }
+                  lanAccessEnabled={state.lanAccessEnabled}
+                  onToggleLanAccessEnabled={(lanAccessEnabled) =>
+                    updateState((prev) => ({ ...prev, lanAccessEnabled }))
+                  }
+                  lanServerUrl={state.lanServerUrl}
+                  onLanServerUrlChange={(lanServerUrl) =>
+                    updateState((prev) => ({ ...prev, lanServerUrl }))
+                  }
                   onOpenDestination={navigateTo}
                   onOpenDockCustomizer={() => setShowDockCustomizer(true)}
                   onShowOnboarding={() => setShowOnboardingOverlay(true)}
                   onHandoffShare={() => void handleHandoffShare()}
-                  onBack={() => navigateTo('home')}
+                  onBack={() => navigateTo('obrolan')}
                   strings={strings}
                 />
               )}
@@ -909,7 +1086,6 @@ export default function App() {
                     triggerNawakHaptic(state.hapticFeedback, 8);
                     updateState((prev) => ({ ...prev, crossDeviceHandoff }));
                   }}
-                  onOpenOmniBrain={() => navigateTo('omnibrain')}
                   onExportBackupJson={handleExportBackupJson}
                   onResetAndSignOut={() => {
                     updateState((prev) => ({
@@ -918,9 +1094,9 @@ export default function App() {
                       googleConnected: false,
                     }));
                     setShowOnboardingOverlay(true);
-                    navigateTo('home');
+                    navigateTo('obrolan');
                   }}
-                  onBack={() => navigateTo('home')}
+                  onBack={() => navigateTo('obrolan')}
                 />
               )}
 
@@ -929,9 +1105,9 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => navigateTo('home')}
+                      onClick={() => navigateTo('obrolan')}
                       className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] cursor-pointer"
-                      aria-label="Kembali ke Home"
+                      aria-label="Kembali ke NawakNgobrol"
                     >
                       <ArrowLeft className="h-4 w-4" />
                     </button>
@@ -971,74 +1147,41 @@ export default function App() {
                   />
                 </div>
               )}
-
-              {destination === 'omnibrain' && (
-                <div className="mx-auto w-full max-w-[740px] space-y-4">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('home')}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] cursor-pointer"
-                      aria-label="Kembali ke Home"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDrawerOpen(true)}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] md:hidden cursor-pointer"
-                      aria-label="Menu"
-                    >
-                      <Menu className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <OmniBrainView
-                    customGatewayUrl={state.customGatewayUrl}
-                    onChangeCustomGatewayUrl={(customGatewayUrl) =>
-                      updateState((prev) => ({ ...prev, customGatewayUrl }))
-                    }
-                  />
-                </div>
-              )}
             </main>
           )}
 
-          {/* Optional Foldable/Desktop 2-Pane Right Studio Inspector */}
-          {destination === 'obrolan' && showDesktopInspector && (
-            <aside className="hidden xl:block xl:w-[360px] xl:shrink-0 overflow-y-auto border-l border-[var(--nawak-border)] bg-[var(--nawak-surface-low)] p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-base font-bold text-[var(--nawak-text)]">NawakStudio</h2>
+          {/* Adaptive 2-Pane Split Preview on Desktop when a Studio build exists */}
+          {destination === 'obrolan' && showDesktopSplit && studioBuildResult && (
+            <aside className="hidden xl:flex xl:w-[420px] xl:shrink-0 flex-col border-l border-[var(--nawak-border)] bg-[var(--nawak-surface-low)] p-4 gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-[var(--nawak-text)]">
+                    {studioBuildResult.appTitle}
+                  </div>
+                  <div className="text-[11px] text-[var(--nawak-text-muted)]">
+                    NawakStudio Live Preview
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setShowDesktopInspector(false)}
+                  onClick={() => setShowDesktopSplit(false)}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
-                  aria-label="Tutup panel Studio"
+                  aria-label="Tutup panel Preview"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <StudioPanel
-                compact
-                systemInstruction={studioSystemInstruction}
-                onSystemInstructionChange={setStudioSystemInstruction}
-                prompt={studioPrompt}
-                onPromptChange={setStudioPrompt}
-                useJsonSchema={studioJsonSchema}
-                onToggleJsonSchema={setStudioJsonSchema}
-                useGrounding={studioGrounding}
-                onToggleGrounding={setStudioGrounding}
-                running={studioRunning}
-                error={studioError}
-                results={studioResults}
-                onRunStudio={() => void runStudio()}
-                onCopyText={(txt) => void handleCopy(txt)}
-                placeholder={strings.studioPlaceholder}
+              <iframe
+                title={studioBuildResult.appTitle}
+                sandbox="allow-scripts"
+                srcDoc={studioBuildResult.previewHtml}
+                className="flex-1 w-full rounded-2xl border border-[var(--nawak-border)] bg-white"
               />
             </aside>
           )}
         </div>
 
-        {/* Customizable Floating Bottom Dock (Mockup 02) */}
+        {/* Customizable Floating Bottom Dock on secondary destinations */}
         {showBottomDock && (
           <BottomDockBar
             items={state.dockItems}
@@ -1051,7 +1194,7 @@ export default function App() {
         )}
       </div>
 
-      {/* Onboarding 01 (1.1–1.4) */}
+      {/* Onboarding */}
       {showOnboardingOverlay && (
         <OnboardingScreen
           nickname={state.nickname}
@@ -1079,12 +1222,12 @@ export default function App() {
             triggerNawakHaptic(state.hapticFeedback, 12);
             updateState((prev) => ({ ...prev, onboardingDone: true }));
             setShowOnboardingOverlay(false);
-            setDestination('home');
+            setDestination('obrolan');
           }}
         />
       )}
 
-      {/* Voice Live 06 */}
+      {/* NawakLive Voice Assistant */}
       {showVoiceLive && (
         <VoiceLiveScreen
           personality={state.personality}
@@ -1100,11 +1243,12 @@ export default function App() {
             setDestination('obrolan');
             void sendChatPrompt(prompt);
           }}
+          onDispatchAction={handleVoiceDispatchAction}
           onClose={() => setShowVoiceLive(false)}
         />
       )}
 
-      {/* Dock Customizer Modal 02.2 */}
+      {/* Dock Customizer Modal */}
       <DockCustomizerSheet
         open={showDockCustomizer}
         items={state.dockItems}

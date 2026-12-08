@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Laptop
-import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -65,7 +64,6 @@ fun ProfileScreen(
     onUpdateProfile: (String, String) -> Unit,
     onToggleGoogleConnected: () -> Unit,
     onToggleCrossDeviceHandoff: (Boolean) -> Unit,
-    onOpenOmniBrain: () -> Unit,
     onExportBackupJson: () -> Unit,
     onResetAndSignOut: () -> Unit,
     onBack: () -> Unit
@@ -149,7 +147,7 @@ fun ProfileScreen(
 
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                     Text(
-                        text = "OmniRoute Pro · Android 17 Companion",
+                        text = "NawakAi Companion · Android 17 (API 37)",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -255,27 +253,6 @@ fun ProfileScreen(
                     Switch(checked = crossDeviceHandoff, onCheckedChange = onToggleCrossDeviceHandoff)
                 }
 
-                Surface(
-                    onClick = onOpenOmniBrain,
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.padding(14.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Outlined.Psychology, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
-                            Column {
-                                Text("OmniBrain Gateway & Rute", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Kelola URL bridge & circuit breaker", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
 
                 Surface(
                     shape = RoundedCornerShape(20.dp),

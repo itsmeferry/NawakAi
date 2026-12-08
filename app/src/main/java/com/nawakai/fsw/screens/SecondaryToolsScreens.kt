@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -37,26 +36,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nawakai.fsw.HealthCheckResponse
-import com.nawakai.fsw.NawakApiClient
 import com.nawakai.fsw.NawakApkCheckResult
 import com.nawakai.fsw.NawakApkCheckStatus
 import com.nawakai.fsw.NawakApkDownloadProgress
 import com.nawakai.fsw.NawakApkReleaseInfo
 import com.nawakai.fsw.NawakApkUpdater
-import com.nawakai.fsw.OmniBrainStatusResult
 import com.nawakai.fsw.components.NawakTopCircleButton
 import com.nawakai.fsw.state.BottomSwitchMode
 import com.nawakai.fsw.state.ConversationItem
@@ -65,7 +54,6 @@ import com.nawakai.fsw.state.NawakPreviewDefaults
 import com.nawakai.fsw.state.NawakStrings
 import com.nawakai.fsw.state.filterConversations
 import com.nawakai.fsw.theme.LocalNawakColors
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -186,142 +174,6 @@ fun HistoryExplorerScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-    }
-}
-
-@Composable
-fun OmniBrainScreen(
-    serverUrl: String,
-    onServerUrlChange: (String) -> Unit,
-    onBack: () -> Unit
-) {
-    val ext = LocalNawakColors.current
-    val scope = rememberCoroutineScope()
-    var urlDraft by rememberSaveable(serverUrl) { mutableStateOf(serverUrl) }
-    var probe by remember { mutableStateOf<HealthCheckResponse?>(null) }
-    var status by remember { mutableStateOf<OmniBrainStatusResult?>(null) }
-    var loading by remember { mutableStateOf(false) }
-
-    fun refreshAll() {
-        loading = true
-        scope.launch {
-            probe = NawakApiClient.probeServer(urlDraft)
-            status = NawakApiClient.fetchOmniBrainStatus(urlDraft)
-            loading = false
-        }
-    }
-
-    LaunchedEffect(serverUrl) {
-        refreshAll()
-    }
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            NawakTopCircleButton(
-                icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Kembali",
-                onClick = onBack
-            )
-            Text("OmniBrain Gateway", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.size(42.dp))
-        }
-
-        Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, ext.cardBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp)) {
-                Text("URL Bridge Server NawakAi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    value = urlDraft,
-                    onValueChange = { urlDraft = it },
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
-                    placeholder = { Text(NawakPreviewDefaults.DEFAULT_SERVER_URL) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = {
-                            onServerUrlChange(urlDraft)
-                            refreshAll()
-                        },
-                        shape = CircleShape,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Simpan & Cek", fontWeight = FontWeight.Bold)
-                    }
-                    OutlinedButton(
-                        onClick = { refreshAll() },
-                        shape = CircleShape
-                    ) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
-                }
-                probe?.let { p ->
-                    Text(
-                        text = "${p.message} (${p.latencyMs}ms)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (p.ok) ext.success else MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        status?.let { st ->
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, ext.cardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Status Routing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                            Text(
-                                text = st.circuitState,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    Text("Rute aktif: ${st.activeRoute}", style = MaterialTheme.typography.bodySmall)
-                    Text("Latency rata-rata: ${st.avgLatencyMs}ms · MCP Tools: ${st.mcpToolsCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                status = NawakApiClient.resetOmniBrainCircuit(urlDraft)
-                            }
-                        },
-                        enabled = !loading,
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Putar Rute / Reset Circuit Breaker")
-                    }
-                }
-            }
-        }
     }
 }
 

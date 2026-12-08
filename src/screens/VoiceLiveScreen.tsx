@@ -7,6 +7,7 @@ import {
   Keyboard,
   Mic,
   MicOff,
+  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -26,6 +27,11 @@ interface VoiceLiveScreenProps {
   orbTheme: VoiceOrbThemeKey;
   onOrbThemeChange: (theme: VoiceOrbThemeKey) => void;
   onSendToChat: (prompt: string) => void;
+  onDispatchAction?: (
+    targetMode: 'ngobrol' | 'studio',
+    actionType: string,
+    actionPrompt: string
+  ) => void;
   onClose: () => void;
 }
 
@@ -54,6 +60,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
   orbTheme,
   onOrbThemeChange,
   onSendToChat,
+  onDispatchAction,
   onClose,
 }) => {
   const [liveState, setLiveState] = useState<'idle' | 'listening' | 'thinking' | 'speaking'>('idle');
@@ -61,10 +68,11 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
   const [speakerEnabled, setSpeakerEnabled] = useState(true);
   const [showTextBox, setShowTextBox] = useState(false);
   const [voiceInput, setVoiceInput] = useState('');
-  const [previousTranscript, setPreviousTranscript] = useState('catatkan...\nsekarang.');
+  const [previousTranscript, setPreviousTranscript] = useState('Siap mendengarkan...');
   const [activeTranscript, setActiveTranscript] = useState(
-    'Catatkan pengingat cepat.\n‘Klien lebih suka layout bersih dan UI Android 17 yang bermakna’'
+    'Tanya apa saja atau minta Nawak membuat website, game, gambar, video, atau PDF.'
   );
+  const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
   const [micAmplitude, setMicAmplitude] = useState(0);
   const [audioBands, setAudioBands] = useState<VoiceAudioBands>({
     volume: 0,
@@ -78,7 +86,6 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
 
   const micListening = liveState === 'listening';
 
-  // Live Web Audio FFT bands
   useEffect(() => {
     if (!micListening || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setMicAmplitude(0);
@@ -151,7 +158,6 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
     };
   }, [micListening]);
 
-  // SpeechRecognition hook when listening
   useEffect(() => {
     const win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecLike;
@@ -177,7 +183,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
       rec.start();
       recognitionRef.current = rec;
     } catch {
-      // Fallback to text input
+      // Fallback to keyboard input
     }
 
     return () => {
@@ -204,6 +210,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
     if (!clean || liveState === 'thinking') return;
     setPreviousTranscript(activeTranscript);
     setActiveTranscript(clean);
+    setDispatchNotice(null);
     setLiveState('thinking');
     try {
       const res = await fetch('/api/live/turn', {
@@ -217,23 +224,54 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
         }),
       });
       const raw = await res.text();
-      let data: { ok?: boolean; reply?: string; error?: string } = {};
+      let data: {
+        ok?: boolean;
+        reply?: string;
+        targetMode?: 'none' | 'ngobrol' | 'studio';
+        actionType?: string;
+        actionPrompt?: string;
+        error?: string;
+      } = {};
       try {
-        data = JSON.parse(raw) as { ok?: boolean; reply?: string; error?: string };
+        data = JSON.parse(raw) as typeof data;
       } catch {
         data = { ok: false, error: `HTTP ${res.status} dari server NawakLive.` };
       }
+
       if (res.ok && data.ok && data.reply) {
-        setPreviousTranscript('tersimpan...\nkeep & kalender.');
+        setPreviousTranscript(clean);
         setActiveTranscript(data.reply);
         setLiveState('speaking');
+        setVoiceInput('');
+
         if (speakerEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
           window.speechSynthesis.cancel();
           const utter = new SpeechSynthesisUtterance(data.reply);
           utter.lang = language === 'en' ? 'en-US' : 'id-ID';
-          utter.onend = () => setLiveState('idle');
+          utter.onend = () => {
+            if (!data.targetMode || data.targetMode === 'none') {
+              setLiveState('idle');
+            }
+          };
           utter.onerror = () => setLiveState('idle');
           window.speechSynthesis.speak(utter);
+        }
+
+        if (
+          (data.targetMode === 'ngobrol' || data.targetMode === 'studio') &&
+          onDispatchAction
+        ) {
+          const targetMode = data.targetMode;
+          const actionType = data.actionType || 'chat';
+          const actionPrompt = data.actionPrompt || clean;
+          setDispatchNotice(
+            targetMode === 'studio'
+              ? 'Membuka NawakStudio...'
+              : 'Menjalankan di NawakNgobrol...'
+          );
+          window.setTimeout(() => {
+            onDispatchAction(targetMode, actionType, actionPrompt);
+          }, 900);
         }
       } else {
         setActiveTranscript(data.error ?? 'Gagal memproses NawakLive.');
@@ -268,7 +306,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
       aria-label="NawakLive Voice Assistant Mode"
       className="nawak-live-frame fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#070510]/98 px-5 py-5 text-white backdrop-blur-2xl"
     >
-      {/* Mockup 06 Top Bar: Back | NawakLive 3x Beta Pill | Live Updates Bell */}
+      {/* Top Bar */}
       <div className="relative z-10 flex w-full max-w-md items-center justify-between gap-2 pt-1">
         <button
           type="button"
@@ -281,10 +319,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
 
         <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-semibold">
           <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-[var(--nawak-orb-1)] to-[var(--nawak-orb-3)]" />
-          <span>NawakLive 3x</span>
-          <span className="rounded-full bg-white/12 px-2 py-0.5 text-[10px] font-bold text-white/80">
-            Beta
-          </span>
+          <span>NawakLive</span>
         </div>
 
         <button
@@ -319,7 +354,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
         ))}
       </div>
 
-      {/* Center-Top VoiceOrb 3D + Fading Transcript Area (Mockup 06) */}
+      {/* Center VoiceOrb 3D + Transcript */}
       <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center justify-center gap-3 py-2 text-center">
         <NawakVoiceOrb
           amplitude={micAmplitude}
@@ -330,6 +365,13 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
           muted={isIdle}
           size={246}
         />
+
+        {dispatchNotice && (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-semibold text-white">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>{dispatchNotice}</span>
+          </div>
+        )}
 
         {isIdle ? (
           <div className="mt-2 space-y-1">
@@ -351,7 +393,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
         )}
       </div>
 
-      {/* Bottom Controls: Text Form (optional) + Waveform + Pulsing Mic Halo + 2 or 3 Action Buttons */}
+      {/* Bottom Controls */}
       <div className="relative z-10 w-full max-w-md space-y-4 pb-2">
         {showTextBox && (
           <form onSubmit={(e) => void submitVoiceTurn(e)} className="flex items-center gap-2">
@@ -381,13 +423,12 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
                 }}
                 className="min-h-[40px] rounded-full border border-white/15 bg-white/10 px-3 text-[11px] font-semibold text-white cursor-pointer"
               >
-                Ke Chat
+                Ke Ngobrol
               </button>
             )}
           </form>
         )}
 
-        {/* Waveform + Status Label + Mic Button */}
         <div className="flex flex-col items-center gap-2.5">
           {!isIdle && (
             <div className="flex h-4 items-center justify-center gap-1" aria-hidden="true">
@@ -448,7 +489,6 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
           </div>
         </div>
 
-        {/* Bottom Buttons: 2 in Idle (Keyboard | Close), 3 in Active (Speaker | Keyboard | Close) */}
         <div className="flex items-center justify-between px-4">
           {!isIdle ? (
             <button

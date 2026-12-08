@@ -21,14 +21,25 @@ fun classifyWindowWidthDp(widthDp: Float): NawakWindowSizeClass = when {
 
 enum class NawakDestination(val label: String) {
     HOME("Home Hub"),
-    OBROLAN("Obrolan"),
+    OBROLAN("NawakNgobrol"),
     STUDIO("NawakStudio"),
     WORKSPACE("Workspace"),
     EXPLORE_SKILLS("Skills"),
-    OMNIBRAIN("OmniBrain"),
     HISTORY("Riwayat"),
-    SETTINGS("Pengaturan"),
+    SETTINGS("Setelan"),
     PROFILE("Profil & Akun")
+}
+
+enum class NawakCoreMode(val id: String, val label: String, val subtitle: String) {
+    NGOBROL("ngobrol", "NawakNgobrol", "Obrolan, Gambar, Video & PDF"),
+    STUDIO("studio", "NawakStudio", "Bangun Web, App & Game"),
+    LIVE("live", "NawakLive", "Asisten Suara 3D Langsung")
+}
+
+enum class FlowGenerateKind(val id: String, val label: String, val badgeLabel: String) {
+    IMAGE("image", "Buat Gambar", "Google Flow · Gambar"),
+    VIDEO("video", "Video Google Flow", "Google Flow · Video"),
+    PDF("pdf", "Susun Dokumen PDF", "Buat Dokumen PDF")
 }
 
 enum class BottomSwitchMode(val label: String) {
@@ -96,40 +107,40 @@ enum class AgentPersona(
 ) {
     NAWAK_PRO(
         id = "nawak-pro",
-        nameLabel = "Nawak Pro",
-        shortLabel = "Nawak",
-        role = "Asisten Harian",
+        nameLabel = "Nawak Santai",
+        shortLabel = "Santai",
+        role = "Cepat & Ringkas",
         mood = "Hopeful",
         expression = NawakExpression.HOPEFUL
     ),
     DEEP_THINK(
         id = "deep-think",
-        nameLabel = "DeepThink",
-        shortLabel = "Deep",
-        role = "Penalaran Mendalam",
+        nameLabel = "Nawak Mikir",
+        shortLabel = "Mikir",
+        role = "Analisis Mendalam",
         mood = "Curious",
         expression = NawakExpression.CURIOUS
     ),
     STUDIO_3X(
         id = "studio-3x",
-        nameLabel = "Studio 3x",
+        nameLabel = "Nawak Studio",
         shortLabel = "Studio",
-        role = "3 Agen Paralel",
+        role = "Builder & Arsitektur",
         mood = "Joyful",
         expression = NawakExpression.JOYFUL
     ),
     CODING_PRO(
         id = "coding-pro",
-        nameLabel = "Coding Pro",
-        shortLabel = "Code",
-        role = "Arsitek & Kode",
+        nameLabel = "Nawak Koding",
+        shortLabel = "Koding",
+        role = "Kotlin · Compose · TS",
         mood = "Proud",
         expression = NawakExpression.PROUD
     );
 
     companion object {
         fun fromId(raw: String?): AgentPersona =
-            entries.firstOrNull { it.id.equals(raw, true) || it.name.equals(raw, true) } ?: STUDIO_3X
+            entries.firstOrNull { it.id.equals(raw, true) || it.name.equals(raw, true) } ?: NAWAK_PRO
     }
 }
 
@@ -142,24 +153,24 @@ enum class StudioAgentMode(
 ) {
     DEFAULT(
         id = "default",
-        label = "Studio Default",
+        label = "Default",
         shortLabel = "DEFAULT",
         title = "Default Mode",
-        desc = "Eksekusi langsung dan respons cepat."
+        desc = "Langsung bangun & ubah kode seketika."
     ),
     PLAN(
         id = "plan",
-        label = "Plan Architecture",
+        label = "Plan",
         shortLabel = "PLAN",
-        title = "Plan Mode",
-        desc = "Susun cetak biru, langkah, dan arsitektur dahulu."
+        title = "Planner Mode",
+        desc = "Rancang arsitektur & alur sebelum menulis kode."
     ),
     MAX(
         id = "max",
-        label = "Max 3x Parallel",
+        label = "Max 3x",
         shortLabel = "MAX",
-        title = "Max 3x Parallel",
-        desc = "Planner + Researcher + Executor berjalan bersamaan."
+        title = "3-Agent Parallel (Max)",
+        desc = "Planner, Researcher & Executor berjalan paralel."
     );
 
     companion object {
@@ -177,7 +188,7 @@ enum class DockDestination(val id: String, val label: String, val destination: N
     SETTINGS("settings", "Setelan", NawakDestination.SETTINGS);
 
     companion object {
-        val defaultDock: List<DockDestination> = listOf(HOME, OBROLAN, STUDIO, WORKSPACE)
+        val defaultDock: List<DockDestination> = listOf(OBROLAN, STUDIO, WORKSPACE, SETTINGS)
 
         fun fromIds(ids: List<String>): List<DockDestination> {
             val mapped = ids.mapNotNull { id -> entries.firstOrNull { it.id == id } }.distinct()
@@ -220,7 +231,7 @@ enum class VisualAnswerMode(val id: String, val label: String) {
 enum class VoiceOrbMode { IDLE, LISTENING, THINKING, SPEAKING }
 
 enum class VoiceOrbThemePreset(val id: String, val label: String) {
-    AUTO("auto", "Auto"),
+    AUTO("auto", "Ikuti Palet"),
     LAVENDER_INDIGO("lavenderIndigo", "Lavender"),
     DEEP_VIOLET_BLUE("deepVioletBlue", "Deep Violet"),
     GOLDENROD_AMBER("goldenrodAmber", "Amber"),
@@ -244,6 +255,7 @@ enum class HistoryFilter(val label: String) {
 }
 
 enum class MessageRole { USER, ASSISTANT }
+
 enum class MessageFeedback { NONE, HELPFUL, NEEDS_WORK }
 
 data class NawakStrings(
@@ -267,50 +279,50 @@ fun stringsFor(lang: LanguageCode): NawakStrings = when (lang) {
     LanguageCode.ID -> NawakStrings(
         tagline = "Satu Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepat!",
         taglineShort = "Satu Nawak, Sejuta Akal",
-        newChat = "Obrolan baru",
-        greetingTitle = "Hai, Nawak",
+        newChat = "Percakapan baru",
+        greetingTitle = "Hai",
         heroChatTitle = "Ada yang bisa Nawak bantu hari ini?",
         heroStudioTitle = "Build your ideas with NawakAi",
         composerPlaceholder = "Tanya Nawak apa saja...",
-        studioPromptShort = "Deskripsikan aplikasi atau tugas...",
+        studioPromptShort = "Deskripsikan website, aplikasi, atau game...",
         studioPlaceholder = "Tulis instruksi NawakStudio...",
-        searchHistoryPlaceholder = "Cari obrolan...",
+        searchHistoryPlaceholder = "Cari riwayat obrolan...",
         settingsTitle = "Umum",
         listeningLabel = "I'm Listening",
-        startPromptSuggestion = "Bantu saya menyusun jadwal produk Android 17 NawakAi.",
-        heroStudioSubtitle = "NawakStudio · 3 Agen Paralel Siap Eksekusi"
+        startPromptSuggestion = "Buat fungsi Jetpack Compose untuk kartu Aurora.",
+        heroStudioSubtitle = "NawakStudio · Preview & Code Siap Bangun"
     )
     LanguageCode.EN -> NawakStrings(
         tagline = "One Companion, Endless Ingenuity. Casual Chat, Fast Execution!",
         taglineShort = "One Companion, Endless Ideas",
         newChat = "New chat",
-        greetingTitle = "Hi, Nawak",
+        greetingTitle = "Hi",
         heroChatTitle = "How may I help you today?",
         heroStudioTitle = "Build your ideas with NawakAi",
         composerPlaceholder = "Ask Nawak anything...",
-        studioPromptShort = "Describe an app and let NawakAi do the rest...",
+        studioPromptShort = "Describe a website, app, or game...",
         studioPlaceholder = "Write NawakStudio prompt...",
-        searchHistoryPlaceholder = "Search chats...",
+        searchHistoryPlaceholder = "Search conversations...",
         settingsTitle = "General",
         listeningLabel = "I'm Listening",
-        startPromptSuggestion = "Help organize our NawakAi Android 17 launch milestones.",
-        heroStudioSubtitle = "NawakStudio · 3 Parallel Agents Ready"
+        startPromptSuggestion = "Write a Jetpack Compose card with Aurora palette.",
+        heroStudioSubtitle = "NawakStudio · Live Preview & Code Builder"
     )
     LanguageCode.JV -> NawakStrings(
         tagline = "Siji Nawak, Sejuta Akal. Ngobrol Santai, Eksekusi Cepet!",
         taglineShort = "Siji Nawak, Sejuta Akal",
         newChat = "Obrolan anyar",
-        greetingTitle = "Sugeng rawuh, Nawak",
+        greetingTitle = "Sugeng rawuh",
         heroChatTitle = "Ana sing isa dibantu Nawak dina iki?",
         heroStudioTitle = "Bangun ide bareng NawakAi",
         composerPlaceholder = "Takon Nawak apa wae...",
-        studioPromptShort = "Jelasna tugas utawa aplikasi...",
+        studioPromptShort = "Jelasna aplikasi utawa game...",
         studioPlaceholder = "Tulis instruksi NawakStudio...",
-        searchHistoryPlaceholder = "Goleki obrolan...",
+        searchHistoryPlaceholder = "Goleki riwayat obrolan...",
         settingsTitle = "Setelan",
         listeningLabel = "Nawak ngrungokne...",
-        startPromptSuggestion = "Tulung gawekna jadwal peluncuran Android 17 NawakAi.",
-        heroStudioSubtitle = "NawakStudio · 3 Agen Paralel Siap Jalan"
+        startPromptSuggestion = "Gawekna kartu Compose Material 3 Expressive.",
+        heroStudioSubtitle = "NawakStudio · Preview & Code Siap Jalan"
     )
 }
 
@@ -323,6 +335,16 @@ data class PlanStepItem(
 data class GroundingSourceItem(
     val title: String,
     val uri: String
+)
+
+data class MediaAttachmentData(
+    val kind: String,
+    val url: String,
+    val filename: String,
+    val title: String? = null,
+    val mimeType: String? = null,
+    val sizeBytes: Long? = null,
+    val pageCount: Int? = null
 )
 
 data class PreviewMessage(
@@ -341,6 +363,7 @@ data class PreviewMessage(
     val noteText: String? = null,
     val groundingSources: List<GroundingSourceItem> = emptyList(),
     val attachmentLabel: String? = null,
+    val media: MediaAttachmentData? = null,
     val isStreaming: Boolean = false,
     val hasError: Boolean = false,
     val feedback: MessageFeedback = MessageFeedback.NONE
@@ -353,6 +376,33 @@ data class ConversationItem(
     val pinned: Boolean,
     val bucket: String,
     val messages: List<PreviewMessage>
+)
+
+data class StudioBuildFileItem(
+    val path: String,
+    val language: String,
+    val content: String
+)
+
+data class StudioAgentNoteItem(
+    val id: String,
+    val label: String,
+    val summary: String
+)
+
+data class StudioBuildResultData(
+    val appTitle: String,
+    val summary: String,
+    val previewHtml: String,
+    val files: List<StudioBuildFileItem> = emptyList(),
+    val agentNotes: List<StudioAgentNoteItem> = emptyList()
+)
+
+data class ChatFlowStarterItem(
+    val id: String,
+    val label: String,
+    val flowKind: FlowGenerateKind?,
+    val prompt: String
 )
 
 data class WorkspaceProjectItem(
@@ -427,21 +477,48 @@ fun filterConversations(
 object NawakPreviewDefaults {
     const val DEFAULT_SERVER_URL = "https://ais-pre-vvw732466b7q5i4veoohot-1008634731190.asia-southeast1.run.app"
 
+    val chatFlowStarters = listOf(
+        ChatFlowStarterItem(
+            id = "starter-chat",
+            label = "Diskusi Ide & Koding",
+            flowKind = null,
+            prompt = "Buat fungsi Jetpack Compose Material 3 Expressive untuk kartu Aurora"
+        ),
+        ChatFlowStarterItem(
+            id = "starter-image",
+            label = "Buat Gambar",
+            flowKind = FlowGenerateKind.IMAGE,
+            prompt = "Ilustrasi maskot robot mungil futuristik memegang kopi hangat di meja kerja Malang saat pagi cerah"
+        ),
+        ChatFlowStarterItem(
+            id = "starter-video",
+            label = "Video Google Flow",
+            flowKind = FlowGenerateKind.VIDEO,
+            prompt = "Animasi sinematik robot mungil menyapa dari layar kaca neon bergradasi aurora di malam hari"
+        ),
+        ChatFlowStarterItem(
+            id = "starter-pdf",
+            label = "Susun Dokumen PDF",
+            flowKind = FlowGenerateKind.PDF,
+            prompt = "Ringkasan rencana produk dan arsitektur aplikasi mobile modern NawakAi"
+        )
+    )
+
     val quickStarterChips = listOf(
         "Ringkas target peluncuran NawakAi Android 17 minggu ini.",
         "Buatkan komponen Material 3 Expressive untuk Android 17 + Kotlin Compose.",
-        "Aktifkan 3 agen NawakStudio untuk audit UI/UX 9 layar NawakAi."
+        "Buat rencana fitur Google Flow & Live Updates untuk aplikasi Android."
     )
 
     val studioStarterChips = listOf(
-        "Bangun UI Mockup 01–09 selaras",
-        "Audit 13 Palet WCAG AA",
-        "Sinkronkan VoiceOrb 3D"
+        "Buatkan aplikasi Android 17 Material 3 Expressive lengkap dengan Live Updates.",
+        "Analisis dan urutkan komponen UI NawakAi beserta skor kontras WCAG AA.",
+        "Buat game 2D HTML5 Canvas responsif sentuh dengan skor tersimpan."
     )
 
     val sampleAttachments = listOf(
-        "Roadmap_NawakAi_v0.3.2.md",
-        "UI_Mockup_01_09_Spec.pdf",
+        "Roadmap_NawakAi_v0.4.0.md",
+        "Screenshot_NawakAi_Android17.png",
         "Android17_Palette_Tokens.json",
         "Catatan_Sprint_Malang.txt"
     )
@@ -450,92 +527,94 @@ object NawakPreviewDefaults {
         WorkspaceProjectItem(
             id = "ws-nawakai",
             name = "NawakAi Android 17",
-            subtitle = "Material 3 Expressive · 13 Palet",
+            subtitle = "Material 3 Expressive & API 37",
             status = "Aktif",
-            brief = "Asisten AI personal NawakAi dengan 9 layar mockup terpadu, VoiceOrb 3D, dan OmniRoute.",
+            brief = "Asisten AI personal NawakAi dengan 13 Palet Launcher, Google Flow media/PDF, NawakStudio & VoiceOrb 3D.",
             paletteBadge = "Signature White"
         ),
         WorkspaceProjectItem(
             id = "ws-wargakita",
             name = "WargaKITA App",
-            subtitle = "Komunitas & Jadwal Ronda",
+            subtitle = "Kolaborasi Tim & UI",
             status = "Aktif",
-            brief = "Aplikasi kolaborasi warga dengan laporan cepat dan jadwal terstruktur.",
+            brief = "Aplikasi komunitas warga dengan fitur laporan cepat dan jadwal ronda.",
             paletteBadge = "Crimson Coral"
         ),
         WorkspaceProjectItem(
             id = "ws-nashira",
             name = "NASHIRA & Portofolio",
-            subtitle = "Skrip & Arsitektur Produk",
+            subtitle = "Skrip & Storyboard",
             status = "Draf",
-            brief = "Dokumentasi produk lintas perangkat dan automasi pipeline rilis.",
-            paletteBadge = "Hyper Lavender"
+            brief = "Proyek showcase dan dokumentasi sistem lintas perangkat itsmefsw.",
+            paletteBadge = "Electric Violet"
         )
     )
 
     val defaultConnectors = listOf(
-        WorkspaceConnectorItem("drive", "Google Drive", "14 dokumen & aset UI tersinkron", "Scoped Picker API 37", true),
-        WorkspaceConnectorItem("gmail", "Gmail Workspace", "Ringkasan inbox & draf otomatis", "OAuth 2.0 Terbatas", true),
-        WorkspaceConnectorItem("calendar", "Google Calendar", "Jadwal sprint & pengingat rilis", "Sinkron Real-Time", true),
-        WorkspaceConnectorItem("keep", "Google Keep", "Catatan suara NawakLive & ide cepat", "Terhubung", false),
-        WorkspaceConnectorItem("termux", "Termux Bridge", "Eksekusi skrip & git lokal Android", "SSH / Localhost", true)
+        WorkspaceConnectorItem("conn-drive", "Google Drive", "Sinkron spesifikasi & dokumen proyek", "Terhubung · Scoped Picker", true),
+        WorkspaceConnectorItem("conn-gmail", "Gmail", "Ringkas thread email penting otomatis", "Siap OAuth Terbatas", true),
+        WorkspaceConnectorItem("conn-cal", "Google Calendar", "Kelola jadwal sprint & pengingat", "Terhubung · Events", true),
+        WorkspaceConnectorItem("conn-keep", "Google Keep & Tasks", "Catatan cepat suara dari NawakLive", "Aktif Real-time", true),
+        WorkspaceConnectorItem("conn-git", "Termux / Local Git", "Akses repo lokal untuk NawakStudio", "Perlu Izin Lokal", false)
     )
 
     val defaultMemories = listOf(
         MemoryEntryItem(
             id = "mem-1",
-            title = "Gaya Desain NawakAi",
-            items = "Material 3 Expressive, sudut 24–28dp, tombol full-pill, kontras WCAG AA >= 4.5:1",
-            updated = "Baru saja"
+            title = "Proyek Utama Aktif",
+            items = "NawakAi (Android 17), WargaKITA, NASHIRA, Portofolio itsmefsw",
+            updated = "Diperbarui hari ini"
         ),
         MemoryEntryItem(
             id = "mem-2",
-            title = "Stack Utama Pengembang",
-            items = "Kotlin Jetpack Compose, Express TypeScript + Vite, OmniRoute 3x Multi-Agent",
-            updated = "Hari ini"
-        )
-    )
-
-    val defaultSavedPrompts = listOf(
-        SavedPromptItem(
-            id = "sp-1",
-            title = "Audit Tema 13 Palet",
-            text = "Audit seluruh palet #01 sampai #13 pada mode Light dan Dark agar memenuhi rasio kontras WCAG AA >= 4.5:1."
+            title = "Preferensi Desain & UI",
+            items = "Material 3 Expressive, 13 Palet Resmi Launcher, WCAG AA >= 4.5:1",
+            updated = "Terkunci"
         ),
-        SavedPromptItem(
-            id = "sp-2",
-            title = "Rangkum Sprint NawakStudio",
-            text = "Susun ringkasan progres NawakStudio 3x dan langkah rilis APK v0.3.2."
+        MemoryEntryItem(
+            id = "mem-3",
+            title = "Stack Aplikasi Utama",
+            items = "Kotlin Jetpack Compose, Express TypeScript + Vite PWA, Google Flow",
+            updated = "Selaras"
         )
     )
 
     val defaultSkills = listOf(
         SkillModuleItem(
-            id = "sk-style",
+            id = "sk-writing",
             name = "Match My Writing Style",
-            description = "Selaraskan nada tulisan hangat, lugas, dan bernuansa personal.",
+            description = "Menyesuaikan gaya bahasa draf agar persis seperti tulisanmu.",
             category = "Kreatif",
-            badge = "Bawaan",
+            badge = "Always-On",
             active = true,
-            instruction = "Gunakan gaya bahasa santun, hangat, dan to the point sesuai kebiasaan pengguna."
+            instruction = "Gunakan nada bahasa personal yang santai, ramah ala Nawak Malang, dan langsung ke inti."
         ),
         SkillModuleItem(
-            id = "sk-meeting",
+            id = "sk-meetings",
             name = "Prep for Meetings",
-            description = "Ringkas poin agenda, keputusan, dan tindak lanjut sebelum rapat.",
+            description = "Memindai catatan rapat untuk ringkasan TL;DR 30 detik.",
             category = "Produktivitas",
-            badge = "Populer",
+            badge = "Workspace",
             active = true,
-            instruction = "Rangkum poin utama, risiko, dan daftar tugas konkret berdasar catatan."
+            instruction = "Ringkas rapat menjadi poin keputusan, PIC, dan tenggat dalam 30 detik baca."
+        ),
+        SkillModuleItem(
+            id = "sk-energy",
+            name = "Focus My Energy",
+            description = "Menyesuaikan daftar tugas dengan level fokus saat ini.",
+            category = "Produktivitas",
+            badge = "Harian",
+            active = true,
+            instruction = "Urutkan prioritas tugas dari beban kognitif ringan ke berat."
         ),
         SkillModuleItem(
             id = "sk-compose",
-            name = "Compose M3 Expressive Architect",
-            description = "Hasilkan komponen Jetpack Compose sesuai token NawakTheme & kontras AA.",
-            category = "Coding",
-            badge = "Android 17",
+            name = "Android 17 Expressive Architect",
+            description = "Menulis kode Kotlin & Jetpack Compose sesuai Material 3 Expressive.",
+            category = "Dev",
+            badge = "API 37",
             active = true,
-            instruction = "Gunakan NawakTheme, spring physics, edge-to-edge, dan komponen Compose modular."
+            instruction = "Gunakan token NawakTheme, edge-to-edge, dan komponen Compose modular."
         ),
         SkillModuleItem(
             id = "sk-qa",
@@ -549,15 +628,15 @@ object NawakPreviewDefaults {
     )
 
     val defaultLaunchSteps = listOf(
-        PlanStepItem("01", "Selaraskan Theme Engine", "13 Palet Launcher + WCAG AA >= 4.5:1"),
-        PlanStepItem("02", "Finalisasi 9 Layar Mockup", "Onboarding sampai Profile terhubung penuh"),
-        PlanStepItem("03", "Build & Rilis APK v0.3.2", "CI GitHub Actions + Self-Updater in-app")
+        PlanStepItem("01", "Selaraskan 3 Mode Inti", "NawakNgobrol + Studio + Live"),
+        PlanStepItem("02", "Google Flow Media & PDF", "Gambar, Video & Dokumen siap unduh"),
+        PlanStepItem("03", "Build & Rilis APK v0.4.0", "Android 17 (API 37) Self-Updater")
     )
 
     fun initialConversations(): List<ConversationItem> = listOf(
         ConversationItem(
             id = "conv-launch",
-            title = "Tema Material 3 Expressive Android 17",
+            title = "Token Warna Aurora Android 17",
             mode = BottomSwitchMode.OBROLAN,
             pinned = true,
             bucket = "Hari Ini",
@@ -571,23 +650,23 @@ object NawakPreviewDefaults {
                 PreviewMessage(
                     id = "msg-2",
                     role = MessageRole.ASSISTANT,
-                    text = "Siap, Nawak! Ini komponen tombol kapsul Material 3 Expressive dengan sentuhan spring physics dan sudut kapsul penuh:",
+                    text = "Siap, Nawak! Ini komponen tombol kapsul Material 3 Expressive dengan sudut kapsul penuh dan warna dinamis Android 17:",
                     timestamp = "09:41",
-                    modelLabel = "Nawak Pro",
-                    agentLabel = "Coding Pro",
-                    liveStatus = "Auto-Combo OmniRoute",
+                    modelLabel = "Nawak Santai",
+                    agentLabel = "NawakNgobrol",
+                    liveStatus = "Siap membantu",
                     latencyMs = 142,
                     codeLang = "kotlin",
                     codeTitle = "NawakButton.kt",
                     codeText = "@Composable\nfun NawakExpressiveButton(\n    label: String,\n    onClick: () -> Unit\n) {\n    Button(\n        onClick = onClick,\n        shape = CircleShape,\n        colors = ButtonDefaults.buttonColors(\n            containerColor = MaterialTheme.colorScheme.primary\n        )\n    ) {\n        Text(label, fontWeight = FontWeight.Bold)\n    }\n}",
-                    noteText = "Pastikan corner radius dock memakai 28dp / CircleShape dan motion spring damping 0.78f agar konsisten dengan Mockup 01–09.",
+                    noteText = "Corner radius dock memakai 28dp / CircleShape dengan warna palet aktif agar selaras di Android & Web.",
                     steps = defaultLaunchSteps
                 )
             )
         ),
         ConversationItem(
-            id = "conv-omni",
-            title = "Audit OmniRoute 3x Multi-Agent",
+            id = "conv-studio-3x",
+            title = "Rancang UI Android 17 NawakAi & palet",
             mode = BottomSwitchMode.STUDIO,
             pinned = true,
             bucket = "Hari Ini",
@@ -595,7 +674,7 @@ object NawakPreviewDefaults {
                 PreviewMessage(
                     id = "msg-3",
                     role = MessageRole.USER,
-                    text = "Jalankan 3 agen paralel untuk audit seluruh 9 layar NawakAi sebelum rilis APK v0.3.2.",
+                    text = "Rapikan NawakStudio dengan Live Preview dan Code Editor agar selaras di Android 17 & Web.",
                     timestamp = "08:15"
                 )
             )
@@ -636,6 +715,21 @@ class NawakLocalStore(context: Context) {
 
     fun saveServerUrl(url: String) = prefs.edit().putString("server_url", url.trim()).apply()
 
+    fun loadLanAccessEnabled(): Boolean = prefs.getBoolean("lan_access_enabled", false)
+    fun saveLanAccessEnabled(v: Boolean) = prefs.edit().putBoolean("lan_access_enabled", v).apply()
+
+    fun loadLanServerUrl(): String = prefs.getString("lan_server_url", "") ?: ""
+    fun saveLanServerUrl(url: String) = prefs.edit().putString("lan_server_url", url.trim()).apply()
+
+    fun loadAppBubbles(): Boolean = prefs.getBoolean("android17_app_bubbles", true)
+    fun saveAppBubbles(v: Boolean) = prefs.edit().putBoolean("android17_app_bubbles", v).apply()
+
+    fun loadLiveUpdates(): Boolean = prefs.getBoolean("android17_live_updates", true)
+    fun saveLiveUpdates(v: Boolean) = prefs.edit().putBoolean("android17_live_updates", v).apply()
+
+    fun loadHandoffApi(): Boolean = prefs.getBoolean("android17_handoff_api", true)
+    fun saveHandoffApi(v: Boolean) = prefs.edit().putBoolean("android17_handoff_api", v).apply()
+
     fun loadOnboardingDone(): Boolean = prefs.getBoolean("onboarding_done", false)
     fun saveOnboardingDone(done: Boolean) = prefs.edit().putBoolean("onboarding_done", done).apply()
 
@@ -671,7 +765,7 @@ class NawakLocalStore(context: Context) {
         prefs.edit().putString("visual_answer_mode", mode.id).apply()
 
     fun loadAgentPersona(): AgentPersona =
-        AgentPersona.fromId(prefs.getString("agent_persona", AgentPersona.STUDIO_3X.id))
+        AgentPersona.fromId(prefs.getString("agent_persona", AgentPersona.NAWAK_PRO.id))
 
     fun saveAgentPersona(persona: AgentPersona) =
         prefs.edit().putString("agent_persona", persona.id).apply()
@@ -919,6 +1013,22 @@ class NawakLocalStore(context: Context) {
                     } else {
                         emptyList()
                     }
+                    val mediaObj = mObj.optJSONObject("media")
+                    val media = if (mediaObj != null) {
+                        val url = mediaObj.optString("url", "")
+                        if (url.isNotBlank()) {
+                            MediaAttachmentData(
+                                kind = mediaObj.optString("kind", "pdf"),
+                                url = url,
+                                filename = mediaObj.optString("filename", "nawakai-file"),
+                                title = mediaObj.optString("title", "").ifBlank { null },
+                                mimeType = mediaObj.optString("mimeType", "").ifBlank { null },
+                                sizeBytes = if (mediaObj.has("sizeBytes")) mediaObj.optLong("sizeBytes") else null,
+                                pageCount = if (mediaObj.has("pageCount")) mediaObj.optInt("pageCount") else null
+                            )
+                        } else null
+                    } else null
+
                     val feedbackName = mObj.optString("feedback", MessageFeedback.NONE.name)
                     val feedback = MessageFeedback.entries.firstOrNull { it.name == feedbackName } ?: MessageFeedback.NONE
                     PreviewMessage(
@@ -929,7 +1039,7 @@ class NawakLocalStore(context: Context) {
                         modelLabel = mObj.optString("modelLabel", "").ifBlank { null },
                         agentLabel = mObj.optString("agentLabel", "").ifBlank { null },
                         liveStatus = mObj.optString("liveStatus", "").ifBlank { null },
-                        latencyMs = if (mObj.has("latencyMs")) mObj.getLong("latencyMs") else null,
+                        latencyMs = if (mObj.has("latencyMs")) mObj.optLong("latencyMs") else null,
                         steps = steps,
                         codeLang = mObj.optString("codeLang", "").ifBlank { null },
                         codeTitle = mObj.optString("codeTitle", "").ifBlank { null },
@@ -937,6 +1047,7 @@ class NawakLocalStore(context: Context) {
                         noteText = mObj.optString("noteText", "").ifBlank { null },
                         groundingSources = sources,
                         attachmentLabel = mObj.optString("attachmentLabel", "").ifBlank { null },
+                        media = media,
                         isStreaming = false,
                         hasError = mObj.optBoolean("hasError", false),
                         feedback = feedback
@@ -979,6 +1090,17 @@ class NawakLocalStore(context: Context) {
                 if (msg.codeText != null) mObj.put("codeText", msg.codeText)
                 if (msg.noteText != null) mObj.put("noteText", msg.noteText)
                 if (msg.attachmentLabel != null) mObj.put("attachmentLabel", msg.attachmentLabel)
+                if (msg.media != null) {
+                    mObj.put("media", JSONObject().apply {
+                        put("kind", msg.media.kind)
+                        put("url", msg.media.url)
+                        put("filename", msg.media.filename)
+                        if (msg.media.title != null) put("title", msg.media.title)
+                        if (msg.media.mimeType != null) put("mimeType", msg.media.mimeType)
+                        if (msg.media.sizeBytes != null) put("sizeBytes", msg.media.sizeBytes)
+                        if (msg.media.pageCount != null) put("pageCount", msg.media.pageCount)
+                    })
+                }
                 if (msg.hasError) mObj.put("hasError", true)
                 if (msg.feedback != MessageFeedback.NONE) mObj.put("feedback", msg.feedback.name)
                 if (msg.steps.isNotEmpty()) {
@@ -1013,7 +1135,7 @@ class NawakLocalStore(context: Context) {
     fun exportBackupJsonString(): String {
         val root = JSONObject().apply {
             put("app", "NawakAi")
-            put("version", "0.3.2")
+            put("version", "0.4.0")
             put("nickname", loadNickname())
             put("handle", loadProfileHandle())
             put("palette", loadPalette().name)

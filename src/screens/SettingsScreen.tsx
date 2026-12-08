@@ -68,6 +68,16 @@ interface SettingsScreenProps {
   onVisualAnswerModeChange: (m: VisualAnswerMode) => void;
   homeSuggestions: boolean;
   onToggleHomeSuggestions: (v: boolean) => void;
+  appBubbles: boolean;
+  onToggleAppBubbles: (v: boolean) => void;
+  liveUpdates: boolean;
+  onToggleLiveUpdates: (v: boolean) => void;
+  handoffApi: boolean;
+  onToggleHandoffApi: (v: boolean) => void;
+  lanAccessEnabled: boolean;
+  onToggleLanAccessEnabled: (v: boolean) => void;
+  lanServerUrl: string;
+  onLanServerUrlChange: (url: string) => void;
   onOpenDestination: (dest: NawakDestination) => void;
   onOpenDockCustomizer: () => void;
   onShowOnboarding: () => void;
@@ -111,6 +121,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onVisualAnswerModeChange,
   homeSuggestions,
   onToggleHomeSuggestions,
+  appBubbles,
+  onToggleAppBubbles,
+  liveUpdates,
+  onToggleLiveUpdates,
+  handoffApi,
+  onToggleHandoffApi,
+  lanAccessEnabled,
+  onToggleLanAccessEnabled,
+  lanServerUrl,
+  onLanServerUrlChange,
   onOpenDestination,
   onOpenDockCustomizer,
   onShowOnboarding,
@@ -604,6 +624,98 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <p className="mt-1 text-[11px] text-[var(--nawak-text-muted)]">{p.desc}</p>
               </button>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Section: Android 17 Native */}
+      <section className="space-y-2.5">
+        <div className="px-1 text-xs font-semibold text-[var(--nawak-text-muted)]">
+          Android 17 Native (API 37)
+        </div>
+
+        <div className="rounded-[26px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4 space-y-3">
+          {([
+            {
+              title: 'App Bubbles',
+              desc: 'Tampilkan percakapan NawakNgobrol dalam jendela gelembung melayang.',
+              checked: appBubbles,
+              onToggle: onToggleAppBubbles,
+            },
+            {
+              title: 'Live Updates (ProgressStyle)',
+              desc: 'Notifikasi progres langsung saat NawakStudio atau Google Flow memproses tugas.',
+              checked: liveUpdates,
+              onToggle: onToggleLiveUpdates,
+            },
+            {
+              title: 'Handoff API (Continue On)',
+              desc: 'Lanjutkan sesi secara instan ke perangkat tablet atau desktop terhubung.',
+              checked: handoffApi,
+              onToggle: onToggleHandoffApi,
+            },
+          ] as const).map((item) => (
+            <div
+              key={item.title}
+              className="flex min-h-[48px] items-center justify-between gap-3 border-b border-[var(--nawak-border)]/60 pb-3 last:border-b-0 last:pb-0"
+            >
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[var(--nawak-text)]">{item.title}</div>
+                <div className="text-xs text-[var(--nawak-text-muted)]">{item.desc}</div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={item.checked}
+                onClick={() => item.onToggle(!item.checked)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition cursor-pointer ${
+                  item.checked ? 'bg-[var(--nawak-primary)]' : 'bg-[var(--nawak-border)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                    item.checked ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+          ))}
+
+          <div className="border-t border-[var(--nawak-border)]/60 pt-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[var(--nawak-text)]">
+                  Akses LAN Lokal
+                </div>
+                <div className="text-xs text-[var(--nawak-text-muted)]">
+                  Hubungkan aplikasi Android ke host lokal jaringan yang sama (opsional).
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={lanAccessEnabled}
+                onClick={() => onToggleLanAccessEnabled(!lanAccessEnabled)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition cursor-pointer ${
+                  lanAccessEnabled ? 'bg-[var(--nawak-primary)]' : 'bg-[var(--nawak-border)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                    lanAccessEnabled ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+            {lanAccessEnabled && (
+              <input
+                type="url"
+                value={lanServerUrl}
+                onChange={(e) => onLanServerUrlChange(e.target.value)}
+                placeholder="http://192.168.1.10:3000"
+                className="min-h-[42px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-xs text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:border-[var(--nawak-primary)] focus:outline-none"
+              />
+            )}
           </div>
         </div>
       </section>

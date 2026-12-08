@@ -1,21 +1,33 @@
 package com.nawakai.fsw
 
-import com.nawakai.fsw.state.GroundingSourceItem
-import com.nawakai.fsw.state.LanguageCode
-import com.nawakai.fsw.state.MessageRole
-import com.nawakai.fsw.state.PersonalityMode
-import com.nawakai.fsw.state.PreviewMessage
-import com.nawakai.fsw.state.StudioAgentResultItem
-
+import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.nawakai.fsw.state.FlowGenerateKind
+import com.nawakai.fsw.state.GroundingSourceItem
+import com.nawakai.fsw.state.LanguageCode
+import com.nawakai.fsw.state.MediaAttachmentData
+import com.nawakai.fsw.state.MessageRole
+import com.nawakai.fsw.state.NawakPreviewDefaults
+import com.nawakai.fsw.state.PersonalityMode
+import com.nawakai.fsw.state.PreviewMessage
+import com.nawakai.fsw.state.StudioAgentMode
+import com.nawakai.fsw.state.StudioAgentNoteItem
+import com.nawakai.fsw.state.StudioAgentResultItem
+import com.nawakai.fsw.state.StudioBuildFileItem
+import com.nawakai.fsw.state.StudioBuildResultData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -37,9 +49,23 @@ data class ServerStreamResult(
     val cancelled: Boolean = false
 )
 
+data class FlowGenerateResponse(
+    val ok: Boolean,
+    val kind: String = "",
+    val summary: String = "",
+    val media: MediaAttachmentData? = null,
+    val error: String? = null
+)
+
 data class StudioRunResponse(
     val ok: Boolean,
     val agents: List<StudioAgentResultItem> = emptyList(),
+    val error: String? = null
+)
+
+data class StudioBuildResponse(
+    val ok: Boolean,
+    val result: StudioBuildResultData? = null,
     val error: String? = null
 )
 
@@ -52,32 +78,14 @@ data class HealthCheckResponse(
 data class LiveTurnResponse(
     val ok: Boolean,
     val reply: String = "",
-    val error: String? = null
-)
-
-data class OmniBrainLogEvent(
-    val id: String,
-    val endpoint: String,
-    val model: String,
-    val latencyMs: Long,
-    val ok: Boolean
-)
-
-data class OmniBrainStatusResult(
-    val ok: Boolean,
-    val gateway: String = "agent-itsmefsw / OmniBrain Bridge",
-    val circuitState: String = "CLOSED",
-    val activeRoute: String = "Primary · Gemini Hydrogen",
-    val avgLatencyMs: Long = 142L,
-    val comboScore: Double = 0.94,
-    val mcpToolsCount: Int = 25,
-    val recentEvents: List<OmniBrainLogEvent> = emptyList(),
+    val targetMode: String = "none",
+    val actionType: String = "chat",
+    val actionPrompt: String = "",
     val error: String? = null
 )
 
 object NawakApiClient {
-
-    private fun normalizeBaseUrl(raw: String): String {
+    fun normalizeBaseUrl(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')
         if (trimmed.isEmpty()) return ""
         return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
@@ -87,15 +95,34 @@ object NawakApiClient {
         }
     }
 
-    suspend fun probeServer(baseUrlRaw: String): HealthCheckResponse = withContext(Dispatchers.IO) {
-        val base = normalizeBaseUrl(baseUrlRaw)
-        if (base.isEmpty()) {
-            return@withContext HealthCheckResponse(
-                ok = false,
-                message = "Masukkan URL Server NawakAi Web (https://...) atau gateway LAN di OmniBrain.",
-                latencyMs = 0L
-            )
+    fun resolveCandidateUrls(
+        primaryUrlRaw: String,
+        lanEnabled: Boolean = false,
+        lanUrlRaw: String = ""
+    ): List<String> {
+        val candidates = mutableListOf<String>()
+        if (lanEnabled) {
+            val lan = normalizeBaseUrl(lanUrlRaw)
+            if (lan.isNotBlank()) candidates.add(lan)
         }
+        val primary = normalizeBaseUrl(primaryUrlRaw).ifBlank { NawakPreviewDefaults.DEFAULT_SERVER_URL }
+        if (!candidates.contains(primary)) candidates.add(primary)
+        if (!candidates.contains(NawakPreviewDefaults.DEFAULT_SERVER_URL)) {
+            candidates.add(NawakPreviewDefaults.DEFAULT_SERVER_URL)
+        }
+        return candidates
+    }
+
+    private fun resolveMediaAbsoluteUrl(baseUrl: String, rawMediaUrl: String): String {
+        if (rawMediaUrl.startsWith("http://") || rawMediaUrl.startsWith("https://")) {
+            return rawMediaUrl
+        }
+        val cleanPath = if (rawMediaUrl.startsWith("/")) rawMediaUrl else "/$rawMediaUrl"
+        return "$baseUrl$cleanPath"
+    }
+
+    suspend fun probeServer(baseUrlRaw: String): HealthCheckResponse = withContext(Dispatchers.IO) {
+        val base = normalizeBaseUrl(baseUrlRaw).ifBlank { NawakPreviewDefaults.DEFAULT_SERVER_URL }
         val start = System.currentTimeMillis()
         var conn: HttpURLConnection? = null
         try {
@@ -109,7 +136,7 @@ object NawakApiClient {
             val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.readText().orEmpty()
             if (code in 200..299) {
-                HealthCheckResponse(ok = true, message = "Terhubung (HTTP $code) · ${latency}ms", latencyMs = latency)
+                HealthCheckResponse(ok = true, message = "Terhubung · ${latency}ms", latencyMs = latency)
             } else {
                 HealthCheckResponse(ok = false, message = "HTTP $code: $body", latencyMs = latency)
             }
@@ -125,8 +152,27 @@ object NawakApiClient {
         }
     }
 
+    suspend fun fetchImageBitmap(url: String): Bitmap? = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 20000
+            }
+            if (conn.responseCode !in 200..299) return@withContext null
+            conn.inputStream.use { BitmapFactory.decodeStream(it) }
+        } catch (err: Exception) {
+            if (err is CancellationException) throw err
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
     suspend fun streamChat(
         baseUrlRaw: String,
+        lanEnabled: Boolean = false,
+        lanUrlRaw: String = "",
         prompt: String,
         history: List<PreviewMessage>,
         personality: PersonalityMode,
@@ -136,348 +182,341 @@ object NawakApiClient {
         attachmentLabel: String = "",
         onDelta: suspend (String) -> Unit
     ): ServerStreamResult = withContext(Dispatchers.IO) {
-        val base = normalizeBaseUrl(baseUrlRaw)
-        if (base.isEmpty()) {
-            return@withContext ServerStreamResult(
-                ok = false,
-                text = "",
-                error = "URL server NawakAi belum diisi. Atur URL Web Preview kamu di menu OmniBrain terlebih dahulu."
-            )
-        }
-
-        val start = System.currentTimeMillis()
-        var conn: HttpURLConnection? = null
-        val accumulated = StringBuilder()
-        try {
-            conn = (URL("$base/api/chat/stream").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 12000
-                readTimeout = 60000
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("Accept", "text/event-stream")
-            }
-
-            val payload = JSONObject().apply {
-                put("prompt", prompt)
-                put("personality", personality.id)
-                put("language", language.code)
-                put("workspaceProject", workspaceBrief)
-                put("attachmentLabel", attachmentLabel)
-                val histArr = JSONArray()
-                history.takeLast(10).forEach { m ->
-                    histArr.put(JSONObject().apply {
-                        put("role", if (m.role == MessageRole.USER) "user" else "assistant")
-                        put("text", m.text)
-                    })
+        val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
+        var lastErr = "Gagal menghubungi server NawakAi."
+        for (base in candidates) {
+            val start = System.currentTimeMillis()
+            var conn: HttpURLConnection? = null
+            val accumulated = StringBuilder()
+            try {
+                conn = (URL("$base/api/chat/stream").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 12000
+                    readTimeout = 60000
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "text/event-stream")
                 }
-                put("history", histArr)
-                val skillArr = JSONArray()
-                activeSkills.forEach { skillArr.put(it) }
-                put("activeSkills", skillArr)
-            }
+                val payload = JSONObject().apply {
+                    put("prompt", prompt)
+                    put("personality", personality.id)
+                    put("language", language.code)
+                    put("workspaceProject", workspaceBrief)
+                    put("attachmentLabel", attachmentLabel)
+                    val histArr = JSONArray()
+                    history.takeLast(10).forEach { m ->
+                        histArr.put(JSONObject().apply {
+                            put("role", if (m.role == MessageRole.USER) "user" else "assistant")
+                            put("text", m.text)
+                        })
+                    }
+                    put("history", histArr)
+                    val skillArr = JSONArray()
+                    activeSkills.forEach { skillArr.put(it) }
+                    put("activeSkills", skillArr)
+                }
+                conn.outputStream.use { os ->
+                    os.write(payload.toString().toByteArray(Charsets.UTF_8))
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val errBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                    lastErr = "HTTP $code dari server: $errBody"
+                    if (code in 500..599 && base != candidates.last()) continue
+                    return@withContext ServerStreamResult(ok = false, text = "", error = lastErr)
+                }
 
-            conn.outputStream.use { os ->
-                os.write(payload.toString().toByteArray(Charsets.UTF_8))
-            }
+                var finalModel: String? = null
+                var finalLatency: Long? = null
+                var groundingSources: List<GroundingSourceItem> = emptyList()
+                var streamErr: String? = null
 
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                val errBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
-                return@withContext ServerStreamResult(
-                    ok = false,
-                    text = "",
-                    error = "HTTP $code dari server: $errBody"
-                )
-            }
-
-            var finalModel: String? = null
-            var finalLatency: Long? = null
-            var groundingSources: List<GroundingSourceItem> = emptyList()
-            var streamErr: String? = null
-
-            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
-                var line = reader.readLine()
-                while (line != null && isActive) {
-                    val trimmedLine = line.trim()
-                    if (trimmedLine.startsWith("data: ")) {
-                        val jsonStr = trimmedLine.removePrefix("data: ").trim()
-                        if (jsonStr.isNotEmpty()) {
-                            runCatching {
-                                val obj = JSONObject(jsonStr)
-                                when (obj.optString("type")) {
-                                    "delta" -> {
-                                        val delta = obj.optString("text", "")
-                                        if (delta.isNotEmpty()) {
-                                            accumulated.append(delta)
-                                            withContext(Dispatchers.Main) {
-                                                onDelta(accumulated.toString())
+                BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
+                    var line = reader.readLine()
+                    while (line != null && isActive) {
+                        val trimmedLine = line.trim()
+                        if (trimmedLine.startsWith("data: ")) {
+                            val jsonStr = trimmedLine.removePrefix("data: ").trim()
+                            if (jsonStr.isNotEmpty()) {
+                                runCatching {
+                                    val obj = JSONObject(jsonStr)
+                                    when (obj.optString("type")) {
+                                        "delta" -> {
+                                            val delta = obj.optString("text", "")
+                                            if (delta.isNotEmpty()) {
+                                                accumulated.append(delta)
+                                                withContext(Dispatchers.Main) {
+                                                    onDelta(accumulated.toString())
+                                                }
                                             }
                                         }
-                                    }
-                                    "done" -> {
-                                        finalModel = obj.optString("model", "gemini-4-hydrogen")
-                                        finalLatency = obj.optLong("latencyMs", System.currentTimeMillis() - start)
-                                        val srcArr = obj.optJSONArray("groundingSources")
-                                        if (srcArr != null) {
-                                            groundingSources = (0 until srcArr.length()).mapNotNull { i ->
-                                                val sObj = srcArr.optJSONObject(i) ?: return@mapNotNull null
-                                                val uri = sObj.optString("uri", "")
-                                                if (uri.isBlank()) null else GroundingSourceItem(
-                                                    title = sObj.optString("title", uri),
-                                                    uri = uri
-                                                )
+                                        "done" -> {
+                                            finalModel = obj.optString("model", "NawakNgobrol")
+                                            finalLatency = obj.optLong("latencyMs", System.currentTimeMillis() - start)
+                                            val srcArr = obj.optJSONArray("groundingSources")
+                                            if (srcArr != null) {
+                                                groundingSources = (0 until srcArr.length()).mapNotNull { i ->
+                                                    val sObj = srcArr.optJSONObject(i) ?: return@mapNotNull null
+                                                    val uri = sObj.optString("uri", "")
+                                                    if (uri.isBlank()) null else GroundingSourceItem(
+                                                        title = sObj.optString("title", uri),
+                                                        uri = uri
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                    "error" -> {
-                                        streamErr = obj.optString("error", "Streaming gagal")
+                                        "error" -> {
+                                            streamErr = obj.optString("error", "Streaming gagal")
+                                        }
                                     }
                                 }
                             }
                         }
+                        line = reader.readLine()
                     }
-                    line = reader.readLine()
                 }
-            }
 
-            if (!isActive) {
-                return@withContext ServerStreamResult(
-                    ok = false,
-                    text = accumulated.toString(),
-                    cancelled = true
-                )
-            }
+                if (!isActive) {
+                    return@withContext ServerStreamResult(
+                        ok = false,
+                        text = accumulated.toString(),
+                        cancelled = true
+                    )
+                }
 
-            if (streamErr != null) {
-                ServerStreamResult(ok = false, text = accumulated.toString(), error = streamErr)
-            } else {
-                ServerStreamResult(
-                    ok = true,
-                    text = accumulated.toString(),
-                    model = finalModel ?: "gemini-4-hydrogen",
-                    latencyMs = finalLatency ?: (System.currentTimeMillis() - start),
-                    groundingSources = groundingSources
-                )
+                return@withContext if (streamErr != null) {
+                    ServerStreamResult(ok = false, text = accumulated.toString(), error = streamErr)
+                } else {
+                    ServerStreamResult(
+                        ok = true,
+                        text = accumulated.toString(),
+                        model = finalModel ?: "NawakNgobrol",
+                        latencyMs = finalLatency ?: (System.currentTimeMillis() - start),
+                        groundingSources = groundingSources
+                    )
+                }
+            } catch (err: Exception) {
+                if (err is CancellationException) throw err
+                lastErr = err.message ?: lastErr
+                if (base == candidates.last()) {
+                    return@withContext ServerStreamResult(
+                        ok = false,
+                        text = accumulated.toString(),
+                        error = lastErr
+                    )
+                }
+            } finally {
+                conn?.disconnect()
             }
-        } catch (err: Exception) {
-            if (err is CancellationException) {
-                throw err
-            }
-            ServerStreamResult(
-                ok = false,
-                text = accumulated.toString(),
-                error = err.message ?: "Gagal menghubungi server NawakAi."
-            )
-        } finally {
-            conn?.disconnect()
         }
+        ServerStreamResult(ok = false, text = "", error = lastErr)
     }
 
-    suspend fun runStudioParallel(
+    suspend fun generateFlowMedia(
         baseUrlRaw: String,
+        lanEnabled: Boolean = false,
+        lanUrlRaw: String = "",
+        prompt: String,
+        kind: FlowGenerateKind,
+        language: LanguageCode,
+        personality: PersonalityMode
+    ): FlowGenerateResponse = withContext(Dispatchers.IO) {
+        val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
+        var lastErr = "Gagal menghasilkan konten Google Flow."
+        for (base in candidates) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$base/api/flow/generate").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 15000
+                    readTimeout = if (kind == FlowGenerateKind.VIDEO) 180000 else 60000
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val body = JSONObject().apply {
+                    put("prompt", prompt)
+                    put("kind", kind.id)
+                    put("language", language.code)
+                    put("personality", personality.id)
+                }
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.readText().orEmpty()
+                val obj = runCatching { JSONObject(raw) }.getOrNull()
+                if (code !in 200..299 || obj == null || !obj.optBoolean("ok", false)) {
+                    lastErr = obj?.optString("error", "HTTP $code").orEmpty().ifBlank { "HTTP $code" }
+                    if (code in 500..599 && base != candidates.last()) continue
+                    return@withContext FlowGenerateResponse(ok = false, error = lastErr)
+                }
+                val mObj = obj.optJSONObject("media")
+                val media = if (mObj != null) {
+                    val absUrl = resolveMediaAbsoluteUrl(base, mObj.optString("url", ""))
+                    MediaAttachmentData(
+                        kind = mObj.optString("kind", kind.id),
+                        url = absUrl,
+                        filename = mObj.optString("filename", "nawakai-${kind.id}"),
+                        title = mObj.optString("title", "").ifBlank { null },
+                        mimeType = mObj.optString("mimeType", "").ifBlank { null },
+                        sizeBytes = if (mObj.has("sizeBytes")) mObj.optLong("sizeBytes") else null,
+                        pageCount = if (mObj.has("pageCount")) mObj.optInt("pageCount") else null
+                    )
+                } else null
+                return@withContext FlowGenerateResponse(
+                    ok = true,
+                    kind = obj.optString("kind", kind.id),
+                    summary = obj.optString("summary", ""),
+                    media = media
+                )
+            } catch (err: Exception) {
+                if (err is CancellationException) throw err
+                lastErr = err.message ?: lastErr
+                if (base == candidates.last()) {
+                    return@withContext FlowGenerateResponse(ok = false, error = lastErr)
+                }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+        FlowGenerateResponse(ok = false, error = lastErr)
+    }
+
+    suspend fun buildStudioProject(
+        baseUrlRaw: String,
+        lanEnabled: Boolean = false,
+        lanUrlRaw: String = "",
         prompt: String,
         systemInstruction: String,
-        useJsonSchema: Boolean,
-        useGrounding: Boolean,
-        language: LanguageCode
-    ): StudioRunResponse = withContext(Dispatchers.IO) {
-        val base = normalizeBaseUrl(baseUrlRaw)
-        if (base.isEmpty()) {
-            return@withContext StudioRunResponse(
-                ok = false,
-                error = "URL server NawakAi belum diisi. Atur URL Web Preview kamu di menu OmniBrain terlebih dahulu."
-            )
-        }
-
-        var conn: HttpURLConnection? = null
-        try {
-            conn = (URL("$base/api/studio/run").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 15000
-                readTimeout = 60000
-                setRequestProperty("Content-Type", "application/json")
-            }
-
-            val body = JSONObject().apply {
-                put("prompt", prompt)
-                put("systemInstruction", systemInstruction)
-                put("useJsonSchema", useJsonSchema)
-                put("useGrounding", useGrounding)
-                put("mode", "parallel3")
-                put("language", language.code)
-            }
-            conn.outputStream.use { os -> os.write(body.toString().toByteArray(Charsets.UTF_8)) }
-
-            val code = conn.responseCode
-            val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader()?.readText().orEmpty()
-            val parsed = JSONObject(raw)
-            if (code !in 200..299 || !parsed.optBoolean("ok", false)) {
-                return@withContext StudioRunResponse(
-                    ok = false,
-                    error = parsed.optString("error", "HTTP $code gagal memanggil /api/studio/run")
-                )
-            }
-            val arr = parsed.optJSONArray("agents") ?: JSONArray()
-            val list = (0 until arr.length()).map { i ->
-                val a = arr.getJSONObject(i)
-                val srcArr = a.optJSONArray("sources")
-                val sources = if (srcArr != null) {
-                    (0 until srcArr.length()).mapNotNull { j ->
-                        val sObj = srcArr.optJSONObject(j) ?: return@mapNotNull null
-                        val uri = sObj.optString("uri", "")
-                        if (uri.isBlank()) null else GroundingSourceItem(
-                            title = sObj.optString("title", uri),
-                            uri = uri
-                        )
-                    }
-                } else {
-                    emptyList()
+        mode: StudioAgentMode,
+        language: LanguageCode,
+        previousSummary: String = ""
+    ): StudioBuildResponse = withContext(Dispatchers.IO) {
+        val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
+        var lastErr = "Gagal membangun proyek NawakStudio."
+        for (base in candidates) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$base/api/studio/build").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 15000
+                    readTimeout = 90000
+                    setRequestProperty("Content-Type", "application/json")
                 }
-                StudioAgentResultItem(
-                    id = a.optString("id"),
-                    label = a.optString("label"),
-                    model = a.optString("model", "gemini-4-hydrogen"),
-                    latencyMs = a.optLong("latencyMs", 0L),
-                    text = a.optString("text", ""),
-                    sources = sources
+                val body = JSONObject().apply {
+                    put("prompt", prompt)
+                    put("systemInstruction", systemInstruction)
+                    put("mode", mode.id)
+                    put("language", language.code)
+                    if (previousSummary.isNotBlank()) put("previousSummary", previousSummary)
+                }
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.readText().orEmpty()
+                val obj = runCatching { JSONObject(raw) }.getOrNull()
+                if (code !in 200..299 || obj == null || !obj.optBoolean("ok", false)) {
+                    lastErr = obj?.optString("error", "HTTP $code").orEmpty().ifBlank { "HTTP $code" }
+                    if (code in 500..599 && base != candidates.last()) continue
+                    return@withContext StudioBuildResponse(ok = false, error = lastErr)
+                }
+                val filesArr = obj.optJSONArray("files") ?: JSONArray()
+                val files = (0 until filesArr.length()).mapNotNull { idx ->
+                    val f = filesArr.optJSONObject(idx) ?: return@mapNotNull null
+                    StudioBuildFileItem(
+                        path = f.optString("path", "file-$idx.txt"),
+                        language = f.optString("language", "text"),
+                        content = f.optString("content", "")
+                    )
+                }
+                val notesArr = obj.optJSONArray("agentNotes") ?: JSONArray()
+                val notes = (0 until notesArr.length()).mapNotNull { idx ->
+                    val n = notesArr.optJSONObject(idx) ?: return@mapNotNull null
+                    StudioAgentNoteItem(
+                        id = n.optString("id", "note-$idx"),
+                        label = n.optString("label", "Ringkasan"),
+                        summary = n.optString("summary", "")
+                    )
+                }
+                return@withContext StudioBuildResponse(
+                    ok = true,
+                    result = StudioBuildResultData(
+                        appTitle = obj.optString("appTitle", "NawakStudio App"),
+                        summary = obj.optString("summary", ""),
+                        previewHtml = obj.optString("previewHtml", ""),
+                        files = files,
+                        agentNotes = notes
+                    )
                 )
+            } catch (err: Exception) {
+                if (err is CancellationException) throw err
+                lastErr = err.message ?: lastErr
+                if (base == candidates.last()) {
+                    return@withContext StudioBuildResponse(ok = false, error = lastErr)
+                }
+            } finally {
+                conn?.disconnect()
             }
-            StudioRunResponse(ok = true, agents = list)
-        } catch (err: Exception) {
-            if (err is CancellationException) throw err
-            StudioRunResponse(ok = false, error = err.message ?: "Eksekusi NawakStudio gagal.")
-        } finally {
-            conn?.disconnect()
         }
+        StudioBuildResponse(ok = false, error = lastErr)
     }
 
     suspend fun sendLiveTurn(
         baseUrlRaw: String,
+        lanEnabled: Boolean = false,
+        lanUrlRaw: String = "",
         transcript: String,
         personality: PersonalityMode,
         language: LanguageCode,
         workspaceBrief: String
     ): LiveTurnResponse = withContext(Dispatchers.IO) {
-        val base = normalizeBaseUrl(baseUrlRaw)
-        if (base.isEmpty()) {
-            return@withContext LiveTurnResponse(
-                ok = false,
-                error = "URL server NawakAi belum diisi di OmniBrain."
-            )
+        val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
+        var lastErr = "Tidak dapat terhubung ke server NawakLive."
+        for (base in candidates) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$base/api/live/turn").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 10000
+                    readTimeout = 30000
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val body = JSONObject().apply {
+                    put("transcript", transcript)
+                    put("personality", personality.id)
+                    put("language", language.code)
+                    put("workspaceProject", workspaceBrief)
+                }
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.readText().orEmpty()
+                val obj = runCatching { JSONObject(raw) }.getOrNull()
+                if (code in 200..299 && obj != null && obj.optBoolean("ok", false)) {
+                    return@withContext LiveTurnResponse(
+                        ok = true,
+                        reply = obj.optString("reply", ""),
+                        targetMode = obj.optString("targetMode", "none"),
+                        actionType = obj.optString("actionType", "chat"),
+                        actionPrompt = obj.optString("actionPrompt", "")
+                    )
+                } else {
+                    lastErr = obj?.optString("error", "HTTP $code").orEmpty().ifBlank { "HTTP $code" }
+                    if (code in 500..599 && base != candidates.last()) continue
+                    return@withContext LiveTurnResponse(ok = false, error = lastErr)
+                }
+            } catch (err: Exception) {
+                if (err is CancellationException) throw err
+                lastErr = err.message ?: lastErr
+                if (base == candidates.last()) {
+                    return@withContext LiveTurnResponse(ok = false, error = lastErr)
+                }
+            } finally {
+                conn?.disconnect()
+            }
         }
-        var conn: HttpURLConnection? = null
-        try {
-            conn = (URL("$base/api/live/turn").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 10000
-                readTimeout = 30000
-                setRequestProperty("Content-Type", "application/json")
-            }
-            val body = JSONObject().apply {
-                put("transcript", transcript)
-                put("personality", personality.id)
-                put("language", language.code)
-                put("workspaceProject", workspaceBrief)
-            }
-            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader()?.readText().orEmpty()
-            val obj = JSONObject(raw)
-            if (code in 200..299 && obj.optBoolean("ok", false)) {
-                LiveTurnResponse(ok = true, reply = obj.optString("reply", ""))
-            } else {
-                LiveTurnResponse(ok = false, error = obj.optString("error", "HTTP $code dari server NawakLive."))
-            }
-        } catch (err: Exception) {
-            if (err is CancellationException) throw err
-            LiveTurnResponse(ok = false, error = err.message ?: "Tidak dapat terhubung ke server NawakLive.")
-        } finally {
-            conn?.disconnect()
-        }
-    }
-
-    suspend fun fetchOmniBrainStatus(baseUrlRaw: String): OmniBrainStatusResult = withContext(Dispatchers.IO) {
-        val base = normalizeBaseUrl(baseUrlRaw)
-        if (base.isEmpty()) {
-            return@withContext OmniBrainStatusResult(ok = false, error = "Server belum dikonfigurasi")
-        }
-        var conn: HttpURLConnection? = null
-        try {
-            conn = (URL("$base/api/omnibrain/status").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 6000
-                readTimeout = 6000
-            }
-            val code = conn.responseCode
-            val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader()?.readText().orEmpty()
-            val obj = JSONObject(raw)
-            if (code !in 200..299 || !obj.optBoolean("ok", false)) {
-                return@withContext OmniBrainStatusResult(ok = false, error = "HTTP $code")
-            }
-            val evArr = obj.optJSONArray("recentEvents") ?: JSONArray()
-            val events = (0 until evArr.length()).mapNotNull { idx ->
-                val e = evArr.optJSONObject(idx) ?: return@mapNotNull null
-                OmniBrainLogEvent(
-                    id = e.optString("id", "ev-$idx"),
-                    endpoint = e.optString("endpoint", ""),
-                    model = e.optString("model", ""),
-                    latencyMs = e.optLong("latencyMs", 0L),
-                    ok = e.optBoolean("ok", true)
-                )
-            }
-            OmniBrainStatusResult(
-                ok = true,
-                gateway = obj.optString("gateway", "agent-itsmefsw / OmniBrain Bridge"),
-                circuitState = obj.optString("circuitState", "CLOSED"),
-                activeRoute = obj.optString("activeRoute", "Primary · Gemini Hydrogen"),
-                avgLatencyMs = obj.optLong("avgLatencyMs", 142L),
-                comboScore = obj.optDouble("comboScore", 0.94),
-                mcpToolsCount = obj.optInt("mcpToolsCount", 25),
-                recentEvents = events
-            )
-        } catch (err: Exception) {
-            if (err is CancellationException) throw err
-            OmniBrainStatusResult(ok = false, error = err.message ?: "Gagal mengambil status OmniBrain")
-        } finally {
-            conn?.disconnect()
-        }
-    }
-
-    suspend fun resetOmniBrainCircuit(baseUrlRaw: String): OmniBrainStatusResult = withContext(Dispatchers.IO) {
-        val base = normalizeBaseUrl(baseUrlRaw)
-        if (base.isEmpty()) {
-            return@withContext OmniBrainStatusResult(ok = false, error = "URL server belum diisi")
-        }
-        var conn: HttpURLConnection? = null
-        try {
-            conn = (URL("$base/api/omnibrain/reset-circuit").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 6000
-                readTimeout = 6000
-            }
-            conn.outputStream.use { it.write(ByteArray(0)) }
-            val code = conn.responseCode
-            val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader()?.readText().orEmpty()
-            val obj = JSONObject(raw)
-            if (code in 200..299 && obj.optBoolean("ok", false)) {
-                fetchOmniBrainStatus(base)
-            } else {
-                OmniBrainStatusResult(ok = false, error = "HTTP $code")
-            }
-        } catch (err: Exception) {
-            if (err is CancellationException) throw err
-            OmniBrainStatusResult(ok = false, error = err.message ?: "Gagal memutar rute")
-        } finally {
-            conn?.disconnect()
-        }
+        LiveTurnResponse(ok = false, error = lastErr)
     }
 }
 
@@ -503,7 +542,7 @@ object NawakSystemIntegration {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.nawakai_mascot_foreground)
             .setContentTitle(title)
-            .setContentText(if (finished) "3 Agen NawakStudio selesai" else "Menjalankan agen $step/$total")
+            .setContentText(if (finished) "Tugas NawakAi selesai" else "Memproses langkah $step/$total")
             .setOngoing(!finished)
             .setProgress(total, step, false)
         NotificationManagerCompat.from(context).notify(NOTIF_ID, builder.build())
@@ -517,5 +556,36 @@ object NawakSystemIntegration {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(Intent.createChooser(intent, "Lanjutkan Sesi NawakAi (Handoff)"))
+    }
+
+    fun downloadMediaToDownloads(context: Context, url: String, filename: String, mimeType: String?) {
+        val downloadUrl = if (url.contains("?")) "$url&download=1" else "$url?download=1"
+        runCatching {
+            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+            if (dm != null) {
+                val req = DownloadManager.Request(Uri.parse(downloadUrl))
+                    .setTitle(filename)
+                    .setDescription("Mengunduh file NawakAi")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+                if (!mimeType.isNullOrBlank()) {
+                    req.setMimeType(mimeType)
+                }
+                dm.enqueue(req)
+                Toast.makeText(context, "Mengunduh $filename ke Downloads", Toast.LENGTH_SHORT).show()
+            } else {
+                val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(viewIntent)
+            }
+        }.onFailure {
+            runCatching {
+                val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(viewIntent)
+            }
+        }
     }
 }

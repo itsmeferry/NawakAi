@@ -49,7 +49,11 @@ export interface NawakPersistedState {
   crossDeviceHandoff: boolean;
   activeWorkspaceId: string;
   activeConvId: string;
-  customGatewayUrl: string;
+  appBubbles: boolean;
+  liveUpdates: boolean;
+  handoffApi: boolean;
+  lanAccessEnabled: boolean;
+  lanServerUrl: string;
   conversations: ConversationItem[];
   workspaces: WorkspaceProjectItem[];
   skills: SkillModuleItem[];
@@ -69,7 +73,7 @@ export const INITIAL_STATE: NawakPersistedState = {
   expression: 'hopeful',
   voiceOrbTheme: 'auto',
   surfaceStyle: 'kaca',
-  dockItems: ['home', 'obrolan', 'studio', 'live'],
+  dockItems: ['obrolan', 'studio', 'live', 'workspace'],
   dockStyle: 'glass',
   dockLabelMode: 'icon_label',
   studioMode: 'default',
@@ -79,8 +83,12 @@ export const INITIAL_STATE: NawakPersistedState = {
   googleConnected: true,
   crossDeviceHandoff: true,
   activeWorkspaceId: 'ws-nawakai',
-  activeConvId: 'conv-aurora-token',
-  customGatewayUrl: '',
+  activeConvId: '',
+  appBubbles: true,
+  liveUpdates: true,
+  handoffApi: true,
+  lanAccessEnabled: false,
+  lanServerUrl: '',
   conversations: DEFAULT_CONVERSATIONS,
   workspaces: DEFAULT_WORKSPACES,
   skills: DEFAULT_SKILLS,
@@ -223,6 +231,11 @@ function sanitizeState(raw: Partial<NawakPersistedState>): NawakPersistedState {
     homeSuggestions: raw.homeSuggestions ?? INITIAL_STATE.homeSuggestions,
     googleConnected: raw.googleConnected ?? INITIAL_STATE.googleConnected,
     crossDeviceHandoff: raw.crossDeviceHandoff ?? INITIAL_STATE.crossDeviceHandoff,
+    appBubbles: raw.appBubbles ?? INITIAL_STATE.appBubbles,
+    liveUpdates: raw.liveUpdates ?? INITIAL_STATE.liveUpdates,
+    handoffApi: raw.handoffApi ?? INITIAL_STATE.handoffApi,
+    lanAccessEnabled: raw.lanAccessEnabled ?? INITIAL_STATE.lanAccessEnabled,
+    lanServerUrl: typeof raw.lanServerUrl === 'string' ? raw.lanServerUrl : INITIAL_STATE.lanServerUrl,
     conversations:
       Array.isArray(raw.conversations) && raw.conversations.length > 0
         ? raw.conversations.map((c) => ({

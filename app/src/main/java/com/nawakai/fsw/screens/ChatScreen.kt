@@ -1,7 +1,12 @@
 package com.nawakai.fsw.screens
 
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
@@ -35,17 +38,24 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.NorthEast
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,25 +66,33 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nawakai.fsw.NawakApiClient
+import com.nawakai.fsw.NawakSystemIntegration
 import com.nawakai.fsw.components.CodeBlockCard
 import com.nawakai.fsw.components.NawakMascotAvatar
 import com.nawakai.fsw.components.NawakTopCircleButton
 import com.nawakai.fsw.components.UserInitialsBadge
 import com.nawakai.fsw.state.AgentPersona
-import com.nawakai.fsw.state.BottomSwitchMode
 import com.nawakai.fsw.state.ConversationItem
+import com.nawakai.fsw.state.FlowGenerateKind
+import com.nawakai.fsw.state.MediaAttachmentData
 import com.nawakai.fsw.state.MessageFeedback
 import com.nawakai.fsw.state.MessageRole
+import com.nawakai.fsw.state.NawakCoreMode
 import com.nawakai.fsw.state.NawakExpression
 import com.nawakai.fsw.state.NawakPreviewDefaults
 import com.nawakai.fsw.state.PreviewMessage
@@ -94,17 +112,16 @@ fun ChatScreen(
     workspaces: List<WorkspaceProjectItem>,
     activeWorkspaceId: String,
     onSelectWorkspaceId: (String) -> Unit,
-    bottomMode: BottomSwitchMode,
-    onChangeBottomMode: (BottomSwitchMode) -> Unit,
     draft: String,
     onDraftChange: (String) -> Unit,
     activeAttachment: String?,
     onClearAttachment: () -> Unit,
     onOpenAttachmentPicker: () -> Unit,
     isStreaming: Boolean,
-    onSend: (String?) -> Unit,
+    onSend: (String?, FlowGenerateKind?) -> Unit,
     onStopStreaming: () -> Unit,
     onNewChat: () -> Unit,
+    onSwitchCoreMode: (NawakCoreMode) -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenLive: () -> Unit,
@@ -114,12 +131,16 @@ fun ChatScreen(
     onHandoffShare: () -> Unit
 ) {
     val ext = LocalNawakColors.current
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    var agentMenuOpen by remember { mutableStateOf(false) }
+    var modeMenuOpen by remember { mutableStateOf(false) }
     var wsMenuOpen by remember { mutableStateOf(false) }
+    var plusMenuOpen by remember { mutableStateOf(false) }
+    var selectedFlowKind by rememberSaveable { mutableStateOf<FlowGenerateKind?>(null) }
 
     val messages = conversation?.messages.orEmpty()
     val listState = rememberLazyListState()
+
     LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
@@ -134,7 +155,7 @@ fun ChatScreen(
             .background(MaterialTheme.colorScheme.background)
             .imePadding()
     ) {
-        // Top Bar: Menu + Agent Persona Dropdown + Workspace Dropdown + NewChat & Profile
+        // Clean ChatGPT-style Top Bar: Menu | Compact Mode Dropdown | NewChat (+) | Profile
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -142,166 +163,197 @@ fun ChatScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NawakTopCircleButton(
-                    icon = Icons.Outlined.Menu,
-                    contentDescription = "Drawer",
-                    onClick = onOpenDrawer
-                )
-                Box {
-                    Surface(
-                        onClick = { agentMenuOpen = true },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, ext.cardBorder)
+            NawakTopCircleButton(
+                icon = Icons.Outlined.Menu,
+                contentDescription = "Drawer",
+                onClick = onOpenDrawer
+            )
+
+            Box {
+                Surface(
+                    onClick = { modeMenuOpen = true },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, ext.cardBorder)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            NawakMascotAvatar(
-                                size = 22.dp,
-                                palette = palette,
-                                expression = if (isStreaming) NawakExpression.CURIOUS else agentPersona.expression
-                            )
-                            Text(
-                                text = agentPersona.shortLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
+                        NawakMascotAvatar(
+                            size = 22.dp,
+                            palette = palette,
+                            expression = if (isStreaming) NawakExpression.CURIOUS else agentPersona.expression
+                        )
+                        Text(
+                            text = "NawakNgobrol",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
-                    DropdownMenu(expanded = agentMenuOpen, onDismissRequest = { agentMenuOpen = false }) {
-                        AgentPersona.entries.forEach { persona ->
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(persona.nameLabel, fontWeight = FontWeight.Bold)
-                                        Text(persona.role, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                },
-                                leadingIcon = {
-                                    NawakMascotAvatar(size = 24.dp, palette = palette, expression = persona.expression)
-                                },
-                                onClick = {
-                                    onChangeAgentPersona(persona)
-                                    agentMenuOpen = false
-                                }
-                            )
+                }
+
+                DropdownMenu(expanded = modeMenuOpen, onDismissRequest = { modeMenuOpen = false }) {
+                    NawakCoreMode.entries.forEach { mode ->
+                        val icon = when (mode) {
+                            NawakCoreMode.NGOBROL -> Icons.Outlined.ChatBubbleOutline
+                            NawakCoreMode.STUDIO -> Icons.Outlined.AutoAwesome
+                            NawakCoreMode.LIVE -> Icons.Outlined.GraphicEq
                         }
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(
+                                        mode.label,
+                                        fontWeight = if (mode == NawakCoreMode.NGOBROL) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (mode == NawakCoreMode.NGOBROL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(mode.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            onClick = {
+                                modeMenuOpen = false
+                                onSwitchCoreMode(mode)
+                            }
+                        )
+                    }
+                    HorizontalDivider(color = ext.cardBorder)
+                    AgentPersona.entries.forEach { persona ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(persona.shortLabel, fontWeight = if (persona == agentPersona) FontWeight.Bold else FontWeight.Normal)
+                                    Text("· ${persona.role}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            leadingIcon = {
+                                NawakMascotAvatar(size = 22.dp, palette = palette, expression = persona.expression)
+                            },
+                            onClick = {
+                                onChangeAgentPersona(persona)
+                                modeMenuOpen = false
+                            }
+                        )
                     }
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box {
-                    Surface(
-                        onClick = { wsMenuOpen = true },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, ext.cardBorder)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                        ) {
-                            Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Text(
-                                text = activeWorkspace?.name?.take(12) ?: "Workspace",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                    DropdownMenu(expanded = wsMenuOpen, onDismissRequest = { wsMenuOpen = false }) {
-                        workspaces.forEach { ws ->
-                            DropdownMenuItem(
-                                text = { Text(ws.name, fontWeight = if (ws.id == activeWorkspaceId) FontWeight.Bold else FontWeight.Normal) },
-                                onClick = {
-                                    onSelectWorkspaceId(ws.id)
-                                    wsMenuOpen = false
-                                }
-                            )
-                        }
-                    }
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 NawakTopCircleButton(
                     icon = Icons.Outlined.Add,
-                    contentDescription = "Obrolan baru",
+                    contentDescription = "Percakapan baru",
                     onClick = onNewChat
                 )
                 UserInitialsBadge(nickname = nickname, onClick = onOpenProfile, size = 40.dp)
             }
         }
 
-        // Conversation Body or Empty Hero
+        // Conversation Body or Empty Clean Hero
         if (messages.isEmpty()) {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
             ) {
                 item {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(18.dp))
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         NawakMascotAvatar(
-                            size = 86.dp,
+                            size = 82.dp,
                             palette = palette,
                             expression = expression,
                             framed = true,
-                            frameSize = 102.dp,
+                            frameSize = 98.dp,
                             frameCorner = 28.dp
                         )
                         Text(
-                            text = "Hai $nickname, ada ide apa hari ini?",
+                            text = "Hai, $nickname",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Gunakan Mode Obrolan untuk tanya cepat atau geser ke NawakStudio untuk 3 agen paralel.",
+                            text = "Ngobrol santai, buat gambar, video Google Flow, atau dokumen PDF.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
                 }
-                items(NawakPreviewDefaults.quickStarterChips) { chip ->
-                    val idx = NawakPreviewDefaults.quickStarterChips.indexOf(chip) + 1
+                items(NawakPreviewDefaults.chatFlowStarters) { starter ->
+                    val starterIcon = when (starter.flowKind) {
+                        FlowGenerateKind.IMAGE -> Icons.Outlined.Image
+                        FlowGenerateKind.VIDEO -> Icons.Outlined.Movie
+                        FlowGenerateKind.PDF -> Icons.Outlined.Description
+                        null -> Icons.Outlined.ChatBubbleOutline
+                    }
                     Surface(
-                        onClick = { onSend(chip) },
+                        onClick = { onSend(starter.prompt, starter.flowKind) },
                         shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, ext.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(14.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(
-                                    text = "0$idx",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            starterIcon,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = starter.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = starter.prompt,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                            Text(chip, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Icon(
+                                Icons.Outlined.NorthEast,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
                         }
                     }
                 }
@@ -313,115 +365,144 @@ fun ChatScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp)
+                    .padding(horizontal = 16.dp)
             ) {
                 items(messages, key = { it.id }) { msg ->
                     if (msg.role == MessageRole.USER) {
-                        Row(
-                            horizontalArrangement = Arrangement.End,
+                        Column(
+                            horizontalAlignment = Alignment.End,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.widthIn(max = 310.dp)
-                            ) {
-                                if (!msg.attachmentLabel.isNullOrBlank()) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Text(
-                                            text = "Lampiran: ${msg.attachmentLabel}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
+                            if (!msg.attachmentLabel.isNullOrBlank()) {
                                 Surface(
-                                    shape = RoundedCornerShape(24.dp, 24.dp, 6.dp, 24.dp),
+                                    shape = CircleShape,
                                     color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    modifier = Modifier.padding(bottom = 4.dp)
                                 ) {
                                     Text(
-                                        text = msg.text,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                        text = msg.attachmentLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                             }
+                            Surface(
+                                shape = RoundedCornerShape(24.dp, 24.dp, 6.dp, 24.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, ext.cardBorder),
+                                modifier = Modifier.widthIn(max = 310.dp)
+                            ) {
+                                Text(
+                                    text = msg.text,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                )
+                            }
                         }
                     } else {
-                        AssistantMessageBlock(
+                        AssistantMessageCard(
                             msg = msg,
                             palette = palette,
-                            defaultExpression = expression,
-                            activeAgentName = agentPersona.nameLabel,
+                            expression = when {
+                                msg.isStreaming -> NawakExpression.CURIOUS
+                                msg.hasError -> NawakExpression.FRUSTRATED
+                                msg.feedback == MessageFeedback.HELPFUL -> NawakExpression.PROUD
+                                msg.feedback == MessageFeedback.NEEDS_WORK -> NawakExpression.UNSETTLED
+                                else -> expression
+                            },
                             onCopy = onCopy,
                             onSpeakText = onSpeakText,
                             onFeedback = onFeedback,
-                            onHandoffShare = onHandoffShare,
-                            onOpenUrl = { uri -> runCatching { uriHandler.openUri(uri) } }
+                            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                            onDownloadMedia = { media ->
+                                NawakSystemIntegration.downloadMediaToDownloads(
+                                    context = context,
+                                    url = media.url,
+                                    filename = media.filename,
+                                    mimeType = media.mimeType
+                                )
+                            },
+                            onOpenMedia = { media ->
+                                runCatching {
+                                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(media.url)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(i)
+                                }
+                            },
+                            onHandoffShare = onHandoffShare
                         )
                     }
                 }
+                item { Spacer(Modifier.height(6.dp)) }
             }
         }
 
-        // Gemini-style Rounded Bottom Composer + Dual-Mode Switcher (Mockup 03)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        // Single Clean Bottom Input Bar (ChatGPT Style)
+        Surface(
+            color = MaterialTheme.colorScheme.background,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 14.dp, vertical = 8.dp)
                 .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            if (!activeAttachment.isNullOrBlank()) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, ext.cardBorder)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
-                    ) {
-                        Text(
-                            text = activeAttachment,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        IconButton(onClick = onClearAttachment, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Hapus lampiran", modifier = Modifier.size(14.dp))
-                        }
-                    }
-                }
-            }
-
-            // Rounded Composer Pill
             Surface(
-                shape = CircleShape,
+                shape = RoundedCornerShape(26.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(1.dp, ext.cardBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    Surface(
-                        onClick = onOpenAttachmentPicker,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.size(42.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Lampiran", modifier = Modifier.size(20.dp))
+                    if (selectedFlowKind != null || !activeAttachment.isNullOrBlank()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            selectedFlowKind?.let { kind ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(kind.badgeLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = "Reset Flow",
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clickable { selectedFlowKind = null }
+                                        )
+                                    }
+                                }
+                            }
+                            activeAttachment?.let { att ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(att, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = "Hapus lampiran",
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clickable { onClearAttachment() }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -431,102 +512,169 @@ fun ChatScreen(
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         maxLines = 4,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { onSend(null) }),
                         decorationBox = { inner ->
-                            Box(
-                                contentAlignment = Alignment.CenterStart,
-                                modifier = Modifier
-                                    .heightIn(min = 38.dp)
-                                    .padding(horizontal = 6.dp)
-                            ) {
-                                if (draft.isEmpty()) {
-                                    Text(
-                                        text = "Tanya Nawak apa saja...",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                            if (draft.isEmpty()) {
+                                val ph = when (selectedFlowKind) {
+                                    FlowGenerateKind.IMAGE -> "Deskripsikan gambar yang ingin dibuat..."
+                                    FlowGenerateKind.VIDEO -> "Deskripsikan klip video Google Flow..."
+                                    FlowGenerateKind.PDF -> "Topik dokumen PDF yang ingin disusun..."
+                                    null -> "Tanya Nawak apa saja..."
                                 }
-                                inner()
+                                Text(
+                                    text = ph,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
+                            inner()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
 
-                    Surface(
-                        onClick = onOpenLive,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.size(42.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.GraphicEq, contentDescription = "NawakLive", modifier = Modifier.size(19.dp))
-                        }
-                    }
-
-                    val canSend = draft.isNotBlank() || !activeAttachment.isNullOrBlank()
-                    Surface(
-                        onClick = { if (isStreaming) onStopStreaming() else if (canSend) onSend(null) },
-                        shape = CircleShape,
-                        color = if (isStreaming) {
-                            MaterialTheme.colorScheme.error
-                        } else if (canSend) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        contentColor = if (isStreaming) {
-                            MaterialTheme.colorScheme.onError
-                        } else if (canSend) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(42.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isStreaming) Icons.Outlined.Stop else Icons.Outlined.ArrowUpward,
-                                contentDescription = if (isStreaming) "Stop" else "Kirim",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Dual-Mode Pill Switcher: Obrolan <-> Studio
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, ext.cardBorder),
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(4.dp)
-                ) {
-                    BottomSwitchMode.entries.forEach { m ->
-                        val active = m == bottomMode
-                        Surface(
-                            onClick = { onChangeBottomMode(m) },
-                            shape = CircleShape,
-                            color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                            Box {
+                                Surface(
+                                    onClick = { plusMenuOpen = true },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, ext.cardBorder),
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Outlined.Add, contentDescription = "Menu Plus", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                DropdownMenu(expanded = plusMenuOpen, onDismissRequest = { plusMenuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Lampirkan File / Konteks") },
+                                        leadingIcon = { Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                        onClick = {
+                                            plusMenuOpen = false
+                                            onOpenAttachmentPicker()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Buat Gambar (Flow)") },
+                                        leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                        onClick = {
+                                            selectedFlowKind = FlowGenerateKind.IMAGE
+                                            plusMenuOpen = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Buat Video (Google Flow)") },
+                                        leadingIcon = { Icon(Icons.Outlined.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                        onClick = {
+                                            selectedFlowKind = FlowGenerateKind.VIDEO
+                                            plusMenuOpen = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Buat Dokumen PDF") },
+                                        leadingIcon = { Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                        onClick = {
+                                            selectedFlowKind = FlowGenerateKind.PDF
+                                            plusMenuOpen = false
+                                        }
+                                    )
+                                }
+                            }
+
+                            Box {
+                                Surface(
+                                    onClick = { wsMenuOpen = true },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, ext.cardBorder)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            text = activeWorkspace?.name?.take(14) ?: "Workspace",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                DropdownMenu(expanded = wsMenuOpen, onDismissRequest = { wsMenuOpen = false }) {
+                                    workspaces.forEach { ws ->
+                                        DropdownMenuItem(
+                                            text = { Text(ws.name, fontWeight = if (ws.id == activeWorkspaceId) FontWeight.Bold else FontWeight.Normal) },
+                                            onClick = {
+                                                onSelectWorkspaceId(ws.id)
+                                                wsMenuOpen = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (isStreaming) {
+                            Surface(
+                                onClick = onStopStreaming,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, ext.cardBorder)
                             ) {
-                                Icon(
-                                    imageVector = if (m == BottomSwitchMode.STUDIO) Icons.Outlined.AutoAwesome else Icons.Outlined.ChatBubbleOutline,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(m.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Stop, contentDescription = "Stop", modifier = Modifier.size(16.dp))
+                                    Text("Stop", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else if (draft.isNotBlank()) {
+                            Surface(
+                                onClick = {
+                                    val kind = selectedFlowKind
+                                    selectedFlowKind = null
+                                    onSend(null, kind)
+                                },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.Outlined.ArrowUpward, contentDescription = "Kirim", modifier = Modifier.size(16.dp))
+                                    Text("Kirim", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else {
+                            Surface(
+                                onClick = onOpenLive,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.Outlined.GraphicEq, contentDescription = "NawakLive", modifier = Modifier.size(16.dp))
+                                    Text("NawakLive", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -538,40 +686,35 @@ fun ChatScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AssistantMessageBlock(
+private fun AssistantMessageCard(
     msg: PreviewMessage,
     palette: NawakLauncherPalette,
-    defaultExpression: NawakExpression,
-    activeAgentName: String,
+    expression: NawakExpression,
     onCopy: (String) -> Unit,
     onSpeakText: (String) -> Unit,
     onFeedback: (String, MessageFeedback) -> Unit,
-    onHandoffShare: () -> Unit,
-    onOpenUrl: (String) -> Unit
+    onOpenUrl: (String) -> Unit,
+    onDownloadMedia: (MediaAttachmentData) -> Unit,
+    onOpenMedia: (MediaAttachmentData) -> Unit,
+    onHandoffShare: () -> Unit
 ) {
     val ext = LocalNawakColors.current
-    val expr = when {
-        msg.hasError -> NawakExpression.FRUSTRATED
-        msg.isStreaming -> NawakExpression.CURIOUS
-        else -> defaultExpression
-    }
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             NawakMascotAvatar(
-                size = 28.dp,
+                size = 30.dp,
                 palette = palette,
-                expression = expr,
+                expression = expression,
                 framed = true,
-                frameSize = 34.dp,
+                frameSize = 36.dp,
                 frameCorner = 12.dp
             )
             Column {
                 Text(
-                    text = msg.agentLabel ?: msg.modelLabel ?: activeAgentName,
+                    text = msg.agentLabel ?: msg.modelLabel ?: "NawakNgobrol",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -601,6 +744,27 @@ private fun AssistantMessageBlock(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+
+                // Google Flow Media Cards (Image / Video / PDF)
+                msg.media?.let { media ->
+                    when (media.kind) {
+                        "image" -> FlowImagePreviewCard(
+                            media = media,
+                            onDownload = { onDownloadMedia(media) },
+                            onOpen = { onOpenMedia(media) }
+                        )
+                        "video" -> FlowVideoPreviewCard(
+                            media = media,
+                            onOpen = { onOpenMedia(media) },
+                            onDownload = { onDownloadMedia(media) }
+                        )
+                        else -> FlowPdfDownloadCard(
+                            media = media,
+                            onDownload = { onDownloadMedia(media) },
+                            onOpen = { onOpenMedia(media) }
+                        )
+                    }
+                }
 
                 if (!msg.codeText.isNullOrBlank()) {
                     CodeBlockCard(
@@ -727,6 +891,237 @@ private fun AssistantMessageBlock(
                     IconButton(onClick = onHandoffShare, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Outlined.Share, contentDescription = "Handoff", modifier = Modifier.size(16.dp))
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlowImagePreviewCard(
+    media: MediaAttachmentData,
+    onDownload: () -> Unit,
+    onOpen: () -> Unit
+) {
+    val ext = LocalNawakColors.current
+    var bmp by remember(media.url) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(media.url) {
+        bmp = NawakApiClient.fetchImageBitmap(media.url)
+    }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, ext.cardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp!!.asImageBitmap(),
+                    contentDescription = media.filename,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 180.dp, max = 280.dp)
+                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                        .clickable { onOpen() }
+                )
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .clickable { onOpen() }
+                ) {
+                    Text(
+                        text = "Memuat gambar ${media.filename}...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = media.filename,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = onDownload,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Text("Unduh", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlowVideoPreviewCard(
+    media: MediaAttachmentData,
+    onOpen: () -> Unit,
+    onDownload: () -> Unit
+) {
+    val ext = LocalNawakColors.current
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, ext.cardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Video Google Flow Siap", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(media.filename, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    onClick = onOpen,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(vertical = 9.dp)
+                    ) {
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Putar Video", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    onClick = onDownload,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, ext.cardBorder)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Text("MP4", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlowPdfDownloadCard(
+    media: MediaAttachmentData,
+    onDownload: () -> Unit,
+    onOpen: () -> Unit
+) {
+    val ext = LocalNawakColors.current
+    val sizeText = media.sizeBytes?.let {
+        if (it >= 1024 * 1024) String.format("%.1f MB", it / (1024.0 * 1024.0))
+        else "${maxOf(1L, it / 1024L)} KB"
+    } ?: "PDF"
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, ext.cardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpen() }
+                .padding(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+                Column {
+                    Text(
+                        text = media.title ?: media.filename,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = listOfNotNull(
+                            media.pageCount?.let { "$it halaman" },
+                            sizeText,
+                            media.filename
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = onDownload,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Text("PDF", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
         }

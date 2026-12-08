@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
-  BrainCircuit,
   ChevronRight,
   Download,
   Laptop,
@@ -23,7 +22,6 @@ interface ProfileScreenProps {
   onUpdateProfile: (nextNickname: string, nextHandle: string) => void;
   onToggleGoogleConnected: () => void;
   onToggleCrossDeviceHandoff: (val: boolean) => void;
-  onOpenOmniBrain: () => void;
   onExportBackupJson: () => void;
   onResetAndSignOut: () => void;
   onBack: () => void;
@@ -38,7 +36,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onUpdateProfile,
   onToggleGoogleConnected,
   onToggleCrossDeviceHandoff,
-  onOpenOmniBrain,
   onExportBackupJson,
   onResetAndSignOut,
   onBack,
@@ -100,7 +97,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
           <span className="rounded-full bg-[var(--nawak-primary-container)] px-3 py-1 text-[11px] font-bold text-[var(--nawak-on-primary-container)]">
-            OmniRoute 3x Pro
+            NawakAi Personal
           </span>
           <span className="rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--nawak-text)]">
             Android 17 • API 37
@@ -162,30 +159,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             }`}
           >
             <span>{googleConnected ? 'Aktif' : 'Nonaktif'}</span>
-            <ChevronRight className="h-4 w-4" />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenOmniBrain}
-          className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4 py-2.5 text-left transition hover:border-[var(--nawak-primary)] cursor-pointer"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-primary)]">
-              <BrainCircuit className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-[var(--nawak-text)]">
-                OmniRoute API &amp; Model
-              </div>
-              <div className="text-xs text-[var(--nawak-text-muted)]">
-                Auto-Combo 6-Factor + Circuit Breaker
-              </div>
-            </div>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--nawak-primary)]">
-            <span>3 Provider</span>
             <ChevronRight className="h-4 w-4" />
           </span>
         </button>

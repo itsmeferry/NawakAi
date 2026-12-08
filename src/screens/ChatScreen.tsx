@@ -5,10 +5,18 @@ import {
   AudioWaveform,
   ChevronDown,
   Copy,
+  Download,
   ExternalLink,
+  FileText,
+  Film,
   FolderOpen,
+  Image as ImageIcon,
+  Loader2,
   Menu,
+  MessageCircle,
+  Paperclip,
   Plus,
+  Sparkles,
   Square,
   ThumbsDown,
   ThumbsUp,
@@ -16,11 +24,12 @@ import {
   X,
 } from 'lucide-react';
 import { NawakMascotAvatar } from '../components/NawakMascotAvatar';
-import { AGENT_PERSONAS, CHAT_STARTER_SUGGESTIONS } from '../lib/nawakStrings';
+import { AGENT_PERSONAS, CHAT_FLOW_STARTERS, CORE_MODE_OPTIONS } from '../lib/nawakStrings';
 import {
   AgentPersonaId,
-  BottomSwitchMode,
   ConversationItem,
+  FlowGenerateKind,
+  NawakCoreMode,
   NawakExpression,
   NawakLauncherPalette,
   PreviewMessage,
@@ -37,17 +46,16 @@ interface ChatScreenProps {
   workspaces: WorkspaceProjectItem[];
   activeWorkspaceId: string;
   onSelectWorkspaceId: (id: string) => void;
-  bottomMode: BottomSwitchMode;
-  onChangeBottomMode: (mode: BottomSwitchMode) => void;
   draft: string;
   onDraftChange: (v: string) => void;
   activeAttachment: string | null;
   onClearAttachment: () => void;
   onOpenAttachmentPicker: () => void;
   isStreaming: boolean;
-  onSend: (override?: string) => void;
+  onSend: (override?: string, flowKind?: FlowGenerateKind) => void;
   onStopStreaming: () => void;
   onNewChat: () => void;
+  onSwitchCoreMode: (mode: NawakCoreMode) => void;
   onOpenDrawer: () => void;
   onOpenProfile: () => void;
   onOpenLive: () => void;
@@ -84,6 +92,12 @@ function parseCodeBlock(msg: PreviewMessage): {
   };
 }
 
+function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return 'PDF';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export const ChatScreen: React.FC<ChatScreenProps> = ({
   nickname,
   palette,
@@ -94,8 +108,6 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   workspaces,
   activeWorkspaceId,
   onSelectWorkspaceId,
-  bottomMode,
-  onChangeBottomMode,
   draft,
   onDraftChange,
   activeAttachment,
@@ -105,6 +117,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   onSend,
   onStopStreaming,
   onNewChat,
+  onSwitchCoreMode,
   onOpenDrawer,
   onOpenProfile,
   onOpenLive,
@@ -114,11 +127,13 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   onHandoffShare,
   chatEndRef,
 }) => {
-  const [agentMenuOpen, setAgentMenuOpen] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [wsMenuOpen, setWsMenuOpen] = useState(false);
+  const [flowMode, setFlowMode] = useState<FlowGenerateKind | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const activeAgent = AGENT_PERSONAS.find((a) => a.id === agentPersona) ?? AGENT_PERSONAS[3];
+  const activeAgent = AGENT_PERSONAS.find((a) => a.id === agentPersona) ?? AGENT_PERSONAS[0];
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
   const messages = conversation?.messages ?? [];
   const isEmpty = messages.length === 0;
@@ -131,9 +146,26 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
       .slice(0, 2)
       .join('') || 'FS';
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft.trim() || isStreaming) return;
+    const chosenFlow = flowMode ?? undefined;
+    setFlowMode(null);
+    onSend(undefined, chosenFlow);
+  };
+
+  const flowBadgeLabel =
+    flowMode === 'image'
+      ? 'Google Flow · Gambar'
+      : flowMode === 'video'
+        ? 'Google Flow · Video'
+        : flowMode === 'pdf'
+          ? 'Buat Dokumen PDF'
+          : null;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Mockup 03 Top Bar: Menu | Agent Mascot Pill | New (+) | Profile */}
+      {/* Clean ChatGPT-style Top Bar: Menu | Compact Mode Dropdown | New (+) | Profile */}
       <header className="relative z-20 mx-auto flex w-full max-w-[760px] shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
         <button
           type="button"
@@ -147,41 +179,75 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         <div className="relative mx-auto flex items-center">
           <button
             type="button"
-            onClick={() => setAgentMenuOpen((v) => !v)}
+            onClick={() => setModeMenuOpen((v) => !v)}
             className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] pl-1.5 pr-3.5 text-xs font-bold text-[var(--nawak-text)] shadow-xs hover:border-[var(--nawak-primary)] cursor-pointer"
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
               <NawakMascotAvatar size={22} palette={palette} expression={activeAgent.expression} />
             </span>
-            <span>{activeAgent.name}</span>
+            <span>NawakNgobrol</span>
             <ChevronDown className="h-3.5 w-3.5 text-[var(--nawak-text-muted)]" />
           </button>
 
-          {agentMenuOpen && (
-            <div className="absolute left-1/2 top-12 z-30 w-64 -translate-x-1/2 space-y-1 rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-2 shadow-2xl">
-              {AGENT_PERSONAS.map((ag) => (
-                <button
-                  key={ag.id}
-                  type="button"
-                  onClick={() => {
-                    onChangeAgentPersona(ag.id);
-                    setAgentMenuOpen(false);
-                  }}
-                  className={`flex w-full items-center gap-2.5 rounded-2xl p-2 text-left transition cursor-pointer ${
-                    ag.id === agentPersona
-                      ? 'bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
-                      : 'hover:bg-[var(--nawak-surface-container)]'
-                  }`}
-                >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white">
-                    <NawakMascotAvatar size={24} palette={palette} expression={ag.expression} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold">{ag.name}</div>
-                    <div className="truncate text-[10.5px] opacity-75">{ag.role}</div>
-                  </div>
-                </button>
-              ))}
+          {modeMenuOpen && (
+            <div className="absolute left-1/2 top-12 z-30 w-72 -translate-x-1/2 space-y-2 rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-2.5 shadow-2xl">
+              <div className="space-y-1">
+                {CORE_MODE_OPTIONS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setModeMenuOpen(false);
+                      onSwitchCoreMode(m.id);
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left transition cursor-pointer ${
+                      m.id === 'ngobrol'
+                        ? 'bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                        : 'text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
+                    }`}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--nawak-surface)]/80">
+                      {m.id === 'ngobrol' ? (
+                        <MessageCircle className="h-4 w-4 text-[var(--nawak-primary)]" />
+                      ) : m.id === 'studio' ? (
+                        <Sparkles className="h-4 w-4 text-[var(--nawak-primary)]" />
+                      ) : (
+                        <AudioWaveform className="h-4 w-4 text-[var(--nawak-primary)]" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold">{m.label}</div>
+                      <div className="truncate text-[10.5px] opacity-75">{m.subtitle}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="border-t border-[var(--nawak-border)]/70 pt-2">
+                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--nawak-text-muted)]">
+                  Gaya Nawak
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  {AGENT_PERSONAS.map((ag) => (
+                    <button
+                      key={ag.id}
+                      type="button"
+                      onClick={() => {
+                        onChangeAgentPersona(ag.id);
+                        setModeMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2 rounded-xl p-1.5 text-left text-[11px] font-semibold transition cursor-pointer ${
+                        ag.id === agentPersona
+                          ? 'bg-[var(--nawak-surface-container)] text-[var(--nawak-primary)]'
+                          : 'text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)]'
+                      }`}
+                    >
+                      <NawakMascotAvatar size={18} palette={palette} expression={ag.expression} />
+                      <span className="truncate">{ag.shortLabel}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -211,7 +277,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
       <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-6">
         <div className="mx-auto w-full max-w-[740px]">
           {isEmpty ? (
-            <div className="flex min-h-[calc(100dvh-290px)] flex-col items-center justify-center space-y-5 py-6 text-center">
+            <div className="flex min-h-[calc(100dvh-250px)] flex-col items-center justify-center space-y-5 py-6 text-center">
               <div className="flex h-20 w-20 items-center justify-center rounded-[26px] bg-white shadow-lg ring-1 ring-black/5">
                 <NawakMascotAvatar size={60} palette={palette} expression={activeAgent.expression} />
               </div>
@@ -221,19 +287,37 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                   Hai, {nickname}
                 </h1>
                 <p className="text-sm text-[var(--nawak-text-muted)]">
-                  Ada ide atau kode yang mau kita kerjakan?
+                  Ngobrol santai, buat gambar, video Google Flow, atau dokumen PDF.
                 </p>
               </div>
 
-              <div className="w-full max-w-md space-y-2.5 pt-1 text-left">
-                {CHAT_STARTER_SUGGESTIONS.map((sg) => (
+              <div className="grid w-full max-w-lg grid-cols-1 gap-2.5 pt-1 text-left sm:grid-cols-2">
+                {CHAT_FLOW_STARTERS.map((st) => (
                   <button
-                    key={sg}
+                    key={st.id}
                     type="button"
-                    onClick={() => onSend(sg)}
-                    className="flex min-h-[50px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4 py-2.5 text-left text-xs font-medium text-[var(--nawak-text)] transition hover:border-[var(--nawak-primary)] cursor-pointer"
+                    onClick={() =>
+                      onSend(st.prompt, st.kind === 'chat' ? undefined : st.kind)
+                    }
+                    className="flex min-h-[54px] items-center justify-between gap-3 rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4 py-2.5 text-left transition hover:border-[var(--nawak-primary)] cursor-pointer"
                   >
-                    <span className="leading-snug">{sg}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--nawak-text)]">
+                        {st.kind === 'image' ? (
+                          <ImageIcon className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+                        ) : st.kind === 'video' ? (
+                          <Film className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+                        ) : st.kind === 'pdf' ? (
+                          <FileText className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+                        ) : (
+                          <MessageCircle className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+                        )}
+                        <span>{st.label}</span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-[var(--nawak-text-muted)]">
+                        {st.prompt}
+                      </div>
+                    </div>
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--nawak-primary)]" />
                   </button>
                 ))}
@@ -260,7 +344,6 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                 const parsed = parseCodeBlock(msg);
                 return (
                   <article key={msg.id} className="space-y-3">
-                    {/* Assistant Mascot + OmniRoute Live Status Pill */}
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white shadow-xs">
                         <NawakMascotAvatar
@@ -280,14 +363,14 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                         />
                       </div>
                       <span className="inline-flex items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-3 py-1 text-[11px] font-semibold text-[var(--nawak-text)]">
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            msg.isStreaming ? 'animate-pulse bg-[var(--nawak-primary)]' : 'bg-emerald-400'
-                          }`}
-                        />
+                        {msg.isStreaming ? (
+                          <Loader2 className="h-3 w-3 animate-spin text-[var(--nawak-primary)]" />
+                        ) : (
+                          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                        )}
                         <span>
-                          {msg.agentLabel ?? activeAgent.name} ·{' '}
-                          {msg.liveStatus ?? 'Auto-Combo OmniRoute'}
+                          {msg.agentLabel ?? 'NawakNgobrol'} ·{' '}
+                          {msg.liveStatus ?? (msg.isStreaming ? 'Menyusun...' : 'Siap membantu')}
                         </span>
                       </span>
                     </div>
@@ -300,7 +383,85 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                       {parsed.body || (msg.isStreaming ? 'Menyusun jawaban...' : '')}
                     </div>
 
-                    {/* Styled Code Card with Salin Button (Mockup 03.1) */}
+                    {/* Google Flow Image Preview Card */}
+                    {msg.media?.kind === 'image' && (
+                      <div className="overflow-hidden rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)]">
+                        <img
+                          src={msg.media.url}
+                          alt={msg.media.filename}
+                          className="max-h-[400px] w-full object-cover"
+                        />
+                        <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
+                          <span className="truncate font-medium text-[var(--nawak-text-muted)]">
+                            {msg.media.filename}
+                          </span>
+                          <a
+                            href={`${msg.media.url}?download=1`}
+                            download={msg.media.filename}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--nawak-on-primary)]"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Unduh Gambar</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Google Flow Video Preview Card */}
+                    {msg.media?.kind === 'video' && (
+                      <div className="overflow-hidden rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)]">
+                        <video
+                          src={msg.media.url}
+                          controls
+                          playsInline
+                          className="max-h-[380px] w-full bg-black"
+                        />
+                        <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--nawak-text)]">
+                            <Film className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+                            <span>Google Flow Video</span>
+                          </span>
+                          <a
+                            href={`${msg.media.url}?download=1`}
+                            download={msg.media.filename}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--nawak-on-primary)]"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Unduh MP4</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* PDF Document Download Card */}
+                    {msg.media?.kind === 'pdf' && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]">
+                            <FileText className="h-5 w-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-bold text-[var(--nawak-text)]">
+                              {msg.media.title ?? msg.media.filename}
+                            </div>
+                            <div className="mt-0.5 text-xs text-[var(--nawak-text-muted)] tabular-nums">
+                              {msg.media.pageCount ? `${msg.media.pageCount} halaman · ` : ''}
+                              {formatFileSize(msg.media.sizeBytes)} · {msg.media.filename}
+                            </div>
+                          </div>
+                        </div>
+                        <a
+                          href={msg.media.url}
+                          download={msg.media.filename}
+                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-4 text-xs font-bold text-[var(--nawak-on-primary)]"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Unduh PDF</span>
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Code Card */}
                     {parsed.codeText && (
                       <div className="overflow-hidden rounded-[20px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-low)]">
                         <div className="flex items-center justify-between border-b border-[var(--nawak-border)]/80 px-4 py-2 text-xs">
@@ -325,24 +486,6 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                       <p className="text-xs leading-relaxed text-[var(--nawak-text-muted)]">
                         {msg.noteText}
                       </p>
-                    )}
-
-                    {msg.steps && msg.steps.length > 0 && (
-                      <div className="space-y-2 pt-1">
-                        {msg.steps.map((step) => (
-                          <div
-                            key={step.number}
-                            className="rounded-[22px] border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 py-3"
-                          >
-                            <div className="text-sm font-bold text-[var(--nawak-primary)]">
-                              {step.number} {step.title}
-                            </div>
-                            <div className="mt-0.5 text-xs text-[var(--nawak-text-muted)]">
-                              {step.subtitle}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
                     )}
 
                     {msg.groundingSources && msg.groundingSources.length > 0 && (
@@ -426,62 +569,93 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         </div>
       </div>
 
-      {/* Mockup 03 Bottom Dual-Mode Switcher & Rounded Composer */}
+      {/* Single Clean Bottom Input Bar (ChatGPT Style) */}
       <div className="shrink-0 bg-gradient-to-t from-[var(--nawak-bg)] via-[var(--nawak-bg)]/95 to-transparent px-4 pt-1.5 pb-4">
-        <div className="mx-auto flex w-full max-w-[740px] flex-col items-center gap-2.5">
-          {/* Dual-Mode Switcher Pill: Obrolan | Studio (3 Agen) */}
-          <div
-            role="tablist"
-            aria-label="Mode Obrolan"
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={bottomMode === 'obrolan'}
-              onClick={() => onChangeBottomMode('obrolan')}
-              className={`min-h-[30px] rounded-full px-4 text-xs font-bold transition cursor-pointer ${
-                bottomMode === 'obrolan'
-                  ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
-                  : 'text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)]'
-              }`}
-            >
-              Obrolan
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={bottomMode === 'studio'}
-              onClick={() => onChangeBottomMode('studio')}
-              className={`min-h-[30px] rounded-full px-4 text-xs font-bold transition cursor-pointer ${
-                bottomMode === 'studio'
-                  ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
-                  : 'text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)]'
-              }`}
-            >
-              Studio (3 Agen)
-            </button>
-          </div>
+        <div className="relative mx-auto w-full max-w-[740px]">
+          {plusMenuOpen && (
+            <div className="absolute bottom-28 left-0 z-30 w-60 space-y-1 rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-2 shadow-2xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlusMenuOpen(false);
+                  onOpenAttachmentPicker();
+                }}
+                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+              >
+                <Paperclip className="h-4 w-4 text-[var(--nawak-primary)]" />
+                <span>Lampirkan File / Konteks</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFlowMode('image');
+                  setPlusMenuOpen(false);
+                  inputRef.current?.focus();
+                }}
+                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+              >
+                <ImageIcon className="h-4 w-4 text-[var(--nawak-primary)]" />
+                <span>Buat Gambar (Flow)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFlowMode('video');
+                  setPlusMenuOpen(false);
+                  inputRef.current?.focus();
+                }}
+                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+              >
+                <Film className="h-4 w-4 text-[var(--nawak-primary)]" />
+                <span>Buat Video (Google Flow)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFlowMode('pdf');
+                  setPlusMenuOpen(false);
+                  inputRef.current?.focus();
+                }}
+                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+              >
+                <FileText className="h-4 w-4 text-[var(--nawak-primary)]" />
+                <span>Buat Dokumen PDF</span>
+              </button>
+            </div>
+          )}
 
-          {/* Rounded Multi-Row Gemini Composer Card */}
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onSend();
-            }}
-            className="w-full rounded-[26px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-3 shadow-sm space-y-2.5"
+            onSubmit={handleSubmit}
+            className="w-full rounded-[26px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-3 shadow-sm space-y-2"
           >
-            {activeAttachment && (
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-primary-container)] px-3 py-1 text-xs font-semibold text-[var(--nawak-on-primary-container)]">
-                <span>{activeAttachment}</span>
-                <button
-                  type="button"
-                  onClick={onClearAttachment}
-                  aria-label="Hapus lampiran"
-                  className="cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+            {(flowBadgeLabel || activeAttachment) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {flowBadgeLabel && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-3 py-1 text-[11px] font-bold text-[var(--nawak-on-primary)]">
+                    <span>{flowBadgeLabel}</span>
+                    <button
+                      type="button"
+                      onClick={() => setFlowMode(null)}
+                      aria-label="Reset ke obrolan biasa"
+                      className="cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                )}
+                {activeAttachment && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-primary-container)] px-3 py-1 text-xs font-semibold text-[var(--nawak-on-primary-container)]">
+                    <span>{activeAttachment}</span>
+                    <button
+                      type="button"
+                      onClick={onClearAttachment}
+                      aria-label="Hapus lampiran"
+                      className="cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                )}
               </div>
             )}
 
@@ -491,9 +665,13 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
               value={draft}
               onChange={(e) => onDraftChange(e.target.value)}
               placeholder={
-                bottomMode === 'studio'
-                  ? 'Jalankan prompt 3 agen NawakStudio...'
-                  : 'Tanya Nawak apa saja...'
+                flowMode === 'image'
+                  ? 'Deskripsikan gambar yang ingin dibuat...'
+                  : flowMode === 'video'
+                    ? 'Deskripsikan klip video Google Flow...'
+                    : flowMode === 'pdf'
+                      ? 'Topik dokumen PDF yang ingin disusun...'
+                      : 'Tanya Nawak apa saja...'
               }
               className="min-h-[36px] w-full bg-transparent px-1 text-[15px] text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:outline-none"
             />
@@ -502,9 +680,13 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={onOpenAttachmentPicker}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-high)] cursor-pointer"
-                  aria-label="Lampirkan file atau konteks"
+                  onClick={() => setPlusMenuOpen((v) => !v)}
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition cursor-pointer ${
+                    plusMenuOpen
+                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                      : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-high)]'
+                  }`}
+                  aria-label="Menu lampiran & Google Flow"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -515,7 +697,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                   className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3 text-xs font-medium text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
                 >
                   <FolderOpen className="h-3.5 w-3.5" />
-                  <span className="max-w-[120px] truncate">{activeWs?.name ?? 'Workspace'}</span>
+                  <span className="max-w-[130px] truncate">{activeWs?.name ?? 'Workspace'}</span>
                 </button>
 
                 {wsMenuOpen && (

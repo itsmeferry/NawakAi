@@ -212,10 +212,64 @@ export const DOCK_DESTINATIONS: Array<{
   { id: 'settings', label: 'Setelan' },
 ];
 
+export const CORE_MODE_OPTIONS: Array<{
+  id: 'ngobrol' | 'studio' | 'live';
+  label: string;
+  subtitle: string;
+}> = [
+  {
+    id: 'ngobrol',
+    label: 'NawakNgobrol',
+    subtitle: 'Obrolan, Gambar, Video & PDF',
+  },
+  {
+    id: 'studio',
+    label: 'NawakStudio',
+    subtitle: 'Bangun Web, App & Game',
+  },
+  {
+    id: 'live',
+    label: 'NawakLive',
+    subtitle: 'Asisten Suara 3D Langsung',
+  },
+];
+
 export const CHAT_STARTER_SUGGESTIONS: string[] = [
   'Buat fungsi Jetpack Compose untuk kartu Aurora',
   'Ringkas progres proyek NawakAi minggu ini',
-  'Bantu ide caption rilis versi beta',
+  'Bantu ide caption rilis versi terbaru',
+];
+
+export const CHAT_FLOW_STARTERS: Array<{
+  id: string;
+  label: string;
+  kind: 'chat' | 'image' | 'video' | 'pdf';
+  prompt: string;
+}> = [
+  {
+    id: 'starter-chat',
+    label: 'Diskusi Ide & Koding',
+    kind: 'chat',
+    prompt: 'Buat fungsi Jetpack Compose Material 3 Expressive untuk kartu Aurora',
+  },
+  {
+    id: 'starter-image',
+    label: 'Buat Gambar',
+    kind: 'image',
+    prompt: 'Ilustrasi maskot robot mungil futuristik memegang kopi hangat di meja kerja Malang saat pagi cerah',
+  },
+  {
+    id: 'starter-video',
+    label: 'Video Google Flow',
+    kind: 'video',
+    prompt: 'Animasi sinematik robot mungil menyapa dari layar kaca neon bergradasi aurora di malam hari',
+  },
+  {
+    id: 'starter-pdf',
+    label: 'Susun Dokumen PDF',
+    kind: 'pdf',
+    prompt: 'Ringkasan rencana produk dan arsitektur aplikasi mobile modern NawakAi',
+  },
 ];
 
 export const STUDIO_STARTER_CHIPS: Array<{
@@ -272,7 +326,7 @@ export const DEFAULT_WORKSPACES: WorkspaceProjectItem[] = [
     name: 'NawakAi Android 17',
     subtitle: 'Material 3 Expressive & API',
     status: 'Aktif',
-    brief: 'Asisten AI personal NawakAi dengan 13 Palet Launcher, NawakStudio 3x, VoiceOrb 3D & OmniRoute.',
+    brief: 'Asisten AI personal NawakAi dengan 13 Palet Launcher, Google Flow media/PDF, NawakStudio & VoiceOrb 3D.',
     paletteBadge: 'Signature White',
   },
   {
@@ -438,8 +492,8 @@ export const DEFAULT_CONVERSATIONS: ConversationItem[] = [
       {
         id: 'msg-aurora-2',
         role: 'assistant',
-        agentLabel: 'Nawak Koding',
-        liveStatus: 'Auto-Combo OmniRoute • 3 langkah selesai',
+        agentLabel: 'NawakNgobrol',
+        liveStatus: 'Siap membantu',
         text: 'Siap! Ini struktur `NawakTheme.kt` yang langsung menyelaraskan 13 palet launcher dengan Material 3 Expressive di Android 17:',
         codeSnippet: {
           lang: 'kotlin',
@@ -448,7 +502,6 @@ export const DEFAULT_CONVERSATIONS: ConversationItem[] = [
         },
         noteText: 'Warna permukaan otomatis adaptif dengan fitur Dynamic Color & App Bubbles.',
         timestamp: '08:37',
-        modelLabel: 'gemini-4-hydrogen',
         latencyMs: 142,
       },
     ],
@@ -470,11 +523,10 @@ export const DEFAULT_CONVERSATIONS: ConversationItem[] = [
       {
         id: 'msg-studio-2',
         role: 'assistant',
-        agentLabel: 'NawakStudio OmniRoute',
-        liveStatus: 'Ran for 2m 26s',
+        agentLabel: 'NawakStudio',
+        liveStatus: 'Build selesai',
         text: 'File `NawakTheme.kt` sudah diperbarui pada cabang utama dengan token warna AuroraScheme & ProgressStyle API 37.',
         timestamp: '09:09',
-        modelLabel: 'OmniRoute 3x',
         latencyMs: 2260,
       },
     ],

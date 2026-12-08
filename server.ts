@@ -1,22 +1,25 @@
 import 'dotenv/config';
 import { execFile } from 'node:child_process';
-import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import {
-  GoogleGenAI,
-  LiveServerMessage,
-  Modality,
-  ThinkingLevel,
-  Type,
-} from '@google/genai';
+import { LiveServerMessage, Modality, Type } from '@google/genai';
 import express, { Request, Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { WebSocketServer } from 'ws';
+import {
+  isTransientUpstreamError,
+  mediaStore,
+  MODEL_FALLBACK,
+  MODEL_IMAGE,
+  MODEL_IMAGE_PRO,
+  MODEL_LIVE,
+  MODEL_VIDEO,
+  omniBrain,
+} from './server/omnibrain.ts';
+import { buildValidPdfBuffer } from './server/pdfBuilder.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -24,51 +27,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const MODEL_TEXT = 'gemini-4-hydrogen';
-const MODEL_FALLBACK = 'gemini-3.1-flash-lite';
-const MODEL_LIVE = 'gemini-4-live';
-
-function isTransientGeminiError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err ?? '');
-  return (
-    msg.includes('503') ||
-    msg.includes('UNAVAILABLE') ||
-    msg.includes('429') ||
-    msg.includes('RESOURCE_EXHAUSTED') ||
-    msg.toLowerCase().includes('high demand')
-  );
-}
 const REPO_DIR = '/tmp/NawakAi';
 const REPO_SLUG = 'itsmeferry/NawakAi';
 const TARGET_BRANCH = 'main';
 const REPO_URL = 'https://github.com/itsmeferry/NawakAi.git';
-
-function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
-
-function getLiveGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    apiVersion: 'v1beta',
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
 
 function redactSecret(text: string, token: string): string {
   if (!token) return text;
@@ -89,61 +51,6 @@ function isSameOriginRequest(req: Request): boolean {
     return new URL(origin).host === host;
   } catch {
     return false;
-  }
-}
-
-type CircuitState = 'CLOSED' | 'HALF_OPEN' | 'OPEN';
-
-interface TelemetryEvent {
-  id: string;
-  endpoint: string;
-  model: string;
-  latencyMs: number;
-  ok: boolean;
-  timestamp: string;
-}
-
-const omniTelemetry = {
-  totalRequests: 0,
-  successCount: 0,
-  errorCount: 0,
-  consecutiveErrors: 0,
-  circuitState: 'CLOSED' as CircuitState,
-  activeRouteIndex: 0,
-  routeSlots: ['Primary · Gemini Hydrogen', 'Fast Lane · Thinking LOW', 'Deep Lane · Thinking HIGH'],
-  latencies: [] as number[],
-  recentEvents: [] as TelemetryEvent[],
-};
-
-function recordTelemetry(endpoint: string, model: string, latencyMs: number, ok: boolean) {
-  omniTelemetry.totalRequests += 1;
-  if (ok) {
-    omniTelemetry.successCount += 1;
-    omniTelemetry.consecutiveErrors = 0;
-    omniTelemetry.circuitState = 'CLOSED';
-  } else {
-    omniTelemetry.errorCount += 1;
-    omniTelemetry.consecutiveErrors += 1;
-    if (omniTelemetry.consecutiveErrors >= 3) {
-      omniTelemetry.circuitState = 'OPEN';
-    } else {
-      omniTelemetry.circuitState = 'HALF_OPEN';
-    }
-  }
-  omniTelemetry.latencies.push(latencyMs);
-  if (omniTelemetry.latencies.length > 30) {
-    omniTelemetry.latencies.shift();
-  }
-  omniTelemetry.recentEvents.unshift({
-    id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    endpoint,
-    model,
-    latencyMs,
-    ok,
-    timestamp: new Date().toISOString(),
-  });
-  if (omniTelemetry.recentEvents.length > 12) {
-    omniTelemetry.recentEvents.pop();
   }
 }
 
@@ -171,7 +78,7 @@ function buildSystemInstruction(params: {
   const lang = languageMap[params.language ?? 'id'] ?? languageMap.id;
 
   const sections = [
-    'Kamu adalah NawakAi ("Satu Nawak, Sejuta Akal"), asisten AI personal yang cerdas, ringkas, dan dapat diandalkan.',
+    'Kamu adalah NawakAi ("Satu Nawak, Sejuta Akal"), asisten AI personal yang humble, fun, ceria, dan cepat mengeksekusi tugas.',
     `Kepribadian aktif: ${persona}`,
     `Preferensi bahasa: ${lang}`,
   ];
@@ -186,91 +93,59 @@ function buildSystemInstruction(params: {
     sections.push(`Lampiran konteks yang disertakan pengguna: ${params.attachmentLabel}`);
   }
   if (params.voiceMode) {
-    sections.push('Ini adalah mode percakapan suara langsung (NawakLive). Jawab dengan kalimat lisan yang ringkas, jelas, dan alami tanpa markdown berat.');
+    sections.push(
+      'Ini adalah mode percakapan suara langsung (NawakLive). Jawab ringkas, alami untuk diucapkan lisan, tanpa markdown berat.'
+    );
   }
 
   return sections.join('\n\n');
 }
 
-function isPrivateIpAddress(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const parts = ip.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  if (net.isIPv6(ip)) {
-    const normalized = ip.toLowerCase();
-    if (normalized === '::1' || normalized === '::') return true;
-    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true;
-    if (normalized.startsWith('fe80:')) return true;
-    if (normalized.startsWith('::ffff:')) {
-      return isPrivateIpAddress(normalized.replace('::ffff:', ''));
-    }
-    return false;
-  }
-  return true;
+function formatErrorMessage(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  if (!raw) return fallback;
+  if (raw.includes('GEMINI_API_KEY')) return raw;
+  return raw;
 }
 
-async function validatePublicHttpsUrl(rawUrl: string): Promise<{ valid: boolean; parsed?: URL; reason?: string }> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    return { valid: false, reason: 'Format URL tidak valid.' };
-  }
-  if (parsed.protocol !== 'https:') {
-    return { valid: false, reason: 'Hanya URL HTTPS publik yang diizinkan untuk probe gateway.' };
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host === '0.0.0.0' ||
-    host === '::1'
-  ) {
-    return { valid: false, reason: 'Host lokal atau internal tidak diizinkan.' };
-  }
-  if (net.isIP(host)) {
-    if (isPrivateIpAddress(host)) {
-      return { valid: false, reason: 'Alamat IP privat atau loopback diblokir.' };
-    }
-    return { valid: true, parsed };
-  }
-  try {
-    const lookup = await dns.lookup(host, { all: true });
-    if (lookup.length === 0 || lookup.some((entry) => isPrivateIpAddress(entry.address))) {
-      return { valid: false, reason: 'Domain mengarah ke alamat jaringan privat.' };
-    }
-  } catch {
-    return { valid: false, reason: 'Hostname tidak dapat diresolusi.' };
-  }
-  return { valid: true, parsed };
+function slugFilename(base: string, ext: string): string {
+  const cleaned = base
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 36);
+  return `${cleaned || 'nawakai-output'}.${ext}`;
 }
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    const avgLatencyMs =
-      omniTelemetry.latencies.length > 0
-        ? Math.round(omniTelemetry.latencies.reduce((a, b) => a + b, 0) / omniTelemetry.latencies.length)
-        : 0;
     res.json({
       ok: true,
       service: 'NawakAi',
-      version: '0.3.1',
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      circuitState: omniTelemetry.circuitState,
-      avgLatencyMs,
+      version: '0.4.0',
       timestamp: new Date().toISOString(),
     });
+  });
+
+  app.get('/api/media/:id', (req: Request, res: Response) => {
+    const id = String(req.params.id || '');
+    const entry = mediaStore.get(id);
+    if (!entry) {
+      res.status(404).json({ ok: false, error: 'Media tidak ditemukan atau sudah kedaluwarsa.' });
+      return;
+    }
+    const forceDownload = req.query.download === '1' || entry.mimeType === 'application/pdf';
+    res.setHeader('Content-Type', entry.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `${forceDownload ? 'attachment' : 'inline'}; filename="${entry.filename}"`
+    );
+    res.setHeader('Content-Length', String(entry.buffer.length));
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(entry.buffer);
   });
 
   app.post('/api/chat/stream', async (req: Request, res: Response) => {
@@ -290,11 +165,10 @@ async function startServer() {
       return;
     }
 
-    const ai = getGeminiClient();
-    if (!ai) {
+    if (!omniBrain.hasConfiguredKey()) {
       res.status(503).json({
         ok: false,
-        error: 'GEMINI_API_KEY belum dikonfigurasi di server. Atur di panel Settings > Secrets.',
+        error: 'GEMINI_API_KEY belum dikonfigurasi di server.',
       });
       return;
     }
@@ -332,32 +206,44 @@ async function startServer() {
       { role: 'user', parts: [{ text: prompt.trim() }] },
     ];
 
-    let usedModel = MODEL_TEXT;
     try {
-      let stream;
-      try {
-        stream = await ai.models.generateContentStream({
-          model: MODEL_TEXT,
-          contents: formattedContents,
-          config: {
-            systemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            ...(useGrounding ? { tools: [{ googleSearch: {} }] } : {}),
-          },
-        });
-      } catch (primaryErr) {
-        if (!isTransientGeminiError(primaryErr)) throw primaryErr;
-        usedModel = MODEL_FALLBACK;
-        omniTelemetry.activeRouteIndex = 1;
-        stream = await ai.models.generateContentStream({
-          model: MODEL_FALLBACK,
-          contents: formattedContents,
-          config: {
-            systemInstruction,
-            ...(useGrounding ? { tools: [{ googleSearch: {} }] } : {}),
-          },
-        });
-      }
+      const { stream, usedModel } = await omniBrain.executeWithFailover(
+        'chat',
+        async ({ ai, primaryModel, fallbackModel, thinkingLevel }) => {
+          let activeModel = primaryModel;
+          try {
+            const primaryConfig: Record<string, unknown> = {
+              systemInstruction,
+              ...(primaryModel !== MODEL_FALLBACK
+                ? { thinkingConfig: { thinkingLevel } }
+                : {}),
+              ...(useGrounding ? { tools: [{ googleSearch: {} }] } : {}),
+            };
+            const s = await ai.models.generateContentStream({
+              model: primaryModel,
+              contents: formattedContents,
+              config: primaryConfig,
+            });
+            return { stream: s, usedModel: activeModel };
+          } catch (primaryErr) {
+            if (!isTransientUpstreamError(primaryErr)) throw primaryErr;
+            activeModel = fallbackModel;
+            const fallbackConfig: Record<string, unknown> = {
+              systemInstruction,
+              ...(fallbackModel !== MODEL_FALLBACK
+                ? { thinkingConfig: { thinkingLevel } }
+                : {}),
+              ...(useGrounding ? { tools: [{ googleSearch: {} }] } : {}),
+            };
+            const s = await ai.models.generateContentStream({
+              model: fallbackModel,
+              contents: formattedContents,
+              config: fallbackConfig,
+            });
+            return { stream: s, usedModel: activeModel };
+          }
+        }
+      );
 
       const groundingSources: Array<{ title: string; uri: string }> = [];
       const seenUris = new Set<string>();
@@ -384,7 +270,6 @@ async function startServer() {
       }
 
       const latencyMs = Math.max(1, Date.now() - start);
-      recordTelemetry('/api/chat/stream', usedModel, latencyMs, true);
       if (!clientAborted && !res.writableEnded) {
         res.write(
           `data: ${JSON.stringify({
@@ -397,14 +282,286 @@ async function startServer() {
         res.end();
       }
     } catch (err) {
-      const latencyMs = Math.max(1, Date.now() - start);
-      recordTelemetry('/api/chat/stream', usedModel, latencyMs, false);
-      const message = err instanceof Error ? err.message : 'Gagal memproses respons Gemini.';
+      const message = formatErrorMessage(err, 'Gagal memproses respons Gemini.');
       if (!clientAborted && !res.writableEnded) {
         res.write(`data: ${JSON.stringify({ type: 'error', error: message })}\n\n`);
         res.end();
       }
     }
+  });
+
+  const handleFlowGenerate = async (req: Request, res: Response) => {
+    const {
+      kind = 'image',
+      prompt,
+      aspectRatio = '16:9',
+      highQuality = false,
+      language = 'id',
+    } = req.body ?? {};
+
+    if (typeof prompt !== 'string' || !prompt.trim()) {
+      res.status(400).json({ ok: false, error: 'Prompt tidak boleh kosong.' });
+      return;
+    }
+
+    if (!omniBrain.hasConfiguredKey()) {
+      res.status(503).json({
+        ok: false,
+        error: 'GEMINI_API_KEY belum dikonfigurasi di server.',
+      });
+      return;
+    }
+
+    const cleanPrompt = prompt.trim();
+    const start = Date.now();
+
+    try {
+      if (kind === 'image') {
+        const chosenModel = highQuality ? MODEL_IMAGE_PRO : MODEL_IMAGE;
+        const safeAspect = ['1:1', '3:4', '4:3', '9:16', '16:9'].includes(String(aspectRatio))
+          ? String(aspectRatio)
+          : '1:1';
+
+        const result = await omniBrain.executeMedia(async (ai) => {
+          let response;
+          try {
+            response = await ai.models.generateContent({
+              model: chosenModel,
+              contents: {
+                parts: [{ text: cleanPrompt }],
+              },
+              config: {
+                imageConfig: {
+                  aspectRatio: safeAspect,
+                  ...(chosenModel === MODEL_IMAGE_PRO ? { imageSize: '1K' } : {}),
+                },
+              },
+            });
+          } catch (primaryErr) {
+            if (!isTransientUpstreamError(primaryErr) || chosenModel === MODEL_IMAGE_PRO) {
+              throw primaryErr;
+            }
+            response = await ai.models.generateContent({
+              model: MODEL_IMAGE_PRO,
+              contents: { parts: [{ text: cleanPrompt }] },
+              config: {
+                imageConfig: { aspectRatio: safeAspect, imageSize: '1K' },
+              },
+            });
+          }
+
+          let imageData = '';
+          let mimeType = 'image/png';
+          let caption = '';
+
+          for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+            if (part.inlineData?.data && !imageData) {
+              imageData = part.inlineData.data;
+              mimeType = part.inlineData.mimeType || 'image/png';
+            } else if (part.text) {
+              caption += part.text;
+            }
+          }
+
+          if (!imageData) {
+            throw new Error('Model tidak mengembalikan data gambar. Coba perjelas prompt gambar.');
+          }
+
+          const ext = mimeType.includes('jpeg') ? 'jpg' : 'png';
+          const stored = mediaStore.put({
+            mimeType,
+            filename: slugFilename(cleanPrompt, ext),
+            buffer: Buffer.from(imageData, 'base64'),
+          });
+
+          return {
+            mediaUrl: `/api/media/${stored.id}`,
+            mimeType: stored.mimeType,
+            filename: stored.filename,
+            caption: caption.trim() || `Gambar dibuat untuk: ${cleanPrompt}`,
+          };
+        });
+
+        res.json({
+          ok: true,
+          kind: 'image',
+          latencyMs: Math.max(1, Date.now() - start),
+          ...result,
+        });
+        return;
+      }
+
+      if (kind === 'video') {
+        const safeAspect = aspectRatio === '9:16' ? '9:16' : '16:9';
+        const result = await omniBrain.executeMedia(async (ai) => {
+          const interaction = await ai.interactions.create(
+            {
+              model: MODEL_VIDEO,
+              input: cleanPrompt,
+              background: false,
+              store: false,
+              stream: false,
+              response_format: {
+                type: 'video',
+                aspect_ratio: safeAspect,
+                duration: '6s',
+                resolution: '720p',
+              },
+            },
+            { timeout: 300000 }
+          );
+
+          const videoPart = interaction.output_video;
+          if (!videoPart?.data) {
+            throw new Error('Video tidak berhasil dihasilkan oleh model Google Flow.');
+          }
+
+          const mimeType = videoPart.mime_type || 'video/mp4';
+          const stored = mediaStore.put({
+            mimeType,
+            filename: slugFilename(cleanPrompt, 'mp4'),
+            buffer: Buffer.from(videoPart.data, 'base64'),
+          });
+
+          return {
+            mediaUrl: `/api/media/${stored.id}`,
+            mimeType: stored.mimeType,
+            filename: stored.filename,
+            caption: `Klip Google Flow (6 detik · 720p): ${cleanPrompt}`,
+          };
+        });
+
+        res.json({
+          ok: true,
+          kind: 'video',
+          latencyMs: Math.max(1, Date.now() - start),
+          ...result,
+        });
+        return;
+      }
+
+      if (kind === 'pdf') {
+        const langHint =
+          language === 'en'
+            ? 'Write all document content in clear English.'
+            : language === 'jv'
+              ? 'Tulis isi dokumen nganggo Bahasa Indonesia utawa Jawa santai sing rapi.'
+              : 'Tulis seluruh isi dokumen dalam Bahasa Indonesia yang rapi dan terstruktur.';
+
+        const docData = await omniBrain.executeWithFailover(
+          'pdf',
+          async ({ ai, primaryModel, fallbackModel, thinkingLevel }) => {
+            const config: Record<string, unknown> = {
+              systemInstruction: `Kamu adalah pembuat dokumen profesional NawakAi. ${langHint} Buat struktur dokumen yang kaya isi, ringkas, dan siap cetak ke PDF.`,
+              ...(primaryModel !== MODEL_FALLBACK ? { thinkingConfig: { thinkingLevel } } : {}),
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING, description: 'Judul utama dokumen PDF' },
+                  subtitle: { type: Type.STRING, description: 'Subjudul ringkas atau tanggal/topik' },
+                  summary: { type: Type.STRING, description: 'Ringkasan 1-2 kalimat dokumen' },
+                  sections: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        heading: { type: Type.STRING },
+                        paragraphs: {
+                          type: Type.ARRAY,
+                          items: { type: Type.STRING },
+                        },
+                      },
+                      required: ['heading', 'paragraphs'],
+                    },
+                  },
+                },
+                required: ['title', 'sections'],
+              },
+            };
+
+            let response;
+            try {
+              response = await ai.models.generateContent({
+                model: primaryModel,
+                contents: `Buat dokumen lengkap untuk topik: ${cleanPrompt}`,
+                config,
+              });
+            } catch (primaryErr) {
+              if (!isTransientUpstreamError(primaryErr)) throw primaryErr;
+              const fallbackConfig = { ...config };
+              if (fallbackModel === MODEL_FALLBACK) {
+                delete fallbackConfig.thinkingConfig;
+              }
+              response = await ai.models.generateContent({
+                model: fallbackModel,
+                contents: `Buat dokumen lengkap untuk topik: ${cleanPrompt}`,
+                config: fallbackConfig,
+              });
+            }
+
+            const raw = response.text ?? '{}';
+            const parsed = JSON.parse(raw) as {
+              title?: string;
+              subtitle?: string;
+              summary?: string;
+              sections?: Array<{ heading?: string; paragraphs?: string[] }>;
+            };
+
+            const title = parsed.title?.trim() || cleanPrompt.slice(0, 56);
+            const subtitle = parsed.subtitle?.trim() || 'Disusun oleh NawakAi';
+            const summary =
+              parsed.summary?.trim() || `Dokumen PDF siap unduh untuk "${title}".`;
+            const sections = Array.isArray(parsed.sections) && parsed.sections.length > 0
+              ? parsed.sections.map((s) => ({
+                  heading: s.heading?.trim() || 'Bagian',
+                  paragraphs: Array.isArray(s.paragraphs) ? s.paragraphs.filter(Boolean) : [],
+                }))
+              : [{ heading: 'Ringkasan', paragraphs: [summary] }];
+
+            return { title, subtitle, summary, sections };
+          }
+        );
+
+        const { buffer, pageCount } = buildValidPdfBuffer({
+          title: docData.title,
+          subtitle: docData.subtitle,
+          sections: docData.sections,
+        });
+
+        const stored = mediaStore.put({
+          mimeType: 'application/pdf',
+          filename: slugFilename(docData.title, 'pdf'),
+          buffer,
+        });
+
+        res.json({
+          ok: true,
+          kind: 'pdf',
+          mediaUrl: `/api/media/${stored.id}`,
+          mimeType: stored.mimeType,
+          filename: stored.filename,
+          title: docData.title,
+          subtitle: docData.subtitle,
+          summary: docData.summary,
+          pageCount,
+          sizeBytes: buffer.length,
+          latencyMs: Math.max(1, Date.now() - start),
+        });
+        return;
+      }
+
+      res.status(400).json({ ok: false, error: `Jenis Flow tidak dikenali: ${String(kind)}` });
+    } catch (err) {
+      const message = formatErrorMessage(err, 'Gagal menghasilkan konten Google Flow.');
+      res.status(500).json({ ok: false, error: message });
+    }
+  };
+
+  app.post('/api/flow/generate', handleFlowGenerate);
+  app.post('/api/flow/pdf', (req: Request, res: Response) => {
+    req.body = { ...(req.body ?? {}), kind: 'pdf' };
+    return handleFlowGenerate(req, res);
   });
 
   app.post('/api/studio/run', async (req: Request, res: Response) => {
@@ -421,8 +578,7 @@ async function startServer() {
       return;
     }
 
-    const ai = getGeminiClient();
-    if (!ai) {
+    if (!omniBrain.hasConfiguredKey()) {
       res.status(503).json({
         ok: false,
         error: 'GEMINI_API_KEY belum dikonfigurasi di server.',
@@ -439,29 +595,22 @@ async function startServer() {
 
     const agentsSpec = [
       {
-        id: 'analyst',
-        label: 'Nawak Deep Analyst',
-        thinkingLevel: ThinkingLevel.HIGH,
-        rolePrompt:
-          'Berikan analisis arsitektur, risiko teknis, asumsi kritis, dan rencana bertahap yang terstruktur.',
+        id: 'planner',
+        label: 'Nawak Planner',
+        rolePrompt: 'Susun arsitektur, struktur modul, asumsi teknis, dan rencana bertahap.',
+      },
+      {
+        id: 'researcher',
+        label: 'Nawak Researcher',
+        rolePrompt: 'Identifikasi praktik terbaik UX, edge-case, dan pola desain yang paling sesuai.',
       },
       {
         id: 'executor',
-        label: 'Nawak Fast Executor',
-        thinkingLevel: ThinkingLevel.LOW,
-        rolePrompt:
-          'Berikan checklist eksekusi singkat, langkah konkret berurutan, dan deliverable cepat tanpa bertele-tele.',
-      },
-      {
-        id: 'humor',
-        label: 'Nawak Humor Agent',
-        thinkingLevel: ThinkingLevel.MEDIUM,
-        rolePrompt:
-          'Berikan sudut pandang kreatif, analogi segar khas sahabat Nawak, dan ide out-of-the-box yang tetap relevan.',
+        label: 'Nawak Executor',
+        rolePrompt: 'Berikan langkah eksekusi konkret, kode ringkas, dan checklist siap pakai.',
       },
     ];
 
-    const startAll = Date.now();
     try {
       const results = await Promise.all(
         agentsSpec.map(async (spec) => {
@@ -476,75 +625,258 @@ async function startServer() {
             .filter(Boolean)
             .join('\n\n');
 
-          const config: Record<string, unknown> = {
-            systemInstruction: fullSystem,
-            thinkingConfig: { thinkingLevel: spec.thinkingLevel },
-          };
+          const result = await omniBrain.executeWithFailover(
+            'builder',
+            async ({ ai, primaryModel, fallbackModel, thinkingLevel }) => {
+              const config: Record<string, unknown> = {
+                systemInstruction: fullSystem,
+                ...(primaryModel !== MODEL_FALLBACK ? { thinkingConfig: { thinkingLevel } } : {}),
+              };
 
-          if (useJsonSchema) {
-            config.responseMimeType = 'application/json';
-            config.responseSchema = {
+              if (useJsonSchema) {
+                config.responseMimeType = 'application/json';
+                config.responseSchema = {
+                  type: Type.OBJECT,
+                  properties: {
+                    summary: { type: Type.STRING, description: 'Ringkasan utama jawaban agen' },
+                    keyPoints: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: 'Daftar poin utama yang dapat dieksekusi',
+                    },
+                    confidenceNote: { type: Type.STRING, description: 'Catatan risiko atau asumsi' },
+                  },
+                  required: ['summary', 'keyPoints'],
+                };
+              } else if (useGrounding) {
+                config.tools = [{ googleSearch: {} }];
+              }
+
+              let usedModel = primaryModel;
+              let response;
+              try {
+                response = await ai.models.generateContent({
+                  model: primaryModel,
+                  contents: prompt.trim(),
+                  config,
+                });
+              } catch (primaryErr) {
+                if (!isTransientUpstreamError(primaryErr)) throw primaryErr;
+                usedModel = fallbackModel;
+                const fallbackConfig = { ...config };
+                if (fallbackModel === MODEL_FALLBACK) {
+                  delete fallbackConfig.thinkingConfig;
+                }
+                response = await ai.models.generateContent({
+                  model: fallbackModel,
+                  contents: prompt.trim(),
+                  config: fallbackConfig,
+                });
+              }
+
+              const groundingChunks =
+                response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+              const sources = groundingChunks
+                .map((g) => (g.web?.uri ? { title: g.web.title || g.web.uri, uri: g.web.uri } : null))
+                .filter(Boolean);
+
+              return {
+                id: spec.id,
+                label: spec.label,
+                model: usedModel,
+                latencyMs: Math.max(1, Date.now() - agentStart),
+                text: response.text ?? '',
+                sources,
+              };
+            }
+          );
+
+          return result;
+        })
+      );
+
+      res.json({ ok: true, agents: results });
+    } catch (err) {
+      const message = formatErrorMessage(err, 'Eksekusi NawakStudio gagal.');
+      res.status(500).json({ ok: false, error: message });
+    }
+  });
+
+  app.post('/api/studio/build', async (req: Request, res: Response) => {
+    const {
+      prompt,
+      systemInstruction = '',
+      mode = 'default',
+      language = 'id',
+      previousSummary = '',
+    } = req.body ?? {};
+
+    if (typeof prompt !== 'string' || !prompt.trim()) {
+      res.status(400).json({ ok: false, error: 'Deskripsi proyek NawakStudio tidak boleh kosong.' });
+      return;
+    }
+
+    if (!omniBrain.hasConfiguredKey()) {
+      res.status(503).json({
+        ok: false,
+        error: 'GEMINI_API_KEY belum dikonfigurasi di server.',
+      });
+      return;
+    }
+
+    const langHint =
+      language === 'en'
+        ? 'Write explanations and UI copy in English.'
+        : language === 'jv'
+          ? 'Tulis ringkesan nganggo Bahasa Indonesia utawa Jawa santai, kode nganggo Inggris standar.'
+          : 'Tulis ringkasan dalam Bahasa Indonesia yang santai-profesional, nama file & kode standar.';
+
+    const modeHint =
+      mode === 'max'
+        ? 'Mode MAX (3 Agen Paralel: Planner + Researcher + Executor): sertakan arsitektur solid, polish visual tinggi, dan fitur interaktif lengkap.'
+        : mode === 'plan'
+          ? 'Mode PLAN: fokus pada struktur komponen yang sangat terorganisir dan catatan arsitektur yang jelas.'
+          : 'Mode DEFAULT: bangun langsung antarmuka lengkap yang responsif dan siap dijalankan.';
+
+    try {
+      const buildData = await omniBrain.executeWithFailover(
+        'builder',
+        async ({ ai, primaryModel, fallbackModel, thinkingLevel }) => {
+          const buildSys = [
+            'Kamu adalah NawakStudio Builder, generator aplikasi web, UI interaktif, dan game 2D HTML5.',
+            modeHint,
+            langHint,
+            typeof systemInstruction === 'string' && systemInstruction.trim()
+              ? `Instruksi tambahan pengguna: ${systemInstruction.trim()}`
+              : '',
+            previousSummary ? `Konteks build sebelumnya: ${previousSummary}` : '',
+            'WAJIB menghasilkan `previewHtml`: dokumen HTML5 lengkap dan mandiri (`<!doctype html><html>...`) dengan CSS inline `<style>` modern dan `<script>` interaktif agar langsung berjalan mulus di dalam iframe Preview / Android WebView tanpa library eksternal yang gagal offline.',
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+
+          const config: Record<string, unknown> = {
+            systemInstruction: buildSys,
+            ...(primaryModel !== MODEL_FALLBACK ? { thinkingConfig: { thinkingLevel } } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
               type: Type.OBJECT,
               properties: {
-                summary: { type: Type.STRING, description: 'Ringkasan utama jawaban agen' },
-                keyPoints: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description: 'Daftar poin utama yang dapat dieksekusi',
+                appTitle: { type: Type.STRING, description: 'Nama aplikasi/game yang dibuat' },
+                summary: { type: Type.STRING, description: 'Ringkasan ramah tentang hasil build' },
+                previewHtml: {
+                  type: Type.STRING,
+                  description:
+                    'Dokumen HTML5 lengkap mandiri (HTML + CSS + JS) yang langsung interaktif di Preview',
                 },
-                confidenceNote: { type: Type.STRING, description: 'Catatan risiko atau asumsi' },
+                files: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      path: { type: Type.STRING },
+                      language: { type: Type.STRING },
+                      content: { type: Type.STRING },
+                    },
+                    required: ['path', 'language', 'content'],
+                  },
+                },
+                agentNotes: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      id: { type: Type.STRING },
+                      label: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                    },
+                    required: ['id', 'label', 'summary'],
+                  },
+                },
               },
-              required: ['summary', 'keyPoints'],
-            };
-          } else if (useGrounding) {
-            config.tools = [{ googleSearch: {} }];
-          }
+              required: ['appTitle', 'summary', 'previewHtml', 'files'],
+            },
+          };
 
-          let agentModel = `${MODEL_TEXT} (${spec.thinkingLevel})`;
           let response;
           try {
             response = await ai.models.generateContent({
-              model: MODEL_TEXT,
+              model: primaryModel,
               contents: prompt.trim(),
               config,
             });
           } catch (primaryErr) {
-            if (!isTransientGeminiError(primaryErr)) throw primaryErr;
-            agentModel = `${MODEL_FALLBACK} (fallback)`;
+            if (!isTransientUpstreamError(primaryErr)) throw primaryErr;
             const fallbackConfig = { ...config };
-            delete fallbackConfig.thinkingConfig;
+            if (fallbackModel === MODEL_FALLBACK) {
+              delete fallbackConfig.thinkingConfig;
+            }
             response = await ai.models.generateContent({
-              model: MODEL_FALLBACK,
+              model: fallbackModel,
               contents: prompt.trim(),
               config: fallbackConfig,
             });
           }
-          const latencyMs = Math.max(1, Date.now() - agentStart);
-          const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-          const sources = groundingChunks
-            .map((g) => (g.web?.uri ? { title: g.web.title || uriFallback(g.web.uri), uri: g.web.uri } : null))
-            .filter(Boolean);
 
-          function uriFallback(u: string) {
-            return u;
-          }
+          const raw = response.text ?? '{}';
+          const parsed = JSON.parse(raw) as {
+            appTitle?: string;
+            summary?: string;
+            previewHtml?: string;
+            files?: Array<{ path?: string; language?: string; content?: string }>;
+            agentNotes?: Array<{ id?: string; label?: string; summary?: string }>;
+          };
+
+          const files =
+            Array.isArray(parsed.files) && parsed.files.length > 0
+              ? parsed.files.map((f, i) => ({
+                  path: f.path?.trim() || `src/Module${i + 1}.tsx`,
+                  language: f.language?.trim() || 'html',
+                  content: f.content || '',
+                }))
+              : [
+                  {
+                    path: 'index.html',
+                    language: 'html',
+                    content: parsed.previewHtml || '<!doctype html><html><body></body></html>',
+                  },
+                ];
+
+          const agentNotes = Array.isArray(parsed.agentNotes)
+            ? parsed.agentNotes.map((n, idx) => ({
+                id: n.id || `note-${idx + 1}`,
+                label: n.label || 'Nawak Builder',
+                summary: n.summary || '',
+              }))
+            : [
+                {
+                  id: 'planner',
+                  label: 'Nawak Planner',
+                  summary: 'Struktur komponen & tata letak responsif tersusun rapi.',
+                },
+                {
+                  id: 'executor',
+                  label: 'Nawak Executor',
+                  summary: 'Preview interaktif siap dijalankan di panel Preview.',
+                },
+              ];
 
           return {
-            id: spec.id,
-            label: spec.label,
-            model: agentModel,
-            latencyMs,
-            text: response.text ?? '',
-            sources,
+            appTitle: parsed.appTitle?.trim() || 'NawakStudio Build',
+            summary:
+              parsed.summary?.trim() || 'Proyek interaktif selesai dibangun oleh NawakStudio.',
+            previewHtml:
+              parsed.previewHtml ||
+              `<!doctype html><html><body style="font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc"><h2>${parsed.appTitle || 'NawakStudio'}</h2><p>${parsed.summary || ''}</p></body></html>`,
+            files,
+            agentNotes,
           };
-        })
+        }
       );
 
-      recordTelemetry('/api/studio/run', MODEL_TEXT, Math.max(1, Date.now() - startAll), true);
-      res.json({ ok: true, agents: results });
+      res.json({ ok: true, build: buildData });
     } catch (err) {
-      recordTelemetry('/api/studio/run', MODEL_TEXT, Math.max(1, Date.now() - startAll), false);
-      const message = err instanceof Error ? err.message : 'Eksekusi paralel NawakStudio gagal.';
+      const message = formatErrorMessage(err, 'Gagal membangun proyek di NawakStudio.');
       res.status(500).json({ ok: false, error: message });
     }
   });
@@ -556,8 +888,7 @@ async function startServer() {
       return;
     }
 
-    const ai = getGeminiClient();
-    if (!ai) {
+    if (!omniBrain.hasConfiguredKey()) {
       res.status(503).json({
         ok: false,
         error: 'GEMINI_API_KEY belum dikonfigurasi di server.',
@@ -566,134 +897,106 @@ async function startServer() {
     }
 
     const start = Date.now();
-    let usedLiveModel = MODEL_TEXT;
     try {
-      const liveSys = buildSystemInstruction({
-        personality,
-        language,
-        workspaceProject,
-        voiceMode: true,
-      });
-      let response;
-      try {
-        response = await ai.models.generateContent({
-          model: MODEL_TEXT,
-          contents: transcript.trim(),
-          config: {
+      const liveSys = [
+        buildSystemInstruction({
+          personality,
+          language,
+          workspaceProject,
+          voiceMode: true,
+        }),
+        `Klasifikasikan niat suara pengguna ke JSON:
+- Jika pengguna meminta membuat WEBSITE, APLIKASI, KALKULATOR INTERAKTIF, DASHBOARD, atau GAME -> targetMode: "studio", actionType: "website" | "app" | "game", actionPrompt: prompt lengkap dalam bahasa jelas.
+- Jika pengguna meminta membuat GAMBAR / ILUSTRASI -> targetMode: "ngobrol", actionType: "image", actionPrompt: deskripsi visual gambar.
+- Jika pengguna meminta membuat VIDEO -> targetMode: "ngobrol", actionType: "video", actionPrompt: deskripsi adegan video.
+- Jika pengguna meminta membuat PDF / DOKUMEN -> targetMode: "ngobrol", actionType: "pdf", actionPrompt: topik & isi dokumen PDF.
+- Jika hanya mengobrol biasa / bertanya singkat -> targetMode: "none", actionType: "none", actionPrompt: "".
+Pada field "reply", berikan respons suara Nawak yang singkat (1-2 kalimat ramah) agar enak dibacakan.`,
+      ].join('\n\n');
+
+      const data = await omniBrain.executeWithFailover(
+        'voice',
+        async ({ ai, primaryModel, fallbackModel, thinkingLevel }) => {
+          const config: Record<string, unknown> = {
             systemInstruction: liveSys,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          },
-        });
-      } catch (primaryErr) {
-        if (!isTransientGeminiError(primaryErr)) throw primaryErr;
-        usedLiveModel = MODEL_FALLBACK;
-        response = await ai.models.generateContent({
-          model: MODEL_FALLBACK,
-          contents: transcript.trim(),
-          config: {
-            systemInstruction: liveSys,
-          },
-        });
-      }
-      const latencyMs = Math.max(1, Date.now() - start);
-      recordTelemetry('/api/live/turn', usedLiveModel, latencyMs, true);
+            ...(primaryModel !== MODEL_FALLBACK ? { thinkingConfig: { thinkingLevel } } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                reply: { type: Type.STRING },
+                targetMode: { type: Type.STRING, enum: ['none', 'ngobrol', 'studio'] },
+                actionType: {
+                  type: Type.STRING,
+                  enum: ['none', 'chat', 'image', 'video', 'pdf', 'website', 'app', 'game'],
+                },
+                actionPrompt: { type: Type.STRING },
+              },
+              required: ['reply', 'targetMode', 'actionType', 'actionPrompt'],
+            },
+          };
+
+          let response;
+          try {
+            response = await ai.models.generateContent({
+              model: primaryModel,
+              contents: transcript.trim(),
+              config,
+            });
+          } catch (primaryErr) {
+            if (!isTransientUpstreamError(primaryErr)) throw primaryErr;
+            const fallbackConfig = { ...config };
+            if (fallbackModel === MODEL_FALLBACK) {
+              delete fallbackConfig.thinkingConfig;
+            }
+            response = await ai.models.generateContent({
+              model: fallbackModel,
+              contents: transcript.trim(),
+              config: fallbackConfig,
+            });
+          }
+
+          const rawText = response.text ?? '';
+          try {
+            const parsed = JSON.parse(rawText) as {
+              reply?: string;
+              targetMode?: string;
+              actionType?: string;
+              actionPrompt?: string;
+            };
+            const targetMode =
+              parsed.targetMode === 'ngobrol' || parsed.targetMode === 'studio'
+                ? parsed.targetMode
+                : 'none';
+            return {
+              reply: parsed.reply?.trim() || 'Siap Nawak, langsung kita eksekusi ya!',
+              targetMode,
+              actionType: parsed.actionType || 'none',
+              actionPrompt: parsed.actionPrompt?.trim() || transcript.trim(),
+            };
+          } catch {
+            return {
+              reply: rawText.trim() || 'Siap Nawak!',
+              targetMode: 'none' as const,
+              actionType: 'none',
+              actionPrompt: '',
+            };
+          }
+        }
+      );
+
       res.json({
         ok: true,
-        reply: response.text ?? '',
-        model: usedLiveModel,
-        latencyMs,
+        reply: data.reply,
+        targetMode: data.targetMode,
+        actionType: data.actionType,
+        actionPrompt: data.actionPrompt,
+        latencyMs: Math.max(1, Date.now() - start),
       });
     } catch (err) {
-      const latencyMs = Math.max(1, Date.now() - start);
-      recordTelemetry('/api/live/turn', usedLiveModel, latencyMs, false);
       res.status(500).json({
         ok: false,
-        error: err instanceof Error ? err.message : 'Gagal memproses NawakLive.',
-      });
-    }
-  });
-
-  app.get('/api/omnibrain/status', (_req: Request, res: Response) => {
-    const avgLatencyMs =
-      omniTelemetry.latencies.length > 0
-        ? Math.round(omniTelemetry.latencies.reduce((a, b) => a + b, 0) / omniTelemetry.latencies.length)
-        : 142;
-    const successRate =
-      omniTelemetry.totalRequests > 0
-        ? Number(((omniTelemetry.successCount / omniTelemetry.totalRequests) * 100).toFixed(1))
-        : 100;
-    const healthScore = omniTelemetry.circuitState === 'CLOSED' ? 0.98 : omniTelemetry.circuitState === 'HALF_OPEN' ? 0.65 : 0.25;
-    const latencyNorm = Math.max(0.4, Math.min(1, 1 - avgLatencyMs / 4000));
-    const comboScore = Number(
-      (0.25 * healthScore + 0.2 * 0.95 + 0.2 * 0.9 + 0.15 * latencyNorm + 0.1 * 0.96 + 0.1 * (successRate / 100)).toFixed(3)
-    );
-
-    res.json({
-      ok: true,
-      gateway: 'agent-itsmefsw / OmniBrain Bridge',
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      circuitState: omniTelemetry.circuitState,
-      activeRoute: omniTelemetry.routeSlots[omniTelemetry.activeRouteIndex],
-      totalRequests: omniTelemetry.totalRequests,
-      successCount: omniTelemetry.successCount,
-      errorCount: omniTelemetry.errorCount,
-      successRate,
-      avgLatencyMs,
-      comboScore,
-      mcpToolsCount: 25,
-      recentEvents: omniTelemetry.recentEvents,
-    });
-  });
-
-  app.post('/api/omnibrain/reset-circuit', (_req: Request, res: Response) => {
-    omniTelemetry.consecutiveErrors = 0;
-    omniTelemetry.circuitState = 'CLOSED';
-    omniTelemetry.activeRouteIndex =
-      (omniTelemetry.activeRouteIndex + 1) % omniTelemetry.routeSlots.length;
-    res.json({
-      ok: true,
-      circuitState: omniTelemetry.circuitState,
-      activeRoute: omniTelemetry.routeSlots[omniTelemetry.activeRouteIndex],
-    });
-  });
-
-  app.post('/api/omnibrain/probe', async (req: Request, res: Response) => {
-    const { url } = req.body ?? {};
-    if (typeof url !== 'string' || !url.trim()) {
-      res.status(400).json({ ok: false, error: 'URL gateway wajib diisi.' });
-      return;
-    }
-
-    const validation = await validatePublicHttpsUrl(url);
-    if (!validation.valid || !validation.parsed) {
-      res.status(400).json({ ok: false, error: validation.reason ?? 'URL tidak valid.' });
-      return;
-    }
-
-    const targetUrl = new URL('/api/health', validation.parsed.origin);
-    const start = Date.now();
-    try {
-      const upstream = await fetch(targetUrl.toString(), {
-        method: 'GET',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(5000),
-      });
-      await upstream.body?.cancel().catch(() => undefined);
-      const latencyMs = Math.max(1, Date.now() - start);
-      res.json({
-        ok: upstream.ok,
-        status: upstream.status,
-        latencyMs,
-        message: upstream.ok
-          ? `Terhubung ke ${targetUrl.hostname} (HTTP ${upstream.status}) · ${latencyMs}ms`
-          : `Gateway merespons HTTP ${upstream.status} · ${latencyMs}ms`,
-      });
-    } catch (err) {
-      const latencyMs = Math.max(1, Date.now() - start);
-      res.status(502).json({
-        ok: false,
-        latencyMs,
-        error: err instanceof Error ? err.message : 'Gagal menjangkau gateway eksternal.',
+        error: formatErrorMessage(err, 'Gagal memproses NawakLive.'),
       });
     }
   });
@@ -813,7 +1116,7 @@ async function startServer() {
 
       const apkBuf = fs.readFileSync(tmpApk);
       res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-      res.setHeader('Content-Disposition', 'attachment; filename="NawakAi-v0.3.2-debug.apk"');
+      res.setHeader('Content-Disposition', 'attachment; filename="NawakAi-v0.4.0-debug.apk"');
       res.setHeader('Content-Length', String(apkBuf.length));
       res.send(apkBuf);
     } catch (err: unknown) {
@@ -941,7 +1244,7 @@ async function startServer() {
       }
     };
 
-    const liveAi = getLiveGeminiClient();
+    const liveAi = omniBrain.getLiveClient();
     if (!liveAi) {
       safeSend({
         type: 'error',

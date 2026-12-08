@@ -9,24 +9,14 @@ import org.junit.Rule
 import org.junit.Test
 
 class NawakAiComposeUiTest {
-
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun onboardingOrHome_rendersCleanly() {
-        composeRule.onNodeWithText("Halo, aku NawakAi!").assertIsDisplayed()
-        composeRule.onNodeWithText("Mulai Ngobrol").performClick()
-        composeRule.onNodeWithContentDescription("Buka menu geser").assertIsDisplayed()
-    }
-
-    @Test
-    fun drawerAndStudio_navigateCleanly() {
-        composeRule.onNodeWithText("Mulai Ngobrol").performClick()
-        composeRule.onNodeWithContentDescription("Buka menu geser").performClick()
+    fun chatAndStudioModes_navigateCleanly() {
+        composeRule.onNodeWithText("NawakNgobrol").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Drawer").performClick()
         composeRule.onNodeWithText("NawakStudio").performClick()
-        composeRule.onNodeWithText("Run 3 Agents Parallel").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Buka menu geser").performClick()
-        composeRule.onNodeWithText("OmniBrain").assertIsDisplayed()
+        composeRule.onNodeWithText("Build your ideas with NawakAi").assertIsDisplayed()
     }
 }

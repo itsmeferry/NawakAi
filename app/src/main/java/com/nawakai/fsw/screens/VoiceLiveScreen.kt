@@ -71,6 +71,7 @@ import com.nawakai.fsw.state.PersonalityMode
 import com.nawakai.fsw.state.VoiceOrbMode
 import com.nawakai.fsw.state.VoiceOrbThemePreset
 import com.nawakai.fsw.theme.NawakLauncherPalette
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -78,6 +79,8 @@ import kotlin.math.roundToInt
 @Composable
 fun VoiceLiveScreen(
     serverUrl: String,
+    lanAccessEnabled: Boolean,
+    lanServerUrl: String,
     personality: PersonalityMode,
     language: LanguageCode,
     workspaceBrief: String,
@@ -87,6 +90,7 @@ fun VoiceLiveScreen(
     onSpeakText: (String) -> Unit,
     onStopSpeech: () -> Unit,
     onSendToChat: (String) -> Unit,
+    onDispatchAction: (targetMode: String, actionType: String, actionPrompt: String) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -100,6 +104,7 @@ fun VoiceLiveScreen(
     var voiceDraft by rememberSaveable { mutableStateOf("") }
     var transcript by rememberSaveable { mutableStateOf("") }
     var replyText by rememberSaveable { mutableStateOf("") }
+    var dispatchBanner by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var audioBands by remember { mutableStateOf(VoiceAudioBands()) }
 
     var hasMicPerm by remember {
@@ -133,6 +138,8 @@ fun VoiceLiveScreen(
         scope.launch {
             val res = NawakApiClient.sendLiveTurn(
                 baseUrlRaw = serverUrl,
+                lanEnabled = lanAccessEnabled,
+                lanUrlRaw = lanServerUrl,
                 transcript = clean,
                 personality = personality,
                 language = language,
@@ -142,8 +149,14 @@ fun VoiceLiveScreen(
                 replyText = res.reply
                 orbMode = VoiceOrbMode.SPEAKING
                 if (ttsEnabled) onSpeakText(res.reply)
+                if ((res.targetMode == "ngobrol" || res.targetMode == "studio") && res.actionPrompt.isNotBlank()) {
+                    val action = Triple(res.targetMode, res.actionType, res.actionPrompt)
+                    dispatchBanner = action
+                    delay(750)
+                    onDispatchAction(action.first, action.second, action.third)
+                }
             } else {
-                replyText = res.error ?: "Koneksi suara siap dilanjutkan lewat Obrolan."
+                replyText = res.error ?: "Koneksi suara siap dilanjutkan lewat NawakNgobrol."
                 orbMode = VoiceOrbMode.IDLE
             }
         }
@@ -329,6 +342,23 @@ fun VoiceLiveScreen(
                             }
                         }
 
+                        dispatchBanner?.let { (mode, actionType, prompt) ->
+                            Spacer(Modifier.height(8.dp))
+                            Surface(
+                                onClick = { onDispatchAction(mode, actionType, prompt) },
+                                shape = CircleShape,
+                                color = palette.orb1.copy(alpha = 0.25f),
+                                border = BorderStroke(1.dp, palette.orb1)
+                            ) {
+                                Text(
+                                    text = if (mode == "studio") "Buka di NawakStudio..." else "Eksekusi di NawakNgobrol...",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = when (orbMode) {

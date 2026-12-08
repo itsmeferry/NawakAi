@@ -1,10 +1,13 @@
 package com.nawakai.fsw.screens
 
-import androidx.compose.animation.AnimatedVisibility
+import android.annotation.SuppressLint
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,27 +28,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.GpsFixed
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +58,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,36 +69,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.nawakai.fsw.components.CodeBlockCard
 import com.nawakai.fsw.components.NawakMascotAvatar
 import com.nawakai.fsw.components.NawakTopCircleButton
+import com.nawakai.fsw.state.NawakCoreMode
 import com.nawakai.fsw.state.NawakExpression
 import com.nawakai.fsw.state.NawakPreviewDefaults
 import com.nawakai.fsw.state.StudioAgentMode
-import com.nawakai.fsw.state.StudioAgentResultItem
+import com.nawakai.fsw.state.StudioBuildResultData
 import com.nawakai.fsw.state.WorkspaceProjectItem
 import com.nawakai.fsw.theme.LocalNawakColors
 import com.nawakai.fsw.theme.NawakLauncherPalette
 import kotlin.math.roundToInt
 
-private enum class StudioSubTab(val label: String) {
-    CHAT("Chat"),
-    PREVIEW("Preview"),
-    FILES("Files")
-}
-
-private enum class StudioPopover {
-    NONE,
-    ATTACH,
-    MODE,
-    OPTIONS
-}
+private enum class StudioSubTab { PREVIEW, CODE }
+private enum class StudioPopover { NONE, ATTACH, MODE, OPTIONS }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -113,31 +106,31 @@ fun StudioScreen(
     onToggleGrounding: (Boolean) -> Unit,
     running: Boolean,
     error: String?,
-    results: List<StudioAgentResultItem>,
+    buildResult: StudioBuildResultData?,
     activeWorkspace: WorkspaceProjectItem?,
     attachmentName: String?,
     onSelectAttachment: (String?) -> Unit,
     onLaunchScopedPicker: () -> Unit,
     onRunStudio: (String?) -> Unit,
     onResetToIdle: () -> Unit,
+    onSwitchCoreMode: (NawakCoreMode) -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenVoiceLive: () -> Unit,
     onCopyText: (String) -> Unit,
     onApplyToChat: (String) -> Unit
 ) {
     val ext = LocalNawakColors.current
-    val uriHandler = LocalUriHandler.current
-    var subTab by rememberSaveable { mutableStateOf(StudioSubTab.CHAT) }
-    var popover by rememberSaveable { mutableStateOf(StudioPopover.NONE) }
-    var actionHistoryExpanded by rememberSaveable { mutableStateOf(true) }
+    var subTab by rememberSaveable { mutableStateOf(StudioSubTab.PREVIEW) }
+    var selectedFileIdx by rememberSaveable { mutableIntStateOf(0) }
+    var popover by remember { mutableStateOf(StudioPopover.NONE) }
+    var modeMenuOpen by remember { mutableStateOf(false) }
 
-    val isBuildActive = running || results.isNotEmpty() || error != null
-
+    val isBuildActive = buildResult != null || running || !error.isNullOrBlank()
     val auroraBrush = Brush.linearGradient(
-        listOf(
+        colors = listOf(
             palette.orb1,
             palette.orb2,
-            palette.orb3
+            MaterialTheme.colorScheme.primary
         )
     )
 
@@ -148,7 +141,7 @@ fun StudioScreen(
             .imePadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top Bar
+            // Top Bar: Menu | NawakStudio Mode Dropdown | Preview | Code Toggle | Sliders + Reset
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -156,57 +149,130 @@ fun StudioScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                NawakTopCircleButton(
-                    icon = Icons.Outlined.Menu,
-                    contentDescription = "Buka Drawer",
-                    onClick = onOpenDrawer
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NawakTopCircleButton(
+                        icon = Icons.Outlined.Menu,
+                        contentDescription = "Drawer",
+                        onClick = onOpenDrawer
+                    )
+                    Box {
+                        Surface(
+                            onClick = { modeMenuOpen = true },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, ext.cardBorder)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                NawakMascotAvatar(size = 20.dp, palette = palette, expression = NawakExpression.JOYFUL)
+                                Text("NawakStudio", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        DropdownMenu(expanded = modeMenuOpen, onDismissRequest = { modeMenuOpen = false }) {
+                            NawakCoreMode.entries.forEach { mode ->
+                                val icon = when (mode) {
+                                    NawakCoreMode.NGOBROL -> Icons.Outlined.ChatBubbleOutline
+                                    NawakCoreMode.STUDIO -> Icons.Outlined.AutoAwesome
+                                    NawakCoreMode.LIVE -> Icons.Outlined.GraphicEq
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                mode.label,
+                                                fontWeight = if (mode == NawakCoreMode.STUDIO) FontWeight.Bold else FontWeight.SemiBold,
+                                                color = if (mode == NawakCoreMode.STUDIO) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(mode.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    },
+                                    leadingIcon = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                    onClick = {
+                                        modeMenuOpen = false
+                                        onSwitchCoreMode(mode)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
+                // Segmented Preview | Code Toggle
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, ext.cardBorder)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    ) {
-                        NawakMascotAvatar(
-                            size = 20.dp,
-                            palette = palette,
-                            expression = if (running) NawakExpression.CURIOUS else NawakExpression.JOYFUL
-                        )
-                        Text(
-                            text = if (isBuildActive) activeWorkspace?.name ?: "NawakStudio 3x" else studioMode.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Row(modifier = Modifier.padding(3.dp)) {
+                        Surface(
+                            onClick = { subTab = StudioSubTab.PREVIEW },
+                            shape = CircleShape,
+                            color = if (subTab == StudioSubTab.PREVIEW) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            contentColor = if (subTab == StudioSubTab.PREVIEW) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Text("Preview", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Surface(
+                            onClick = { subTab = StudioSubTab.CODE },
+                            shape = CircleShape,
+                            color = if (subTab == StudioSubTab.CODE) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            contentColor = if (subTab == StudioSubTab.CODE) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Text("Code", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
 
-                NawakTopCircleButton(
-                    icon = Icons.Outlined.GpsFixed,
-                    contentDescription = "Mode Agent",
-                    onClick = {
-                        popover = if (popover == StudioPopover.MODE) StudioPopover.NONE else StudioPopover.MODE
-                    },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NawakTopCircleButton(
+                        icon = Icons.Outlined.Tune,
+                        contentDescription = "Instruksi & Parameter",
+                        onClick = {
+                            popover = if (popover == StudioPopover.OPTIONS) StudioPopover.NONE else StudioPopover.OPTIONS
+                        }
+                    )
+                    if (isBuildActive) {
+                        NawakTopCircleButton(
+                            icon = Icons.Outlined.Add,
+                            contentDescription = "Sesi Baru",
+                            onClick = {
+                                popover = StudioPopover.NONE
+                                selectedFileIdx = 0
+                                onResetToIdle()
+                            }
+                        )
+                    }
+                }
             }
 
+            // Main Canvas Area
             if (!isBuildActive) {
-                // State 1: IDLE (Mockup 05 State 1)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                        .padding(horizontal = 20.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
@@ -217,378 +283,333 @@ fun StudioScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         ) {
-                            NawakMascotAvatar(size = 22.dp, palette = palette, expression = NawakExpression.HOPEFUL)
+                            NawakMascotAvatar(size = 20.dp, palette = palette, expression = NawakExpression.JOYFUL)
                             Text(
-                                text = "NawakStudio · ${studioMode.shortLabel}",
+                                text = activeWorkspace?.name ?: "NawakStudio Builder",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }
-
                     Spacer(Modifier.height(16.dp))
-
                     Text(
                         text = "Build your ideas with NawakAi",
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        text = studioMode.desc,
+                        text = "Bangun website, aplikasi interaktif, atau game 2D lengkap dengan live Preview dan editor Code.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
-
-                    Spacer(Modifier.height(20.dp))
-
-                    // Aurora Glow Border Prompt Card
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(28.dp))
-                            .border(2.dp, auroraBrush, RoundedCornerShape(28.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(16.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (!attachmentName.isNullOrBlank()) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(attachmentName, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                        Icon(
-                                            Icons.Outlined.Close,
-                                            contentDescription = "Hapus",
-                                            modifier = Modifier.size(14.dp).clickable { onSelectAttachment(null) }
-                                        )
-                                    }
-                                }
+                }
+            } else {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                ) {
+                    if (running) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(14.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text(
+                                    text = "Menyusun proyek (${studioMode.title})...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
+                        }
+                    }
 
-                            BasicTextField(
-                                value = prompt,
-                                onValueChange = onPromptChange,
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                minLines = 3,
-                                maxLines = 6,
-                                decorationBox = { inner ->
-                                    if (prompt.isEmpty()) {
-                                        Text(
-                                            text = "Deskripsikan ide aplikasi, UI Android 17, atau riset yang ingin dibangun oleh 3 agen NawakStudio...",
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    inner()
-                                },
-                                modifier = Modifier.fillMaxWidth()
+                    if (!error.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(14.dp)
                             )
+                        }
+                    }
 
+                    buildResult?.let { result ->
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        onClick = {
-                                            popover = if (popover == StudioPopover.ATTACH) StudioPopover.NONE else StudioPopover.ATTACH
-                                        },
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainer,
-                                        modifier = Modifier.size(38.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Outlined.Add, contentDescription = "Lampiran", modifier = Modifier.size(19.dp))
-                                        }
-                                    }
-                                    Surface(
-                                        onClick = {
-                                            popover = if (popover == StudioPopover.MODE) StudioPopover.NONE else StudioPopover.MODE
-                                        },
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainer
-                                    ) {
-                                        Text(
-                                            text = studioMode.shortLabel,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                    Surface(
-                                        onClick = {
-                                            popover = if (popover == StudioPopover.OPTIONS) StudioPopover.NONE else StudioPopover.OPTIONS
-                                        },
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainer,
-                                        modifier = Modifier.size(38.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Outlined.MoreHoriz, contentDescription = "Opsi", modifier = Modifier.size(18.dp))
-                                        }
-                                    }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = result.appTitle,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = result.summary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    onClick = { onApplyToChat(result.summary) },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, ext.cardBorder)
+                                ) {
+                                    Text(
+                                        text = "Diskusi",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        onClick = onOpenVoiceLive,
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainer,
-                                        modifier = Modifier.size(40.dp)
+                        if (subTab == StudioSubTab.PREVIEW) {
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, ext.cardBorder),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            ) {
+                                StudioHtmlPreviewWebView(
+                                    html = result.previewHtml,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        } else {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                if (result.files.isNotEmpty()) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.horizontalScroll(rememberScrollState())
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Outlined.Mic, contentDescription = "Voice", modifier = Modifier.size(19.dp))
+                                        result.files.forEachIndexed { idx, f ->
+                                            val sel = idx == selectedFileIdx.coerceIn(0, result.files.lastIndex)
+                                            Surface(
+                                                onClick = { selectedFileIdx = idx },
+                                                shape = CircleShape,
+                                                color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                                border = BorderStroke(1.dp, if (sel) MaterialTheme.colorScheme.primary else ext.cardBorder)
+                                            ) {
+                                                Text(
+                                                    text = f.path,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                                )
+                                            }
                                         }
                                     }
-                                    Surface(
-                                        onClick = { if (prompt.isNotBlank()) onRunStudio(null) },
-                                        shape = CircleShape,
-                                        color = if (prompt.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        contentColor = if (prompt.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(42.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Outlined.ArrowUpward, contentDescription = "Bangun", modifier = Modifier.size(20.dp))
+                                    val activeFile = result.files[selectedFileIdx.coerceIn(0, result.files.lastIndex)]
+                                    CodeBlockCard(
+                                        lang = activeFile.language,
+                                        title = activeFile.path,
+                                        code = activeFile.content,
+                                        onCopy = { onCopyText(activeFile.content) }
+                                    )
+                                }
+                                if (result.agentNotes.isNotEmpty()) {
+                                    result.agentNotes.forEach { note ->
+                                        Surface(
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            border = BorderStroke(1.dp, ext.cardBorder),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(12.dp)) {
+                                                Text(note.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                                Text(note.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
+                    } ?: run {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(24.dp)) {
+                                Text(
+                                    text = if (running) "Menyiapkan pratinjau interaktif..." else "Hasil pratinjau akan muncul di sini.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
+                }
+            }
 
-                    Spacer(Modifier.height(16.dp))
-
-                    Text(
-                        text = "Atau coba starter ide cepat",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        NawakPreviewDefaults.studioStarterChips.forEach { chip ->
+            // Bottom Aurora Composer
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(26.dp))
+                        .border(2.dp, auroraBrush, RoundedCornerShape(26.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(14.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!attachmentName.isNullOrBlank()) {
                             Surface(
-                                onClick = { onRunStudio(chip) },
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, ext.cardBorder)
+                                color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
-                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Text(chip, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // State 2: BUILD ACTIVE (Mockup 05 State 2 + Bottom Dock `← | Chat | Preview | Files | ⋯`)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    when (subTab) {
-                        StudioSubTab.CHAT -> {
-                            // User prompt bubble
-                            if (prompt.isNotBlank()) {
-                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                    Surface(
-                                        shape = RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    ) {
-                                        Text(
-                                            text = prompt,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Action History Collapsible Log
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, ext.cardBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { actionHistoryExpanded = !actionHistoryExpanded }
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            if (running) {
-                                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                            } else {
-                                                Icon(Icons.Outlined.Check, contentDescription = null, tint = ext.success, modifier = Modifier.size(16.dp))
-                                            }
-                                            Text(
-                                                text = if (running) "OmniRoute 3x Agents Running..." else "Action History · ${results.size} Agen Selesai",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                        Icon(
-                                            if (actionHistoryExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                    AnimatedVisibility(visible = actionHistoryExpanded) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 10.dp)) {
-                                            listOf(
-                                                "Planner Agent · Menyusun arsitektur & token",
-                                                "Researcher Agent · Memvalidasi WCAG AA & API",
-                                                "Executor Agent · Menghasilkan artefak Compose"
-                                            ).forEach { line ->
-                                                Text("• $line", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (!error.isNullOrBlank()) {
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = error,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.padding(14.dp)
+                                    Text(attachmentName, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = "Hapus",
+                                        modifier = Modifier.size(14.dp).clickable { onSelectAttachment(null) }
                                     )
                                 }
                             }
-
-                            results.forEach { res ->
-                                Surface(
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, ext.cardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Text(res.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                            Text("${res.model} · ${res.latencyMs}ms", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        Text(res.text, style = MaterialTheme.typography.bodyMedium)
-                                        if (res.sources.isNotEmpty()) {
-                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                res.sources.forEach { src ->
-                                                    Surface(
-                                                        onClick = { runCatching { uriHandler.openUri(src.uri) } },
-                                                        shape = CircleShape,
-                                                        color = MaterialTheme.colorScheme.surfaceContainer
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                                        ) {
-                                                            Text(src.title, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                                                            Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(12.dp))
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(onClick = { onCopyText(res.text) }, shape = CircleShape) {
-                                                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                                Spacer(Modifier.width(4.dp))
-                                                Text("Salin", style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (results.isNotEmpty()) {
-                                val combined = results.joinToString("\n\n") { "[${it.label}]\n${it.text}" }
-                                OutlinedButton(
-                                    onClick = { onApplyToChat(combined) },
-                                    shape = CircleShape,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Kirim Ringkasan ke Obrolan", fontWeight = FontWeight.Bold)
-                                }
-                            }
                         }
 
-                        StudioSubTab.PREVIEW -> {
-                            Surface(
-                                shape = RoundedCornerShape(26.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, ext.cardBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(18.dp)) {
-                                    Text("Pratinjau Artefak NawakStudio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        BasicTextField(
+                            value = prompt,
+                            onValueChange = onPromptChange,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            minLines = if (isBuildActive) 1 else 2,
+                            maxLines = 4,
+                            decorationBox = { inner ->
+                                if (prompt.isEmpty()) {
                                     Text(
-                                        text = results.lastOrNull()?.text ?: "Menunggu output Executor untuk pratinjau komponen.",
+                                        text = if (isBuildActive) "Tambahkan fitur, ubah desain, atau perbaiki logika..."
+                                        else "Deskripsikan website, aplikasi, atau game yang ingin dibangun...",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            }
-                        }
+                                inner()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                        StudioSubTab.FILES -> {
-                            listOf(
-                                Triple("NawakTheme.kt", "theme/NawakTheme.kt", "Token 13 palet WCAG AA + MotionScheme"),
-                                Triple("StudioScreen.kt", "screens/StudioScreen.kt", "4-State Multi-Agent UI Compose"),
-                                Triple("MainActivity.kt", "com/nawakai/fsw/MainActivity.kt", "Orkestrator Edge-to-Edge & BackHandler")
-                            ).forEach { (title, path, desc) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, ext.cardBorder),
-                                    modifier = Modifier.fillMaxWidth()
+                                    onClick = {
+                                        popover = if (popover == StudioPopover.ATTACH) StudioPopover.NONE else StudioPopover.ATTACH
+                                    },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Outlined.Add, contentDescription = "Lampiran", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                Surface(
+                                    onClick = {
+                                        popover = if (popover == StudioPopover.MODE) StudioPopover.NONE else StudioPopover.MODE
+                                    },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainer
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        modifier = Modifier.padding(14.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                     ) {
-                                        Icon(Icons.Outlined.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                        Column {
-                                            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                            Text("$path · $desc", style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(studioMode.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    }
+                                }
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    onClick = onOpenVoiceLive,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Outlined.Mic, contentDescription = "Voice Live", modifier = Modifier.size(17.dp))
+                                    }
+                                }
+                                Surface(
+                                    onClick = {
+                                        if (!running && prompt.isNotBlank()) {
+                                            selectedFileIdx = 0
+                                            onRunStudio(null)
                                         }
+                                    },
+                                    shape = CircleShape,
+                                    color = if (running || prompt.isBlank()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.primary,
+                                    contentColor = if (running || prompt.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            if (isBuildActive) Icons.Outlined.ArrowUpward else Icons.Outlined.AutoAwesome,
+                                            contentDescription = "Bangun",
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                             }
@@ -596,59 +617,30 @@ fun StudioScreen(
                     }
                 }
 
-                // Bottom Active Dock Pill: `<- | Chat | Preview | Files | ...` (Mockup 05 State 2)
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, ext.cardBorder),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                if (!isBuildActive) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Surface(
-                            onClick = onResetToIdle,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali Idle", modifier = Modifier.size(18.dp))
-                            }
-                        }
-
-                        StudioSubTab.entries.forEach { tab ->
-                            val selected = subTab == tab
+                        val labels = listOf("Build Android App", "Analyze UI & WCAG", "Create 2D Game")
+                        NawakPreviewDefaults.studioStarterChips.forEachIndexed { idx, chipPrompt ->
                             Surface(
-                                onClick = { subTab = tab },
+                                onClick = {
+                                    onPromptChange(chipPrompt)
+                                    selectedFileIdx = 0
+                                    onRunStudio(chipPrompt)
+                                },
                                 shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, ext.cardBorder)
                             ) {
                                 Text(
-                                    text = tab.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    text = labels.getOrElse(idx) { "Ide Studio" },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 )
-                            }
-                        }
-
-                        Surface(
-                            onClick = {
-                                popover = if (popover == StudioPopover.OPTIONS) StudioPopover.NONE else StudioPopover.OPTIONS
-                            },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.MoreHoriz, contentDescription = "Menu", modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -656,7 +648,7 @@ fun StudioScreen(
             }
         }
 
-        // State 3: (+) Attachment Popover
+        // Attach Popover
         if (popover == StudioPopover.ATTACH) {
             Box(
                 modifier = Modifier
@@ -665,31 +657,31 @@ fun StudioScreen(
                     .clickable { popover = StudioPopover.NONE }
             ) {
                 Surface(
-                    shape = RoundedCornerShape(26.dp),
+                    shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, ext.cardBorder),
                     shadowElevation = 12.dp,
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 84.dp)
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(0.78f)
+                        .padding(start = 18.dp, bottom = 92.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
-                        Text("Tambahkan Konteks Studio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(14.dp)) {
+                        Text("Lampirkan Konteks Studio", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         listOf(
-                            Triple(Icons.Outlined.CloudQueue, "Drive") {
-                                onSelectAttachment("GoogleDrive_DesignSpec_v3.md")
+                            Triple("Drive", Icons.Outlined.CloudQueue) {
+                                onSelectAttachment("GoogleDrive-NawakAi-Spec.md")
                                 popover = StudioPopover.NONE
                             },
-                            Triple(Icons.Outlined.UploadFile, "Upload Files (Scoped Picker)") {
+                            Triple("Upload Files", Icons.Outlined.UploadFile) {
                                 popover = StudioPopover.NONE
                                 onLaunchScopedPicker()
                             },
-                            Triple(Icons.Outlined.CameraAlt, "Camera") {
-                                onSelectAttachment("Camera_UI_Capture.jpg")
+                            Triple("Camera", Icons.Outlined.CameraAlt) {
+                                onSelectAttachment("Camera_Capture_Android17.png")
                                 popover = StudioPopover.NONE
                             }
-                        ).forEach { (icon, label, action) ->
+                        ).forEach { (label, icon, action) ->
                             Surface(
                                 onClick = action,
                                 shape = RoundedCornerShape(18.dp),
@@ -711,7 +703,7 @@ fun StudioScreen(
             }
         }
 
-        // State 4: Mode Slider Popover (`DEFAULT | PLAN | MAX`)
+        // Mode Slider Popover (DEFAULT | PLAN | MAX)
         if (popover == StudioPopover.MODE) {
             val modes = StudioAgentMode.entries
             val currentIdx = modes.indexOf(studioMode).coerceIn(0, modes.lastIndex)
@@ -729,7 +721,7 @@ fun StudioScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 84.dp)
+                        .padding(horizontal = 20.dp, vertical = 92.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(18.dp)) {
                         Row(
@@ -782,7 +774,7 @@ fun StudioScreen(
             }
         }
 
-        // Studio System Instruction & Flags Sheet
+        // System Instructions & Parameters Sheet
         if (popover == StudioPopover.OPTIONS) {
             Box(
                 modifier = Modifier
@@ -798,10 +790,10 @@ fun StudioScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 84.dp)
+                        .padding(horizontal = 20.dp, vertical = 92.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(18.dp)) {
-                        Text("Instruksi & Fitur Studio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Instruksi & Parameter Studio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = systemInstruction,
                             onValueChange = onSystemInstructionChange,
@@ -814,7 +806,7 @@ fun StudioScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text("Structured JSON Schema", style = MaterialTheme.typography.bodyMedium)
+                                Text("Structured JSON Output", style = MaterialTheme.typography.bodyMedium)
                             }
                             Switch(checked = useJsonSchema, onCheckedChange = onToggleJsonSchema)
                         }
@@ -834,4 +826,32 @@ fun StudioScreen(
             }
         }
     }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun StudioHtmlPreviewWebView(
+    html: String,
+    modifier: Modifier = Modifier
+) {
+    val safeHtml = if (html.isNotBlank()) html else "<!DOCTYPE html><html><body><p>Preview siap.</p></body></html>"
+    AndroidView(
+        factory = { ctx ->
+            WebView(ctx).apply {
+                webViewClient = WebViewClient()
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.builtInZoomControls = false
+                loadDataWithBaseURL("https://nawak.local/", safeHtml, "text/html", "UTF-8", null)
+                tag = safeHtml
+            }
+        },
+        update = { webView ->
+            if (webView.tag != safeHtml) {
+                webView.loadDataWithBaseURL("https://nawak.local/", safeHtml, "text/html", "UTF-8", null)
+                webView.tag = safeHtml
+            }
+        },
+        modifier = modifier
+    )
 }

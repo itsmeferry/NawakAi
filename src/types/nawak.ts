@@ -4,10 +4,11 @@ export type NawakDestination =
   | 'studio'
   | 'workspace'
   | 'explore_skills'
-  | 'omnibrain'
   | 'history'
   | 'settings'
   | 'profile';
+
+export type NawakCoreMode = 'ngobrol' | 'studio' | 'live';
 
 export type BottomSwitchMode = 'obrolan' | 'studio';
 
@@ -18,6 +19,8 @@ export type PersonalityMode = 'humble' | 'ceria' | 'studio';
 export type AgentPersonaId = 'santai' | 'mikir' | 'studio' | 'koding';
 
 export type StudioAgentMode = 'default' | 'plan' | 'max';
+
+export type FlowGenerateKind = 'image' | 'video' | 'pdf';
 
 export type DockDestinationId =
   | 'home'
@@ -95,6 +98,17 @@ export interface GroundingSource {
   uri: string;
 }
 
+export interface MediaAttachment {
+  kind: FlowGenerateKind;
+  url: string;
+  filename: string;
+  mimeType: string;
+  title?: string;
+  subtitle?: string;
+  sizeBytes?: number;
+  pageCount?: number;
+}
+
 export interface PreviewMessage {
   id: string;
   role: MessageRole;
@@ -107,6 +121,7 @@ export interface PreviewMessage {
     filename: string;
     code: string;
   };
+  media?: MediaAttachment;
   noteText?: string;
   modelLabel?: string;
   latencyMs?: number;
@@ -177,25 +192,22 @@ export interface StudioAgentResultItem {
   sources?: GroundingSource[];
 }
 
-export interface OmniBrainStatusResponse {
-  ok: boolean;
-  gateway: string;
-  geminiConfigured: boolean;
-  circuitState: 'CLOSED' | 'HALF_OPEN' | 'OPEN';
-  activeRoute: string;
-  totalRequests: number;
-  successCount: number;
-  errorCount: number;
-  successRate: number;
-  avgLatencyMs: number;
-  comboScore: number;
-  mcpToolsCount: number;
-  recentEvents: Array<{
-    id: string;
-    endpoint: string;
-    model: string;
-    latencyMs: number;
-    ok: boolean;
-    timestamp: string;
-  }>;
+export interface StudioBuildFile {
+  path: string;
+  language: string;
+  content: string;
+}
+
+export interface StudioAgentNote {
+  id: string;
+  label: string;
+  summary: string;
+}
+
+export interface StudioBuildResult {
+  appTitle: string;
+  summary: string;
+  previewHtml: string;
+  files: StudioBuildFile[];
+  agentNotes: StudioAgentNote[];
 }

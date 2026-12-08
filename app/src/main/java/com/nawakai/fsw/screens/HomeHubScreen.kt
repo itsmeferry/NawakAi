@@ -367,7 +367,7 @@ fun HomeHubScreen(
                 slideInVertically(NawakMotionScheme.cardEnterOffset) { it / 2 }
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Status Pills: Workspace, Skills, OmniBrain, Handoff
+                // Status Pills: Workspace, Skills, Handoff
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)

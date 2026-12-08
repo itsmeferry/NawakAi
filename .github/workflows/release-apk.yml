@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag rilis opsional (contoh: v0.2.3)"
+        description: "Tag rilis opsional (contoh: v0.4.0)"
         required: false
         default: ""
 
@@ -39,8 +39,8 @@ jobs:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
 
-      - name: Install Android SDK 36
-        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Install Android 17 (API 37) SDK
+        run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Run Android Unit Tests
         run: gradle --no-daemon :app:testDebugUnitTest
@@ -54,7 +54,7 @@ jobs:
           VERSION_TAG="${{ inputs.release_tag || github.ref_name }}"
           if [[ ! "$VERSION_TAG" =~ ^v[0-9] ]]; then
             GRADLE_VER="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
-            VERSION_TAG="v${GRADLE_VER:-0.2.3}"
+            VERSION_TAG="v${GRADLE_VER:-0.4.0}"
           fi
           mkdir -p release-output
           APK_SOURCE="app/build/outputs/apk/debug/app-debug.apk"

@@ -233,8 +233,8 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(4.dp))
                             CapabilityCard(
                                 icon = Icons.Outlined.Psychology,
-                                title = "Obrolan Utama + OmniRoute",
-                                desc = "Streaming real-time ala Gemini, switcher Obrolan ↔ Studio, dan lampiran Scoped Picker."
+                                title = "NawakNgobrol + Google Flow",
+                                desc = "Obrolan harian real-time, pembuatan gambar, video Google Flow, dan dokumen PDF siap unduh."
                             )
                             CapabilityCard(
                                 icon = Icons.Outlined.AutoAwesome,

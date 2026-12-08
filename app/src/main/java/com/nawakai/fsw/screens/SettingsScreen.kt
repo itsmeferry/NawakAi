@@ -100,6 +100,16 @@ fun SettingsScreen(
     onVisualAnswerModeChange: (VisualAnswerMode) -> Unit,
     homeSuggestions: Boolean,
     onToggleHomeSuggestions: (Boolean) -> Unit,
+    appBubbles: Boolean,
+    onToggleAppBubbles: (Boolean) -> Unit,
+    liveUpdates: Boolean,
+    onToggleLiveUpdates: (Boolean) -> Unit,
+    handoffApi: Boolean,
+    onToggleHandoffApi: (Boolean) -> Unit,
+    lanAccessEnabled: Boolean,
+    onToggleLanAccessEnabled: (Boolean) -> Unit,
+    lanServerUrl: String,
+    onLanServerUrlChange: (String) -> Unit,
     autoInstallApk: Boolean,
     onToggleAutoInstallApk: (Boolean) -> Unit,
     installedVersion: String,
@@ -532,6 +542,56 @@ fun SettingsScreen(
             }
         }
 
+        // Section 3.5: Android 17 Native (API 37)
+        Text(
+            text = "Android 17 Native (API 37)",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, ext.cardBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(16.dp)) {
+                NawakSwitchRow(
+                    title = "App Bubbles",
+                    subtitle = "Tampilkan percakapan NawakNgobrol dalam jendela gelembung melayang",
+                    checked = appBubbles,
+                    onCheckedChange = onToggleAppBubbles
+                )
+                NawakSwitchRow(
+                    title = "Live Updates (ProgressStyle)",
+                    subtitle = "Notifikasi progres langsung saat NawakStudio & Google Flow memproses",
+                    checked = liveUpdates,
+                    onCheckedChange = onToggleLiveUpdates
+                )
+                NawakSwitchRow(
+                    title = "Handoff API (Continue On)",
+                    subtitle = "Lanjutkan sesi seketika ke desktop atau perangkat terhubung",
+                    checked = handoffApi,
+                    onCheckedChange = onToggleHandoffApi
+                )
+                HorizontalDivider(color = ext.cardBorder.copy(alpha = 0.7f))
+                NawakSwitchRow(
+                    title = "Akses LAN Lokal",
+                    subtitle = "Hubungkan ke host lokal jaringan yang sama (opsional)",
+                    checked = lanAccessEnabled,
+                    onCheckedChange = onToggleLanAccessEnabled
+                )
+                if (lanAccessEnabled) {
+                    OutlinedTextField(
+                        value = lanServerUrl,
+                        onValueChange = onLanServerUrlChange,
+                        singleLine = true,
+                        shape = CircleShape,
+                        placeholder = { Text("http://192.168.1.10:3000") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
         // Section 4: Dock Customizer, Onboarding, Handoff & APK Self-Updater
         Text(
             text = "Sistem & Pembaruan APK",
