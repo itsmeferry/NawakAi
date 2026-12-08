@@ -133,7 +133,7 @@ fun VoiceLiveScreen(
         scope.launch {
             val res = NawakApiClient.sendLiveTurn(
                 baseUrlRaw = serverUrl,
-                utterance = clean,
+                transcript = clean,
                 personality = personality,
                 language = language,
                 workspaceBrief = workspaceBrief

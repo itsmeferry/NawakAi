@@ -490,9 +490,9 @@ fun NawakAiRootApp() {
                             if (m.id != replyId) m else m.copy(
                                 text = finalText,
                                 timestamp = "Baru saja",
-                                modelLabel = result.model.ifBlank { agentPersona.nameLabel },
+                                modelLabel = result.model?.takeIf { it.isNotBlank() } ?: agentPersona.nameLabel,
                                 latencyMs = result.latencyMs,
-                                groundingSources = result.sources,
+                                groundingSources = result.groundingSources,
                                 isStreaming = false,
                                 hasError = !result.ok
                             )
