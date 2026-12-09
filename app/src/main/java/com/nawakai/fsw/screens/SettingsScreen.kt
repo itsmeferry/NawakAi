@@ -194,7 +194,7 @@ fun SettingsScreen(
             NawakGroupedItem(
                 title = "Mode tema",
                 subtitle = "Ikuti sistem, terang, atau gelap",
-                position = NawakGroupedPosition.TOP,
+                position = NawakGroupedPosition.FIRST,
                 leading = {
                     Icon(Icons.Outlined.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
@@ -508,7 +508,7 @@ fun SettingsScreen(
             NawakGroupedItem(
                 title = "Preferensi interaksi & dock",
                 subtitle = "Jawaban visual, haptik, saran beranda & dock bawah",
-                position = NawakGroupedPosition.BOTTOM,
+                position = NawakGroupedPosition.LAST,
                 leading = {
                     Icon(Icons.Outlined.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
@@ -556,7 +556,7 @@ fun SettingsScreen(
             NawakGroupedItem(
                 title = "Nama panggilan",
                 subtitle = nickname,
-                position = NawakGroupedPosition.TOP,
+                position = NawakGroupedPosition.FIRST,
                 leading = {
                     Icon(Icons.Outlined.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 },
@@ -644,7 +644,7 @@ fun SettingsScreen(
             NawakGroupedItem(
                 title = "Handoff & akses jaringan lokal",
                 subtitle = "App Bubbles, Live Updates, Handoff lintas perangkat & LAN",
-                position = NawakGroupedPosition.BOTTOM,
+                position = NawakGroupedPosition.LAST,
                 leading = {
                     Icon(Icons.Outlined.Share, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
@@ -697,7 +697,7 @@ fun SettingsScreen(
             NawakGroupedItem(
                 title = "NawakAi Android v$installedVersion",
                 subtitle = apkCheckResult.message.ifBlank { "Pembaruan APK otomatis via GitHub Releases" },
-                position = NawakGroupedPosition.TOP,
+                position = NawakGroupedPosition.FIRST,
                 leading = {
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(38.dp)) {
                         Box(contentAlignment = Alignment.Center) {
@@ -736,7 +736,7 @@ fun SettingsScreen(
             NawakGroupedItem(
                 title = "Panduan & pengenalan NawakAi",
                 subtitle = "Putar ulang tampilan pengenalan awal fitur utama",
-                position = NawakGroupedPosition.BOTTOM,
+                position = NawakGroupedPosition.LAST,
                 leading = {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 },

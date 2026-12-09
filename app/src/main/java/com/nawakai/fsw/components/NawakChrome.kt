@@ -86,7 +86,7 @@ import com.nawakai.fsw.state.DockStyleMode
 import com.nawakai.fsw.state.NawakCoreMode
 import com.nawakai.fsw.state.NawakDestination
 import com.nawakai.fsw.state.NawakExpression
-import com.nawakai.fsw.state.NawakSurfaceStyle
+import com.nawakai.fsw.theme.NawakSurfaceStyle
 import com.nawakai.fsw.theme.LocalNawakColors
 import com.nawakai.fsw.theme.NawakLauncherPalette
 import com.nawakai.fsw.theme.NawakMotionScheme
