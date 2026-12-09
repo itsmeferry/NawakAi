@@ -897,7 +897,7 @@ export const NgobrolView: React.FC = () => {
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="mb-3 p-4 rounded-3xl border shadow-xl space-y-2.5"
+                className="absolute left-0 right-0 bottom-full mb-3 p-4 rounded-3xl border shadow-xl space-y-2.5 z-50"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold">
@@ -981,7 +981,7 @@ export const NgobrolView: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={reducedMotion ? undefined : { opacity: 0, y: 10 }}
                 transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-                className="mb-3 flex flex-col items-start gap-2.5"
+                className="absolute left-0 bottom-full mb-3 flex flex-col items-start gap-2.5 z-50"
               >
                 {[
                   {

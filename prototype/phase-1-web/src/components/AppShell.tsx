@@ -437,7 +437,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 className="min-h-[38px] px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 m3-transition m3-pressable hover:opacity-95"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{t.newChat}</span>
+                <span className="sm:hidden">Baru</span>
+                <span className="hidden sm:inline">{t.newChat}</span>
               </button>
             </div>
           </header>
