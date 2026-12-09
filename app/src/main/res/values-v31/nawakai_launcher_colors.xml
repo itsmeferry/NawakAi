@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Automatically follows Android 12-17 Wallpaper Dynamic Color -->
-    <color name="nawakai_dynamic_bg">@android:color/system_neutral1_900</color>
-    <color name="nawakai_dynamic_accent">@android:color/system_accent1_200</color>
-</resources>
