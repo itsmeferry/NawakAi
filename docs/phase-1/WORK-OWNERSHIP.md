@@ -10,7 +10,7 @@ Google AI Studio owns the Phase 1 product implementation and visual prototype, i
 
 - Native Android UI implementation using Kotlin and Jetpack Compose.
 - Onboarding and first-run experience.
-- Main navigation, app drawer, chat interface and bottom navigation.
+- Main navigation and app drawer (bottom navigation is explicitly excluded by owner decision).
 - NawakNgobrol, NawakStudio, NawakVoice and Skills user-facing screens and interactions.
 - Android 17 / Material 3 Expressive visual system and Settings UI.
 - Live Preview / emulator validation of the screens and flows it implements.
