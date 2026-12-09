@@ -36,3 +36,10 @@ jobs:
           gradle-version: "8.11.1"
       - name: Assemble debug APK
         run: gradle --no-daemon --max-workers=2 --stacktrace :app:assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NawakAi-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
