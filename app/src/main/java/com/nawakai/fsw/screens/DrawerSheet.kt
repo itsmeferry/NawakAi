@@ -2,6 +2,7 @@ package com.nawakai.fsw.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,30 +25,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Message
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -58,19 +57,18 @@ import com.nawakai.fsw.components.NawakMascotAvatar
 import com.nawakai.fsw.components.UserInitialsBadge
 import com.nawakai.fsw.state.BottomSwitchMode
 import com.nawakai.fsw.state.ConversationItem
-import com.nawakai.fsw.state.HistoryFilter
 import com.nawakai.fsw.state.NawakDestination
 import com.nawakai.fsw.state.NawakExpression
 import com.nawakai.fsw.state.NawakStrings
-import com.nawakai.fsw.state.filterConversations
 import com.nawakai.fsw.theme.LocalNawakColors
 import com.nawakai.fsw.theme.NawakLauncherPalette
 
-private data class DrawerNavItem(
-    val id: String,
-    val dest: NawakDestination?,
-    val label: String,
-    val icon: ImageVector
+private data class DrawerModeShortcut(
+    val title: String,
+    val tag: String,
+    val icon: ImageVector,
+    val selected: Boolean,
+    val onClick: () -> Unit
 )
 
 @Composable
@@ -92,136 +90,177 @@ fun NawakDrawerContent(
     onClose: () -> Unit = {}
 ) {
     val ext = LocalNawakColors.current
-    var searchOpen by rememberSaveable { mutableStateOf(historyQuery.isNotBlank()) }
-    var showAllPinned by rememberSaveable { mutableStateOf(false) }
+    val d = ext.density
+    var showAllPinned by remember { mutableStateOf(false) }
 
-    val navItems = listOf(
-        DrawerNavItem("obrolan", NawakDestination.OBROLAN, "NawakNgobrol", Icons.Outlined.ChatBubbleOutline),
-        DrawerNavItem("studio", NawakDestination.STUDIO, "NawakStudio", Icons.Outlined.AutoAwesome),
-        DrawerNavItem("live", null, "NawakLive", Icons.Outlined.GraphicEq),
-        DrawerNavItem("skills", NawakDestination.EXPLORE_SKILLS, "Workspace & Skills", Icons.Outlined.Explore),
-        DrawerNavItem("history", NawakDestination.HISTORY, "Riwayat", Icons.Outlined.History),
-        DrawerNavItem("settings", NawakDestination.SETTINGS, "Setelan", Icons.Outlined.Settings)
-    )
+    val q = historyQuery.trim().lowercase()
+    val filtered = remember(conversations, q) {
+        if (q.isEmpty()) conversations
+        else conversations.filter { c ->
+            c.title.lowercase().contains(q) || c.messages.any { it.text.lowercase().contains(q) }
+        }
+    }
 
-    val filtered = filterConversations(conversations, historyQuery, HistoryFilter.SEMUA)
     val pinnedList = filtered.filter { it.pinned }
     val unpinnedList = filtered.filter { !it.pinned }
     val visiblePinned = if (showAllPinned) pinnedList else pinnedList.take(4)
 
+    val todayItems = unpinnedList.filter { it.bucket.equals("Hari Ini", ignoreCase = true) }
+    val yesterdayItems = unpinnedList.filter { it.bucket.equals("Kemarin", ignoreCase = true) }
+    val last7DaysItems = unpinnedList.filter {
+        !it.bucket.equals("Hari Ini", ignoreCase = true) && !it.bucket.equals("Kemarin", ignoreCase = true)
+    }
+
+    val modeShortcuts = listOf(
+        DrawerModeShortcut(
+            title = "NawakNgobrol",
+            tag = "Chat & Flow",
+            icon = Icons.Outlined.ChatBubbleOutline,
+            selected = destination == NawakDestination.OBROLAN,
+            onClick = { onSelectDestination(NawakDestination.OBROLAN) }
+        ),
+        DrawerModeShortcut(
+            title = "NawakStudio",
+            tag = "Preview · Code",
+            icon = Icons.Outlined.AutoAwesome,
+            selected = destination == NawakDestination.STUDIO,
+            onClick = { onSelectDestination(NawakDestination.STUDIO) }
+        ),
+        DrawerModeShortcut(
+            title = "NawakLive",
+            tag = "Voice Orb",
+            icon = Icons.Outlined.GraphicEq,
+            selected = false,
+            onClick = {
+                onClose()
+                onOpenLive()
+            }
+        )
+    )
+
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = ext.glassAlpha))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
+        // Header + Top Search Bar (LastChat style)
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            if (!searchOpen) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, ext.cardBorder),
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                NawakMascotAvatar(size = 24.dp, palette = palette, expression = NawakExpression.HOPEFUL)
-                            }
-                        }
-                        Text("NawakAi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = { searchOpen = true }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Outlined.Search, contentDescription = "Cari riwayat", modifier = Modifier.size(19.dp))
-                        }
-                        if (showCloseButton) {
-                            IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Tutup", modifier = Modifier.size(19.dp))
-                            }
-                        }
+                    NawakMascotAvatar(
+                        size = 34.dp,
+                        palette = palette,
+                        expression = NawakExpression.HOPEFUL,
+                        framed = true,
+                        frameSize = 40.dp,
+                        frameCorner = 14.dp
+                    )
+                    Column {
+                        Text(
+                            text = "NawakAi",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = strings.taglineShort,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, ext.cardBorder),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            BasicTextField(
-                                value = historyQuery,
-                                onValueChange = onHistoryQueryChange,
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurface
-                                ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                decorationBox = { inner ->
-                                    if (historyQuery.isEmpty()) {
-                                        Text(
-                                            strings.searchHistoryPlaceholder,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    inner()
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                    TextButton(onClick = {
-                        searchOpen = false
-                        onHistoryQueryChange("")
-                    }) {
-                        Text("Batal", style = MaterialTheme.typography.labelMedium)
+                if (showCloseButton) {
+                    IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Tutup", modifier = Modifier.size(18.dp))
                     }
                 }
             }
 
-            Button(
-                onClick = onNewChat,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
+            // Always-accessible Search Bar + New Chat button
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(strings.newChat, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, ext.cardBorder.copy(alpha = 0.7f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        BasicTextField(
+                            value = historyQuery,
+                            onValueChange = onHistoryQueryChange,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            decorationBox = { inner ->
+                                Box {
+                                    if (historyQuery.isEmpty()) {
+                                        Text(
+                                            text = strings.searchHistoryPlaceholder,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    inner()
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (historyQuery.isNotEmpty()) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Hapus pencarian",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(15.dp)
+                                    .clickable { onHistoryQueryChange("") }
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = onNewChat,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Message, contentDescription = strings.newChat, modifier = Modifier.size(17.dp))
+                    }
+                }
             }
         }
 
@@ -229,197 +268,322 @@ fun NawakDrawerContent(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp)
+                .padding(horizontal = 12.dp)
         ) {
-            navItems.forEach { item ->
-                val selected = when (item.dest) {
-                    NawakDestination.EXPLORE_SKILLS ->
-                        destination == NawakDestination.EXPLORE_SKILLS || destination == NawakDestination.WORKSPACE
-                    null -> false
-                    else -> destination == item.dest
-                }
-                Surface(
-                    onClick = {
-                        if (item.dest != null) {
-                            onSelectDestination(item.dest)
-                        } else {
-                            onClose()
-                            onOpenLive()
+            // 3 Mode / Assistant Shortcut Cards with Tags
+            Text(
+                text = "Asisten & Mode",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                modeShortcuts.forEach { shortcut ->
+                    Surface(
+                        onClick = shortcut.onClick,
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (shortcut.selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                        else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (shortcut.selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                            else ext.cardBorder.copy(alpha = 0.65f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = shortcut.icon,
+                                    contentDescription = null,
+                                    tint = if (shortcut.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = shortcut.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (shortcut.selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (shortcut.selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (shortcut.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = shortcut.tag,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (shortcut.selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
-                    tonalElevation = if (selected) 2.dp else 0.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Quick utility row: Workspace & Skills + Full History
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    onClick = { onSelectDestination(NawakDestination.EXPLORE_SKILLS) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (destination == NawakDestination.EXPLORE_SKILLS || destination == NawakDestination.WORKSPACE)
+                        MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, ext.cardBorder.copy(alpha = 0.6f)),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                     ) {
-                        Icon(
-                            item.icon,
-                            contentDescription = null,
-                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(19.dp)
-                        )
-                        Text(
-                            text = item.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Icon(Icons.Outlined.Explore, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Workspace", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+                Surface(
+                    onClick = { onSelectDestination(NawakDestination.HISTORY) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (destination == NawakDestination.HISTORY)
+                        MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, ext.cardBorder.copy(alpha = 0.6f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Outlined.History, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Semua Riwayat", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
 
+            // Pinned Section
             if (pinnedList.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "DISEMATKAN",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                )
+                DrawerGroupHeader(title = "Disematkan")
                 visiblePinned.forEach { conv ->
-                    val active = conv.id == activeConvId && destination == NawakDestination.OBROLAN
-                    Surface(
-                        onClick = { onSelectConversation(conv) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp)
-                        ) {
-                            Icon(
-                                if (conv.mode == BottomSwitchMode.STUDIO) Icons.Outlined.AutoAwesome else Icons.Outlined.ChatBubbleOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = conv.title,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = { onTogglePin(conv.id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(
-                                    Icons.Outlined.PushPin,
-                                    contentDescription = "Lepas pin",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    }
+                    DrawerConversationRow(
+                        conv = conv,
+                        active = conv.id == activeConvId && (destination == NawakDestination.OBROLAN || destination == NawakDestination.STUDIO),
+                        verticalPadding = if (d.density.id == "compact") 6.dp else 8.dp,
+                        onSelect = { onSelectConversation(conv) },
+                        onTogglePin = { onTogglePin(conv.id) }
+                    )
                 }
                 if (pinnedList.size > 4) {
-                    TextButton(onClick = { showAllPinned = !showAllPinned }) {
-                        Text(
-                            if (showAllPinned) "Tampilkan lebih sedikit" else "Tampilkan lainnya",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
+                    Text(
+                        text = if (showAllPinned) "Tampilkan lebih sedikit" else "Tampilkan ${pinnedList.size - 4} lainnya",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { showAllPinned = !showAllPinned }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
                 }
             }
 
-            if (unpinnedList.isNotEmpty()) {
+            // Time-grouped Conversation Sections: Hari Ini, Kemarin, 7 Hari Terakhir
+            if (todayItems.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "OBROLAN",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-                unpinnedList.take(10).forEach { conv ->
-                    val active = conv.id == activeConvId && destination == NawakDestination.OBROLAN
-                    Surface(
-                        onClick = { onSelectConversation(conv) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp)
-                        ) {
-                            Text(
-                                text = conv.title,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = { onTogglePin(conv.id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(
-                                    Icons.Outlined.PushPin,
-                                    contentDescription = "Sematkan",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    }
+                DrawerGroupHeader(title = "Hari Ini")
+                todayItems.forEach { conv ->
+                    DrawerConversationRow(
+                        conv = conv,
+                        active = conv.id == activeConvId && (destination == NawakDestination.OBROLAN || destination == NawakDestination.STUDIO),
+                        verticalPadding = if (d.density.id == "compact") 6.dp else 8.dp,
+                        onSelect = { onSelectConversation(conv) },
+                        onTogglePin = { onTogglePin(conv.id) }
+                    )
                 }
             }
-            Spacer(Modifier.height(12.dp))
+
+            if (yesterdayItems.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                DrawerGroupHeader(title = "Kemarin")
+                yesterdayItems.forEach { conv ->
+                    DrawerConversationRow(
+                        conv = conv,
+                        active = conv.id == activeConvId && (destination == NawakDestination.OBROLAN || destination == NawakDestination.STUDIO),
+                        verticalPadding = if (d.density.id == "compact") 6.dp else 8.dp,
+                        onSelect = { onSelectConversation(conv) },
+                        onTogglePin = { onTogglePin(conv.id) }
+                    )
+                }
+            }
+
+            if (last7DaysItems.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                DrawerGroupHeader(title = "7 Hari Terakhir")
+                last7DaysItems.forEach { conv ->
+                    DrawerConversationRow(
+                        conv = conv,
+                        active = conv.id == activeConvId && (destination == NawakDestination.OBROLAN || destination == NawakDestination.STUDIO),
+                        verticalPadding = if (d.density.id == "compact") 6.dp else 8.dp,
+                        onSelect = { onSelectConversation(conv) },
+                        onTogglePin = { onTogglePin(conv.id) }
+                    )
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                Text(
+                    text = "Tidak ada riwayat yang cocok.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 18.dp)
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
         }
 
         HorizontalDivider(color = ext.cardBorder.copy(alpha = 0.7f))
 
+        // Bottom Profile & Settings Bar
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Surface(
                 onClick = { onSelectDestination(NawakDestination.PROFILE) },
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, ext.cardBorder.copy(alpha = 0.65f)),
                 modifier = Modifier.weight(1f)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(vertical = 2.dp)
+                    modifier = Modifier.padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     UserInitialsBadge(
                         nickname = nickname,
                         onClick = { onSelectDestination(NawakDestination.PROFILE) },
-                        size = 38.dp
+                        size = 36.dp
                     )
-                    Column {
-                        Text(nickname, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("NawakAi v${NawakApkUpdater.CURRENT_VERSION}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = nickname,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "v${NawakApkUpdater.CURRENT_VERSION}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
-            IconButton(
-                onClick = { onSelectDestination(NawakDestination.WORKSPACE) },
-                modifier = Modifier.size(38.dp)
+
+            Spacer(Modifier.width(8.dp))
+
+            Surface(
+                onClick = { onSelectDestination(NawakDestination.SETTINGS) },
+                shape = CircleShape,
+                color = if (destination == NawakDestination.SETTINGS) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, ext.cardBorder.copy(alpha = 0.65f)),
+                modifier = Modifier.size(44.dp)
             ) {
-                Icon(Icons.Outlined.FolderOpen, contentDescription = "Workspace", modifier = Modifier.size(19.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = "Pengaturan",
+                        tint = if (destination == NawakDestination.SETTINGS) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerGroupHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
+private fun DrawerConversationRow(
+    conv: ConversationItem,
+    active: Boolean,
+    verticalPadding: androidx.compose.ui.unit.Dp,
+    onSelect: () -> Unit,
+    onTogglePin: () -> Unit
+) {
+    Surface(
+        onClick = onSelect,
+        shape = RoundedCornerShape(16.dp),
+        color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else Color.Transparent,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 1.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = verticalPadding, bottom = verticalPadding)
+        ) {
+            Icon(
+                imageVector = if (conv.mode == BottomSwitchMode.STUDIO) Icons.Outlined.AutoAwesome else Icons.Outlined.ChatBubbleOutline,
+                contentDescription = null,
+                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = conv.title,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onTogglePin, modifier = Modifier.size(28.dp)) {
+                Icon(
+                    imageVector = Icons.Outlined.PushPin,
+                    contentDescription = if (conv.pinned) "Lepas pin" else "Sematkan",
+                    tint = if (conv.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(13.dp)
+                )
             }
         }
     }

@@ -121,12 +121,13 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.setAttribute('data-palette', state.palette);
+    document.documentElement.setAttribute('data-density', state.displayDensity ?? 'comfortable');
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
       const matched = getPaletteToken(state.palette);
       themeMeta.setAttribute('content', isDark ? matched.darkBg : matched.lightBg);
     }
-  }, [isDark, state.palette]);
+  }, [isDark, state.palette, state.displayDensity]);
 
   // Browser back behavior (Predictive Back web parity)
   useEffect(() => {
@@ -832,6 +833,7 @@ export default function App() {
             <div className="nawak-a17-aura min-w-0 flex-1">
               <ChatScreen
                 nickname={state.nickname}
+                language={state.language}
                 palette={state.palette}
                 expression={state.expression}
                 agentPersona={state.agentPersona}
@@ -857,6 +859,7 @@ export default function App() {
                 onOpenAttachmentPicker={() => setShowAttachmentModal(true)}
                 isStreaming={isStreaming}
                 onSend={(override, flowKind) => void sendChatPrompt(override, flowKind)}
+                onRegenerate={(prevPrompt) => void sendChatPrompt(prevPrompt)}
                 onStopStreaming={() => streamAbortRef.current?.abort()}
                 onNewChat={handleNewChat}
                 onSwitchCoreMode={handleSwitchCoreMode}
@@ -1025,6 +1028,11 @@ export default function App() {
                   onSurfaceStyleChange={(surfaceStyle) =>
                     updateState((prev) => ({ ...prev, surfaceStyle }))
                   }
+                  displayDensity={state.displayDensity ?? 'comfortable'}
+                  onDisplayDensityChange={(displayDensity) => {
+                    triggerNawakHaptic(state.hapticFeedback, 8);
+                    updateState((prev) => ({ ...prev, displayDensity }));
+                  }}
                   personality={state.personality}
                   onPersonalityChange={(personality) =>
                     updateState((prev) => ({ ...prev, personality }))

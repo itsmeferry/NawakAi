@@ -5,9 +5,9 @@ import {
   FolderOpen,
   History,
   MessageCircle,
-  MessageSquarePlus,
   Pin,
   PinOff,
+  Plus,
   Search,
   Settings,
   Sparkles,
@@ -60,15 +60,11 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   onTogglePin,
   historyQuery,
   onHistoryQueryChange,
-  historyFilter,
-  onHistoryFilterChange,
   palette,
   surfaceStyle,
-  strings,
   showCloseButton = false,
   onClose,
 }) => {
-  const [searchOpen, setSearchOpen] = useState(Boolean(historyQuery.trim()));
   const [showAllPinned, setShowAllPinned] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -83,245 +79,249 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
   const q = historyQuery.trim().toLowerCase();
   const filtered = conversations.filter((c) => {
-    const matchesType =
-      historyFilter === 'semua'
-        ? true
-        : historyFilter === 'obrolan'
-          ? c.mode === 'obrolan'
-          : historyFilter === 'studio'
-            ? c.mode === 'studio'
-            : c.pinned;
-    const matchesQuery =
-      !q ||
+    if (!q) return true;
+    return (
       c.title.toLowerCase().includes(q) ||
-      c.messages.some((m) => m.text.toLowerCase().includes(q));
-    return matchesType && matchesQuery;
+      c.messages.some((m) => m.text.toLowerCase().includes(q))
+    );
   });
 
   const pinnedConversations = filtered.filter((c) => c.pinned);
-  const unpinnedConversations = filtered.filter((c) => !c.pinned);
   const visiblePinned = showAllPinned ? pinnedConversations : pinnedConversations.slice(0, 4);
+
+  const unpinned = filtered.filter((c) => !c.pinned);
+  const todayItems = unpinned.filter((c) => c.bucket === 'Hari Ini');
+  const yesterdayItems = unpinned.filter((c) => c.bucket === 'Kemarin');
+  const last7DaysItems = unpinned.filter(
+    (c) => c.bucket !== 'Hari Ini' && c.bucket !== 'Kemarin'
+  );
 
   const glassClass =
     surfaceStyle === 'kaca'
       ? 'bg-[var(--nawak-surface-low)]/94 backdrop-blur-xl'
       : 'bg-[var(--nawak-surface-low)]';
 
-  const openSearch = () => {
-    setSearchOpen(true);
-    window.setTimeout(() => searchInputRef.current?.focus(), 40);
-  };
-
-  const cancelSearch = () => {
-    setSearchOpen(false);
-    onHistoryQueryChange('');
-    onHistoryFilterChange('semua');
-  };
-
-  const navItems: Array<{
+  const modeCards: Array<{
     id: string;
-    label: string;
+    title: string;
+    tag: string;
     icon: React.ComponentType<{ className?: string }>;
     selected: boolean;
     onClick: () => void;
   }> = [
     {
-      id: 'obrolan',
-      label: 'NawakNgobrol',
+      id: 'ngobrol',
+      title: 'NawakNgobrol',
+      tag: 'Chat & Flow',
       icon: MessageCircle,
       selected: destination === 'obrolan',
       onClick: () => onSelectDestination('obrolan'),
     },
     {
       id: 'studio',
-      label: 'NawakStudio',
+      title: 'NawakStudio',
+      tag: 'Preview · Code',
       icon: Sparkles,
       selected: destination === 'studio',
       onClick: () => onSelectDestination('studio'),
     },
     {
       id: 'live',
-      label: 'NawakLive',
+      title: 'NawakLive',
+      tag: 'Voice Orb',
       icon: AudioWaveform,
       selected: false,
-      onClick: () => {
-        onClose?.();
-        onOpenLive();
-      },
-    },
-    {
-      id: 'explore_skills',
-      label: 'Workspace & Skills',
-      icon: Compass,
-      selected: destination === 'explore_skills' || destination === 'workspace',
-      onClick: () => onSelectDestination('explore_skills'),
-    },
-    {
-      id: 'history',
-      label: 'Riwayat',
-      icon: History,
-      selected: destination === 'history',
-      onClick: () => onSelectDestination('history'),
-    },
-    {
-      id: 'settings',
-      label: 'Setelan',
-      icon: Settings,
-      selected: destination === 'settings',
-      onClick: () => onSelectDestination('settings'),
+      onClick: onOpenLive,
     },
   ];
 
-  return (
-    <aside
-      className={`flex h-full w-full flex-col border-r border-[var(--nawak-border)]/75 ${glassClass}`}
-      aria-label="Navigasi NawakAi"
-    >
-      {/* Clean ChatGPT Header: NawakAi + Search + New Chat */}
-      <div className="shrink-0 space-y-2.5 px-4 pt-4 pb-2">
-        {!searchOpen ? (
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-2xs ring-1 ring-black/5">
-                <NawakMascotAvatar size={22} palette={palette} expression="hopeful" />
-              </div>
-              <span className="text-lg font-bold tracking-tight text-[var(--nawak-text)]">
-                NawakAi
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={openSearch}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)]/80 bg-[var(--nawak-surface)] text-[var(--nawak-text)] transition hover:bg-[var(--nawak-surface-container)] cursor-pointer"
-                aria-label="Cari riwayat"
-              >
-                <Search className="h-4 w-4" />
-              </button>
-              {showCloseButton && onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
-                  aria-label="Tutup menu"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--nawak-text-muted)]" />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={historyQuery}
-                onChange={(e) => onHistoryQueryChange(e.target.value)}
-                placeholder={strings.searchHistoryPlaceholder}
-                className="min-h-[38px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] pl-9 pr-3 text-xs text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:border-[var(--nawak-primary)] focus:outline-none"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={cancelSearch}
-              className="min-h-[38px] shrink-0 px-2 text-xs font-semibold text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
-            >
-              Batal
-            </button>
-          </div>
-        )}
-
+  const renderConvRow = (conv: ConversationItem, pinnedSection = false) => {
+    const active =
+      conv.id === activeConvId && (destination === 'obrolan' || destination === 'studio');
+    return (
+      <div
+        key={conv.id}
+        className={`group flex min-h-[40px] items-center gap-1 rounded-2xl transition ${
+          active
+            ? 'bg-[var(--nawak-surface)] text-[var(--nawak-text)] shadow-xs border border-[var(--nawak-border)]/60'
+            : 'text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] hover:text-[var(--nawak-text)]'
+        }`}
+      >
         <button
           type="button"
-          onClick={onNewChat}
-          className="flex min-h-[42px] w-full items-center gap-2.5 rounded-full bg-[var(--nawak-primary)] px-4 text-xs font-bold text-[var(--nawak-on-primary)] shadow-xs transition hover:brightness-105 cursor-pointer"
+          onClick={() => onSelectConversation(conv)}
+          className="min-w-0 flex-1 truncate px-3 py-2 text-left text-[13px] cursor-pointer"
         >
-          <MessageSquarePlus className="h-4 w-4 shrink-0" />
-          <span>Percakapan baru</span>
+          <span className={active ? 'font-bold text-[var(--nawak-text)]' : 'font-medium'}>
+            {conv.title}
+          </span>
         </button>
+        {onTogglePin && (
+          <button
+            type="button"
+            onClick={() => onTogglePin(conv.id)}
+            className={`mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
+              pinnedSection
+                ? 'text-[var(--nawak-primary)] opacity-80 hover:bg-[var(--nawak-surface-container)] hover:opacity-100'
+                : 'text-[var(--nawak-text-muted)] opacity-55 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 hover:bg-[var(--nawak-surface-container)] hover:text-[var(--nawak-primary)]'
+            }`}
+            aria-label={pinnedSection ? `Lepas sematan ${conv.title}` : `Sematkan ${conv.title}`}
+          >
+            {pinnedSection ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <aside
+      className={`flex h-full w-full flex-col border-r border-[var(--nawak-border)] ${glassClass}`}
+      aria-label="Menu navigasi utama"
+    >
+      {/* Top Bar: Search Pill + New Chat (+) + Optional Close */}
+      <div className="shrink-0 space-y-2.5 px-3.5 pt-3.5 pb-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-2xs">
+              <NawakMascotAvatar size={24} palette={palette} expression="hopeful" />
+            </span>
+            <span className="text-sm font-bold tracking-tight text-[var(--nawak-text)]">
+              NawakAi
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onNewChat}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)] transition hover:brightness-95 cursor-pointer"
+              aria-label="Obrolan baru"
+              title="Obrolan baru"
+            >
+              <Plus className="h-4.5 w-4.5" />
+            </button>
+            {showCloseButton && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text-muted)] cursor-pointer"
+                aria-label="Tutup menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* LastChat-style Top Search Bar */}
+        <div className="flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5">
+          <Search className="h-4 w-4 shrink-0 text-[var(--nawak-text-muted)]" />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={historyQuery}
+            onChange={(e) => onHistoryQueryChange(e.target.value)}
+            placeholder="Cari riwayat obrolan..."
+            className="w-full bg-transparent text-xs text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:outline-none"
+          />
+          {historyQuery && (
+            <button
+              type="button"
+              onClick={() => onHistoryQueryChange('')}
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+              aria-label="Bersihkan pencarian"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Scrollable Navigation + Disematkan + Obrolan */}
-      <div className="flex-1 overflow-y-auto px-3 py-1">
-        <nav className="space-y-0.5" aria-label="Mode dan menu utama">
-          {navItems.map((item) => {
-            const Icon = item.icon;
+      {/* Scrollable Body: 3 Mode Shortcut Cards + Quick Nav + Time-Grouped History */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-3">
+        {/* 3 Mode / Assistant Shortcut Cards with Tags */}
+        <section className="space-y-1.5 pb-3">
+          <div className="px-2 text-[10.5px] font-bold uppercase tracking-wider text-[var(--nawak-text-muted)]">
+            Mode &amp; Asisten
+          </div>
+          {modeCards.map((card) => {
+            const Icon = card.icon;
             return (
               <button
-                key={item.id}
+                key={card.id}
                 type="button"
-                onClick={item.onClick}
-                className={`flex min-h-[40px] w-full items-center gap-3 rounded-2xl px-3 py-1.5 text-left text-[13.5px] transition whitespace-nowrap cursor-pointer ${
-                  item.selected
-                    ? 'bg-[var(--nawak-surface)] font-semibold text-[var(--nawak-primary)] shadow-xs'
-                    : 'font-medium text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
+                onClick={card.onClick}
+                className={`flex w-full items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition cursor-pointer ${
+                  card.selected
+                    ? 'border-[var(--nawak-primary)]/40 bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                    : 'border-[var(--nawak-border)]/70 bg-[var(--nawak-surface)]/80 text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
                 }`}
               >
-                <Icon
-                  className={`h-[17px] w-[17px] shrink-0 ${
-                    item.selected ? 'text-[var(--nawak-primary)]' : 'text-[var(--nawak-text-muted)]'
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                      card.selected
+                        ? 'bg-[var(--nawak-surface)]/80 text-[var(--nawak-primary)]'
+                        : 'bg-[var(--nawak-surface-container)] text-[var(--nawak-primary)]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="truncate text-xs font-bold">{card.title}</span>
+                </span>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    card.selected
+                      ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                      : 'bg-[var(--nawak-surface-container)] text-[var(--nawak-text-muted)]'
                   }`}
-                />
-                <span className="truncate">{item.label}</span>
+                >
+                  {card.tag}
+                </span>
               </button>
             );
           })}
-        </nav>
 
-        {/* Disematkan */}
-        {pinnedConversations.length > 0 && (
-          <section className="mt-5">
-            <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--nawak-text-muted)]">
+          {/* Quick Utility Pills: Workspace, Eksplor, Riwayat */}
+          <div className="grid grid-cols-3 gap-1.5 pt-1">
+            {[
+              { id: 'workspace' as NawakDestination, label: 'Workspace', icon: FolderOpen },
+              { id: 'explore_skills' as NawakDestination, label: 'Skill', icon: Compass },
+              { id: 'history' as NawakDestination, label: 'Riwayat', icon: History },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = destination === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectDestination(item.id)}
+                  className={`flex items-center justify-center gap-1 rounded-xl border py-2 text-[11px] font-semibold transition cursor-pointer ${
+                    active
+                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                      : 'border-[var(--nawak-border)]/60 bg-[var(--nawak-surface)]/60 text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Pinned Chats */}
+        {visiblePinned.length > 0 && (
+          <section className="mt-2 space-y-1 border-t border-[var(--nawak-border)]/60 pt-3">
+            <div className="px-2 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--nawak-primary)]">
               Disematkan
             </div>
-            <div className="space-y-0.5">
-              {visiblePinned.map((conv) => {
-                const active = conv.id === activeConvId && destination === 'obrolan';
-                return (
-                  <div
-                    key={conv.id}
-                    className={`group flex min-h-[38px] items-center gap-1 rounded-2xl transition ${
-                      active
-                        ? 'bg-[var(--nawak-surface)] text-[var(--nawak-text)] shadow-xs'
-                        : 'text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onSelectConversation(conv)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-1.5 text-left text-[13px] cursor-pointer"
-                    >
-                      {conv.mode === 'studio' ? (
-                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--nawak-primary)]" />
-                      ) : (
-                        <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[var(--nawak-text-muted)]" />
-                      )}
-                      <span className={`truncate ${active ? 'font-semibold' : 'font-normal'}`}>
-                        {conv.title}
-                      </span>
-                    </button>
-                    {onTogglePin && (
-                      <button
-                        type="button"
-                        onClick={() => onTogglePin(conv.id)}
-                        className="mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--nawak-primary)] opacity-75 transition hover:bg-[var(--nawak-surface-container)] hover:opacity-100 cursor-pointer"
-                        aria-label={`Lepas sematan ${conv.title}`}
-                      >
-                        <PinOff className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
+            {visiblePinned.map((c) => renderConvRow(c, true))}
             {pinnedConversations.length > 4 && (
               <button
                 type="button"
                 onClick={() => setShowAllPinned((v) => !v)}
-                className="mt-1 px-3 py-1.5 text-xs font-medium text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
+                className="px-3 py-1 text-xs font-medium text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
               >
                 {showAllPinned ? 'Tampilkan lebih sedikit' : 'Tampilkan lainnya'}
               </button>
@@ -329,64 +329,50 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           </section>
         )}
 
-        {/* Obrolan Terbaru */}
-        <section className="mt-5 pb-3">
-          <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--nawak-text-muted)]">
-            Obrolan
-          </div>
-          {unpinnedConversations.length > 0 ? (
-            <div className="space-y-0.5">
-              {unpinnedConversations.map((conv) => {
-                const active = conv.id === activeConvId && destination === 'obrolan';
-                return (
-                  <div
-                    key={conv.id}
-                    className={`group flex min-h-[38px] items-center gap-1 rounded-2xl transition ${
-                      active
-                        ? 'bg-[var(--nawak-surface)] text-[var(--nawak-text)] shadow-xs'
-                        : 'text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] hover:text-[var(--nawak-text)]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onSelectConversation(conv)}
-                      className="min-w-0 flex-1 truncate px-3 py-1.5 text-left text-[13px] cursor-pointer"
-                    >
-                      <span className={active ? 'font-semibold text-[var(--nawak-text)]' : ''}>
-                        {conv.title}
-                      </span>
-                    </button>
-                    {onTogglePin && (
-                      <button
-                        type="button"
-                        onClick={() => onTogglePin(conv.id)}
-                        className="mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--nawak-text-muted)] opacity-55 transition md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 hover:bg-[var(--nawak-surface-container)] hover:text-[var(--nawak-primary)] cursor-pointer"
-                        aria-label={`Sematkan ${conv.title}`}
-                      >
-                        <Pin className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+        {/* Time-Grouped Conversation Sections: Hari Ini, Kemarin, 7 Hari Terakhir */}
+        {todayItems.length > 0 && (
+          <section className="mt-3 space-y-1">
+            <div className="px-2 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--nawak-text-muted)]">
+              Hari Ini
             </div>
-          ) : (
-            <p className="px-3 py-1.5 text-xs text-[var(--nawak-text-muted)]">
-              {filtered.length === 0 ? 'Tidak ada obrolan yang cocok.' : 'Semua obrolan disematkan.'}
-            </p>
-          )}
-        </section>
+            {todayItems.map((c) => renderConvRow(c, false))}
+          </section>
+        )}
+
+        {yesterdayItems.length > 0 && (
+          <section className="mt-3 space-y-1">
+            <div className="px-2 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--nawak-text-muted)]">
+              Kemarin
+            </div>
+            {yesterdayItems.map((c) => renderConvRow(c, false))}
+          </section>
+        )}
+
+        {last7DaysItems.length > 0 && (
+          <section className="mt-3 space-y-1">
+            <div className="px-2 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--nawak-text-muted)]">
+              7 Hari Terakhir
+            </div>
+            {last7DaysItems.map((c) => renderConvRow(c, false))}
+          </section>
+        )}
+
+        {filtered.length === 0 && (
+          <p className="mt-4 px-3 text-xs text-[var(--nawak-text-muted)]">
+            Tidak ada percakapan yang cocok.
+          </p>
+        )}
       </div>
 
-      {/* Footer: Profile Badge & PWA Install */}
-      <div className="shrink-0 border-t border-[var(--nawak-border)]/70 px-3.5 py-3">
-        <div className="flex items-center justify-between gap-2">
+      {/* Bottom Profile & Settings Bar */}
+      <div className="shrink-0 border-t border-[var(--nawak-border)]/70 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--nawak-surface)]/80 px-2 py-1.5 border border-[var(--nawak-border)]/60">
           <button
             type="button"
             onClick={() => onSelectDestination('profile')}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full px-1.5 py-1 text-left transition hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition hover:bg-[var(--nawak-surface-container)] cursor-pointer"
           >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-secondary-container)] text-xs font-bold text-[var(--nawak-on-secondary-container)]">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--nawak-primary-container)] text-xs font-bold text-[var(--nawak-on-primary-container)]">
               {initials}
             </span>
             <div className="min-w-0">
@@ -398,16 +384,20 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           </button>
 
           <div className="flex shrink-0 items-center gap-1">
+            <PWAInstallButton compact />
             <button
               type="button"
-              onClick={() => onSelectDestination('workspace')}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)] cursor-pointer"
-              aria-label="Proyek Workspace"
-              title="Proyek Workspace"
+              onClick={() => onSelectDestination('settings')}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition cursor-pointer ${
+                destination === 'settings'
+                  ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                  : 'border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] text-[var(--nawak-text)] hover:border-[var(--nawak-primary)]'
+              }`}
+              aria-label="Pengaturan NawakAi"
+              title="Pengaturan"
             >
-              <FolderOpen className="h-4 w-4" />
+              <Settings className="h-4 w-4" />
             </button>
-            <PWAInstallButton compact />
           </div>
         </div>
       </div>

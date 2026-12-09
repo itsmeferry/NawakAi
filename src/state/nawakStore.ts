@@ -3,6 +3,7 @@ import {
   ConversationItem,
   DockDestinationId,
   DockLabelMode,
+  DisplayDensity,
   DockStyleMode,
   LanguageCode,
   MemoryEntryItem,
@@ -38,6 +39,7 @@ export interface NawakPersistedState {
   expression: NawakExpression;
   voiceOrbTheme: VoiceOrbThemeKey;
   surfaceStyle: NawakSurfaceStyle;
+  displayDensity: DisplayDensity;
   dockItems: DockDestinationId[];
   dockStyle: DockStyleMode;
   dockLabelMode: DockLabelMode;
@@ -73,6 +75,7 @@ export const INITIAL_STATE: NawakPersistedState = {
   expression: 'hopeful',
   voiceOrbTheme: 'auto',
   surfaceStyle: 'kaca',
+  displayDensity: 'comfortable',
   dockItems: ['obrolan', 'studio', 'live', 'workspace'],
   dockStyle: 'glass',
   dockLabelMode: 'icon_label',

@@ -27,11 +27,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.nawakai.fsw.R
+import com.nawakai.fsw.state.DisplayDensity
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -857,9 +859,52 @@ enum class NawakLauncherPalette(
 }
 
 @Immutable
+data class NawakDensityMetrics(
+    val density: DisplayDensity,
+    val messageSpacing: Dp,
+    val cardPadding: Dp,
+    val sectionSpacing: Dp,
+    val composerOuterPadding: Dp,
+    val composerInnerPadding: Dp,
+    val listItemVerticalPadding: Dp,
+    val bubbleCorner: Dp,
+    val groupedOuterCorner: Dp,
+    val groupedInnerCorner: Dp
+)
+
+fun densityMetricsFor(density: DisplayDensity): NawakDensityMetrics = when (density) {
+    DisplayDensity.COMFORTABLE -> NawakDensityMetrics(
+        density = DisplayDensity.COMFORTABLE,
+        messageSpacing = 16.dp,
+        cardPadding = 16.dp,
+        sectionSpacing = 14.dp,
+        composerOuterPadding = 14.dp,
+        composerInnerPadding = 12.dp,
+        listItemVerticalPadding = 14.dp,
+        bubbleCorner = 24.dp,
+        groupedOuterCorner = 24.dp,
+        groupedInnerCorner = 10.dp
+    )
+    DisplayDensity.COMPACT -> NawakDensityMetrics(
+        density = DisplayDensity.COMPACT,
+        messageSpacing = 10.dp,
+        cardPadding = 12.dp,
+        sectionSpacing = 10.dp,
+        composerOuterPadding = 10.dp,
+        composerInnerPadding = 8.dp,
+        listItemVerticalPadding = 10.dp,
+        bubbleCorner = 18.dp,
+        groupedOuterCorner = 20.dp,
+        groupedInnerCorner = 8.dp
+    )
+}
+
+@Immutable
 data class NawakExtendedColors(
     val isDark: Boolean,
     val surfaceStyle: NawakSurfaceStyle,
+    val displayDensity: DisplayDensity,
+    val density: NawakDensityMetrics,
     val palette: NawakLauncherPalette,
     val glassAlpha: Float,
     val bento1: Color,
@@ -880,6 +925,8 @@ val LocalNawakColors = staticCompositionLocalOf {
     NawakExtendedColors(
         isDark = true,
         surfaceStyle = NawakSurfaceStyle.KACA,
+        displayDensity = DisplayDensity.COMFORTABLE,
+        density = densityMetricsFor(DisplayDensity.COMFORTABLE),
         palette = p,
         glassAlpha = 0.88f,
         bento1 = p.bento1Dark,
@@ -998,6 +1045,7 @@ fun NawakTheme(
     themeMode: NawakThemeMode = NawakThemeMode.DARK,
     palette: NawakLauncherPalette = NawakLauncherPalette.AURORA_SIGNATURE,
     surfaceStyle: NawakSurfaceStyle = NawakSurfaceStyle.KACA,
+    displayDensity: DisplayDensity = DisplayDensity.COMFORTABLE,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -1018,6 +1066,8 @@ fun NawakTheme(
     val extended = NawakExtendedColors(
         isDark = useDark,
         surfaceStyle = surfaceStyle,
+        displayDensity = displayDensity,
+        density = densityMetricsFor(displayDensity),
         palette = palette,
         glassAlpha = if (surfaceStyle == NawakSurfaceStyle.KACA) 0.90f else 1.0f,
         bento1 = if (useDark) palette.bento1Dark else palette.bento1Light,

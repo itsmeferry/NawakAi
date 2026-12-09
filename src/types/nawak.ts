@@ -80,6 +80,7 @@ export type VoiceOrbThemeKey =
   | 'neonNebula';
 
 export type NawakSurfaceStyle = 'kaca' | 'solid';
+export type DisplayDensity = 'comfortable' | 'compact';
 
 export type HistoryFilter = 'semua' | 'obrolan' | 'studio' | 'pin';
 
@@ -138,7 +139,7 @@ export interface ConversationItem {
   title: string;
   mode: BottomSwitchMode;
   pinned: boolean;
-  bucket: 'Hari Ini' | 'Minggu Ini';
+  bucket: 'Hari Ini' | 'Kemarin' | '7 Hari Terakhir' | 'Minggu Ini';
   messages: PreviewMessage[];
 }
 

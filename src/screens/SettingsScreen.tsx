@@ -1,20 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  AudioWaveform,
+  Brain,
   Check,
   ChevronDown,
   ChevronRight,
   Download,
+  Languages,
+  Layers,
+  Moon,
+  Palette,
   RefreshCw,
+  Rows3,
   Share2,
   SlidersHorizontal,
   Smartphone,
+  Smile,
   Sparkles,
   User,
   X,
 } from 'lucide-react';
-import { NawakMascotAvatar } from '../components/NawakMascotAvatar';
 import { ApkUpdateModal } from '../components/ApkUpdateModal';
+import { NawakGroupedItem, NawakSettingsGroup } from '../components/NawakChrome';
+import { NawakMascotAvatar } from '../components/NawakMascotAvatar';
 import { PWAInstallButton } from '../components/PWAControls';
 import { NAWAK_APP_VERSION } from '../lib/appVersion';
 import {
@@ -34,6 +43,7 @@ import {
   triggerApkInstall,
 } from '../services/apkUpdateService';
 import {
+  DisplayDensity,
   LanguageCode,
   NawakDestination,
   NawakExpression,
@@ -60,6 +70,8 @@ interface SettingsScreenProps {
   onThemeModeChange: (m: NawakThemeMode) => void;
   surfaceStyle: NawakSurfaceStyle;
   onSurfaceStyleChange: (s: NawakSurfaceStyle) => void;
+  displayDensity?: DisplayDensity;
+  onDisplayDensityChange?: (d: DisplayDensity) => void;
   personality: PersonalityMode;
   onPersonalityChange: (p: PersonalityMode) => void;
   hapticFeedback: boolean;
@@ -98,6 +110,35 @@ const ORB_THEME_OPTIONS: Array<{
   { id: 'neonNebula', label: 'Neon Nebula', swatch: 'linear-gradient(135deg, #C084FC, #38BDF8)' },
 ];
 
+const NawakToggle: React.FC<{
+  title: string;
+  subtitle?: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}> = ({ title, subtitle, checked, onChange }) => (
+  <div className="flex items-center justify-between gap-3">
+    <div className="min-w-0 flex-1">
+      <div className="text-xs font-semibold text-[var(--nawak-text)]">{title}</div>
+      {subtitle && <div className="mt-0.5 text-[11px] text-[var(--nawak-text-muted)]">{subtitle}</div>}
+    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition cursor-pointer ${
+        checked ? 'bg-[var(--nawak-primary)]' : 'bg-[var(--nawak-border)]'
+      }`}
+    >
+      <span
+        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+          checked ? 'translate-x-6' : 'translate-x-1'
+        }`}
+      />
+    </button>
+  </div>
+);
+
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   nickname,
   onNicknameChange,
@@ -113,6 +154,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onThemeModeChange,
   surfaceStyle,
   onSurfaceStyleChange,
+  displayDensity = 'comfortable',
+  onDisplayDensityChange,
   personality,
   onPersonalityChange,
   hapticFeedback,
@@ -139,7 +182,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   strings,
 }) => {
   const [paletteDropdownOpen, setPaletteDropdownOpen] = useState(false);
-  const [mascotSheetOpen, setMascotSheetOpen] = useState(false);
   const [nicknameModalOpen, setNicknameModalOpen] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState(nickname);
 
@@ -178,15 +220,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   useEffect(() => {
-    if (autoCheckApk && apkCheck.status === 'idle') {
-      void handleCheckApk(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!autoCheckApk) return;
+    void handleCheckApk(false);
   }, []);
 
   const handleStartApkDownload = async () => {
     const release = apkCheck.release;
-    if (!release || downloadProgress.phase === 'downloading') return;
+    if (!release) return;
     const ctrl = new AbortController();
     downloadAbortRef.current = ctrl;
     setDownloadProgress({
@@ -233,516 +273,520 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[740px] space-y-5 pb-8">
-      {/* Mockup 08 Clean Minimalis Header: ← | Umum | Avatar */}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
-          aria-label="Kembali"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-
-        <h1 className="text-lg font-bold tracking-tight text-[var(--nawak-text)]">
-          {strings.settingsTitle}
-        </h1>
-
-        <button
-          type="button"
-          onClick={() => onOpenDestination('profile')}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] shadow-xs cursor-pointer"
-          aria-label="Buka Profil"
-        >
-          <NawakMascotAvatar size={28} palette={palette} expression={expression} />
-        </button>
+    <div
+      className="mx-auto max-w-[740px] pb-16"
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--nawak-section-gap)' }}
+    >
+      {/* Expressive Header */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] text-[var(--nawak-text)] shadow-2xs transition hover:border-[var(--nawak-primary)] cursor-pointer"
+            aria-label="Kembali"
+          >
+            <ArrowLeft className="h-4.5 w-4.5" />
+          </button>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[var(--nawak-text)]">
+              {strings.settingsTitle}
+            </h1>
+            <p className="text-xs text-[var(--nawak-text-muted)]">
+              Tampilan, bahasa &amp; pembaruan NawakAi
+            </p>
+          </div>
+        </div>
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)]">
+          <NawakMascotAvatar size={34} palette={palette} expression={expression} />
+        </div>
       </div>
 
-      {/* Section: Tampilan (3 Mini Preview Cards + Floating 13-Palette Dropdown) */}
-      <section className="space-y-3">
-        <div className="px-1 text-xs font-semibold text-[var(--nawak-text-muted)]">Tampilan</div>
-
-        <div className="relative rounded-[28px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4 space-y-4">
-          {/* 3 Visual Theme Mini-Previews: System | Light | Dark */}
+      {/* GROUP 1: TAMPILAN (LastChat Grouped M3 Expressive Cards) */}
+      <NawakSettingsGroup title="Tampilan">
+        {/* 1. Mode Tema */}
+        <NawakGroupedItem
+          position="top"
+          title="Mode tema"
+          subtitle="Ikuti sistem, terang, atau gelap"
+          leading={<Moon className="h-4.5 w-4.5" />}
+        >
           <div className="grid grid-cols-3 gap-2.5">
-            {([
-              { id: 'system', label: 'System' },
-              { id: 'light', label: 'Light' },
-              { id: 'dark', label: 'Dark' },
-            ] as const).map((mode) => {
-              const selected = themeMode === mode.id;
+            {(
+              [
+                { id: 'system', label: 'Sistem', bg: 'linear-gradient(135deg, #171226 50%, #FBF8FF 50%)' },
+                { id: 'light', label: 'Terang', bg: activePalette.lightBg },
+                { id: 'dark', label: 'Gelap', bg: activePalette.darkBg },
+              ] as const
+            ).map((opt) => {
+              const selected = themeMode === opt.id;
               return (
                 <button
-                  key={mode.id}
+                  key={opt.id}
                   type="button"
-                  onClick={() => onThemeModeChange(mode.id)}
-                  className={`flex flex-col items-center gap-2 rounded-[22px] border-2 p-2.5 transition cursor-pointer ${
+                  onClick={() => onThemeModeChange(opt.id)}
+                  className={`rounded-[18px] border p-2 text-center transition cursor-pointer ${
                     selected
-                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)] shadow-sm'
-                      : 'border-[var(--nawak-border)]/70 bg-[var(--nawak-surface)]/50 hover:border-[var(--nawak-border)]'
+                      ? 'border-2 border-[var(--nawak-primary)] bg-[var(--nawak-surface)]'
+                      : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)]/70 hover:border-[var(--nawak-primary)]/50'
                   }`}
                 >
-                  {/* Mini Phone Preview Box */}
-                  <div className="relative h-14 w-full overflow-hidden rounded-2xl border border-[var(--nawak-border)]/60">
-                    {mode.id === 'system' ? (
-                      <div className="flex h-full w-full">
-                        <div className="flex-1 bg-[#F8FAFC] p-1.5">
-                          <div className="h-1.5 w-5 rounded-full bg-slate-300" />
-                          <div className="mt-1.5 h-3 w-7 rounded-md bg-slate-200" />
-                        </div>
-                        <div className="flex-1 bg-[#0C0D14] p-1.5">
-                          <div className="ml-auto h-1.5 w-4 rounded-full bg-slate-600" />
-                          <div
-                            className="mt-1.5 ml-auto h-3 w-6 rounded-md"
-                            style={{ backgroundColor: activePalette.swatch }}
-                          />
-                        </div>
-                      </div>
-                    ) : mode.id === 'light' ? (
-                      <div className="h-full w-full bg-[#F8FAFC] p-2">
-                        <div className="h-1.5 w-7 rounded-full bg-slate-300" />
-                        <div className="mt-2 h-4 w-full rounded-lg bg-white shadow-2xs ring-1 ring-slate-200" />
-                      </div>
-                    ) : (
-                      <div className="h-full w-full bg-[#0C0D14] p-2">
-                        <div className="h-1.5 w-7 rounded-full bg-slate-700" />
-                        <div
-                          className="mt-2 h-4 w-full rounded-lg opacity-85"
-                          style={{ backgroundColor: activePalette.swatch }}
-                        />
-                      </div>
-                    )}
-
+                  <div
+                    className="relative h-11 w-full rounded-xl p-2"
+                    style={{ background: opt.bg }}
+                  >
+                    <span
+                      className="block h-1.5 w-2/3 rounded-full"
+                      style={{ backgroundColor: activePalette.swatch }}
+                    />
+                    <span className="mt-1.5 block h-1.5 w-1/2 rounded-full bg-zinc-400/50" />
                     {selected && (
-                      <span className="absolute right-1.5 bottom-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] shadow">
-                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      <span className="absolute bottom-1.5 right-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]">
+                        <Check className="h-2.5 w-2.5" />
                       </span>
                     )}
                   </div>
-
-                  <span
-                    className={`text-xs font-bold ${
-                      selected ? 'text-[var(--nawak-primary)]' : 'text-[var(--nawak-text)]'
-                    }`}
-                  >
-                    {mode.label}
+                  <span className="mt-1.5 block text-xs font-bold text-[var(--nawak-text)]">
+                    {opt.label}
                   </span>
                 </button>
               );
             })}
           </div>
+        </NawakGroupedItem>
 
-          {/* Warna aksen Row + Floating 13-Palette Dropdown (Mockup 08.2) */}
-          <div className="relative border-t border-[var(--nawak-border)]/70 pt-3">
-            <button
-              type="button"
-              onClick={() => setPaletteDropdownOpen((v) => !v)}
-              className="flex min-h-[42px] w-full items-center justify-between gap-3 rounded-2xl px-2 py-1 text-left transition hover:bg-[var(--nawak-surface)]/70 cursor-pointer"
-              aria-expanded={paletteDropdownOpen}
-            >
-              <div>
-                <div className="text-sm font-semibold text-[var(--nawak-text)]">Warna aksen</div>
-                <div className="text-[11px] text-[var(--nawak-text-muted)]">
-                  13 Palet Resmi Launcher + Material You Dinamis
-                </div>
-              </div>
-
-              <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--nawak-text)]">
+        {/* 2. 13 Palet Warna Resmi (+ Dinamis) */}
+        <div className="relative">
+          <NawakGroupedItem
+            position="middle"
+            title="13 Palet warna resmi"
+            subtitle={`${activePalette.numberLabel} · ${activePalette.label} & Ikon Launcher`}
+            leading={<Palette className="h-4.5 w-4.5" />}
+            trailing={
+              <button
+                type="button"
+                onClick={() => setPaletteDropdownOpen((v) => !v)}
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nawak-text)] cursor-pointer"
+              >
                 <span
-                  className="h-3.5 w-3.5 rounded-full border border-black/15"
+                  className="h-3.5 w-3.5 rounded-full border border-white/25"
                   style={{ backgroundColor: activePalette.swatch }}
                 />
-                <span>{activePalette.fullName}</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 text-[var(--nawak-text-muted)] transition-transform ${
-                    paletteDropdownOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </div>
-            </button>
+                <span>{activePalette.label}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-[var(--nawak-text-muted)]" />
+              </button>
+            }
+            onClick={() => setPaletteDropdownOpen((v) => !v)}
+          >
+            {/* Swatch Strip */}
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {PALETTE_OPTIONS.map((pal) => {
+                const selected = pal.id === palette;
+                return (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPaletteChange(pal.id);
+                    }}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      selected
+                        ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                        : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
+                    }`}
+                  >
+                    <span
+                      className="h-3 w-3 rounded-full border border-white/20"
+                      style={{ backgroundColor: pal.swatch }}
+                    />
+                    <span>{pal.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </NawakGroupedItem>
 
-            {paletteDropdownOpen && (
-              <div className="mt-2 max-h-72 space-y-1 overflow-y-auto rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-2 shadow-2xl">
-                {PALETTE_OPTIONS.map((opt) => {
-                  const selected = palette === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        onPaletteChange(opt.id);
-                        setPaletteDropdownOpen(false);
-                      }}
-                      className={`flex min-h-[42px] w-full items-center justify-between gap-2.5 rounded-2xl px-3 py-1.5 text-left transition cursor-pointer ${
-                        selected
-                          ? 'bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
-                          : 'text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className="h-4 w-4 shrink-0 rounded-full border border-black/20"
-                          style={{ backgroundColor: opt.swatch }}
-                        />
-                        <span className="font-mono text-[11px] opacity-70">{opt.numberLabel}</span>
-                        <span className="truncate text-xs font-bold">{opt.fullName}</span>
-                      </div>
-                      {selected && <Check className="h-4 w-4 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          {paletteDropdownOpen && (
+            <div className="absolute right-3 top-14 z-30 max-h-72 w-68 overflow-y-auto rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-1.5 shadow-2xl">
+              {PALETTE_OPTIONS.map((pal) => {
+                const selected = pal.id === palette;
+                return (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    onClick={() => {
+                      onPaletteChange(pal.id);
+                      setPaletteDropdownOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs transition cursor-pointer ${
+                      selected
+                        ? 'bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)] font-bold'
+                        : 'text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        className="h-4 w-4 rounded-full border border-white/25"
+                        style={{ backgroundColor: pal.swatch }}
+                      />
+                      <span>
+                        {pal.numberLabel} {pal.label}
+                      </span>
+                    </span>
+                    {selected && <Check className="h-3.5 w-3.5" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-      </section>
 
-      {/* Clean Minimalis Pill Rows (Mockup 08) */}
-      <section className="space-y-2.5">
-        <button
-          type="button"
+        {/* 3. Gaya Permukaan: Kaca vs Solid */}
+        <NawakGroupedItem
+          position="middle"
+          title="Gaya permukaan"
+          subtitle="Pilih efek Kaca lembut atau Solid tegas"
+          leading={<Layers className="h-4.5 w-4.5" />}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'kaca', label: 'Kaca' },
+                { id: 'solid', label: 'Solid' },
+              ] as const
+            ).map((st) => {
+              const sel = surfaceStyle === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => onSurfaceStyleChange(st.id)}
+                  className={`rounded-full py-2 text-xs font-bold transition cursor-pointer ${
+                    sel
+                      ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                      : 'border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+        </NawakGroupedItem>
+
+        {/* 4. Kerapatan Tampilan: Comfortable vs Compact */}
+        <NawakGroupedItem
+          position="middle"
+          title="Kerapatan tampilan"
+          subtitle="Mengatur jarak antar pesan, padding kartu, dan ukuran composer"
+          leading={<Rows3 className="h-4.5 w-4.5" />}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'comfortable', label: 'Comfortable', desc: 'Lega & ekspresif' },
+                { id: 'compact', label: 'Compact', desc: 'Rapat & ringkas' },
+              ] as const
+            ).map((d) => {
+              const sel = displayDensity === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => onDisplayDensityChange?.(d.id)}
+                  className={`rounded-full px-3 py-2 text-center transition cursor-pointer ${
+                    sel
+                      ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                      : 'border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
+                  }`}
+                >
+                  <div className="text-xs font-bold">{d.label}</div>
+                  <div
+                    className={`text-[10.5px] ${
+                      sel ? 'opacity-85' : 'text-[var(--nawak-text-muted)]'
+                    }`}
+                  >
+                    {d.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </NawakGroupedItem>
+
+        {/* 5. Ekspresi Maskot (12 Pilihan) & Tema VoiceOrb */}
+        <NawakGroupedItem
+          position="middle"
+          title="Ekspresi maskot & VoiceOrb"
+          subtitle="12 ekspresi NawakAi & 5 preset bola suara"
+          leading={<Smile className="h-4.5 w-4.5" />}
+        >
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {EXPRESSION_OPTIONS.map((expr) => {
+              const sel = expression === expr.id;
+              return (
+                <button
+                  key={expr.id}
+                  type="button"
+                  onClick={() => onExpressionChange(expr.id)}
+                  className={`flex shrink-0 flex-col items-center gap-1 rounded-2xl border px-3 py-2 transition cursor-pointer ${
+                    sel
+                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                      : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
+                  }`}
+                >
+                  <NawakMascotAvatar size={34} palette={palette} expression={expr.id} />
+                  <span className="text-[11px] font-bold">{expr.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {ORB_THEME_OPTIONS.map((opt) => {
+              const sel = voiceOrbTheme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onVoiceOrbThemeChange(opt.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                    sel
+                      ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                      : 'border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
+                  }`}
+                >
+                  <AudioWaveform className="h-3 w-3" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </NawakGroupedItem>
+
+        {/* 6. Preferensi Visual & Dock Bawah */}
+        <NawakGroupedItem
+          position="bottom"
+          title="Preferensi interaksi & dock"
+          subtitle="Jawaban visual, haptik, saran beranda & dock bawah"
+          leading={<SlidersHorizontal className="h-4.5 w-4.5" />}
+        >
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'default', label: 'Seimbang' },
+                { id: 'ringkas', label: 'Ringkas' },
+                { id: 'selalu_kartu', label: 'Selalu Kartu' },
+              ] as const
+            ).map((vm) => {
+              const sel = visualAnswerMode === vm.id;
+              return (
+                <button
+                  key={vm.id}
+                  type="button"
+                  onClick={() => onVisualAnswerModeChange(vm.id)}
+                  className={`rounded-full py-2 text-[11px] font-bold transition cursor-pointer ${
+                    sel
+                      ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                      : 'border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
+                  }`}
+                >
+                  {vm.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="space-y-3 border-t border-[var(--nawak-border)]/70 pt-3">
+            <NawakToggle
+              title="Umpan balik haptik"
+              subtitle="Getaran halus Expressive saat sentuh navigasi & aksi AI"
+              checked={hapticFeedback}
+              onChange={onToggleHapticFeedback}
+            />
+            <NawakToggle
+              title="Saran beranda dinamis"
+              subtitle="Tampilkan saran prompt cepat di Home Hub"
+              checked={homeSuggestions}
+              onChange={onToggleHomeSuggestions}
+            />
+            <button
+              type="button"
+              onClick={onOpenDockCustomizer}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] py-2 text-xs font-bold text-[var(--nawak-text)] hover:border-[var(--nawak-primary)] cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+              <span>Kustomisasi Dock Bawah</span>
+            </button>
+          </div>
+        </NawakGroupedItem>
+      </NawakSettingsGroup>
+
+      {/* GROUP 2: BAHASA & AKSES */}
+      <NawakSettingsGroup title="Bahasa & Akses">
+        <NawakGroupedItem
+          position="top"
+          title="Nama panggilan"
+          subtitle={nickname}
+          leading={<User className="h-4.5 w-4.5" />}
+          trailing={
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenDestination('profile');
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--nawak-primary-container)] px-3 py-1 text-[11px] font-bold text-[var(--nawak-on-primary-container)] cursor-pointer"
+              >
+                <span>Profil</span>
+              </button>
+              <ChevronRight className="h-4 w-4 text-[var(--nawak-text-muted)]" />
+            </div>
+          }
           onClick={() => {
             setNicknameDraft(nickname);
             setNicknameModalOpen(true);
           }}
-          className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4 text-left transition hover:border-[var(--nawak-primary)] cursor-pointer"
+        />
+
+        <NawakGroupedItem
+          position="middle"
+          title="Bahasa antarmuka"
+          subtitle="Indonesia (ID), English (EN), atau Basa Jawa (JV)"
+          leading={<Languages className="h-4.5 w-4.5" />}
         >
-          <div>
-            <div className="text-sm font-semibold text-[var(--nawak-text)]">Nama panggilan</div>
-            <div className="text-xs text-[var(--nawak-text-muted)]">{nickname}</div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-[var(--nawak-text-muted)]" />
-        </button>
-
-        <div className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4">
-          <div className="text-sm font-semibold text-[var(--nawak-text)]">Bahasa aplikasi</div>
-          <div className="inline-flex gap-1 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-1">
-            {([
-              { id: 'id', label: 'ID' },
-              { id: 'en', label: 'EN' },
-              { id: 'jv', label: 'JV' },
-            ] as const).map((lang) => (
-              <button
-                key={lang.id}
-                type="button"
-                onClick={() => onLanguageChange(lang.id)}
-                className={`min-h-[30px] rounded-full px-3 text-xs font-bold transition cursor-pointer ${
-                  language === lang.id
-                    ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
-                    : 'text-[var(--nawak-text-muted)]'
-                }`}
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setMascotSheetOpen((v) => !v)}
-          className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4 text-left transition hover:border-[var(--nawak-primary)] cursor-pointer"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white shadow-2xs">
-              <NawakMascotAvatar size={28} palette={palette} expression={expression} />
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-[var(--nawak-text)]">
-                Foto referensi &amp; maskot
-              </div>
-              <div className="text-xs text-[var(--nawak-text-muted)]">
-                Ekspresi {EXPRESSION_OPTIONS.find((e) => e.id === expression)?.label ?? 'Hopeful'} · VoiceOrb 3D
-              </div>
-            </div>
-          </div>
-          <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--nawak-primary)]">
-            <span>Tambahkan</span>
-            <ChevronRight className="h-4 w-4" />
-          </span>
-        </button>
-
-        {mascotSheetOpen && (
-          <div className="rounded-[28px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-bold text-[var(--nawak-text)]">
-                12 Ekspresi Maskot &amp; Gaya Permukaan
-              </div>
-              <div className="inline-flex gap-1 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-1">
-                {(['kaca', 'solid'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => onSurfaceStyleChange(s)}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold capitalize cursor-pointer ${
-                      surfaceStyle === s
-                        ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
-                        : 'text-[var(--nawak-text-muted)]'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {EXPRESSION_OPTIONS.map((opt) => (
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'id', label: 'ID' },
+                { id: 'en', label: 'EN' },
+                { id: 'jv', label: 'JV' },
+              ] as const
+            ).map((l) => {
+              const sel = language === l.id;
+              return (
                 <button
-                  key={opt.id}
+                  key={l.id}
                   type="button"
-                  onClick={() => onExpressionChange(opt.id)}
-                  className={`flex flex-col items-center gap-1 rounded-2xl border p-2 transition cursor-pointer ${
-                    expression === opt.id
-                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)] shadow-xs'
-                      : 'border-[var(--nawak-border)]/70 bg-[var(--nawak-surface)]/55'
+                  onClick={() => onLanguageChange(l.id)}
+                  className={`rounded-full py-2 text-xs font-bold transition cursor-pointer ${
+                    sel
+                      ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                      : 'border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
                   }`}
                 >
-                  <NawakMascotAvatar size={40} palette={palette} expression={opt.id} animated />
-                  <span className="text-[10.5px] font-semibold text-[var(--nawak-text)]">
-                    {opt.label}
-                  </span>
+                  {l.label}
                 </button>
-              ))}
-            </div>
-
-            <div className="space-y-2 border-t border-[var(--nawak-border)]/70 pt-3">
-              <div className="text-xs font-bold text-[var(--nawak-text)]">
-                Tema VoiceOrb 3D NawakLive
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {ORB_THEME_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onVoiceOrbThemeChange(opt.id)}
-                    className={`inline-flex min-h-[34px] items-center gap-2 rounded-full border px-3 text-xs font-semibold cursor-pointer ${
-                      voiceOrbTheme === opt.id
-                        ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
-                        : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)]/55 text-[var(--nawak-text-muted)]'
-                    }`}
-                  >
-                    <span className="h-3 w-3 rounded-full" style={{ background: opt.swatch }} />
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+              );
+            })}
           </div>
-        )}
+        </NawakGroupedItem>
 
-        <div className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4">
-          <div className="text-sm font-semibold text-[var(--nawak-text)]">Umpan balik haptik</div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={hapticFeedback}
-            onClick={() => onToggleHapticFeedback(!hapticFeedback)}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition cursor-pointer ${
-              hapticFeedback ? 'bg-[var(--nawak-primary)]' : 'bg-[var(--nawak-border)]'
-            }`}
-          >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                hapticFeedback ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </button>
-        </div>
-      </section>
-
-      {/* Section: Kecerdasan */}
-      <section className="space-y-2.5">
-        <div className="px-1 text-xs font-semibold text-[var(--nawak-text-muted)]">Kecerdasan</div>
-
-        <div className="rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <div className="text-sm font-semibold text-[var(--nawak-text)]">Jawaban visual</div>
-              <div className="text-xs text-[var(--nawak-text-muted)]">
-                Format kartu langkah, snippet kode, &amp; ringkasan otomatis
-              </div>
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {([
-              { id: 'default', label: 'Default' },
-              { id: 'ringkas', label: 'Ringkas' },
-              { id: 'selalu_kartu', label: 'Selalu Kartu' },
-            ] as const).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onVisualAnswerModeChange(opt.id)}
-                className={`min-h-[36px] rounded-full border text-xs font-bold transition cursor-pointer ${
-                  visualAnswerMode === opt.id
-                    ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
-                    : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text-muted)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4">
-          <div className="text-sm font-semibold text-[var(--nawak-text)]">Saran beranda</div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={homeSuggestions}
-            onClick={() => onToggleHomeSuggestions(!homeSuggestions)}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition cursor-pointer ${
-              homeSuggestions ? 'bg-[var(--nawak-primary)]' : 'bg-[var(--nawak-border)]'
-            }`}
-          >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                homeSuggestions ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </button>
-        </div>
-
-        <div className="rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4 space-y-2.5">
-          <div className="text-sm font-semibold text-[var(--nawak-text)]">Kepribadian NawakAi</div>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {PERSONALITY_OPTIONS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onPersonalityChange(p.id)}
-                className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
-                  personality === p.id
-                    ? 'border-[var(--nawak-primary)] bg-[var(--nawak-surface)]'
-                    : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)]/55'
-                }`}
-              >
-                <div className="text-xs font-bold text-[var(--nawak-primary)]">{p.label}</div>
-                <p className="mt-1 text-[11px] text-[var(--nawak-text-muted)]">{p.desc}</p>
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Section: Android 17 Native */}
-      <section className="space-y-2.5">
-        <div className="px-1 text-xs font-semibold text-[var(--nawak-text-muted)]">
-          Android 17 Native (API 37)
-        </div>
-
-        <div className="rounded-[26px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4 space-y-3">
-          {([
-            {
-              title: 'App Bubbles',
-              desc: 'Tampilkan percakapan NawakNgobrol dalam jendela gelembung melayang.',
-              checked: appBubbles,
-              onToggle: onToggleAppBubbles,
-            },
-            {
-              title: 'Live Updates (ProgressStyle)',
-              desc: 'Notifikasi progres langsung saat NawakStudio atau Google Flow memproses tugas.',
-              checked: liveUpdates,
-              onToggle: onToggleLiveUpdates,
-            },
-            {
-              title: 'Handoff API (Continue On)',
-              desc: 'Lanjutkan sesi secara instan ke perangkat tablet atau desktop terhubung.',
-              checked: handoffApi,
-              onToggle: onToggleHandoffApi,
-            },
-          ] as const).map((item) => (
-            <div
-              key={item.title}
-              className="flex min-h-[48px] items-center justify-between gap-3 border-b border-[var(--nawak-border)]/60 pb-3 last:border-b-0 last:pb-0"
-            >
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-[var(--nawak-text)]">{item.title}</div>
-                <div className="text-xs text-[var(--nawak-text-muted)]">{item.desc}</div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={item.checked}
-                onClick={() => item.onToggle(!item.checked)}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition cursor-pointer ${
-                  item.checked ? 'bg-[var(--nawak-primary)]' : 'bg-[var(--nawak-border)]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                    item.checked ? 'translate-x-6' : 'translate-x-1'
+        <NawakGroupedItem
+          position="middle"
+          title="Gaya & kepribadian Nawak"
+          subtitle="Pilih karakter respon AI"
+          leading={<Brain className="h-4.5 w-4.5" />}
+        >
+          <div className="space-y-2">
+            {PERSONALITY_OPTIONS.map((p) => {
+              const sel = personality === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onPersonalityChange(p.id)}
+                  className={`w-full rounded-2xl border p-3 text-left transition cursor-pointer ${
+                    sel
+                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                      : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
                   }`}
-                />
-              </button>
-            </div>
-          ))}
+                >
+                  <div className="text-xs font-bold">{p.label}</div>
+                  <div className="mt-0.5 text-[11px] opacity-80">{p.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </NawakGroupedItem>
 
-          <div className="border-t border-[var(--nawak-border)]/60 pt-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-[var(--nawak-text)]">
-                  Akses LAN Lokal
-                </div>
-                <div className="text-xs text-[var(--nawak-text-muted)]">
-                  Hubungkan aplikasi Android ke host lokal jaringan yang sama (opsional).
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={lanAccessEnabled}
-                onClick={() => onToggleLanAccessEnabled(!lanAccessEnabled)}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition cursor-pointer ${
-                  lanAccessEnabled ? 'bg-[var(--nawak-primary)]' : 'bg-[var(--nawak-border)]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                    lanAccessEnabled ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
-            {lanAccessEnabled && (
-              <input
-                type="url"
-                value={lanServerUrl}
-                onChange={(e) => onLanServerUrlChange(e.target.value)}
-                placeholder="http://192.168.1.10:3000"
-                className="min-h-[42px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-xs text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:border-[var(--nawak-primary)] focus:outline-none"
+        <NawakGroupedItem
+          position="bottom"
+          title="Handoff & akses jaringan lokal"
+          subtitle="App Bubbles, Live Updates, Handoff lintas perangkat & LAN"
+          leading={<Share2 className="h-4.5 w-4.5" />}
+        >
+          <div className="space-y-3">
+            <NawakToggle
+              title="App Bubbles"
+              subtitle="Tampilkan percakapan dalam jendela gelembung melayang"
+              checked={appBubbles}
+              onChange={onToggleAppBubbles}
+            />
+            <NawakToggle
+              title="Live Updates"
+              subtitle="Notifikasi progres langsung saat NawakStudio & Flow memproses"
+              checked={liveUpdates}
+              onChange={onToggleLiveUpdates}
+            />
+            <NawakToggle
+              title="Handoff API (Continue On)"
+              subtitle="Lanjutkan sesi seketika ke perangkat lain"
+              checked={handoffApi}
+              onChange={onToggleHandoffApi}
+            />
+            <div className="border-t border-[var(--nawak-border)]/70 pt-3 space-y-2.5">
+              <NawakToggle
+                title="Akses LAN Lokal"
+                subtitle="Hubungkan ke host jaringan lokal yang sama (opsional)"
+                checked={lanAccessEnabled}
+                onChange={onToggleLanAccessEnabled}
               />
-            )}
+              {lanAccessEnabled && (
+                <input
+                  type="url"
+                  value={lanServerUrl}
+                  onChange={(e) => onLanServerUrlChange(e.target.value)}
+                  placeholder="http://192.168.1.10:3000"
+                  className="min-h-[40px] w-full rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-xs text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:border-[var(--nawak-primary)] focus:outline-none"
+                />
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onHandoffShare}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] py-2 text-xs font-bold text-[var(--nawak-text)] hover:border-[var(--nawak-primary)] cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+              <span>Bagikan Handoff Sesi Sekarang</span>
+            </button>
           </div>
-        </div>
-      </section>
+        </NawakGroupedItem>
+      </NawakSettingsGroup>
 
-      {/* Android Release APK & Aksi Sistem */}
-      <section className="rounded-[26px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-4 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]">
+      {/* GROUP 3: TENTANG & UPDATE APK */}
+      <NawakSettingsGroup title="Tentang & Update APK">
+        <NawakGroupedItem
+          position="top"
+          title={`NawakAi v${NAWAK_APP_VERSION}`}
+          subtitle={
+            apkCheck.status === 'update-available' && apkCheck.release
+              ? `Rilis baru v${apkCheck.release.version} siap · Terpasang v${NAWAK_APP_VERSION}`
+              : 'Pembaruan APK otomatis via GitHub Releases'
+          }
+          leading={
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]">
               <Smartphone className="h-5 w-5" />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-[var(--nawak-text)]">Update APK Android</h2>
-              <p className="mt-0.5 text-xs text-[var(--nawak-text-muted)] tabular-nums">
-                {apkCheck.status === 'update-available' && apkCheck.release
-                  ? `Rilis baru v${apkCheck.release.version} siap · Terpasang v${NAWAK_APP_VERSION}`
-                  : `NawakAi v${NAWAK_APP_VERSION} · GitHub Releases`}
-              </p>
-            </div>
-          </div>
-
+          }
+        >
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={checkingApk}
               onClick={() => void handleCheckApk(true)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3.5 text-xs font-semibold text-[var(--nawak-text)] cursor-pointer"
+              className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-4 text-xs font-bold text-[var(--nawak-on-primary)] cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checkingApk ? 'animate-spin' : ''}`} />
               <span>{checkingApk ? 'Mengecek...' : 'Cek Update APK'}</span>
@@ -751,64 +795,37 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setApkModalOpen(true)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-3.5 text-xs font-bold text-[var(--nawak-on-primary)] cursor-pointer"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-xs font-bold text-[var(--nawak-text)] cursor-pointer"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
                 <span>Unduh APK</span>
               </button>
             )}
+            <PWAInstallButton />
           </div>
-        </div>
+          <label className="flex items-center justify-between gap-3 border-t border-[var(--nawak-border)]/70 pt-3 text-xs cursor-pointer">
+            <span className="font-medium text-[var(--nawak-text)]">Cek rilis APK otomatis</span>
+            <input
+              type="checkbox"
+              checked={autoCheckApk}
+              onChange={(e) => {
+                setAutoCheckApk(e.target.checked);
+                saveAutoCheckApkPref(e.target.checked);
+              }}
+              className="h-4 w-4 accent-[var(--nawak-primary)]"
+            />
+          </label>
+        </NawakGroupedItem>
 
-        <label className="flex items-center justify-between gap-3 border-t border-[var(--nawak-border)]/70 pt-3 text-xs cursor-pointer">
-          <span className="font-medium text-[var(--nawak-text)]">Cek rilis APK otomatis</span>
-          <input
-            type="checkbox"
-            checked={autoCheckApk}
-            onChange={(e) => {
-              setAutoCheckApk(e.target.checked);
-              saveAutoCheckApkPref(e.target.checked);
-            }}
-            className="h-4 w-4 accent-[var(--nawak-primary)]"
-          />
-        </label>
-
-        <div className="flex flex-wrap gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onOpenDockCustomizer}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-xs font-semibold text-[var(--nawak-text)] cursor-pointer"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
-            <span>Kustomisasi Dock Bawah</span>
-          </button>
-          <button
-            type="button"
-            onClick={onShowOnboarding}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-xs font-semibold text-[var(--nawak-text)] cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
-            <span>Tampilkan Onboarding</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenDestination('profile')}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-xs font-semibold text-[var(--nawak-text)] cursor-pointer"
-          >
-            <User className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
-            <span>Profil &amp; Akun</span>
-          </button>
-          <button
-            type="button"
-            onClick={onHandoffShare}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-4 text-xs font-semibold text-[var(--nawak-text)] cursor-pointer"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            <span>Handoff Sesi</span>
-          </button>
-          <PWAInstallButton />
-        </div>
-      </section>
+        <NawakGroupedItem
+          position="bottom"
+          title="Panduan & pengenalan NawakAi"
+          subtitle="Putar ulang tampilan pengenalan awal fitur utama"
+          leading={<Sparkles className="h-4.5 w-4.5" />}
+          trailing={<ChevronRight className="h-4 w-4 text-[var(--nawak-text-muted)]" />}
+          onClick={onShowOnboarding}
+        />
+      </NawakSettingsGroup>
 
       {/* Edit Nickname Modal */}
       {nicknameModalOpen && (

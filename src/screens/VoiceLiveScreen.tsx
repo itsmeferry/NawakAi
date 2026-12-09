@@ -7,6 +7,8 @@ import {
   Keyboard,
   Mic,
   MicOff,
+  Pause,
+  Send,
   Sparkles,
   Volume2,
   VolumeX,
@@ -64,14 +66,13 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
   onClose,
 }) => {
   const [liveState, setLiveState] = useState<'idle' | 'listening' | 'thinking' | 'speaking'>('idle');
+  const [muted, setMuted] = useState(false);
   const [liveUpdatesEnabled, setLiveUpdatesEnabled] = useState(true);
   const [speakerEnabled, setSpeakerEnabled] = useState(true);
   const [showTextBox, setShowTextBox] = useState(false);
   const [voiceInput, setVoiceInput] = useState('');
-  const [previousTranscript, setPreviousTranscript] = useState('Siap mendengarkan...');
-  const [activeTranscript, setActiveTranscript] = useState(
-    'Tanya apa saja atau minta Nawak membuat website, game, gambar, video, atau PDF.'
-  );
+  const [userTranscript, setUserTranscript] = useState('');
+  const [aiReply, setAiReply] = useState('');
   const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
   const [micAmplitude, setMicAmplitude] = useState(0);
   const [audioBands, setAudioBands] = useState<VoiceAudioBands>({
@@ -84,7 +85,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
   const recognitionRef = useRef<SpeechRecLike | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const micListening = liveState === 'listening';
+  const micListening = liveState === 'listening' && !muted;
 
   useEffect(() => {
     if (!micListening || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -176,7 +177,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
         if (idx >= 0 && ev.results[idx]?.[0]?.transcript) {
           const text = ev.results[idx][0].transcript;
           setVoiceInput(text);
-          setActiveTranscript(text);
+          setUserTranscript(text);
         }
       };
       rec.onerror = () => undefined;
@@ -208,8 +209,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
     e.preventDefault();
     const clean = voiceInput.trim();
     if (!clean || liveState === 'thinking') return;
-    setPreviousTranscript(activeTranscript);
-    setActiveTranscript(clean);
+    setUserTranscript(clean);
     setDispatchNotice(null);
     setLiveState('thinking');
     try {
@@ -239,8 +239,7 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
       }
 
       if (res.ok && data.ok && data.reply) {
-        setPreviousTranscript(clean);
-        setActiveTranscript(data.reply);
+        setAiReply(data.reply);
         setLiveState('speaking');
         setVoiceInput('');
 
@@ -271,14 +270,14 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
           );
           window.setTimeout(() => {
             onDispatchAction(targetMode, actionType, actionPrompt);
-          }, 900);
+          }, 850);
         }
       } else {
-        setActiveTranscript(data.error ?? 'Gagal memproses NawakLive.');
+        setAiReply(data.error ?? 'Koneksi suara siap dilanjutkan lewat NawakNgobrol.');
         setLiveState('idle');
       }
     } catch {
-      setActiveTranscript('Tidak dapat terhubung ke server NawakLive.');
+      setAiReply('Tidak dapat menjangkau server suara saat ini.');
       setLiveState('idle');
     }
   };
@@ -290,63 +289,89 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
     onClose();
   };
 
-  const orbMode: VoiceOrbMode = liveState;
-  const isIdle = liveState === 'idle';
+  const orbMode: VoiceOrbMode =
+    liveState === 'listening'
+      ? 'listening'
+      : liveState === 'thinking'
+        ? 'thinking'
+        : liveState === 'speaking'
+          ? 'speaking'
+          : 'idle';
 
-  const h1 = Math.max(4, Math.round(4 + audioBands.bass * 12));
-  const h2 = Math.max(4, Math.round(4 + audioBands.mid * 14));
-  const h3 = Math.max(6, Math.round(6 + audioBands.volume * 16));
-  const h4 = Math.max(4, Math.round(4 + audioBands.treble * 13));
-  const barHeights = isIdle ? [4, 4, 4, 4, 4] : [h1, h2, h3, h4, h2];
+  const isIdle = liveState === 'idle';
+  const barHeights = [
+    Math.max(6, Math.round(7 + audioBands.bass * 18)),
+    Math.max(8, Math.round(9 + audioBands.mid * 20)),
+    Math.max(10, Math.round(11 + audioBands.volume * 24)),
+    Math.max(8, Math.round(9 + audioBands.treble * 20)),
+    Math.max(6, Math.round(7 + audioBands.bass * 16)),
+  ];
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="NawakLive Voice Assistant Mode"
-      className="nawak-live-frame fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#070510]/98 px-5 py-5 text-white backdrop-blur-2xl"
+      aria-label="NawakLive Voice Orb"
+      className="nawak-live-frame fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto px-5 py-4 text-white"
+      style={{
+        background:
+          'radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--nawak-orb-1) 24%, #110E24) 0%, #090814 60%, #05050A 100%)',
+      }}
     >
-      {/* Top Bar */}
-      <div className="relative z-10 flex w-full max-w-md items-center justify-between gap-2 pt-1">
+      {/* Top Bar: Back | NawakLive Pill | TTS + Updates */}
+      <div className="relative z-10 flex w-full max-w-md items-center justify-between">
         <button
           type="button"
           onClick={closeCleanly}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/8 text-white/90 hover:bg-white/15 cursor-pointer"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white hover:bg-white/20 cursor-pointer"
           aria-label="Kembali"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4.5 w-4.5" />
         </button>
-
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-semibold">
-          <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-[var(--nawak-orb-1)] to-[var(--nawak-orb-3)]" />
-          <span>NawakLive</span>
-        </div>
 
         <button
           type="button"
           onClick={() => setLiveUpdatesEnabled((v) => !v)}
-          className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
             liveUpdatesEnabled
-              ? 'border-[var(--nawak-orb-1)]/50 bg-white/12 text-white'
-              : 'border-white/15 bg-white/6 text-white/55'
+              ? 'border-[var(--nawak-orb-1)]/50 bg-[var(--nawak-orb-1)]/20 text-white'
+              : 'border-white/15 bg-white/8 text-white/70'
           }`}
-          aria-label={liveUpdatesEnabled ? 'Nonaktifkan Live Updates' : 'Aktifkan Live Updates'}
         >
-          {liveUpdatesEnabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+          {liveUpdatesEnabled ? (
+            <Bell className="h-3.5 w-3.5 text-[var(--nawak-orb-1)]" />
+          ) : (
+            <BellOff className="h-3.5 w-3.5" />
+          )}
+          <span>NawakLive</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSpeakerEnabled((v) => !v);
+            if (speakerEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+            }
+          }}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+          aria-label={speakerEnabled ? 'Bisukan speaker' : 'Aktifkan speaker'}
+        >
+          {speakerEnabled ? <Volume2 className="h-4.5 w-4.5" /> : <VolumeX className="h-4.5 w-4.5" />}
         </button>
       </div>
 
       {/* Theme Preset Pills */}
-      <div className="relative z-10 flex flex-wrap items-center justify-center gap-1 pt-2">
+      <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 pt-2">
         {ORB_THEME_CHIPS.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => onOrbThemeChange(t.id)}
-            className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
               orbTheme === t.id
-                ? 'bg-white/20 text-white ring-1 ring-white/40'
-                : 'bg-white/6 text-white/60 hover:bg-white/12 hover:text-white/90'
+                ? 'bg-[var(--nawak-orb-1)]/25 text-white ring-1 ring-[var(--nawak-orb-1)]'
+                : 'bg-white/8 text-white/65 hover:bg-white/14 hover:text-white'
             }`}
           >
             {t.label}
@@ -354,17 +379,41 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
         ))}
       </div>
 
-      {/* Center VoiceOrb 3D + Transcript */}
-      <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center justify-center gap-3 py-2 text-center">
+      {/* Center NawakVoiceOrb + Clean Live Transcript */}
+      <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center justify-center gap-3.5 py-3 text-center">
         <NawakVoiceOrb
           amplitude={micAmplitude}
           bands={audioBands}
           mode={orbMode}
           orbTheme={orbTheme}
           speaking={liveState === 'speaking' || liveState === 'thinking'}
-          muted={isIdle}
-          size={246}
+          muted={isIdle || muted}
+          size={244}
         />
+
+        {!isIdle && (
+          <div className="flex h-5 items-center justify-center gap-1" aria-hidden="true">
+            {barHeights.map((h, idx) => (
+              <span
+                key={idx}
+                className="w-[4px] rounded-full bg-[var(--nawak-orb-1)] transition-all duration-75"
+                style={{ height: h }}
+              />
+            ))}
+          </div>
+        )}
+
+        <div className="text-sm font-bold tracking-tight text-[var(--nawak-orb-1)]">
+          {muted
+            ? 'Mikrofon Dijeda'
+            : liveState === 'listening'
+              ? 'Mendengarkan...'
+              : liveState === 'thinking'
+                ? 'Sedang Berpikir...'
+                : liveState === 'speaking'
+                  ? 'Nawak Berbicara...'
+                  : 'Siap Bicara dengan NawakLive'}
+        </div>
 
         {dispatchNotice && (
           <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-semibold text-white">
@@ -373,172 +422,152 @@ export const VoiceLiveScreen: React.FC<VoiceLiveScreenProps> = ({
           </div>
         )}
 
-        {isIdle ? (
-          <div className="mt-2 space-y-1">
-            <h1 className="text-[22px] font-semibold leading-snug tracking-tight text-white">
-              How May I Assist
-              <br />
-              You Today ?
-            </h1>
+        {userTranscript || aiReply ? (
+          <div className="w-full space-y-2 rounded-[24px] border border-white/15 bg-white/8 p-4 text-left backdrop-blur-md">
+            {userTranscript && (
+              <div>
+                <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--nawak-orb-1)]">
+                  Transkrip Kamu
+                </div>
+                <p className="mt-0.5 text-sm text-white/90">{userTranscript}</p>
+              </div>
+            )}
+            {aiReply && (
+              <div>
+                <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/60">
+                  NawakLive
+                </div>
+                <p className="mt-0.5 text-sm text-white">{aiReply}</p>
+              </div>
+            )}
+            {userTranscript && (
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeCleanly();
+                    onSendToChat(userTranscript);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--nawak-orb-1)]/50 bg-[var(--nawak-orb-1)]/20 px-3 py-1 text-[11px] font-bold text-white hover:bg-[var(--nawak-orb-1)]/30 cursor-pointer"
+                >
+                  <Send className="h-3 w-3" />
+                  <span>Lanjutkan di Ngobrol</span>
+                </button>
+              </div>
+            )}
           </div>
         ) : (
-          <div className="space-y-2.5 px-2">
-            <p className="whitespace-pre-line text-xs leading-snug text-white/40">
-              {previousTranscript}
-            </p>
-            <p className="whitespace-pre-line text-sm font-medium leading-relaxed text-white/95 sm:text-base">
-              {activeTranscript}
-            </p>
-          </div>
+          <p className="max-w-xs text-xs leading-relaxed text-white/65">
+            Ketuk mikrofon di kapsul bawah atau ketik perintah untuk mulai bicara atau membuka NawakStudio.
+          </p>
         )}
       </div>
 
-      {/* Bottom Controls */}
-      <div className="relative z-10 w-full max-w-md space-y-4 pb-2">
+      {/* Bottom Text Popover + M3 Expressive Capsule Controls */}
+      <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-3 pb-2">
         {showTextBox && (
-          <form onSubmit={(e) => void submitVoiceTurn(e)} className="flex items-center gap-2">
+          <form onSubmit={(e) => void submitVoiceTurn(e)} className="flex w-full items-center gap-2">
             <input
               ref={inputRef}
               type="text"
               value={voiceInput}
               onChange={(e) => setVoiceInput(e.target.value)}
-              placeholder="Ketik perintah suara NawakLive..."
-              className="min-h-[42px] flex-1 rounded-full border border-white/15 bg-white/10 px-4 text-xs text-white placeholder:text-white/45 focus:border-[var(--nawak-orb-1)] focus:outline-none"
+              placeholder="Ketik ke NawakLive..."
+              className="min-h-[44px] flex-1 rounded-full border border-white/20 bg-white/10 px-4 text-xs text-white placeholder:text-white/50 focus:border-[var(--nawak-orb-1)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={liveState === 'thinking' || !voiceInput.trim()}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--nawak-orb-1)] text-[#120C22] disabled:opacity-45 cursor-pointer"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--nawak-orb-1)] text-[#120C22] disabled:opacity-45 cursor-pointer"
               aria-label="Kirim ke NawakLive"
             >
-              <ArrowUp className="h-4 w-4" />
+              <ArrowUp className="h-4.5 w-4.5" />
             </button>
-            {voiceInput.trim() && (
-              <button
-                type="button"
-                onClick={() => {
-                  const text = voiceInput.trim();
-                  closeCleanly();
-                  onSendToChat(text);
-                }}
-                className="min-h-[40px] rounded-full border border-white/15 bg-white/10 px-3 text-[11px] font-semibold text-white cursor-pointer"
-              >
-                Ke Ngobrol
-              </button>
-            )}
           </form>
         )}
 
-        <div className="flex flex-col items-center gap-2.5">
-          {!isIdle && (
-            <div className="flex h-4 items-center justify-center gap-1" aria-hidden="true">
-              {barHeights.map((h, idx) => (
-                <span
-                  key={idx}
-                  className="w-[3px] rounded-full bg-white/90 transition-all duration-75"
-                  style={{ height: h }}
-                />
-              ))}
-            </div>
-          )}
+        {/* M3 Expressive Capsule Bottom Bar: Keyboard | Pause/Mute | Mic (Center Halo) | Tutup */}
+        <div className="inline-flex items-center gap-3 rounded-[36px] border border-white/16 bg-white/10 px-4 py-2.5 shadow-2xl backdrop-blur-xl">
+          <button
+            type="button"
+            onClick={() => {
+              setShowTextBox((v) => !v);
+              window.setTimeout(() => inputRef.current?.focus(), 40);
+            }}
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition cursor-pointer ${
+              showTextBox
+                ? 'bg-[var(--nawak-orb-1)]/30 text-white'
+                : 'bg-white/10 text-white/85 hover:bg-white/20'
+            }`}
+            aria-label="Keyboard"
+            title="Ketik"
+          >
+            <Keyboard className="h-4.5 w-4.5" />
+          </button>
 
-          <div className="text-xs font-medium text-white/75">
-            {liveState === 'idle'
-              ? 'Ask Anything'
-              : liveState === 'listening'
-                ? "I'm Listening"
-                : liveState === 'thinking'
-                  ? 'Nawak Thinking...'
-                  : 'Nawak Speaking'}
-          </div>
-
-          <div className="relative flex items-center justify-center">
-            {!isIdle && (
-              <>
-                <span
-                  className="pointer-events-none absolute rounded-full border border-white/25 bg-white/10 transition-transform duration-100"
-                  style={{
-                    width: 82,
-                    height: 82,
-                    transform: `scale(${1 + micAmplitude * 0.25})`,
-                  }}
-                />
-                <span
-                  className="pointer-events-none absolute rounded-full border border-[var(--nawak-orb-1)]/35 transition-transform duration-150"
-                  style={{
-                    width: 96,
-                    height: 96,
-                    transform: `scale(${1 + micAmplitude * 0.35})`,
-                  }}
-                />
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setLiveState((s) => (s === 'idle' ? 'listening' : 'idle'))}
-              className="relative inline-flex h-16 w-16 items-center justify-center rounded-full text-white shadow-xl transition active:scale-95 cursor-pointer"
-              style={{
-                background:
-                  'linear-gradient(135deg, var(--nawak-orb-1) 0%, var(--nawak-orb-2) 100%)',
-              }}
-              aria-label={isIdle ? 'Mulai dengarkan' : 'Jeda mikrofon'}
-            >
-              {isIdle ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between px-4">
-          {!isIdle ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSpeakerEnabled((v) => !v);
-                if (speakerEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          <button
+            type="button"
+            onClick={() => {
+              setMuted((prev) => {
+                const next = !prev;
+                if (next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
                   window.speechSynthesis.cancel();
                 }
-              }}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/18 cursor-pointer"
-              aria-label={speakerEnabled ? 'Bisukan speaker' : 'Aktifkan speaker'}
-            >
-              {speakerEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setShowTextBox((v) => !v);
-                window.setTimeout(() => inputRef.current?.focus(), 40);
-              }}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/18 cursor-pointer"
-              aria-label="Ketik perintah"
-            >
-              <Keyboard className="h-4 w-4" />
-            </button>
-          )}
+                return next;
+              });
+            }}
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition cursor-pointer ${
+              muted
+                ? 'bg-amber-500/30 text-amber-200 ring-1 ring-amber-400/60'
+                : 'bg-white/10 text-white/85 hover:bg-white/20'
+            }`}
+            aria-label={muted ? 'Lanjutkan mikrofon' : 'Jeda / Bisu'}
+            title={muted ? 'Lanjutkan' : 'Jeda / Mute'}
+          >
+            {muted ? <MicOff className="h-4.5 w-4.5" /> : <Pause className="h-4.5 w-4.5" />}
+          </button>
 
-          {!isIdle && (
+          <div className="relative flex items-center justify-center">
+            {!isIdle && !muted && (
+              <span
+                className="pointer-events-none absolute rounded-full border border-[var(--nawak-orb-1)]/60 bg-[var(--nawak-orb-1)]/20 transition-transform duration-100"
+                style={{
+                  width: 68,
+                  height: 68,
+                  transform: `scale(${1 + micAmplitude * 0.22})`,
+                }}
+              />
+            )}
             <button
               type="button"
               onClick={() => {
-                setShowTextBox((v) => !v);
-                window.setTimeout(() => inputRef.current?.focus(), 40);
+                if (isIdle) {
+                  setMuted(false);
+                  setLiveState('listening');
+                } else {
+                  setMuted((m) => !m);
+                }
               }}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/18 cursor-pointer"
-              aria-label="Ketik perintah"
+              className="relative inline-flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition active:scale-95 cursor-pointer"
+              style={{
+                background: muted
+                  ? '#3F3F46'
+                  : 'linear-gradient(135deg, var(--nawak-orb-1) 0%, var(--nawak-orb-2) 100%)',
+              }}
+              aria-label="Mikrofon"
             >
-              <Keyboard className="h-4 w-4" />
+              {muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
             </button>
-          )}
+          </div>
 
           <button
             type="button"
             onClick={closeCleanly}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/18 cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-red-500/85 text-white transition hover:bg-red-500 cursor-pointer"
             aria-label="Tutup NawakLive"
+            title="Tutup"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
       </div>

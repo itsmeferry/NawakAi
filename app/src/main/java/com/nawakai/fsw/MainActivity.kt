@@ -70,6 +70,7 @@ import com.nawakai.fsw.screens.WorkspaceSkillsScreen
 import com.nawakai.fsw.screens.WorkspaceSkillsTab
 import com.nawakai.fsw.state.BottomSwitchMode
 import com.nawakai.fsw.state.ConversationItem
+import com.nawakai.fsw.state.DisplayDensity
 import com.nawakai.fsw.state.DockDestination
 import com.nawakai.fsw.state.FlowGenerateKind
 import com.nawakai.fsw.state.HistoryFilter
@@ -91,6 +92,7 @@ import com.nawakai.fsw.theme.NawakTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Base64
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -143,6 +145,7 @@ fun NawakAiRootApp() {
     var themeMode by remember { mutableStateOf(store.loadThemeMode()) }
     var palette by remember { mutableStateOf(store.loadPalette()) }
     var surfaceStyle by remember { mutableStateOf(store.loadSurfaceStyle()) }
+    var displayDensity by remember { mutableStateOf(store.loadDisplayDensity()) }
     var expression by remember { mutableStateOf(store.loadExpression()) }
     var agentPersona by remember { mutableStateOf(store.loadAgentPersona()) }
     var studioMode by remember { mutableStateOf(store.loadStudioMode()) }
@@ -606,7 +609,8 @@ fun NawakAiRootApp() {
     NawakTheme(
         themeMode = themeMode,
         palette = palette,
-        surfaceStyle = surfaceStyle
+        surfaceStyle = surfaceStyle,
+        displayDensity = displayDensity
     ) {
         if (showOnboarding) {
             OnboardingScreen(
@@ -804,6 +808,7 @@ fun NawakAiRootApp() {
 
                                     NawakDestination.OBROLAN -> ChatScreen(
                                         nickname = nickname,
+                                        language = language,
                                         palette = palette,
                                         expression = expression,
                                         agentPersona = agentPersona,
@@ -837,6 +842,7 @@ fun NawakAiRootApp() {
                                         onOpenProfile = { destination = NawakDestination.PROFILE },
                                         onOpenLive = { showVoiceLive = true },
                                         onCopy = ::copyToClipboard,
+                                        onRegenerate = { prevPrompt -> sendChatPrompt(prevPrompt, null) },
                                         onSpeakText = ::speakText,
                                         onFeedback = { msgId, fb ->
                                             val updated = conversations.map { c ->
@@ -894,6 +900,19 @@ fun NawakAiRootApp() {
                                         onApplyToChat = { text ->
                                             chatDraft = text
                                             destination = NawakDestination.OBROLAN
+                                        },
+                                        onExportHtml = { title, html ->
+                                            val slug = title.lowercase()
+                                                .replace(Regex("[^a-z0-9]+"), "-")
+                                                .trim('-')
+                                                .ifBlank { "nawakai-studio" }
+                                            val encoded = Base64.getEncoder().encodeToString(html.toByteArray(Charsets.UTF_8))
+                                            NawakSystemIntegration.downloadMediaToDownloads(
+                                                context = context,
+                                                url = "data:text/html;base64,$encoded",
+                                                filename = "$slug.html",
+                                                mimeType = "text/html"
+                                            )
                                         }
                                     )
 
@@ -1003,6 +1022,11 @@ fun NawakAiRootApp() {
                                         onSurfaceStyleChange = {
                                             surfaceStyle = it
                                             store.saveSurfaceStyle(it)
+                                        },
+                                        displayDensity = displayDensity,
+                                        onDisplayDensityChange = {
+                                            displayDensity = it
+                                            store.saveDisplayDensity(it)
                                         },
                                         personality = personality,
                                         onPersonalityChange = {

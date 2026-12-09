@@ -217,6 +217,16 @@ enum class DockLabelMode(val id: String, val label: String) {
     }
 }
 
+enum class DisplayDensity(val id: String, val label: String) {
+    COMFORTABLE("comfortable", "Comfortable"),
+    COMPACT("compact", "Compact");
+
+    companion object {
+        fun fromId(raw: String?): DisplayDensity =
+            entries.firstOrNull { it.id.equals(raw, true) || it.name.equals(raw, true) } ?: COMFORTABLE
+    }
+}
+
 enum class VisualAnswerMode(val id: String, val label: String) {
     DEFAULT("default", "Default"),
     RINGKAS("ringkas", "Ringkas"),
@@ -699,7 +709,7 @@ object NawakPreviewDefaults {
             title = "Jadwal Ronda & Workspace WargaKITA",
             mode = BottomSwitchMode.OBROLAN,
             pinned = false,
-            bucket = "Minggu Ini",
+            bucket = "7 Hari Terakhir",
             messages = emptyList()
         )
     )
@@ -830,6 +840,11 @@ class NawakLocalStore(context: Context) {
         NawakSurfaceStyle.fromId(prefs.getString("surface_style", NawakSurfaceStyle.KACA.id))
 
     fun saveSurfaceStyle(s: NawakSurfaceStyle) = prefs.edit().putString("surface_style", s.id).apply()
+
+    fun loadDisplayDensity(): DisplayDensity =
+        DisplayDensity.fromId(prefs.getString("display_density", DisplayDensity.COMFORTABLE.id))
+
+    fun saveDisplayDensity(density: DisplayDensity) = prefs.edit().putString("display_density", density.id).apply()
 
     fun loadExpression(): NawakExpression =
         NawakExpression.fromId(prefs.getString("expression", NawakExpression.HOPEFUL.id))

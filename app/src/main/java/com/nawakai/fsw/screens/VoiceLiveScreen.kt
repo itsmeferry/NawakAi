@@ -8,11 +8,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,9 +23,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -75,7 +78,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VoiceLiveScreen(
     serverUrl: String,
@@ -164,9 +166,9 @@ fun VoiceLiveScreen(
 
     val bgBrush = Brush.verticalGradient(
         listOf(
-            Color(0xFF0A0913),
-            Color(0xFF141129),
-            Color(0xFF07070D)
+            Color(0xFF0A0915),
+            Color(0xFF15122D),
+            Color(0xFF07070E)
         )
     )
 
@@ -186,7 +188,7 @@ fun VoiceLiveScreen(
                 .fillMaxSize()
                 .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
-            // Top Bar: Back + Live Updates Toggle + Speaker Mute
+            // Top Bar: Back | Status Pill | TTS Toggle
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -198,7 +200,8 @@ fun VoiceLiveScreen(
                         onClose()
                     },
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.08f),
+                    color = Color.White.copy(alpha = 0.09f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                     contentColor = Color.White,
                     modifier = Modifier.size(42.dp)
                 ) {
@@ -207,66 +210,44 @@ fun VoiceLiveScreen(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        onClick = { liveUpdatesPinned = !liveUpdatesPinned },
-                        shape = CircleShape,
-                        color = if (liveUpdatesPinned) Color(0xFF6D28D9).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White
+                Surface(
+                    onClick = { liveUpdatesPinned = !liveUpdatesPinned },
+                    shape = CircleShape,
+                    color = if (liveUpdatesPinned) palette.orb1.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, if (liveUpdatesPinned) palette.orb1.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)),
+                    contentColor = Color.White
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                if (liveUpdatesPinned) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text("NawakLive", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    Surface(
-                        onClick = {
-                            ttsEnabled = !ttsEnabled
-                            if (!ttsEnabled) onStopSpeech()
-                        },
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                if (ttsEnabled) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
-                                contentDescription = "Suara TTS",
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
+                        Icon(
+                            if (liveUpdatesPinned) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
+                            contentDescription = null,
+                            tint = palette.orb1,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text("NawakLive", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            }
 
-            Spacer(Modifier.height(10.dp))
-
-            // Theme presets row
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                VoiceOrbThemePreset.entries.forEach { preset ->
-                    val sel = preset == orbTheme
-                    Surface(
-                        onClick = { onOrbThemeChange(preset) },
-                        shape = CircleShape,
-                        color = if (sel) palette.orb1.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.07f),
-                        border = BorderStroke(1.dp, if (sel) palette.orb1 else Color.White.copy(alpha = 0.14f))
-                    ) {
-                        Text(
-                            text = preset.label,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                Surface(
+                    onClick = {
+                        ttsEnabled = !ttsEnabled
+                        if (!ttsEnabled) onStopSpeech()
+                    },
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.09f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    contentColor = Color.White,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (ttsEnabled) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                            contentDescription = "Suara TTS",
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -274,107 +255,185 @@ fun VoiceLiveScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Center 3D Audio-Reactive VoiceOrb
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.weight(1f)
+            // Scrollable Orb Theme Preset Pills
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    NawakVoiceOrb(
-                        amplitude = audioBands.volume,
-                        bands = audioBands,
-                        mode = orbMode,
-                        orbTheme = orbTheme,
-                        speaking = orbMode == VoiceOrbMode.SPEAKING,
-                        muted = muted,
-                        palette = palette,
-                        size = 248.dp
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    if (!isActiveSession) {
-                        // Mockup 06 Idle State
+                VoiceOrbThemePreset.entries.forEach { preset ->
+                    val sel = preset == orbTheme
+                    Surface(
+                        onClick = { onOrbThemeChange(preset) },
+                        shape = CircleShape,
+                        color = if (sel) palette.orb1.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.07f),
+                        border = BorderStroke(1.dp, if (sel) palette.orb1 else Color.White.copy(alpha = 0.14f))
+                    ) {
                         Text(
-                            text = "How May I Assist You Today ?",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
+                            text = preset.label,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = Color.White,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Ask Anything",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.72f)
-                        )
-                    } else {
-                        // Mockup 06 Listening / Speaking State
-                        if (transcript.isNotBlank() || replyText.isNotBlank()) {
-                            Text(
-                                text = replyText.ifBlank { transcript },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.88f),
-                                textAlign = TextAlign.Center,
-                                maxLines = 4,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                            Spacer(Modifier.height(10.dp))
-                        }
-
-                        // Reactive Audio Equalizer Waveform Bars
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.height(30.dp)
-                        ) {
-                            val bars = 12
-                            for (i in 0 until bars) {
-                                val factor = if (i % 3 == 0) audioBands.bass else if (i % 2 == 0) audioBands.mid else audioBands.treble
-                                val h = (8 + (factor * 22f).roundToInt()).coerceIn(6, 30)
-                                Box(
-                                    modifier = Modifier
-                                        .width(4.dp)
-                                        .height(h.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.orb1.copy(alpha = 0.85f))
-                                )
-                            }
-                        }
-
-                        dispatchBanner?.let { (mode, actionType, prompt) ->
-                            Spacer(Modifier.height(8.dp))
-                            Surface(
-                                onClick = { onDispatchAction(mode, actionType, prompt) },
-                                shape = CircleShape,
-                                color = palette.orb1.copy(alpha = 0.25f),
-                                border = BorderStroke(1.dp, palette.orb1)
-                            ) {
-                                Text(
-                                    text = if (mode == "studio") "Buka di NawakStudio..." else "Eksekusi di NawakNgobrol...",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = when (orbMode) {
-                                VoiceOrbMode.LISTENING -> "I'm Listening"
-                                VoiceOrbMode.THINKING -> "Thinking..."
-                                VoiceOrbMode.SPEAKING -> "Nawak Speaking..."
-                                VoiceOrbMode.IDLE -> ""
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.orb1
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
                 }
             }
 
+            // Centered 3D Audio-Reactive NawakVoiceOrb & Clean Live Transcript
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                NawakVoiceOrb(
+                    amplitude = audioBands.volume,
+                    bands = audioBands,
+                    mode = orbMode,
+                    orbTheme = orbTheme,
+                    speaking = orbMode == VoiceOrbMode.SPEAKING,
+                    muted = muted,
+                    palette = palette,
+                    size = 244.dp
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                // Status & Reactive Waveform Bars
+                if (isActiveSession) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        for (i in 0 until 7) {
+                            val factor = if (i % 3 == 0) audioBands.bass else if (i % 2 == 0) audioBands.mid else audioBands.treble
+                            val h = (7 + (factor * 20f).roundToInt()).coerceIn(6, 28)
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(h.dp)
+                                    .clip(CircleShape)
+                                    .background(if (muted) Color.White.copy(alpha = 0.3f) else palette.orb1.copy(alpha = 0.88f))
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Text(
+                    text = when {
+                        muted -> "Mikrofon Dijeda"
+                        orbMode == VoiceOrbMode.LISTENING -> "Mendengarkan..."
+                        orbMode == VoiceOrbMode.THINKING -> "Sedang Berpikir..."
+                        orbMode == VoiceOrbMode.SPEAKING -> "Nawak Berbicara..."
+                        else -> "Siap Bicara dengan NawakLive"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (muted) Color.White.copy(alpha = 0.7f) else palette.orb1
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                // Clean Live Transcript Card
+                if (transcript.isNotBlank() || replyText.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            if (transcript.isNotBlank()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Transkrip Kamu",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.orb1,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = transcript,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.92f),
+                                        maxLines = 3
+                                    )
+                                }
+                            }
+                            if (replyText.isNotBlank()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "NawakLive",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = replyText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White,
+                                        maxLines = 4
+                                    )
+                                }
+                            }
+                            if (transcript.isNotBlank()) {
+                                Row(
+                                    horizontalArrangement = Arrangement.End,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Surface(
+                                        onClick = { onSendToChat(transcript) },
+                                        shape = CircleShape,
+                                        color = palette.orb1.copy(alpha = 0.22f),
+                                        border = BorderStroke(1.dp, palette.orb1.copy(alpha = 0.55f))
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            Text("Lanjutkan di Ngobrol", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Ketuk mikrofon di kapsul bawah atau ketik pesan untuk memulai percakapan suara real-time.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.65f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
+                }
+
+                dispatchBanner?.let { (mode, actionType, prompt) ->
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        onClick = { onDispatchAction(mode, actionType, prompt) },
+                        shape = CircleShape,
+                        color = palette.orb1.copy(alpha = 0.25f),
+                        border = BorderStroke(1.dp, palette.orb1)
+                    ) {
+                        Text(
+                            text = if (mode == "studio") "Buka di NawakStudio..." else "Eksekusi di NawakNgobrol...",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+            }
+
+            // Optional Floating Keyboard Input Pill
             AnimatedVisibility(visible = showKeyboardInput) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -408,7 +467,7 @@ fun VoiceLiveScreen(
                         shape = CircleShape,
                         color = palette.orb1,
                         contentColor = Color.Black,
-                        modifier = Modifier.size(46.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(Icons.Outlined.ArrowUpward, contentDescription = "Kirim", modifier = Modifier.size(20.dp))
@@ -417,86 +476,107 @@ fun VoiceLiveScreen(
                 }
             }
 
-            // Bottom Action Bar: 2 buttons when Idle (Mic + Keyboard) OR 3 buttons when Listening/Speaking (Keyboard + Mic Halo + End X)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp)
+            // Bottom M3 Expressive Capsule Control Bar: Keyboard | Pause/Mute | Mic | Tutup
+            val haloScale = if (isActiveSession && !muted) 1f + audioBands.volume * 0.16f else 1f
+            Surface(
+                shape = RoundedCornerShape(36.dp),
+                color = Color.White.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                shadowElevation = 10.dp,
+                modifier = Modifier.padding(vertical = 8.dp)
             ) {
-                Surface(
-                    onClick = { showKeyboardInput = !showKeyboardInput },
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.10f),
-                    contentColor = Color.White,
-                    modifier = Modifier.size(52.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Keyboard, contentDescription = "Keyboard", modifier = Modifier.size(22.dp))
+                    // Keyboard toggle
+                    Surface(
+                        onClick = { showKeyboardInput = !showKeyboardInput },
+                        shape = CircleShape,
+                        color = if (showKeyboardInput) palette.orb1.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.10f),
+                        contentColor = Color.White,
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Keyboard, contentDescription = "Keyboard", modifier = Modifier.size(20.dp))
+                        }
                     }
-                }
 
-                Spacer(Modifier.width(22.dp))
-
-                // Glowing Purple Mic Button with pulsing halo ring when active
-                val haloScale = if (isActiveSession && !muted) 1f + audioBands.volume * 0.22f else 1f
-                Box(contentAlignment = Alignment.Center) {
-                    if (isActiveSession && !muted) {
-                        Box(
-                            modifier = Modifier
-                                .size(92.dp)
-                                .scale(haloScale)
-                                .clip(CircleShape)
-                                .background(Color(0xFF8B5CF6).copy(alpha = 0.24f))
-                                .border(1.5.dp, Color(0xFFC084FC).copy(alpha = 0.65f), CircleShape)
-                        )
-                    }
+                    // Pause / Mute button
                     Surface(
                         onClick = {
-                            if (!hasMicPerm) {
-                                micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            } else if (orbMode == VoiceOrbMode.IDLE) {
-                                muted = false
-                                orbMode = VoiceOrbMode.LISTENING
-                            } else {
-                                muted = !muted
-                            }
+                            muted = !muted
+                            if (muted) onStopSpeech()
                         },
                         shape = CircleShape,
-                        color = if (muted) Color(0xFF3F3F46) else Color(0xFF7C3AED),
+                        color = if (muted) Color(0xFFF59E0B).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.10f),
+                        border = if (muted) BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.7f)) else null,
                         contentColor = Color.White,
-                        shadowElevation = 10.dp,
-                        modifier = Modifier.size(72.dp)
+                        modifier = Modifier.size(46.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (muted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
-                                contentDescription = "Mikrofon",
-                                modifier = Modifier.size(30.dp)
+                                imageVector = if (muted) Icons.Outlined.MicOff else Icons.Outlined.Pause,
+                                contentDescription = if (muted) "Lanjutkan Mikrofon" else "Jeda / Bisu",
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
-                }
 
-                if (isActiveSession) {
-                    Spacer(Modifier.width(22.dp))
+                    // Primary Mic Capsule Button with reactive halo
+                    Box(contentAlignment = Alignment.Center) {
+                        if (isActiveSession && !muted) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .scale(haloScale)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF8B5CF6).copy(alpha = 0.28f))
+                                    .border(1.5.dp, Color(0xFFC084FC).copy(alpha = 0.7f), CircleShape)
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                if (!hasMicPerm) {
+                                    micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                } else if (orbMode == VoiceOrbMode.IDLE) {
+                                    muted = false
+                                    orbMode = VoiceOrbMode.LISTENING
+                                } else {
+                                    muted = !muted
+                                }
+                            },
+                            shape = CircleShape,
+                            color = if (muted) Color(0xFF3F3F46) else Color(0xFF7C3AED),
+                            contentColor = Color.White,
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.size(60.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (muted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
+                                    contentDescription = "Mikrofon",
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Tutup button
                     Surface(
                         onClick = {
-                            if (transcript.isNotBlank()) {
-                                onSendToChat(transcript)
-                            } else {
-                                orbMode = VoiceOrbMode.IDLE
-                                onStopSpeech()
-                            }
+                            orbMode = VoiceOrbMode.IDLE
+                            onStopSpeech()
+                            onClose()
                         },
                         shape = CircleShape,
                         color = Color(0xFFEF4444).copy(alpha = 0.85f),
                         contentColor = Color.White,
-                        modifier = Modifier.size(52.dp)
+                        modifier = Modifier.size(46.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Akhiri", modifier = Modifier.size(22.dp))
+                            Icon(Icons.Outlined.Close, contentDescription = "Tutup NawakLive", modifier = Modifier.size(20.dp))
                         }
                     }
                 }

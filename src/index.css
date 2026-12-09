@@ -816,3 +816,37 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Display Density Tokens (Comfortable vs Compact) */
+:root,
+html[data-density="comfortable"] {
+  --nawak-msg-gap: 1.25rem;
+  --nawak-card-pad: 1rem;
+  --nawak-section-gap: 1rem;
+  --nawak-row-py: 0.875rem;
+  --nawak-composer-pad: 0.875rem;
+  --nawak-bubble-radius: 1.5rem;
+}
+
+html[data-density="compact"] {
+  --nawak-msg-gap: 0.75rem;
+  --nawak-card-pad: 0.75rem;
+  --nawak-section-gap: 0.65rem;
+  --nawak-row-py: 0.625rem;
+  --nawak-composer-pad: 0.625rem;
+  --nawak-bubble-radius: 1.15rem;
+}
+
+/* M3 Expressive Grouped Cards (LastChat Asymmetric Corners) */
+.nawak-group-card-top {
+  border-radius: 24px 24px 10px 10px;
+}
+.nawak-group-card-middle {
+  border-radius: 10px;
+}
+.nawak-group-card-bottom {
+  border-radius: 10px 10px 24px 24px;
+}
+.nawak-group-card-single {
+  border-radius: 24px;
+}

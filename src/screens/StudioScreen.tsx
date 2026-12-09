@@ -7,21 +7,18 @@ import {
   ChevronDown,
   Code2,
   Copy,
-  CornerDownRight,
+  Download,
   Eye,
   HardDrive,
   Loader2,
-  Menu,
-  MessageCircle,
-  Mic,
-  Plus,
   SlidersHorizontal,
   Sparkles,
   Upload,
   X,
 } from 'lucide-react';
+import { NawakCodeBlock, NawakExpressiveTopBar } from '../components/NawakChrome';
 import { NawakMascotAvatar } from '../components/NawakMascotAvatar';
-import { CORE_MODE_OPTIONS, STUDIO_AGENT_MODES, STUDIO_STARTER_CHIPS } from '../lib/nawakStrings';
+import { STUDIO_AGENT_MODES, STUDIO_STARTER_CHIPS } from '../lib/nawakStrings';
 import {
   NawakCoreMode,
   NawakLauncherPalette,
@@ -55,6 +52,7 @@ interface StudioScreenProps {
   onOpenVoiceLive: () => void;
   onCopyText: (txt: string) => void;
   onApplyToChat: (txt: string) => void;
+  onExportHtml?: (title: string, html: string) => void;
 }
 
 export const StudioScreen: React.FC<StudioScreenProps> = ({
@@ -82,10 +80,10 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
   onOpenVoiceLive,
   onCopyText,
   onApplyToChat,
+  onExportHtml,
 }) => {
   const [subTab, setSubTab] = useState<'preview' | 'code'>('preview');
   const [selectedFileIndex, setSelectedFileIndex] = useState(0);
-  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [popover, setPopover] = useState<'none' | 'attach' | 'mode' | 'options'>('none');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -113,82 +111,70 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
   const activeFile =
     buildResult?.files[Math.min(selectedFileIndex, Math.max(0, (buildResult?.files.length ?? 1) - 1))];
 
+  const handleExport = () => {
+    if (!buildResult) return;
+    if (onExportHtml) {
+      onExportHtml(buildResult.appTitle, buildResult.previewHtml);
+      return;
+    }
+    const slug =
+      buildResult.appTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'nawakai-studio';
+    const blob = new Blob([buildResult.previewHtml], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      <input
-        ref={fileInputRef}
-        type="file"
-        className="hidden"
-        onChange={handleFilePick}
-      />
+      <input ref={fileInputRef} type="file" className="hidden" onChange={handleFilePick} />
 
-      {/* Clean Top Bar: Menu | Mode Dropdown (NawakStudio) | Parameters + Reset */}
-      <header className="relative z-20 mx-auto flex w-full max-w-[820px] shrink-0 items-center justify-between gap-2 border-b border-[var(--nawak-border)]/60 px-4 pt-3 pb-2.5">
-        <button
-          type="button"
-          onClick={onOpenDrawer}
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] md:hidden cursor-pointer"
-          aria-label="Buka menu navigasi"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-
-        <div className="relative flex items-center">
+      {/* Top Bar ala LastChat M3 Expressive */}
+      <NawakExpressiveTopBar
+        activeMode="studio"
+        palette={palette}
+        expression="joyful"
+        onOpenDrawer={onOpenDrawer}
+        onSwitchCoreMode={onSwitchCoreMode}
+        onNewAction={() => {
+          setPopover('none');
+          setSelectedFileIndex(0);
+          onResetToIdle();
+        }}
+        newActionLabel="Sesi Studio Baru"
+        trailingExtra={
           <button
             type="button"
-            onClick={() => setModeMenuOpen((v) => !v)}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] pl-1.5 pr-3.5 text-xs font-bold text-[var(--nawak-text)] shadow-xs hover:border-[var(--nawak-primary)] cursor-pointer"
+            onClick={() => setPopover((p) => (p === 'options' ? 'none' : 'options'))}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition cursor-pointer ${
+              popover === 'options'
+                ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                : 'border-[var(--nawak-border)] bg-[var(--nawak-surface-container)]/90 text-[var(--nawak-text)] hover:border-[var(--nawak-primary)]'
+            }`}
+            aria-label="Instruksi & parameter Studio"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
-              <NawakMascotAvatar size={22} palette={palette} expression="joyful" />
-            </span>
-            <span>NawakStudio</span>
-            <ChevronDown className="h-3.5 w-3.5 text-[var(--nawak-text-muted)]" />
+            <SlidersHorizontal className="h-4.5 w-4.5" />
           </button>
+        }
+      />
 
-          {modeMenuOpen && (
-            <div className="absolute left-0 top-12 z-30 w-68 space-y-1 rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-2 shadow-2xl">
-              {CORE_MODE_OPTIONS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setModeMenuOpen(false);
-                    onSwitchCoreMode(m.id);
-                  }}
-                  className={`flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left transition cursor-pointer ${
-                    m.id === 'studio'
-                      ? 'bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
-                      : 'text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)]'
-                  }`}
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--nawak-surface)]/80">
-                    {m.id === 'ngobrol' ? (
-                      <MessageCircle className="h-4 w-4 text-[var(--nawak-primary)]" />
-                    ) : m.id === 'studio' ? (
-                      <Sparkles className="h-4 w-4 text-[var(--nawak-primary)]" />
-                    ) : (
-                      <AudioWaveform className="h-4 w-4 text-[var(--nawak-primary)]" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold">{m.label}</div>
-                    <div className="truncate text-[10.5px] opacity-75">{m.subtitle}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Clean Preview | Code Segmented Toggle */}
-        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-1">
+      {/* Segmented Header Pill (Preview | Code) + Quick Actions */}
+      <div className="mx-auto flex w-full max-w-[820px] shrink-0 flex-wrap items-center justify-between gap-2 px-4 pb-2">
+        <div className="inline-flex rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-1 shadow-2xs">
           <button
             type="button"
             onClick={() => setSubTab('preview')}
-            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
               subTab === 'preview'
-                ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] shadow-xs'
                 : 'text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)]'
             }`}
           >
@@ -198,9 +184,9 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('code')}
-            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
               subTab === 'code'
-                ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)]'
+                ? 'bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] shadow-xs'
                 : 'text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)]'
             }`}
           >
@@ -209,196 +195,221 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setPopover((p) => (p === 'options' ? 'none' : 'options'))}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition cursor-pointer ${
-              popover === 'options'
-                ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
-                : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
-            }`}
-            aria-label="Instruksi Sistem & Parameter"
-            title="Instruksi Sistem & Parameter"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
-
-          {isBuildActive && (
+        {buildResult && (
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => {
-                onPromptChange('');
-                setPopover('none');
-                onResetToIdle();
-              }}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
-              aria-label="Sesi Studio baru"
-              title="Sesi Studio baru"
+              onClick={() =>
+                onCopyText(
+                  subTab === 'code' && activeFile ? activeFile.content : buildResult.previewHtml
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-3 py-1.5 text-xs font-bold text-[var(--nawak-text)] transition hover:border-[var(--nawak-primary)] cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
+              <Copy className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+              <span>Salin Kode</span>
             </button>
-          )}
-        </div>
-      </header>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-primary-container)] px-3 py-1.5 text-xs font-bold text-[var(--nawak-on-primary-container)] transition hover:brightness-95 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Unduh / Export</span>
+            </button>
+          </div>
+        )}
+      </div>
 
-      {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-6">
-        <div className="mx-auto flex h-full w-full max-w-[820px] flex-col">
-          {!isBuildActive ? (
-            <div className="flex min-h-[calc(100dvh-290px)] flex-col items-center justify-center space-y-5 py-8 text-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-3.5 py-1.5 text-xs font-semibold text-[var(--nawak-text)]">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
-                  <NawakMascotAvatar size={16} palette={palette} expression="joyful" />
-                </span>
-                <span>{activeWorkspace?.name ?? 'NawakStudio Builder'}</span>
-              </span>
-
-              <h1 className="max-w-sm text-3xl font-bold leading-tight tracking-tight text-[var(--nawak-text)] text-balance sm:text-4xl">
-                Build your ideas with{' '}
-                <span className="font-extrabold text-[var(--nawak-primary)]">NawakAi</span>
-              </h1>
-
-              <p className="max-w-md text-xs text-[var(--nawak-text-muted)]">
-                Bangun website, aplikasi interaktif, atau game 2D lengkap dengan live Preview dan editor Code.
-              </p>
+      {/* Main Canvas / Output Viewport */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
+        {!isBuildActive ? (
+          <div className="mx-auto flex min-h-full max-w-[660px] flex-col items-center justify-center py-6 text-center">
+            <div className="flex h-24 w-24 items-center justify-center rounded-[30px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] shadow-sm">
+              <NawakMascotAvatar size={72} palette={palette} expression="proud" />
             </div>
-          ) : (
-            <div className="flex flex-1 flex-col gap-3 pb-2">
-              {running && (
-                <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-3.5 text-xs font-semibold text-[var(--nawak-text)]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[var(--nawak-primary)]" />
-                  <span>Menyusun proyek ({currentModeObj.title})...</span>
-                </div>
-              )}
+            <h1 className="mt-5 text-2xl font-bold tracking-tight text-[var(--nawak-text)] sm:text-3xl">
+              NawakStudio
+            </h1>
+            <p className="mt-1.5 max-w-md text-sm text-[var(--nawak-text-muted)]">
+              Bangun website interaktif, prototipe aplikasi, atau game 2D dengan live Preview &amp; ekspor kode.
+            </p>
+            {activeWorkspace && (
+              <div className="mt-3.5 inline-flex items-center gap-2 rounded-full bg-[var(--nawak-secondary-container)] px-3.5 py-1.5 text-xs font-bold text-[var(--nawak-on-secondary-container)]">
+                <span>Workspace: {activeWorkspace.name}</span>
+                <span>·</span>
+                <span>{currentModeObj.shortLabel}</span>
+              </div>
+            )}
 
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-2xl border border-red-500/35 bg-red-500/10 p-3.5 text-xs text-red-600 dark:text-red-300"
+            {/* 3 Starter Idea Cards */}
+            <div className="mt-6 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3 text-left">
+              {STUDIO_STARTER_CHIPS.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => {
+                    onPromptChange(chip.prompt);
+                    submitStudio(chip.prompt);
+                  }}
+                  className="flex flex-col justify-between gap-2 rounded-[22px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)]/90 transition hover:border-[var(--nawak-primary)]/60 hover:bg-[var(--nawak-surface-high)]/50 cursor-pointer"
+                  style={{ padding: 'var(--nawak-card-pad)' }}
                 >
-                  {error}
+                  <div className="flex items-center justify-between">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: chip.accent }}
+                    />
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--nawak-primary)]" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-[var(--nawak-text)]">{chip.label}</div>
+                    <div className="mt-0.5 line-clamp-2 text-[11px] text-[var(--nawak-text-muted)]">
+                      {chip.prompt}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="mx-auto flex h-full w-full max-w-[820px] flex-col gap-3">
+            {/* Clean Build Progress Card */}
+            {running && (
+              <div
+                className="rounded-[22px] border border-[var(--nawak-primary)]/35 bg-[var(--nawak-surface-container)] space-y-2.5"
+                style={{ padding: 'var(--nawak-card-pad)' }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 text-xs font-bold text-[var(--nawak-text)]">
+                    <Loader2 className="h-4 w-4 animate-spin text-[var(--nawak-primary)]" />
+                    <span>Menyusun proyek NawakStudio...</span>
+                  </div>
+                  <span className="rounded-full bg-[var(--nawak-primary-container)] px-2.5 py-0.5 text-[10.5px] font-bold text-[var(--nawak-on-primary-container)]">
+                    {currentModeObj.shortLabel}
+                  </span>
                 </div>
-              )}
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--nawak-surface-high)]">
+                  <div className="h-full w-2/3 animate-pulse rounded-full bg-[var(--nawak-primary)]" />
+                </div>
+              </div>
+            )}
 
-              {buildResult && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-4 py-2.5">
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-[var(--nawak-text)]">
+            {error && (
+              <div
+                className="rounded-[20px] border border-red-500/40 bg-red-500/10 text-xs text-red-400"
+                style={{ padding: 'var(--nawak-card-pad)' }}
+              >
+                {error}
+              </div>
+            )}
+
+            {buildResult && (
+              <>
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)]"
+                  style={{ padding: 'var(--nawak-card-pad)' }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-bold text-[var(--nawak-text)]">
                       {buildResult.appTitle}
                     </div>
-                    <div className="truncate text-[11px] text-[var(--nawak-text-muted)]">
+                    <div className="truncate text-xs text-[var(--nawak-text-muted)]">
                       {buildResult.summary}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onApplyToChat(buildResult.summary)}
-                    className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3 text-[11px] font-semibold text-[var(--nawak-primary)] cursor-pointer"
+                    className="inline-flex min-h-[32px] items-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] px-3 text-xs font-bold text-[var(--nawak-primary)] hover:border-[var(--nawak-primary)] cursor-pointer"
                   >
-                    <CornerDownRight className="h-3 w-3" />
-                    <span>Diskusi di Ngobrol</span>
+                    Diskusikan
                   </button>
                 </div>
-              )}
 
-              {subTab === 'preview' ? (
-                buildResult ? (
-                  <div className="flex-1 overflow-hidden rounded-[24px] border border-[var(--nawak-border)] bg-white shadow-sm min-h-[380px]">
+                {subTab === 'preview' ? (
+                  <div className="min-h-[380px] flex-1 overflow-hidden rounded-[24px] border border-[var(--nawak-border)] bg-white shadow-sm">
                     <iframe
                       title={buildResult.appTitle}
-                      sandbox="allow-scripts"
                       srcDoc={buildResult.previewHtml}
+                      sandbox="allow-scripts allow-forms allow-modals"
                       className="h-full min-h-[380px] w-full border-0"
                     />
                   </div>
                 ) : (
-                  <div className="flex min-h-[260px] flex-1 items-center justify-center rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-6 text-center text-xs text-[var(--nawak-text-muted)]">
-                    {running
-                      ? 'Menyiapkan pratinjau interaktif...'
-                      : 'Pratinjau langsung akan tampil di sini setelah build selesai.'}
-                  </div>
-                )
-              ) : (
-                <div className="space-y-3">
-                  {buildResult ? (
-                    <>
-                      <div className="flex flex-wrap gap-1.5">
-                        {buildResult.files.map((f, idx) => (
-                          <button
-                            key={f.path}
-                            type="button"
-                            onClick={() => setSelectedFileIndex(idx)}
-                            className={`min-h-[32px] rounded-full border px-3 font-mono text-[11px] font-semibold transition cursor-pointer ${
-                              idx === selectedFileIndex
-                                ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
-                                : 'border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] text-[var(--nawak-text-muted)]'
-                            }`}
+                  <div className="space-y-3 pb-2">
+                    {buildResult.files.length > 0 && (
+                      <>
+                        <div className="flex flex-wrap gap-1.5">
+                          {buildResult.files.map((f, idx) => {
+                            const active = idx === selectedFileIndex;
+                            return (
+                              <button
+                                key={f.path}
+                                type="button"
+                                onClick={() => setSelectedFileIndex(idx)}
+                                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                                  active
+                                    ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                                    : 'border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] text-[var(--nawak-text-muted)] hover:text-[var(--nawak-text)]'
+                                }`}
+                              >
+                                {f.path}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {activeFile && (
+                          <NawakCodeBlock
+                            lang={activeFile.language}
+                            title={activeFile.path}
+                            code={activeFile.content}
+                            onCopy={onCopyText}
+                          />
+                        )}
+                      </>
+                    )}
+
+                    {buildResult.agentNotes.length > 0 && (
+                      <div className="space-y-2">
+                        {buildResult.agentNotes.map((n) => (
+                          <div
+                            key={n.id}
+                            className="rounded-[20px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-3.5"
                           >
-                            {f.path}
-                          </button>
+                            <div className="text-xs font-bold text-[var(--nawak-primary)]">
+                              {n.label}
+                            </div>
+                            <div className="mt-1 text-xs text-[var(--nawak-text-muted)]">
+                              {n.summary}
+                            </div>
+                          </div>
                         ))}
                       </div>
-
-                      {activeFile && (
-                        <div className="overflow-hidden rounded-[22px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-low)]">
-                          <div className="flex items-center justify-between border-b border-[var(--nawak-border)] px-4 py-2 text-xs">
-                            <span className="font-mono text-[var(--nawak-text-muted)]">
-                              {activeFile.path} · {activeFile.language}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => onCopyText(activeFile.content)}
-                              className="inline-flex items-center gap-1 font-semibold text-[var(--nawak-primary)] hover:underline cursor-pointer"
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                              <span>Salin</span>
-                            </button>
-                          </div>
-                          <pre className="max-h-[380px] overflow-auto p-4 font-mono text-xs leading-relaxed text-[var(--nawak-text)]">
-                            <code>{activeFile.content}</code>
-                          </pre>
-                        </div>
-                      )}
-
-                      {buildResult.agentNotes.length > 0 && (
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {buildResult.agentNotes.map((note) => (
-                            <div
-                              key={note.id}
-                              className="rounded-2xl border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-3 text-xs"
-                            >
-                              <div className="font-bold text-[var(--nawak-primary)]">{note.label}</div>
-                              <p className="mt-0.5 text-[var(--nawak-text-muted)]">{note.summary}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="rounded-[24px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] p-6 text-center text-xs text-[var(--nawak-text-muted)]">
-                      Kode hasil generate akan muncul di sini.
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Bottom Interactive Studio Composer */}
-      <div className="relative shrink-0 bg-gradient-to-t from-[var(--nawak-bg)] via-[var(--nawak-bg)]/95 to-transparent px-4 pb-4 pt-1.5">
-        <div className="relative mx-auto w-full max-w-[820px] space-y-2.5">
+      {/* Bottom Floating Rounded Capsule Studio Composer */}
+      <div className="shrink-0 px-4 pb-3 pt-1">
+        <div className="relative mx-auto w-full max-w-[740px]">
           {popover === 'attach' && (
-            <div className="absolute bottom-28 left-0 z-30 w-56 space-y-1 rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-2 shadow-2xl">
+            <div className="absolute bottom-24 left-0 z-30 w-64 space-y-1.5 rounded-[26px] border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-2.5 shadow-2xl">
+              <div className="px-2 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--nawak-text-muted)]">
+                Lampirkan Konteks Studio
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   onSelectAttachment('GoogleDrive-NawakAi-Spec.md');
                   setPopover('none');
                 }}
-                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
               >
                 <HardDrive className="h-4 w-4 text-[var(--nawak-primary)]" />
                 <span>Drive</span>
@@ -406,7 +417,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
               >
                 <Upload className="h-4 w-4 text-[var(--nawak-primary)]" />
                 <span>Upload Files</span>
@@ -414,10 +425,10 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onSelectAttachment('Camera_Capture_Android17.png');
+                  onSelectAttachment('Camera_Capture_UI.png');
                   setPopover('none');
                 }}
-                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
+                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-xs font-semibold text-[var(--nawak-text)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
               >
                 <Camera className="h-4 w-4 text-[var(--nawak-primary)]" />
                 <span>Camera</span>
@@ -426,39 +437,42 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
           )}
 
           {popover === 'mode' && (
-            <div className="absolute bottom-28 left-0 right-0 z-30 mx-auto max-w-md rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4 shadow-2xl space-y-3">
-              <div className="grid grid-cols-3 text-center text-[11px] font-bold tracking-wide">
+            <div className="absolute bottom-24 left-10 z-30 w-full max-w-sm space-y-3 rounded-[26px] border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[var(--nawak-text)]">
+                  Mode Eksekusi Studio
+                </span>
+                <span className="rounded-full bg-[var(--nawak-primary-container)] px-2.5 py-0.5 text-[10.5px] font-bold text-[var(--nawak-on-primary-container)]">
+                  {currentModeObj.shortLabel}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={STUDIO_AGENT_MODES.length - 1}
+                step={1}
+                value={modeIdx >= 0 ? modeIdx : 0}
+                onChange={(e) => {
+                  const next = STUDIO_AGENT_MODES[Number(e.target.value)];
+                  if (next) onChangeStudioMode(next.id);
+                }}
+                className="w-full accent-[var(--nawak-primary)] cursor-pointer"
+              />
+              <div className="flex justify-between text-[11px] font-bold text-[var(--nawak-text-muted)]">
                 {STUDIO_AGENT_MODES.map((m) => (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => onChangeStudioMode(m.id)}
-                    className={`py-1 transition cursor-pointer ${
-                      studioMode === m.id
-                        ? 'text-[var(--nawak-primary)]'
-                        : 'text-[var(--nawak-text-muted)]'
+                    className={`cursor-pointer ${
+                      m.id === studioMode ? 'text-[var(--nawak-primary)]' : ''
                     }`}
                   >
                     {m.shortLabel}
                   </button>
                 ))}
               </div>
-
-              <input
-                type="range"
-                min={0}
-                max={2}
-                step={1}
-                value={modeIdx >= 0 ? modeIdx : 0}
-                onChange={(e) => {
-                  const next = STUDIO_AGENT_MODES[Number(e.target.value)]?.id ?? 'default';
-                  onChangeStudioMode(next);
-                }}
-                aria-label="Mode Eksekusi NawakStudio"
-                className="w-full accent-[var(--nawak-primary)] cursor-pointer"
-              />
-
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center justify-between rounded-2xl bg-[var(--nawak-surface-container)] p-3">
                 <div>
                   <div className="text-xs font-bold text-[var(--nawak-text)]">
                     {currentModeObj.title}
@@ -470,17 +484,17 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setPopover('none')}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--nawak-text-muted)] hover:bg-[var(--nawak-surface-container)] cursor-pointer"
-                  aria-label="Tutup slider"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--nawak-primary)] hover:bg-[var(--nawak-surface)] cursor-pointer"
+                  aria-label="Selesai"
                 >
-                  <Check className="h-4 w-4 text-[var(--nawak-primary)]" />
+                  <Check className="h-4 w-4" />
                 </button>
               </div>
             </div>
           )}
 
           {popover === 'options' && (
-            <div className="absolute bottom-28 right-0 z-30 w-full max-w-sm rounded-3xl border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4 shadow-2xl space-y-3">
+            <div className="absolute bottom-24 right-0 z-30 w-full max-w-sm space-y-3 rounded-[26px] border border-[var(--nawak-border)] bg-[var(--nawak-surface)] p-4 shadow-2xl">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[var(--nawak-text)]">
                   System Instructions &amp; Parameter
@@ -526,110 +540,86 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
               e.preventDefault();
               submitStudio();
             }}
-            className="nawak-aurora-border rounded-[26px]"
+            className="rounded-[28px] border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)]/95 shadow-lg backdrop-blur-md transition focus-within:border-[var(--nawak-primary)]/70"
+            style={{ padding: 'var(--nawak-composer-pad)' }}
           >
-            <div className="rounded-[24.5px] bg-[var(--nawak-surface)] p-3 space-y-2">
-              {attachmentName && (
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-primary-container)] px-3 py-1 text-[11px] font-semibold text-[var(--nawak-on-primary-container)]">
-                  <span>{attachmentName}</span>
-                  <button
-                    type="button"
-                    onClick={() => onSelectAttachment(null)}
-                    className="cursor-pointer"
-                    aria-label="Hapus lampiran"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              )}
+            {attachmentName && (
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-primary-container)] px-3 py-1 text-[11px] font-bold text-[var(--nawak-on-primary-container)]">
+                <span>{attachmentName}</span>
+                <button
+                  type="button"
+                  onClick={() => onSelectAttachment(null)}
+                  className="cursor-pointer"
+                  aria-label="Hapus lampiran"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            )}
 
-              <textarea
-                value={prompt}
-                onChange={(e) => onPromptChange(e.target.value)}
-                rows={isBuildActive ? 2 : 3}
-                placeholder={
-                  isBuildActive
-                    ? 'Tambahkan fitur, ubah desain, atau perbaiki logika...'
-                    : 'Deskripsikan website, aplikasi, atau game yang ingin dibangun...'
-                }
-                className="w-full resize-none bg-transparent px-1 text-sm text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:outline-none"
-              />
+            <textarea
+              value={prompt}
+              onChange={(e) => onPromptChange(e.target.value)}
+              rows={isBuildActive ? 2 : 3}
+              placeholder={
+                isBuildActive
+                  ? 'Tambahkan fitur, ubah desain, atau perbaiki logika...'
+                  : 'Deskripsikan website, aplikasi, atau game yang ingin dibangun...'
+              }
+              className="w-full resize-none bg-transparent px-2 py-1 text-sm text-[var(--nawak-text)] placeholder:text-[var(--nawak-text-muted)] focus:outline-none"
+            />
 
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPopover((p) => (p === 'attach' ? 'none' : 'attach'))}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition cursor-pointer ${
-                      popover === 'attach'
-                        ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
-                        : 'border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] text-[var(--nawak-text)]'
-                    }`}
-                    aria-label="Lampirkan konteks"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPopover((p) => (p === 'attach' ? 'none' : 'attach'))}
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition cursor-pointer ${
+                    popover === 'attach'
+                      ? 'border-[var(--nawak-primary)] bg-[var(--nawak-primary-container)] text-[var(--nawak-on-primary-container)]'
+                      : 'border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)]'
+                  }`}
+                  aria-label="Lampirkan konteks"
+                >
+                  <span className="text-base leading-none font-bold">+</span>
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setPopover((p) => (p === 'mode' ? 'none' : 'mode'))}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-3.5 text-xs font-semibold text-[var(--nawak-text)] hover:border-[var(--nawak-primary)] cursor-pointer"
-                  >
-                    <span>{currentModeObj.label}</span>
-                    <ChevronDown className="h-3.5 w-3.5 text-[var(--nawak-text-muted)]" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setPopover((p) => (p === 'mode' ? 'none' : 'mode'))}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[var(--nawak-secondary-container)] px-3.5 text-xs font-bold text-[var(--nawak-on-secondary-container)] transition hover:brightness-95 cursor-pointer"
+                >
+                  <span>{currentModeObj.label}</span>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onOpenVoiceLive}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] text-[var(--nawak-text)] hover:text-[var(--nawak-primary)] cursor-pointer"
-                    aria-label="Input suara"
-                  >
-                    <Mic className="h-4 w-4" />
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={running || !prompt.trim()}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] shadow-sm transition hover:brightness-105 disabled:opacity-45 cursor-pointer"
-                    aria-label="Jalankan NawakStudio"
-                  >
-                    {running ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : isBuildActive ? (
-                      <ArrowUp className="h-4 w-4" />
-                    ) : (
-                      <Sparkles className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onOpenVoiceLive}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface)] text-[var(--nawak-text)] hover:border-[var(--nawak-primary)] hover:text-[var(--nawak-primary)] cursor-pointer"
+                  aria-label="NawakLive"
+                >
+                  <AudioWaveform className="h-4 w-4" />
+                </button>
+                <button
+                  type="submit"
+                  disabled={running || !prompt.trim()}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--nawak-primary)] text-[var(--nawak-on-primary)] shadow-sm transition hover:brightness-105 disabled:opacity-40 cursor-pointer"
+                  aria-label="Jalankan NawakStudio"
+                >
+                  {running ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : isBuildActive ? (
+                    <ArrowUp className="h-4.5 w-4.5" />
+                  ) : (
+                    <Sparkles className="h-4.5 w-4.5" />
+                  )}
+                </button>
               </div>
             </div>
           </form>
-
-          {!isBuildActive && (
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-              {STUDIO_STARTER_CHIPS.map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => {
-                    onPromptChange(chip.prompt);
-                    submitStudio(chip.prompt);
-                  }}
-                  className="inline-flex min-h-[36px] items-center gap-2 rounded-full border border-[var(--nawak-border)] bg-[var(--nawak-surface-container)] px-3.5 text-xs font-medium text-[var(--nawak-text)] hover:border-[var(--nawak-primary)] cursor-pointer"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: chip.accent }}
-                  />
-                  <span>{chip.label}</span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </div>
     </div>

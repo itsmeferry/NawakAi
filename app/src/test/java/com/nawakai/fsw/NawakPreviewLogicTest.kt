@@ -3,6 +3,7 @@ package com.nawakai.fsw
 import androidx.compose.ui.graphics.Color
 import com.nawakai.fsw.state.AgentPersona
 import com.nawakai.fsw.state.BottomSwitchMode
+import com.nawakai.fsw.state.DisplayDensity
 import com.nawakai.fsw.state.DockDestination
 import com.nawakai.fsw.state.FlowGenerateKind
 import com.nawakai.fsw.state.HistoryFilter
@@ -18,6 +19,7 @@ import com.nawakai.fsw.state.classifyWindowWidthDp
 import com.nawakai.fsw.state.filterConversations
 import com.nawakai.fsw.state.stringsFor
 import com.nawakai.fsw.theme.NawakLauncherPalette
+import com.nawakai.fsw.theme.densityMetricsFor
 import com.nawakai.fsw.theme.wcagContrastRatio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -215,5 +217,15 @@ class NawakPreviewLogicTest {
         assertEquals(null, videoNotice.media)
         assertTrue(!videoNotice.summary.contains("404"))
         assertTrue(videoNotice.groundingSources.any { it.uri == "https://flow.google.com" })
+    }
+
+    @Test
+    fun displayDensity_mapsComfortableAndCompactMetrics() {
+        assertEquals(DisplayDensity.COMFORTABLE, DisplayDensity.fromId(null))
+        assertEquals(DisplayDensity.COMPACT, DisplayDensity.fromId("compact"))
+        val comf = densityMetricsFor(DisplayDensity.COMFORTABLE)
+        val comp = densityMetricsFor(DisplayDensity.COMPACT)
+        assertTrue(comf.messageSpacing > comp.messageSpacing)
+        assertTrue(comf.cardPadding > comp.cardPadding)
     }
 }

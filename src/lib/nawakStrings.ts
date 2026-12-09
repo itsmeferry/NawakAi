@@ -560,7 +560,7 @@ export const DEFAULT_CONVERSATIONS: ConversationItem[] = [
     title: 'Ringkas catatan rapat warga RT 17',
     mode: 'obrolan',
     pinned: false,
-    bucket: 'Minggu Ini',
+    bucket: 'Kemarin',
     messages: [],
   },
   {
@@ -568,7 +568,7 @@ export const DEFAULT_CONVERSATIONS: ConversationItem[] = [
     title: 'Setup GitHub Actions APK Release',
     mode: 'studio',
     pinned: false,
-    bucket: 'Minggu Ini',
+    bucket: '7 Hari Terakhir',
     messages: [],
   },
 ];
