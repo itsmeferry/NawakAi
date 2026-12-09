@@ -3,6 +3,7 @@ package com.nawakai.fsw
 import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,10 +12,12 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.nawakai.fsw.state.FlowGenerateKind
 import com.nawakai.fsw.state.GroundingSourceItem
 import com.nawakai.fsw.state.LanguageCode
@@ -35,9 +38,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 
 data class ServerStreamResult(
     val ok: Boolean,
@@ -85,6 +90,11 @@ data class LiveTurnResponse(
 )
 
 object NawakApiClient {
+    private const val CONNECT_TIMEOUT_MS = 45_000
+    private const val READ_TIMEOUT_MS = 45_000
+    private const val STUDIO_READ_TIMEOUT_MS = 90_000
+    private const val MEDIA_READ_TIMEOUT_MS = 120_000
+
     fun normalizeBaseUrl(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')
         if (trimmed.isEmpty()) return ""
@@ -105,16 +115,20 @@ object NawakApiClient {
             val lan = normalizeBaseUrl(lanUrlRaw)
             if (lan.isNotBlank()) candidates.add(lan)
         }
-        val primary = normalizeBaseUrl(primaryUrlRaw).ifBlank { NawakPreviewDefaults.DEFAULT_SERVER_URL }
-        if (!candidates.contains(primary)) candidates.add(primary)
-        if (!candidates.contains(NawakPreviewDefaults.DEFAULT_SERVER_URL)) {
-            candidates.add(NawakPreviewDefaults.DEFAULT_SERVER_URL)
+        val primary = normalizeBaseUrl(primaryUrlRaw)
+        val defaultNorm = normalizeBaseUrl(NawakPreviewDefaults.DEFAULT_SERVER_URL)
+        if (primary.isNotBlank() && primary != defaultNorm && !candidates.contains(primary)) {
+            candidates.add(primary)
         }
         return candidates
     }
 
     private fun resolveMediaAbsoluteUrl(baseUrl: String, rawMediaUrl: String): String {
-        if (rawMediaUrl.startsWith("http://") || rawMediaUrl.startsWith("https://")) {
+        if (
+            rawMediaUrl.startsWith("http://") ||
+            rawMediaUrl.startsWith("https://") ||
+            rawMediaUrl.startsWith("data:", ignoreCase = true)
+        ) {
             return rawMediaUrl
         }
         val cleanPath = if (rawMediaUrl.startsWith("/")) rawMediaUrl else "/$rawMediaUrl"
@@ -128,8 +142,8 @@ object NawakApiClient {
         try {
             conn = (URL("$base/api/health").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 10_000
+                readTimeout = 10_000
             }
             val code = conn.responseCode
             val latency = (System.currentTimeMillis() - start).coerceAtLeast(1L)
@@ -153,11 +167,20 @@ object NawakApiClient {
     }
 
     suspend fun fetchImageBitmap(url: String): Bitmap? = withContext(Dispatchers.IO) {
+        if (url.startsWith("data:", ignoreCase = true)) {
+            val commaIdx = url.indexOf(',')
+            if (commaIdx <= 0 || commaIdx >= url.length - 1) return@withContext null
+            return@withContext runCatching {
+                val b64 = url.substring(commaIdx + 1).trim()
+                val bytes = Base64.getDecoder().decode(b64)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull()
+        }
         var conn: HttpURLConnection? = null
         try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10000
-                readTimeout = 20000
+                connectTimeout = 15_000
+                readTimeout = 30_000
             }
             if (conn.responseCode !in 200..299) return@withContext null
             conn.inputStream.use { BitmapFactory.decodeStream(it) }
@@ -182,20 +205,28 @@ object NawakApiClient {
         attachmentLabel: String = "",
         onDelta: suspend (String) -> Unit
     ): ServerStreamResult = withContext(Dispatchers.IO) {
-        if (baseUrlRaw.isBlank() && !(lanEnabled && lanUrlRaw.isNotBlank()) && OmniBrainCore.hasConfiguredKeys()) {
-            return@withContext OmniBrainCore.streamChat(
-                prompt = prompt,
-                history = history,
-                personality = personality,
-                language = language,
-                workspaceBrief = workspaceBrief,
-                activeSkills = activeSkills,
-                onDelta = onDelta
-            )
-        }
-        val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
-        var lastErr = "Gagal menghubungi server NawakAi."
-        for (base in candidates) {
+        // 1. Optional custom/LAN Express server if explicitly configured
+        val customCandidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
+        var lastErr = "Belum bisa terhubung ke layanan NawakAi."
+
+        for (base in customCandidates) {
+            if (base.endsWith("/v1")) {
+                val openAiRes = OmniBrainCore.streamChatViaRelay(
+                    prompt = prompt,
+                    history = history,
+                    personality = personality,
+                    language = language,
+                    workspaceBrief = workspaceBrief,
+                    activeSkills = activeSkills,
+                    attachmentLabel = attachmentLabel,
+                    baseUrl = base,
+                    onDelta = onDelta
+                )
+                if (openAiRes.ok || openAiRes.cancelled) return@withContext openAiRes
+                lastErr = openAiRes.error ?: lastErr
+                continue
+            }
+
             val start = System.currentTimeMillis()
             var conn: HttpURLConnection? = null
             val accumulated = StringBuilder()
@@ -203,8 +234,8 @@ object NawakApiClient {
                 conn = (URL("$base/api/chat/stream").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     doOutput = true
-                    connectTimeout = 12000
-                    readTimeout = 60000
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Accept", "text/event-stream")
                 }
@@ -313,6 +344,24 @@ object NawakApiClient {
                 conn?.disconnect()
             }
         }
+
+        // 2. Primary silent OpenAI-compatible backend (/v1/chat/completions)
+        if (isActive) {
+            val relayRes = OmniBrainCore.streamChatViaRelay(
+                prompt = prompt,
+                history = history,
+                personality = personality,
+                language = language,
+                workspaceBrief = workspaceBrief,
+                activeSkills = activeSkills,
+                attachmentLabel = attachmentLabel,
+                onDelta = onDelta
+            )
+            if (relayRes.ok || relayRes.cancelled) return@withContext relayRes
+            lastErr = relayRes.error ?: lastErr
+        }
+
+        // 3. Fallback automatically to local OmniBrainCore engine
         if (isActive && OmniBrainCore.hasConfiguredKeys()) {
             val direct = OmniBrainCore.streamChat(
                 prompt = prompt,
@@ -321,6 +370,7 @@ object NawakApiClient {
                 language = language,
                 workspaceBrief = workspaceBrief,
                 activeSkills = activeSkills,
+                attachmentLabel = attachmentLabel,
                 onDelta = onDelta
             )
             if (direct.ok || direct.cancelled) return@withContext direct
@@ -338,16 +388,30 @@ object NawakApiClient {
         language: LanguageCode,
         personality: PersonalityMode
     ): FlowGenerateResponse = withContext(Dispatchers.IO) {
-        val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
-        var lastErr = "Gagal menghasilkan konten Google Flow."
-        for (base in candidates) {
+        // 1. Optional custom/LAN Express server
+        val customCandidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
+        var lastErr = "Gagal menghasilkan konten media."
+        for (base in customCandidates) {
+            if (base.endsWith("/v1")) {
+                val res = OmniBrainCore.generateFlowMediaViaRelay(
+                    prompt = prompt,
+                    kind = kind,
+                    language = language,
+                    personality = personality,
+                    baseUrl = base
+                )
+                if (res.ok) return@withContext res
+                lastErr = res.error ?: lastErr
+                continue
+            }
+
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$base/api/flow/generate").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     doOutput = true
-                    connectTimeout = 15000
-                    readTimeout = if (kind == FlowGenerateKind.VIDEO) 180000 else 60000
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = if (kind == FlowGenerateKind.VIDEO) 180_000 else MEDIA_READ_TIMEOUT_MS
                     setRequestProperty("Content-Type", "application/json")
                 }
                 val body = JSONObject().apply {
@@ -363,8 +427,7 @@ object NawakApiClient {
                 val obj = runCatching { JSONObject(raw) }.getOrNull()
                 if (code !in 200..299 || obj == null || !obj.optBoolean("ok", false)) {
                     lastErr = obj?.optString("error", "HTTP $code").orEmpty().ifBlank { "HTTP $code" }
-                    if (code in 500..599 && base != candidates.last()) continue
-                    return@withContext FlowGenerateResponse(ok = false, error = lastErr)
+                    continue
                 }
                 val mObj = obj.optJSONObject("media")
                 val media = if (mObj != null) {
@@ -388,13 +451,35 @@ object NawakApiClient {
             } catch (err: Exception) {
                 if (err is CancellationException) throw err
                 lastErr = err.message ?: lastErr
-                if (base == candidates.last()) {
-                    return@withContext FlowGenerateResponse(ok = false, error = lastErr)
-                }
             } finally {
                 conn?.disconnect()
             }
         }
+
+        // 2. Primary silent OpenAI-compatible backend (/v1/images/generations & /v1/chat/completions)
+        if (isActive) {
+            val relayRes = OmniBrainCore.generateFlowMediaViaRelay(
+                prompt = prompt,
+                kind = kind,
+                language = language,
+                personality = personality
+            )
+            if (relayRes.ok) return@withContext relayRes
+            lastErr = relayRes.error ?: lastErr
+        }
+
+        // 3. Fallback automatically to local OmniBrainCore
+        if (isActive && OmniBrainCore.hasConfiguredKeys()) {
+            val direct = OmniBrainCore.generateFlowMedia(
+                prompt = prompt,
+                kind = kind,
+                language = language,
+                personality = personality
+            )
+            if (direct.ok) return@withContext direct
+            lastErr = direct.error ?: lastErr
+        }
+
         FlowGenerateResponse(ok = false, error = lastErr)
     }
 
@@ -408,25 +493,31 @@ object NawakApiClient {
         language: LanguageCode,
         previousSummary: String = ""
     ): StudioBuildResponse = withContext(Dispatchers.IO) {
-        if (baseUrlRaw.isBlank() && !(lanEnabled && lanUrlRaw.isNotBlank()) && OmniBrainCore.hasConfiguredKeys()) {
-            return@withContext OmniBrainCore.buildStudioProject(
-                prompt = prompt,
-                systemInstruction = systemInstruction,
-                mode = mode,
-                language = language,
-                previousSummary = previousSummary
-            )
-        }
-        val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
+        // 1. Optional custom/LAN Express server
+        val customCandidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
         var lastErr = "Gagal membangun proyek NawakStudio."
-        for (base in candidates) {
+        for (base in customCandidates) {
+            if (base.endsWith("/v1")) {
+                val res = OmniBrainCore.buildStudioViaRelay(
+                    prompt = prompt,
+                    systemInstruction = systemInstruction,
+                    mode = mode,
+                    language = language,
+                    previousSummary = previousSummary,
+                    baseUrl = base
+                )
+                if (res.ok) return@withContext res
+                lastErr = res.error ?: lastErr
+                continue
+            }
+
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$base/api/studio/build").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     doOutput = true
-                    connectTimeout = 15000
-                    readTimeout = 90000
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = STUDIO_READ_TIMEOUT_MS
                     setRequestProperty("Content-Type", "application/json")
                 }
                 val body = JSONObject().apply {
@@ -480,6 +571,21 @@ object NawakApiClient {
                 conn?.disconnect()
             }
         }
+
+        // 2. Primary silent OpenAI-compatible backend (/v1/chat/completions)
+        if (isActive) {
+            val relayRes = OmniBrainCore.buildStudioViaRelay(
+                prompt = prompt,
+                systemInstruction = systemInstruction,
+                mode = mode,
+                language = language,
+                previousSummary = previousSummary
+            )
+            if (relayRes.ok) return@withContext relayRes
+            lastErr = relayRes.error ?: lastErr
+        }
+
+        // 3. Fallback automatically to local OmniBrainCore engine
         if (isActive && OmniBrainCore.hasConfiguredKeys()) {
             val direct = OmniBrainCore.buildStudioProject(
                 prompt = prompt,
@@ -503,24 +609,30 @@ object NawakApiClient {
         language: LanguageCode,
         workspaceBrief: String
     ): LiveTurnResponse = withContext(Dispatchers.IO) {
-        if (baseUrlRaw.isBlank() && !(lanEnabled && lanUrlRaw.isNotBlank()) && OmniBrainCore.hasConfiguredKeys()) {
-            return@withContext OmniBrainCore.sendLiveTurn(
-                transcript = transcript,
-                personality = personality,
-                language = language,
-                workspaceBrief = workspaceBrief
-            )
-        }
-        val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
-        var lastErr = "Tidak dapat terhubung ke server NawakLive."
-        for (base in candidates) {
+        // 1. Optional custom/LAN Express server
+        val customCandidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
+        var lastErr = "Tidak dapat terhubung ke layanan NawakLive."
+        for (base in customCandidates) {
+            if (base.endsWith("/v1")) {
+                val res = OmniBrainCore.sendLiveTurnViaRelay(
+                    transcript = transcript,
+                    personality = personality,
+                    language = language,
+                    workspaceBrief = workspaceBrief,
+                    baseUrl = base
+                )
+                if (res.ok) return@withContext res
+                lastErr = res.error ?: lastErr
+                continue
+            }
+
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$base/api/live/turn").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     doOutput = true
-                    connectTimeout = 10000
-                    readTimeout = 30000
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
                     setRequestProperty("Content-Type", "application/json")
                 }
                 val body = JSONObject().apply {
@@ -553,6 +665,20 @@ object NawakApiClient {
                 conn?.disconnect()
             }
         }
+
+        // 2. Primary silent OpenAI-compatible backend (/v1/chat/completions)
+        if (isActive) {
+            val relayRes = OmniBrainCore.sendLiveTurnViaRelay(
+                transcript = transcript,
+                personality = personality,
+                language = language,
+                workspaceBrief = workspaceBrief
+            )
+            if (relayRes.ok) return@withContext relayRes
+            lastErr = relayRes.error ?: lastErr
+        }
+
+        // 3. Fallback automatically to local OmniBrainCore engine
         if (isActive && OmniBrainCore.hasConfiguredKeys()) {
             val direct = OmniBrainCore.sendLiveTurn(
                 transcript = transcript,
@@ -605,7 +731,67 @@ object NawakSystemIntegration {
         context.startActivity(Intent.createChooser(intent, "Lanjutkan Sesi NawakAi (Handoff)"))
     }
 
+    fun openMedia(context: Context, url: String, filename: String, mimeType: String?) {
+        if (url.startsWith("data:", ignoreCase = true)) {
+            val commaIdx = url.indexOf(',')
+            if (commaIdx <= 0) return
+            runCatching {
+                val bytes = Base64.getDecoder().decode(url.substring(commaIdx + 1).trim())
+                val dir = File(context.cacheDir, "updates").apply { if (!exists()) mkdirs() }
+                val outFile = File(dir, filename)
+                outFile.writeBytes(bytes)
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mimeType ?: "*/*")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(viewIntent)
+            }.onFailure {
+                downloadMediaToDownloads(context, url, filename, mimeType)
+            }
+            return
+        }
+        runCatching {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(i)
+        }
+    }
+
     fun downloadMediaToDownloads(context: Context, url: String, filename: String, mimeType: String?) {
+        if (url.startsWith("data:", ignoreCase = true)) {
+            val commaIdx = url.indexOf(',')
+            if (commaIdx <= 0) return
+            runCatching {
+                val bytes = Base64.getDecoder().decode(url.substring(commaIdx + 1).trim())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, filename)
+                        put(MediaStore.Downloads.MIME_TYPE, mimeType ?: "application/octet-stream")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                        Toast.makeText(context, "$filename tersimpan di Downloads", Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                }
+                val dir = File(context.cacheDir, "updates").apply { if (!exists()) mkdirs() }
+                val outFile = File(dir, filename)
+                outFile.writeBytes(bytes)
+                Toast.makeText(context, "$filename tersimpan", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "Gagal menyimpan $filename", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
         val downloadUrl = if (url.contains("?")) "$url&download=1" else "$url?download=1"
         runCatching {
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager

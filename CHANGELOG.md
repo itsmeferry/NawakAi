@@ -13,7 +13,7 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
   - Menyempurnakan tampilan Drawer bergaya ChatGPT (**Disematkan**, **Obrolan**, **Cari**, dan **Percakapan baru**) serta komposer gaya Gemini secara 1:1 di Web PWA dan Android Jetpack Compose (`DrawerSheet.kt`, `ChatScreen.kt`).
 - **Invisible OmniBrain Orchestrator (`server/omnibrain.ts` & Android `OmniBrainCore.kt`)**:
   - Mengelola rotasi API key, circuit breaker, concurrency semaphore, dan fallback otomatis (`gemini-4-hydrogen` / `gemini-4-neon` → `gemini-3.1-flash-lite`) tanpa memaparkan panel telemetri teknis di UI utama.
-  - Menambahkan `OmniBrainCore.kt` pada aplikasi Android sebagai fallback mandiri untuk `streamChat`, `buildStudioProject`, dan `sendLiveTurn` ketika server eksternal tidak tersambung, lengkap dengan injeksi `BuildConfig.GEMINI_KEYS` & fallback `SharedPreferences`.
+  - Menambahkan `OmniBrainCore.kt` pada aplikasi Android sebagai orchestrator mandiri (`streamChat`, `buildStudioProject`, `sendLiveTurn`, `generateFlowMedia`) dengan jalur relay OpenAI-compatible (`/v1/chat/completions` & `/v1/images/generations`), timeout koneksi/baca `45s` untuk cold-start server, auto-failover model, serta fallback otomatis ke engine lokal (`BuildConfig.GEMINI_KEYS` / `SharedPreferences`) dan dukungan preview/unduh media base64 `data:` URI via `FileProvider` & `MediaStore`.
 - **Target Android 17 (API 37) & Pembaruan Paket**:
   - Memperbarui `app/build.gradle.kts` ke `compileSdk = 37`, `targetSdk = 37`, `versionCode = 8`, `versionName = "0.4.0"`, serta menyelaraskan workflow CI `.github/workflows/release-apk.yml` & `android-preview-build.yml`.
 

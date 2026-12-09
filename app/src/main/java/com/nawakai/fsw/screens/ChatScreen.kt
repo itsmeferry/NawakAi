@@ -1,8 +1,6 @@
 package com.nawakai.fsw.screens
 
-import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -425,12 +423,12 @@ fun ChatScreen(
                                 )
                             },
                             onOpenMedia = { media ->
-                                runCatching {
-                                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(media.url)).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    context.startActivity(i)
-                                }
+                                NawakSystemIntegration.openMedia(
+                                    context = context,
+                                    url = media.url,
+                                    filename = media.filename,
+                                    mimeType = media.mimeType
+                                )
                             },
                             onHandoffShare = onHandoffShare
                         )

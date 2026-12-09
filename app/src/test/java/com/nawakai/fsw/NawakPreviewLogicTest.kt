@@ -168,4 +168,28 @@ class NawakPreviewLogicTest {
         assertEquals(0, NawakApkUpdater.compareVersions("0.4.0", "v0.4.0"))
         assertEquals(-1, NawakApkUpdater.compareVersions("0.4.1", "v0.4.0"))
     }
+
+    @Test
+    fun omniBrainRelayConfig_usesExpectedEndpointTimeoutsAndParsers() {
+        assertEquals(
+            "https://omniroute-app-production-0845945b.up.railway.app/v1",
+            OmniBrainCore.RELAY_BASE_URL
+        )
+        assertEquals("gemini/gemini-2.5-flash", OmniBrainCore.RELAY_DEFAULT_MODEL)
+        assertEquals(45_000, OmniBrainCore.RELAY_CONNECT_TIMEOUT_MS)
+        assertEquals(45_000, OmniBrainCore.RELAY_READ_TIMEOUT_MS)
+        assertEquals(
+            "https://example.com/v1",
+            OmniBrainCore.normalizeOpenAiV1Base("https://example.com/")
+        )
+        assertEquals(
+            "https://example.com/v1",
+            OmniBrainCore.normalizeOpenAiV1Base("example.com/v1/")
+        )
+        val extracted = OmniBrainCore.extractJsonObjectString("Hasil:\n```json\n{\"ok\":true}\n```")
+        assertEquals("{\"ok\":true}", extracted)
+        val pdfHeader = String(OmniBrainCore.buildMinimalPdfBytes("Tes", listOf("Baris 1")), Charsets.US_ASCII)
+        assertTrue(pdfHeader.startsWith("%PDF-1.4"))
+        assertTrue(NawakApiClient.resolveCandidateUrls(NawakPreviewDefaults.DEFAULT_SERVER_URL, false, "").isEmpty())
+    }
 }
