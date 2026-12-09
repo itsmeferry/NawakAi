@@ -55,6 +55,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
+private enum class WorkDestination { CHAT, STUDIO }
+
+private data class ChatTurn(
+    val prompt: String,
+    val destination: WorkDestination,
+    val routingReason: String
+)
+
+/** Lightweight local routing preview. Real agent orchestration is intentionally deferred. */
+private fun previewRoute(prompt: String): Pair<WorkDestination, String> {
+    val normalized = prompt.lowercase()
+    val studioKeywords = listOf(
+        "buat aplikasi", "aplikasi android", "buat apk", "file apk", "website",
+        "web app", "buat game", "game android", "project", "proyek", "coding",
+        "debug kode", "debug aplikasi", "repository", "github", "program", "programming"
+    )
+    val requiresStudio = studioKeywords.any(normalized::contains)
+    return if (requiresStudio) {
+        WorkDestination.STUDIO to "Permintaan ini tampaknya membutuhkan proses pengembangan, workspace project, atau pekerjaan teknis bertahap. NawakStudio menjadi jalur yang disarankan."
+    } else {
+        WorkDestination.CHAT to "Permintaan ini tampaknya dapat ditangani sebagai pekerjaan ringan di ruang percakapan NawakNgobrol."
+    }
+}
+
 private enum class Destination(val label: String) {
     CHAT("Ngobrol"), STUDIO("Studio"), VOICE("Voice"), SKILLS("Skills"), SETTINGS("Settings")
 }
@@ -216,7 +240,8 @@ private fun ChatScreen(
     onDraft: (String) -> Unit,
     messages: List<ChatTurn>,
     onSend: (String) -> Unit,
-    onVoice: () -> Unit
+    onVoice: () -> Unit,
+    onOpenStudio: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         if (messages.isEmpty()) {
@@ -243,9 +268,9 @@ private fun ChatScreen(
                 contentPadding = PaddingValues(vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                items(messages) { message ->
+                items(messages) { turn ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Text(message, modifier = Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(14.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(turn.prompt, modifier = Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(14.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         NawakMark(Modifier.size(28.dp))
