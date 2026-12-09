@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useApp } from '../state/AppContext';
 import type { VoiceState } from '../types/nawakai';
 
 interface VoiceOrbProps {
@@ -16,6 +17,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
   bands = [0, 0, 0],
   onPressOrb,
 }) => {
+  const { activeTokens, reducedMotion } = useApp();
   const [pointerOffset, setPointerOffset] = useState({ x: 0, y: 0 });
   const [pressed, setPressed] = useState(false);
 
@@ -26,25 +28,32 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
 
   const [low, mid, high] = bands;
 
-  // Dynamic scales driven by real-time voice amplitude + frequency bands
-  const baseScale = pressed ? 0.94 : 1 + audioLevel * 0.16;
-  const cyanScale = 1 + low * 0.14;
-  const coralScale = 1 + mid * 0.16;
-  const mintScale = 1 + high * 0.15;
-  const ribbonRotate = (mid - low) * 18 + audioLevel * 12;
+  const effAudio = reducedMotion ? 0 : audioLevel;
+  const effLow = reducedMotion ? 0 : low;
+  const effMid = reducedMotion ? 0 : mid;
+  const effHigh = reducedMotion ? 0 : high;
+
+  const baseScale = pressed ? 0.94 : 1 + effAudio * 0.14;
+  const primaryScale = 1 + effLow * 0.13;
+  const secondaryScale = 1 + effMid * 0.15;
+  const tertiaryScale = 1 + effHigh * 0.14;
+  const ribbonRotate = (effMid - effLow) * 16 + effAudio * 10;
 
   const stateClass =
-    state === 'ROUTING' || state === 'WORKING'
-      ? 'orb-thinking'
-      : state === 'IDLE'
-        ? 'orb-idle'
-        : '';
+    reducedMotion || isPaused
+      ? ''
+      : state === 'ROUTING' || state === 'WORKING'
+        ? 'orb-thinking'
+        : state === 'IDLE'
+          ? 'orb-idle'
+          : '';
 
   const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (reducedMotion) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    setPointerOffset({ x: nx * 10, y: ny * 10 });
+    setPointerOffset({ x: nx * 9, y: ny * 9 });
   };
 
   return (
@@ -58,90 +67,88 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       }}
       onPointerDown={() => setPressed(true)}
       onPointerUp={() => setPressed(false)}
-      aria-label="Orb NawakLive interaktif — ketuk untuk mulai atau jeda suara"
+      aria-label="Orb NawakVoice interaktif — ketuk untuk mulai atau jeda suara"
       style={{ width: size, height: size }}
-      className="relative flex items-center justify-center select-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer"
+      className="relative flex items-center justify-center select-none rounded-full focus:outline-none cursor-pointer"
     >
-      {/* Outer thin orbital ring inspired by Gambar 4 */}
+      {/* Outer thin orbital ring harmonized with active palette */}
       <div
-        className={`absolute inset-0 rounded-full border transition-all duration-150 ${
-          isError
-            ? 'border-rose-400/45'
-            : isActiveVoice
-              ? 'border-cyan-300/35'
-              : 'border-white/12'
-        }`}
+        className="absolute inset-0 rounded-full border m3-transition"
         style={{
-          transform: `scale(${1 + audioLevel * 0.08})`,
+          borderColor: isError
+            ? activeTokens.error
+            : isActiveVoice
+              ? activeTokens.voiceOrbHighlight
+              : activeTokens.outlineVariant,
+          opacity: isError || isActiveVoice ? 0.55 : 0.4,
+          transform: `scale(${1 + effAudio * 0.08})`,
         }}
       />
 
-      {/* Secondary reactive pulse ring when user speaks */}
-      {isActiveVoice && (
+      {/* Secondary reactive pulse ring when active */}
+      {isActiveVoice && !reducedMotion && (
         <div
-          className="absolute inset-3 rounded-full border border-violet-300/25 pointer-events-none transition-transform duration-75"
+          className="absolute inset-3 rounded-full border pointer-events-none"
           style={{
-            transform: `scale(${1 + audioLevel * 0.18})`,
-            opacity: 0.2 + audioLevel * 0.65,
+            borderColor: activeTokens.voiceOrbBase,
+            transform: `scale(${1 + effAudio * 0.16})`,
+            opacity: 0.25 + effAudio * 0.55,
           }}
         />
       )}
 
       {/* Restrained luminous ambient halo */}
       <div
-        className={`absolute inset-6 rounded-full blur-2xl transition-opacity duration-150 pointer-events-none ${
-          isPaused ? 'opacity-20' : ''
-        }`}
+        className="absolute inset-5 rounded-full blur-2xl pointer-events-none m3-transition"
         style={{
-          opacity: isPaused ? 0.2 : 0.48 + audioLevel * 0.42,
+          opacity: isPaused ? 0.18 : 0.45 + effAudio * 0.35,
           transform: `translate3d(${pointerOffset.x * 0.5}px, ${pointerOffset.y * 0.5}px, 0) scale(${
-            1 + audioLevel * 0.14
+            1 + effAudio * 0.12
           })`,
           background: isError
-            ? 'radial-gradient(circle, rgba(244,63,94,0.5), transparent 70%)'
-            : 'radial-gradient(circle at 35% 30%, rgba(56,189,248,0.52), rgba(168,85,247,0.38) 55%, rgba(52,211,153,0.34) 85%, transparent)',
+            ? `radial-gradient(circle, ${activeTokens.error}, transparent 70%)`
+            : `radial-gradient(circle at 35% 30%, ${activeTokens.voiceOrbGlow}, ${activeTokens.primaryContainer} 60%, transparent 78%)`,
         }}
       />
 
-      {/* Gambar 4 Layered Organic Luminous 4-Lobe Orb */}
+      {/* Approved Organic Luminous 4-Lobe Orb consuming Palette Tokens */}
       <svg
         viewBox="0 0 240 240"
-        className={`w-[78%] h-[78%] drop-shadow-2xl transition-transform duration-75 ${
-          isPaused ? '' : stateClass
-        }`}
+        className={`w-[78%] h-[78%] drop-shadow-2xl ${stateClass}`}
         style={{
           transform: `translate3d(${pointerOffset.x}px, ${pointerOffset.y}px, 0) scale(${baseScale})`,
+          transition: reducedMotion ? 'none' : 'transform 90ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
         <defs>
-          <radialGradient id="orbCyan4" cx="35%" cy="30%" r="70%">
-            <stop offset="0%" stopColor="#22D3EE" />
-            <stop offset="60%" stopColor="#3B82F6" />
-            <stop offset="100%" stopColor="#6366F1" stopOpacity="0.88" />
+          <radialGradient id="orbLobePrimary" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stopColor={activeTokens.voiceOrbHighlight} />
+            <stop offset="55%" stopColor={activeTokens.voiceOrbBase} />
+            <stop offset="100%" stopColor={activeTokens.primary} stopOpacity="0.92" />
           </radialGradient>
-          <radialGradient id="orbCoral4" cx="65%" cy="35%" r="70%">
-            <stop offset="0%" stopColor="#FB7185" />
-            <stop offset="50%" stopColor="#EC4899" />
-            <stop offset="100%" stopColor="#A855F7" stopOpacity="0.9" />
+          <radialGradient id="orbLobeSecondary" cx="65%" cy="35%" r="70%">
+            <stop offset="0%" stopColor={activeTokens.voiceOrbRibbon} />
+            <stop offset="55%" stopColor={activeTokens.secondary} />
+            <stop offset="100%" stopColor={activeTokens.primaryContainer} stopOpacity="0.9" />
           </radialGradient>
-          <radialGradient id="orbMint4" cx="55%" cy="72%" r="70%">
-            <stop offset="0%" stopColor="#A7F3D0" />
-            <stop offset="60%" stopColor="#34D399" />
-            <stop offset="100%" stopColor="#14B8A6" stopOpacity="0.88" />
+          <radialGradient id="orbLobeTertiary" cx="55%" cy="72%" r="70%">
+            <stop offset="0%" stopColor={activeTokens.voiceOrbHighlight} />
+            <stop offset="55%" stopColor={activeTokens.tertiary} />
+            <stop offset="100%" stopColor={activeTokens.voiceOrbBase} stopOpacity="0.88" />
           </radialGradient>
-          <linearGradient id="orbRibbon4" x1="0%" y1="50%" x2="100%" y2="40%">
-            <stop offset="0%" stopColor="#818CF8" />
-            <stop offset="48%" stopColor="#E879F9" />
-            <stop offset="100%" stopColor="#FDA4AF" />
+          <linearGradient id="orbCenterRibbon" x1="0%" y1="50%" x2="100%" y2="40%">
+            <stop offset="0%" stopColor={activeTokens.voiceOrbBase} />
+            <stop offset="50%" stopColor={activeTokens.voiceOrbHighlight} />
+            <stop offset="100%" stopColor={activeTokens.voiceOrbRibbon} />
           </linearGradient>
         </defs>
 
-        {/* Cyan lobe (reacts to low band) */}
+        {/* Primary lobe */}
         <g
           style={{
             transformOrigin: '96px 90px',
-            transform: `scale(${cyanScale}) translate(${-pointerOffset.x * 0.3}px, ${
-              -pointerOffset.y * 0.3
+            transform: `scale(${primaryScale}) translate(${-pointerOffset.x * 0.25}px, ${
+              -pointerOffset.y * 0.25
             }px)`,
           }}
         >
@@ -149,17 +156,17 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
             cx="96"
             cy="90"
             r="52"
-            fill={isError ? '#FB7185' : 'url(#orbCyan4)'}
+            fill={isError ? activeTokens.error : 'url(#orbLobePrimary)'}
             opacity="0.95"
           />
         </g>
 
-        {/* Mint lobe (reacts to high band) */}
+        {/* Tertiary lobe */}
         <g
           style={{
             transformOrigin: '142px 146px',
-            transform: `scale(${mintScale}) translate(${pointerOffset.x * 0.25}px, ${
-              pointerOffset.y * 0.25
+            transform: `scale(${tertiaryScale}) translate(${pointerOffset.x * 0.22}px, ${
+              pointerOffset.y * 0.22
             }px)`,
           }}
         >
@@ -167,31 +174,37 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
             cx="142"
             cy="146"
             r="52"
-            fill={isError ? '#E11D48' : 'url(#orbMint4)'}
+            fill={isError ? activeTokens.errorContainer : 'url(#orbLobeTertiary)'}
             opacity="0.92"
           />
         </g>
 
-        {/* Coral / Magenta lobe (reacts to mid band) */}
+        {/* Secondary lobe */}
         <g
           style={{
             transformOrigin: '152px 96px',
-            transform: `scale(${coralScale})`,
+            transform: `scale(${secondaryScale})`,
           }}
         >
-          <circle cx="152" cy="96" r="50" fill="url(#orbCoral4)" opacity="0.92" />
+          <circle
+            cx="152"
+            cy="96"
+            r="50"
+            fill={isError ? activeTokens.error : 'url(#orbLobeSecondary)'}
+            opacity="0.9"
+          />
         </g>
 
         {/* Organic sweeping center ribbon */}
         <g
           style={{
             transformOrigin: '120px 120px',
-            transform: `rotate(${ribbonRotate}deg) scale(${1 + audioLevel * 0.06})`,
+            transform: `rotate(${ribbonRotate}deg) scale(${1 + effAudio * 0.06})`,
           }}
         >
           <path
             d="M 48 128 C 48 92, 92 94, 122 114 C 150 132, 192 128, 190 92 C 198 134, 158 164, 118 148 C 86 135, 58 158, 48 128 Z"
-            fill="url(#orbRibbon4)"
+            fill={isError ? activeTokens.onErrorContainer : 'url(#orbCenterRibbon)'}
             opacity="0.93"
           />
         </g>
@@ -203,7 +216,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
           rx="22"
           ry="11"
           fill="#FFFFFF"
-          opacity={0.22 + audioLevel * 0.15}
+          opacity={0.22 + effAudio * 0.14}
           transform="rotate(-22 92 70)"
         />
       </svg>

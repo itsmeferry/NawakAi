@@ -31,12 +31,13 @@ import { routeIntent } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { MascotAvatar } from './MascotAvatar';
+import { NawakAppIcon } from './MascotAvatar';
 
 export const NgobrolView: React.FC = () => {
   const {
     onboarding,
     activeLanguage,
+    reducedMotion,
     conversations,
     activeConversationId,
     setActiveConversationId,
@@ -64,8 +65,10 @@ export const NgobrolView: React.FC = () => {
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [openHeaderMenu, setOpenHeaderMenu] = useState(false);
   const [openMoreMsgId, setOpenMoreMsgId] = useState<string | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const t = COPY[activeLanguage];
@@ -83,9 +86,49 @@ export const NgobrolView: React.FC = () => {
     }
   }, [draftComposerText, setDraftComposerText]);
 
+  // Auto-grow composer textarea up to 132px without layout thrashing
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeConv?.messages.length, isGeneratingReply]);
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+  }, [inputText]);
+
+  // Track visualViewport for soft-keyboard safe inset on mobile browsers/WebViews
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const updateInset = () => {
+      const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardInset(diff > 40 ? diff : 0);
+    };
+    vv.addEventListener('resize', updateInset);
+    vv.addEventListener('scroll', updateInset);
+    return () => {
+      vv.removeEventListener('resize', updateInset);
+      vv.removeEventListener('scroll', updateInset);
+    };
+  }, []);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+  }, [activeConv?.messages.length, isGeneratingReply, reducedMotion]);
+
+  useEffect(() => {
+    if (!attachMenuOpen && !openHeaderMenu && !openMoreMsgId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAttachMenuOpen(false);
+        setAttachSubPanel('none');
+        setOpenHeaderMenu(false);
+        setOpenMoreMsgId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [attachMenuOpen, openHeaderMenu, openMoreMsgId]);
 
   const handleSend = (overrideText?: string) => {
     const text = (overrideText ?? inputText).trim();
@@ -180,37 +223,65 @@ export const NgobrolView: React.FC = () => {
       title: 'Penulisan & Ide',
       description: 'Susun caption, artikel singkat, dan variasi gaya bahasa.',
       prompt: 'Buatkan 3 variasi caption Instagram yang hangat untuk kedai kopi lokal.',
-      iconBg: 'bg-blue-600 text-white',
+      iconBg: 'var(--md-primary)',
+      iconFg: 'var(--md-on-primary)',
       icon: <PenLine className="w-4 h-4" />,
     },
     {
       title: 'Dokumen & Kreativitas',
       description: 'Ringkas PDF panjang atau rancang konsep visual poster.',
       prompt: 'Ringkas dokumen brief Q4 menjadi 4 poin keputusan utama.',
-      iconBg: 'bg-amber-400 text-slate-950',
+      iconBg: 'var(--md-secondary-container)',
+      iconFg: 'var(--md-on-secondary-container)',
       icon: <Sparkles className="w-4 h-4" />,
     },
   ];
 
   return (
-    <div className="relative flex-1 flex flex-col min-h-screen w-full overflow-hidden bg-gradient-to-b from-[#FDF2F8] via-[#FFF9F2] to-[#F8F9FC] dark:from-[#12101B] dark:via-[#0E1119] dark:to-[#0B0E14]">
-      {/* Clean In-Chat Top Header (Gambar 1 & Gambar 2) */}
-      <header className="sticky top-0 z-30 px-4 sm:px-6 pt-3 pb-2 flex items-center justify-between gap-3">
+    <div
+      style={{
+        backgroundColor: 'var(--md-background)',
+        color: 'var(--md-on-background)',
+      }}
+      className="relative flex-1 flex flex-col h-[100dvh] w-full overflow-hidden"
+    >
+      {/* Subtle ambient gradient tint derived cleanly from semantic tokens */}
+      <div
+        aria-hidden="true"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 45% at 50% 0%, var(--md-primary-container) 0%, transparent 72%)',
+        }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 opacity-45"
+      />
+
+      {/* Clean In-Chat Top Header */}
+      <header className="relative z-30 shrink-0 px-4 sm:px-6 pt-safe pt-3 pb-2 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => navigate('home')}
           aria-label="Kembali ke Beranda"
-          className="w-11 h-11 rounded-full bg-white/85 dark:bg-white/10 backdrop-blur-md border border-slate-200/70 dark:border-white/10 inline-flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="w-11 h-11 rounded-full border inline-flex items-center justify-center shadow-sm m3-transition m3-pressable hover:scale-105 nawak-card-surface"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
 
-        {/* Center session indicator shown cleanly once chat has messages (Gambar 2) */}
+        {/* Center session pill shown once conversation has messages */}
         {hasMessages ? (
           <button
             type="button"
             onClick={() => setOpenHeaderMenu((o) => !o)}
-            className="min-h-[38px] px-4 rounded-full bg-white/85 dark:bg-white/10 backdrop-blur-md border border-slate-200/70 dark:border-white/10 text-xs font-medium text-fuchsia-600 dark:text-violet-300 shadow-sm inline-flex items-center gap-1.5 truncate max-w-[55%]"
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-primary)',
+            }}
+            className="min-h-[38px] px-4 rounded-full border text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 truncate max-w-[55%] nawak-card-surface m3-transition"
           >
             <span className="truncate">{activeConv?.title || 'NawakNgobrol'}</span>
           </button>
@@ -223,22 +294,34 @@ export const NgobrolView: React.FC = () => {
             type="button"
             onClick={() => setOpenHeaderMenu((o) => !o)}
             aria-label="Opsi percakapan"
-            className="w-11 h-11 rounded-full bg-white/85 dark:bg-white/10 backdrop-blur-md border border-slate-200/70 dark:border-white/10 inline-flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-11 h-11 rounded-full border inline-flex items-center justify-center shadow-sm m3-transition m3-pressable hover:scale-105 nawak-card-surface"
           >
             <MoreHorizontal className="w-5 h-5" />
           </button>
 
           {openHeaderMenu && (
-            <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-xl p-2 space-y-1 z-40">
+            <div
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="absolute right-0 mt-2 w-64 rounded-2xl border shadow-xl p-2 space-y-1 z-40"
+            >
               <button
                 type="button"
                 onClick={() => {
                   createNewChat();
                   setOpenHeaderMenu(false);
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-slate-100 dark:hover:bg-white/10 flex items-center gap-2"
+                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
               >
-                <Plus className="w-4 h-4 text-blue-600" />
+                <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
                 Obrolan baru
               </button>
               <button
@@ -252,33 +335,53 @@ export const NgobrolView: React.FC = () => {
                       : 'Simulasi error dimatikan.'
                   );
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-between"
+                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center justify-between m3-transition"
               >
                 <span>Uji Error & Retry</span>
-                <span className="text-[11px] text-slate-400">
+                <span
+                  style={{ color: 'var(--md-primary)' }}
+                  className="text-[11px] font-mono font-semibold"
+                >
                   {simulateNextError ? 'ON' : 'OFF'}
                 </span>
               </button>
-              <div className="pt-1 border-t border-slate-100 dark:border-white/10">
-                <div className="px-3 py-1 text-[11px] text-slate-400">Pindah percakapan</div>
+              <div
+                style={{ borderColor: 'var(--md-outline-variant)' }}
+                className="pt-1 border-t"
+              >
+                <div
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="px-3 py-1 text-[11px]"
+                >
+                  Pindah percakapan
+                </div>
                 <div className="max-h-40 overflow-y-auto space-y-0.5">
-                  {conversations.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveConversationId(c.id);
-                        setOpenHeaderMenu(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs truncate ${
-                        activeConv?.id === c.id
-                          ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium'
-                          : 'hover:bg-slate-100 dark:hover:bg-white/5'
-                      }`}
-                    >
-                      {c.title}
-                    </button>
-                  ))}
+                  {conversations.map((c) => {
+                    const isActive = activeConv?.id === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveConversationId(c.id);
+                          setOpenHeaderMenu(false);
+                        }}
+                        style={
+                          isActive
+                            ? {
+                                backgroundColor: 'var(--md-primary-container)',
+                                color: 'var(--md-on-primary-container)',
+                              }
+                            : undefined
+                        }
+                        className={`w-full text-left px-3 py-2 rounded-xl text-xs truncate m3-transition ${
+                          isActive ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
+                        }`}
+                      >
+                        {c.title}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -286,21 +389,21 @@ export const NgobrolView: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Scrollable Area */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 pb-28">
+      {/* Main Scrollable Message Viewport */}
+      <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 pb-6">
         {!hasMessages ? (
-          /* GAMBAR 1: Clean Empty In-Chat Welcome */
+          /* Clean Empty In-Chat Welcome */
           <div className="max-w-xl mx-auto pt-4 sm:pt-10 space-y-7">
             <div className="text-center space-y-2.5">
               <div className="flex justify-center pb-1">
-                <MascotAvatar themeId={onboarding.appIconStyle} size={48} />
+                <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={48} />
               </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
                 Halo, {greetingName}
                 <br />
                 Ada yang bisa dibantu?
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                 NawakNgobrol · {t.previewTag}
               </p>
             </div>
@@ -312,46 +415,57 @@ export const NgobrolView: React.FC = () => {
                   key={chip}
                   type="button"
                   onClick={() => handleSend(chip)}
-                  className="min-h-[40px] px-4 py-2 rounded-full bg-white/90 dark:bg-white/10 hover:bg-white dark:hover:bg-white/15 border border-slate-200/70 dark:border-white/10 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 shadow-xs transition-all active:scale-[0.98]"
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[40px] px-4 py-2 rounded-full border text-xs sm:text-sm font-medium shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
                 >
                   {chip}
                 </button>
               ))}
             </div>
 
-            {/* Popular Topics Section (Gambar 1) */}
+            {/* Popular Topics Section */}
             <div className="space-y-3 pt-1">
               <div className="flex items-center justify-between px-1">
-                <h2 className="font-display font-semibold text-base text-slate-900 dark:text-white">
-                  Topik populer
-                </h2>
+                <h2 className="font-display font-semibold text-base">Topik populer</h2>
                 <button
                   type="button"
                   onClick={() => navigate('skills')}
-                  className="text-xs font-medium text-fuchsia-600 dark:text-violet-300 hover:underline min-h-[36px] px-2"
+                  style={{ color: 'var(--md-primary)' }}
+                  className="text-xs font-medium hover:underline min-h-[36px] px-2"
                 >
                   Lihat semua
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {popularTopics.map((topic) => (
                   <button
                     key={topic.title}
                     type="button"
                     onClick={() => handleSend(topic.prompt)}
-                    className="text-left p-4 rounded-3xl bg-white/90 dark:bg-[#161A26] border border-slate-200/70 dark:border-white/10 hover:border-blue-400 dark:hover:border-blue-500/50 shadow-xs transition-all active:scale-[0.98] space-y-3"
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-low)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                    className="text-left p-4 rounded-3xl border shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] space-y-3 nawak-card-surface"
                   >
                     <span
-                      className={`w-9 h-9 rounded-full inline-flex items-center justify-center ${topic.iconBg}`}
+                      style={{ backgroundColor: topic.iconBg, color: topic.iconFg }}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center"
                     >
                       {topic.icon}
                     </span>
                     <div className="space-y-1">
-                      <div className="font-display font-semibold text-sm text-slate-900 dark:text-white">
-                        {topic.title}
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3">
+                      <div className="font-display font-semibold text-sm">{topic.title}</div>
+                      <p
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="text-xs leading-relaxed line-clamp-3"
+                      >
                         {topic.description}
                       </p>
                     </div>
@@ -361,7 +475,7 @@ export const NgobrolView: React.FC = () => {
             </div>
           </div>
         ) : (
-          /* GAMBAR 2: Active Chat Stream */
+          /* Active Chat Stream */
           <div className="max-w-2xl mx-auto pt-3 space-y-5">
             {activeConv!.messages.map((msg) =>
               msg.role === 'user' ? (
@@ -371,9 +485,20 @@ export const NgobrolView: React.FC = () => {
                       {msg.attachments.map((att) => (
                         <div
                           key={att.id}
-                          className="p-2.5 rounded-2xl bg-white/90 dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 shadow-xs flex items-center gap-2.5 max-w-[230px]"
+                          style={{
+                            backgroundColor: 'var(--md-surface-container-low)',
+                            borderColor: 'var(--md-outline-variant)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="p-2.5 rounded-2xl border shadow-xs flex items-center gap-2.5 max-w-[230px]"
                         >
-                          <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0">
+                          <div
+                            style={{
+                              backgroundColor: 'var(--md-primary-container)',
+                              color: 'var(--md-on-primary-container)',
+                            }}
+                            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                          >
                             {att.type === 'image' ? (
                               <ImageIcon className="w-4 h-4" />
                             ) : (
@@ -382,75 +507,139 @@ export const NgobrolView: React.FC = () => {
                           </div>
                           <div className="min-w-0 text-left">
                             <div className="text-xs font-medium truncate">{att.name}</div>
-                            <div className="text-[11px] text-slate-400">{att.sizeLabel}</div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[11px]"
+                            >
+                              {att.sizeLabel}
+                            </div>
                           </div>
                         </div>
                       ))}
                     </div>
                   )}
 
-                  <div className="max-w-[84%] sm:max-w-[75%] px-4 py-3 rounded-3xl rounded-br-md bg-blue-600 text-white text-sm sm:text-[15px] leading-relaxed shadow-sm">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--md-chat-user-bubble)',
+                      color: 'var(--md-on-chat-user-bubble)',
+                    }}
+                    className="max-w-[84%] sm:max-w-[75%] px-4 py-3 rounded-3xl rounded-br-md text-sm sm:text-[15px] leading-relaxed shadow-sm whitespace-pre-wrap"
+                  >
                     {msg.content}
                   </div>
                 </div>
               ) : (
-                /* Assistant Message: Clean free-flowing / minimal surface with bottom action bar matching Gambar 2 */
+                /* Assistant Message Card */
                 <div key={msg.id} className="space-y-3">
                   {msg.isError ? (
-                    <div className="p-4 rounded-3xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/25 space-y-3">
-                      <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 text-sm font-medium">
+                    <div
+                      style={{
+                        backgroundColor: 'var(--md-error-container)',
+                        borderColor: 'var(--md-error)',
+                        color: 'var(--md-on-error-container)',
+                      }}
+                      className="p-4 rounded-3xl border space-y-3"
+                    >
+                      <div className="flex items-center gap-2 text-sm font-semibold">
                         <AlertCircle className="w-4 h-4 shrink-0" />
                         <span>Gagal memuat balasan preview</span>
                       </div>
-                      <p className="text-sm text-rose-700/90 dark:text-rose-300/90">{msg.content}</p>
+                      <p className="text-sm opacity-90">{msg.content}</p>
                       <button
                         type="button"
                         onClick={() => retryLastMessage(activeConv!.id)}
-                        className="min-h-[40px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium inline-flex items-center gap-1.5"
+                        style={{
+                          backgroundColor: 'var(--md-error)',
+                          color: 'var(--md-on-error)',
+                        }}
+                        className="min-h-[40px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         Coba lagi
                       </button>
                     </div>
                   ) : (
-                    <div className="rounded-3xl bg-white/90 dark:bg-[#161A26]/95 border border-slate-200/70 dark:border-white/10 p-4 sm:p-5 space-y-3.5 shadow-xs">
-                      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <MascotAvatar themeId={onboarding.appIconStyle} size={22} />
-                        <span className="font-medium text-slate-700 dark:text-slate-200">
+                    <div
+                      style={{
+                        backgroundColor: 'var(--md-chat-assistant-surface)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="rounded-3xl border p-4 sm:p-5 space-y-3.5 shadow-xs nawak-card-surface"
+                    >
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="flex items-center gap-2 text-xs"
+                      >
+                        <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={22} />
+                        <span
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className="font-semibold"
+                        >
                           NawakAi
                         </span>
                         <span>· Preview lokal · {msg.createdAt}</span>
                       </div>
 
-                      <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-line">
+                      <div className="text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
                         {msg.content}
                       </div>
 
                       {msg.imagePreviewLabel && (
-                        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 p-4 flex items-center gap-3.5">
-                          <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0">
+                        <div
+                          style={{
+                            backgroundColor: 'var(--md-surface-container)',
+                            borderColor: 'var(--md-outline-variant)',
+                          }}
+                          className="rounded-2xl border p-4 flex items-center gap-3.5"
+                        >
+                          <div
+                            style={{
+                              backgroundColor: 'var(--md-primary-container)',
+                              color: 'var(--md-on-primary-container)',
+                            }}
+                            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                          >
                             <ImageIcon className="w-5 h-5" />
                           </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-300">
+                          <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                             {msg.imagePreviewLabel}
                           </div>
                         </div>
                       )}
 
                       {msg.codeBlock && (
-                        <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-950 text-slate-100">
-                          <div className="px-3.5 py-2 bg-slate-900 border-b border-white/10 flex items-center justify-between text-xs text-slate-400">
+                        <div
+                          style={{
+                            borderColor: 'var(--md-outline-variant)',
+                            backgroundColor: 'var(--md-surface-container-lowest)',
+                          }}
+                          className="rounded-2xl overflow-hidden border"
+                        >
+                          <div
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              borderColor: 'var(--md-outline-variant)',
+                              color: 'var(--md-on-surface-variant)',
+                            }}
+                            className="px-3.5 py-2 border-b flex items-center justify-between text-xs"
+                          >
                             <span className="font-mono">{msg.codeBlock.language}</span>
                             <button
                               type="button"
                               onClick={() => handleCopy(`${msg.id}-code`, msg.codeBlock!.code)}
-                              className="inline-flex items-center gap-1 hover:text-white"
+                              style={{ color: 'var(--md-primary)' }}
+                              className="inline-flex items-center gap-1 font-medium hover:underline"
                             >
                               <Copy className="w-3.5 h-3.5" />
                               Salin kode
                             </button>
                           </div>
-                          <pre className="p-3.5 text-xs font-mono overflow-x-auto leading-relaxed">
+                          <pre
+                            style={{ color: 'var(--md-on-surface)' }}
+                            className="p-3.5 text-xs font-mono overflow-x-auto leading-relaxed"
+                          >
                             <code>{msg.codeBlock.code}</code>
                           </pre>
                         </div>
@@ -460,34 +649,58 @@ export const NgobrolView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setPreviewArtifact(msg.artifact!)}
-                          className="w-full text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 hover:border-blue-400 transition-colors flex items-center justify-between gap-3"
+                          style={{
+                            backgroundColor: 'var(--md-surface-container-low)',
+                            borderColor: 'var(--md-outline-variant)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="w-full text-left p-3.5 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex items-center justify-between gap-3"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+                            <FileText
+                              style={{ color: 'var(--md-primary)' }}
+                              className="w-5 h-5 shrink-0"
+                            />
                             <div className="min-w-0">
                               <div className="text-xs sm:text-sm font-semibold truncate">
                                 {msg.artifact.title}
                               </div>
-                              <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              <div
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-xs truncate"
+                              >
                                 {msg.artifact.summary}
                               </div>
                             </div>
                           </div>
-                          <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                          <ArrowRight
+                            style={{ color: 'var(--md-on-surface-variant)' }}
+                            className="w-4 h-4 shrink-0"
+                          />
                         </button>
                       )}
 
-                      {/* Action Row (Gambar 2 style: Copy, Like, Dislike, Read Aloud left; Regenerate + More right) */}
-                      <div className="relative pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
+                      {/* Action Row */}
+                      <div
+                        style={{ borderColor: 'var(--md-divider)' }}
+                        className="relative pt-2.5 border-t flex items-center justify-between gap-2"
+                      >
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => handleCopy(msg.id, msg.content)}
                             aria-label="Salin balasan"
-                            className="w-9 h-9 rounded-full bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 inline-flex items-center justify-center text-slate-600 dark:text-slate-300"
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color:
+                                copiedId === msg.id
+                                  ? 'var(--md-success)'
+                                  : 'var(--md-on-surface-variant)',
+                            }}
+                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                           >
                             {copiedId === msg.id ? (
-                              <Check className="w-4 h-4 text-emerald-600" />
+                              <Check className="w-4 h-4" />
                             ) : (
                               <Copy className="w-4 h-4" />
                             )}
@@ -503,11 +716,14 @@ export const NgobrolView: React.FC = () => {
                               )
                             }
                             aria-label="Suka balasan ini"
-                            className={`w-9 h-9 rounded-full bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 inline-flex items-center justify-center ${
-                              msg.feedback === 'like'
-                                ? 'text-blue-600 dark:text-blue-400'
-                                : 'text-slate-600 dark:text-slate-300'
-                            }`}
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color:
+                                msg.feedback === 'like'
+                                  ? 'var(--md-primary)'
+                                  : 'var(--md-on-surface-variant)',
+                            }}
+                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                           >
                             <ThumbsUp className="w-4 h-4" />
                           </button>
@@ -522,11 +738,14 @@ export const NgobrolView: React.FC = () => {
                               )
                             }
                             aria-label="Kurang sesuai"
-                            className={`w-9 h-9 rounded-full bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 inline-flex items-center justify-center ${
-                              msg.feedback === 'dislike'
-                                ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-slate-600 dark:text-slate-300'
-                            }`}
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color:
+                                msg.feedback === 'dislike'
+                                  ? 'var(--md-error)'
+                                  : 'var(--md-on-surface-variant)',
+                            }}
+                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                           >
                             <ThumbsDown className="w-4 h-4" />
                           </button>
@@ -535,11 +754,14 @@ export const NgobrolView: React.FC = () => {
                             type="button"
                             onClick={() => handleReadAloud(msg.id)}
                             aria-label="Bacakan balasan"
-                            className={`w-9 h-9 rounded-full bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 inline-flex items-center justify-center ${
-                              speakingMsgId === msg.id
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-slate-600 dark:text-slate-300'
-                            }`}
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color:
+                                speakingMsgId === msg.id
+                                  ? 'var(--md-success)'
+                                  : 'var(--md-on-surface-variant)',
+                            }}
+                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                           >
                             <Volume2 className="w-4 h-4" />
                           </button>
@@ -548,9 +770,15 @@ export const NgobrolView: React.FC = () => {
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setOpenMoreMsgId(openMoreMsgId === msg.id ? null : msg.id)}
+                            onClick={() =>
+                              setOpenMoreMsgId(openMoreMsgId === msg.id ? null : msg.id)
+                            }
                             aria-label="Opsi lanjutan balasan"
-                            className="w-9 h-9 rounded-full bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 inline-flex items-center justify-center text-slate-600 dark:text-slate-300"
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color: 'var(--md-on-surface-variant)',
+                            }}
+                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </button>
@@ -558,14 +786,25 @@ export const NgobrolView: React.FC = () => {
                             type="button"
                             onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
                             aria-label="Buat ulang respons"
-                            className="w-9 h-9 rounded-full bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 inline-flex items-center justify-center text-slate-600 dark:text-slate-300"
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color: 'var(--md-on-surface-variant)',
+                            }}
+                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                           >
                             <RefreshCw className="w-4 h-4" />
                           </button>
                         </div>
 
                         {openMoreMsgId === msg.id && (
-                          <div className="absolute right-0 bottom-11 z-20 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-xl p-1.5">
+                          <div
+                            style={{
+                              backgroundColor: 'var(--md-surface-container-low)',
+                              borderColor: 'var(--md-outline-variant)',
+                              color: 'var(--md-on-surface)',
+                            }}
+                            className="absolute right-0 bottom-11 z-20 w-56 rounded-2xl border shadow-xl p-1.5"
+                          >
                             <button
                               type="button"
                               onClick={() =>
@@ -574,9 +813,9 @@ export const NgobrolView: React.FC = () => {
                                     activeConv!.title
                                 )
                               }
-                              className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-slate-100 dark:hover:bg-white/10 flex items-center gap-2"
+                              className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
                             >
-                              <Layers className="w-4 h-4 text-violet-600" />
+                              <Layers style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
                               Lanjutkan di NawakStudio
                             </button>
                           </div>
@@ -589,10 +828,25 @@ export const NgobrolView: React.FC = () => {
             )}
 
             {isGeneratingReply && (
-              <div className="rounded-3xl bg-white/80 dark:bg-[#161A26]/80 border border-slate-200/70 dark:border-white/10 p-5 space-y-2.5 animate-pulse">
-                <div className="h-3 w-28 rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="h-3.5 w-5/6 rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="h-3.5 w-2/3 rounded bg-slate-200 dark:bg-slate-800" />
+              <div
+                style={{
+                  backgroundColor: 'var(--md-chat-assistant-surface)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="rounded-3xl border p-5 space-y-2.5 animate-pulse"
+              >
+                <div
+                  style={{ backgroundColor: 'var(--md-surface-container-high)' }}
+                  className="h-3 w-28 rounded"
+                />
+                <div
+                  style={{ backgroundColor: 'var(--md-surface-container-high)' }}
+                  className="h-3.5 w-5/6 rounded"
+                />
+                <div
+                  style={{ backgroundColor: 'var(--md-surface-container-high)' }}
+                  className="h-3.5 w-2/3 rounded"
+                />
               </div>
             )}
 
@@ -601,35 +855,49 @@ export const NgobrolView: React.FC = () => {
         )}
       </div>
 
-      {/* GAMBAR 3: Material 3 Expressive Floating Attachment Menu Backdrop */}
+      {/* Material 3 Expressive Floating Attachment Menu Backdrop */}
       <AnimatePresence>
         {attachMenuOpen && (
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.16 }}
             onClick={() => {
               setAttachMenuOpen(false);
               setAttachSubPanel('none');
             }}
-            className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px]"
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-30 backdrop-blur-[2px]"
           />
         )}
       </AnimatePresence>
 
-      {/* Bottom Sticky Chatbox (Gambar 1 & 2 Detached '+' Circle + Pill Input, NO Bottom Navbar) */}
-      <div className="sticky bottom-0 z-40 px-4 sm:px-6 pb-4 pt-2 pb-safe">
+      {/* Bottom Sticky Chatbox (Detached '+' Circle + Auto-growing Composer, NO Bottom Navbar) */}
+      <div
+        style={{
+          paddingBottom:
+            keyboardInset > 0
+              ? `${keyboardInset + 12}px`
+              : 'max(1rem, env(safe-area-inset-bottom))',
+        }}
+        className="relative z-40 shrink-0 px-4 sm:px-6 pt-2"
+      >
         <div className="max-w-2xl mx-auto relative">
           {/* Sub-panel for Sample Files or Saved Library */}
           <AnimatePresence>
             {attachMenuOpen && attachSubPanel !== 'none' && (
               <motion.div
-                initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.97 }}
-                transition={{ duration: 0.18 }}
-                className="mb-3 p-4 rounded-3xl bg-white dark:bg-[#191D2B] border border-slate-200 dark:border-white/10 shadow-xl space-y-2.5"
+                exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.97 }}
+                transition={{ duration: reducedMotion ? 0 : 0.18 }}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="mb-3 p-4 rounded-3xl border shadow-xl space-y-2.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold">
@@ -640,7 +908,8 @@ export const NgobrolView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAttachSubPanel('none')}
-                    className="text-xs text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                    style={{ color: 'var(--md-primary)' }}
+                    className="text-xs font-medium hover:underline"
                   >
                     Kembali
                   </button>
@@ -658,7 +927,11 @@ export const NgobrolView: React.FC = () => {
                             setAttachMenuOpen(false);
                             setAttachSubPanel('none');
                           }}
-                          className="min-h-[38px] px-3.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-500/20 text-xs font-medium"
+                          style={{
+                            backgroundColor: 'var(--md-surface-container)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="min-h-[38px] px-3.5 rounded-full hover:bg-[var(--md-primary-container)] text-xs font-medium m3-transition m3-pressable"
                         >
                           {att.name} · {att.sizeLabel}
                         </button>
@@ -671,7 +944,12 @@ export const NgobrolView: React.FC = () => {
                             const item: AttachmentItem = {
                               id: `lib-att-${lib.id}`,
                               name: lib.title,
-                              type: lib.kind === 'image' ? 'image' : lib.kind === 'code' ? 'code' : 'doc',
+                              type:
+                                lib.kind === 'image'
+                                  ? 'image'
+                                  : lib.kind === 'code'
+                                    ? 'code'
+                                    : 'doc',
                               sizeLabel: lib.sizeLabel,
                               previewSummary: lib.content.slice(0, 80),
                             };
@@ -681,7 +959,11 @@ export const NgobrolView: React.FC = () => {
                             setAttachMenuOpen(false);
                             setAttachSubPanel('none');
                           }}
-                          className="min-h-[38px] px-3.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-500/20 text-xs font-medium"
+                          style={{
+                            backgroundColor: 'var(--md-surface-container)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="min-h-[38px] px-3.5 rounded-full hover:bg-[var(--md-primary-container)] text-xs font-medium m3-transition m3-pressable"
                         >
                           {lib.title}
                         </button>
@@ -691,14 +973,14 @@ export const NgobrolView: React.FC = () => {
             )}
           </AnimatePresence>
 
-          {/* GAMBAR 3: Dynamic Stacked Pill Menu Rising Above '+' */}
+          {/* Dynamic Stacked Pill Menu Rising Above '+' */}
           <AnimatePresence>
             {attachMenuOpen && attachSubPanel === 'none' && (
               <motion.div
-                initial={{ opacity: 0, y: 16 }}
+                initial={reducedMotion ? false : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 12 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: 10 }}
+                transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
                 className="mb-3 flex flex-col items-start gap-2.5"
               >
                 {[
@@ -726,11 +1008,18 @@ export const NgobrolView: React.FC = () => {
                   <motion.button
                     key={action.label}
                     type="button"
-                    initial={{ opacity: 0, y: 10, scale: 0.94 }}
+                    initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.94 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ delay: (3 - idx) * 0.03, duration: 0.16 }}
+                    transition={{
+                      delay: reducedMotion ? 0 : (3 - idx) * 0.03,
+                      duration: reducedMotion ? 0 : 0.15,
+                    }}
                     onClick={action.onClick}
-                    className="min-h-[46px] px-5 rounded-full bg-[#D8B4FE] hover:bg-[#c99ef9] dark:bg-[#C084FC] dark:hover:bg-[#b26ef8] text-[#2E1065] font-medium text-sm inline-flex items-center gap-2.5 shadow-lg transition-transform active:scale-95"
+                    style={{
+                      backgroundColor: 'var(--md-primary-container)',
+                      color: 'var(--md-on-primary-container)',
+                    }}
+                    className="min-h-[46px] px-5 rounded-full font-medium text-sm inline-flex items-center gap-2.5 shadow-lg m3-transition m3-pressable hover:brightness-95"
                   >
                     {action.icon}
                     <span className="whitespace-nowrap">{action.label}</span>
@@ -746,16 +1035,22 @@ export const NgobrolView: React.FC = () => {
               {attachments.map((att) => (
                 <span
                   key={att.id}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-xs font-medium shadow-xs"
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium shadow-xs"
                 >
-                  <Paperclip className="w-3.5 h-3.5 text-blue-600" />
+                  <Paperclip style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5" />
                   <span>{att.name}</span>
                   <button
                     type="button"
                     onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
                     aria-label={`Hapus ${att.name}`}
+                    style={{ color: 'var(--md-on-surface-variant)' }}
                   >
-                    <X className="w-3.5 h-3.5 text-slate-400 hover:text-slate-700" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </span>
               ))}
@@ -777,8 +1072,8 @@ export const NgobrolView: React.FC = () => {
             onChange={(e) => handleLocalFilePick(e, 'image')}
           />
 
-          {/* Detached '+' / '×' Circle + Pill Input Composer (Gambar 1 & 2) */}
-          <div className="flex items-center gap-2.5">
+          {/* Detached '+' / '×' Circle + Auto-growing Pill Input Composer */}
+          <div className="flex items-end gap-2.5">
             <button
               type="button"
               onClick={() => {
@@ -786,28 +1081,47 @@ export const NgobrolView: React.FC = () => {
                 setAttachSubPanel('none');
               }}
               aria-label={attachMenuOpen ? 'Tutup menu lampiran' : 'Buka menu lampiran'}
-              className={`w-12 h-12 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-all duration-200 ${
+              style={
                 attachMenuOpen
-                  ? 'bg-[#D8B4FE] dark:bg-[#C084FC] text-[#2E1065] rotate-90'
-                  : 'bg-white dark:bg-[#171B26] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:scale-105'
+                  ? {
+                      backgroundColor: 'var(--md-primary-container)',
+                      color: 'var(--md-on-primary-container)',
+                      borderColor: 'var(--md-primary)',
+                    }
+                  : {
+                      backgroundColor: 'var(--md-composer-surface)',
+                      color: 'var(--md-on-surface)',
+                      borderColor: 'var(--md-outline-variant)',
+                    }
+              }
+              className={`w-12 h-12 rounded-full border inline-flex items-center justify-center shrink-0 shadow-sm m3-transition m3-pressable ${
+                attachMenuOpen ? 'rotate-90' : ''
               }`}
             >
               {attachMenuOpen ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
             </button>
 
-            <div className="flex-1 min-w-0 h-12 rounded-full bg-white dark:bg-[#171B26] border border-slate-200/80 dark:border-white/10 shadow-sm pl-4 pr-1.5 flex items-center gap-2">
-              <input
-                type="text"
+            <div
+              style={{
+                backgroundColor: 'var(--md-composer-surface)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="flex-1 min-w-0 min-h-[48px] rounded-[26px] border shadow-sm pl-4 pr-1.5 py-1.5 flex items-end gap-2 nawak-card-surface"
+            >
+              <textarea
+                ref={textareaRef}
+                rows={1}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     handleSend();
                   }
                 }}
                 placeholder="Tulis pesan..."
-                className="flex-1 min-w-0 bg-transparent text-sm sm:text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent text-sm sm:text-[15px] leading-6 py-1.5 resize-none max-h-[132px] overflow-y-auto focus:outline-none placeholder:opacity-60"
               />
 
               {inputText.trim() ? (
@@ -816,7 +1130,11 @@ export const NgobrolView: React.FC = () => {
                   onClick={() => handleSend()}
                   disabled={isGeneratingReply}
                   aria-label="Kirim pesan"
-                  className="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white inline-flex items-center justify-center shrink-0 transition-colors"
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="w-9 h-9 mb-0.5 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:opacity-95 disabled:opacity-40"
                 >
                   <Send className="w-4 h-4" />
                 </button>
@@ -824,8 +1142,9 @@ export const NgobrolView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('voice')}
-                  aria-label="Buka NawakLive Voice"
-                  className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center shrink-0 transition-colors"
+                  aria-label="Buka NawakVoice"
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="w-9 h-9 mb-0.5 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 m3-transition m3-pressable"
                 >
                   <AudioLines className="w-5 h-5" />
                 </button>

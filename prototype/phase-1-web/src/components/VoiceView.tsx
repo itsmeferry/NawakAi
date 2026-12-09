@@ -23,6 +23,7 @@ import { VoiceOrb } from './VoiceOrb';
 export const VoiceView: React.FC = () => {
   const {
     activeLanguage,
+    reducedMotion,
     navigate,
     settings,
     updateSettings,
@@ -83,7 +84,7 @@ export const VoiceView: React.FC = () => {
     };
   }, [stopAudioMonitoring]);
 
-  // Simulated organic audio envelope when speaking or in scripted preview mode
+  // Throttled (~24fps) organic audio envelope in scripted preview mode
   useEffect(() => {
     if (liveMicActive) return;
     if (voiceState !== 'LISTENING' && voiceState !== 'SPEAKING' && voiceState !== 'TRANSCRIBING') {
@@ -91,23 +92,33 @@ export const VoiceView: React.FC = () => {
       setBands([0, 0, 0]);
       return;
     }
+    if (reducedMotion) {
+      setAudioLevel(0.32);
+      setBands([0.32, 0.38, 0.3]);
+      return;
+    }
 
     let phase = 0;
     let id = 0;
-    const tick = () => {
-      phase += 0.14;
-      const lvl = 0.25 + Math.abs(Math.sin(phase)) * 0.45 + Math.abs(Math.cos(phase * 1.7)) * 0.2;
-      setAudioLevel(Math.min(1, lvl));
-      setBands([
-        Math.min(1, 0.2 + Math.abs(Math.sin(phase * 0.9)) * 0.7),
-        Math.min(1, 0.2 + Math.abs(Math.sin(phase * 1.4 + 1)) * 0.7),
-        Math.min(1, 0.2 + Math.abs(Math.cos(phase * 1.8)) * 0.65),
-      ]);
+    let lastEmit = 0;
+    const tick = (now: number) => {
+      if (now - lastEmit >= 42) {
+        lastEmit = now;
+        phase += 0.24;
+        const lvl =
+          0.25 + Math.abs(Math.sin(phase)) * 0.42 + Math.abs(Math.cos(phase * 1.7)) * 0.2;
+        setAudioLevel(Math.min(1, lvl));
+        setBands([
+          Math.min(1, 0.2 + Math.abs(Math.sin(phase * 0.9)) * 0.68),
+          Math.min(1, 0.2 + Math.abs(Math.sin(phase * 1.4 + 1)) * 0.68),
+          Math.min(1, 0.2 + Math.abs(Math.cos(phase * 1.8)) * 0.62),
+        ]);
+      }
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [voiceState, liveMicActive]);
+  }, [voiceState, liveMicActive, reducedMotion]);
 
   const startLiveMicAnalysis = async (): Promise<boolean> => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -115,7 +126,9 @@ export const VoiceView: React.FC = () => {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AudioCtx();
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
@@ -128,27 +141,31 @@ export const VoiceView: React.FC = () => {
       setLiveMicActive(true);
 
       const data = new Uint8Array(analyser.frequencyBinCount);
-      const loop = () => {
-        analyser.getByteFrequencyData(data);
-        let sum = 0;
-        let low = 0;
-        let mid = 0;
-        let high = 0;
-        const len = data.length || 1;
-        for (let i = 0; i < len; i++) {
-          const val = data[i] / 255;
-          sum += val;
-          if (i < len * 0.25) low += val;
-          else if (i < len * 0.6) mid += val;
-          else high += val;
+      let lastEmit = 0;
+      const loop = (now: number) => {
+        if (now - lastEmit >= 42) {
+          lastEmit = now;
+          analyser.getByteFrequencyData(data);
+          let sum = 0;
+          let low = 0;
+          let mid = 0;
+          let high = 0;
+          const len = data.length || 1;
+          for (let i = 0; i < len; i++) {
+            const val = data[i] / 255;
+            sum += val;
+            if (i < len * 0.25) low += val;
+            else if (i < len * 0.6) mid += val;
+            else high += val;
+          }
+          const avg = Math.min(1, (sum / len) * 2.2);
+          setAudioLevel(avg);
+          setBands([
+            Math.min(1, (low / Math.max(1, len * 0.25)) * 1.8),
+            Math.min(1, (mid / Math.max(1, len * 0.35)) * 2.0),
+            Math.min(1, (high / Math.max(1, len * 0.4)) * 2.2),
+          ]);
         }
-        const avg = Math.min(1, (sum / len) * 2.2);
-        setAudioLevel(avg);
-        setBands([
-          Math.min(1, (low / Math.max(1, len * 0.25)) * 1.8),
-          Math.min(1, (mid / Math.max(1, len * 0.35)) * 2.0),
-          Math.min(1, (high / Math.max(1, len * 0.4)) * 2.2),
-        ]);
         rafRef.current = requestAnimationFrame(loop);
       };
       rafRef.current = requestAnimationFrame(loop);
@@ -161,8 +178,10 @@ export const VoiceView: React.FC = () => {
   const stateLabelMap: Record<VoiceState, string> = {
     IDLE: 'Ketuk orb atau mikrofon untuk mulai',
     PERMISSION_EXPLAINER: 'Penjelasan Izin Mikrofon',
-    LISTENING: liveMicActive ? 'Mendengarkan suara Anda secara langsung...' : 'Mendengarkan (Demo interaktif)...',
-    TRANSCRIBING: 'Memproses transkrip...',
+    LISTENING: liveMicActive
+      ? 'Visualisasi mikrofon aktif (Speech-to-text sim di Phase 1)'
+      : 'Mendengarkan (Demo interaktif)...',
+    TRANSCRIBING: 'Memproses transkrip preview...',
     ROUTING: 'Menentukan workspace tujuan...',
     WORKING: 'Menyiapkan konteks tugas...',
     SPEAKING: 'Menyampaikan hasil (Preview)',
@@ -230,10 +249,10 @@ export const VoiceView: React.FC = () => {
     if (voiceState === 'IDLE' || voiceState === 'CANCELLED' || voiceState === 'ERROR') {
       if (!settings.micPermissionSimulated) {
         setVoiceState('PERMISSION_EXPLAINER');
-        setAssistantSpeech('Mikrofon hanya diaktifkan saat Anda memulai NawakLive.');
+        setAssistantSpeech('Mikrofon hanya diaktifkan saat Anda memulai NawakVoice.');
       } else {
         setVoiceState('LISTENING');
-        setAssistantSpeech('Silakan berbicara — orb bereaksi terhadap suara Anda.');
+        setAssistantSpeech('Silakan berbicara — orb bereaksi terhadap audio mikrofon.');
         const granted = await startLiveMicAnalysis();
         if (!granted) {
           showToast('Mikrofon browser tidak tersedia; menjalankan mode reaktif demo.');
@@ -246,7 +265,7 @@ export const VoiceView: React.FC = () => {
       clearTimers();
       stopAudioMonitoring();
       setVoiceState('PAUSED');
-      setAssistantSpeech('Sesi NawakLive dijeda.');
+      setAssistantSpeech('Sesi NawakVoice dijeda.');
       return;
     }
 
@@ -269,7 +288,9 @@ export const VoiceView: React.FC = () => {
     clearTimers();
     stopAudioMonitoring();
     setVoiceState('ERROR');
-    setAssistantSpeech('Simulasi: Suara tidak terdengar jelas. Silakan coba lagi atau gunakan input teks.');
+    setAssistantSpeech(
+      'Simulasi: Suara tidak terdengar jelas. Silakan coba lagi atau gunakan input teks.'
+    );
   };
 
   const scriptedSamples = [
@@ -281,30 +302,52 @@ export const VoiceView: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#070910] text-white flex flex-col justify-between px-4 sm:px-6 py-4 relative overflow-hidden">
-      {/* Bottom Subtle Violet Aura matching Gambar 5 */}
+    <div
+      style={{
+        backgroundColor: 'var(--md-background)',
+        color: 'var(--md-on-background)',
+      }}
+      className="min-h-[100dvh] flex flex-col justify-between px-4 sm:px-6 py-4 pt-safe pb-safe relative overflow-hidden"
+    >
+      {/* Subtle bottom atmospheric glow bound to active palette orb glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[520px] h-[280px] rounded-full blur-3xl opacity-30 bg-violet-600/45"
+        style={{ backgroundColor: 'var(--md-voice-orb-glow)' }}
+        className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[520px] h-[280px] rounded-full blur-3xl opacity-35"
       />
 
-      {/* Top Bar (Gambar 5 Layout) */}
+      {/* Top Bar */}
       <header className="relative z-10 w-full max-w-2xl mx-auto flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => {
+            clearTimers();
             stopAudioMonitoring();
             navigate('home');
           }}
           aria-label="Kembali ke Beranda"
-          className="w-11 h-11 rounded-full bg-white/8 hover:bg-white/15 inline-flex items-center justify-center transition-colors"
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
 
-        <div className="px-4 py-1.5 rounded-full bg-white/8 border border-white/10 text-xs font-medium text-slate-200 flex items-center gap-2">
-          <span>NawakLive</span>
-          <span className="text-slate-400">· {liveMicActive ? 'Mic Live' : 'Preview'}</span>
+        <div
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="px-4 py-1.5 rounded-full border text-xs font-medium flex items-center gap-2 nawak-card-surface"
+        >
+          <span className="font-semibold">NawakVoice</span>
+          <span style={{ color: 'var(--md-on-surface-variant)' }}>
+            · {liveMicActive ? 'Mic Visualizer' : 'Preview'}
+          </span>
         </div>
 
         <button
@@ -314,9 +357,14 @@ export const VoiceView: React.FC = () => {
             showToast(speakerOn ? 'Audio output dimatikan (Demo)' : 'Audio output aktif (Demo)');
           }}
           aria-label="Toggle audio output"
-          className="w-11 h-11 rounded-full bg-white/8 hover:bg-white/15 inline-flex items-center justify-center transition-colors"
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+            color: speakerOn ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
+          }}
+          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
         >
-          {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5 text-slate-400" />}
+          {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
         </button>
       </header>
 
@@ -330,29 +378,43 @@ export const VoiceView: React.FC = () => {
           onPressOrb={handleMicOrOrbTap}
         />
 
-        {/* Subtle reactive level meter when listening/speaking */}
+        {/* Subtle reactive level meter */}
         {(voiceState === 'LISTENING' || voiceState === 'SPEAKING') && (
           <div className="flex items-center justify-center gap-1.5 h-5" aria-hidden="true">
             {[bands[0], (bands[0] + bands[1]) / 2, audioLevel, bands[1], bands[2]].map((val, i) => (
               <span
                 key={i}
-                className="w-1 rounded-full bg-gradient-to-t from-cyan-400 to-fuchsia-400 transition-all duration-75"
-                style={{ height: `${Math.max(5, Math.round(val * 20))}px` }}
+                className="w-1 rounded-full m3-transition"
+                style={{
+                  background:
+                    'linear-gradient(to top, var(--md-voice-orb-base), var(--md-voice-orb-highlight))',
+                  height: `${Math.max(5, Math.round((reducedMotion ? 0.35 : val) * 20))}px`,
+                }}
               />
             ))}
           </div>
         )}
 
         {voiceState === 'PERMISSION_EXPLAINER' ? (
-          <div className="w-full max-w-md p-5 rounded-3xl bg-white/5 border border-white/12 space-y-4 text-left backdrop-blur-md">
-            <div className="flex items-center gap-2.5 text-cyan-300">
+          <div
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-full max-w-md p-5 rounded-3xl border space-y-4 text-left nawak-card-surface shadow-lg"
+          >
+            <div style={{ color: 'var(--md-primary)' }} className="flex items-center gap-2.5">
               <ShieldCheck className="w-5 h-5 shrink-0" />
-              <h2 className="font-display font-semibold text-base">
-                Izin Mikrofon NawakLive
-              </h2>
+              <h2 className="font-display font-semibold text-base">Izin Mikrofon NawakVoice</h2>
             </div>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              NawakLive tidak pernah mengaktifkan mikrofon secara diam-diam. Pilih untuk mengaktifkan mikrofon perangkat agar orb bergerak sesuai suara Anda, atau gunakan mode demo terskrip.
+            <p
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="text-xs sm:text-sm leading-relaxed"
+            >
+              NawakVoice tidak pernah mengaktifkan mikrofon di latar belakang. Mikrofon hanya
+              menggerakkan visualisasi orb pada Phase 1 (transkripsi suara & AI voice live belum
+              terhubung). Anda juga dapat memakai perintah demo di bawah.
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -360,13 +422,17 @@ export const VoiceView: React.FC = () => {
                 onClick={async () => {
                   updateSettings({ micPermissionSimulated: true });
                   setVoiceState('LISTENING');
-                  setAssistantSpeech('Silakan berbicara — orb merespons suara Anda.');
+                  setAssistantSpeech('Silakan berbicara — orb merespons audio mikrofon.');
                   const ok = await startLiveMicAnalysis();
                   if (!ok) {
                     showToast('Izin mikrofon ditolak/tidak tersedia; menjalankan mode reaktif demo.');
                   }
                 }}
-                className="flex-1 min-h-[44px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="flex-1 min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap m3-transition m3-pressable"
               >
                 Aktifkan Mikrofon
               </button>
@@ -376,7 +442,11 @@ export const VoiceView: React.FC = () => {
                   updateSettings({ micPermissionSimulated: true });
                   runScriptedCommand('Buatkan caption Instagram untuk peluncuran produk');
                 }}
-                className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-xs sm:text-sm font-medium whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap m3-transition m3-pressable"
               >
                 Mode Demo
               </button>
@@ -386,7 +456,8 @@ export const VoiceView: React.FC = () => {
                   setVoiceState('IDLE');
                   setAssistantSpeech(t.voiceGreeting);
                 }}
-                className="min-h-[44px] px-3 rounded-xl text-xs text-slate-400 hover:text-white"
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="min-h-[44px] px-3 rounded-xl text-xs hover:bg-[var(--md-selected)]"
               >
                 Batal
               </button>
@@ -398,7 +469,14 @@ export const VoiceView: React.FC = () => {
               {assistantSpeech}
             </h1>
             {transcript && (
-              <p className="text-sm text-cyan-300 bg-white/5 border border-white/10 rounded-2xl px-4 py-2.5">
+              <p
+                style={{
+                  backgroundColor: 'var(--md-primary-container)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-primary-container)',
+                }}
+                className="text-sm border rounded-2xl px-4 py-2.5 font-medium"
+              >
                 “{transcript}”
               </p>
             )}
@@ -407,11 +485,21 @@ export const VoiceView: React.FC = () => {
 
         {/* Routed Task Card */}
         {routedResult && (
-          <div className="w-full max-w-md p-4 rounded-2xl bg-white/5 border border-white/15 text-left space-y-3 backdrop-blur-md">
-            <div className="flex items-center justify-between text-xs text-slate-400">
+          <div
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-full max-w-md p-4 rounded-2xl border text-left space-y-3 nawak-card-surface shadow-sm"
+          >
+            <div
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="flex items-center justify-between text-xs"
+            >
               <span>
                 Tujuan:{' '}
-                <strong className="text-white">
+                <strong style={{ color: 'var(--md-on-surface)' }}>
                   {routedResult.routing.destination === 'STUDIO'
                     ? 'NawakStudio'
                     : routedResult.routing.destination === 'NGOBROL'
@@ -421,10 +509,18 @@ export const VoiceView: React.FC = () => {
               </span>
               <span className="font-mono">PREVIEW_ONLY</span>
             </div>
-            <p className="text-xs text-slate-300">{routedResult.routing.reason}</p>
+            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+              {routedResult.routing.reason}
+            </p>
 
             {routedResult.routing.requiresApproval && (
-              <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs text-amber-200 flex items-start gap-2">
+              <div
+                style={{
+                  backgroundColor: 'var(--md-warning-container)',
+                  color: 'var(--md-on-warning-container)',
+                }}
+                className="p-2.5 rounded-xl text-xs flex items-start gap-2"
+              >
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{routedResult.routing.approvalReason}</span>
               </div>
@@ -450,7 +546,11 @@ export const VoiceView: React.FC = () => {
                     }
                     navigate('ngobrol');
                   }}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-medium inline-flex items-center gap-1.5"
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   Lanjutkan di Ngobrol
@@ -466,7 +566,7 @@ export const VoiceView: React.FC = () => {
                     stopAudioMonitoring();
                     if (routedResult.routing.destination === 'NEEDS_CLARIFICATION') {
                       createRoutedTask({
-                        prompt: transcript || 'Project baru dari NawakLive',
+                        prompt: transcript || 'Project baru dari NawakVoice',
                         originSurface: 'Voice',
                         routing: routeIntent({
                           text: transcript || 'Project baru',
@@ -477,7 +577,11 @@ export const VoiceView: React.FC = () => {
                     }
                     navigate('studio');
                   }}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-xs font-medium inline-flex items-center gap-1.5"
+                  style={{
+                    backgroundColor: 'var(--md-secondary-container)',
+                    color: 'var(--md-on-secondary-container)',
+                  }}
+                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
                 >
                   <Layers className="w-3.5 h-3.5" />
                   Buka di Studio
@@ -490,8 +594,8 @@ export const VoiceView: React.FC = () => {
 
         {/* Scripted Demo Triggers */}
         <div className="w-full max-w-lg space-y-2 pt-1">
-          <p className="text-[11px] text-slate-400">
-            Uji perintah cepat atau bicara langsung ke mikrofon setelah diaktifkan:
+          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px]">
+            Simulasi perintah cepat (Phase 1 preview) atau aktifkan mikrofon untuk visualisasi orb:
           </p>
           <div className="flex flex-wrap justify-center gap-1.5">
             {scriptedSamples.map((cmd) => (
@@ -503,7 +607,12 @@ export const VoiceView: React.FC = () => {
                   stopAudioMonitoring();
                   runScriptedCommand(cmd);
                 }}
-                className="min-h-[34px] px-3 rounded-xl bg-white/6 hover:bg-white/12 border border-white/10 text-xs text-slate-200 transition-colors"
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="min-h-[34px] px-3 rounded-xl border text-xs m3-transition m3-pressable hover:bg-[var(--md-selected)]"
               >
                 “{cmd}”
               </button>
@@ -511,7 +620,12 @@ export const VoiceView: React.FC = () => {
             <button
               type="button"
               onClick={triggerSimulatedError}
-              className="min-h-[34px] px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-xs text-rose-300 transition-colors"
+              style={{
+                backgroundColor: 'var(--md-error-container)',
+                borderColor: 'var(--md-error)',
+                color: 'var(--md-on-error-container)',
+              }}
+              className="min-h-[34px] px-3 rounded-xl border text-xs m3-transition m3-pressable"
             >
               Simulasi Error
             </button>
@@ -519,7 +633,7 @@ export const VoiceView: React.FC = () => {
         </div>
       </main>
 
-      {/* Bottom Controls (Gambar 5 Layout) */}
+      {/* Bottom Controls */}
       <footer className="relative z-10 w-full max-w-md mx-auto pb-safe space-y-4">
         {keyboardOpen && (
           <form
@@ -532,25 +646,37 @@ export const VoiceView: React.FC = () => {
               setKeyboardInput('');
               setKeyboardOpen(false);
             }}
-            className="flex items-center gap-2 p-2 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md"
+            style={{
+              backgroundColor: 'var(--md-composer-surface)',
+              borderColor: 'var(--md-outline-variant)',
+            }}
+            className="flex items-center gap-2 p-2 rounded-2xl border shadow-md nawak-card-surface"
           >
             <input
               type="text"
               value={keyboardInput}
               onChange={(e) => setKeyboardInput(e.target.value)}
-              placeholder="Ketik perintah untuk NawakLive..."
-              className="flex-1 bg-transparent px-2.5 text-sm text-white placeholder:text-slate-400 focus:outline-none"
+              placeholder="Ketik perintah untuk NawakVoice..."
+              style={{ color: 'var(--md-on-surface)' }}
+              className="flex-1 bg-transparent px-2.5 text-sm placeholder:opacity-60 focus:outline-none"
             />
             <button
               type="submit"
-              className="min-h-[40px] px-4 rounded-xl bg-blue-600 text-xs font-medium"
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
             >
               Kirim
             </button>
           </form>
         )}
 
-        <div className="text-center text-xs font-medium text-slate-300">
+        <div
+          style={{ color: 'var(--md-on-surface-variant)' }}
+          className="text-center text-xs font-medium"
+        >
           {stateLabelMap[voiceState]}
         </div>
 
@@ -559,7 +685,11 @@ export const VoiceView: React.FC = () => {
             type="button"
             onClick={() => setKeyboardOpen((k) => !k)}
             aria-label="Input teks alternatif"
-            className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/15 inline-flex items-center justify-center transition-colors"
+            style={{
+              backgroundColor: 'var(--md-surface-container-high)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
           >
             <Keyboard className="w-5 h-5" />
           </button>
@@ -568,13 +698,16 @@ export const VoiceView: React.FC = () => {
             type="button"
             onClick={handleMicOrOrbTap}
             aria-label="Kontrol mikrofon utama"
-            className={`w-16 h-16 rounded-full inline-flex items-center justify-center transition-transform active:scale-95 ${
-              voiceState === 'LISTENING'
-                ? 'bg-violet-500 ring-8 ring-violet-500/25'
-                : voiceState === 'PAUSED'
-                  ? 'bg-amber-500'
-                  : 'bg-gradient-to-br from-blue-500 to-violet-600 shadow-lg shadow-violet-500/30'
-            }`}
+            style={{
+              backgroundColor:
+                voiceState === 'PAUSED' ? 'var(--md-warning)' : 'var(--md-primary)',
+              color: voiceState === 'PAUSED' ? 'var(--md-on-warning)' : 'var(--md-on-primary)',
+              boxShadow:
+                voiceState === 'LISTENING'
+                  ? '0 0 0 8px var(--md-primary-container)'
+                  : '0 8px 24px -6px var(--md-voice-orb-glow)',
+            }}
+            className="w-16 h-16 rounded-full inline-flex items-center justify-center m3-transition m3-pressable"
           >
             {voiceState === 'LISTENING' || voiceState === 'SPEAKING' ? (
               <Pause className="w-7 h-7" />
@@ -589,7 +722,11 @@ export const VoiceView: React.FC = () => {
             type="button"
             onClick={handleCancelVoice}
             aria-label="Batalkan atau akhiri sesi suara"
-            className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/15 inline-flex items-center justify-center transition-colors"
+            style={{
+              backgroundColor: 'var(--md-surface-container-high)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
           >
             <X className="w-5 h-5" />
           </button>
