@@ -6,35 +6,43 @@ export const SplashBoot: React.FC = () => {
   const { dismissSplash, onboarding } = useApp();
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F8F9FC] dark:bg-[#0B0E14] px-6 transition-opacity duration-300">
+    <div
+      style={{
+        backgroundColor: 'var(--md-background)',
+        color: 'var(--md-on-background)',
+      }}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 m3-transition"
+    >
       <div className="flex flex-col items-center text-center max-w-xs">
         <div className="relative mb-6">
           <NawakAppIcon
             iconStyleId={onboarding.appIconStyle}
             size={84}
-            className="rounded-3xl shadow-xl shadow-blue-500/10"
+            className="rounded-3xl shadow-xl"
             alt="NawakAi Launcher"
           />
         </div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          NawakAi
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+        <h1 className="font-display text-2xl font-bold tracking-tight">NawakAi</h1>
+        <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-1.5 text-sm">
           Satu asisten, banyak ruang kerja.
         </p>
-        <div className="mt-6 w-32 h-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div
+          style={{ backgroundColor: 'var(--md-surface-container-highest)' }}
+          className="mt-6 w-32 h-1.5 rounded-full overflow-hidden"
+        >
           <div
-            className="h-full rounded-full transition-all duration-500"
+            className="h-full rounded-full m3-transition"
             style={{
               width: onboarding.completed ? '100%' : '72%',
-              backgroundColor: 'var(--nawak-accent)',
+              backgroundColor: 'var(--md-primary)',
             }}
           />
         </div>
         <button
           type="button"
           onClick={dismissSplash}
-          className="mt-8 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white min-h-[44px] px-4"
+          style={{ color: 'var(--md-on-surface-variant)' }}
+          className="mt-8 text-xs font-medium min-h-[44px] px-4 rounded-xl m3-transition m3-pressable hover:opacity-80"
         >
           Lanjutkan
         </button>

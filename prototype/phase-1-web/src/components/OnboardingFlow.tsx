@@ -92,29 +92,43 @@ export const OnboardingFlow: React.FC = () => {
     title: string;
     desc: string;
     icon: React.ReactNode;
+    chipBg: string;
+    chipFg: string;
   }[] = [
     {
       id: 'ngobrol',
       title: 'Asisten Harian (NawakNgobrol)',
       desc: 'Tanya jawab cepat, menulis caption, meringkas PDF, dan menyusun dokumen.',
-      icon: <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400" />,
+      icon: <MessageSquare className="w-5 h-5" />,
+      chipBg: 'var(--md-primary-container)',
+      chipFg: 'var(--md-on-primary-container)',
     },
     {
       id: 'studio',
       title: 'Bangun Aplikasi & Web (NawakStudio)',
       desc: 'Workspace project multi-file untuk Android, website, game, dan debugging.',
-      icon: <Layers className="w-5 h-5 text-violet-600 dark:text-violet-400" />,
+      icon: <Layers className="w-5 h-5" />,
+      chipBg: 'var(--md-secondary-container)',
+      chipFg: 'var(--md-on-secondary-container)',
     },
     {
       id: 'voice',
-      title: 'Produktivitas Suara (NawakLive)',
+      title: 'Produktivitas Suara (NawakVoice)',
       desc: 'Mulai tugas lewat suara lalu lanjutkan konteksnya di Ngobrol atau Studio.',
-      icon: <Mic className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
+      icon: <Mic className="w-5 h-5" />,
+      chipBg: 'var(--md-tertiary-container)',
+      chipFg: 'var(--md-on-tertiary-container)',
     },
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8F9FC] dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100 flex flex-col">
+    <div
+      style={{
+        backgroundColor: 'var(--md-background)',
+        color: 'var(--md-on-background)',
+      }}
+      className="min-h-[100dvh] flex flex-col pt-safe pb-safe"
+    >
       {/* Top Progress Bar */}
       <header className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
@@ -123,7 +137,7 @@ export const OnboardingFlow: React.FC = () => {
               type="button"
               onClick={goBack}
               aria-label="Kembali"
-              className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+              className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -132,15 +146,24 @@ export const OnboardingFlow: React.FC = () => {
               <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={36} />
             </div>
           )}
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+          <span
+            style={{ color: 'var(--md-on-surface-variant)' }}
+            className="text-xs font-medium tabular-nums"
+          >
             Langkah {step + 1} dari {totalSteps}
           </span>
         </div>
 
-        <div className="flex-1 max-w-[180px] h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div
+          style={{ backgroundColor: 'var(--md-surface-container-highest)' }}
+          className="flex-1 max-w-[180px] h-1.5 rounded-full overflow-hidden"
+        >
           <div
-            className="h-full bg-blue-600 dark:bg-blue-500 rounded-full transition-all duration-200"
-            style={{ width: `${((step + 1) / totalSteps) * 100}%` }}
+            className="h-full rounded-full m3-transition"
+            style={{
+              width: `${((step + 1) / totalSteps) * 100}%`,
+              backgroundColor: 'var(--md-primary)',
+            }}
           />
         </div>
 
@@ -148,7 +171,8 @@ export const OnboardingFlow: React.FC = () => {
           <button
             type="button"
             onClick={skipStep}
-            className="min-h-[44px] px-3 text-sm font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white whitespace-nowrap"
+            style={{ color: 'var(--md-on-surface-variant)' }}
+            className="min-h-[44px] px-3 text-sm font-medium whitespace-nowrap rounded-xl m3-transition hover:bg-[var(--md-selected)]"
           >
             Lewati
           </button>
@@ -164,10 +188,10 @@ export const OnboardingFlow: React.FC = () => {
             <div className="flex items-center gap-4">
               <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={68} />
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
                   NawakAi vNext · Phase 1 Prototype
                 </p>
-                <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                <p style={{ color: 'var(--md-primary)' }} className="text-sm font-semibold">
                   Personal AI Work Operating System
                 </p>
               </div>
@@ -177,32 +201,53 @@ export const OnboardingFlow: React.FC = () => {
               <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-balance leading-[1.15]">
                 Satu AI. Banyak hal bisa selesai.
               </h1>
-              <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+              <p
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-base leading-relaxed max-w-xl"
+              >
                 Gabungkan obrolan harian di <strong>NawakNgobrol</strong>, pembangunan aplikasi di{' '}
                 <strong>NawakStudio</strong>, dan kendali suara terpadu lewat{' '}
-                <strong>NawakLive</strong> dalam satu konteks tugas.
+                <strong>NawakVoice</strong> dalam satu konteks tugas.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10">
-                <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400 mb-2" />
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="p-4 rounded-2xl border nawak-card-surface"
+              >
+                <MessageSquare style={{ color: 'var(--md-primary)' }} className="w-5 h-5 mb-2" />
                 <h2 className="font-display font-semibold text-sm">NawakNgobrol</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
                   Menulis, meringkas file, dan riset ringan.
                 </p>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10">
-                <Layers className="w-5 h-5 text-violet-600 dark:text-violet-400 mb-2" />
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="p-4 rounded-2xl border nawak-card-surface"
+              >
+                <Layers style={{ color: 'var(--md-secondary)' }} className="w-5 h-5 mb-2" />
                 <h2 className="font-display font-semibold text-sm">NawakStudio</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
                   Workspace project Android, web, dan kode.
                 </p>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10">
-                <Mic className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mb-2" />
-                <h2 className="font-display font-semibold text-sm">NawakLive</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="p-4 rounded-2xl border nawak-card-surface"
+              >
+                <Mic style={{ color: 'var(--md-tertiary)' }} className="w-5 h-5 mb-2" />
+                <h2 className="font-display font-semibold text-sm">NawakVoice</h2>
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
                   Orb suara interaktif yang meneruskan konteks tugas.
                 </p>
               </div>
@@ -212,7 +257,11 @@ export const OnboardingFlow: React.FC = () => {
               <button
                 type="button"
                 onClick={goNext}
-                className="min-h-[48px] px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors"
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="min-h-[48px] px-6 rounded-2xl font-medium text-sm inline-flex items-center justify-center gap-2 m3-transition m3-pressable hover:opacity-95 shadow-sm"
               >
                 Mulai
                 <ArrowRight className="w-4 h-4" />
@@ -220,7 +269,12 @@ export const OnboardingFlow: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowHowItWorks(true)}
-                className="min-h-[48px] px-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium inline-flex items-center justify-center transition-colors"
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="min-h-[48px] px-5 rounded-2xl border text-sm font-medium inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
               >
                 Lihat cara kerja
               </button>
@@ -234,7 +288,7 @@ export const OnboardingFlow: React.FC = () => {
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
                 Pilih bahasa utama
               </h1>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
                 Pengaturan ini disimpan secara lokal dan dapat diubah kapan saja di Settings.
               </p>
             </div>
@@ -247,24 +301,26 @@ export const OnboardingFlow: React.FC = () => {
                     key={opt.value}
                     type="button"
                     onClick={() => updateOnboarding({ language: opt.value })}
-                    className={`w-full text-left p-4 rounded-2xl border transition-colors flex items-center justify-between gap-4 min-h-[64px] ${
-                      selected
-                        ? 'bg-blue-50/70 dark:bg-blue-500/10 border-blue-600 dark:border-blue-400'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
-                    }`}
+                    style={{
+                      backgroundColor: selected
+                        ? 'var(--md-primary-container)'
+                        : 'var(--md-surface-container-low)',
+                      borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                      color: selected ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
+                    }}
+                    className="w-full text-left p-4 rounded-2xl border m3-transition m3-pressable flex items-center justify-between gap-4 min-h-[64px]"
                   >
                     <div>
                       <div className="font-medium text-sm">{opt.title}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        {opt.subtitle}
-                      </div>
+                      <div className="text-xs opacity-80 mt-0.5">{opt.subtitle}</div>
                     </div>
                     <div
-                      className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-                        selected
-                          ? 'bg-blue-600 border-blue-600 text-white'
-                          : 'border-slate-300 dark:border-slate-600'
-                      }`}
+                      style={{
+                        backgroundColor: selected ? 'var(--md-primary)' : 'transparent',
+                        borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline)',
+                        color: 'var(--md-on-primary)',
+                      }}
+                      className="w-5 h-5 rounded-full flex items-center justify-center border shrink-0"
                     >
                       {selected && <Check className="w-3.5 h-3.5" />}
                     </div>
@@ -281,8 +337,8 @@ export const OnboardingFlow: React.FC = () => {
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
                 Personalisasi ruang kerja
               </h1>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-                Tambahkan nama panggilan opsional dan pilih tema warna yang paling nyaman.
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
+                Tambahkan nama panggilan opsional dan pilih salah satu dari 5 palet warna NawakAi.
               </p>
             </div>
 
@@ -299,14 +355,29 @@ export const OnboardingFlow: React.FC = () => {
                   updateOnboarding({ nickname: e.target.value });
                 }}
                 placeholder="Misalnya: Ferry, Nawak, atau Raka"
-                className="w-full min-h-[48px] px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full min-h-[48px] px-4 rounded-2xl border text-sm focus:outline-none"
               />
-              {nicknameError && <p className="text-xs text-rose-600 dark:text-rose-400">{nicknameError}</p>}
+              {nicknameError && (
+                <p style={{ color: 'var(--md-error)' }} className="text-xs">
+                  {nicknameError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
-              <span className="block text-sm font-medium">Tema tampilan</span>
-              <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-white/10">
+              <span className="block text-sm font-medium">Mode tampilan</span>
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl border"
+              >
                 {themeOptions.map((t) => {
                   const active = onboarding.themeMode === t.value;
                   return (
@@ -314,10 +385,16 @@ export const OnboardingFlow: React.FC = () => {
                       key={t.value}
                       type="button"
                       onClick={() => updateOnboarding({ themeMode: t.value })}
-                      className={`min-h-[44px] rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                      style={
                         active
-                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          ? {
+                              backgroundColor: 'var(--md-surface-container-lowest)',
+                              color: 'var(--md-on-surface)',
+                            }
+                          : { color: 'var(--md-on-surface-variant)' }
+                      }
+                      className={`min-h-[44px] rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 m3-transition m3-pressable ${
+                        active ? 'shadow-sm' : ''
                       }`}
                     >
                       {t.icon}
@@ -330,12 +407,18 @@ export const OnboardingFlow: React.FC = () => {
 
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Warna tema aplikasi</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-sm font-medium">Palet warna aplikasi</span>
+                <span style={{ color: 'var(--md-primary)' }} className="text-xs font-semibold">
                   {activeColorTheme.name}
                 </span>
               </div>
-              <div className="grid grid-cols-5 gap-2 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10">
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="grid grid-cols-5 gap-2 p-3 rounded-2xl border"
+              >
                 {APP_COLOR_THEMES.map((ct) => {
                   const selected = onboarding.appColorTheme === ct.id;
                   return (
@@ -343,17 +426,25 @@ export const OnboardingFlow: React.FC = () => {
                       key={ct.id}
                       type="button"
                       onClick={() => updateOnboarding({ appColorTheme: ct.id })}
-                      className="flex flex-col items-center gap-1.5 py-1"
+                      className="flex flex-col items-center gap-1.5 py-1 m3-pressable"
                     >
                       <span
-                        className={`w-11 h-11 rounded-full transition-transform ${
-                          selected ? 'ring-2 ring-offset-2 ring-blue-500 scale-105' : 'hover:scale-105'
+                        className={`w-11 h-11 rounded-full m3-transition ${
+                          selected ? 'scale-105' : 'hover:scale-105 opacity-85'
                         }`}
-                        style={{ background: ct.swatchGradient }}
+                        style={{
+                          background: ct.swatchGradient,
+                          boxShadow: selected
+                            ? `0 0 0 2px var(--md-background), 0 0 0 4px var(--md-primary)`
+                            : 'inset 0 0 0 1px rgba(0,0,0,0.08)',
+                        }}
                       />
                       <span
-                        className={`text-xs ${
-                          selected ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'
+                        style={{
+                          color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
+                        }}
+                        className={`text-[11px] text-center truncate w-full ${
+                          selected ? 'font-semibold' : ''
                         }`}
                       >
                         {ct.name}
@@ -372,7 +463,7 @@ export const OnboardingFlow: React.FC = () => {
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
                 Pilih fokus pekerjaan Anda
               </h1>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
                 Bisa pilih lebih dari satu atau lewati. Semua ruang kerja tetap bisa diakses kapan saja.
               </p>
             </div>
@@ -385,27 +476,32 @@ export const OnboardingFlow: React.FC = () => {
                     key={opt.id}
                     type="button"
                     onClick={() => toggleFocusArea(opt.id)}
-                    className={`w-full text-left p-4 rounded-2xl border transition-colors flex items-start gap-3.5 ${
-                      selected
-                        ? 'bg-blue-50/70 dark:bg-blue-500/10 border-blue-600 dark:border-blue-400'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
-                    }`}
+                    style={{
+                      backgroundColor: selected
+                        ? 'var(--md-primary-container)'
+                        : 'var(--md-surface-container-low)',
+                      borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                      color: selected ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
+                    }}
+                    className="w-full text-left p-4 rounded-2xl border m3-transition m3-pressable flex items-start gap-3.5"
                   >
-                    <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0">
+                    <div
+                      style={{ backgroundColor: opt.chipBg, color: opt.chipFg }}
+                      className="p-2.5 rounded-xl shrink-0"
+                    >
                       {opt.icon}
                     </div>
                     <div className="flex-1">
                       <div className="font-medium text-sm">{opt.title}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        {opt.desc}
-                      </div>
+                      <div className="text-xs opacity-80 mt-1">{opt.desc}</div>
                     </div>
                     <div
-                      className={`w-5 h-5 mt-1 rounded-md flex items-center justify-center border shrink-0 ${
-                        selected
-                          ? 'bg-blue-600 border-blue-600 text-white'
-                          : 'border-slate-300 dark:border-slate-600'
-                      }`}
+                      style={{
+                        backgroundColor: selected ? 'var(--md-primary)' : 'transparent',
+                        borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline)',
+                        color: 'var(--md-on-primary)',
+                      }}
+                      className="w-5 h-5 mt-1 rounded-md flex items-center justify-center border shrink-0"
                     >
                       {selected && <Check className="w-3.5 h-3.5" />}
                     </div>
@@ -422,43 +518,79 @@ export const OnboardingFlow: React.FC = () => {
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
                 Izin hanya saat dibutuhkan
               </h1>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
                 NawakAi tidak menyalakan mikrofon di latar belakang dan tidak memaksa akses file saat onboarding.
               </p>
             </div>
 
             <div className="space-y-3">
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 flex items-start gap-3.5">
-                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="p-4 rounded-2xl border flex items-start gap-3.5"
+              >
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-primary-container)',
+                    color: 'var(--md-on-primary-container)',
+                  }}
+                  className="p-2.5 rounded-xl shrink-0"
+                >
                   <Mic className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="font-medium text-sm">Mikrofon hanya untuk NawakLive</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Izin mikrofon baru dijelaskan dan diminta ketika Anda menekan tombol mikrofon di layar NawakLive.
+                  <h2 className="font-medium text-sm">Mikrofon hanya untuk NawakVoice</h2>
+                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
+                    Izin mikrofon baru dijelaskan dan diminta ketika Anda menekan tombol mikrofon di layar NawakVoice.
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 flex items-start gap-3.5">
-                <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="p-4 rounded-2xl border flex items-start gap-3.5"
+              >
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-success-container)',
+                    color: 'var(--md-on-success-container)',
+                  }}
+                  className="p-2.5 rounded-xl shrink-0"
+                >
                   <FolderOpen className="w-5 h-5" />
                 </div>
                 <div>
                   <h2 className="font-medium text-sm">Pemilih file saat Anda melampirkan berkas</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
                     Akses file hanya dipanggil saat Anda menekan tombol lampirkan (+) pada composer atau mengimpor project di Studio.
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 flex items-start gap-3.5">
-                <div className="p-2.5 rounded-xl bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 shrink-0">
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="p-4 rounded-2xl border flex items-start gap-3.5"
+              >
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-secondary-container)',
+                    color: 'var(--md-on-secondary-container)',
+                  }}
+                  className="p-2.5 rounded-xl shrink-0"
+                >
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
                   <h2 className="font-medium text-sm">Persetujuan sebelum aksi berdampak tinggi</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
                     Aksi seperti publikasi, penghapusan, atau pengiriman eksternal selalu meminta konfirmasi Anda terlebih dahulu.
                   </p>
                 </div>
@@ -470,15 +602,24 @@ export const OnboardingFlow: React.FC = () => {
               onClick={() =>
                 updateOnboarding({ permissionExplainerAck: !onboarding.permissionExplainerAck })
               }
-              className="w-full min-h-[48px] px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 flex items-center justify-between text-sm"
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+              }}
+              className="w-full min-h-[48px] px-4 py-3 rounded-2xl border flex items-center justify-between text-sm m3-transition m3-pressable"
             >
               <span>Saya memahami cara izin digunakan (Simulasi Phase 1)</span>
               <div
-                className={`w-5 h-5 rounded-md flex items-center justify-center border ${
-                  onboarding.permissionExplainerAck
-                    ? 'bg-blue-600 border-blue-600 text-white'
-                    : 'border-slate-300 dark:border-slate-600'
-                }`}
+                style={{
+                  backgroundColor: onboarding.permissionExplainerAck
+                    ? 'var(--md-primary)'
+                    : 'transparent',
+                  borderColor: onboarding.permissionExplainerAck
+                    ? 'var(--md-primary)'
+                    : 'var(--md-outline)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="w-5 h-5 rounded-md flex items-center justify-center border shrink-0"
               >
                 {onboarding.permissionExplainerAck && <Check className="w-3.5 h-3.5" />}
               </div>
@@ -494,15 +635,21 @@ export const OnboardingFlow: React.FC = () => {
                 <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
                   Siap digunakan{onboarding.nickname ? `, ${onboarding.nickname}` : ''}
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
                   Ringkasan preferensi lokal Anda untuk preview Phase 1.
                 </p>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5">
+            <div
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+              }}
+              className="rounded-2xl border divide-y divide-[var(--md-divider)]"
+            >
               <div className="p-4 flex items-center justify-between text-sm">
-                <span className="text-slate-500 dark:text-slate-400">Bahasa</span>
+                <span style={{ color: 'var(--md-on-surface-variant)' }}>Bahasa</span>
                 <span className="font-medium">
                   {onboarding.language === 'auto'
                     ? 'Otomatis'
@@ -512,20 +659,20 @@ export const OnboardingFlow: React.FC = () => {
                 </span>
               </div>
               <div className="p-4 flex items-center justify-between text-sm">
-                <span className="text-slate-500 dark:text-slate-400">Tema & Warna</span>
+                <span style={{ color: 'var(--md-on-surface-variant)' }}>Tema & Palet</span>
                 <span className="font-medium capitalize">
                   {onboarding.themeMode} · {activeColorTheme.name}
                 </span>
               </div>
               <div className="p-4 flex items-center justify-between text-sm">
-                <span className="text-slate-500 dark:text-slate-400">Fokus utama</span>
+                <span style={{ color: 'var(--md-on-surface-variant)' }}>Fokus utama</span>
                 <span className="font-medium capitalize">
                   {onboarding.focusAreas.length > 0 ? onboarding.focusAreas.join(', ') : 'Semua ruang kerja'}
                 </span>
               </div>
               <div className="p-4 flex items-center justify-between text-sm">
-                <span className="text-slate-500 dark:text-slate-400">Mode runtime</span>
-                <span className="font-medium text-blue-600 dark:text-blue-400">
+                <span style={{ color: 'var(--md-on-surface-variant)' }}>Mode runtime</span>
+                <span style={{ color: 'var(--md-primary)' }} className="font-medium">
                   Preview Lokal (Demo UI/UX)
                 </span>
               </div>
@@ -540,14 +687,23 @@ export const OnboardingFlow: React.FC = () => {
           <button
             type="button"
             onClick={goBack}
-            className="min-h-[48px] px-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="min-h-[48px] px-5 rounded-2xl border text-sm font-medium m3-transition m3-pressable hover:bg-[var(--md-selected)]"
           >
             Kembali
           </button>
           <button
             type="button"
             onClick={goNext}
-            className="min-h-[48px] flex-1 sm:flex-initial sm:min-w-[200px] px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors"
+            style={{
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
+            }}
+            className="min-h-[48px] flex-1 sm:flex-initial sm:min-w-[200px] px-6 rounded-2xl text-sm font-medium inline-flex items-center justify-center gap-2 m3-transition m3-pressable hover:opacity-95 shadow-sm"
           >
             {step === totalSteps - 1 ? 'Masuk ke NawakAi' : 'Lanjut'}
             <ArrowRight className="w-4 h-4" />
@@ -557,37 +713,63 @@ export const OnboardingFlow: React.FC = () => {
 
       {/* How it works sheet */}
       {showHowItWorks && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 p-6 space-y-4">
+        <div
+          style={{ backgroundColor: 'var(--md-scrim)' }}
+          className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <Sparkles style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
                 <h2 className="font-display font-bold text-lg">Cara kerja NawakAi</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setShowHowItWorks(false)}
                 aria-label="Tutup"
-                className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/10"
+                className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition hover:bg-[var(--md-selected)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <ol className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+            <ol
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="space-y-3 text-sm leading-relaxed"
+            >
               <li>
-                <strong>1. Sampaikan tujuan lewat teks atau suara:</strong> Sistem menganalisis intent dan menjelaskan ruang kerja yang cocok sebelum dijalankan.
+                <strong style={{ color: 'var(--md-on-surface)' }}>
+                  1. Sampaikan tujuan lewat teks atau suara:
+                </strong>{' '}
+                Sistem menganalisis intent dan menjelaskan ruang kerja yang cocok sebelum dijalankan.
               </li>
               <li>
-                <strong>2. Konteks tugas tetap terhubung:</strong> Pekerjaan yang dimulai di NawakLive dapat langsung dilanjutkan di Ngobrol atau Studio.
+                <strong style={{ color: 'var(--md-on-surface)' }}>
+                  2. Konteks tugas tetap terhubung:
+                </strong>{' '}
+                Pekerjaan yang dimulai di NawakVoice dapat langsung dilanjutkan di Ngobrol atau Studio.
               </li>
               <li>
-                <strong>3. Kontrol penuh di tangan Anda:</strong> Anda bisa mengubah tujuan workspace secara manual, dan aksi berisiko tinggi selalu meminta konfirmasi.
+                <strong style={{ color: 'var(--md-on-surface)' }}>
+                  3. Kontrol penuh di tangan Anda:
+                </strong>{' '}
+                Anda bisa mengubah tujuan workspace secara manual, dan aksi berisiko tinggi selalu meminta konfirmasi.
               </li>
             </ol>
             <button
               type="button"
               onClick={() => setShowHowItWorks(false)}
-              className="w-full min-h-[48px] rounded-2xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="w-full min-h-[48px] rounded-2xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
             >
               Mengerti
             </button>
