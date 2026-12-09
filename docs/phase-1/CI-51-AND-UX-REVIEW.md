@@ -69,3 +69,36 @@ The owner reports that the published web preview at https://nawakai.ai.studio/ o
 If the owner wants install-from-browser, Google AI Studio should implement PWA support as a separate deliverable: valid `manifest.webmanifest` with app name/short name, `start_url`, `scope`, `display: standalone`, theme/background colors, 192x192 and 512x512 icons (including maskable icon), HTTPS hosting, and a service worker with an appropriate offline/app-shell strategy. Confirm correct MIME types and that manifest/service worker are served at the site origin. Test Chrome Android installability and launch behavior. Do not confuse this PWA deliverable with the native Android APK build; APK remains the primary native install package.
 
 The exact install failure message and device/browser are not yet supplied, so this is a source-based diagnosis rather than a confirmed runtime diagnosis.
+
+
+## 6. Owner report: Android Chrome install option is visible but disabled / cannot be activated
+
+The owner clarified the exact symptom: Chrome shows an install-related option for `https://nawakai.ai.studio/`, but the option cannot be tapped or installation does not proceed. This is more specific than simply not seeing an install option.
+
+### Source findings (GitHub branch `ai-studio/phase-1-prototype`)
+
+A fresh source inspection confirms that the checked-in web prototype still has no complete PWA installation setup:
+
+- `prototype/phase-1-web/index.html`: no `<link rel="manifest">` and no PWA metadata/icons.
+- `prototype/phase-1-web/src/main.tsx`: mounts React only; no service-worker registration.
+- `prototype/phase-1-web/package.json`: no PWA plugin/dependency.
+- `prototype/phase-1-web/vite.config.ts`: React and Tailwind plugins only; no PWA plugin.
+
+This makes missing/incomplete PWA configuration the leading source-level explanation. However, the actual disabled menu state must be confirmed against the deployed site and Chrome's installability diagnostics; do not state the exact runtime cause as proven from source alone.
+
+### Required investigation and acceptance criteria for Google AI Studio
+
+1. Check the deployed `https://nawakai.ai.studio/` response, redirects, HTTPS certificate, manifest request and service-worker registration. Confirm the deployed commit matches the reviewed branch/commit.
+2. Add a valid manifest and same-origin manifest link. Include `id`, `name`, `short_name`, `start_url`, `scope`, `display: "standalone"`, `theme_color`, `background_color`, and app icons at 192x192 and 512x512; include a maskable icon. Use the owner-approved NawakAi launcher asset, generating correctly sized variants rather than using the ZIP itself as an icon.
+3. Register a service worker at an appropriate same-origin scope and provide a safe app-shell/offline fallback. Avoid caching API responses or private user content by default.
+4. Ensure manifest and service worker return successful responses with correct MIME types, no authentication wall, no cross-origin redirect, and scope that covers the app URL. Check CSP and hosting rewrite rules.
+5. Run Chrome DevTools Application > Manifest and Lighthouse PWA/installability checks, then test on Android Chrome: install action is enabled, install completes, app icon appears, app launches standalone, reload works, and offline fallback behaves as intended.
+6. Attach exact deployment URL, deployed commit SHA, Android Chrome version/device, screenshots or short screen recording, and console/network diagnostics if install still fails.
+
+### Distinguish native APK from PWA
+
+The native Android APK and browser-installable PWA are separate deliverables. Keep the APK as the native Android package; making the web preview installable must not replace or regress the native Android build. No bottom navigation should be reintroduced; the owner has confirmed its permanent removal.
+
+### Minimal information needed if the issue persists after the PWA fix
+
+Ask the owner for the exact Chrome menu label (for example, “Install app” vs “Add to Home screen”), whether it is greyed out or tappable but fails, and a screenshot of the menu. This helps distinguish browser installability eligibility from a post-tap installation failure.
