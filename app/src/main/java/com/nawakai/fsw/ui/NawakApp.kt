@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,10 +67,12 @@ fun NawakApp() {
     var sentMessages by remember { mutableStateOf(listOf<String>()) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var onboardingComplete by remember { mutableStateOf(false) }
+    val appContext = LocalContext.current
+    val onboardingPrefs = remember { appContext.getSharedPreferences("nawakai_onboarding", android.content.Context.MODE_PRIVATE) }
+    var onboardingComplete by remember { mutableStateOf(onboardingPrefs.getBoolean("complete", false)) }
 
     if (!onboardingComplete) {
-        OnboardingScreen(onFinish = { onboardingComplete = true })
+        OnboardingScreen(onFinish = { onboardingPrefs.edit().putBoolean("complete", true).apply(); onboardingComplete = true })
         return
     }
 
