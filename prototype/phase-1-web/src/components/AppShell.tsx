@@ -23,6 +23,7 @@ import { useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import { NawakAppIcon } from './MascotAvatar';
+import { OfflineIndicator, PWAInstallButton } from './PWAInstallBanner';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -278,6 +279,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         style={{ borderColor: 'var(--md-outline-variant)' }}
         className="p-3 border-t space-y-0.5 pb-safe"
       >
+        <PWAInstallButton variant="drawer" className="mb-1" />
         <button
           type="button"
           onClick={() => navigate('about')}
@@ -443,6 +445,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             </div>
           </header>
         )}
+
+        <OfflineIndicator />
 
         {/* Active Page Viewport */}
         <main className="flex-1 flex flex-col min-w-0 pb-safe">{children}</main>

@@ -24,6 +24,7 @@ import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
 import { useApp } from '../state/AppContext';
 import type { AppIconGroup, LanguageCode, ThemeMode } from '../types/nawakai';
 import { NawakAppIcon } from './MascotAvatar';
+import { PWAInstallButton } from './PWAInstallBanner';
 
 type SettingsSection =
   | 'account'
@@ -205,6 +206,8 @@ export const SettingsView: React.FC = () => {
           </span>
         )}
       </div>
+
+      <PWAInstallButton variant="card" />
 
       <div
         style={{

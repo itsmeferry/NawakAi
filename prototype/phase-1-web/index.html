@@ -8,6 +8,14 @@
       name="description"
       content="Personal AI work operating system combining NawakNgobrol, NawakStudio, and NawakVoice."
     />
+    <meta name="theme-color" content="#0F5E83" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="NawakAi" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:title" content="NawakAi vNext — Personal AI Work OS" />
     <meta
       property="og:description"
@@ -50,6 +58,8 @@
           root.style.setProperty('--md-background', pair[0]);
           root.style.setProperty('--md-on-background', pair[1]);
           root.style.setProperty('--md-primary', pair[2]);
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) themeMeta.setAttribute('content', pair[0]);
           root.dataset.surface = ob.surfaceStyle || 'glass';
           root.dataset.reducedMotion = String(Boolean(st.reducedMotionOverride));
         } catch (e) {}

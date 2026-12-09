@@ -278,6 +278,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     root.dataset.surface = persisted.onboarding.surfaceStyle;
     root.dataset.reducedMotion = String(reducedMotion);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', activeTokens.background);
+    }
   }, [activeThemeResolved, activeTokens, persisted.onboarding.surfaceStyle, reducedMotion]);
 
   useEffect(() => {
