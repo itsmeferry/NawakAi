@@ -2,24 +2,111 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export type LanguageCode = 'auto' | 'id' | 'en';
 export type FocusArea = 'ngobrol' | 'studio' | 'voice';
 
-export type AppColorThemeId = 'dinamis' | 'samudra' | 'zamrud' | 'violet' | 'koral';
+export type AppColorThemeId = 'sky' | 'slate' | 'twilight' | 'elan' | 'fae_opal';
 export type SurfaceStyle = 'glass' | 'solid';
+
+export interface SemanticTokenSet {
+  primary: string;
+  onPrimary: string;
+  primaryContainer: string;
+  onPrimaryContainer: string;
+  secondary: string;
+  onSecondary: string;
+  secondaryContainer: string;
+  onSecondaryContainer: string;
+  tertiary: string;
+  onTertiary: string;
+  tertiaryContainer: string;
+  onTertiaryContainer: string;
+  background: string;
+  onBackground: string;
+  surface: string;
+  onSurface: string;
+  surfaceVariant: string;
+  onSurfaceVariant: string;
+  surfaceContainerLowest: string;
+  surfaceContainerLow: string;
+  surfaceContainer: string;
+  surfaceContainerHigh: string;
+  surfaceContainerHighest: string;
+  outline: string;
+  outlineVariant: string;
+  error: string;
+  onError: string;
+  errorContainer: string;
+  onErrorContainer: string;
+  inverseSurface: string;
+  inverseOnSurface: string;
+  inversePrimary: string;
+  scrim: string;
+  selected: string;
+  focus: string;
+  pressed: string;
+  disabled: string;
+  success: string;
+  onSuccess: string;
+  successContainer: string;
+  onSuccessContainer: string;
+  warning: string;
+  onWarning: string;
+  warningContainer: string;
+  onWarningContainer: string;
+  info: string;
+  onInfo: string;
+  infoContainer: string;
+  onInfoContainer: string;
+  chatUserBubble: string;
+  onChatUserBubble: string;
+  chatAssistantSurface: string;
+  composerSurface: string;
+  navigationContainer: string;
+  navigationSelected: string;
+  divider: string;
+  overlay: string;
+  voiceOrbBase: string;
+  voiceOrbHighlight: string;
+  voiceOrbGlow: string;
+  voiceOrbRibbon: string;
+  studioStatusDraft: string;
+  studioStatusProgress: string;
+  studioStatusReview: string;
+  studioStatusReady: string;
+  bentoVoiceBg: string;
+  bentoVoiceFg: string;
+  bentoNgobrolBg: string;
+  bentoNgobrolFg: string;
+  bentoStudioBg: string;
+  bentoStudioFg: string;
+}
 
 export interface AppColorTheme {
   id: AppColorThemeId;
   name: string;
+  subtitle: string;
+  swatchHexes: string[];
   swatchGradient: string;
   accentHex: string;
   accentSoftHex: string;
   ringColor: string;
+  light: SemanticTokenSet;
+  dark: SemanticTokenSet;
 }
+
+export type AppIconGroup =
+  | 'master'
+  | 'sky'
+  | 'slate'
+  | 'twilight'
+  | 'elan'
+  | 'unique'
+  | 'gradient';
 
 export interface AppIconStyle {
   id: string;
   name: string;
-  backgroundStyle: string;
-  markTone: 'light' | 'dark' | 'iridescent' | 'candy';
-  borderClass?: string;
+  group: AppIconGroup;
+  assetPath: string;
+  hex?: string;
 }
 
 export type RouteId =
@@ -223,7 +310,7 @@ export interface LibraryItem {
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
   speechRate: number;
-  voiceAlwaysOn: false;
+  voiceAlwaysOn: boolean;
   notificationsEnabled: boolean;
   taskAlertsEnabled: boolean;
   saveLocalHistory: boolean;

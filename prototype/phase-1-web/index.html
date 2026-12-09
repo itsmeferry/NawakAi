@@ -15,6 +15,46 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var raw =
+            localStorage.getItem('nawakai_vnext_phase1_v3') ||
+            localStorage.getItem('nawakai_vnext_phase1_v2');
+          var parsed = raw ? JSON.parse(raw) : null;
+          var ob = (parsed && parsed.onboarding) || {};
+          var st = (parsed && parsed.settings) || {};
+          var mode = ob.themeMode || 'system';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+          var root = document.documentElement;
+          if (isDark) root.classList.add('dark');
+          else root.classList.remove('dark');
+
+          var legacyMap = {
+            dinamis: 'sky',
+            samudra: 'sky',
+            zamrud: 'slate',
+            violet: 'twilight',
+            koral: 'fae_opal',
+          };
+          var palette = legacyMap[ob.appColorTheme] || ob.appColorTheme || 'sky';
+          var prePaintBg = {
+            sky: { l: ['#F3FAFD', '#04202E', '#0F5E83'], d: ['#041620', '#E1F2FA', '#4FB3DA'] },
+            slate: { l: ['#F4F6F6', '#06141B', '#253745'], d: ['#06141B', '#EAEFEF', '#CCD0CF'] },
+            twilight: { l: ['#F8F4F8', '#0E1B48', '#253B74'], d: ['#091326', '#F2E9F0', '#87A7D0'] },
+            elan: { l: ['#F7F1E9', '#341016', '#6A2931'], d: ['#1B090D', '#F3ECE2', '#E7D8C3'] },
+            fae_opal: { l: ['#F8F4FA', '#2D1036', '#6850AD'], d: ['#140619', '#F3EAF7', '#B7A4F5'] },
+          };
+          var pair = (prePaintBg[palette] || prePaintBg.sky)[isDark ? 'd' : 'l'];
+          root.style.setProperty('--md-background', pair[0]);
+          root.style.setProperty('--md-on-background', pair[1]);
+          root.style.setProperty('--md-primary', pair[2]);
+          root.dataset.surface = ob.surfaceStyle || 'glass';
+          root.dataset.reducedMotion = String(Boolean(st.reducedMotionOverride));
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -22,7 +62,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F8F9FC] text-slate-900 dark:bg-[#0B0E14] dark:text-slate-100 antialiased selection:bg-blue-500/20">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

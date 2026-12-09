@@ -1,14 +1,14 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
-  APP_COLOR_THEMES,
-  APP_ICON_STYLES,
   INITIAL_CONVERSATIONS,
   INITIAL_LIBRARY,
   INITIAL_PROJECTS,
   INITIAL_TASKS,
   SKILLS_CATALOG,
+  resolveIconStyle,
 } from '../data/demoData';
 import { routeIntent } from '../services/intentRouter';
+import { resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
   AppColorTheme,
   AppColorThemeId,
@@ -23,6 +23,7 @@ import type {
   OnboardingState,
   RouteId,
   RoutingResult,
+  SemanticTokenSet,
   SettingsState,
   SharedTask,
   SkillItem,
@@ -33,7 +34,8 @@ import type {
 } from '../types/nawakai';
 import { resolveLanguage } from '../utils/i18n';
 
-const STORAGE_KEY = 'nawakai_vnext_phase1_v2';
+const STORAGE_KEY = 'nawakai_vnext_phase1_v3';
+const LEGACY_STORAGE_KEY = 'nawakai_vnext_phase1_v2';
 
 interface PersistedState {
   onboarding: OnboardingState;
@@ -54,9 +56,9 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     language: 'auto',
     nickname: '',
     themeMode: 'system',
-    appColorTheme: 'samudra',
+    appColorTheme: 'sky',
     surfaceStyle: 'glass',
-    appIconStyle: 'default',
+    appIconStyle: '00_default_master_icon',
     focusAreas: ['ngobrol', 'studio'],
     permissionExplainerAck: false,
   },
@@ -84,13 +86,22 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
 
 function loadInitialState(): PersistedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw =
+      localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return DEFAULT_PERSISTED_STATE;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const rawOnboarding = parsed.onboarding ?? ({} as Partial<OnboardingState>);
+    const resolvedTheme = resolvePaletteTheme(rawOnboarding.appColorTheme);
+    const resolvedIcon = resolveIconStyle(rawOnboarding.appIconStyle);
     return {
       ...DEFAULT_PERSISTED_STATE,
       ...parsed,
-      onboarding: { ...DEFAULT_PERSISTED_STATE.onboarding, ...(parsed.onboarding ?? {}) },
+      onboarding: {
+        ...DEFAULT_PERSISTED_STATE.onboarding,
+        ...rawOnboarding,
+        appColorTheme: resolvedTheme.id,
+        appIconStyle: resolvedIcon.id,
+      },
       settings: { ...DEFAULT_PERSISTED_STATE.settings, ...(parsed.settings ?? {}) },
     };
   } catch {
@@ -115,7 +126,9 @@ interface AppContextValue {
   activeLanguage: 'id' | 'en';
   activeThemeResolved: 'light' | 'dark';
   activeColorTheme: AppColorTheme;
+  activeTokens: SemanticTokenSet;
   activeIconStyle: AppIconStyle;
+  reducedMotion: boolean;
   setThemeMode: (mode: ThemeMode) => void;
   setLanguage: (lang: LanguageCode) => void;
   setAppColorTheme: (id: AppColorThemeId) => void;
@@ -204,15 +217,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (typeof window === 'undefined') return true;
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
+  const [systemPrefersReducedMotion, setSystemPrefersReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSplashDone(true), 600);
+    const timer = window.setTimeout(() => setSplashDone(true), 550);
     return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const handler = (e: MediaQueryListEvent) => setSystemPrefersReducedMotion(e.matches);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, []);
@@ -225,18 +249,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : persisted.onboarding.themeMode;
 
   const activeColorTheme = useMemo(
-    () =>
-      APP_COLOR_THEMES.find((t) => t.id === persisted.onboarding.appColorTheme) ??
-      APP_COLOR_THEMES[1],
+    () => resolvePaletteTheme(persisted.onboarding.appColorTheme),
     [persisted.onboarding.appColorTheme]
   );
 
+  const activeTokens: SemanticTokenSet = useMemo(
+    () => (activeThemeResolved === 'dark' ? activeColorTheme.dark : activeColorTheme.light),
+    [activeThemeResolved, activeColorTheme]
+  );
+
   const activeIconStyle = useMemo(
-    () =>
-      APP_ICON_STYLES.find((i) => i.id === persisted.onboarding.appIconStyle) ??
-      APP_ICON_STYLES[0],
+    () => resolveIconStyle(persisted.onboarding.appIconStyle),
     [persisted.onboarding.appIconStyle]
   );
+
+  const reducedMotion = persisted.settings.reducedMotionOverride || systemPrefersReducedMotion;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -245,10 +272,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       root.classList.remove('dark');
     }
-    root.style.setProperty('--nawak-accent', activeColorTheme.accentHex);
-    root.style.setProperty('--nawak-accent-soft', activeColorTheme.accentSoftHex);
+    const vars = tokensToCssVariables(activeTokens);
+    for (const [key, value] of Object.entries(vars)) {
+      root.style.setProperty(key, value);
+    }
     root.dataset.surface = persisted.onboarding.surfaceStyle;
-  }, [activeThemeResolved, activeColorTheme, persisted.onboarding.surfaceStyle]);
+    root.dataset.reducedMotion = String(reducedMotion);
+  }, [activeThemeResolved, activeTokens, persisted.onboarding.surfaceStyle, reducedMotion]);
 
   useEffect(() => {
     try {
@@ -1064,7 +1094,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeLanguage,
         activeThemeResolved,
         activeColorTheme,
+        activeTokens,
         activeIconStyle,
+        reducedMotion,
         setThemeMode,
         setLanguage,
         setAppColorTheme,
