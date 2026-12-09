@@ -48,9 +48,11 @@ Files inspected at the reviewed commit include:
 - Main shell surfaces, navigation drawer, cards and controls use semantic `--md-*` variables.
 - A targeted scan of the inspected screen files found no obvious hard-coded Tailwind blue/lime/purple/pink accent utility classes in those files. Theme definition hex values are expected in the token catalogue.
 
-### Remaining issue requiring AI Studio action
+### Navigation decision — owner confirmed
 
-**Compact phone bottom navigation is still explicitly removed.** In `AppShell.tsx` around line 383, the source comment says: `Main Content Area (Bottom Navigation permanently removed per user override)`. The owner-approved reference and product requirement call for a compact bottom navigation on phone layouts. Please restore an adaptive bottom navigation on compact widths, while retaining rail/drawer navigation for expanded layouts. Only hide it in intentional immersive flows (for example, an active full-screen Voice session) with an obvious exit/back affordance.
+The owner has explicitly confirmed that **bottom navigation is intentionally and permanently removed**. This is an approved product decision, not a bug. Keep the app-drawer-based navigation and do not restore bottom navigation on phone or expanded layouts unless the owner changes this decision.
+
+The previous review incorrectly requested its restoration; that request is withdrawn.
 
 ### Runtime validation still required
 
@@ -59,3 +61,11 @@ Source inspection and CI do not establish that palette changes visually recolor 
 ## 4. Ownership boundary
 
 Google AI Studio owns the user-facing Compose/web UI and Live Preview implementation. ChatGPT owns CI, coordination documentation, build troubleshooting and review. This report makes no product UI source changes. The draft PR remains open; no merge to `main` is authorized.
+
+## 5. Web preview installability — separate follow-up
+
+The owner reports that the published web preview at https://nawakai.ai.studio/ opens in a browser but cannot be installed on Android. The web app source inspected at commit `7c01e46613210bfdd5a89012d524da8130631b7c` currently has no visible PWA setup: `index.html` has no Web App Manifest link, `main.tsx` only mounts React and imports CSS (no service-worker registration), and `package.json` does not include a PWA plugin. Therefore this web preview is currently a normal Vite web app, not yet a complete installable PWA. This source finding explains why the browser may not offer installation; it does not establish the exact behavior of the live hosted deployment, which should be checked in Chrome DevTools / Android Chrome.
+
+If the owner wants install-from-browser, Google AI Studio should implement PWA support as a separate deliverable: valid `manifest.webmanifest` with app name/short name, `start_url`, `scope`, `display: standalone`, theme/background colors, 192x192 and 512x512 icons (including maskable icon), HTTPS hosting, and a service worker with an appropriate offline/app-shell strategy. Confirm correct MIME types and that manifest/service worker are served at the site origin. Test Chrome Android installability and launch behavior. Do not confuse this PWA deliverable with the native Android APK build; APK remains the primary native install package.
+
+The exact install failure message and device/browser are not yet supplied, so this is a source-based diagnosis rather than a confirmed runtime diagnosis.
