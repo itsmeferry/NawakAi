@@ -43,9 +43,13 @@ jobs:
         run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Run Android Unit Tests
+        env:
+          GEMINI_KEYS: ${{ secrets.GEMINI_KEYS || secrets.GEMINI_API_KEY }}
         run: gradle --no-daemon :app:testDebugUnitTest
 
       - name: Build Android APK
+        env:
+          GEMINI_KEYS: ${{ secrets.GEMINI_KEYS || secrets.GEMINI_API_KEY }}
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Prepare Release APK Artifact

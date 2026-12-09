@@ -721,6 +721,9 @@ class NawakLocalStore(context: Context) {
     fun loadLanServerUrl(): String = prefs.getString("lan_server_url", "") ?: ""
     fun saveLanServerUrl(url: String) = prefs.edit().putString("lan_server_url", url.trim()).apply()
 
+    fun loadGeminiKeys(): String = prefs.getString("gemini_keys", "") ?: ""
+    fun saveGeminiKeys(raw: String) = prefs.edit().putString("gemini_keys", raw.trim()).apply()
+
     fun loadAppBubbles(): Boolean = prefs.getBoolean("android17_app_bubbles", true)
     fun saveAppBubbles(v: Boolean) = prefs.edit().putBoolean("android17_app_bubbles", v).apply()
 

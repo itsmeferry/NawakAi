@@ -5,6 +5,20 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ---
 
+## [0.4.0] - 2026-12-08
+
+### Added & Updated
+- **Penyatuan UX 3-Mode & NawakNgobrol + Google Flow**:
+  - Menjadikan **Obrolan** (`NawakNgobrol`) sebagai beranda default dengan switcher 3 mode utama (**Obrolan**, **NawakStudio**, dan **NawakLive**) serta dukungan **Google Flow** terintegrasi (`/api/flow/generate`: pembuatan gambar, video `gemini-omni-1.2-flash`, dan ekspor dokumen PDF asli via `server/pdfBuilder.ts`).
+  - Menyempurnakan tampilan Drawer bergaya ChatGPT (**Disematkan**, **Obrolan**, **Cari**, dan **Percakapan baru**) serta komposer gaya Gemini secara 1:1 di Web PWA dan Android Jetpack Compose (`DrawerSheet.kt`, `ChatScreen.kt`).
+- **Invisible OmniBrain Orchestrator (`server/omnibrain.ts` & Android `OmniBrainCore.kt`)**:
+  - Mengelola rotasi API key, circuit breaker, concurrency semaphore, dan fallback otomatis (`gemini-4-hydrogen` / `gemini-4-neon` → `gemini-3.1-flash-lite`) tanpa memaparkan panel telemetri teknis di UI utama.
+  - Menambahkan `OmniBrainCore.kt` pada aplikasi Android sebagai fallback mandiri untuk `streamChat`, `buildStudioProject`, dan `sendLiveTurn` ketika server eksternal tidak tersambung, lengkap dengan injeksi `BuildConfig.GEMINI_KEYS` & fallback `SharedPreferences`.
+- **Target Android 17 (API 37) & Pembaruan Paket**:
+  - Memperbarui `app/build.gradle.kts` ke `compileSdk = 37`, `targetSdk = 37`, `versionCode = 8`, `versionName = "0.4.0"`, serta menyelaraskan workflow CI `.github/workflows/release-apk.yml` & `android-preview-build.yml`.
+
+---
+
 ## [0.3.2] - 2026-12-08
 
 ### Added & Updated

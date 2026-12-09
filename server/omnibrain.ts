@@ -4,7 +4,7 @@ export const MODEL_FAST = 'gemini-4-hydrogen';
 export const MODEL_BUILDER = 'gemini-4-neon';
 export const MODEL_FALLBACK = 'gemini-3.1-flash-lite';
 export const MODEL_IMAGE = 'gemini-3.1-flash-lite-image';
-export const MODEL_IMAGE_PRO = 'gemini-nano-banana-2.1';
+export const MODEL_IMAGE_PRO = 'gemini-nano-banana-3';
 export const MODEL_VIDEO = 'gemini-omni-1.2-flash';
 export const MODEL_LIVE = 'gemini-4-live';
 
@@ -25,8 +25,11 @@ interface KeySlot {
 class ConcurrencySemaphore {
   private active = 0;
   private queue: Array<() => void> = [];
+  private readonly maxConcurrent: number;
 
-  constructor(private readonly maxConcurrent: number) {}
+  constructor(maxConcurrent: number) {
+    this.maxConcurrent = maxConcurrent;
+  }
 
   async run<T>(task: () => Promise<T>): Promise<T> {
     if (this.active >= this.maxConcurrent) {

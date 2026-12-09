@@ -9,16 +9,16 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-0.2.2-9333EA?style=for-the-badge" alt="Version 0.2.2" />
+  <img src="https://img.shields.io/badge/Version-0.4.0-9333EA?style=for-the-badge" alt="Version 0.4.0" />
   <img src="https://img.shields.io/badge/App%20ID-com.nawakai.fsw-7541A8?style=for-the-badge" alt="App ID" />
-  <img src="https://img.shields.io/badge/Design-Aurora%20Signature-C0267D?style=for-the-badge" alt="Design" />
+  <img src="https://img.shields.io/badge/Android-API%2037%20(Android%2017)-16A34A?style=for-the-badge" alt="Android 17 API 37" />
   <img src="https://img.shields.io/badge/PWA-Offline%20First-0369A1?style=for-the-badge" alt="PWA" />
-  <img src="https://img.shields.io/badge/Android-Auto%20Update%20APK-16A34A?style=for-the-badge" alt="Android Auto Update APK" />
+  <img src="https://img.shields.io/badge/Google%20Flow-Image%20%26%20Video-C0267D?style=for-the-badge" alt="Google Flow" />
 </p>
 
 > **Personal AI Companion**
 >
-> *Asisten AI personal multi-platform yang memadukan obrolan streaming real-time, eksekusi 3 agen paralel (**NawakStudio**), mode suara langsung (**NawakLive**), manajemen konteks proyek (**Workspace & Skills**), serta gateway telemetri (**OmniBrain**) dalam antarmuka **Aurora Signature** yang adaptif.*
+> *Asisten AI personal multi-platform (Web PWA & Android 17 Jetpack Compose) yang menyatukan **Obrolan (`NawakNgobrol`)**, **Google Flow** (Gambar, Video & PDF), **NawakStudio** 3-Agent Parallel, **NawakLive** Voice Orb 3D, serta **Workspace & Skills** dengan 13 palet WCAG AA + Material You Dinamis.*
 >
 > *(Satu Nawak, Sejuta Akal. Ringkas di genggaman, bertenaga di balik layar.)*
 
@@ -26,47 +26,16 @@
 
 ## Ringkasan Fitur Lengkap
 
-- **Onboarding Ekspresif & Kepribadian Dinamis**:
-  - Maskot NawakAi tampil bersih tanpa latar atau bingkai belakang, dilengkapi animasi interaktif unik untuk tiap karakter awal (**Humble & Ramah**, **Ceria & Funny**, dan **Mode Serius Studio**).
-- **Obrolan Cerdas (SSE Streaming) & Composer Gaya Gemini**:
-  - Respons mengalir real-time dari server via `POST /api/chat/stream` (`gemini-4-hydrogen`), menyuntikkan konteks proyek **Workspace**, **Skills** aktif, kepribadian, serta pilihan bahasa secara otomatis.
-  - Pada layar awal (*empty canvas*), switcher mode transparan `Obrolan | Studio` bergeser mulus (*sliding pill*) disertai crossfade judul tengah (**"Halo, mari kita bahas lebih lanjut"** ↔ **"Ada yang bisa saya bantu?"**), lalu otomatis menghilang begitu pesan/tugas dikirim.
-  - Bilah input bawah berkapsul konsentris gaya Gemini (`rounded-full`, tinggi `54px`, tombol aksi `42px` kontras tinggi di mode terang maupun gelap, serta tombol `Square` Stop untuk menghentikan stream kapan saja).
-- **Sidebar Navigasi Terstruktur (`Disematkan` & `Obrolan`)**:
-  - Laci navigasi adaptif (slide-out di Mobile, sidebar persisten di Tablet/Desktop) dengan pencarian cepat di header, bagian khusus **Disematkan** (*Tampilkan lainnya* + pin/unpin langsung), daftar **Obrolan**, dan tombol **Obrolan baru** + lencana profil **IF** berkontras tinggi.
-- **Menu Update APK di Settings & Auto-Install di Android**:
-  - Baik Web PWA maupun aplikasi native Android Jetpack Compose (`com.nawakai.fsw`) memiliki menu **Update APK** di **Settings** untuk memeriksa rilis terbaru dari GitHub Releases, menampilkan catatan rilis & bilah progres unduhan real-time, lalu memicu **Auto-Install APK** via `FileProvider` secara otomatis di Android.
-  - Pipeline CI/CD `.github/workflows/release-apk.yml` otomatis menjalankan unit test, membangun berkas `.apk` berikon peluncur latar putih bebas potong, dan menerbitkan **GitHub Release** di setiap tag `v*`.
-- **NawakStudio (3-Agent Parallel)**:
-  - Menjalankan 3 agen paralel sekaligus (**Nawak Deep Analyst** `HIGH`, **Nawak Fast Executor** `LOW`, dan **Nawak Creative Strategist** `MEDIUM`) dengan opsi *System Instruction*, *JSON Schema* terstruktur, *Google Search Grounding*, serta mode split **2-Pane Studio** di layar besar.
-- **NawakLive (Voice Mode)**:
-  - Overlay suara bergaya Siri dengan bingkai Aurora, pengenalan suara browser (*SpeechRecognition*) + keluaran suara (*SpeechSynthesis*), endpoint cepat `/api/live/turn`, dan jembatan WebSocket `/api/live` (`gemini-4-live`).
-- **Workspace, Explore Skills & OmniBrain Gateway**:
-  - Pengelolaan proyek aktif (*WargaKITA*, *NawakAi Phase 02*, proyek kustom), *Saved Prompts*, modul *Skills* modular, serta pemantau *Circuit Breaker*, skor routing 6-faktor (*Auto-Combo*), dan probe gateway HTTPS publik anti-SSRF.
-
----
-
-## 5 Palet Tema Aurora Signature
-
-Seluruh palet mendukung mode **Terang** (`#FAF5FF` Aurora Pearl), **Gelap** (`#13111C` Aurora Ink), dan **Otomatis**, serta gaya permukaan **Kaca** maupun **Solid** dengan kontras WCAG AA:
-
-| # | ID Palet | Nama Tampilan | Karakter Warna |
-| --- | --- | --- | --- |
-| 1 | `dinamis` | **Dinamis** | Aksen adaptif Aurora Signature berbasis maskot resmi |
-| 2 | `aurora_pink` | **Aurora Pink (Default)** | Magenta-pink hangat dengan permukaan pearl lembut |
-| 3 | `rose` | **Rose** | Merah muda mawar tegas untuk penekanan CTA utama |
-| 4 | `violet` | **Violet** | Ungu elektrik modern yang nyaman untuk sesi studio |
-| 5 | `sky` | **Sky** | Biru langit jernih dan sejuk untuk fokus teknis |
-
----
-
-## 3 Bahasa Antarmuka Aktif
-
-Perubahan bahasa langsung diterapkan ke antarmuka, placeholder composer, tombol navigasi, serta instruksi sistem AI:
-
-- **ID** — Bahasa Indonesia *(Bawaan)*
-- **EN** — English
-- **JV** — Basa Jawa *(Ngoko / Krama santai)*
+- **UX 3-Mode Terpadu & Beranda Obrolan**:
+  - **Obrolan (`NawakNgobrol`)**, **NawakStudio**, dan **NawakLive** dengan alur terpadu, *Navigation Drawer* gaya ChatGPT (`Disematkan`, `Obrolan`, `Cari`, `Percakapan baru`), serta komposer kapsul gaya Gemini.
+- **Google Flow (Gambar, Video & Ekspor PDF)**:
+  - Pembuatan gambar (`gemini-3.1-flash-lite-image` & `gemini-nano-banana-3`), video (`gemini-omni-1.2-flash`), serta ekspor dokumen PDF siap unduh (`server/pdfBuilder.ts`) langsung dari obrolan maupun Studio.
+- **Onboarding Ekspresif, 13 Palet & 12 Ekspresi Maskot**:
+  - Mendukung 13 palet WCAG AA (plus **Material You Dinamis** di Android) lengkap dengan ikon peluncur adaptif dinamis (`NawakAiIconSwitcher.kt`) dan 156 aset ekspresi maskot NawakAi.
+- **Menu Update APK di Settings & Auto-Install Android 17**:
+  - Pemeriksa rilis GitHub Releases (`itsmeferry/NawakAi`), progres unduhan real-time, dan pemicu **Auto-Install APK** via `FileProvider` pada Android 17 (`compileSdk 37` / `targetSdk 37`).
+- **NawakStudio (3-Agent Parallel) & NawakLive (Voice Orb 3D)**:
+  - Eksekusi paralel 3 agen (`DEFAULT` / `PLAN` / `MAX`), **Voice Orb 3D Fibonacci Dotted-Mesh** reaktif suara (`WS /api/live` & `/api/live/turn`), serta orkestrasi **Invisible OmniBrain** (`server/omnibrain.ts`) untuk rotasi kunci, *circuit breaker*, dan fallback model otomatis.
 
 ---
 
@@ -76,37 +45,37 @@ Perubahan bahasa langsung diterapkan ke antarmuka, placeholder composer, tombol 
 | --- | --- |
 | Nama Aplikasi | **NawakAi** (`Personal AI Companion`) |
 | Application ID | `com.nawakai.fsw` |
-| Versi Saat Ini | `0.2.2` (`versionCode 3`) |
+| Versi Saat Ini | `0.4.0` (`versionCode 8`) |
+| Target Android | Android 17 (`compileSdk 37`, `targetSdk 37`, `minSdk 26`) |
 | Pemilik | `itsmefsw` |
 | Repositori | https://github.com/itsmeferry/NawakAi |
 | Rilis APK | https://github.com/itsmeferry/NawakAi/releases |
 
 ```text
-├── .github/workflows/             # CI Android build & rilis APK otomatis (release-apk.yml)
+├── .github/workflows/             # CI Android preview & rilis APK otomatis (release-apk.yml)
 ├── app/                           # Aplikasi native Android Jetpack Compose (com.nawakai.fsw)
 │   └── src/main/java/com/nawakai/fsw/
-│       ├── MainActivity.kt        # Compose adaptive layout + Settings Update APK
+│       ├── MainActivity.kt        # Host root, navigasi adaptif & launcher switcher
 │       ├── NawakApkUpdater.kt     # Cek rilis GitHub, unduh progres & Auto-Install FileProvider
 │       ├── NawakApiClient.kt      # SSE/REST client ke backend NawakAi
-│       ├── NawakPreviewState.kt   # SharedPreferences lokal & state aplikasi
-│       └── NawakTheme.kt          # Material 3 + 5 palet Aurora Signature
-├── public/                        # Maskot transparan & ikon PWA latar putih bebas potong
+│       ├── components/            # BottomDockBar, NawakMascot, NawakVoiceOrb 3D
+│       ├── screens/               # ChatScreen, DrawerSheet, HomeHub, Studio, Live, Settings, Profile
+│       ├── state/                 # SharedPreferences lokal & state aplikasi
+│       └── theme/                 # Material 3 + 13 palet WCAG AA + Material You
+├── public/                        # Maskot, 12 ekspresi WebP, & ikon PWA latar putih bebas potong
+├── server/
+│   ├── omnibrain.ts               # Invisible OmniBrain (rotasi kunci, circuit breaker & fallback)
+│   └── pdfBuilder.ts              # Generator dokumen PDF asli
 ├── src/
-│   ├── components/
-│   │   ├── ApkUpdateModal.tsx     # Dialog pembaruan APK + progress bar real-time
-│   │   ├── NavigationDrawer.tsx   # Sidebar Disematkan, Obrolan, Search & Obrolan baru
-│   │   ├── NawakMascotAvatar.tsx  # Maskot resmi NawakAi dengan fallback SVG
-│   │   ├── Overlays.tsx           # Onboarding animasi karakter, NawakLive Voice & Lampiran
-│   │   ├── PWAControls.tsx        # Tombol install PWA & indikator offline
-│   │   ├── SecondaryViews.tsx     # Workspace, Explore Skills, OmniBrain, History & Settings
-│   │   └── StudioPanel.tsx        # Workbench NawakStudio 3-Agent Parallel
+│   ├── components/                # NavigationDrawer, BottomDockBar, NawakVoiceOrb, Overlays, StudioPanel
+│   ├── screens/                   # ChatScreen, HomeHubScreen, OnboardingScreen, StudioScreen, VoiceLiveScreen, SettingsScreen, ProfileScreen
 │   ├── hooks/                     # usePWAInstall & useOnlineStatus
-│   ├── lib/                       # appVersion, IndexedDB & lokalisasi ID / EN / JV
+│   ├── lib/                       # appVersion (0.4.0) & lokalisasi ID / EN / JV
 │   ├── services/                  # apkUpdateService.ts (GitHub Releases & downloader)
-│   ├── types/                     # Kontrak TypeScript NawakAi
-│   ├── App.tsx                    # Tata letak adaptif, composer Gemini & state utama
-│   └── index.css                  # Token semantik Aurora Signature (Tailwind CSS v4)
-├── server.ts                      # Express + Vite middleware + Gemini API + WS /api/live
+│   ├── state/                     # IndexedDB store (nawakStore.ts)
+│   ├── theme/                     # 13 palet WCAG AA (nawakPalettes.ts)
+│   └── App.tsx                    # Root SPA & orkestrasi 3-mode UX
+├── server.ts                      # Express + Vite middleware + Gemini API + Google Flow + WS /api/live
 ├── vite.config.ts                 # Vite 8 & VitePWA (Workbox Offline First)
 ├── CHANGELOG.md                   # Catatan rilis terstruktur
 └── README.md
@@ -116,14 +85,13 @@ Perubahan bahasa langsung diterapkan ke antarmuka, placeholder composer, tombol 
 
 | Method & Path | Deskripsi |
 | --- | --- |
-| `GET /api/health` | Status kesehatan server, versi, dan kesiapan kunci Gemini |
+| `GET /api/health` | Status kesehatan server (`0.4.0`) |
 | `POST /api/chat/stream` | Streaming obrolan SSE (`text/event-stream`) dengan persona, skills, & grounding |
+| `POST /api/flow/generate` | Google Flow untuk generasi gambar, video (`gemini-omni-1.2-flash`), dan PDF |
 | `POST /api/studio/run` | Eksekusi paralel 3 agen NawakStudio (`Promise.all`) |
 | `POST /api/live/turn` | Giliran percakapan cepat untuk mode suara NawakLive |
 | `WS /api/live` | Jembatan audio real-time WebSocket ke `gemini-4-live` |
-| `GET /api/omnibrain/status` | Telemetri permintaan, skor Auto-Combo, dan status Circuit Breaker |
-| `POST /api/omnibrain/reset-circuit` | Reset status Circuit Breaker dan rotasi jalur rute aktif |
-| `POST /api/omnibrain/probe` | Uji konektivitas endpoint `/api/health` gateway HTTPS eksternal |
+| `GET /api/github/latest-apk` | Pengambil rilis APK terbaru dari GitHub Releases |
 
 ---
 

@@ -355,6 +355,7 @@ async function startServer() {
           let caption = '';
 
           for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+            if (part.thought) continue;
             if (part.inlineData?.data && !imageData) {
               imageData = part.inlineData.data;
               mimeType = part.inlineData.mimeType || 'image/png';

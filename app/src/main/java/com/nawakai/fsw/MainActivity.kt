@@ -341,6 +341,12 @@ fun NawakAiRootApp() {
     }
 
     LaunchedEffect(Unit) {
+        val configuredKeys = listOf(BuildConfig.GEMINI_KEYS, store.loadGeminiKeys())
+            .flatMap { raw -> raw.split(',', ';', '\n', ' ') }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+        OmniBrainCore.configureKeys(configuredKeys)
         if (!showOnboarding) {
             checkApkUpdates(openModalIfAvailable = false)
         }

@@ -182,6 +182,17 @@ object NawakApiClient {
         attachmentLabel: String = "",
         onDelta: suspend (String) -> Unit
     ): ServerStreamResult = withContext(Dispatchers.IO) {
+        if (baseUrlRaw.isBlank() && !(lanEnabled && lanUrlRaw.isNotBlank()) && OmniBrainCore.hasConfiguredKeys()) {
+            return@withContext OmniBrainCore.streamChat(
+                prompt = prompt,
+                history = history,
+                personality = personality,
+                language = language,
+                workspaceBrief = workspaceBrief,
+                activeSkills = activeSkills,
+                onDelta = onDelta
+            )
+        }
         val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
         var lastErr = "Gagal menghubungi server NawakAi."
         for (base in candidates) {
@@ -222,8 +233,7 @@ object NawakApiClient {
                 if (code !in 200..299) {
                     val errBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
                     lastErr = "HTTP $code dari server: $errBody"
-                    if (code in 500..599 && base != candidates.last()) continue
-                    return@withContext ServerStreamResult(ok = false, text = "", error = lastErr)
+                    continue
                 }
 
                 var finalModel: String? = null
@@ -284,30 +294,37 @@ object NawakApiClient {
                     )
                 }
 
-                return@withContext if (streamErr != null) {
-                    ServerStreamResult(ok = false, text = accumulated.toString(), error = streamErr)
-                } else {
-                    ServerStreamResult(
-                        ok = true,
-                        text = accumulated.toString(),
-                        model = finalModel ?: "NawakNgobrol",
-                        latencyMs = finalLatency ?: (System.currentTimeMillis() - start),
-                        groundingSources = groundingSources
-                    )
+                val capturedStreamErr = streamErr
+                if (capturedStreamErr != null) {
+                    lastErr = capturedStreamErr
+                    continue
                 }
+                return@withContext ServerStreamResult(
+                    ok = true,
+                    text = accumulated.toString(),
+                    model = finalModel ?: "NawakNgobrol",
+                    latencyMs = finalLatency ?: (System.currentTimeMillis() - start),
+                    groundingSources = groundingSources
+                )
             } catch (err: Exception) {
                 if (err is CancellationException) throw err
                 lastErr = err.message ?: lastErr
-                if (base == candidates.last()) {
-                    return@withContext ServerStreamResult(
-                        ok = false,
-                        text = accumulated.toString(),
-                        error = lastErr
-                    )
-                }
             } finally {
                 conn?.disconnect()
             }
+        }
+        if (isActive && OmniBrainCore.hasConfiguredKeys()) {
+            val direct = OmniBrainCore.streamChat(
+                prompt = prompt,
+                history = history,
+                personality = personality,
+                language = language,
+                workspaceBrief = workspaceBrief,
+                activeSkills = activeSkills,
+                onDelta = onDelta
+            )
+            if (direct.ok || direct.cancelled) return@withContext direct
+            lastErr = direct.error ?: lastErr
         }
         ServerStreamResult(ok = false, text = "", error = lastErr)
     }
@@ -391,6 +408,15 @@ object NawakApiClient {
         language: LanguageCode,
         previousSummary: String = ""
     ): StudioBuildResponse = withContext(Dispatchers.IO) {
+        if (baseUrlRaw.isBlank() && !(lanEnabled && lanUrlRaw.isNotBlank()) && OmniBrainCore.hasConfiguredKeys()) {
+            return@withContext OmniBrainCore.buildStudioProject(
+                prompt = prompt,
+                systemInstruction = systemInstruction,
+                mode = mode,
+                language = language,
+                previousSummary = previousSummary
+            )
+        }
         val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
         var lastErr = "Gagal membangun proyek NawakStudio."
         for (base in candidates) {
@@ -417,8 +443,7 @@ object NawakApiClient {
                 val obj = runCatching { JSONObject(raw) }.getOrNull()
                 if (code !in 200..299 || obj == null || !obj.optBoolean("ok", false)) {
                     lastErr = obj?.optString("error", "HTTP $code").orEmpty().ifBlank { "HTTP $code" }
-                    if (code in 500..599 && base != candidates.last()) continue
-                    return@withContext StudioBuildResponse(ok = false, error = lastErr)
+                    continue
                 }
                 val filesArr = obj.optJSONArray("files") ?: JSONArray()
                 val files = (0 until filesArr.length()).mapNotNull { idx ->
@@ -451,12 +476,20 @@ object NawakApiClient {
             } catch (err: Exception) {
                 if (err is CancellationException) throw err
                 lastErr = err.message ?: lastErr
-                if (base == candidates.last()) {
-                    return@withContext StudioBuildResponse(ok = false, error = lastErr)
-                }
             } finally {
                 conn?.disconnect()
             }
+        }
+        if (isActive && OmniBrainCore.hasConfiguredKeys()) {
+            val direct = OmniBrainCore.buildStudioProject(
+                prompt = prompt,
+                systemInstruction = systemInstruction,
+                mode = mode,
+                language = language,
+                previousSummary = previousSummary
+            )
+            if (direct.ok) return@withContext direct
+            lastErr = direct.error ?: lastErr
         }
         StudioBuildResponse(ok = false, error = lastErr)
     }
@@ -470,6 +503,14 @@ object NawakApiClient {
         language: LanguageCode,
         workspaceBrief: String
     ): LiveTurnResponse = withContext(Dispatchers.IO) {
+        if (baseUrlRaw.isBlank() && !(lanEnabled && lanUrlRaw.isNotBlank()) && OmniBrainCore.hasConfiguredKeys()) {
+            return@withContext OmniBrainCore.sendLiveTurn(
+                transcript = transcript,
+                personality = personality,
+                language = language,
+                workspaceBrief = workspaceBrief
+            )
+        }
         val candidates = resolveCandidateUrls(baseUrlRaw, lanEnabled, lanUrlRaw)
         var lastErr = "Tidak dapat terhubung ke server NawakLive."
         for (base in candidates) {
@@ -503,18 +544,24 @@ object NawakApiClient {
                     )
                 } else {
                     lastErr = obj?.optString("error", "HTTP $code").orEmpty().ifBlank { "HTTP $code" }
-                    if (code in 500..599 && base != candidates.last()) continue
-                    return@withContext LiveTurnResponse(ok = false, error = lastErr)
+                    continue
                 }
             } catch (err: Exception) {
                 if (err is CancellationException) throw err
                 lastErr = err.message ?: lastErr
-                if (base == candidates.last()) {
-                    return@withContext LiveTurnResponse(ok = false, error = lastErr)
-                }
             } finally {
                 conn?.disconnect()
             }
+        }
+        if (isActive && OmniBrainCore.hasConfiguredKeys()) {
+            val direct = OmniBrainCore.sendLiveTurn(
+                transcript = transcript,
+                personality = personality,
+                language = language,
+                workspaceBrief = workspaceBrief
+            )
+            if (direct.ok) return@withContext direct
+            lastErr = direct.error ?: lastErr
         }
         LiveTurnResponse(ok = false, error = lastErr)
     }

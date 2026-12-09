@@ -10,6 +10,14 @@ android {
     namespace = "com.nawakai.fsw"
     compileSdk = 37
 
+    val geminiKeysRaw = (project.findProperty("GEMINI_KEYS") as? String)
+        ?: System.getenv("GEMINI_KEYS")
+        ?: System.getenv("GEMINI_API_KEY")
+        ?: ""
+    val geminiKeysEscaped = geminiKeysRaw
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+
     defaultConfig {
         applicationId = "com.nawakai.fsw"
         minSdk = 26
@@ -17,9 +25,13 @@ android {
         versionCode = 8
         versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GEMINI_KEYS", "\"$geminiKeysEscaped\"")
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
