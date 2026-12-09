@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 private enum class Destination(val label: String) {
-    CHAT("Ngobrol"), STUDIO("Studio"), VOICE("Voice"), SETTINGS("Settings")
+    CHAT("Ngobrol"), STUDIO("Studio"), VOICE("Voice"), SKILLS("Skills"), SETTINGS("Settings")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,7 +119,7 @@ fun NawakApp() {
                     DrawerEntry("NawakNgobrol", Icons.Default.Home, destination == Destination.CHAT) { destination = Destination.CHAT; scope.launch { drawerState.close() } }
                     DrawerEntry("NawakStudio", Icons.Default.FolderOpen, destination == Destination.STUDIO) { destination = Destination.STUDIO; scope.launch { drawerState.close() } }
                     DrawerEntry("NawakVoice", Icons.Default.GraphicEq, destination == Destination.VOICE) { destination = Destination.VOICE; scope.launch { drawerState.close() } }
-                    DrawerEntry("Skills", Icons.Default.Apps, false) { scope.launch { drawerState.close() } }
+                    DrawerEntry("Skills", Icons.Default.Apps, destination == Destination.SKILLS) { destination = Destination.SKILLS; scope.launch { drawerState.close() } }
                     DrawerEntry("Projects", Icons.Default.Build, false) { destination = Destination.STUDIO; scope.launch { drawerState.close() } }
                     Spacer(Modifier.height(16.dp))
                     Text("RECENT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
@@ -156,6 +156,7 @@ fun NawakApp() {
                                 Destination.CHAT -> "NawakNgobrol"
                                 Destination.STUDIO -> "NawakStudio"
                                 Destination.VOICE -> "NawakVoice"
+                                Destination.SKILLS -> "Skills"
                                 Destination.SETTINGS -> "Settings"
                             }, fontWeight = FontWeight.SemiBold)
                             if (destination != Destination.SETTINGS) Text("Personal AI workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -184,6 +185,7 @@ fun NawakApp() {
                     Destination.CHAT -> ChatScreen(draft, { draft = it }, sentMessages, { sentMessages = sentMessages + it; draft = "" }, { destination = Destination.VOICE })
                     Destination.STUDIO -> StudioScreen()
                     Destination.VOICE -> VoiceScreen()
+                    Destination.SKILLS -> SkillsScreen()
                     Destination.SETTINGS -> SettingsScreen()
                 }
             }
@@ -386,6 +388,44 @@ private fun VoiceOrb(modifier: Modifier = Modifier) {
         drawCircle(Brush.radialGradient(listOf(Color(0xFFB7F6F3), Color(0xFF35CDE8), Color(0xFF416DEB), Color(0xFF8B45D6), Color(0xFFEC6DBB), Color.Transparent), center, radius * 1.35f), radius = radius, center = center)
         drawCircle(Brush.radialGradient(listOf(Color(0xFF171D3B), Color(0xFF070B17)), center + Offset(radius * 0.18f, radius * 0.18f), radius * 0.92f), radius = radius * 0.69f, center = center)
         drawCircle(Color.White.copy(alpha = 0.12f), radius = size.minDimension * 0.47f, center = center, style = Stroke(width = 1.dp.toPx()))
+    }
+}
+
+@Composable
+private fun SkillsScreen() {
+    val groups = listOf(
+        "Everyday" to listOf("Writing assistant" to "Draft email, rewrite, summarize and brainstorm.", "PDF & documents" to "Create, read and organize documents.", "Research" to "Collect sources and produce structured summaries.", "Translator" to "Translate text while preserving tone and context."),
+        "Creative" to listOf("Image creator" to "Turn a prompt into an original visual.", "Image editor" to "Make controlled edits to an existing image.", "Presentation maker" to "Turn an idea into a clear slide outline."),
+        "Developer" to listOf("Android app builder" to "Plan, implement, test and package Android apps.", "Website builder" to "Create responsive websites and web apps.", "Game builder" to "Prototype gameplay, systems and assets.", "Debug & QA" to "Inspect code, diagnose issues and run checks.")
+    )
+    var search by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Text("Skills that get work done", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text("Reusable capabilities that Nawak can call when your task needs them.", modifier = Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(18.dp))
+        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search skills") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(18.dp))
+        groups.forEach { (group, skills) ->
+            val visible = skills.filter { (name, desc) -> name.contains(search, true) || desc.contains(search, true) }
+            if (visible.isNotEmpty()) {
+                Text(group, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp, bottom = 10.dp))
+                visible.forEach { (name, desc) ->
+                    Surface(Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable { }, color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(name, fontWeight = FontWeight.SemiBold)
+                                Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        Text("Skill execution is not connected in this UI prototype.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp))
     }
 }
 
