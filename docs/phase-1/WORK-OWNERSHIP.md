@@ -55,12 +55,13 @@ No merge to `main`, production deployment, paid service activation or external a
 
 ## 5. Current Phase 1 boundary
 
-**Current CI baseline:** Android CI #41 succeeded for commit `dc2ca299b2040f8858134866c38274d5f916da64`, including the `Assemble debug APK` and `Upload debug APK` steps. The `NawakAi-debug-apk` artifact was published.
+**Latest verified CI baseline:** Android CI #51 succeeded on `ai-studio/phase-1-prototype` for commit `7c01e46613210bfdd5a89012d524da8130631b7c`. Both jobs passed: native Android `:app:assembleDebug` with APK artifact upload, and web preview dependency installation, TypeScript check (`npm run lint`), and Vite production build (`npm run build`). The `NawakAi-debug-apk` artifact was published (about 16.2 MB; 14-day retention).
 
-This is a build-pipeline checkpoint only. It is not a claim that Phase 1 product UI or all features are complete.
+The #51 fix aligned `devDependencies.esbuild` from `^0.25.0` to `^0.28.0` to satisfy Vite 8's peer dependency range. The web package currently has no committed `package-lock.json`, so CI still uses `npm install`; reproducible lockfile + `npm ci` remains a follow-up recommendation. This is a build-pipeline checkpoint only. It is not a claim that Phase 1 product UI, runtime behavior, backend integrations, or all features are complete.
 
-- Android CI #41: https://github.com/itsmeferry/NawakAi/actions/runs/48345415852
-- Successful commit: https://github.com/itsmeferry/NawakAi/commit/dc2ca299b2040f8858134866c38274d5f916da64
+- Android CI #51: https://github.com/itsmeferry/NawakAi/actions/runs/48375921342
+- Successful commit: https://github.com/itsmeferry/NawakAi/commit/7c01e46613210bfdd5a89012d524da8130631b7c
+- APK artifact: `NawakAi-debug-apk`
 
 ## 6. Change discipline
 
