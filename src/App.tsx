@@ -370,6 +370,7 @@ export default function App() {
         pageCount?: number;
         sizeBytes?: number;
         latencyMs?: number;
+        groundingSources?: Array<{ title: string; uri: string }>;
         error?: string;
       } = {};
       try {
@@ -378,25 +379,27 @@ export default function App() {
         payload = { ok: false, error: `HTTP ${response.status} dari server.` };
       }
 
-      if (!response.ok || !payload.ok || !payload.mediaUrl) {
+      if (!response.ok || !payload.ok) {
         throw new Error(payload.error ?? 'Gagal membuat konten Google Flow.');
       }
 
-      const attachment: MediaAttachment = {
-        kind: payload.kind ?? kind,
-        url: payload.mediaUrl,
-        filename: payload.filename ?? `nawakai-${kind}`,
-        mimeType: payload.mimeType ?? 'application/octet-stream',
-        title: payload.title,
-        subtitle: payload.subtitle,
-        sizeBytes: payload.sizeBytes,
-        pageCount: payload.pageCount,
-      };
+      const attachment: MediaAttachment | undefined = payload.mediaUrl
+        ? {
+            kind: payload.kind ?? kind,
+            url: payload.mediaUrl,
+            filename: payload.filename ?? `nawakai-${kind}`,
+            mimeType: payload.mimeType ?? 'application/octet-stream',
+            title: payload.title,
+            subtitle: payload.subtitle,
+            sizeBytes: payload.sizeBytes,
+            pageCount: payload.pageCount,
+          }
+        : undefined;
 
       const bodyText =
         kind === 'pdf'
           ? payload.summary || `Dokumen PDF "${payload.title ?? clean}" siap diunduh.`
-          : payload.caption || `Hasil ${kind} berhasil dibuat.`;
+          : payload.summary || payload.caption || `Hasil ${kind} berhasil dibuat.`;
 
       updateState((prev) => ({
         ...prev,
@@ -411,9 +414,17 @@ export default function App() {
                         ...m,
                         isStreaming: false,
                         hasError: false,
-                        liveStatus: kind === 'video' ? 'Google Flow' : kind === 'pdf' ? 'PDF Siap' : 'Gambar Siap',
+                        liveStatus:
+                          kind === 'video'
+                            ? attachment
+                              ? 'Google Flow'
+                              : 'Info Google Flow'
+                            : kind === 'pdf'
+                              ? 'PDF Siap'
+                              : 'Gambar Siap',
                         text: bodyText,
                         media: attachment,
+                        groundingSources: payload.groundingSources ?? [],
                         latencyMs: payload.latencyMs,
                         timestamp: 'Baru saja',
                       }

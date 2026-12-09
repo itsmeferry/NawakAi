@@ -29,7 +29,7 @@
 - **UX 3-Mode Terpadu & Beranda Obrolan**:
   - **Obrolan (`NawakNgobrol`)**, **NawakStudio**, dan **NawakLive** dengan alur terpadu, *Navigation Drawer* gaya ChatGPT (`Disematkan`, `Obrolan`, `Cari`, `Percakapan baru`), serta komposer kapsul gaya Gemini.
 - **Google Flow (Gambar, Video & Ekspor PDF)**:
-  - Pembuatan gambar (`gemini-3.1-flash-lite-image` & `gemini-nano-banana-3`), video (`gemini-omni-1.2-flash`), serta ekspor dokumen PDF siap unduh (`server/pdfBuilder.ts`) langsung dari obrolan maupun Studio.
+  - Pembuatan gambar (`gemini-2.5-flash-image` / `gemini-3.1-flash-lite-image` dengan fallback otomatis ke URL Pollinations gratis), video (`veo-2.0-generate-001` dengan pemberitahuan ramah + tautan ke `https://flow.google.com` pada Free Tier), serta ekspor dokumen PDF siap unduh (`server/pdfBuilder.ts`) langsung dari obrolan maupun Studio.
 - **Onboarding Ekspresif, 13 Palet & 12 Ekspresi Maskot**:
   - Mendukung 13 palet WCAG AA (plus **Material You Dinamis** di Android) lengkap dengan ikon peluncur adaptif dinamis (`NawakAiIconSwitcher.kt`) dan 156 aset ekspresi maskot NawakAi.
 - **Menu Update APK di Settings & Auto-Install Android 17**:
@@ -86,8 +86,8 @@
 | Method & Path | Deskripsi |
 | --- | --- |
 | `GET /api/health` | Status kesehatan server (`0.4.0`) |
-| `POST /api/chat/stream` | Streaming obrolan SSE (`text/event-stream`) dengan persona, skills, & grounding |
-| `POST /api/flow/generate` | Google Flow untuk generasi gambar, video (`gemini-omni-1.2-flash`), dan PDF |
+| `POST /api/chat/stream` | Streaming obrolan SSE (`text/event-stream`) dengan `gemini-2.5-flash` & failover otomatis |
+| `POST /api/flow/generate` | Google Flow untuk generasi gambar (fallback Pollinations), video (Veo / Google Flow), dan PDF |
 | `POST /api/studio/run` | Eksekusi paralel 3 agen NawakStudio (`Promise.all`) |
 | `POST /api/live/turn` | Giliran percakapan cepat untuk mode suara NawakLive |
 | `WS /api/live` | Jembatan audio real-time WebSocket ke `gemini-4-live` |

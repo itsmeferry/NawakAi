@@ -1,5 +1,7 @@
 package com.nawakai.fsw
 
+import com.nawakai.fsw.state.FlowGenerateKind
+import com.nawakai.fsw.state.GroundingSourceItem
 import com.nawakai.fsw.state.LanguageCode
 import com.nawakai.fsw.state.MediaAttachmentData
 import com.nawakai.fsw.state.MessageRole
@@ -9,7 +11,6 @@ import com.nawakai.fsw.state.StudioAgentMode
 import com.nawakai.fsw.state.StudioAgentNoteItem
 import com.nawakai.fsw.state.StudioBuildFileItem
 import com.nawakai.fsw.state.StudioBuildResultData
-import com.nawakai.fsw.state.FlowGenerateKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -23,6 +24,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -74,7 +76,6 @@ object OmniBrainCore {
     )
 
     private val localStudioModels = listOf(
-        "gemini-2.5-pro",
         "gemini-2.5-flash",
         "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite"
@@ -82,7 +83,7 @@ object OmniBrainCore {
 
     private val localImageModels = listOf(
         "gemini-2.5-flash-image",
-        "gemini-nano-banana-3"
+        "gemini-3.1-flash-lite-image"
     )
 
     suspend fun configureKeys(keys: List<String>) {
@@ -464,28 +465,7 @@ object OmniBrainCore {
             }
 
             FlowGenerateKind.VIDEO -> {
-                val sys = buildSystemPrompt(personality, language, "", emptyList())
-                val videoPrompt = buildString {
-                    appendLine("Buat konsep sinematik, naskah adegan detik-per-detik (0-6s), prompt kamera, dan arahan visual siap produksi untuk permintaan video berikut:")
-                    appendLine(prompt)
-                }
-                val raw = callOpenAiChatCompletion(
-                    models = relayChatModels,
-                    messages = listOf(
-                        "system" to sys,
-                        "user" to videoPrompt
-                    ),
-                    baseUrl = baseUrl,
-                    apiKey = apiKey,
-                    readTimeoutMs = RELAY_READ_TIMEOUT_MS
-                ) ?: return@withContext FlowGenerateResponse(ok = false, error = "Layanan konsep video sedang sibuk.")
-
-                FlowGenerateResponse(
-                    ok = true,
-                    kind = FlowGenerateKind.VIDEO.id,
-                    summary = raw.trim(),
-                    media = null
-                )
+                buildVideoBillingNoticeResponse()
             }
         }
     }
@@ -703,12 +683,19 @@ object OmniBrainCore {
         language: LanguageCode,
         personality: PersonalityMode
     ): FlowGenerateResponse = withContext(Dispatchers.IO) {
+        if (kind == FlowGenerateKind.VIDEO) {
+            return@withContext buildVideoBillingNoticeResponse()
+        }
         val keys = pickAvailableKeys()
         if (keys.isEmpty()) {
-            return@withContext FlowGenerateResponse(
-                ok = false,
-                error = "Belum ada API key lokal untuk fallback media."
-            )
+            return@withContext when (kind) {
+                FlowGenerateKind.IMAGE -> buildPollinationsFallbackResponse(prompt)
+                FlowGenerateKind.VIDEO -> buildVideoBillingNoticeResponse()
+                FlowGenerateKind.PDF -> FlowGenerateResponse(
+                    ok = false,
+                    error = "Belum ada API key lokal untuk menyusun dokumen PDF."
+                )
+            }
         }
 
         when (kind) {
@@ -776,7 +763,10 @@ object OmniBrainCore {
                         }
                     }
                 }
-                FlowGenerateResponse(ok = false, error = lastErr)
+                if (lastErr.isNotBlank()) {
+                    return@withContext buildPollinationsFallbackResponse(prompt)
+                }
+                buildPollinationsFallbackResponse(prompt)
             }
 
             FlowGenerateKind.PDF -> {
@@ -793,23 +783,45 @@ object OmniBrainCore {
             }
 
             FlowGenerateKind.VIDEO -> {
-                val sys = buildSystemPrompt(personality, language, "", emptyList())
-                val videoPrompt = buildString {
-                    appendLine(sys)
-                    appendLine("Buat konsep sinematik, naskah adegan detik-per-detik (0-6s), prompt kamera, dan arahan visual siap produksi untuk permintaan video berikut:")
-                    appendLine(prompt)
-                }
-                val raw = generateSingleJson(localChatModels, videoPrompt, RELAY_READ_TIMEOUT_MS)
-                    ?: return@withContext FlowGenerateResponse(ok = false, error = "Layanan video sedang tidak tersedia.")
-                FlowGenerateResponse(
-                    ok = true,
-                    kind = FlowGenerateKind.VIDEO.id,
-                    summary = raw.trim(),
-                    media = null
-                )
+                buildVideoBillingNoticeResponse()
             }
         }
     }
+
+    internal fun buildPollinationsImageUrl(prompt: String): String {
+        val clean = prompt.trim().ifBlank { "futuristic cute mascot" }
+        val encoded = URLEncoder.encode(clean, "UTF-8").replace("+", "%20")
+        return "https://image.pollinations.ai/prompt/$encoded?width=1024&height=1024&nologo=true"
+    }
+
+    internal fun buildPollinationsFallbackResponse(prompt: String): FlowGenerateResponse {
+        val filename = "${slugifyPrompt(prompt, "nawakai-image")}.jpg"
+        return FlowGenerateResponse(
+            ok = true,
+            kind = FlowGenerateKind.IMAGE.id,
+            summary = "Gambar dibuat untuk: $prompt",
+            media = MediaAttachmentData(
+                kind = FlowGenerateKind.IMAGE.id,
+                url = buildPollinationsImageUrl(prompt),
+                filename = filename,
+                title = prompt.take(60),
+                mimeType = "image/jpeg"
+            )
+        )
+    }
+
+    internal fun buildVideoBillingNoticeResponse(): FlowGenerateResponse = FlowGenerateResponse(
+        ok = true,
+        kind = FlowGenerateKind.VIDEO.id,
+        summary = "Generasi video melalui API membutuhkan akun Google dengan billing aktif (tidak tersedia di Free Tier). Anda tetap bisa membuat video AI secara langsung dan gratis melalui Google Flow.",
+        media = null,
+        groundingSources = listOf(
+            GroundingSourceItem(
+                title = "Buka Google Flow (flow.google.com)",
+                uri = "https://flow.google.com"
+            )
+        )
+    )
 
     private suspend fun generateSingleJson(
         models: List<String>,

@@ -1,12 +1,194 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
-export const MODEL_FAST = 'gemini-4-hydrogen';
-export const MODEL_BUILDER = 'gemini-4-neon';
-export const MODEL_FALLBACK = 'gemini-3.1-flash-lite';
-export const MODEL_IMAGE = 'gemini-3.1-flash-lite-image';
-export const MODEL_IMAGE_PRO = 'gemini-nano-banana-3';
-export const MODEL_VIDEO = 'gemini-omni-1.2-flash';
+export const MODEL_FAST = 'gemini-2.5-flash';
+export const MODEL_BUILDER = 'gemini-2.5-flash';
+export const MODEL_FALLBACK = 'gemini-3.5-flash-lite';
+export const MODEL_IMAGE = 'gemini-2.5-flash-image';
+export const MODEL_IMAGE_PRO = 'gemini-3.1-flash-lite-image';
+export const MODEL_VIDEO = 'veo-2.0-generate-001';
 export const MODEL_LIVE = 'gemini-4-live';
+
+export const OMNIROUTE_BASE_URL =
+  process.env.OMNIROUTE_BASE_URL?.trim().replace(/\/+$/, '') ||
+  'https://omniroute-app-production-0845945b.up.railway.app/v1';
+export const OMNIROUTE_API_KEY =
+  process.env.OMNIROUTE_API_KEY?.trim() || 'sk-daa6679ce99755d5-ec4a56-8b376c9b';
+export const OMNIROUTE_CHAT_MODELS = [
+  'gemini/gemini-2.5-flash',
+  'gemini/gemini-3.5-flash-lite',
+  'gemini/gemini-3.1-flash-lite',
+];
+export const OMNIROUTE_TIMEOUT_MS = 45_000;
+
+export function supportsThinkingLevel(model: string): boolean {
+  return model.startsWith('gemini-3') || model.startsWith('gemini-4');
+}
+
+export function generatePollinationsImageUrl(prompt: string): string {
+  const clean = prompt.trim() || 'futuristic cute mascot';
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(clean)}?width=1024&height=1024&nologo=true`;
+}
+
+export interface OpenAiChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export async function callOmniRouteChat(params: {
+  messages: OpenAiChatMessage[];
+  timeoutMs?: number;
+}): Promise<{ text: string; model: string }> {
+  const timeoutMs = params.timeoutMs ?? OMNIROUTE_TIMEOUT_MS;
+  let lastErr = 'Gagal menghubungi layanan AI.';
+
+  for (const model of OMNIROUTE_CHAT_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(`${OMNIROUTE_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${OMNIROUTE_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: params.messages,
+          stream: false,
+        }),
+        signal: controller.signal,
+      });
+
+      const rawText = await response.text();
+      if (!response.ok) {
+        lastErr = `HTTP ${response.status}: ${rawText.slice(0, 180)}`;
+        continue;
+      }
+
+      const data = JSON.parse(rawText) as {
+        model?: string;
+        choices?: Array<{ message?: { content?: string | null } }>;
+      };
+      const content = data.choices?.[0]?.message?.content?.trim() ?? '';
+      if (content) {
+        return { text: content, model: data.model || model.replace(/^gemini\//, '') };
+      }
+      lastErr = 'Respons kosong dari layanan AI.';
+    } catch (err) {
+      lastErr = err instanceof Error ? err.message : String(err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  throw new Error(lastErr);
+}
+
+export async function streamOmniRouteChat(params: {
+  messages: OpenAiChatMessage[];
+  onDelta: (text: string) => void;
+  shouldAbort?: () => boolean;
+  timeoutMs?: number;
+}): Promise<{ model: string }> {
+  const timeoutMs = params.timeoutMs ?? OMNIROUTE_TIMEOUT_MS;
+  let lastErr = 'Gagal melakukan streaming respons AI.';
+
+  for (const model of OMNIROUTE_CHAT_MODELS) {
+    if (params.shouldAbort?.()) return { model: MODEL_FAST };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(`${OMNIROUTE_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${OMNIROUTE_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: params.messages,
+          stream: true,
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok || !response.body) {
+        const errBody = await response.text().catch(() => '');
+        lastErr = `HTTP ${response.status}: ${errBody.slice(0, 180)}`;
+        continue;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let emitted = false;
+      let resolvedModel = model.replace(/^gemini\//, '');
+      let sseError = '';
+
+      while (true) {
+        if (params.shouldAbort?.()) {
+          await reader.cancel().catch(() => {});
+          return { model: resolvedModel };
+        }
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(payload) as {
+              model?: string;
+              error?: { message?: string };
+              choices?: Array<{
+                delta?: { content?: string | null };
+                message?: { content?: string | null };
+              }>;
+            };
+            if (parsed.error?.message) {
+              sseError = parsed.error.message;
+              break;
+            }
+            if (parsed.model) resolvedModel = parsed.model;
+            const delta =
+              parsed.choices?.[0]?.delta?.content ??
+              parsed.choices?.[0]?.message?.content ??
+              '';
+            if (delta) {
+              emitted = true;
+              params.onDelta(delta);
+            }
+          } catch {
+            // Ignore partial chunk
+          }
+        }
+        if (sseError) break;
+      }
+
+      if (sseError) {
+        lastErr = sseError;
+        continue;
+      }
+      if (!emitted) {
+        lastErr = 'Respons streaming kosong.';
+        continue;
+      }
+      return { model: resolvedModel };
+    } catch (err) {
+      lastErr = err instanceof Error ? err.message : String(err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  throw new Error(lastErr);
+}
 
 type CircuitState = 'CLOSED' | 'HALF_OPEN' | 'OPEN';
 type TaskKind = 'chat' | 'voice' | 'builder' | 'pdf' | 'media';
@@ -51,10 +233,15 @@ export function isTransientUpstreamError(err: unknown): boolean {
   const lower = msg.toLowerCase();
   return (
     msg.includes('429') ||
+    msg.includes('404') ||
     msg.includes('503') ||
     msg.includes('500') ||
     msg.includes('UNAVAILABLE') ||
     msg.includes('RESOURCE_EXHAUSTED') ||
+    lower.includes('not found') ||
+    lower.includes('limit: 0') ||
+    lower.includes('quota') ||
+    lower.includes('billing') ||
     lower.includes('high demand') ||
     lower.includes('rate limit') ||
     lower.includes('temporarily unavailable')
@@ -156,10 +343,6 @@ class InvisibleOmniBrain {
     }
   }
 
-  /**
-   * 6-Factor Auto-Combo score:
-   * 0.25(Health) + 0.20(Quota) + 0.20(CostInv) + 0.15(LatencyInv) + 0.10(TaskFit) + 0.10(Stability)
-   */
   selectOrderedModels(task: TaskKind, slot: KeySlot): string[] {
     const total = slot.successes + slot.failures;
     const stability = total > 0 ? slot.successes / total : 0.96;
@@ -170,13 +353,12 @@ class InvisibleOmniBrain {
     const candidates: Array<{ model: string; costInv: number; taskFit: number }> =
       task === 'builder'
         ? [
-            { model: MODEL_BUILDER, costInv: 0.72, taskFit: 0.99 },
-            { model: MODEL_FAST, costInv: 0.92, taskFit: 0.9 },
-            { model: MODEL_FALLBACK, costInv: 0.98, taskFit: 0.78 },
+            { model: MODEL_BUILDER, costInv: 0.92, taskFit: 0.99 },
+            { model: MODEL_FALLBACK, costInv: 0.98, taskFit: 0.85 },
           ]
         : [
-            { model: MODEL_FAST, costInv: 0.92, taskFit: 0.97 },
-            { model: MODEL_FALLBACK, costInv: 0.98, taskFit: 0.82 },
+            { model: MODEL_FAST, costInv: 0.94, taskFit: 0.97 },
+            { model: MODEL_FALLBACK, costInv: 0.98, taskFit: 0.86 },
           ];
 
     return candidates
@@ -256,7 +438,7 @@ class InvisibleOmniBrain {
     });
   }
 
-  async executeMedia<T>(runner: (ai: GoogleGenAI) => Promise<T>): Promise<T> {
+  async executeMedia<T>(runner: (ai: GoogleGenAI, apiKey: string) => Promise<T>): Promise<T> {
     const slot = this.nextHealthySlot();
     if (!slot) {
       throw new Error('GEMINI_API_KEY belum dikonfigurasi di server.');
@@ -265,7 +447,7 @@ class InvisibleOmniBrain {
       const ai = this.createClient(slot.apiKey);
       const started = Date.now();
       try {
-        const res = await runner(ai);
+        const res = await runner(ai, slot.apiKey);
         this.recordSuccess(slot, Date.now() - started);
         return res;
       } catch (err) {

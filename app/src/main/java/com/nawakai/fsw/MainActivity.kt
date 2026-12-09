@@ -479,8 +479,13 @@ fun NawakAiRootApp() {
                                     else (res.error ?: "Gagal memproses permintaan Google Flow."),
                                     timestamp = "Baru saja",
                                     agentLabel = "Google Flow",
-                                    liveStatus = if (res.ok) "Siap diunduh" else "Gagal",
+                                    liveStatus = when {
+                                        !res.ok -> "Gagal"
+                                        res.media != null -> "Siap diunduh"
+                                        else -> "Info Google Flow"
+                                    },
                                     media = res.media,
+                                    groundingSources = res.groundingSources,
                                     isStreaming = false,
                                     hasError = !res.ok
                                 )

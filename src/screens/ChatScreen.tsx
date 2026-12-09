@@ -396,8 +396,10 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                             {msg.media.filename}
                           </span>
                           <a
-                            href={`${msg.media.url}?download=1`}
+                            href={msg.media.url.startsWith('/api/') ? `${msg.media.url}?download=1` : msg.media.url}
                             download={msg.media.filename}
+                            target={msg.media.url.startsWith('http') ? '_blank' : undefined}
+                            rel={msg.media.url.startsWith('http') ? 'noopener noreferrer' : undefined}
                             className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--nawak-on-primary)]"
                           >
                             <Download className="h-3.5 w-3.5" />
@@ -422,8 +424,10 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                             <span>Google Flow Video</span>
                           </span>
                           <a
-                            href={`${msg.media.url}?download=1`}
+                            href={msg.media.url.startsWith('/api/') ? `${msg.media.url}?download=1` : msg.media.url}
                             download={msg.media.filename}
+                            target={msg.media.url.startsWith('http') ? '_blank' : undefined}
+                            rel={msg.media.url.startsWith('http') ? 'noopener noreferrer' : undefined}
                             className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--nawak-on-primary)]"
                           >
                             <Download className="h-3.5 w-3.5" />
@@ -489,19 +493,26 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                     )}
 
                     {msg.groundingSources && msg.groundingSources.length > 0 && (
-                      <div className="flex flex-wrap gap-3 text-xs">
-                        {msg.groundingSources.map((src) => (
-                          <a
-                            key={src.uri}
-                            href={src.uri}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[var(--nawak-tertiary)] underline-offset-2 hover:underline"
-                          >
-                            <span>{src.title}</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        ))}
+                      <div className="flex flex-wrap gap-2.5 text-xs">
+                        {msg.groundingSources.map((src) => {
+                          const isFlowLink = src.uri.includes('flow.google.com');
+                          return (
+                            <a
+                              key={src.uri}
+                              href={src.uri}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={
+                                isFlowLink
+                                  ? 'inline-flex items-center gap-1.5 rounded-full bg-[var(--nawak-primary)] px-4 py-2 text-xs font-bold text-[var(--nawak-on-primary)] shadow-sm transition hover:opacity-95'
+                                  : 'inline-flex items-center gap-1 text-[var(--nawak-tertiary)] underline-offset-2 hover:underline'
+                              }
+                            >
+                              <span>{src.title}</span>
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          );
+                        })}
                       </div>
                     )}
 

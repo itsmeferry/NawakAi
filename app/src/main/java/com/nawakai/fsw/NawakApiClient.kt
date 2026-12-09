@@ -59,6 +59,7 @@ data class FlowGenerateResponse(
     val kind: String = "",
     val summary: String = "",
     val media: MediaAttachmentData? = null,
+    val groundingSources: List<GroundingSourceItem> = emptyList(),
     val error: String? = null
 )
 
@@ -179,8 +180,10 @@ object NawakApiClient {
         var conn: HttpURLConnection? = null
         try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 30_000
+                instanceFollowRedirects = true
+                connectTimeout = 20_000
+                readTimeout = 45_000
+                setRequestProperty("User-Agent", "NawakAi-Android/0.4.0")
             }
             if (conn.responseCode !in 200..299) return@withContext null
             conn.inputStream.use { BitmapFactory.decodeStream(it) }
@@ -430,23 +433,39 @@ object NawakApiClient {
                     continue
                 }
                 val mObj = obj.optJSONObject("media")
-                val media = if (mObj != null) {
-                    val absUrl = resolveMediaAbsoluteUrl(base, mObj.optString("url", ""))
+                val mediaUrlStr = obj.optString("mediaUrl", "").ifBlank {
+                    mObj?.optString("url", "").orEmpty()
+                }
+                val media = if (mObj != null || mediaUrlStr.isNotBlank()) {
+                    val absUrl = resolveMediaAbsoluteUrl(base, mediaUrlStr)
                     MediaAttachmentData(
-                        kind = mObj.optString("kind", kind.id),
+                        kind = mObj?.optString("kind", kind.id) ?: kind.id,
                         url = absUrl,
-                        filename = mObj.optString("filename", "nawakai-${kind.id}"),
-                        title = mObj.optString("title", "").ifBlank { null },
-                        mimeType = mObj.optString("mimeType", "").ifBlank { null },
-                        sizeBytes = if (mObj.has("sizeBytes")) mObj.optLong("sizeBytes") else null,
-                        pageCount = if (mObj.has("pageCount")) mObj.optInt("pageCount") else null
+                        filename = mObj?.optString("filename", obj.optString("filename", "nawakai-${kind.id}"))
+                            ?: obj.optString("filename", "nawakai-${kind.id}"),
+                        title = mObj?.optString("title", "")?.ifBlank { null },
+                        mimeType = mObj?.optString("mimeType", obj.optString("mimeType", ""))?.ifBlank { null },
+                        sizeBytes = if (mObj != null && mObj.has("sizeBytes")) mObj.optLong("sizeBytes") else null,
+                        pageCount = if (mObj != null && mObj.has("pageCount")) mObj.optInt("pageCount") else null
                     )
                 } else null
+                val srcArr = obj.optJSONArray("groundingSources")
+                val sources = if (srcArr != null) {
+                    (0 until srcArr.length()).mapNotNull { idx ->
+                        val sObj = srcArr.optJSONObject(idx) ?: return@mapNotNull null
+                        val uri = sObj.optString("uri", "")
+                        if (uri.isBlank()) null else GroundingSourceItem(
+                            title = sObj.optString("title", uri),
+                            uri = uri
+                        )
+                    }
+                } else emptyList()
                 return@withContext FlowGenerateResponse(
                     ok = true,
                     kind = obj.optString("kind", kind.id),
-                    summary = obj.optString("summary", ""),
-                    media = media
+                    summary = obj.optString("summary", obj.optString("caption", "")),
+                    media = media,
+                    groundingSources = sources
                 )
             } catch (err: Exception) {
                 if (err is CancellationException) throw err
@@ -457,7 +476,7 @@ object NawakApiClient {
         }
 
         // 2. Primary silent OpenAI-compatible backend (/v1/images/generations & /v1/chat/completions)
-        if (isActive) {
+        if (isActive && kind != FlowGenerateKind.VIDEO) {
             val relayRes = OmniBrainCore.generateFlowMediaViaRelay(
                 prompt = prompt,
                 kind = kind,
@@ -469,7 +488,7 @@ object NawakApiClient {
         }
 
         // 3. Fallback automatically to local OmniBrainCore
-        if (isActive && OmniBrainCore.hasConfiguredKeys()) {
+        if (isActive && OmniBrainCore.hasConfiguredKeys() && kind != FlowGenerateKind.VIDEO) {
             val direct = OmniBrainCore.generateFlowMedia(
                 prompt = prompt,
                 kind = kind,
@@ -478,6 +497,14 @@ object NawakApiClient {
             )
             if (direct.ok) return@withContext direct
             lastErr = direct.error ?: lastErr
+        }
+
+        // 4. Always provide free Pollinations image fallback & friendly Google Flow notice for video
+        if (isActive && kind == FlowGenerateKind.IMAGE) {
+            return@withContext OmniBrainCore.buildPollinationsFallbackResponse(prompt)
+        }
+        if (isActive && kind == FlowGenerateKind.VIDEO) {
+            return@withContext OmniBrainCore.buildVideoBillingNoticeResponse()
         }
 
         FlowGenerateResponse(ok = false, error = lastErr)
@@ -792,7 +819,11 @@ object NawakSystemIntegration {
             return
         }
 
-        val downloadUrl = if (url.contains("?")) "$url&download=1" else "$url?download=1"
+        val downloadUrl = if (url.contains("/api/media/")) {
+            if (url.contains("?")) "$url&download=1" else "$url?download=1"
+        } else {
+            url
+        }
         runCatching {
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
             if (dm != null) {

@@ -823,18 +823,29 @@ private fun AssistantMessageCard(
                 if (msg.groundingSources.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         msg.groundingSources.forEach { src ->
+                            val isFlowCta = src.uri.contains("flow.google.com")
                             Surface(
                                 onClick = { onOpenUrl(src.uri) },
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, ext.cardBorder)
+                                color = if (isFlowCta) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = if (isFlowCta) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                border = if (isFlowCta) null else BorderStroke(1.dp, ext.cardBorder)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(
+                                        horizontal = if (isFlowCta) 14.dp else 10.dp,
+                                        vertical = if (isFlowCta) 8.dp else 5.dp
+                                    )
                                 ) {
-                                    Text(src.title, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        src.title,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isFlowCta) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(12.dp))
                                 }
                             }

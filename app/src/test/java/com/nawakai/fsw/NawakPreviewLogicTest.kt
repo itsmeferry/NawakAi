@@ -192,4 +192,28 @@ class NawakPreviewLogicTest {
         assertTrue(pdfHeader.startsWith("%PDF-1.4"))
         assertTrue(NawakApiClient.resolveCandidateUrls(NawakPreviewDefaults.DEFAULT_SERVER_URL, false, "").isEmpty())
     }
+
+    @Test
+    fun flowMediaFallbacks_generatePollinationsUrlAndFriendlyVideoNotice() {
+        val imageUrl = OmniBrainCore.buildPollinationsImageUrl("kucing lucu")
+        assertEquals(
+            "https://image.pollinations.ai/prompt/kucing%20lucu?width=1024&height=1024&nologo=true",
+            imageUrl
+        )
+
+        val imgFallback = OmniBrainCore.buildPollinationsFallbackResponse("sunset bali")
+        assertTrue(imgFallback.ok)
+        assertEquals("image", imgFallback.kind)
+        assertEquals(
+            "https://image.pollinations.ai/prompt/sunset%20bali?width=1024&height=1024&nologo=true",
+            imgFallback.media?.url
+        )
+
+        val videoNotice = OmniBrainCore.buildVideoBillingNoticeResponse()
+        assertTrue(videoNotice.ok)
+        assertEquals("video", videoNotice.kind)
+        assertEquals(null, videoNotice.media)
+        assertTrue(!videoNotice.summary.contains("404"))
+        assertTrue(videoNotice.groundingSources.any { it.uri == "https://flow.google.com" })
+    }
 }

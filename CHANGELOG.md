@@ -9,11 +9,12 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ### Added & Updated
 - **Penyatuan UX 3-Mode & NawakNgobrol + Google Flow**:
-  - Menjadikan **Obrolan** (`NawakNgobrol`) sebagai beranda default dengan switcher 3 mode utama (**Obrolan**, **NawakStudio**, dan **NawakLive**) serta dukungan **Google Flow** terintegrasi (`/api/flow/generate`: pembuatan gambar, video `gemini-omni-1.2-flash`, dan ekspor dokumen PDF asli via `server/pdfBuilder.ts`).
+  - Menjadikan **Obrolan** (`NawakNgobrol`) sebagai beranda default dengan switcher 3 mode utama (**Obrolan**, **NawakStudio**, dan **NawakLive**) serta dukungan **Google Flow** terintegrasi (`/api/flow/generate`: pembuatan gambar, video, dan ekspor dokumen PDF asli via `server/pdfBuilder.ts`).
   - Menyempurnakan tampilan Drawer bergaya ChatGPT (**Disematkan**, **Obrolan**, **Cari**, dan **Percakapan baru**) serta komposer gaya Gemini secara 1:1 di Web PWA dan Android Jetpack Compose (`DrawerSheet.kt`, `ChatScreen.kt`).
 - **Invisible OmniBrain Orchestrator (`server/omnibrain.ts` & Android `OmniBrainCore.kt`)**:
-  - Mengelola rotasi API key, circuit breaker, concurrency semaphore, dan fallback otomatis (`gemini-4-hydrogen` / `gemini-4-neon` → `gemini-3.1-flash-lite`) tanpa memaparkan panel telemetri teknis di UI utama.
+  - Mengelola rotasi API key, circuit breaker, concurrency semaphore, dan fallback otomatis ke `gemini-2.5-flash` (serta cadangan `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`) tanpa memaparkan panel telemetri teknis di UI utama.
   - Menambahkan `OmniBrainCore.kt` pada aplikasi Android sebagai orchestrator mandiri (`streamChat`, `buildStudioProject`, `sendLiveTurn`, `generateFlowMedia`) dengan jalur relay OpenAI-compatible (`/v1/chat/completions` & `/v1/images/generations`), timeout koneksi/baca `45s` untuk cold-start server, auto-failover model, serta fallback otomatis ke engine lokal (`BuildConfig.GEMINI_KEYS` / `SharedPreferences`) dan dukungan preview/unduh media base64 `data:` URI via `FileProvider` & `MediaStore`.
+  - Memperbaiki generasi media (`generateFlowMedia`) pada Web & Android: menghapus model usang (`gemini-omni-1.2-flash` dan `gemini-nano-banana-3`), menambahkan fallback otomatis URL gambar gratis **Pollinations** saat kuota/API gambar tidak tersedia, serta menggunakan model resmi `veo-2.0-generate-001` dengan pesan ramah + tombol tautan langsung ke `https://flow.google.com` saat billing Google belum aktif.
 - **Target Android 17 (API 37) & Pembaruan Paket**:
   - Memperbarui `app/build.gradle.kts` ke `compileSdk = 37`, `targetSdk = 37`, `versionCode = 8`, `versionName = "0.4.0"`, serta menyelaraskan workflow CI `.github/workflows/release-apk.yml` & `android-preview-build.yml`.
 
