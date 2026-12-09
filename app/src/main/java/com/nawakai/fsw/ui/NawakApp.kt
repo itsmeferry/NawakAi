@@ -66,6 +66,12 @@ fun NawakApp() {
     var sentMessages by remember { mutableStateOf(listOf<String>()) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    var onboardingComplete by remember { mutableStateOf(false) }
+
+    if (!onboardingComplete) {
+        OnboardingScreen(onFinish = { onboardingComplete = true })
+        return
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
