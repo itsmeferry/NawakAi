@@ -63,7 +63,7 @@ export const TasksView: React.FC = () => {
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
             Konteks Tugas Terpadu (Voice · Ngobrol · Studio) · Simulasi progres demo
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
@@ -73,25 +73,37 @@ export const TasksView: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowRolesInfo((s) => !s)}
-          className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs font-medium self-start"
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="min-h-[42px] px-4 rounded-xl border text-xs font-medium self-start hover:bg-[var(--md-selected)] m3-transition m3-pressable"
         >
           {showRolesInfo ? 'Tutup daftar peran agent' : 'Lihat 9 peran agent'}
         </button>
       </div>
 
       {showRolesInfo && (
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 space-y-3">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+          }}
+          className="p-4 rounded-2xl border space-y-3 nawak-card-surface"
+        >
+          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
             Model peran konseptual Phase 1 (bukan agen otonom yang tersambung ke LLM live):
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {AGENT_ROLES.map((item) => (
               <div
                 key={item.role}
-                className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs space-y-0.5"
+                style={{ backgroundColor: 'var(--md-surface-container)' }}
+                className="p-3 rounded-xl text-xs space-y-0.5"
               >
                 <div className="font-semibold">{item.role}</div>
-                <div className="text-slate-500 dark:text-slate-400">{item.summary}</div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }}>{item.summary}</div>
               </div>
             ))}
           </div>
@@ -107,11 +119,20 @@ export const TasksView: React.FC = () => {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`min-h-[38px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
+              style={
                 active
-                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
-              }`}
+                  ? {
+                      backgroundColor: 'var(--md-primary)',
+                      color: 'var(--md-on-primary)',
+                      borderColor: 'var(--md-primary)',
+                    }
+                  : {
+                      backgroundColor: 'var(--md-surface-container-low)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface-variant)',
+                    }
+              }
+              className="min-h-[38px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap m3-transition m3-pressable"
             >
               {st}
             </button>
@@ -123,7 +144,14 @@ export const TasksView: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 space-y-2.5">
           {filteredTasks.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-sm text-slate-500">
+            <div
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface-variant)',
+              }}
+              className="p-6 rounded-2xl border text-sm"
+            >
               Tidak ada tugas dengan status {statusFilter}.
             </div>
           ) : (
@@ -134,17 +162,20 @@ export const TasksView: React.FC = () => {
                   key={tk.id}
                   type="button"
                   onClick={() => setActiveTaskId(tk.id)}
-                  className={`w-full text-left p-4 rounded-2xl border transition-colors space-y-1.5 ${
-                    active
-                      ? 'bg-blue-50/70 dark:bg-blue-500/10 border-blue-600 dark:border-blue-400'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 hover:border-slate-300'
-                  }`}
+                  style={{
+                    backgroundColor: active
+                      ? 'var(--md-primary-container)'
+                      : 'var(--md-surface-container-low)',
+                    borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                    color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
+                  }}
+                  className="w-full text-left p-4 rounded-2xl border m3-transition m3-pressable space-y-1.5 nawak-card-surface"
                 >
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs opacity-80">
                     {tk.originSurface} → {tk.destination} · {tk.status}
                   </div>
                   <div className="font-display font-semibold text-sm">{tk.title}</div>
-                  <div className="text-xs text-slate-400">{tk.createdAt}</div>
+                  <div className="text-xs opacity-70">{tk.createdAt}</div>
                 </button>
               );
             })
@@ -153,21 +184,35 @@ export const TasksView: React.FC = () => {
 
         <div className="lg:col-span-7">
           {selectedTask ? (
-            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 space-y-6">
+            <div
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="p-5 sm:p-6 rounded-2xl border space-y-6 nawak-card-surface"
+            >
               <div className="space-y-1.5">
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
                   Asal: {selectedTask.originSurface} · Tujuan: {selectedTask.destination} ·{' '}
                   {selectedTask.status}
                 </div>
                 <h2 className="font-display text-xl font-bold">{selectedTask.title}</h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">
                   “{selectedTask.prompt}”
                 </p>
               </div>
 
               {selectedTask.requiresApproval && selectedTask.status === 'Waiting for approval' && (
-                <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 space-y-3">
-                  <div className="flex items-start gap-2.5 text-amber-800 dark:text-amber-300 text-sm font-medium">
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-warning-container)',
+                    color: 'var(--md-on-warning-container)',
+                    borderColor: 'var(--md-warning)',
+                  }}
+                  className="p-4 rounded-2xl border space-y-3"
+                >
+                  <div className="flex items-start gap-2.5 text-sm font-medium">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{selectedTask.approvalReason || 'Memerlukan persetujuan Anda.'}</span>
                   </div>
@@ -175,14 +220,19 @@ export const TasksView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => approveTask(selectedTask.id)}
-                      className="min-h-[40px] px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium"
+                      style={{
+                        backgroundColor: 'var(--md-warning)',
+                        color: 'var(--md-on-warning)',
+                      }}
+                      className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
                     >
                       Setujui & Lanjutkan (Demo)
                     </button>
                     <button
                       type="button"
                       onClick={() => cancelTask(selectedTask.id)}
-                      className="min-h-[40px] px-4 rounded-xl border border-amber-300 dark:border-amber-500/30 text-xs font-medium"
+                      style={{ borderColor: 'var(--md-outline)' }}
+                      className="min-h-[40px] px-4 rounded-xl border text-xs font-medium m3-transition m3-pressable"
                     >
                       Batalkan Tugas
                     </button>
@@ -192,7 +242,10 @@ export const TasksView: React.FC = () => {
 
               {/* Plan Steps */}
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <div
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="flex items-center justify-between text-xs"
+                >
                   <span className="font-semibold">Rencana Langkah (Simulasi Demo)</span>
                   <span className="tabular-nums">
                     {selectedTask.planSteps.filter((s) => s.done).length} /{' '}
@@ -203,12 +256,19 @@ export const TasksView: React.FC = () => {
                   {selectedTask.planSteps.map((step, i) => (
                     <div
                       key={i}
-                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs flex items-center gap-2.5"
+                      style={{ backgroundColor: 'var(--md-surface-container)' }}
+                      className="p-3 rounded-xl text-xs flex items-center gap-2.5"
                     >
                       {step.done ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <CheckCircle2
+                          style={{ color: 'var(--md-success)' }}
+                          className="w-4 h-4 shrink-0"
+                        />
                       ) : (
-                        <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+                        <Clock
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="w-4 h-4 shrink-0"
+                        />
                       )}
                       <span>{step.label}</span>
                     </div>
@@ -218,27 +278,39 @@ export const TasksView: React.FC = () => {
 
               {/* Agent Timeline */}
               <div className="space-y-2.5">
-                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <div
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs font-semibold"
+                >
                   Linimasa Aktivitas Agent
                 </div>
                 <div className="space-y-2">
                   {selectedTask.agentTimeline.map((ag) => (
                     <div
                       key={ag.id}
-                      className="p-3 rounded-xl border border-slate-200 dark:border-white/10 text-xs space-y-1"
+                      style={{ borderColor: 'var(--md-outline-variant)' }}
+                      className="p-3 rounded-xl border text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold">{ag.agent}</span>
-                        <span className="text-slate-400 tabular-nums">{ag.timestamp}</span>
+                        <span
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="tabular-nums"
+                        >
+                          {ag.timestamp}
+                        </span>
                       </div>
-                      <p className="text-slate-600 dark:text-slate-300">{ag.action}</p>
+                      <p style={{ color: 'var(--md-on-surface-variant)' }}>{ag.action}</p>
                     </div>
                   ))}
                 </div>
               </div>
 
               {/* Actions */}
-              <div className="pt-2 border-t border-slate-100 dark:border-white/5 flex flex-wrap gap-2.5">
+              <div
+                style={{ borderColor: 'var(--md-divider)' }}
+                className="pt-3 border-t flex flex-wrap gap-2.5"
+              >
                 {selectedTask.conversationId && (
                   <button
                     type="button"
@@ -246,7 +318,11 @@ export const TasksView: React.FC = () => {
                       setActiveConversationId(selectedTask.conversationId!);
                       navigate('ngobrol');
                     }}
-                    className="min-h-[42px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5"
+                    style={{
+                      backgroundColor: 'var(--md-primary)',
+                      color: 'var(--md-on-primary)',
+                    }}
+                    className="min-h-[42px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                     Buka di NawakNgobrol
@@ -260,7 +336,11 @@ export const TasksView: React.FC = () => {
                       setActiveProjectId(selectedTask.projectId!);
                       navigate('studio');
                     }}
-                    className="min-h-[42px] px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium inline-flex items-center gap-1.5"
+                    style={{
+                      backgroundColor: 'var(--md-secondary-container)',
+                      color: 'var(--md-on-secondary-container)',
+                    }}
+                    className="min-h-[42px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
                   >
                     <Layers className="w-3.5 h-3.5" />
                     Buka di NawakStudio
@@ -270,7 +350,11 @@ export const TasksView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => retryTask(selectedTask.id)}
-                  className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-medium inline-flex items-center gap-1.5"
+                  style={{
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Jalankan ulang
@@ -279,7 +363,11 @@ export const TasksView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => cancelTask(selectedTask.id)}
-                    className="min-h-[42px] px-4 rounded-xl border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-medium inline-flex items-center gap-1.5"
+                    style={{
+                      borderColor: 'var(--md-error)',
+                      color: 'var(--md-error)',
+                    }}
+                    className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-error-container)] m3-transition m3-pressable"
                   >
                     <XCircle className="w-3.5 h-3.5" />
                     Batalkan

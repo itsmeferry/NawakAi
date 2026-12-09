@@ -33,7 +33,7 @@ const CATEGORIES: ('All' | SkillCategory)[] = [
 ];
 
 function renderSkillIcon(name: string) {
-  const cls = 'w-5 h-5 text-blue-600 dark:text-blue-400';
+  const cls = 'w-5 h-5';
   switch (name) {
     case 'PenLine':
       return <PenLine className={cls} />;
@@ -86,7 +86,7 @@ export const SkillsView: React.FC = () => {
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <div className="space-y-1">
-        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Katalog Kemampuan NawakAi · Status Phase 1 ditandai transparan
         </p>
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Skills</h1>
@@ -95,13 +95,21 @@ export const SkillsView: React.FC = () => {
       {/* Search & Category Filter */}
       <div className="space-y-3">
         <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search
+            style={{ color: 'var(--md-on-surface-variant)' }}
+            className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+          />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari skill berdasarkan nama atau kategori..."
-            className="w-full min-h-[44px] pl-10 pr-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-full min-h-[44px] pl-10 pr-4 rounded-2xl border text-sm focus:outline-none"
           />
         </div>
 
@@ -113,11 +121,20 @@ export const SkillsView: React.FC = () => {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`min-h-[38px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
+                style={
                   active
-                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                }`}
+                    ? {
+                        backgroundColor: 'var(--md-primary)',
+                        color: 'var(--md-on-primary)',
+                        borderColor: 'var(--md-primary)',
+                      }
+                    : {
+                        backgroundColor: 'var(--md-surface-container-low)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface-variant)',
+                      }
+                }
+                className="min-h-[38px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap m3-transition m3-pressable"
               >
                 {cat}
               </button>
@@ -128,7 +145,13 @@ export const SkillsView: React.FC = () => {
 
       {/* Skills Grid */}
       {filtered.length === 0 ? (
-        <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-center space-y-2">
+        <div
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+          }}
+          className="p-8 rounded-2xl border text-center space-y-2.5"
+        >
           <p className="font-medium text-sm">Tidak ada skill yang cocok dengan pencarian Anda.</p>
           <button
             type="button"
@@ -136,7 +159,11 @@ export const SkillsView: React.FC = () => {
               setQuery('');
               setSelectedCategory('All');
             }}
-            className="min-h-[40px] px-4 rounded-xl bg-blue-600 text-white text-xs font-medium"
+            style={{
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
+            }}
+            className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
           >
             Reset filter
           </button>
@@ -148,35 +175,54 @@ export const SkillsView: React.FC = () => {
               key={sk.id}
               type="button"
               onClick={() => setSelectedSkill(sk)}
-              className="text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 hover:border-blue-400 dark:hover:border-blue-500 transition-colors flex flex-col justify-between gap-4"
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="text-left p-5 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex flex-col justify-between gap-4 nawak-card-surface"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/15 flex items-center justify-center shrink-0">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--md-primary-container)',
+                      color: 'var(--md-on-primary-container)',
+                    }}
+                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  >
                     {renderSkillIcon(sk.iconName)}
                   </div>
                   <span
-                    className={`text-xs font-medium ${
-                      sk.availability === 'Built-in'
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : sk.availability === 'Preview'
-                          ? 'text-blue-600 dark:text-blue-400'
-                          : 'text-slate-400'
-                    }`}
+                    style={{
+                      color:
+                        sk.availability === 'Built-in'
+                          ? 'var(--md-success)'
+                          : sk.availability === 'Preview'
+                            ? 'var(--md-primary)'
+                            : 'var(--md-on-surface-variant)',
+                    }}
+                    className="text-xs font-semibold"
                   >
                     {sk.availability}
                   </span>
                 </div>
                 <div>
                   <h2 className="font-display font-semibold text-base">{sk.name}</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  <p
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-xs mt-1 leading-relaxed"
+                  >
                     {sk.shortDescription}
                   </p>
                 </div>
               </div>
-              <div className="text-xs text-slate-400 pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between">
+              <div
+                style={{ borderColor: 'var(--md-divider)', color: 'var(--md-on-surface-variant)' }}
+                className="text-xs pt-2 border-t flex items-center justify-between"
+              >
                 <span className="truncate">{sk.category}</span>
-                <span className="text-blue-600 dark:text-blue-400 font-medium shrink-0 ml-2">
+                <span style={{ color: 'var(--md-primary)' }} className="font-medium shrink-0 ml-2">
                   Detail
                 </span>
               </div>
@@ -187,15 +233,31 @@ export const SkillsView: React.FC = () => {
 
       {/* Skill Detail Sheet */}
       {selectedSkill && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 p-6 space-y-5">
+        <div
+          style={{ backgroundColor: 'var(--md-scrim)' }}
+          className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 space-y-5 shadow-2xl"
+          >
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-500/15 flex items-center justify-center">
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-primary-container)',
+                    color: 'var(--md-on-primary-container)',
+                  }}
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center"
+                >
                   {renderSkillIcon(selectedSkill.iconName)}
                 </div>
                 <div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                     {selectedSkill.category} · {selectedSkill.availability}
                   </div>
                   <h2 className="font-display font-bold text-lg">{selectedSkill.name}</h2>
@@ -205,25 +267,31 @@ export const SkillsView: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedSkill(null)}
                 aria-label="Tutup detail skill"
-                className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/10"
+                className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
               {selectedSkill.fullDescription}
             </p>
 
-            <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/80 space-y-1">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div
+              style={{ backgroundColor: 'var(--md-surface-container)' }}
+              className="p-4 rounded-2xl space-y-1"
+            >
+              <div
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-xs font-medium"
+              >
                 Contoh prompt yang akan diisikan:
               </div>
               <div className="text-sm font-medium">“{selectedSkill.samplePrompt}”</div>
             </div>
 
             {selectedSkill.availability === 'Coming soon' && (
-              <p className="text-xs text-amber-600 dark:text-amber-400">
+              <p style={{ color: 'var(--md-warning)' }} className="text-xs font-medium">
                 Skill ini masih berstatus Coming soon dan belum aktif di Phase 1.
               </p>
             )}
@@ -232,7 +300,11 @@ export const SkillsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedSkill(null)}
-                className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-white/10 text-sm font-medium"
+                style={{
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
               >
                 Tutup
               </button>
@@ -244,7 +316,11 @@ export const SkillsView: React.FC = () => {
                   setSelectedSkill(null);
                   useSkill(target);
                 }}
-                className="min-h-[44px] px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-sm font-medium inline-flex items-center gap-2"
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="min-h-[44px] px-5 rounded-xl disabled:opacity-40 text-sm font-medium inline-flex items-center gap-2 m3-transition m3-pressable"
               >
                 <span>Gunakan Skill</span>
                 <ArrowRight className="w-4 h-4" />
