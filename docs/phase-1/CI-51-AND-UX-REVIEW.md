@@ -102,3 +102,15 @@ The native Android APK and browser-installable PWA are separate deliverables. Ke
 ### Minimal information needed if the issue persists after the PWA fix
 
 Ask the owner for the exact Chrome menu label (for example, “Install app” vs “Add to Home screen”), whether it is greyed out or tappable but fails, and a screenshot of the menu. This helps distinguish browser installability eligibility from a post-tap installation failure.
+
+
+## 7. Screenshot-confirmed Android Chrome behavior
+
+The owner supplied an Android Chrome screenshot of the install sheet for `https://nawakai.ai.studio/`. Chrome displays the native “Install dan buat pintasan” sheet with:
+
+- **Install** disabled and the explicit message **“Aplikasi ini tidak dapat diinstal.”**
+- **Buat pintasan** remains available and is labeled as a Chrome shortcut.
+
+This confirms that Chrome is not currently offering an installable web app; the available shortcut is not a standalone PWA installation. The screenshot does not reveal the exact failed installability criterion. Given the inspected source still lacks a manifest link and service-worker registration, missing/incomplete PWA setup remains the primary hypothesis to test. Google AI Studio must inspect the deployed origin in Chrome DevTools (Application > Manifest / Service Workers) and Lighthouse, rather than treating shortcut creation as a successful PWA install.
+
+Acceptance test must explicitly verify that the **Install** row becomes enabled and completes successfully on Android Chrome. “Buat pintasan” alone does not satisfy this requirement.
