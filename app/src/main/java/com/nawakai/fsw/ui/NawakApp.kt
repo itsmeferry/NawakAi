@@ -223,8 +223,7 @@ private fun ChatScreen(
                 Spacer(Modifier.height(34.dp))
                 NawakMark(Modifier.size(54.dp))
                 Spacer(Modifier.height(22.dp))
-                Text("Halo, ada yang bisa
-Nawak bantu?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)
+                Text("Halo, ada yang bisa\nNawak bantu?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)
                 Spacer(Modifier.height(8.dp))
                 Text("Mulai dari ide sederhana sampai pekerjaan yang lebih besar.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(28.dp))
@@ -309,8 +308,7 @@ private fun SuggestionCard(icon: androidx.compose.ui.graphics.vector.ImageVector
 @Composable
 private fun StudioScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Text("Wujudkan ide
-jadi sesuatu.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text("Wujudkan ide\njadi sesuatu.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Text("Workspace untuk membangun dan menguji project dengan bantuan AI.", modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(22.dp))
         Button(onClick = {}, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
