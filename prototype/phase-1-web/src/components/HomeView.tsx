@@ -152,7 +152,7 @@ export const HomeView: React.FC = () => {
             <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
               Hi, {greetingName}
             </span>
-            <MascotAvatar themeId={onboarding.mascotThemeId} size={24} />
+            <MascotAvatar themeId={onboarding.appIconStyle} size={24} />
           </button>
 
           <div className="flex items-center gap-2">

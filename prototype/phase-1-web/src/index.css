@@ -37,6 +37,16 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
+:root[data-surface="glass"] .rounded-3xl,
+:root[data-surface="glass"] .rounded-2xl {
+  backdrop-filter: blur(12px);
+}
+
+:root[data-surface="solid"] .rounded-3xl,
+:root[data-surface="solid"] .rounded-2xl {
+  backdrop-filter: none;
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

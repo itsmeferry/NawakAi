@@ -7,17 +7,17 @@ import {
   Layers,
   MessageSquare,
   Mic,
+  Monitor,
   Moon,
   ShieldCheck,
   Sparkles,
   Sun,
-  Monitor,
   X,
 } from 'lucide-react';
-import { MASCOT_THEMES } from '../data/demoData';
+import { APP_COLOR_THEMES } from '../data/demoData';
 import { useApp } from '../state/AppContext';
 import type { FocusArea, LanguageCode, ThemeMode } from '../types/nawakai';
-import { MascotAvatar } from './MascotAvatar';
+import { NawakAppIcon } from './MascotAvatar';
 
 export const OnboardingFlow: React.FC = () => {
   const {
@@ -25,7 +25,7 @@ export const OnboardingFlow: React.FC = () => {
     updateOnboarding,
     toggleFocusArea,
     completeOnboarding,
-    activeMascotTheme,
+    activeColorTheme,
   } = useApp();
 
   const [showHowItWorks, setShowHowItWorks] = useState(false);
@@ -107,7 +107,7 @@ export const OnboardingFlow: React.FC = () => {
     },
     {
       id: 'voice',
-      title: 'Produktivitas Suara (NawakVoice)',
+      title: 'Produktivitas Suara (NawakLive)',
       desc: 'Mulai tugas lewat suara lalu lanjutkan konteksnya di Ngobrol atau Studio.',
       icon: <Mic className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
     },
@@ -129,7 +129,7 @@ export const OnboardingFlow: React.FC = () => {
             </button>
           ) : (
             <div className="w-11 h-11 flex items-center justify-center">
-              <MascotAvatar themeId={onboarding.mascotThemeId} size={36} />
+              <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={36} />
             </div>
           )}
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
@@ -162,7 +162,7 @@ export const OnboardingFlow: React.FC = () => {
         {step === 0 && (
           <section className="space-y-7 py-4">
             <div className="flex items-center gap-4">
-              <MascotAvatar themeId={onboarding.mascotThemeId} size={76} />
+              <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={68} />
               <div>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   NawakAi vNext · Phase 1 Prototype
@@ -180,7 +180,7 @@ export const OnboardingFlow: React.FC = () => {
               <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                 Gabungkan obrolan harian di <strong>NawakNgobrol</strong>, pembangunan aplikasi di{' '}
                 <strong>NawakStudio</strong>, dan kendali suara terpadu lewat{' '}
-                <strong>NawakVoice</strong> dalam satu konteks tugas.
+                <strong>NawakLive</strong> dalam satu konteks tugas.
               </p>
             </div>
 
@@ -201,9 +201,9 @@ export const OnboardingFlow: React.FC = () => {
               </div>
               <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10">
                 <Mic className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mb-2" />
-                <h2 className="font-display font-semibold text-sm">NawakVoice</h2>
+                <h2 className="font-display font-semibold text-sm">NawakLive</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Pintu masuk suara yang meneruskan konteks tugas.
+                  Orb suara interaktif yang meneruskan konteks tugas.
                 </p>
               </div>
             </div>
@@ -282,7 +282,7 @@ export const OnboardingFlow: React.FC = () => {
                 Personalisasi ruang kerja
               </h1>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-                Tambahkan nama panggilan opsional dan pilih tampilan yang paling nyaman. Tidak perlu data sensitif.
+                Tambahkan nama panggilan opsional dan pilih tema warna yang paling nyaman.
               </p>
             </div>
 
@@ -330,33 +330,34 @@ export const OnboardingFlow: React.FC = () => {
 
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Warna maskot dinamis</span>
+                <span className="text-sm font-medium">Warna tema aplikasi</span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {activeMascotTheme.name}
+                  {activeColorTheme.name}
                 </span>
               </div>
-              <div className="grid grid-cols-5 sm:grid-cols-8 gap-2">
-                {MASCOT_THEMES.map((mt) => {
-                  const selected = onboarding.mascotThemeId === mt.id;
+              <div className="grid grid-cols-5 gap-2 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10">
+                {APP_COLOR_THEMES.map((ct) => {
+                  const selected = onboarding.appColorTheme === ct.id;
                   return (
                     <button
-                      key={mt.id}
+                      key={ct.id}
                       type="button"
-                      onClick={() => updateOnboarding({ mascotThemeId: mt.id })}
-                      title={mt.name}
-                      aria-label={`Pilih tema maskot ${mt.name}`}
-                      className={`p-1.5 rounded-2xl border flex items-center justify-center transition-transform min-h-[48px] ${
-                        selected
-                          ? 'border-blue-600 dark:border-blue-400 bg-blue-50/70 dark:bg-blue-500/15 scale-105'
-                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:scale-105'
-                      }`}
+                      onClick={() => updateOnboarding({ appColorTheme: ct.id })}
+                      className="flex flex-col items-center gap-1.5 py-1"
                     >
-                      <img
-                        src={mt.imagePath}
-                        alt={mt.name}
-                        referrerPolicy="no-referrer"
-                        className="w-8 h-8 object-contain"
+                      <span
+                        className={`w-11 h-11 rounded-full transition-transform ${
+                          selected ? 'ring-2 ring-offset-2 ring-blue-500 scale-105' : 'hover:scale-105'
+                        }`}
+                        style={{ background: ct.swatchGradient }}
                       />
+                      <span
+                        className={`text-xs ${
+                          selected ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {ct.name}
+                      </span>
                     </button>
                   );
                 })}
@@ -432,9 +433,9 @@ export const OnboardingFlow: React.FC = () => {
                   <Mic className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="font-medium text-sm">Mikrofon hanya untuk NawakVoice</h2>
+                  <h2 className="font-medium text-sm">Mikrofon hanya untuk NawakLive</h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Izin mikrofon baru dijelaskan dan diminta ketika Anda menekan tombol mikrofon di layar Voice. Di Phase 1 ini, suara berjalan dalam mode demo terskrip lokal.
+                    Izin mikrofon baru dijelaskan dan diminta ketika Anda menekan tombol mikrofon di layar NawakLive.
                   </p>
                 </div>
               </div>
@@ -488,7 +489,7 @@ export const OnboardingFlow: React.FC = () => {
         {step === 5 && (
           <section className="space-y-6 py-4">
             <div className="flex items-center gap-4">
-              <MascotAvatar themeId={onboarding.mascotThemeId} size={64} />
+              <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
               <div>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
                   Siap digunakan{onboarding.nickname ? `, ${onboarding.nickname}` : ''}
@@ -511,9 +512,9 @@ export const OnboardingFlow: React.FC = () => {
                 </span>
               </div>
               <div className="p-4 flex items-center justify-between text-sm">
-                <span className="text-slate-500 dark:text-slate-400">Tema & Maskot</span>
-                <span className="font-medium">
-                  {onboarding.themeMode} · {activeMascotTheme.name}
+                <span className="text-slate-500 dark:text-slate-400">Tema & Warna</span>
+                <span className="font-medium capitalize">
+                  {onboarding.themeMode} · {activeColorTheme.name}
                 </span>
               </div>
               <div className="p-4 flex items-center justify-between text-sm">
@@ -577,7 +578,7 @@ export const OnboardingFlow: React.FC = () => {
                 <strong>1. Sampaikan tujuan lewat teks atau suara:</strong> Sistem menganalisis intent dan menjelaskan ruang kerja yang cocok sebelum dijalankan.
               </li>
               <li>
-                <strong>2. Konteks tugas tetap terhubung:</strong> Pekerjaan yang dimulai di Voice dapat langsung dilanjutkan di Ngobrol atau Studio.
+                <strong>2. Konteks tugas tetap terhubung:</strong> Pekerjaan yang dimulai di NawakLive dapat langsung dilanjutkan di Ngobrol atau Studio.
               </li>
               <li>
                 <strong>3. Kontrol penuh di tangan Anda:</strong> Anda bisa mengubah tujuan workspace secara manual, dan aksi berisiko tinggi selalu meminta konfirmasi.

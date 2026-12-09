@@ -2,6 +2,26 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export type LanguageCode = 'auto' | 'id' | 'en';
 export type FocusArea = 'ngobrol' | 'studio' | 'voice';
 
+export type AppColorThemeId = 'dinamis' | 'samudra' | 'zamrud' | 'violet' | 'koral';
+export type SurfaceStyle = 'glass' | 'solid';
+
+export interface AppColorTheme {
+  id: AppColorThemeId;
+  name: string;
+  swatchGradient: string;
+  accentHex: string;
+  accentSoftHex: string;
+  ringColor: string;
+}
+
+export interface AppIconStyle {
+  id: string;
+  name: string;
+  backgroundStyle: string;
+  markTone: 'light' | 'dark' | 'iridescent' | 'candy';
+  borderClass?: string;
+}
+
 export type RouteId =
   | 'home'
   | 'ngobrol'
@@ -15,24 +35,15 @@ export type RouteId =
   | 'profile'
   | 'about';
 
-export interface MascotTheme {
-  id: string;
-  enumName: string;
-  group: string;
-  name: string;
-  solid: string;
-  gradStart: string;
-  gradEnd: string;
-  imagePath: string;
-}
-
 export interface OnboardingState {
   completed: boolean;
   currentStep: number;
   language: LanguageCode;
   nickname: string;
   themeMode: ThemeMode;
-  mascotThemeId: string;
+  appColorTheme: AppColorThemeId;
+  surfaceStyle: SurfaceStyle;
+  appIconStyle: string;
   focusAreas: FocusArea[];
   permissionExplainerAck: boolean;
 }

@@ -293,7 +293,7 @@ export const NgobrolView: React.FC = () => {
           <div className="max-w-xl mx-auto pt-4 sm:pt-10 space-y-7">
             <div className="text-center space-y-2.5">
               <div className="flex justify-center pb-1">
-                <MascotAvatar themeId={onboarding.mascotThemeId} size={48} />
+                <MascotAvatar themeId={onboarding.appIconStyle} size={48} />
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
                 Halo, {greetingName}
@@ -415,7 +415,7 @@ export const NgobrolView: React.FC = () => {
                   ) : (
                     <div className="rounded-3xl bg-white/90 dark:bg-[#161A26]/95 border border-slate-200/70 dark:border-white/10 p-4 sm:p-5 space-y-3.5 shadow-xs">
                       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <MascotAvatar themeId={onboarding.mascotThemeId} size={22} />
+                        <MascotAvatar themeId={onboarding.appIconStyle} size={22} />
                         <span className="font-medium text-slate-700 dark:text-slate-200">
                           NawakAi
                         </span>

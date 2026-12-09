@@ -1,28 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
+  FileArchive,
   FolderKanban,
   HelpCircle,
   History,
   Home,
-  Layers,
   Menu,
   MessageSquare,
   Mic,
+  Moon,
   Plus,
   Search,
   Settings,
   Sparkles,
+  Sun,
   User,
   X,
-  FileArchive,
-  Moon,
-  Sun,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { MascotAvatar } from './MascotAvatar';
+import { NawakAppIcon } from './MascotAvatar';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -63,18 +63,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     );
   }, [conversations, drawerSearch]);
 
-  const primaryBottomItems: { id: RouteId; label: string; icon: React.ReactNode }[] = [
-    { id: 'home', label: t.navHome, icon: <Home className="w-5 h-5" /> },
-    { id: 'ngobrol', label: t.navNgobrol, icon: <MessageSquare className="w-5 h-5" /> },
-    { id: 'studio', label: t.navStudio, icon: <Layers className="w-5 h-5" /> },
-    { id: 'voice', label: t.navVoice, icon: <Mic className="w-5 h-5" /> },
-  ];
-
   const drawerMainItems: { id: RouteId; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'home', label: t.navHome, icon: <Home className="w-4 h-4" /> },
     { id: 'ngobrol', label: 'NawakNgobrol', icon: <MessageSquare className="w-4 h-4" /> },
     { id: 'studio', label: 'NawakStudio (Projects)', icon: <FolderKanban className="w-4 h-4" /> },
-    { id: 'voice', label: 'NawakVoice', icon: <Mic className="w-4 h-4" /> },
+    { id: 'voice', label: 'NawakLive (Voice)', icon: <Mic className="w-4 h-4" /> },
     { id: 'skills', label: 'Skills', icon: <Sparkles className="w-4 h-4" /> },
     {
       id: 'tasks',
@@ -90,7 +83,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     home: 'NawakAi',
     ngobrol: 'NawakNgobrol',
     studio: 'NawakStudio',
-    voice: 'NawakVoice',
+    voice: 'NawakLive',
     skills: 'Skills Catalog',
     tasks: 'Tasks & Activity',
     library: 'Library & Files',
@@ -110,7 +103,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             onClick={() => navigate('home')}
             className="flex items-center gap-2.5 text-left min-h-[44px]"
           >
-            <MascotAvatar themeId={onboarding.mascotThemeId} size={34} />
+            <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={34} />
             <div className="min-w-0">
               <div className="font-display font-bold text-base leading-tight truncate">
                 NawakAi
@@ -133,7 +126,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <button
           type="button"
           onClick={() => createNewChat()}
-          className="w-full min-h-[44px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors"
+          style={{ backgroundColor: 'var(--nawak-accent)' }}
+          className="w-full min-h-[44px] px-3.5 rounded-xl text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-opacity hover:opacity-95"
         >
           <Plus className="w-4 h-4" />
           <span className="whitespace-nowrap">{t.newChat}</span>
@@ -162,9 +156,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 key={item.id}
                 type="button"
                 onClick={() => navigate(item.id)}
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--nawak-accent-soft)',
+                        color: 'var(--nawak-accent)',
+                      }
+                    : undefined
+                }
                 className={`w-full min-h-[44px] px-3 rounded-xl text-sm font-medium flex items-center justify-between gap-2 transition-colors ${
                   active
-                    ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                    ? 'font-semibold'
                     : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
                 }`}
               >
@@ -225,7 +227,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           onClick={() => navigate('about')}
           className={`w-full min-h-[42px] px-3 rounded-xl text-sm flex items-center gap-3 transition-colors ${
             route === 'about'
-              ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium'
+              ? 'bg-slate-100 dark:bg-white/10 font-medium'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
           }`}
         >
@@ -237,7 +239,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           onClick={() => navigate('settings')}
           className={`w-full min-h-[42px] px-3 rounded-xl text-sm flex items-center gap-3 transition-colors ${
             route === 'settings'
-              ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium'
+              ? 'bg-slate-100 dark:bg-white/10 font-medium'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
           }`}
         >
@@ -249,12 +251,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           onClick={() => navigate('profile')}
           className={`w-full min-h-[44px] px-3 rounded-xl text-sm flex items-center justify-between gap-2 transition-colors ${
             route === 'profile'
-              ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium'
+              ? 'bg-slate-100 dark:bg-white/10 font-medium'
               : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5'
           }`}
         >
           <span className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0">
+            <span
+              style={{ backgroundColor: 'var(--nawak-accent)' }}
+              className="w-7 h-7 rounded-full text-white text-xs font-semibold inline-flex items-center justify-center shrink-0"
+            >
               {(onboarding.nickname || 'N')[0].toUpperCase()}
             </span>
             <span className="truncate font-medium">
@@ -267,14 +272,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     </div>
   );
 
-  const isVoiceScreen = route === 'voice';
-  const isChatScreen = route === 'ngobrol';
-  const hideBottomNav = isVoiceScreen || isChatScreen;
+  const isImmersive = route === 'voice' || route === 'ngobrol';
 
   return (
     <div className="min-h-screen flex bg-[#F8F9FC] dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100">
       {/* Desktop Persistent Sidebar */}
-      {!isVoiceScreen && (
+      {route !== 'voice' && (
         <aside className="hidden lg:block w-[280px] shrink-0 border-r border-slate-200/80 dark:border-white/10 h-screen sticky top-0">
           {renderDrawerContent()}
         </aside>
@@ -293,21 +296,28 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
       )}
 
-      {/* Main Content Area */}
+      {/* Main Content Area (No Bottom Navbar anywhere for clean look) */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-        {/* Top Bar (hidden on full-screen Voice & clean In-Chat mobile view, and hidden on Home since Home renders its custom Bento header) */}
-        {!hideBottomNav && route !== 'home' && (
+        {!isImmersive && route !== 'home' && (
           <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 bg-[#F8F9FC]/90 dark:bg-[#0B0E14]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                aria-label="Kembali ke Beranda"
+                className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 rounded-full inline-flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label="Buka menu navigasi"
-                className="lg:hidden min-h-[44px] min-w-[44px] -ml-2 rounded-xl inline-flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10"
+                className="lg:hidden min-h-[42px] min-w-[42px] rounded-full inline-flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <span className="font-display font-semibold text-base truncate">
+              <span className="font-display font-semibold text-base truncate pl-1">
                 {routeTitles[route]}
               </span>
             </div>
@@ -317,7 +327,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 type="button"
                 onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
                 aria-label="Ubah tema terang/gelap"
-                className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300"
+                className="min-h-[42px] min-w-[42px] rounded-full inline-flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300"
               >
                 {activeThemeResolved === 'dark' ? (
                   <Sun className="w-4 h-4" />
@@ -328,7 +338,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => createNewChat()}
-                className="min-h-[40px] px-3.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
+                className="min-h-[38px] px-3.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t.newChat}</span>
@@ -338,40 +348,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         )}
 
         {/* Active Page Viewport */}
-        <main className={`flex-1 flex flex-col min-w-0 ${!hideBottomNav ? 'pb-20 lg:pb-6' : ''}`}>
-          {children}
-        </main>
-
-        {/* Mobile Bottom Navigation (4 pillars only; hidden inside Ngobrol chat & Voice) */}
-        {!hideBottomNav && (
-          <nav
-            aria-label="Navigasi bawah"
-            className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#11151E]/95 backdrop-blur-md border-t border-slate-200 dark:border-white/10 pb-safe"
-          >
-            <div className="grid grid-cols-4 h-16 items-center">
-              {primaryBottomItems.map((item) => {
-                const active = route === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(item.id)}
-                    className={`min-h-[48px] flex flex-col items-center justify-center gap-1 transition-colors ${
-                      active
-                        ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                        : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {item.icon}
-                    <span className="text-[11px] leading-none whitespace-nowrap">
-                      {item.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        )}
+        <main className="flex-1 flex flex-col min-w-0 pb-6">{children}</main>
       </div>
 
       {/* Global Artifact Preview Modal */}
@@ -425,7 +402,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-medium shadow-lg max-w-[90vw] text-center"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-medium shadow-lg max-w-[90vw] text-center"
         >
           {toastMessage}
         </div>

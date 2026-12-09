@@ -1,14 +1,18 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  APP_COLOR_THEMES,
+  APP_ICON_STYLES,
   INITIAL_CONVERSATIONS,
   INITIAL_LIBRARY,
   INITIAL_PROJECTS,
   INITIAL_TASKS,
-  MASCOT_THEMES,
   SKILLS_CATALOG,
 } from '../data/demoData';
 import { routeIntent } from '../services/intentRouter';
 import type {
+  AppColorTheme,
+  AppColorThemeId,
+  AppIconStyle,
   ArtifactSummary,
   AttachmentItem,
   ChatMessage,
@@ -16,7 +20,6 @@ import type {
   FocusArea,
   LanguageCode,
   LibraryItem,
-  MascotTheme,
   OnboardingState,
   RouteId,
   RoutingResult,
@@ -25,11 +28,12 @@ import type {
   SkillItem,
   StudioProject,
   StudioProjectType,
+  SurfaceStyle,
   ThemeMode,
 } from '../types/nawakai';
 import { resolveLanguage } from '../utils/i18n';
 
-const STORAGE_KEY = 'nawakai_vnext_phase1_v1';
+const STORAGE_KEY = 'nawakai_vnext_phase1_v2';
 
 interface PersistedState {
   onboarding: OnboardingState;
@@ -50,7 +54,9 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     language: 'auto',
     nickname: '',
     themeMode: 'system',
-    mascotThemeId: '01_sky_cyan',
+    appColorTheme: 'samudra',
+    surfaceStyle: 'glass',
+    appIconStyle: 'default',
     focusAreas: ['ngobrol', 'studio'],
     permissionExplainerAck: false,
   },
@@ -108,10 +114,13 @@ interface AppContextValue {
 
   activeLanguage: 'id' | 'en';
   activeThemeResolved: 'light' | 'dark';
-  activeMascotTheme: MascotTheme;
+  activeColorTheme: AppColorTheme;
+  activeIconStyle: AppIconStyle;
   setThemeMode: (mode: ThemeMode) => void;
   setLanguage: (lang: LanguageCode) => void;
-  setMascotThemeId: (id: string) => void;
+  setAppColorTheme: (id: AppColorThemeId) => void;
+  setSurfaceStyle: (style: SurfaceStyle) => void;
+  setAppIconStyle: (id: string) => void;
 
   conversations: Conversation[];
   activeConversationId: string | null;
@@ -196,13 +205,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
-  // Brief splash boot transition
   useEffect(() => {
-    const timer = window.setTimeout(() => setSplashDone(true), 650);
+    const timer = window.setTimeout(() => setSplashDone(true), 600);
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Listen to system color scheme
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
@@ -217,12 +224,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : 'light'
       : persisted.onboarding.themeMode;
 
-  const activeMascotTheme = useMemo(
-    () => MASCOT_THEMES.find((m) => m.id === persisted.onboarding.mascotThemeId) ?? MASCOT_THEMES[0],
-    [persisted.onboarding.mascotThemeId]
+  const activeColorTheme = useMemo(
+    () =>
+      APP_COLOR_THEMES.find((t) => t.id === persisted.onboarding.appColorTheme) ??
+      APP_COLOR_THEMES[1],
+    [persisted.onboarding.appColorTheme]
   );
 
-  // Sync HTML .dark class and accent token
+  const activeIconStyle = useMemo(
+    () =>
+      APP_ICON_STYLES.find((i) => i.id === persisted.onboarding.appIconStyle) ??
+      APP_ICON_STYLES[0],
+    [persisted.onboarding.appIconStyle]
+  );
+
   useEffect(() => {
     const root = document.documentElement;
     if (activeThemeResolved === 'dark') {
@@ -230,14 +245,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       root.classList.remove('dark');
     }
-    if (persisted.settings.dynamicColorPreview) {
-      root.style.setProperty('--nawak-accent', activeMascotTheme.solid);
-    } else {
-      root.style.setProperty('--nawak-accent', activeThemeResolved === 'dark' ? '#3B82F6' : '#2563EB');
-    }
-  }, [activeThemeResolved, activeMascotTheme, persisted.settings.dynamicColorPreview]);
+    root.style.setProperty('--nawak-accent', activeColorTheme.accentHex);
+    root.style.setProperty('--nawak-accent-soft', activeColorTheme.accentSoftHex);
+    root.dataset.surface = persisted.onboarding.surfaceStyle;
+  }, [activeThemeResolved, activeColorTheme, persisted.onboarding.surfaceStyle]);
 
-  // Persist to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
@@ -296,7 +308,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setThemeMode = (themeMode: ThemeMode) => updateOnboarding({ themeMode });
   const setLanguage = (language: LanguageCode) => updateOnboarding({ language });
-  const setMascotThemeId = (mascotThemeId: string) => updateOnboarding({ mascotThemeId });
+  const setAppColorTheme = (appColorTheme: AppColorThemeId) => updateOnboarding({ appColorTheme });
+  const setSurfaceStyle = (surfaceStyle: SurfaceStyle) => updateOnboarding({ surfaceStyle });
+  const setAppIconStyle = (appIconStyle: string) => updateOnboarding({ appIconStyle });
 
   const setActiveConversationId = (id: string | null) => {
     setPersisted((prev) => ({ ...prev, activeConversationId: id }));
@@ -373,10 +387,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         previewContent: content,
       };
     } else if (lower.includes('poster') || lower.includes('gambar') || lower.includes('image')) {
-      content = `Konsep visual & tata letak poster telah disiapkan (Pratinjau konsep lokal):${attachmentNote}\n\n- Komposisi: Headline kontras tinggi di sepertiga atas, ilustrasi fokus tengah, CTA jelas di bagian bawah.\n- Palet: Latar netral bersih dengan aksen biru dan mint.`;
+      content = `Konsep visual & tata letak poster telah disiapkan (Pratinjau konsep lokal):${attachmentNote}\n\n- Komposisi: Headline kontras tinggi di sepertiga atas, ilustrasi fokus tengah, CTA jelas di bagian bawah.\n- Palet: Latar netral bersih dengan aksen ${activeColorTheme.name}.`;
       imagePreviewLabel = 'Pratinjau Konsep Poster (Placeholder UI Lokal — bukan generator gambar live)';
     } else if (routing.destination === 'STUDIO') {
-      content = `Permintaan ini sebenarnya cocok untuk workspace NawakStudio karena melibatkan struktur kode/project multi-file.${attachmentNote}\n\nAnda dapat melihat potongan rencana awalnya di bawah, atau klik "Buka di Studio" untuk membuat workspace project demo.`;
+      content = `Permintaan ini cocok untuk workspace NawakStudio karena melibatkan struktur kode/project multi-file.${attachmentNote}\n\nAnda dapat melihat potongan rencana awalnya di bawah, atau klik "Lanjutkan di NawakStudio".`;
       codeBlock = {
         language: 'kotlin',
         code: `// Contoh struktur awal (Preview lokal)\ndata class NawakTaskPlan(\n  val title: String,\n  val targetSurface: String = "NawakStudio"\n)`,
@@ -558,7 +572,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             {
               path: 'app/src/main/java/com/nawak/app/MainActivity.kt',
               language: 'kotlin',
-              content: `package com.nawak.app\n\n// Demo Android screen generated in Phase 1 Preview\nclass MainActivity {\n  val title = "${name}"\n  val goal = "${goal}"\n}`,
+              content: `package com.nawak.app\n\nclass MainActivity {\n  val title = "${name}"\n  val goal = "${goal}"\n}`,
             },
             {
               path: 'README.md',
@@ -571,7 +585,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               {
                 path: 'src/game/Scene.ts',
                 language: 'typescript',
-                content: `// Demo 2D Game Scene (${name})\nexport const gameConfig = {\n  title: "${name}",\n  gravity: 9.8,\n  previewOnly: true\n};`,
+                content: `export const gameConfig = {\n  title: "${name}",\n  gravity: 9.8,\n  previewOnly: true\n};`,
               },
               {
                 path: 'README.md',
@@ -822,7 +836,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { taskId, projectId: projId };
     }
 
-    // Route to NawakNgobrol
     const convId = `conv-${Date.now()}`;
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}-u`,
@@ -1050,10 +1063,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         replayOnboarding,
         activeLanguage,
         activeThemeResolved,
-        activeMascotTheme,
+        activeColorTheme,
+        activeIconStyle,
         setThemeMode,
         setLanguage,
-        setMascotThemeId,
+        setAppColorTheme,
+        setSurfaceStyle,
+        setAppIconStyle,
         conversations: persisted.conversations,
         activeConversationId: persisted.activeConversationId,
         setActiveConversationId,
