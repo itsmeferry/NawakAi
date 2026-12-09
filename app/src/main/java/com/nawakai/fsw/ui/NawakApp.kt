@@ -65,7 +65,7 @@ fun NawakApp() {
     var destination by remember { mutableStateOf(Destination.CHAT) }
     var drawerSearch by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
-    var sentMessages by remember { mutableStateOf(listOf<String>()) }
+    var sentMessages by remember { mutableStateOf(listOf<ChatTurn>()) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val appContext = LocalContext.current
@@ -183,7 +183,11 @@ fun NawakApp() {
         ) { inner ->
             Box(Modifier.fillMaxSize().padding(inner)) {
                 when(destination) {
-                    Destination.CHAT -> ChatScreen(draft, { draft = it }, sentMessages, { sentMessages = sentMessages + it; draft = "" }, { destination = Destination.VOICE })
+                    Destination.CHAT -> ChatScreen(draft, { draft = it }, sentMessages, { prompt ->
+                        val route = previewRoute(prompt)
+                        sentMessages = sentMessages + ChatTurn(prompt, route.first, route.second)
+                        draft = ""
+                    }, { destination = Destination.VOICE }, { destination = Destination.STUDIO })
                     Destination.STUDIO -> StudioScreen()
                     Destination.VOICE -> VoiceScreen()
                     Destination.SKILLS -> SkillsScreen()
@@ -210,7 +214,7 @@ private fun DrawerEntry(label: String, icon: androidx.compose.ui.graphics.vector
 private fun ChatScreen(
     draft: String,
     onDraft: (String) -> Unit,
-    messages: List<String>,
+    messages: List<ChatTurn>,
     onSend: (String) -> Unit,
     onVoice: () -> Unit
 ) {
@@ -231,7 +235,7 @@ private fun ChatScreen(
                 Spacer(Modifier.height(12.dp))
                 SuggestionCard(Icons.Default.Code, "Bantu saya menulis sesuatu", "Draft, ringkas, atau rapikan ide")
                 SuggestionCard(Icons.Default.Apps, "Buat gambar baru", "Ubah ide menjadi visual")
-                SuggestionCard(Icons.Default.FolderOpen, "Mulai project di Studio", "Bangun aplikasi, website, atau game")
+                SuggestionCard(Icons.Default.FolderOpen, "Mulai project di Studio", "Bangun aplikasi, website, atau game", onClick = onOpenStudio)
             }
         } else {
             LazyColumn(
@@ -249,7 +253,29 @@ private fun ChatScreen(
                         Column(Modifier.weight(1f)) {
                             Text("NawakAi", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
                             Spacer(Modifier.height(4.dp))
-                            Text("Siap! Ini masih tampilan prototype. Setelah integrasi AI aktif, Nawak akan mengerjakan permintaanmu di workspace yang sesuai.", style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(
+                                        if (turn.destination == WorkDestination.STUDIO) "Disarankan: NawakStudio" else "Disarankan: NawakNgobrol",
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(turn.routingReason, style = MaterialTheme.typography.bodyMedium, lineHeight = 21.sp)
+                                    Text(
+                                        "Pratinjau routing lokal · AI provider dan eksekusi task belum dihubungkan.",
+                                        modifier = Modifier.padding(top = 7.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (turn.destination == WorkDestination.STUDIO) {
+                                        TextButton(onClick = onOpenStudio) { Text("Buka NawakStudio") }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -286,9 +312,9 @@ private fun ChatScreen(
 }
 
 @Composable
-private fun SuggestionCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String) {
+private fun SuggestionCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit = {}) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable { },
+        modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
