@@ -353,7 +353,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="min-h-[100dvh] flex"
+      className="min-h-[100dvh] flex overflow-x-clip"
     >
       {/* Desktop Persistent Sidebar */}
       {route !== 'voice' && (
@@ -383,7 +383,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       )}
 
       {/* Main Content Area (Bottom Navigation permanently removed per user override) */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-[100dvh]">
+      <div className="flex-1 flex flex-col min-w-0 min-h-[100dvh] overflow-x-clip">
         {!isImmersive && route !== 'home' && (
           <header
             style={{

@@ -89,6 +89,7 @@
     scroll-behavior: smooth;
     background-color: var(--md-background);
     color: var(--md-on-background);
+    overflow-x: clip;
   }
 
   body {
@@ -96,6 +97,7 @@
     color: var(--md-on-background);
     margin: 0;
     min-height: 100dvh;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -145,19 +147,16 @@
   backdrop-filter: none;
 }
 
-/* Custom subtle scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Hide visible vertical and horizontal scrollbars everywhere while keeping scrolling active */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--md-outline-variant);
-  border-radius: 9999px;
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 /* Voice Orb Animations */

@@ -179,7 +179,7 @@ export const SettingsView: React.FC = () => {
         borderColor: 'var(--md-outline-variant)',
         color: 'var(--md-on-surface)',
       }}
-      className="rounded-3xl border p-5 space-y-4 nawak-card-surface"
+      className="rounded-3xl border p-4 space-y-3 nawak-card-surface"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3.5 min-w-0">
@@ -1185,14 +1185,14 @@ export const SettingsView: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-4">
       {mobileDetailOpen ? (
         <div className="md:hidden flex items-center gap-2">
           <button
             type="button"
             onClick={() => setMobileDetailOpen(false)}
             aria-label="Kembali ke daftar Settings"
-            className="min-h-[44px] min-w-[44px] -ml-2 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+            className="min-h-[42px] min-w-[42px] -ml-2 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition m3-pressable"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -1200,7 +1200,7 @@ export const SettingsView: React.FC = () => {
             <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
               Settings
             </p>
-            <h1 className="font-display text-xl font-bold tracking-tight">
+            <h1 className="font-display text-lg font-bold tracking-tight">
               {activeCategoryMeta.label}
             </h1>
           </div>
@@ -1210,20 +1210,20 @@ export const SettingsView: React.FC = () => {
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
             Material 3 Expressive · Preferensi Lokal
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Settings</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">Settings</h1>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
         <div
-          className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} md:col-span-5 space-y-4`}
+          className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} md:col-span-5 space-y-3`}
         >
           <div
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
             }}
-            className="rounded-3xl border p-2 space-y-1 nawak-card-surface"
+            className="rounded-3xl border p-1.5 space-y-0.5 nawak-card-surface"
           >
             {categories.map((cat) => {
               const active = activeSection === cat.id;
@@ -1240,7 +1240,7 @@ export const SettingsView: React.FC = () => {
                         }
                       : { color: 'var(--md-on-surface)' }
                   }
-                  className={`w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 m3-transition m3-pressable ${
+                  className={`w-full min-h-[46px] px-3 py-2 rounded-2xl text-left flex items-center justify-between gap-2.5 m3-transition m3-pressable ${
                     active ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
                   }`}
                 >
@@ -1252,7 +1252,7 @@ export const SettingsView: React.FC = () => {
                           : 'var(--md-surface-container)',
                         color: active ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
                       }}
-                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                      className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                     >
                       {cat.icon}
                     </div>
@@ -1260,7 +1260,7 @@ export const SettingsView: React.FC = () => {
                       <div className="text-sm font-medium truncate">{cat.label}</div>
                       <div
                         style={{ color: 'var(--md-on-surface-variant)' }}
-                        className="text-xs truncate"
+                        className="text-[11px] truncate"
                       >
                         {cat.subtitle}
                       </div>

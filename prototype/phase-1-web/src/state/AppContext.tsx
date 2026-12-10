@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   INITIAL_CONVERSATIONS,
   INITIAL_LIBRARY,
@@ -153,6 +153,7 @@ interface AppContextValue {
   draftComposerText: string;
   setDraftComposerText: (text: string) => void;
   isGeneratingReply: boolean;
+  cancelReplyGeneration: () => void;
 
   projects: StudioProject[];
   activeProjectId: string | null;
@@ -211,6 +212,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [splashDone, setSplashDone] = useState(false);
   const [draftComposerText, setDraftComposerText] = useState('');
   const [isGeneratingReply, setIsGeneratingReply] = useState(false);
+  const replyTimerRef = useRef<number | null>(null);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
@@ -475,8 +477,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ),
     }));
 
+    if (replyTimerRef.current !== null) {
+      window.clearTimeout(replyTimerRef.current);
+    }
     setIsGeneratingReply(true);
-    window.setTimeout(() => {
+    replyTimerRef.current = window.setTimeout(() => {
+      replyTimerRef.current = null;
       const replyMsg: ChatMessage = simulateError
         ? {
             id: `msg-${Date.now()}-err`,
@@ -523,13 +529,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 520);
   };
 
+  const cancelReplyGeneration = () => {
+    if (replyTimerRef.current !== null) {
+      window.clearTimeout(replyTimerRef.current);
+      replyTimerRef.current = null;
+    }
+    setIsGeneratingReply(false);
+  };
+
   const retryLastMessage = (conversationId: string) => {
     const conv = persisted.conversations.find((c) => c.id === conversationId);
     if (!conv) return;
     const lastUser = [...conv.messages].reverse().find((m) => m.role === 'user');
     if (!lastUser) return;
+    if (replyTimerRef.current !== null) {
+      window.clearTimeout(replyTimerRef.current);
+    }
     setIsGeneratingReply(true);
-    window.setTimeout(() => {
+    replyTimerRef.current = window.setTimeout(() => {
+      replyTimerRef.current = null;
       const replyMsg = buildDemoAssistantReply(lastUser.content, lastUser.attachments);
       setPersisted((prev) => ({
         ...prev,
@@ -1118,6 +1136,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         draftComposerText,
         setDraftComposerText,
         isGeneratingReply,
+        cancelReplyGeneration,
         projects: persisted.projects,
         activeProjectId: persisted.activeProjectId,
         setActiveProjectId,

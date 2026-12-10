@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   AudioLines,
   Camera,
   Check,
@@ -12,13 +13,15 @@ import {
   FolderSearch,
   Image as ImageIcon,
   Layers,
+  Mic,
+  MicOff,
   MoreHorizontal,
   Paperclip,
   PenLine,
   Plus,
   RefreshCw,
-  Send,
   Sparkles,
+  Square,
   ThumbsDown,
   ThumbsUp,
   Upload,
@@ -32,6 +35,30 @@ import { useApp } from '../state/AppContext';
 import type { AttachmentItem } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import { NawakAppIcon } from './MascotAvatar';
+
+interface SpeechRecognitionAlternative {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultItem {
+  isFinal: boolean;
+  0: SpeechRecognitionAlternative;
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultItem>;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
 
 export const NgobrolView: React.FC = () => {
   const {
@@ -49,6 +76,7 @@ export const NgobrolView: React.FC = () => {
     draftComposerText,
     setDraftComposerText,
     isGeneratingReply,
+    cancelReplyGeneration,
     setPreviewArtifact,
     createRoutedTask,
     library,
@@ -66,9 +94,14 @@ export const NgobrolView: React.FC = () => {
   const [openHeaderMenu, setOpenHeaderMenu] = useState(false);
   const [openMoreMsgId, setOpenMoreMsgId] = useState<string | null>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
+  const [isComposerExpanded, setIsComposerExpanded] = useState(false);
+  const [isDictating, setIsDictating] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const mirrorRef = useRef<HTMLSpanElement | null>(null);
+  const compactWidthRef = useRef<number>(0);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const t = COPY[activeLanguage];
@@ -86,13 +119,50 @@ export const NgobrolView: React.FC = () => {
     }
   }, [draftComposerText, setDraftComposerText]);
 
-  // Auto-grow composer textarea up to 132px without layout thrashing
-  useEffect(() => {
+  // Dynamic Gemini-style composer expansion + auto-grow without unmounting textarea
+  useLayoutEffect(() => {
     const el = textareaRef.current;
+    const mirror = mirrorRef.current;
     if (!el) return;
+
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
-  }, [inputText]);
+    el.style.height = `${Math.min(el.scrollHeight, 156)}px`;
+
+    const hasNewline = inputText.includes('\n');
+    if (!isComposerExpanded) {
+      if (el.clientWidth > 0) {
+        compactWidthRef.current = el.clientWidth;
+      }
+      const lineOverflow = el.scrollHeight > 40;
+      const mirrorOverflow =
+        Boolean(mirror) &&
+        compactWidthRef.current > 0 &&
+        mirror!.offsetWidth > compactWidthRef.current - 6;
+      if (hasNewline || lineOverflow || mirrorOverflow) {
+        setIsComposerExpanded(true);
+      }
+    } else if (!hasNewline) {
+      if (
+        inputText.length === 0 ||
+        (mirror &&
+          compactWidthRef.current > 0 &&
+          mirror.offsetWidth < compactWidthRef.current - 18)
+      ) {
+        setIsComposerExpanded(false);
+      }
+    }
+  }, [inputText, isComposerExpanded]);
+
+  // Keep compactWidthRef accurate on viewport resizes when compact
+  useEffect(() => {
+    const onResize = () => {
+      if (!isComposerExpanded && textareaRef.current && textareaRef.current.clientWidth > 0) {
+        compactWidthRef.current = textareaRef.current.clientWidth;
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [isComposerExpanded]);
 
   // Track visualViewport for soft-keyboard safe inset on mobile browsers/WebViews
   useEffect(() => {
@@ -130,19 +200,76 @@ export const NgobrolView: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [attachMenuOpen, openHeaderMenu, openMoreMsgId]);
 
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, []);
+
   const handleSend = (overrideText?: string) => {
     const text = (overrideText ?? inputText).trim();
-    if (!text || isGeneratingReply) return;
+    if ((!text && attachments.length === 0) || isGeneratingReply) return;
+    const finalPrompt =
+      text || `Lampiran dikirim: ${attachments.map((a) => a.name).join(', ')}`;
     let targetConvId = activeConv?.id;
     if (!targetConvId) {
       targetConvId = createNewChat();
     }
-    sendMessageToConversation(targetConvId, text, attachments, simulateNextError);
+    sendMessageToConversation(targetConvId, finalPrompt, attachments, simulateNextError);
     setInputText('');
+    setIsComposerExpanded(false);
     setAttachments([]);
     setAttachMenuOpen(false);
     setAttachSubPanel('none');
     setSimulateNextError(false);
+  };
+
+  const handleMicToggle = () => {
+    if (isDictating) {
+      recognitionRef.current?.stop();
+      setIsDictating(false);
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      showToast('Dikte browser tidak tersedia; gunakan NawakVoice untuk mode suara penuh.');
+      navigate('voice');
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = activeLanguage === 'en' ? 'en-US' : 'id-ID';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onresult = (event) => {
+        const spoken = Array.from(event.results)
+          .map((r) => r[0]?.transcript || '')
+          .join(' ')
+          .trim();
+        if (spoken) {
+          setInputText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+        }
+      };
+      rec.onerror = () => {
+        setIsDictating(false);
+      };
+      rec.onend = () => {
+        setIsDictating(false);
+      };
+      recognitionRef.current = rec;
+      rec.start();
+      setIsDictating(true);
+    } catch {
+      setIsDictating(false);
+      navigate('voice');
+    }
   };
 
   const handleLocalFilePick = (
@@ -210,12 +337,32 @@ export const NgobrolView: React.FC = () => {
     showToast('Konteks percakapan diteruskan ke NawakStudio.');
   };
 
-  const starterChips = [
-    'Buat cerita pengantar tidur',
-    'Ringkasan pekerjaan bulan ini',
-    'Rencana bisnis kopi lokal',
-    'Caption Instagram peluncuran',
-    'Tips produktivitas harian',
+  // Staggered/scrambled suggestion rows arranged organically across full width yet aligned neatly
+  const scrambledSuggestionRows: {
+    rowClass: string;
+    items: { label: string; prompt: string }[];
+  }[] = [
+    {
+      rowClass: 'pl-1 pr-5 sm:pl-4 sm:pr-10 justify-between',
+      items: [
+        { label: 'Cerita pengantar tidur', prompt: 'Buat cerita pengantar tidur singkat dan menenangkan' },
+        { label: 'Ide bisnis kopi', prompt: 'Rencana bisnis kedai kopi lokal modal ringan' },
+      ],
+    },
+    {
+      rowClass: 'pl-6 pr-1 sm:pl-12 sm:pr-4 justify-between',
+      items: [
+        { label: 'Ringkas kerjaan', prompt: 'Ringkasan pekerjaan bulan ini dalam 3 poin' },
+        { label: 'Caption Instagram', prompt: 'Caption Instagram peluncuran produk baru' },
+      ],
+    },
+    {
+      rowClass: 'pl-2 pr-4 sm:pl-6 sm:pr-8 justify-center gap-2.5',
+      items: [
+        { label: 'Tips fokus harian', prompt: 'Tips produktivitas dan fokus kerja harian' },
+        { label: 'Draf balasan cepat', prompt: 'Susun balasan pesan profesional yang ramah' },
+      ],
+    },
   ];
 
   const popularTopics = [
@@ -237,6 +384,8 @@ export const NgobrolView: React.FC = () => {
     },
   ];
 
+  const hasDraftInput = Boolean(inputText.trim() || attachments.length > 0);
+
   return (
     <div
       style={{
@@ -252,11 +401,11 @@ export const NgobrolView: React.FC = () => {
           background:
             'radial-gradient(ellipse 80% 45% at 50% 0%, var(--md-primary-container) 0%, transparent 72%)',
         }}
-        className="pointer-events-none absolute inset-x-0 top-0 h-80 opacity-45"
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-40"
       />
 
       {/* Clean In-Chat Top Header */}
-      <header className="relative z-30 shrink-0 px-4 sm:px-6 pt-safe pt-3 pb-2 flex items-center justify-between gap-3">
+      <header className="relative z-30 shrink-0 px-4 sm:px-6 pt-safe pt-2.5 pb-1.5 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => navigate('home')}
@@ -266,12 +415,12 @@ export const NgobrolView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="w-11 h-11 rounded-full border inline-flex items-center justify-center shadow-sm m3-transition m3-pressable hover:scale-105 nawak-card-surface"
+          className="w-10 h-10 rounded-full border inline-flex items-center justify-center shadow-xs m3-transition m3-pressable hover:scale-105 nawak-card-surface"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
 
-        {/* Center session pill shown once conversation has messages */}
+        {/* Center session title pill once conversation has messages */}
         {hasMessages ? (
           <button
             type="button"
@@ -281,7 +430,7 @@ export const NgobrolView: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-primary)',
             }}
-            className="min-h-[38px] px-4 rounded-full border text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 truncate max-w-[55%] nawak-card-surface m3-transition"
+            className="min-h-[36px] px-4 rounded-full border text-xs font-semibold shadow-xs inline-flex items-center gap-1.5 truncate max-w-[55%] nawak-card-surface m3-transition"
           >
             <span className="truncate">{activeConv?.title || 'NawakNgobrol'}</span>
           </button>
@@ -299,7 +448,7 @@ export const NgobrolView: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="w-11 h-11 rounded-full border inline-flex items-center justify-center shadow-sm m3-transition m3-pressable hover:scale-105 nawak-card-surface"
+            className="w-10 h-10 rounded-full border inline-flex items-center justify-center shadow-xs m3-transition m3-pressable hover:scale-105 nawak-card-surface"
           >
             <MoreHorizontal className="w-5 h-5" />
           </button>
@@ -389,14 +538,14 @@ export const NgobrolView: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Scrollable Message Viewport */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 pb-6">
+      {/* Main Scrollable Message Viewport (Scrollbar hidden via global CSS) */}
+      <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 pb-4">
         {!hasMessages ? (
-          /* Clean Empty In-Chat Welcome */
-          <div className="max-w-xl mx-auto pt-4 sm:pt-10 space-y-7">
-            <div className="text-center space-y-2.5">
-              <div className="flex justify-center pb-1">
-                <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={48} />
+          /* Clean Empty In-Chat Welcome with Scrambled Suggestion Cards */
+          <div className="max-w-xl mx-auto pt-2 sm:pt-7 space-y-5">
+            <div className="text-center space-y-2">
+              <div className="flex justify-center pb-0.5">
+                <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={44} />
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
                 Halo, {greetingName}
@@ -408,40 +557,47 @@ export const NgobrolView: React.FC = () => {
               </p>
             </div>
 
-            {/* Rounded Prompt Suggestion Chips */}
-            <div className="flex flex-wrap justify-center gap-2">
-              {starterChips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => handleSend(chip)}
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-low)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="min-h-[40px] px-4 py-2 rounded-full border text-xs sm:text-sm font-medium shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
+            {/* Scrambled / Staggered Prompt Cards filling horizontal space neatly */}
+            <div className="space-y-2.5 py-0.5">
+              {scrambledSuggestionRows.map((row, rowIdx) => (
+                <div
+                  key={rowIdx}
+                  className={`flex flex-wrap items-center gap-2 ${row.rowClass}`}
                 >
-                  {chip}
-                </button>
+                  {row.items.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => handleSend(item.prompt)}
+                      style={{
+                        backgroundColor: 'var(--md-surface-container-low)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-2xl border text-xs sm:text-[13px] font-medium shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] hover:border-[var(--md-primary)] nawak-card-surface whitespace-nowrap"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
 
             {/* Popular Topics Section */}
-            <div className="space-y-3 pt-1">
+            <div className="space-y-2.5 pt-0.5">
               <div className="flex items-center justify-between px-1">
-                <h2 className="font-display font-semibold text-base">Topik populer</h2>
+                <h2 className="font-display font-semibold text-sm sm:text-base">Topik populer</h2>
                 <button
                   type="button"
                   onClick={() => navigate('skills')}
                   style={{ color: 'var(--md-primary)' }}
-                  className="text-xs font-medium hover:underline min-h-[36px] px-2"
+                  className="text-xs font-medium hover:underline min-h-[34px] px-2"
                 >
                   Lihat semua
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {popularTopics.map((topic) => (
                   <button
                     key={topic.title}
@@ -452,19 +608,19 @@ export const NgobrolView: React.FC = () => {
                       borderColor: 'var(--md-outline-variant)',
                       color: 'var(--md-on-surface)',
                     }}
-                    className="text-left p-4 rounded-3xl border shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] space-y-3 nawak-card-surface"
+                    className="text-left p-3.5 rounded-2xl border shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] space-y-2 nawak-card-surface"
                   >
                     <span
                       style={{ backgroundColor: topic.iconBg, color: topic.iconFg }}
-                      className="w-9 h-9 rounded-full inline-flex items-center justify-center"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center"
                     >
                       {topic.icon}
                     </span>
-                    <div className="space-y-1">
+                    <div className="space-y-0.5">
                       <div className="font-display font-semibold text-sm">{topic.title}</div>
                       <p
                         style={{ color: 'var(--md-on-surface-variant)' }}
-                        className="text-xs leading-relaxed line-clamp-3"
+                        className="text-xs leading-relaxed line-clamp-2"
                       >
                         {topic.description}
                       </p>
@@ -475,9 +631,9 @@ export const NgobrolView: React.FC = () => {
             </div>
           </div>
         ) : (
-          /* Active Chat Stream */
-          <div className="max-w-2xl mx-auto pt-3 space-y-5">
-            {activeConv!.messages.map((msg) =>
+          /* Gemini-Style Active Chat Stream: User uses bubble; Bot renders clean unboxed directly on canvas */
+          <div className="max-w-2xl mx-auto pt-3 space-y-6">
+            {activeConv!.messages.map((msg, msgIdx) =>
               msg.role === 'user' ? (
                 <div key={msg.id} className="flex flex-col items-end gap-2">
                   {msg.attachments && msg.attachments.length > 0 && (
@@ -497,7 +653,7 @@ export const NgobrolView: React.FC = () => {
                               backgroundColor: 'var(--md-primary-container)',
                               color: 'var(--md-on-primary-container)',
                             }}
-                            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                           >
                             {att.type === 'image' ? (
                               <ImageIcon className="w-4 h-4" />
@@ -519,33 +675,35 @@ export const NgobrolView: React.FC = () => {
                     </div>
                   )}
 
+                  {/* User Bubble */}
                   <div
                     style={{
                       backgroundColor: 'var(--md-chat-user-bubble)',
                       color: 'var(--md-on-chat-user-bubble)',
                     }}
-                    className="max-w-[84%] sm:max-w-[75%] px-4 py-3 rounded-3xl rounded-br-md text-sm sm:text-[15px] leading-relaxed shadow-sm whitespace-pre-wrap"
+                    className="max-w-[84%] sm:max-w-[74%] px-4 py-2.5 rounded-[22px] rounded-br-[6px] text-sm sm:text-[15px] leading-relaxed shadow-xs whitespace-pre-wrap"
                   >
                     {msg.content}
                   </div>
                 </div>
               ) : (
-                /* Assistant Message Card */
-                <div key={msg.id} className="space-y-3">
+                /* Assistant Message: Unboxed / No Bubble directly on canvas (matching Gemini reference) */
+                <div key={msg.id} className="space-y-2.5 px-0.5">
                   {msg.isError ? (
-                    <div
-                      style={{
-                        backgroundColor: 'var(--md-error-container)',
-                        borderColor: 'var(--md-error)',
-                        color: 'var(--md-on-error-container)',
-                      }}
-                      className="p-4 rounded-3xl border space-y-3"
-                    >
-                      <div className="flex items-center gap-2 text-sm font-semibold">
+                    <div className="space-y-2.5 py-1">
+                      <div
+                        style={{ color: 'var(--md-error)' }}
+                        className="flex items-center gap-2 text-sm font-semibold"
+                      >
                         <AlertCircle className="w-4 h-4 shrink-0" />
                         <span>Gagal memuat balasan preview</span>
                       </div>
-                      <p className="text-sm opacity-90">{msg.content}</p>
+                      <p
+                        style={{ color: 'var(--md-on-surface)' }}
+                        className="text-sm sm:text-[15px] leading-relaxed"
+                      >
+                        {msg.content}
+                      </p>
                       <button
                         type="button"
                         onClick={() => retryLastMessage(activeConv!.id)}
@@ -553,53 +711,47 @@ export const NgobrolView: React.FC = () => {
                           backgroundColor: 'var(--md-error)',
                           color: 'var(--md-on-error)',
                         }}
-                        className="min-h-[40px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
+                        className="min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         Coba lagi
                       </button>
                     </div>
                   ) : (
-                    <div
-                      style={{
-                        backgroundColor: 'var(--md-chat-assistant-surface)',
-                        borderColor: 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="rounded-3xl border p-4 sm:p-5 space-y-3.5 shadow-xs nawak-card-surface"
-                    >
-                      <div
-                        style={{ color: 'var(--md-on-surface-variant)' }}
-                        className="flex items-center gap-2 text-xs"
-                      >
-                        <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={22} />
+                    <>
+                      {/* Subtle Top-Left Assistant Mark (no box/card border) */}
+                      <div className="flex items-center gap-2">
+                        <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={20} />
                         <span
-                          style={{ color: 'var(--md-on-surface)' }}
-                          className="font-semibold"
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="text-xs font-medium"
                         >
-                          NawakAi
+                          NawakAi · {msg.createdAt}
                         </span>
-                        <span>· Preview lokal · {msg.createdAt}</span>
                       </div>
 
-                      <div className="text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
+                      {/* Clean Unboxed Prose Directly on Canvas */}
+                      <div
+                        style={{ color: 'var(--md-on-background)' }}
+                        className="text-sm sm:text-[15px] leading-7 whitespace-pre-line"
+                      >
                         {msg.content}
                       </div>
 
                       {msg.imagePreviewLabel && (
                         <div
                           style={{
-                            backgroundColor: 'var(--md-surface-container)',
+                            backgroundColor: 'var(--md-surface-container-low)',
                             borderColor: 'var(--md-outline-variant)',
                           }}
-                          className="rounded-2xl border p-4 flex items-center gap-3.5"
+                          className="rounded-2xl border p-3.5 flex items-center gap-3"
                         >
                           <div
                             style={{
                               backgroundColor: 'var(--md-primary-container)',
                               color: 'var(--md-on-primary-container)',
                             }}
-                            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                           >
                             <ImageIcon className="w-5 h-5" />
                           </div>
@@ -680,121 +832,105 @@ export const NgobrolView: React.FC = () => {
                         </button>
                       )}
 
-                      {/* Action Row */}
-                      <div
-                        style={{ borderColor: 'var(--md-divider)' }}
-                        className="relative pt-2.5 border-t flex items-center justify-between gap-2"
-                      >
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(msg.id, msg.content)}
-                            aria-label="Salin balasan"
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              color:
-                                copiedId === msg.id
-                                  ? 'var(--md-success)'
-                                  : 'var(--md-on-surface-variant)',
-                            }}
-                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
-                          >
-                            {copiedId === msg.id ? (
-                              <Check className="w-4 h-4" />
-                            ) : (
-                              <Copy className="w-4 h-4" />
-                            )}
-                          </button>
+                      {/* Gemini-style Clean Unboxed Ghost Icon Action Row */}
+                      <div className="relative pt-0.5 flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMessageFeedback(
+                              activeConv!.id,
+                              msg.id,
+                              msg.feedback === 'like' ? null : 'like'
+                            )
+                          }
+                          aria-label="Suka balasan ini"
+                          style={{
+                            color:
+                              msg.feedback === 'like'
+                                ? 'var(--md-primary)'
+                                : 'var(--md-on-surface-variant)',
+                          }}
+                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                        >
+                          <ThumbsUp className="w-4 h-4" />
+                        </button>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setMessageFeedback(
-                                activeConv!.id,
-                                msg.id,
-                                msg.feedback === 'like' ? null : 'like'
-                              )
-                            }
-                            aria-label="Suka balasan ini"
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              color:
-                                msg.feedback === 'like'
-                                  ? 'var(--md-primary)'
-                                  : 'var(--md-on-surface-variant)',
-                            }}
-                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
-                          >
-                            <ThumbsUp className="w-4 h-4" />
-                          </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMessageFeedback(
+                              activeConv!.id,
+                              msg.id,
+                              msg.feedback === 'dislike' ? null : 'dislike'
+                            )
+                          }
+                          aria-label="Kurang sesuai"
+                          style={{
+                            color:
+                              msg.feedback === 'dislike'
+                                ? 'var(--md-error)'
+                                : 'var(--md-on-surface-variant)',
+                          }}
+                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                        >
+                          <ThumbsDown className="w-4 h-4" />
+                        </button>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setMessageFeedback(
-                                activeConv!.id,
-                                msg.id,
-                                msg.feedback === 'dislike' ? null : 'dislike'
-                              )
-                            }
-                            aria-label="Kurang sesuai"
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              color:
-                                msg.feedback === 'dislike'
-                                  ? 'var(--md-error)'
-                                  : 'var(--md-on-surface-variant)',
-                            }}
-                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
-                          >
-                            <ThumbsDown className="w-4 h-4" />
-                          </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(msg.id, msg.content)}
+                          aria-label="Salin balasan"
+                          style={{
+                            color:
+                              copiedId === msg.id
+                                ? 'var(--md-success)'
+                                : 'var(--md-on-surface-variant)',
+                          }}
+                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                        >
+                          {copiedId === msg.id ? (
+                            <Check className="w-4 h-4" />
+                          ) : (
+                            <Copy className="w-4 h-4" />
+                          )}
+                        </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleReadAloud(msg.id)}
-                            aria-label="Bacakan balasan"
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              color:
-                                speakingMsgId === msg.id
-                                  ? 'var(--md-success)'
-                                  : 'var(--md-on-surface-variant)',
-                            }}
-                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
-                          >
-                            <Volume2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleReadAloud(msg.id)}
+                          aria-label="Bacakan balasan"
+                          style={{
+                            color:
+                              speakingMsgId === msg.id
+                                ? 'var(--md-success)'
+                                : 'var(--md-on-surface-variant)',
+                          }}
+                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                        >
+                          <Volume2 className="w-4 h-4" />
+                        </button>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setOpenMoreMsgId(openMoreMsgId === msg.id ? null : msg.id)
-                            }
-                            aria-label="Opsi lanjutan balasan"
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              color: 'var(--md-on-surface-variant)',
-                            }}
-                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
-                          >
-                            <MoreHorizontal className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
-                            aria-label="Buat ulang respons"
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              color: 'var(--md-on-surface-variant)',
-                            }}
-                            className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
-                          >
-                            <RefreshCw className="w-4 h-4" />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
+                          aria-label="Buat ulang respons"
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                        >
+                          <RefreshCw className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenMoreMsgId(openMoreMsgId === msg.id ? null : msg.id)
+                          }
+                          aria-label="Opsi lanjutan balasan"
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
 
                         {openMoreMsgId === msg.id && (
                           <div
@@ -803,7 +939,7 @@ export const NgobrolView: React.FC = () => {
                               borderColor: 'var(--md-outline-variant)',
                               color: 'var(--md-on-surface)',
                             }}
-                            className="absolute right-0 bottom-11 z-20 w-56 rounded-2xl border shadow-xl p-1.5"
+                            className="absolute left-0 bottom-10 z-20 w-56 rounded-2xl border shadow-xl p-1.5"
                           >
                             <button
                               type="button"
@@ -821,32 +957,33 @@ export const NgobrolView: React.FC = () => {
                           </div>
                         )}
                       </div>
-                    </div>
+
+                      {msgIdx === activeConv!.messages.length - 1 && !isGeneratingReply && (
+                        <p
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="text-[11px] opacity-75 pt-0.5"
+                        >
+                          NawakAi (Preview lokal) · Harap tinjau kembali hasilnya.
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               )
             )}
 
+            {/* Gemini-Style Unboxed Generating / Thinking Indicator */}
             {isGeneratingReply && (
-              <div
-                style={{
-                  backgroundColor: 'var(--md-chat-assistant-surface)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="rounded-3xl border p-5 space-y-2.5 animate-pulse"
-              >
-                <div
-                  style={{ backgroundColor: 'var(--md-surface-container-high)' }}
-                  className="h-3 w-28 rounded"
-                />
-                <div
-                  style={{ backgroundColor: 'var(--md-surface-container-high)' }}
-                  className="h-3.5 w-5/6 rounded"
-                />
-                <div
-                  style={{ backgroundColor: 'var(--md-surface-container-high)' }}
-                  className="h-3.5 w-2/3 rounded"
-                />
+              <div className="flex items-center gap-2.5 px-0.5 py-2">
+                <span className={reducedMotion ? '' : 'animate-pulse'}>
+                  <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={22} />
+                </span>
+                <span
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs sm:text-sm font-medium"
+                >
+                  Menyusun jawaban...
+                </span>
               </div>
             )}
 
@@ -873,15 +1010,15 @@ export const NgobrolView: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Bottom Sticky Chatbox (Detached '+' Circle + Auto-growing Composer, NO Bottom Navbar) */}
+      {/* Bottom Sticky Gemini-Style Dynamic Chatbox (Detached '+' Circle Preserved, NO Bottom Navbar) */}
       <div
         style={{
           paddingBottom:
             keyboardInset > 0
-              ? `${keyboardInset + 12}px`
-              : 'max(1rem, env(safe-area-inset-bottom))',
+              ? `${keyboardInset + 10}px`
+              : 'max(0.85rem, env(safe-area-inset-bottom))',
         }}
-        className="relative z-40 shrink-0 px-4 sm:px-6 pt-2"
+        className="relative z-40 shrink-0 px-4 sm:px-6 pt-1.5"
       >
         <div className="max-w-2xl mx-auto relative">
           {/* Sub-panel for Sample Files or Saved Library */}
@@ -1072,7 +1209,16 @@ export const NgobrolView: React.FC = () => {
             onChange={(e) => handleLocalFilePick(e, 'image')}
           />
 
-          {/* Detached '+' / '×' Circle + Auto-growing Pill Input Composer */}
+          {/* Off-screen single-line text width mirror for flicker-free Gemini expand/collapse */}
+          <span
+            ref={mirrorRef}
+            aria-hidden="true"
+            className="invisible fixed -z-10 whitespace-pre pointer-events-none text-sm sm:text-[15px] font-sans"
+          >
+            {inputText}
+          </span>
+
+          {/* Detached '+' / '×' Circle + Gemini Dynamic Auto-Expanding Composer */}
           <div className="flex items-end gap-2.5">
             <button
               type="button"
@@ -1107,7 +1253,11 @@ export const NgobrolView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="flex-1 min-w-0 min-h-[48px] rounded-[26px] border shadow-sm pl-4 pr-1.5 py-1.5 flex items-end gap-2 nawak-card-surface"
+              className={`flex-1 min-w-0 border shadow-sm nawak-card-surface m3-transition ${
+                isComposerExpanded
+                  ? 'rounded-[26px] px-4 pt-2.5 pb-2 grid grid-cols-1 gap-1.5'
+                  : 'min-h-[48px] rounded-[28px] pl-4 pr-1.5 py-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5'
+              }`}
             >
               <textarea
                 ref={textareaRef}
@@ -1120,35 +1270,75 @@ export const NgobrolView: React.FC = () => {
                     handleSend();
                   }
                 }}
-                placeholder="Tulis pesan..."
-                className="flex-1 min-w-0 bg-transparent text-sm sm:text-[15px] leading-6 py-1.5 resize-none max-h-[132px] overflow-y-auto focus:outline-none placeholder:opacity-60"
+                placeholder="Tanya Nawak..."
+                className={`w-full min-w-0 bg-transparent text-sm sm:text-[15px] leading-6 resize-none max-h-[156px] overflow-y-auto focus:outline-none placeholder:opacity-60 ${
+                  isComposerExpanded ? 'py-1' : 'py-1.5'
+                }`}
               />
 
-              {inputText.trim() ? (
+              <div
+                className={`flex items-center gap-1 shrink-0 ${
+                  isComposerExpanded ? 'justify-self-end' : ''
+                }`}
+              >
                 <button
                   type="button"
-                  onClick={() => handleSend()}
-                  disabled={isGeneratingReply}
-                  aria-label="Kirim pesan"
-                  style={{
-                    backgroundColor: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)',
-                  }}
-                  className="w-9 h-9 mb-0.5 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:opacity-95 disabled:opacity-40"
+                  onClick={handleMicToggle}
+                  aria-label={isDictating ? 'Hentikan dikte suara' : 'Dikte suara'}
+                  style={
+                    isDictating
+                      ? {
+                          backgroundColor: 'var(--md-error-container)',
+                          color: 'var(--md-on-error-container)',
+                        }
+                      : { color: 'var(--md-on-surface-variant)' }
+                  }
+                  className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 m3-transition m3-pressable"
                 >
-                  <Send className="w-4 h-4" />
+                  {isDictating ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => navigate('voice')}
-                  aria-label="Buka NawakVoice"
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="w-9 h-9 mb-0.5 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 m3-transition m3-pressable"
-                >
-                  <AudioLines className="w-5 h-5" />
-                </button>
-              )}
+
+                {isGeneratingReply ? (
+                  <button
+                    type="button"
+                    onClick={cancelReplyGeneration}
+                    aria-label="Hentikan respons"
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-highest)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                    className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:opacity-90"
+                  >
+                    <Square className="w-3.5 h-3.5 fill-current" />
+                  </button>
+                ) : hasDraftInput ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSend()}
+                    aria-label="Kirim pesan"
+                    style={{
+                      backgroundColor: 'var(--md-primary)',
+                      color: 'var(--md-on-primary)',
+                    }}
+                    className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:opacity-95"
+                  >
+                    <ArrowUp className="w-4 h-4 stroke-[2.4]" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate('voice')}
+                    aria-label="Buka NawakVoice"
+                    style={{
+                      backgroundColor: 'var(--md-surface-container)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                    className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 m3-transition m3-pressable"
+                  >
+                    <AudioLines className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

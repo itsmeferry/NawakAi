@@ -115,7 +115,7 @@ export const HomeView: React.FC = () => {
         className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full blur-3xl opacity-35"
       />
 
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-4 pb-8 space-y-7">
+      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-2.5 pb-5 space-y-4">
         {/* Clean Header (No bottom navbar) */}
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -128,7 +128,7 @@ export const HomeView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="lg:hidden min-h-[44px] min-w-[44px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
+              className="lg:hidden min-h-[42px] min-w-[42px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -154,7 +154,7 @@ export const HomeView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="min-h-[42px] min-w-[42px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
+              className="min-h-[40px] min-w-[40px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
             >
               {activeThemeResolved === 'dark' ? (
                 <Sun className="w-4 h-4" />
@@ -178,10 +178,10 @@ export const HomeView: React.FC = () => {
         </header>
 
         {/* Hero Headline */}
-        <section className="space-y-1.5 pt-1">
+        <section className="space-y-1">
           <h1
             style={{ color: 'var(--md-on-background)' }}
-            className="font-display text-3xl sm:text-4xl font-bold tracking-tight whitespace-pre-line leading-[1.15]"
+            className="font-display text-2xl sm:text-[32px] font-bold tracking-tight whitespace-pre-line leading-[1.14]"
           >
             {headlineText}
           </h1>
@@ -191,7 +191,7 @@ export const HomeView: React.FC = () => {
         </section>
 
         {/* Asymmetric Bento Grid consuming active palette's harmonized Bento tokens */}
-        <section aria-label="Fitur utama NawakAi" className="grid grid-cols-2 gap-3 sm:gap-4">
+        <section aria-label="Fitur utama NawakAi" className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
           {/* Left Tall Card: NawakVoice */}
           <button
             type="button"
@@ -200,18 +200,18 @@ export const HomeView: React.FC = () => {
               backgroundColor: 'var(--md-bento-voice-bg)',
               color: 'var(--md-bento-voice-fg)',
             }}
-            className="group row-span-2 text-left rounded-[28px] p-4 sm:p-6 flex flex-col justify-between min-h-[228px] sm:min-h-[268px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
+            className="group row-span-2 text-left rounded-[24px] p-3.5 sm:p-5 flex flex-col justify-between min-h-[174px] sm:min-h-[208px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
           >
             <div className="flex items-start justify-between w-full">
-              <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
-                <AudioLines className="w-5 h-5" />
+              <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
+                <AudioLines className="w-4 h-4 sm:w-5 sm:h-5" />
               </span>
-              <ArrowUpRight className="w-5 h-5 opacity-80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 m3-transition" />
+              <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 opacity-80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 m3-transition" />
             </div>
 
-            <div className="space-y-1 pt-6">
+            <div className="space-y-0.5 pt-4">
               <div className="text-xs font-medium opacity-75">NawakVoice</div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold leading-tight">
+              <h2 className="font-display text-lg sm:text-2xl font-bold leading-tight">
                 Bicara dengan Nawak
               </h2>
               <p className="text-xs opacity-80 hidden sm:block">
@@ -228,16 +228,16 @@ export const HomeView: React.FC = () => {
               backgroundColor: 'var(--md-bento-ngobrol-bg)',
               color: 'var(--md-bento-ngobrol-fg)',
             }}
-            className="group text-left rounded-[26px] p-4 sm:p-5 flex flex-col justify-between min-h-[108px] sm:min-h-[126px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
+            className="group text-left rounded-[22px] p-3.5 sm:p-4 flex flex-col justify-between min-h-[82px] sm:min-h-[96px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
           >
             <div className="flex items-start justify-between w-full">
-              <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
-                <MessageSquare className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
+                <MessageSquare className="w-4 h-4" />
               </span>
-              <ArrowUpRight className="w-5 h-5 opacity-80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 m3-transition" />
+              <ArrowUpRight className="w-4 h-4 opacity-80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 m3-transition" />
             </div>
 
-            <div className="pt-3">
+            <div className="pt-2">
               <div className="font-display text-sm sm:text-base font-bold leading-snug">
                 Ngobrol dengan Nawak
               </div>
@@ -253,16 +253,16 @@ export const HomeView: React.FC = () => {
               backgroundColor: 'var(--md-bento-studio-bg)',
               color: 'var(--md-bento-studio-fg)',
             }}
-            className="group text-left rounded-[26px] p-4 sm:p-5 flex flex-col justify-between min-h-[108px] sm:min-h-[126px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
+            className="group text-left rounded-[22px] p-3.5 sm:p-4 flex flex-col justify-between min-h-[82px] sm:min-h-[96px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
           >
             <div className="flex items-start justify-between w-full">
-              <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
-                <Layers className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
+                <Layers className="w-4 h-4" />
               </span>
-              <ArrowUpRight className="w-5 h-5 opacity-80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 m3-transition" />
+              <ArrowUpRight className="w-4 h-4 opacity-80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 m3-transition" />
             </div>
 
-            <div className="pt-3">
+            <div className="pt-2">
               <div className="font-display text-sm sm:text-base font-bold leading-snug">
                 Bangun di Studio
               </div>
@@ -272,7 +272,7 @@ export const HomeView: React.FC = () => {
         </section>
 
         {/* Secondary Feature Strip (Skills & Tasks) */}
-        <section className="grid grid-cols-2 gap-3">
+        <section className="grid grid-cols-2 gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => navigate('skills')}
@@ -281,11 +281,11 @@ export const HomeView: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[48px] px-4 py-3 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
           >
-            <span className="flex items-center gap-2.5 text-xs sm:text-sm font-medium">
+            <span className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
               <Sparkles style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-              <span>Skills Catalog</span>
+              <span className="truncate">Skills Catalog</span>
             </span>
             <ArrowUpRight
               style={{ color: 'var(--md-on-surface-variant)' }}
@@ -301,11 +301,11 @@ export const HomeView: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[48px] px-4 py-3 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
           >
-            <span className="flex items-center gap-2.5 text-xs sm:text-sm font-medium">
+            <span className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
               <CheckCircle2 style={{ color: 'var(--md-success)' }} className="w-4 h-4 shrink-0" />
-              <span>Tasks & Agents</span>
+              <span className="truncate">Tasks & Agents</span>
             </span>
             <ArrowUpRight
               style={{ color: 'var(--md-on-surface-variant)' }}
@@ -437,15 +437,15 @@ export const HomeView: React.FC = () => {
           )}
         </section>
 
-        {/* History List */}
-        <section className="space-y-3">
+        {/* History List (Compact 2-item preview for comfortable canvas proportions) */}
+        <section className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <h2 className="font-display font-semibold text-base sm:text-lg">History</h2>
+            <h2 className="font-display font-semibold text-base">History</h2>
             <button
               type="button"
               onClick={() => navigate('history')}
               style={{ color: 'var(--md-primary)' }}
-              className="text-xs font-medium min-h-[36px] px-2 rounded-lg m3-transition hover:bg-[var(--md-selected)]"
+              className="text-xs font-medium min-h-[34px] px-2 rounded-lg m3-transition hover:bg-[var(--md-selected)]"
             >
               See all
             </button>
@@ -457,7 +457,7 @@ export const HomeView: React.FC = () => {
                 backgroundColor: 'var(--md-surface-container-low)',
                 borderColor: 'var(--md-outline-variant)',
               }}
-              className="rounded-2xl border p-5 text-center space-y-2.5"
+              className="rounded-2xl border p-4 text-center space-y-2"
             >
               <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                 Belum ada riwayat percakapan atau project lokal.
@@ -476,8 +476,8 @@ export const HomeView: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {conversations.slice(0, 2).map((conv) => {
+            <div className="space-y-2">
+              {conversations.slice(0, projects.length > 0 ? 1 : 2).map((conv) => {
                 const isVoice = conv.originSurface === 'Voice';
                 return (
                   <button
@@ -492,7 +492,7 @@ export const HomeView: React.FC = () => {
                       borderColor: 'var(--md-outline-variant)',
                       color: 'var(--md-on-surface)',
                     }}
-                    className="w-full text-left p-3.5 rounded-2xl border m3-transition m3-pressable hover:bg-[var(--md-selected)] flex items-center justify-between gap-3 nawak-card-surface"
+                    className="w-full text-left p-3 rounded-2xl border m3-transition m3-pressable hover:bg-[var(--md-selected)] flex items-center justify-between gap-3 nawak-card-surface"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
@@ -504,7 +504,7 @@ export const HomeView: React.FC = () => {
                             ? 'var(--md-bento-voice-fg)'
                             : 'var(--md-bento-ngobrol-fg)',
                         }}
-                        className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                        className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
                       >
                         {isVoice ? (
                           <AudioLines className="w-4 h-4" />
@@ -543,7 +543,7 @@ export const HomeView: React.FC = () => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="w-full text-left p-3.5 rounded-2xl border m3-transition m3-pressable hover:bg-[var(--md-selected)] flex items-center justify-between gap-3 nawak-card-surface"
+                  className="w-full text-left p-3 rounded-2xl border m3-transition m3-pressable hover:bg-[var(--md-selected)] flex items-center justify-between gap-3 nawak-card-surface"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
@@ -551,7 +551,7 @@ export const HomeView: React.FC = () => {
                         backgroundColor: 'var(--md-bento-studio-bg)',
                         color: 'var(--md-bento-studio-fg)',
                       }}
-                      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                      className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
                     >
                       <Layers className="w-4 h-4" />
                     </span>
