@@ -307,7 +307,7 @@ export const VoiceView: React.FC = () => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="min-h-[100dvh] flex flex-col justify-between px-4 sm:px-6 py-4 pt-safe pb-safe relative overflow-hidden"
+      className="flex-1 min-h-0 flex flex-col justify-between px-4 sm:px-6 py-3.5 pt-safe pb-safe relative overflow-y-auto overflow-x-hidden"
     >
       {/* Subtle bottom atmospheric glow bound to active palette orb glow */}
       <div
@@ -369,7 +369,7 @@ export const VoiceView: React.FC = () => {
       </header>
 
       {/* Center Interactive Voice-Reactive Orb & Transcript */}
-      <main className="relative z-10 flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-center py-4 space-y-5 text-center">
+      <main className="relative z-10 flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-center py-3 space-y-4 text-center">
         <VoiceOrb
           state={voiceState}
           size={240}
@@ -634,7 +634,7 @@ export const VoiceView: React.FC = () => {
       </main>
 
       {/* Bottom Controls */}
-      <footer className="relative z-10 w-full max-w-md mx-auto pb-safe space-y-4">
+      <footer className="relative z-10 w-full max-w-md mx-auto pb-safe space-y-3">
         {keyboardOpen && (
           <form
             onSubmit={(e) => {

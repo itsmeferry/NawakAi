@@ -8,6 +8,7 @@ import {
   resolveIconStyle,
 } from '../data/demoData';
 import { routeIntent } from '../services/intentRouter';
+import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
 import { resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
   AppColorTheme,
@@ -76,7 +77,8 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     notificationsEnabled: true,
     taskAlertsEnabled: true,
     saveLocalHistory: true,
-    dynamicColorPreview: true,
+    dynamicColorPreview: false,
+    dynamicSeedHex: '#2563EB',
     micPermissionSimulated: false,
     filesPermissionSimulated: true,
     reducedMotionOverride: false,
@@ -91,18 +93,40 @@ function loadInitialState(): PersistedState {
     if (!raw) return DEFAULT_PERSISTED_STATE;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const rawOnboarding = parsed.onboarding ?? ({} as Partial<OnboardingState>);
-    const resolvedTheme = resolvePaletteTheme(rawOnboarding.appColorTheme);
+    const mergedSettings: SettingsState = {
+      ...DEFAULT_PERSISTED_STATE.settings,
+      ...(parsed.settings ?? {}),
+    };
+    const effectiveThemeId: AppColorThemeId =
+      rawOnboarding.appColorTheme === 'material_you' ||
+      (!rawOnboarding.appColorTheme && mergedSettings.dynamicColorPreview)
+        ? 'material_you'
+        : rawOnboarding.appColorTheme ?? 'sky';
+    const resolvedTheme = resolvePaletteTheme(effectiveThemeId, mergedSettings.dynamicSeedHex);
     const resolvedIcon = resolveIconStyle(rawOnboarding.appIconStyle);
+    const saveHistory = mergedSettings.saveLocalHistory !== false;
+    const loadedConversations =
+      saveHistory && Array.isArray(parsed.conversations)
+        ? parsed.conversations
+        : DEFAULT_PERSISTED_STATE.conversations;
     return {
       ...DEFAULT_PERSISTED_STATE,
       ...parsed,
+      conversations: loadedConversations,
+      activeConversationId:
+        saveHistory && parsed.activeConversationId
+          ? parsed.activeConversationId
+          : loadedConversations[0]?.id ?? null,
       onboarding: {
         ...DEFAULT_PERSISTED_STATE.onboarding,
         ...rawOnboarding,
         appColorTheme: resolvedTheme.id,
         appIconStyle: resolvedIcon.id,
       },
-      settings: { ...DEFAULT_PERSISTED_STATE.settings, ...(parsed.settings ?? {}) },
+      settings: {
+        ...mergedSettings,
+        dynamicColorPreview: resolvedTheme.id === 'material_you',
+      },
     };
   } catch {
     return DEFAULT_PERSISTED_STATE;
@@ -139,6 +163,7 @@ interface AppContextValue {
   activeConversationId: string | null;
   setActiveConversationId: (id: string | null) => void;
   createNewChat: (prefillPrompt?: string) => string;
+  togglePinConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
   sendMessageToConversation: (
     conversationId: string,
@@ -149,6 +174,9 @@ interface AppContextValue {
   retryLastMessage: (conversationId: string) => void;
   regenerateAssistantMessage: (conversationId: string, messageId: string) => void;
   setMessageFeedback: (conversationId: string, messageId: string, feedback: 'like' | 'dislike' | null) => void;
+
+  habitVersion: number;
+  bumpHabitSignal: (prompt: string, candidateId?: string) => void;
 
   draftComposerText: string;
   setDraftComposerText: (text: string) => void;
@@ -212,7 +240,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [splashDone, setSplashDone] = useState(false);
   const [draftComposerText, setDraftComposerText] = useState('');
   const [isGeneratingReply, setIsGeneratingReply] = useState(false);
+  const [habitVersion, setHabitVersion] = useState(0);
   const replyTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
@@ -226,7 +256,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSplashDone(true), 550);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -250,9 +284,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : 'light'
       : persisted.onboarding.themeMode;
 
+  const effectiveThemeId: AppColorThemeId = persisted.settings.dynamicColorPreview
+    ? 'material_you'
+    : persisted.onboarding.appColorTheme;
+
   const activeColorTheme = useMemo(
-    () => resolvePaletteTheme(persisted.onboarding.appColorTheme),
-    [persisted.onboarding.appColorTheme]
+    () => resolvePaletteTheme(effectiveThemeId, persisted.settings.dynamicSeedHex),
+    [effectiveThemeId, persisted.settings.dynamicSeedHex]
   );
 
   const activeTokens: SemanticTokenSet = useMemo(
@@ -288,7 +326,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      const toStore: PersistedState = persisted.settings.saveLocalHistory
+        ? persisted
+        : {
+            ...persisted,
+            conversations: DEFAULT_PERSISTED_STATE.conversations,
+            activeConversationId: DEFAULT_PERSISTED_STATE.activeConversationId,
+          };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
     } catch {
       // Ignore storage quota errors in preview
     }
@@ -296,8 +341,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    window.setTimeout(() => {
-      setToastMessage((prev) => (prev === msg ? null : prev));
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
     }, 2800);
   };
 
@@ -344,9 +393,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setThemeMode = (themeMode: ThemeMode) => updateOnboarding({ themeMode });
   const setLanguage = (language: LanguageCode) => updateOnboarding({ language });
-  const setAppColorTheme = (appColorTheme: AppColorThemeId) => updateOnboarding({ appColorTheme });
+  const setAppColorTheme = (appColorTheme: AppColorThemeId) => {
+    setPersisted((prev) => ({
+      ...prev,
+      onboarding: { ...prev.onboarding, appColorTheme },
+      settings: {
+        ...prev.settings,
+        dynamicColorPreview: appColorTheme === 'material_you',
+      },
+    }));
+  };
   const setSurfaceStyle = (surfaceStyle: SurfaceStyle) => updateOnboarding({ surfaceStyle });
   const setAppIconStyle = (appIconStyle: string) => updateOnboarding({ appIconStyle });
+
+  const bumpHabitSignal = (prompt: string, candidateId?: string) => {
+    recordHabitSignal({ prompt, candidateId });
+    setHabitVersion((v) => v + 1);
+  };
 
   const setActiveConversationId = (id: string | null) => {
     setPersisted((prev) => ({ ...prev, activeConversationId: id }));
@@ -360,6 +423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updatedAt: 'Baru saja',
       previewText: prefillPrompt || 'Percakapan kosong baru (Demo lokal)',
       originSurface: 'Ngobrol',
+      pinned: false,
       messages: [],
     };
     setPersisted((prev) => ({
@@ -373,6 +437,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setRoute('ngobrol');
     setDrawerOpen(false);
     return newId;
+  };
+
+  const togglePinConversation = (id: string) => {
+    let nowPinned = false;
+    setPersisted((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) => {
+        if (c.id !== id) return c;
+        nowPinned = !c.pinned;
+        return { ...c, pinned: nowPinned };
+      }),
+    }));
+    showToast(nowPinned ? 'Obrolan disematkan ke atas.' : 'Sematkan obrolan dilepas.');
   };
 
   const deleteConversation = (id: string) => {
@@ -453,6 +530,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ) => {
     const clean = text.trim();
     if (!clean) return;
+    bumpHabitSignal(clean);
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}-u`,
@@ -1052,10 +1130,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(`Skill "${skill.name}" belum tersedia di Phase 1 (Coming soon).`);
       return;
     }
-    setDraftComposerText(skill.samplePrompt);
+    bumpHabitSignal(skill.samplePrompt);
     if (skill.targetSurface === 'studio') {
+      setDraftComposerText(skill.samplePrompt);
       setRoute('studio');
     } else if (skill.targetSurface === 'voice') {
+      setDraftComposerText(skill.samplePrompt);
       setRoute('voice');
     } else {
       createNewChat(skill.samplePrompt);
@@ -1064,10 +1144,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateSettings = (patch: Partial<SettingsState>) => {
-    setPersisted((prev) => ({
-      ...prev,
-      settings: { ...prev.settings, ...patch },
-    }));
+    setPersisted((prev) => {
+      const nextSettings = { ...prev.settings, ...patch };
+      let nextTheme = prev.onboarding.appColorTheme;
+      if (patch.dynamicColorPreview === true) {
+        nextTheme = 'material_you';
+      } else if (patch.dynamicColorPreview === false && prev.onboarding.appColorTheme === 'material_you') {
+        nextTheme = 'sky';
+      }
+      return {
+        ...prev,
+        onboarding: { ...prev.onboarding, appColorTheme: nextTheme },
+        settings: nextSettings,
+      };
+    });
   };
 
   const submitFeedback = (message: string) => {
@@ -1090,6 +1180,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const clearAllDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
+    clearHabitProfile();
+    setHabitVersion((v) => v + 1);
     setPersisted({
       ...DEFAULT_PERSISTED_STATE,
       onboarding: { ...DEFAULT_PERSISTED_STATE.onboarding, completed: true, currentStep: 5 },
@@ -1128,11 +1220,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeConversationId: persisted.activeConversationId,
         setActiveConversationId,
         createNewChat,
+        togglePinConversation,
         deleteConversation,
         sendMessageToConversation,
         retryLastMessage,
         regenerateAssistantMessage,
         setMessageFeedback,
+        habitVersion,
+        bumpHabitSignal,
         draftComposerText,
         setDraftComposerText,
         isGeneratingReply,

@@ -4,7 +4,7 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -65,6 +65,12 @@ enum class NawakPalette(
         label = "Fae Opal",
         subtitle = "Opal, Fae Fruit & Thorn",
         swatchColors = listOf(Color(0xFFD97352), Color(0xFF6850AD), Color(0xFF6B0733), Color(0xFF2D1036))
+    ),
+    MATERIAL_YOU(
+        id = "material_you",
+        label = "Material You",
+        subtitle = "Dinamis Wallpaper Android 17",
+        swatchColors = listOf(Color(0xFF2563EB), Color(0xFF7C3AED), Color(0xFF2E7D5B), Color(0xFFD95F38))
     );
 
     companion object {
@@ -668,12 +674,124 @@ private val FaeOpalBundle = PaletteBundle(
     )
 )
 
+
+data class MaterialYouSeedPreset(val id: String, val label: String, val hex: String, val color: Color)
+
+val MaterialYouSeedPresets = listOf(
+    MaterialYouSeedPreset("SYSTEM", "Wallpaper Sistem", "SYSTEM", Color(0xFF2563EB)),
+    MaterialYouSeedPreset("PIXEL_BLUE", "Pixel Blue", "#2563EB", Color(0xFF2563EB)),
+    MaterialYouSeedPreset("AMETHYST", "Amethyst", "#7C3AED", Color(0xFF7C3AED)),
+    MaterialYouSeedPreset("SAGE", "Sage", "#2E7D5B", Color(0xFF2E7D5B)),
+    MaterialYouSeedPreset("TERRACOTTA", "Terracotta", "#D95F38", Color(0xFFD95F38)),
+    MaterialYouSeedPreset("AMBER", "Amber", "#B46914", Color(0xFFB46914))
+)
+
+private fun parseHexColor(hex: String): Color {
+    val clean = hex.removePrefix("#")
+    val value = clean.toLongOrNull(16) ?: return Color(0xFF2563EB)
+    return Color((0xFF000000L or value).toInt())
+}
+
+private fun hslColor(hue: Float, sat: Float, light: Float): Color {
+    val h = ((hue % 360f) + 360f) % 360f
+    val s = sat.coerceIn(0f, 1f)
+    val l = light.coerceIn(0f, 1f)
+    val c = (1f - kotlin.math.abs(2f * l - 1f)) * s
+    val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
+    val m = l - c / 2f
+    val (r1, g1, b1) = when {
+        h < 60f -> Triple(c, x, 0f)
+        h < 120f -> Triple(x, c, 0f)
+        h < 180f -> Triple(0f, c, x)
+        h < 240f -> Triple(0f, x, c)
+        h < 300f -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    return Color(r1 + m, g1 + m, b1 + m, 1f)
+}
+
+private fun extractHue(color: Color): Float {
+    val r = color.red; val g = color.green; val b = color.blue
+    val max = maxOf(r, g, b); val min = minOf(r, g, b)
+    val d = max - min
+    if (d == 0f) return 215f
+    val h = when (max) {
+        r -> ((g - b) / d + (if (g < b) 6f else 0f))
+        g -> ((b - r) / d + 2f)
+        else -> ((r - g) / d + 4f)
+    } * 60f
+    return ((h % 360f) + 360f) % 360f
+}
+
+private fun generateMaterialYouScheme(seedHex: String, darkTheme: Boolean): ColorScheme {
+    val hue = extractHue(parseHexColor(seedHex))
+    val tertiaryHue = (hue + 48f) % 360f
+    return if (darkTheme) {
+        darkColorScheme(
+            primary = hslColor(hue, 0.72f, 0.72f),
+            onPrimary = hslColor(hue, 0.55f, 0.14f),
+            primaryContainer = hslColor(hue, 0.52f, 0.30f),
+            onPrimaryContainer = hslColor(hue, 0.75f, 0.90f),
+            secondary = hslColor((hue + 14f) % 360f, 0.36f, 0.76f),
+            onSecondary = hslColor(hue, 0.35f, 0.16f),
+            secondaryContainer = hslColor(hue, 0.30f, 0.25f),
+            onSecondaryContainer = hslColor(hue, 0.40f, 0.88f),
+            tertiary = hslColor(tertiaryHue, 0.62f, 0.75f),
+            onTertiary = hslColor(tertiaryHue, 0.50f, 0.15f),
+            tertiaryContainer = hslColor(tertiaryHue, 0.45f, 0.28f),
+            onTertiaryContainer = hslColor(tertiaryHue, 0.70f, 0.90f),
+            background = hslColor(hue, 0.24f, 0.08f),
+            onBackground = hslColor(hue, 0.22f, 0.92f),
+            surface = hslColor(hue, 0.22f, 0.11f),
+            onSurface = hslColor(hue, 0.22f, 0.92f),
+            surfaceVariant = hslColor(hue, 0.22f, 0.20f),
+            onSurfaceVariant = hslColor(hue, 0.22f, 0.74f),
+            surfaceContainerLowest = hslColor(hue, 0.26f, 0.05f),
+            surfaceContainerLow = hslColor(hue, 0.22f, 0.12f),
+            surfaceContainer = hslColor(hue, 0.22f, 0.15f),
+            surfaceContainerHigh = hslColor(hue, 0.24f, 0.19f),
+            surfaceContainerHighest = hslColor(hue, 0.24f, 0.24f),
+            outline = hslColor(hue, 0.22f, 0.46f),
+            outlineVariant = hslColor(hue, 0.22f, 0.26f)
+        )
+    } else {
+        lightColorScheme(
+            primary = hslColor(hue, 0.74f, 0.42f),
+            onPrimary = Color.White,
+            primaryContainer = hslColor(hue, 0.72f, 0.90f),
+            onPrimaryContainer = hslColor(hue, 0.62f, 0.16f),
+            secondary = hslColor((hue + 14f) % 360f, 0.34f, 0.44f),
+            onSecondary = Color.White,
+            secondaryContainer = hslColor(hue, 0.42f, 0.91f),
+            onSecondaryContainer = hslColor(hue, 0.40f, 0.18f),
+            tertiary = hslColor(tertiaryHue, 0.62f, 0.40f),
+            onTertiary = Color.White,
+            tertiaryContainer = hslColor(tertiaryHue, 0.68f, 0.90f),
+            onTertiaryContainer = hslColor(tertiaryHue, 0.58f, 0.16f),
+            background = hslColor(hue, 0.32f, 0.97f),
+            onBackground = hslColor(hue, 0.35f, 0.11f),
+            surface = hslColor(hue, 0.28f, 0.99f),
+            onSurface = hslColor(hue, 0.35f, 0.11f),
+            surfaceVariant = hslColor(hue, 0.28f, 0.92f),
+            onSurfaceVariant = hslColor(hue, 0.24f, 0.34f),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = hslColor(hue, 0.30f, 0.95f),
+            surfaceContainer = hslColor(hue, 0.30f, 0.92f),
+            surfaceContainerHigh = hslColor(hue, 0.30f, 0.89f),
+            surfaceContainerHighest = hslColor(hue, 0.30f, 0.86f),
+            outline = hslColor(hue, 0.22f, 0.52f),
+            outlineVariant = hslColor(hue, 0.24f, 0.82f)
+        )
+    }
+}
+
 private fun bundleFor(palette: NawakPalette): PaletteBundle = when (palette) {
     NawakPalette.SKY -> SkyBundle
     NawakPalette.SLATE -> SlateBundle
     NawakPalette.TWILIGHT -> TwilightBundle
     NawakPalette.ELAN -> ElanBundle
     NawakPalette.FAE_OPAL -> FaeOpalBundle
+    NawakPalette.MATERIAL_YOU -> SkyBundle
 }
 
 val LocalNawakColors = staticCompositionLocalOf { SkyBundle.lightExtended }
@@ -683,6 +801,7 @@ fun NawakTheme(
     themeMode: NawakThemeMode = NawakThemeMode.SYSTEM,
     palette: NawakPalette = NawakPalette.SKY,
     dynamicColor: Boolean = false,
+    dynamicSeedHex: String = "SYSTEM",
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -694,15 +813,16 @@ fun NawakTheme(
 
     val context = LocalContext.current
     val bundle = bundleFor(palette)
-    val usingDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val usingMaterialYou = dynamicColor || palette == NawakPalette.MATERIAL_YOU
+    val useSystemWallpaper = usingMaterialYou && dynamicSeedHex == "SYSTEM" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    val colorScheme = if (usingDynamic) {
-        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        if (darkTheme) bundle.darkScheme else bundle.lightScheme
+    val colorScheme = when {
+        useSystemWallpaper -> if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        usingMaterialYou -> generateMaterialYouScheme(if (dynamicSeedHex == "SYSTEM") "#2563EB" else dynamicSeedHex, darkTheme)
+        else -> if (darkTheme) bundle.darkScheme else bundle.lightScheme
     }
 
-    val extendedColors = if (usingDynamic) {
+    val extendedColors = if (usingMaterialYou) {
         NawakExtendedColors(
             chatUserBubble = colorScheme.primary,
             onChatUserBubble = colorScheme.onPrimary,
@@ -742,7 +862,7 @@ fun NawakTheme(
     }
 
     CompositionLocalProvider(LocalNawakColors provides extendedColors) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
             content = content
         )

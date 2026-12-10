@@ -303,6 +303,7 @@ export const INITIAL_CONVERSATIONS: Conversation[] = [
     updatedAt: 'Baru saja',
     previewText: 'Buatkan 3 variasi caption Instagram yang hangat untuk kedai kopi spesialti...',
     originSurface: 'Ngobrol',
+    pinned: true,
     linkedTaskId: 'task-voice-caption',
     messages: [
       {
@@ -354,6 +355,30 @@ export const INITIAL_CONVERSATIONS: Conversation[] = [
           language: 'json',
           code: '{\n  "topPriority": "Unified Task Context",\n  "targetPlatforms": ["Android Native", "Responsive Web Preview"],\n  "safetyGate": "Explicit user confirmation"\n}',
         },
+      },
+    ],
+  },
+  {
+    id: 'conv-android17-ui',
+    title: 'Konsep UI Android 17 Material You',
+    updatedAt: '2 hari lalu',
+    previewText: 'Susun token warna dinamis Material 3 Expressive untuk Android 17...',
+    originSurface: 'Ngobrol',
+    pinned: false,
+    messages: [
+      {
+        id: 'm-5',
+        role: 'user',
+        content: 'Buatkan konsep adaptasi tema Material You untuk Android 17 SDK 37.',
+        createdAt: '11:20',
+      },
+      {
+        id: 'm-6',
+        role: 'assistant',
+        content:
+          'Tema Material You pada Android 17 (API 37) memadukan warna primer dinamis dari wallpaper pengguna dengan MaterialExpressiveTheme agar tombol, bubble chat, dan permukaan kartu terasa hidup namun tetap nyaman dibaca.',
+        createdAt: '11:20',
+        isPreview: true,
       },
     ],
   },

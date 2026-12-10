@@ -23,6 +23,7 @@ export const OnboardingFlow: React.FC = () => {
   const {
     onboarding,
     updateOnboarding,
+    setAppColorTheme,
     toggleFocusArea,
     completeOnboarding,
     activeColorTheme,
@@ -338,7 +339,8 @@ export const OnboardingFlow: React.FC = () => {
                 Personalisasi ruang kerja
               </h1>
               <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
-                Tambahkan nama panggilan opsional dan pilih salah satu dari 5 palet warna NawakAi.
+                Tambahkan nama panggilan opsional dan pilih salah satu dari 6 palet warna NawakAi
+                termasuk Material You dinamis.
               </p>
             </div>
 
@@ -417,15 +419,15 @@ export const OnboardingFlow: React.FC = () => {
                   backgroundColor: 'var(--md-surface-container-low)',
                   borderColor: 'var(--md-outline-variant)',
                 }}
-                className="grid grid-cols-5 gap-2 p-3 rounded-2xl border"
+                className="grid grid-cols-3 sm:grid-cols-6 gap-2 p-3 rounded-2xl border"
               >
                 {APP_COLOR_THEMES.map((ct) => {
-                  const selected = onboarding.appColorTheme === ct.id;
+                  const selected = activeColorTheme.id === ct.id;
                   return (
                     <button
                       key={ct.id}
                       type="button"
-                      onClick={() => updateOnboarding({ appColorTheme: ct.id })}
+                      onClick={() => setAppColorTheme(ct.id)}
                       className="flex flex-col items-center gap-1.5 py-1 m3-pressable"
                     >
                       <span

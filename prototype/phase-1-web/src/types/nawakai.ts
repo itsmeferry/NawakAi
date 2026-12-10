@@ -2,7 +2,13 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export type LanguageCode = 'auto' | 'id' | 'en';
 export type FocusArea = 'ngobrol' | 'studio' | 'voice';
 
-export type AppColorThemeId = 'sky' | 'slate' | 'twilight' | 'elan' | 'fae_opal';
+export type AppColorThemeId =
+  | 'sky'
+  | 'slate'
+  | 'twilight'
+  | 'elan'
+  | 'fae_opal'
+  | 'material_you';
 export type SurfaceStyle = 'glass' | 'solid';
 
 export interface SemanticTokenSet {
@@ -174,6 +180,7 @@ export interface Conversation {
   updatedAt: string;
   previewText: string;
   originSurface: 'Ngobrol' | 'Voice' | 'Home';
+  pinned?: boolean;
   linkedTaskId?: string;
   messages: ChatMessage[];
 }
@@ -315,6 +322,7 @@ export interface SettingsState {
   taskAlertsEnabled: boolean;
   saveLocalHistory: boolean;
   dynamicColorPreview: boolean;
+  dynamicSeedHex: string;
   micPermissionSimulated: boolean;
   filesPermissionSimulated: boolean;
   reducedMotionOverride: boolean;

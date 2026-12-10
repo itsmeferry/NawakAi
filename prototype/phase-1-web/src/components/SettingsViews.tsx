@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
 import { useApp } from '../state/AppContext';
-import type { AppIconGroup, LanguageCode, ThemeMode } from '../types/nawakai';
+import { MATERIAL_YOU_WALLPAPER_SEEDS, buildMaterialYouTheme } from '../theme/tokens';
+import type { LanguageCode, ThemeMode } from '../types/nawakai';
 import { NawakAppIcon } from './MascotAvatar';
 import { PWAInstallButton } from './PWAInstallBanner';
 
@@ -428,13 +429,17 @@ export const SettingsView: React.FC = () => {
               </span>
             </div>
 
-            {/* 5 Official Google Drive Palettes */}
+            {/* 6 Official Palettes incl. Material You */}
             <div
               style={{ backgroundColor: 'var(--md-surface-container)' }}
-              className="p-3.5 rounded-2xl grid grid-cols-5 gap-2"
+              className="p-3.5 rounded-2xl grid grid-cols-3 sm:grid-cols-6 gap-2.5"
             >
               {APP_COLOR_THEMES.map((ct) => {
-                const selected = onboarding.appColorTheme === ct.id;
+                const resolvedOption =
+                  ct.id === 'material_you'
+                    ? buildMaterialYouTheme(settings.dynamicSeedHex)
+                    : ct;
+                const selected = activeColorTheme.id === ct.id;
                 return (
                   <button
                     key={ct.id}
@@ -456,8 +461,8 @@ export const SettingsView: React.FC = () => {
                       }
                     >
                       <span
-                        className="block w-10 h-10 sm:w-12 sm:h-12 rounded-full shadow-inner"
-                        style={{ background: ct.swatchGradient }}
+                        className="block w-10 h-10 sm:w-11 sm:h-11 rounded-full shadow-inner"
+                        style={{ background: resolvedOption.swatchGradient }}
                       />
                     </span>
                     <span
@@ -468,12 +473,93 @@ export const SettingsView: React.FC = () => {
                         selected ? 'font-semibold' : ''
                       }`}
                     >
-                      {ct.name}
+                      {resolvedOption.name}
                     </span>
                   </button>
                 );
               })}
             </div>
+
+            {/* Android 17 Material You Seed Color Swatches (shown when Material You / Dynamic Color is active) */}
+            {(settings.dynamicColorPreview || activeColorTheme.id === 'material_you') && (
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="p-3.5 rounded-2xl border space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold">
+                    Warna Wallpaper Seed (Material You · Android 17)
+                  </span>
+                  <span
+                    style={{ color: 'var(--md-primary)' }}
+                    className="text-[11px] font-mono"
+                  >
+                    {settings.dynamicSeedHex}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {MATERIAL_YOU_WALLPAPER_SEEDS.map((seed) => {
+                    const activeSeed =
+                      settings.dynamicSeedHex.toUpperCase() === seed.hex.toUpperCase();
+                    return (
+                      <button
+                        key={seed.hex}
+                        type="button"
+                        onClick={() =>
+                          updateSettings({
+                            dynamicColorPreview: true,
+                            dynamicSeedHex: seed.hex,
+                          })
+                        }
+                        title={seed.label}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border m3-transition m3-pressable"
+                        style={{
+                          backgroundColor: activeSeed
+                            ? 'var(--md-primary-container)'
+                            : 'var(--md-surface-container-low)',
+                          borderColor: activeSeed
+                            ? 'var(--md-primary)'
+                            : 'var(--md-outline-variant)',
+                          color: activeSeed
+                            ? 'var(--md-on-primary-container)'
+                            : 'var(--md-on-surface)',
+                        }}
+                      >
+                        <span
+                          style={{ backgroundColor: seed.hex }}
+                          className="w-3.5 h-3.5 rounded-full shrink-0"
+                        />
+                        <span>{seed.label}</span>
+                      </button>
+                    );
+                  })}
+                  <label
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-low)',
+                      borderColor: 'var(--md-outline-variant)',
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border cursor-pointer"
+                  >
+                    <input
+                      type="color"
+                      aria-label="Pilih warna seed kustom Material You"
+                      value={settings.dynamicSeedHex}
+                      onChange={(e) =>
+                        updateSettings({
+                          dynamicColorPreview: true,
+                          dynamicSeedHex: e.target.value.toUpperCase(),
+                        })
+                      }
+                      className="w-5 h-5 rounded-full border-0 bg-transparent cursor-pointer p-0"
+                    />
+                    <span>Kustom</span>
+                  </label>
+                </div>
+              </div>
+            )}
 
             {/* Swatch Bar of Current Palette */}
             <div className="flex items-center justify-between gap-3">
@@ -622,10 +708,10 @@ export const SettingsView: React.FC = () => {
               className="flex items-center justify-between gap-3 pt-3 border-t"
             >
               <div>
-                <div className="text-sm font-medium">Android Dynamic Color (Material You)</div>
+                <div className="text-sm font-medium">Android 17 Dynamic Color (Material You)</div>
                 <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  Di Android 12+, Dynamic Color mengambil alih warna wallpaper. Nonaktifkan untuk
-                  selalu memakai palet {activeColorTheme.name} di perangkat.
+                  Menyesuaikan seluruh tema secara dinamis dari warna seed wallpaper (Android 17
+                  API 37 Material 3 Expressive). Nonaktifkan untuk kembali ke palet tetap.
                 </div>
               </div>
               <button
@@ -1173,12 +1259,11 @@ export const SettingsView: React.FC = () => {
       >
         <h2 className="font-display font-bold text-lg">About NawakAi vNext</h2>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
-          Phase 1 Foundation Prototype — menampilkan arsitektur NawakNgobrol, NawakStudio, dan
-          NawakVoice dengan data demo lokal tanpa klaim koneksi model live, OTA server, atau build
-          APK di browser.
+          Phase 1 Foundation Prototype — dirancang untuk Android 17 (API 37) dengan Material You &amp;
+          Material 3 Expressive serta antarmuka Web Preview responsif tanpa klaim koneksi model live.
         </p>
         <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-mono">
-          Version: 1.0.0-phase1 · Storage: Local Browser Only
+          Version: 1.0.0-phase1 · Target Android 17 (SDK 37) · Storage: Local Only
         </div>
       </div>
     );
@@ -1434,8 +1519,8 @@ export const AboutHelpView: React.FC = () => {
           style={{ color: 'var(--md-on-surface-variant)' }}
           className="space-y-2 text-sm list-disc pl-5"
         >
-          <li>Alur Onboarding 6 langkah beserta pilihan 5 palet warna & 34 ikon peluncur.</li>
-          <li>Router deterministik di Beranda & NawakVoice ke Ngobrol atau Studio.</li>
+          <li>Alur Onboarding 6 langkah beserta pilihan 6 palet (termasuk Material You) &amp; 34 ikon peluncur.</li>
+          <li>Router deterministik di Beranda &amp; NawakVoice ke Ngobrol atau Studio.</li>
           <li>Editor file lokal dan simulasi build di NawakStudio (ditandai Demo build).</li>
         </ul>
         <button

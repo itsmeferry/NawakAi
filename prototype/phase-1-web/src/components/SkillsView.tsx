@@ -84,7 +84,7 @@ export const SkillsView: React.FC = () => {
   }, [skills, query, selectedCategory]);
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
       <div className="space-y-1">
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Katalog Kemampuan NawakAi · Status Phase 1 ditandai transparan
@@ -169,7 +169,7 @@ export const SkillsView: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((sk) => (
             <button
               key={sk.id}
@@ -180,7 +180,7 @@ export const SkillsView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="text-left p-5 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex flex-col justify-between gap-4 nawak-card-surface"
+              className="text-left p-4 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex flex-col justify-between gap-3 nawak-card-surface"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">

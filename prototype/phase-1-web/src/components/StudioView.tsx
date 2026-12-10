@@ -178,8 +178,8 @@ export const StudioView: React.FC = () => {
 
   if (viewMode === 'list' || !activeProject) {
     return (
-      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
               NawakStudio · Workspace Pembangunan Produk
@@ -206,9 +206,9 @@ export const StudioView: React.FC = () => {
         </div>
 
         {/* Project Types */}
-        <section className="space-y-3">
+        <section className="space-y-2.5">
           <h2 className="font-display font-semibold text-base">Mulai dari tipe project</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {projectTypes.map((pt) => (
               <button
                 key={pt.id}
@@ -224,7 +224,7 @@ export const StudioView: React.FC = () => {
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="text-left p-4 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex items-start gap-3.5 nawak-card-surface"
+                className="text-left p-3.5 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex items-start gap-3 nawak-card-surface"
               >
                 <div
                   style={{ backgroundColor: 'var(--md-surface-container)' }}
@@ -244,9 +244,9 @@ export const StudioView: React.FC = () => {
         </section>
 
         {/* Recent Projects */}
-        <section className="space-y-3">
+        <section className="space-y-2.5">
           <h2 className="font-display font-semibold text-base">Project terbaru (Demo lokal)</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {projects.map((proj) => (
               <div
                 key={proj.id}
@@ -255,7 +255,7 @@ export const StudioView: React.FC = () => {
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="p-5 rounded-2xl border flex flex-col justify-between gap-4 nawak-card-surface"
+                className="p-4 rounded-2xl border flex flex-col justify-between gap-3 nawak-card-surface"
               >
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-medium">

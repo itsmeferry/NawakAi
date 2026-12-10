@@ -27,7 +27,7 @@ export const HistoryView: React.FC = () => {
   }, [conversations, query]);
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
       <div>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Penyimpanan demo lokal browser · Tidak tersinkron ke cloud
@@ -181,7 +181,7 @@ export const LibraryView: React.FC = () => {
   }, [library, filterKind]);
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
       <div>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Artifact & file demo lokal · Tidak tersinkron ke cloud

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -20,6 +20,7 @@ import {
   PenLine,
   Plus,
   RefreshCw,
+  Shuffle,
   Sparkles,
   Square,
   ThumbsDown,
@@ -31,6 +32,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
 import { routeIntent } from '../services/intentRouter';
+import { getAdaptiveZigZagRecommendations } from '../services/recommendationEngine';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
@@ -80,6 +82,9 @@ export const NgobrolView: React.FC = () => {
     setPreviewArtifact,
     createRoutedTask,
     library,
+    projects,
+    habitVersion,
+    bumpHabitSignal,
     navigate,
     showToast,
   } = useApp();
@@ -96,6 +101,7 @@ export const NgobrolView: React.FC = () => {
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [isComposerExpanded, setIsComposerExpanded] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
+  const [shuffleSeed, setShuffleSeed] = useState<number>(() => Math.floor(Date.now() / 60000) % 97);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -337,33 +343,24 @@ export const NgobrolView: React.FC = () => {
     showToast('Konteks percakapan diteruskan ke NawakStudio.');
   };
 
-  // Staggered/scrambled suggestion rows arranged organically across full width yet aligned neatly
-  const scrambledSuggestionRows: {
-    rowClass: string;
-    items: { label: string; prompt: string }[];
-  }[] = [
-    {
-      rowClass: 'pl-1 pr-5 sm:pl-4 sm:pr-10 justify-between',
-      items: [
-        { label: 'Cerita pengantar tidur', prompt: 'Buat cerita pengantar tidur singkat dan menenangkan' },
-        { label: 'Ide bisnis kopi', prompt: 'Rencana bisnis kedai kopi lokal modal ringan' },
-      ],
-    },
-    {
-      rowClass: 'pl-6 pr-1 sm:pl-12 sm:pr-4 justify-between',
-      items: [
-        { label: 'Ringkas kerjaan', prompt: 'Ringkasan pekerjaan bulan ini dalam 3 poin' },
-        { label: 'Caption Instagram', prompt: 'Caption Instagram peluncuran produk baru' },
-      ],
-    },
-    {
-      rowClass: 'pl-2 pr-4 sm:pl-6 sm:pr-8 justify-center gap-2.5',
-      items: [
-        { label: 'Tips fokus harian', prompt: 'Tips produktivitas dan fokus kerja harian' },
-        { label: 'Draf balasan cepat', prompt: 'Susun balasan pesan profesional yang ramah' },
-      ],
-    },
-  ];
+  // Dynamic habit- & cache-adaptive zig-zag shortcut recommendations
+  const adaptiveSuggestions = useMemo(() => {
+    const convSnippets = conversations.slice(0, 6).map((c) => `${c.title} ${c.previewText}`);
+    const projectNames = projects.slice(0, 4).map((p) => `${p.name} ${p.goal}`);
+    return getAdaptiveZigZagRecommendations({
+      focusAreas: onboarding.focusAreas,
+      conversationSnippets: convSnippets,
+      projectNames,
+      shuffleSeed,
+      language: activeLanguage,
+    });
+  }, [conversations, projects, onboarding.focusAreas, shuffleSeed, activeLanguage, habitVersion]);
+
+  const staggerClasses: Record<'left' | 'right' | 'center-offset', string> = {
+    left: 'pl-0.5 pr-6 sm:pl-3 sm:pr-14 justify-between',
+    right: 'pl-6 pr-0.5 sm:pl-14 sm:pr-3 justify-between',
+    'center-offset': 'pl-3 pr-4 sm:pl-8 sm:pr-10 justify-center gap-3',
+  };
 
   const popularTopics = [
     {
@@ -392,7 +389,7 @@ export const NgobrolView: React.FC = () => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="relative flex-1 flex flex-col h-[100dvh] w-full overflow-hidden"
+      className="relative flex-1 min-h-0 flex flex-col h-full w-full overflow-hidden"
     >
       {/* Subtle ambient gradient tint derived cleanly from semantic tokens */}
       <div
@@ -539,7 +536,7 @@ export const NgobrolView: React.FC = () => {
       </header>
 
       {/* Main Scrollable Message Viewport (Scrollbar hidden via global CSS) */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 pb-4">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 pb-4">
         {!hasMessages ? (
           /* Clean Empty In-Chat Welcome with Scrambled Suggestion Cards */
           <div className="max-w-xl mx-auto pt-2 sm:pt-7 space-y-5">
@@ -557,28 +554,60 @@ export const NgobrolView: React.FC = () => {
               </p>
             </div>
 
-            {/* Scrambled / Staggered Prompt Cards filling horizontal space neatly */}
+            {/* Adaptive Zig-Zag Scrambled Recommendation Cards (driven by local habit cache) */}
             <div className="space-y-2.5 py-0.5">
-              {scrambledSuggestionRows.map((row, rowIdx) => (
-                <div
-                  key={rowIdx}
-                  className={`flex flex-wrap items-center gap-2 ${row.rowClass}`}
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-[11px] font-medium truncate"
                 >
-                  {row.items.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() => handleSend(item.prompt)}
-                      style={{
-                        backgroundColor: 'var(--md-surface-container-low)',
-                        borderColor: 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-2xl border text-xs sm:text-[13px] font-medium shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] hover:border-[var(--md-primary)] nawak-card-surface whitespace-nowrap"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+                  {adaptiveSuggestions.habitSummary}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShuffleSeed((s) => s + 1)}
+                  aria-label="Acak rekomendasi"
+                  style={{ color: 'var(--md-primary)' }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full hover:bg-[var(--md-selected)] m3-transition m3-pressable shrink-0"
+                >
+                  <Shuffle className="w-3 h-3" />
+                  <span>Acak</span>
+                </button>
+              </div>
+
+              {adaptiveSuggestions.rows.map((row) => (
+                <div
+                  key={`${row.rowIndex}-${row.stagger}`}
+                  className={`flex flex-wrap items-center gap-2 ${staggerClasses[row.stagger]}`}
+                >
+                  {row.items.map((item, idx) => {
+                    const zigzagShift =
+                      row.rowIndex % 2 === 0
+                        ? idx === 0
+                          ? '-translate-y-0.5'
+                          : 'translate-y-0.5'
+                        : idx === 0
+                          ? 'translate-y-0.5'
+                          : '-translate-y-0.5';
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          bumpHabitSignal(item.prompt, item.id);
+                          handleSend(item.prompt);
+                        }}
+                        style={{
+                          backgroundColor: 'var(--md-surface-container-low)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className={`min-h-[40px] px-3.5 py-1.5 rounded-2xl border text-xs sm:text-[13px] font-medium shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] hover:border-[var(--md-primary)] nawak-card-surface whitespace-nowrap ${zigzagShift}`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
                 </div>
               ))}
             </div>

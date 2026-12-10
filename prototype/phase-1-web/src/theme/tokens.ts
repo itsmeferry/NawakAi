@@ -781,17 +781,440 @@ export const DRIVE_COLOR_THEMES: AppColorTheme[] = [
       bentoStudioFg: '#FADEE9',
     },
   },
+  {
+    id: 'material_you',
+    name: 'Material You',
+    subtitle: 'Android 17 Wallpaper Dynamic Seed (#3B82F6)',
+    swatchHexes: ['#1E3A8A', '#2563EB', '#60A5FA', '#93C5FD', '#EFF6FF'],
+    swatchGradient: 'linear-gradient(135deg, #2563EB 0%, #60A5FA 50%, #A855F7 100%)',
+    accentHex: '#2563EB',
+    accentSoftHex: 'rgba(37, 99, 235, 0.14)',
+    ringColor: '#60A5FA',
+    light: {
+      primary: '#1D5FD6',
+      onPrimary: '#FFFFFF',
+      primaryContainer: '#D8E5FF',
+      onPrimaryContainer: '#091E4A',
+      secondary: '#4C5F7D',
+      onSecondary: '#FFFFFF',
+      secondaryContainer: '#DDE5F5',
+      onSecondaryContainer: '#152238',
+      tertiary: '#6E4C8E',
+      onTertiary: '#FFFFFF',
+      tertiaryContainer: '#EFE0FF',
+      onTertiaryContainer: '#2A1242',
+      background: '#F6F8FC',
+      onBackground: '#101828',
+      surface: '#FBFCFF',
+      onSurface: '#101828',
+      surfaceVariant: '#E2E7F1',
+      onSurfaceVariant: '#3F4B61',
+      surfaceContainerLowest: '#FFFFFF',
+      surfaceContainerLow: '#F0F4FA',
+      surfaceContainer: '#E7EDF6',
+      surfaceContainerHigh: '#DCE4F0',
+      surfaceContainerHighest: '#D1DCEB',
+      outline: '#6B778D',
+      outlineVariant: '#C7D1E2',
+      error: '#B3261E',
+      onError: '#FFFFFF',
+      errorContainer: '#F9DEDC',
+      onErrorContainer: '#410E0B',
+      inverseSurface: '#1B2436',
+      inverseOnSurface: '#EDF2FB',
+      inversePrimary: '#9DBBFF',
+      scrim: 'rgba(16, 24, 40, 0.45)',
+      selected: 'rgba(29, 95, 214, 0.13)',
+      focus: '#2563EB',
+      pressed: 'rgba(29, 95, 214, 0.22)',
+      disabled: 'rgba(16, 24, 40, 0.36)',
+      success: '#12734A',
+      onSuccess: '#FFFFFF',
+      successContainer: '#D3F4E3',
+      onSuccessContainer: '#063B24',
+      warning: '#9A5B00',
+      onWarning: '#FFFFFF',
+      warningContainer: '#FDE8C8',
+      onWarningContainer: '#3D2200',
+      info: '#1D5FD6',
+      onInfo: '#FFFFFF',
+      infoContainer: '#D8E5FF',
+      onInfoContainer: '#091E4A',
+      chatUserBubble: '#1D5FD6',
+      onChatUserBubble: '#FFFFFF',
+      chatAssistantSurface: '#FFFFFF',
+      composerSurface: '#FFFFFF',
+      navigationContainer: '#F0F4FA',
+      navigationSelected: '#D8E5FF',
+      divider: 'rgba(29, 95, 214, 0.12)',
+      overlay: 'rgba(16, 24, 40, 0.48)',
+      voiceOrbBase: '#2563EB',
+      voiceOrbHighlight: '#93C5FD',
+      voiceOrbGlow: 'rgba(59, 130, 246, 0.44)',
+      voiceOrbRibbon: '#6E4C8E',
+      studioStatusDraft: '#4C5F7D',
+      studioStatusProgress: '#1D5FD6',
+      studioStatusReview: '#9A5B00',
+      studioStatusReady: '#12734A',
+      bentoVoiceBg: '#A9C7FF',
+      bentoVoiceFg: '#081B44',
+      bentoNgobrolBg: '#D8E5FF',
+      bentoNgobrolFg: '#0A1E47',
+      bentoStudioBg: '#EFE0FF',
+      bentoStudioFg: '#2A1242',
+    },
+    dark: {
+      primary: '#A8C7FA',
+      onPrimary: '#062E6F',
+      primaryContainer: '#1547A6',
+      onPrimaryContainer: '#E3ECFF',
+      secondary: '#BCC7DC',
+      onSecondary: '#222F44',
+      secondaryContainer: '#38465E',
+      onSecondaryContainer: '#DCE4F4',
+      tertiary: '#D8BAFA',
+      onTertiary: '#391D59',
+      tertiaryContainer: '#523474',
+      onTertiaryContainer: '#F2E5FF',
+      background: '#0B101B',
+      onBackground: '#E9EEF8',
+      surface: '#111724',
+      onSurface: '#E9EEF8',
+      surfaceVariant: '#20293B',
+      onSurfaceVariant: '#B7C1D4',
+      surfaceContainerLowest: '#070B13',
+      surfaceContainerLow: '#151C2B',
+      surfaceContainer: '#1B2436',
+      surfaceContainerHigh: '#222D42',
+      surfaceContainerHighest: '#2B3750',
+      outline: '#5D6A82',
+      outlineVariant: '#2D3952',
+      error: '#F2B8B5',
+      onError: '#601410',
+      errorContainer: '#8C1D18',
+      onErrorContainer: '#F9DEDC',
+      inverseSurface: '#E9EEF8',
+      inverseOnSurface: '#101828',
+      inversePrimary: '#1D5FD6',
+      scrim: 'rgba(5, 8, 16, 0.72)',
+      selected: 'rgba(168, 199, 250, 0.18)',
+      focus: '#A8C7FA',
+      pressed: 'rgba(168, 199, 250, 0.28)',
+      disabled: 'rgba(233, 238, 248, 0.36)',
+      success: '#6EE7B7',
+      onSuccess: '#043822',
+      successContainer: '#0E4F33',
+      onSuccessContainer: '#D1FAE5',
+      warning: '#FCD34D',
+      onWarning: '#3E2800',
+      warningContainer: '#5C3B00',
+      onWarningContainer: '#FEF3C7',
+      info: '#A8C7FA',
+      onInfo: '#062E6F',
+      infoContainer: '#1547A6',
+      onInfoContainer: '#E3ECFF',
+      chatUserBubble: '#1D5FD6',
+      onChatUserBubble: '#FFFFFF',
+      chatAssistantSurface: '#161E2F',
+      composerSurface: '#1B2538',
+      navigationContainer: '#0E1420',
+      navigationSelected: '#20386B',
+      divider: 'rgba(168, 199, 250, 0.14)',
+      overlay: 'rgba(5, 8, 16, 0.72)',
+      voiceOrbBase: '#7BA8F8',
+      voiceOrbHighlight: '#E3ECFF',
+      voiceOrbGlow: 'rgba(123, 168, 248, 0.42)',
+      voiceOrbRibbon: '#D8BAFA',
+      studioStatusDraft: '#BCC7DC',
+      studioStatusProgress: '#A8C7FA',
+      studioStatusReview: '#FCD34D',
+      studioStatusReady: '#6EE7B7',
+      bentoVoiceBg: '#1D5FD6',
+      bentoVoiceFg: '#FFFFFF',
+      bentoNgobrolBg: '#1547A6',
+      bentoNgobrolFg: '#E8F0FF',
+      bentoStudioBg: '#462C66',
+      bentoStudioFg: '#F4E8FF',
+    },
+  },
 ];
 
-export function resolvePaletteTheme(id?: string): AppColorTheme {
+export const MATERIAL_YOU_WALLPAPER_SEEDS: { label: string; hex: string }[] = [
+  { label: 'Pixel Blue', hex: '#2563EB' },
+  { label: 'Sage Botanical', hex: '#2E7D5B' },
+  { label: 'Terracotta Sun', hex: '#C85A32' },
+  { label: 'Orchid Bloom', hex: '#8B46B5' },
+  { label: 'Amber Gold', hex: '#B87A14' },
+];
+
+function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const clean = hex.replace('#', '');
+  const normalized =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+  const r = parseInt(normalized.slice(0, 2), 16) / 255;
+  const g = parseInt(normalized.slice(2, 4), 16) / 255;
+  const b = parseInt(normalized.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = (g - b) / d + (g < b ? 6 : 0);
+        break;
+      case g:
+        h = (b - r) / d + 2;
+        break;
+      default:
+        h = (r - g) / d + 4;
+        break;
+    }
+    h *= 60;
+  }
+  return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = Math.max(0, Math.min(100, s)) / 100;
+  const lig = Math.max(0, Math.min(100, l)) / 100;
+  const a = sat * Math.min(lig, 1 - lig);
+  const f = (n: number) => {
+    const k = (n + hue / 30) % 12;
+    const color = lig - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) || 0;
+  const g = parseInt(clean.slice(2, 4), 16) || 0;
+  const b = parseInt(clean.slice(4, 6), 16) || 0;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function generateMaterialYouTokens(seedHex: string, mode: 'light' | 'dark'): SemanticTokenSet {
+  const { h, s } = hexToHsl(seedHex || '#2563EB');
+  const chroma = Math.max(42, Math.min(82, s));
+  const secHue = (h + 24) % 360;
+  const terHue = (h + 58) % 360;
+
+  if (mode === 'light') {
+    const primary = hslToHex(h, chroma, 42);
+    const primaryContainer = hslToHex(h, Math.min(chroma, 75), 90);
+    const secondary = hslToHex(secHue, Math.max(22, chroma * 0.48), 40);
+    const secondaryContainer = hslToHex(secHue, Math.max(24, chroma * 0.45), 91);
+    const tertiary = hslToHex(terHue, Math.max(30, chroma * 0.65), 42);
+    const tertiaryContainer = hslToHex(terHue, Math.max(28, chroma * 0.6), 91);
+    const bg = hslToHex(h, 24, 97);
+    const onBg = hslToHex(h, 28, 11);
+
+    return {
+      primary,
+      onPrimary: '#FFFFFF',
+      primaryContainer,
+      onPrimaryContainer: hslToHex(h, 45, 16),
+      secondary,
+      onSecondary: '#FFFFFF',
+      secondaryContainer,
+      onSecondaryContainer: hslToHex(secHue, 40, 16),
+      tertiary,
+      onTertiary: '#FFFFFF',
+      tertiaryContainer,
+      onTertiaryContainer: hslToHex(terHue, 40, 16),
+      background: bg,
+      onBackground: onBg,
+      surface: hslToHex(h, 22, 99),
+      onSurface: onBg,
+      surfaceVariant: hslToHex(h, 18, 91),
+      onSurfaceVariant: hslToHex(h, 18, 32),
+      surfaceContainerLowest: '#FFFFFF',
+      surfaceContainerLow: hslToHex(h, 22, 95),
+      surfaceContainer: hslToHex(h, 22, 93),
+      surfaceContainerHigh: hslToHex(h, 22, 90),
+      surfaceContainerHighest: hslToHex(h, 22, 86),
+      outline: hslToHex(h, 16, 48),
+      outlineVariant: hslToHex(h, 20, 81),
+      error: '#B3261E',
+      onError: '#FFFFFF',
+      errorContainer: '#F9DEDC',
+      onErrorContainer: '#410E0B',
+      inverseSurface: hslToHex(h, 24, 16),
+      inverseOnSurface: hslToHex(h, 22, 95),
+      inversePrimary: hslToHex(h, chroma, 78),
+      scrim: hexToRgba(onBg, 0.45),
+      selected: hexToRgba(primary, 0.13),
+      focus: primary,
+      pressed: hexToRgba(primary, 0.22),
+      disabled: hexToRgba(onBg, 0.36),
+      success: '#12734A',
+      onSuccess: '#FFFFFF',
+      successContainer: '#D3F4E3',
+      onSuccessContainer: '#063B24',
+      warning: '#9A5B00',
+      onWarning: '#FFFFFF',
+      warningContainer: '#FDE8C8',
+      onWarningContainer: '#3D2200',
+      info: primary,
+      onInfo: '#FFFFFF',
+      infoContainer: primaryContainer,
+      onInfoContainer: hslToHex(h, 45, 16),
+      chatUserBubble: primary,
+      onChatUserBubble: '#FFFFFF',
+      chatAssistantSurface: '#FFFFFF',
+      composerSurface: '#FFFFFF',
+      navigationContainer: hslToHex(h, 22, 95),
+      navigationSelected: primaryContainer,
+      divider: hexToRgba(primary, 0.12),
+      overlay: hexToRgba(onBg, 0.48),
+      voiceOrbBase: hslToHex(h, chroma, 52),
+      voiceOrbHighlight: hslToHex(h, chroma, 80),
+      voiceOrbGlow: hexToRgba(hslToHex(h, chroma, 56), 0.44),
+      voiceOrbRibbon: tertiary,
+      studioStatusDraft: secondary,
+      studioStatusProgress: primary,
+      studioStatusReview: '#9A5B00',
+      studioStatusReady: '#12734A',
+      bentoVoiceBg: hslToHex(h, Math.min(80, chroma + 6), 82),
+      bentoVoiceFg: hslToHex(h, 48, 14),
+      bentoNgobrolBg: primaryContainer,
+      bentoNgobrolFg: hslToHex(h, 45, 16),
+      bentoStudioBg: tertiaryContainer,
+      bentoStudioFg: hslToHex(terHue, 42, 16),
+    };
+  }
+
+  const primary = hslToHex(h, Math.min(82, chroma + 8), 78);
+  const primaryContainer = hslToHex(h, Math.min(72, chroma), 30);
+  const secondary = hslToHex(secHue, Math.max(24, chroma * 0.42), 78);
+  const secondaryContainer = hslToHex(secHue, Math.max(24, chroma * 0.4), 28);
+  const tertiary = hslToHex(terHue, Math.max(30, chroma * 0.6), 79);
+  const tertiaryContainer = hslToHex(terHue, Math.max(28, chroma * 0.55), 30);
+  const bg = hslToHex(h, 26, 7);
+  const onBg = hslToHex(h, 24, 94);
+
+  return {
+    primary,
+    onPrimary: hslToHex(h, 48, 16),
+    primaryContainer,
+    onPrimaryContainer: hslToHex(h, 55, 92),
+    secondary,
+    onSecondary: hslToHex(secHue, 32, 18),
+    secondaryContainer,
+    onSecondaryContainer: hslToHex(secHue, 35, 90),
+    tertiary,
+    onTertiary: hslToHex(terHue, 38, 18),
+    tertiaryContainer,
+    onTertiaryContainer: hslToHex(terHue, 45, 92),
+    background: bg,
+    onBackground: onBg,
+    surface: hslToHex(h, 24, 10),
+    onSurface: onBg,
+    surfaceVariant: hslToHex(h, 22, 18),
+    onSurfaceVariant: hslToHex(h, 18, 76),
+    surfaceContainerLowest: hslToHex(h, 28, 5),
+    surfaceContainerLow: hslToHex(h, 24, 12),
+    surfaceContainer: hslToHex(h, 22, 15),
+    surfaceContainerHigh: hslToHex(h, 22, 19),
+    surfaceContainerHighest: hslToHex(h, 22, 23),
+    outline: hslToHex(h, 18, 44),
+    outlineVariant: hslToHex(h, 20, 24),
+    error: '#F2B8B5',
+    onError: '#601410',
+    errorContainer: '#8C1D18',
+    onErrorContainer: '#F9DEDC',
+    inverseSurface: onBg,
+    inverseOnSurface: hslToHex(h, 28, 11),
+    inversePrimary: hslToHex(h, chroma, 42),
+    scrim: hexToRgba('#050810', 0.72),
+    selected: hexToRgba(primary, 0.18),
+    focus: primary,
+    pressed: hexToRgba(primary, 0.28),
+    disabled: hexToRgba(onBg, 0.36),
+    success: '#6EE7B7',
+    onSuccess: '#043822',
+    successContainer: '#0E4F33',
+    onSuccessContainer: '#D1FAE5',
+    warning: '#FCD34D',
+    onWarning: '#3E2800',
+    warningContainer: '#5C3B00',
+    onWarningContainer: '#FEF3C7',
+    info: primary,
+    onInfo: hslToHex(h, 48, 16),
+    infoContainer: primaryContainer,
+    onInfoContainer: hslToHex(h, 55, 92),
+    chatUserBubble: hslToHex(h, chroma, 42),
+    onChatUserBubble: '#FFFFFF',
+    chatAssistantSurface: hslToHex(h, 24, 13),
+    composerSurface: hslToHex(h, 24, 16),
+    navigationContainer: hslToHex(h, 26, 9),
+    navigationSelected: hslToHex(h, Math.min(60, chroma), 24),
+    divider: hexToRgba(primary, 0.14),
+    overlay: hexToRgba('#050810', 0.72),
+    voiceOrbBase: hslToHex(h, chroma, 62),
+    voiceOrbHighlight: hslToHex(h, chroma, 88),
+    voiceOrbGlow: hexToRgba(primary, 0.42),
+    voiceOrbRibbon: tertiary,
+    studioStatusDraft: secondary,
+    studioStatusProgress: primary,
+    studioStatusReview: '#FCD34D',
+    studioStatusReady: '#6EE7B7',
+    bentoVoiceBg: hslToHex(h, chroma, 44),
+    bentoVoiceFg: '#FFFFFF',
+    bentoNgobrolBg: primaryContainer,
+    bentoNgobrolFg: hslToHex(h, 55, 92),
+    bentoStudioBg: tertiaryContainer,
+    bentoStudioFg: hslToHex(terHue, 45, 92),
+  };
+}
+
+export function buildMaterialYouTheme(seedHex: string): AppColorTheme {
+  const cleanHex = /^#[0-9A-Fa-f]{6}$/.test(seedHex) ? seedHex.toUpperCase() : '#2563EB';
+  const { h, s } = hexToHsl(cleanHex);
+  const light = generateMaterialYouTokens(cleanHex, 'light');
+  const dark = generateMaterialYouTokens(cleanHex, 'dark');
+  const mid = hslToHex(h, Math.max(45, s), 64);
+  const tint = hslToHex((h + 48) % 360, Math.max(48, s), 62);
+  return {
+    id: 'material_you',
+    name: 'Material You',
+    subtitle: `Android 17 Dynamic Seed (${cleanHex})`,
+    swatchHexes: [dark.primaryContainer, light.primary, mid, light.tertiary, light.primaryContainer],
+    swatchGradient: `linear-gradient(135deg, ${light.primary} 0%, ${mid} 52%, ${tint} 100%)`,
+    accentHex: light.primary,
+    accentSoftHex: hexToRgba(light.primary, 0.14),
+    ringColor: mid,
+    light,
+    dark,
+  };
+}
+
+export function resolvePaletteTheme(id?: string, dynamicSeedHex?: string): AppColorTheme {
   const legacyMap: Record<string, AppColorThemeId> = {
-    dinamis: 'sky',
+    dinamis: 'material_you',
     samudra: 'sky',
     zamrud: 'slate',
     violet: 'twilight',
     koral: 'fae_opal',
   };
   const mappedId = legacyMap[id ?? ''] ?? id;
+  if (mappedId === 'material_you') {
+    return buildMaterialYouTheme(dynamicSeedHex || '#2563EB');
+  }
   return DRIVE_COLOR_THEMES.find((t) => t.id === mappedId) ?? DRIVE_COLOR_THEMES[0];
 }
 

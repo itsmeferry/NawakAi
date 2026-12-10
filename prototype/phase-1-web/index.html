@@ -40,19 +40,23 @@
           else root.classList.remove('dark');
 
           var legacyMap = {
-            dinamis: 'sky',
+            dinamis: 'material_you',
             samudra: 'sky',
+            zamudra: 'sky',
             zamrud: 'slate',
             violet: 'twilight',
             koral: 'fae_opal',
           };
-          var palette = legacyMap[ob.appColorTheme] || ob.appColorTheme || 'sky';
+          var palette = st.dynamicColorPreview
+            ? 'material_you'
+            : (legacyMap[ob.appColorTheme] || ob.appColorTheme || 'sky');
           var prePaintBg = {
             sky: { l: ['#F3FAFD', '#04202E', '#0F5E83'], d: ['#041620', '#E1F2FA', '#4FB3DA'] },
             slate: { l: ['#F4F6F6', '#06141B', '#253745'], d: ['#06141B', '#EAEFEF', '#CCD0CF'] },
             twilight: { l: ['#F8F4F8', '#0E1B48', '#253B74'], d: ['#091326', '#F2E9F0', '#87A7D0'] },
             elan: { l: ['#F7F1E9', '#341016', '#6A2931'], d: ['#1B090D', '#F3ECE2', '#E7D8C3'] },
             fae_opal: { l: ['#F8F4FA', '#2D1036', '#6850AD'], d: ['#140619', '#F3EAF7', '#B7A4F5'] },
+            material_you: { l: ['#F6F8FC', '#101828', '#1D5FD6'], d: ['#0B101B', '#E9EEF8', '#A8C7FA'] },
           };
           var pair = (prePaintBg[palette] || prePaintBg.sky)[isDark ? 'd' : 'l'];
           root.style.setProperty('--md-background', pair[0]);

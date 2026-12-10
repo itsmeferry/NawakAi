@@ -60,7 +60,7 @@ export const TasksView: React.FC = () => {
     filteredTasks.find((t) => t.id === activeTaskId) ?? filteredTasks[0] ?? null;
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
@@ -141,7 +141,7 @@ export const TasksView: React.FC = () => {
       </div>
 
       {/* Master-Detail Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 space-y-2.5">
           {filteredTasks.length === 0 ? (
             <div
@@ -150,7 +150,7 @@ export const TasksView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface-variant)',
               }}
-              className="p-6 rounded-2xl border text-sm"
+              className="p-5 rounded-2xl border text-sm"
             >
               Tidak ada tugas dengan status {statusFilter}.
             </div>
@@ -169,7 +169,7 @@ export const TasksView: React.FC = () => {
                     borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
                     color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
                   }}
-                  className="w-full text-left p-4 rounded-2xl border m3-transition m3-pressable space-y-1.5 nawak-card-surface"
+                  className="w-full text-left p-3.5 rounded-2xl border m3-transition m3-pressable space-y-1 nawak-card-surface"
                 >
                   <div className="text-xs opacity-80">
                     {tk.originSurface} → {tk.destination} · {tk.status}
@@ -190,7 +190,7 @@ export const TasksView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="p-5 sm:p-6 rounded-2xl border space-y-6 nawak-card-surface"
+              className="p-4 sm:p-5 rounded-2xl border space-y-4 nawak-card-surface"
             >
               <div className="space-y-1.5">
                 <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">

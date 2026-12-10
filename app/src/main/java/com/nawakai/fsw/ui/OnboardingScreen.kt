@@ -85,7 +85,7 @@ fun OnboardingScreen(
             OnboardingPage(
                 eyebrow = "PERSONA & TEMA ANDROID 17",
                 title = "Pilih warna & gaya favoritmu.",
-                description = "Semua palet memiliki mode Terang dan Gelap yang harmonis serta tersimpan otomatis."
+                description = "Pilih salah satu dari 6 palet warna termasuk Material You dinamis Android 17."
             ),
             OnboardingPage(
                 eyebrow = "PRIVASI TERJAGA",
@@ -249,12 +249,12 @@ fun OnboardingScreen(
                 Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NawakPalette.entries.forEach { palette ->
-                        val selected = draftPrefs.palette == palette
+                        val selected = if (draftPrefs.dynamicColor) palette == NawakPalette.MATERIAL_YOU else draftPrefs.palette == palette
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .clickable { commitPrefs(draftPrefs.copy(palette = palette)) },
+                                .clickable { commitPrefs(draftPrefs.copy(palette = palette, dynamicColor = palette == NawakPalette.MATERIAL_YOU)) },
                             color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(
