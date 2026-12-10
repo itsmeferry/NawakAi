@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="#tentang-nawakai">Tentang</a> · <a href="#tiga-pengalaman-utama">Pengalaman</a> · <a href="#filosofi-nama-nawak">Filosofi Nama</a> · <a href="#arsitektur-produk">Arsitektur</a> · <a href="#status-pengembangan">Status</a> · <a href="#dokumentasi">Dokumentasi</a>
+  <a href="#tentang-nawakai">Tentang</a> · <a href="#tiga-pengalaman-utama">Pengalaman</a> · <a href="#workflow-utama-nawakai">Workflow</a> · <a href="#filosofi-nama-nawak">Filosofi Nama</a> · <a href="#arsitektur-produk">Arsitektur</a> · <a href="#status-pengembangan">Status</a> · <a href="#dokumentasi">Dokumentasi</a>
 </p>
 
 ---
@@ -81,6 +81,145 @@ Pintu masuk berbasis suara untuk berinteraksi dan mengendalikan pekerjaan:
 - Mendukung interupsi dan kontrol tugas sesuai kemampuan runtime yang diaktifkan.
 
 Voice bukan produk terpisah; ia menjadi cara lain untuk mengakses pengalaman NawakAi yang sama.
+
+
+## Workflow utama NawakAi
+
+NawakAi dirancang agar pengguna tidak perlu menentukan model, agen, atau alat teknis secara manual. Pengguna menyampaikan tujuan; NawakAi membantu menentukan jalur, menjalankan tahapan yang diizinkan, lalu menyajikan hasil beserta statusnya.
+
+> **Catatan status:** bagian ini menjelaskan workflow produk yang dituju. Tidak semua tahap—terutama eksekusi backend, agent runtime, worker build, dan integrasi eksternal—sudah tersedia atau terverifikasi pada prototype saat ini.
+
+### A. Alur umum: dari permintaan hingga hasil
+
+<pre>
+Pengguna menyampaikan tujuan
+          |
+          v
+   NawakAi menerima input
+   (teks / file / suara)
+          |
+          v
+ Intent & Context Analysis
+          |
+          v
+  Klasifikasi kompleksitas
+       /           \
+      /             \
+     v               v
+Tugas ringan      Tugas kompleks
+     |               |
+     v               v
+NawakNgobrol      NawakStudio
+     |               |
+     v               v
+Skills / tools    Plan & workspace
+sesuai izin       proyek terisolasi
+     |               |
+     v               v
+Generate /       Implementasi
+Analyze          bertahap
+     |               |
+     |               v
+     |          Build & Test
+     |               |
+     \               /
+      \             /
+       v           v
+     Review / QA / Safety
+              |
+              v
+      Hasil + artefak + status
+              |
+              v
+      Pengguna meninjau hasil
+              |
+              v
+   Selesai / revisi / lanjutkan
+</pre>
+
+**Tahapan workflow:**
+
+1. **Input dan pemahaman tujuan** — pengguna menulis instruksi, melampirkan file, atau berbicara melalui NawakVoice.
+2. **Klarifikasi bila diperlukan** — sistem meminta detail yang benar-benar dibutuhkan, bukan membebani pengguna dengan konfigurasi teknis.
+3. **Intent dan context analysis** — sistem mengidentifikasi tujuan, konteks percakapan/proyek, batasan, format hasil, dan tindakan yang diminta.
+4. **Routing** — tugas sederhana diarahkan ke NawakNgobrol; pekerjaan multi-langkah atau berbasis proyek diarahkan ke NawakStudio. NawakVoice menjadi jalur input/output dan dapat meneruskan tugas ke keduanya.
+5. **Planning dan eksekusi** — orchestrator menyusun langkah, memilih Skills/agen yang relevan, serta menjalankan hanya tool yang diizinkan.
+6. **Validasi** — hasil diperiksa sesuai jenis tugas. Untuk proyek software, target alurnya mencakup build, test, dan pemeriksaan artefak.
+7. **Penyajian hasil** — NawakAi menunjukkan ringkasan, file/artefak, status, keterbatasan, dan langkah berikutnya.
+8. **Kontrol pengguna** — pengguna dapat menerima hasil, meminta revisi, menghentikan proses, atau melanjutkan pekerjaan.
+
+### B. Workflow NawakNgobrol
+
+**Tujuan:** menyelesaikan pekerjaan sehari-hari secara cepat tanpa membuat pengguna harus membuka workspace proyek.
+
+1. Pengguna memulai percakapan dan menyampaikan pertanyaan atau pekerjaan.
+2. NawakAi membaca konteks percakapan dan lampiran yang diberikan.
+3. Sistem menentukan apakah cukup dijawab langsung atau memerlukan Skill/tool khusus.
+4. Jika diperlukan, agen spesialis menjalankan riset, analisis dokumen, pembuatan konten, atau pemrosesan file sesuai izin.
+5. NawakAi menyusun jawaban atau artefak dan menjelaskan sumber/keterbatasan yang relevan.
+6. Pengguna dapat meminta revisi, format lain, atau meneruskan pekerjaan menjadi proyek NawakStudio bila ruang lingkupnya berkembang.
+
+**Contoh:** membuat surat → meninjau draft → mengekspor PDF; menganalisis PDF → merangkum temuan → membuat daftar tindak lanjut.
+
+### C. Workflow NawakStudio
+
+**Tujuan:** mengerjakan proyek multi-langkah seperti aplikasi Android, website, atau game.
+
+1. **Project brief** — pengguna menjelaskan apa yang ingin dibangun, target platform, fitur, dan batasan.
+2. **Discovery & clarification** — NawakAi mengidentifikasi kebutuhan yang belum jelas dan merumuskan ruang lingkup.
+3. **Project plan** — sistem menyusun milestone, task, kriteria penerimaan, dan urutan pengerjaan untuk ditinjau.
+4. **Workspace setup** — proyek ditempatkan pada workspace terpisah dengan file, konfigurasi, dan akses yang dibatasi.
+5. **Implementation** — agen spesialis mengerjakan task sesuai scope; perubahan file dan progres dicatat.
+6. **Build & test** — pipeline menjalankan pemeriksaan yang relevan, misalnya lint/type-check, unit test, build web, atau Gradle build Android.
+7. **QA & security review** — hasil dibandingkan dengan kriteria penerimaan; error, risiko, dan pekerjaan yang belum selesai dilaporkan.
+8. **Preview & artifact** — pengguna melihat preview atau menerima artefak hasil build beserta informasi versi dan status pemeriksaan.
+9. **Owner approval** — tindakan eksternal seperti deploy, publish, commit/push, atau perubahan destruktif memerlukan persetujuan eksplisit.
+10. **Iteration & handoff** — pengguna dapat meminta revisi, melanjutkan milestone, atau menutup pekerjaan dengan ringkasan dan artefak.
+
+**Prinsip penting:** proses build yang sukses bukan bukti otomatis bahwa seluruh fitur sudah benar. Status harus menyebutkan pengujian yang benar-benar dijalankan dan yang belum diverifikasi.
+
+### D. Workflow NawakVoice
+
+**Tujuan:** memungkinkan pengguna mengoperasikan NawakAi secara natural melalui suara.
+
+1. Pengguna membuka mode Voice dan memberikan instruksi lisan.
+2. Sistem menangkap input suara dan, bila tersedia, menampilkan transkrip.
+3. Intent dan kompleksitas permintaan dianalisis menggunakan alur routing yang sama dengan input teks.
+4. Tugas ringan diteruskan ke NawakNgobrol; tugas proyek diteruskan ke NawakStudio.
+5. NawakAi memberikan respons suara dan/atau tampilan status tugas.
+6. Untuk pekerjaan panjang, pengguna dapat meminta pembaruan, menginterupsi, atau memberi instruksi lanjutan sesuai dukungan runtime.
+7. Hasil akhir, ringkasan, dan artefak tetap tersedia pada ruang kerja terkait agar pekerjaan tidak terputus hanya karena interaksi suara berakhir.
+
+### E. Persetujuan dan batas kendali
+
+NawakAi harus membedakan pekerjaan yang dapat berjalan langsung dari tindakan yang berdampak ke luar workspace.
+
+| Jenis tindakan | Prinsip kendali |
+|---|---|
+| Menjawab, merangkum, membuat draft | Dapat berjalan sesuai izin dan kebijakan |
+| Membaca/memproses file pengguna | Mengikuti izin, validasi file, dan batas privasi |
+| Menjalankan build/test di workspace | Mengikuti sandbox dan batas resource |
+| Mengirim pesan, publish, atau deploy | Memerlukan persetujuan pengguna |
+| Commit/push ke repository atau mengubah branch utama | Memerlukan persetujuan eksplisit owner |
+| Menghapus data/proyek atau tindakan sulit dibatalkan | Memerlukan konfirmasi eksplisit |
+| Tindakan berbayar atau penggunaan resource berbiaya | Harus transparan dan memerlukan persetujuan sesuai kebijakan |
+
+### F. Status tugas dan transparansi
+
+Setiap tugas multi-langkah idealnya memiliki status yang mudah dipahami:
+
+- **Received** — permintaan diterima.
+- **Clarifying** — menunggu detail penting.
+- **Planning** — menyusun rencana.
+- **Queued** — menunggu resource/worker.
+- **Running** — sedang dikerjakan.
+- **Needs approval** — menunggu persetujuan pengguna.
+- **Validating** — hasil sedang diperiksa.
+- **Completed** — selesai dengan hasil yang tersedia.
+- **Failed** — gagal; penyebab dan langkah pemulihan ditampilkan.
+- **Cancelled** — dihentikan oleh pengguna atau kebijakan.
+
+Status di atas merupakan model status workflow yang dituju; implementasi aktual dapat berbeda dan harus diverifikasi sebelum dinyatakan aktif.
 
 ## Agent orchestration & Skills
 
