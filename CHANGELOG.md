@@ -10,6 +10,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 - Expanded the repository overview with the product vision, tagline, three core experiences, agent orchestration, Skills, architecture, development status, roadmap, and collaboration guidance.
+- Added detailed end-to-end workflows for NawakAi routing, NawakNgobrol, NawakStudio, NawakVoice, approval gates, and task lifecycle/status transparency.
 - Added a brand story explaining **Nawak** as the Malang *Boso Walikan* form of **kawan** (friend/companion), and its meaning as the identity behind NawakAi.
 - Added PWA manifest and install icon assets for 192×192, 512×512, and maskable 512×512 variants.
 - Added a Workbox-backed service-worker/PWA setup to the web prototype.
