@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F5E83" />
+    <title>NawakAi vNext — Mode Offline</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f3fafd;
+        --fg: #04202e;
+        --muted: #294d61;
+        --card: #fafdfe;
+        --border: #bbd8e8;
+        --primary: #0f5e83;
+        --on-primary: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #041620;
+          --fg: #e1f2fa;
+          --muted: #9dc9de;
+          --card: #081f2c;
+          --border: #194157;
+          --primary: #4fb3da;
+          --on-primary: #04202e;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 400px;
+        padding: 28px 24px;
+        border-radius: 28px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        text-align: center;
+      }
+      .icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        margin: 0 auto 16px;
+        display: block;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 20px;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      button {
+        appearance: none;
+        border: none;
+        border-radius: 999px;
+        padding: 12px 22px;
+        font-size: 14px;
+        font-weight: 600;
+        background: var(--primary);
+        color: var(--on-primary);
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img class="icon" src="/pwa-192x192.png" alt="NawakAi" />
+      <h1>Koneksi sedang terputus</h1>
+      <p>
+        NawakAi berjalan dalam mode offline. Periksa sambungan internet Anda lalu muat ulang aplikasi.
+      </p>
+      <button type="button" onclick="window.location.reload()">Muat ulang</button>
+    </main>
+  </body>
+</html>

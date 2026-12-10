@@ -1,0 +1,439 @@
+<p align="center">
+  <img src="prototype/phase-1-web/public/pwa-512x512.png" alt="NawakAi app icon" width="112" />
+</p>
+
+<h1 align="center">NawakAi</h1>
+<p align="center">
+  <strong>Your AI workspace, all in one.</strong><br />
+  Satu ruang untuk ngobrol, berkarya, dan beraksi bersama AI.
+</p>
+<p align="center">
+  <a href="https://github.com/itsmeferry/NawakAi/actions/workflows/android-ci.yml"><img src="https://github.com/itsmeferry/NawakAi/actions/workflows/android-ci.yml/badge.svg?branch=ai-studio%2Fphase-1-prototype" alt="Android CI" /></a>
+  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Web%20PWA-1687D9" alt="Android and Web PWA" />
+  <img src="https://img.shields.io/badge/Design-Material%203%20Expressive-7866C8" alt="Material 3 Expressive" />
+  <img src="https://img.shields.io/badge/Status-Active%20Development-159B79" alt="Active development" />
+</p>
+
+<p align="center">
+  <a href="#tentang-nawakai">Tentang</a> · <a href="#tiga-pengalaman-utama">Pengalaman</a> · <a href="#workflow-utama-nawakai">Workflow</a> · <a href="#filosofi-nama-nawak">Filosofi Nama</a> · <a href="#arsitektur-produk">Arsitektur</a> · <a href="#status-pengembangan">Status</a> · <a href="#dokumentasi">Dokumentasi</a>
+</p>
+
+---
+
+## Tentang NawakAi
+
+**NawakAi adalah unified AI workspace** yang menyatukan asisten AI sehari-hari, ruang kerja untuk membangun proyek, dan kendali berbasis suara ke dalam satu pengalaman yang saling terhubung.
+
+Alih-alih memaksa pengguna berpindah aplikasi atau memilih alat teknis sejak awal, NawakAi berangkat dari satu hal sederhana: **pengguna cukup menyampaikan apa yang ingin diselesaikan.** Sistem kemudian memahami tujuan, memperkirakan kompleksitas, dan mengarahkan pekerjaan ke pengalaman serta agen yang paling sesuai.
+
+NawakAi dirancang untuk membantu pengguna:
+- Bertanya, berdiskusi, menulis, menerjemahkan, melakukan riset, dan mengolah dokumen.
+- Membuat hasil kerja digital seperti dokumen, PDF, gambar, dan materi kreatif.
+- Mengembangkan proyek Android, website, dan game melalui workspace terstruktur.
+- Mengendalikan pekerjaan melalui percakapan suara.
+- Memanfaatkan Skills dan agen spesialis di bawah satu orkestrator.
+- Melanjutkan pekerjaan dengan konteks, status, dan artefak yang terorganisasi.
+
+NawakAi bukan sekadar chatbot dengan banyak tombol. Visinya adalah menjadi **ruang kerja AI yang memahami tujuan, memilih cara kerja yang tepat, membantu prosesnya, dan menunjukkan hasil yang dapat diperiksa.**
+
+## Tagline & identitas
+
+> **Your AI workspace, all in one.**  
+> Satu ruang untuk ngobrol, berkarya, dan beraksi bersama AI.
+
+Tagline ini merangkum tiga gagasan:
+1. **One workspace** — satu tempat untuk berbagai kebutuhan AI.
+2. **Connected experiences** — chat, studio, dan voice berbagi konteks serta alur kerja.
+3. **Outcome-oriented** — fokus pada hasil yang ingin dicapai, bukan sekadar percakapan.
+
+## Tiga pengalaman utama
+
+### 1. NawakNgobrol — Everyday AI Assistant
+
+Tempat untuk kebutuhan yang cepat, ringan, dan sehari-hari:
+- Percakapan dan tanya jawab umum.
+- Penulisan, penyuntingan, ide, brainstorming, dan terjemahan.
+- Riset dan pemahaman informasi.
+- Analisis gambar, PDF, dan dokumen.
+- Pembuatan dokumen, PDF, serta artefak ringan.
+- Bantuan coding sederhana dan penggunaan Skills.
+
+### 2. NawakStudio — Project Creation Workspace
+
+Ruang kerja untuk pekerjaan kompleks dan berorientasi proyek:
+- Membuat aplikasi Android (APK/AAB).
+- Membangun website dan web app.
+- Mengembangkan game dan proyek multi-file.
+- Mengelola file proyek, editor, preview, log, dan riwayat artefak.
+- Menjalankan proses build, test, debugging, dan validasi.
+- Menghubungkan proyek dengan GitHub.
+
+Pekerjaan berat direncanakan berjalan di workspace terisolasi. Aplikasi Android menjadi pusat kendali dan pemantauan, bukan tempat menjalankan kode proyek tanpa pembatasan.
+
+### 3. NawakVoice — Voice-first AI Companion
+
+Pintu masuk berbasis suara untuk berinteraksi dan mengendalikan pekerjaan:
+- Memahami instruksi lisan dan menampilkan transkrip.
+- Menjawab dengan suara.
+- Mengirim tugas ringan ke NawakNgobrol.
+- Mengarahkan pekerjaan kompleks ke NawakStudio.
+- Menampilkan status pekerjaan dan meminta persetujuan saat diperlukan.
+- Mendukung interupsi dan kontrol tugas sesuai kemampuan runtime yang diaktifkan.
+
+Voice bukan produk terpisah; ia menjadi cara lain untuk mengakses pengalaman NawakAi yang sama.
+
+
+## Workflow utama NawakAi
+
+NawakAi dirancang agar pengguna tidak perlu menentukan model, agen, atau alat teknis secara manual. Pengguna menyampaikan tujuan; NawakAi membantu menentukan jalur, menjalankan tahapan yang diizinkan, lalu menyajikan hasil beserta statusnya.
+
+> **Catatan status:** bagian ini menjelaskan workflow produk yang dituju. Tidak semua tahap—terutama eksekusi backend, agent runtime, worker build, dan integrasi eksternal—sudah tersedia atau terverifikasi pada prototype saat ini.
+
+### A. Alur umum: dari permintaan hingga hasil
+
+<pre>
+Pengguna menyampaikan tujuan
+          |
+          v
+   NawakAi menerima input
+   (teks / file / suara)
+          |
+          v
+ Intent & Context Analysis
+          |
+          v
+  Klasifikasi kompleksitas
+       /           \
+      /             \
+     v               v
+Tugas ringan      Tugas kompleks
+     |               |
+     v               v
+NawakNgobrol      NawakStudio
+     |               |
+     v               v
+Skills / tools    Plan & workspace
+sesuai izin       proyek terisolasi
+     |               |
+     v               v
+Generate /       Implementasi
+Analyze          bertahap
+     |               |
+     |               v
+     |          Build & Test
+     |               |
+     \               /
+      \             /
+       v           v
+     Review / QA / Safety
+              |
+              v
+      Hasil + artefak + status
+              |
+              v
+      Pengguna meninjau hasil
+              |
+              v
+   Selesai / revisi / lanjutkan
+</pre>
+
+**Tahapan workflow:**
+
+1. **Input dan pemahaman tujuan** — pengguna menulis instruksi, melampirkan file, atau berbicara melalui NawakVoice.
+2. **Klarifikasi bila diperlukan** — sistem meminta detail yang benar-benar dibutuhkan, bukan membebani pengguna dengan konfigurasi teknis.
+3. **Intent dan context analysis** — sistem mengidentifikasi tujuan, konteks percakapan/proyek, batasan, format hasil, dan tindakan yang diminta.
+4. **Routing** — tugas sederhana diarahkan ke NawakNgobrol; pekerjaan multi-langkah atau berbasis proyek diarahkan ke NawakStudio. NawakVoice menjadi jalur input/output dan dapat meneruskan tugas ke keduanya.
+5. **Planning dan eksekusi** — orchestrator menyusun langkah, memilih Skills/agen yang relevan, serta menjalankan hanya tool yang diizinkan.
+6. **Validasi** — hasil diperiksa sesuai jenis tugas. Untuk proyek software, target alurnya mencakup build, test, dan pemeriksaan artefak.
+7. **Penyajian hasil** — NawakAi menunjukkan ringkasan, file/artefak, status, keterbatasan, dan langkah berikutnya.
+8. **Kontrol pengguna** — pengguna dapat menerima hasil, meminta revisi, menghentikan proses, atau melanjutkan pekerjaan.
+
+### B. Workflow NawakNgobrol
+
+**Tujuan:** menyelesaikan pekerjaan sehari-hari secara cepat tanpa membuat pengguna harus membuka workspace proyek.
+
+1. Pengguna memulai percakapan dan menyampaikan pertanyaan atau pekerjaan.
+2. NawakAi membaca konteks percakapan dan lampiran yang diberikan.
+3. Sistem menentukan apakah cukup dijawab langsung atau memerlukan Skill/tool khusus.
+4. Jika diperlukan, agen spesialis menjalankan riset, analisis dokumen, pembuatan konten, atau pemrosesan file sesuai izin.
+5. NawakAi menyusun jawaban atau artefak dan menjelaskan sumber/keterbatasan yang relevan.
+6. Pengguna dapat meminta revisi, format lain, atau meneruskan pekerjaan menjadi proyek NawakStudio bila ruang lingkupnya berkembang.
+
+**Contoh:** membuat surat → meninjau draft → mengekspor PDF; menganalisis PDF → merangkum temuan → membuat daftar tindak lanjut.
+
+### C. Workflow NawakStudio
+
+**Tujuan:** mengerjakan proyek multi-langkah seperti aplikasi Android, website, atau game.
+
+1. **Project brief** — pengguna menjelaskan apa yang ingin dibangun, target platform, fitur, dan batasan.
+2. **Discovery & clarification** — NawakAi mengidentifikasi kebutuhan yang belum jelas dan merumuskan ruang lingkup.
+3. **Project plan** — sistem menyusun milestone, task, kriteria penerimaan, dan urutan pengerjaan untuk ditinjau.
+4. **Workspace setup** — proyek ditempatkan pada workspace terpisah dengan file, konfigurasi, dan akses yang dibatasi.
+5. **Implementation** — agen spesialis mengerjakan task sesuai scope; perubahan file dan progres dicatat.
+6. **Build & test** — pipeline menjalankan pemeriksaan yang relevan, misalnya lint/type-check, unit test, build web, atau Gradle build Android.
+7. **QA & security review** — hasil dibandingkan dengan kriteria penerimaan; error, risiko, dan pekerjaan yang belum selesai dilaporkan.
+8. **Preview & artifact** — pengguna melihat preview atau menerima artefak hasil build beserta informasi versi dan status pemeriksaan.
+9. **Owner approval** — tindakan eksternal seperti deploy, publish, commit/push, atau perubahan destruktif memerlukan persetujuan eksplisit.
+10. **Iteration & handoff** — pengguna dapat meminta revisi, melanjutkan milestone, atau menutup pekerjaan dengan ringkasan dan artefak.
+
+**Prinsip penting:** proses build yang sukses bukan bukti otomatis bahwa seluruh fitur sudah benar. Status harus menyebutkan pengujian yang benar-benar dijalankan dan yang belum diverifikasi.
+
+### D. Workflow NawakVoice
+
+**Tujuan:** memungkinkan pengguna mengoperasikan NawakAi secara natural melalui suara.
+
+1. Pengguna membuka mode Voice dan memberikan instruksi lisan.
+2. Sistem menangkap input suara dan, bila tersedia, menampilkan transkrip.
+3. Intent dan kompleksitas permintaan dianalisis menggunakan alur routing yang sama dengan input teks.
+4. Tugas ringan diteruskan ke NawakNgobrol; tugas proyek diteruskan ke NawakStudio.
+5. NawakAi memberikan respons suara dan/atau tampilan status tugas.
+6. Untuk pekerjaan panjang, pengguna dapat meminta pembaruan, menginterupsi, atau memberi instruksi lanjutan sesuai dukungan runtime.
+7. Hasil akhir, ringkasan, dan artefak tetap tersedia pada ruang kerja terkait agar pekerjaan tidak terputus hanya karena interaksi suara berakhir.
+
+### E. Persetujuan dan batas kendali
+
+NawakAi harus membedakan pekerjaan yang dapat berjalan langsung dari tindakan yang berdampak ke luar workspace.
+
+| Jenis tindakan | Prinsip kendali |
+|---|---|
+| Menjawab, merangkum, membuat draft | Dapat berjalan sesuai izin dan kebijakan |
+| Membaca/memproses file pengguna | Mengikuti izin, validasi file, dan batas privasi |
+| Menjalankan build/test di workspace | Mengikuti sandbox dan batas resource |
+| Mengirim pesan, publish, atau deploy | Memerlukan persetujuan pengguna |
+| Commit/push ke repository atau mengubah branch utama | Memerlukan persetujuan eksplisit owner |
+| Menghapus data/proyek atau tindakan sulit dibatalkan | Memerlukan konfirmasi eksplisit |
+| Tindakan berbayar atau penggunaan resource berbiaya | Harus transparan dan memerlukan persetujuan sesuai kebijakan |
+
+### F. Status tugas dan transparansi
+
+Setiap tugas multi-langkah idealnya memiliki status yang mudah dipahami:
+
+- **Received** — permintaan diterima.
+- **Clarifying** — menunggu detail penting.
+- **Planning** — menyusun rencana.
+- **Queued** — menunggu resource/worker.
+- **Running** — sedang dikerjakan.
+- **Needs approval** — menunggu persetujuan pengguna.
+- **Validating** — hasil sedang diperiksa.
+- **Completed** — selesai dengan hasil yang tersedia.
+- **Failed** — gagal; penyebab dan langkah pemulihan ditampilkan.
+- **Cancelled** — dihentikan oleh pengguna atau kebijakan.
+
+Status di atas merupakan model status workflow yang dituju; implementasi aktual dapat berbeda dan harus diverifikasi sebelum dinyatakan aktif.
+
+## Agent orchestration & Skills
+
+NawakAi dirancang menggunakan **orchestrator** sebagai pengatur alur kerja dan agen spesialis sebagai pelaksana tugas terbatas.
+
+Peran agen yang direncanakan meliputi:
+- **Intent & Routing:** memahami maksud pengguna dan memilih jalur kerja.
+- **Planner:** memecah tujuan menjadi langkah-langkah.
+- **Research:** mengumpulkan dan menyusun informasi.
+- **Conversation & Creative:** membantu percakapan dan pekerjaan kreatif.
+- **File:** membaca, mengolah, dan menghasilkan file.
+- **Developer, Android, Web, Game:** menangani pekerjaan teknis sesuai spesialisasi.
+- **QA & Test:** memeriksa hasil secara independen.
+- **Security:** memeriksa risiko dan batasan.
+- **Voice, Memory, GitHub:** mendukung kemampuan lintas pengalaman.
+
+**Skills** adalah kemampuan yang dapat digunakan kembali, misalnya menulis, riset web, membuat PDF, analisis dokumen, coding, membangun Android, membuat website, menguji proyek, dan integrasi GitHub.
+
+Agen tidak bekerja tanpa batas. Orchestrator mengatur ruang lingkup, izin alat, anggaran, validasi, percobaan ulang, dan kebutuhan persetujuan.
+
+## Filosofi nama Nawak
+
+**Nawak** berasal dari *Boso Walikan*, bahasa walikan khas Malang. Kata ini merupakan bentuk terbalik dari **kawan**, yang berarti teman atau sahabat.
+
+Nama ini dipilih karena NawakAi ingin membawa hubungan yang lebih dekat dan manusiawi antara manusia dengan teknologi AI.
+
+Bagi NawakAi, kata **Nawak** memiliki tiga lapisan makna:
+
+1. **Teman — hadir untuk membantu.** AI seharusnya terasa seperti rekan yang siap membantu, bukan sistem rumit yang membuat pengguna harus memahami semua detail teknis.
+2. **Partner — bekerja bersama.** NawakAi tidak hanya memberi jawaban, tetapi dirancang untuk menemani proses: memahami tujuan, menyusun langkah, mengerjakan, memeriksa, dan menyajikan hasil.
+3. **Dekat dengan manusia — teknologi yang membumi.** Nama yang berakar dari kosakata lokal Malang menjadi pengingat bahwa inovasi dapat lahir dari identitas lokal dan tetap memiliki visi untuk digunakan secara global.
+
+Huruf **Ai** menegaskan bidang teknologi yang menjadi inti produk. Dengan demikian, **NawakAi dapat dimaknai sebagai “kawan AI” — teman digital untuk berpikir, berkarya, dan menyelesaikan pekerjaan.**
+
+Makna tersebut adalah filosofi brand NawakAi yang dibangun dari arti kata *nawak* dalam Boso Walikan; bukan klaim bahwa AI menggantikan hubungan atau kemampuan manusia.
+
+## Prinsip pengalaman produk
+
+- **Satu konteks:** percakapan, proyek, dan tugas saling terhubung.
+- **Smart routing:** sistem memilih jalur kerja berdasarkan tujuan dan kompleksitas.
+- **Tetap bisa dikendalikan:** pengguna dapat mengarahkan ulang, menghentikan, atau meminta penjelasan.
+- **Progress yang terlihat:** tugas panjang memiliki status, keluaran, dan riwayat.
+- **Hasil harus divalidasi:** artefak tidak dinyatakan selesai hanya karena proses generasi berakhir.
+- **Persetujuan untuk tindakan penting:** misalnya publish, deploy, commit/push, penghapusan, dan tindakan berbayar.
+- **Privacy by design:** data, izin, memori, dan workspace memiliki batas yang jelas.
+
+## Desain & platform
+
+NawakAi mengikuti pendekatan **Android-first** dengan bahasa visual **Android 17 / Material 3 Expressive**.
+
+Arah desain:
+- Minimal, modern, ramah, dan mudah dipahami.
+- Light mode, dark mode, serta pilihan warna dinamis.
+- Layout adaptif untuk ponsel dan layar lebih luas.
+- Navigasi utama menggunakan app drawer; tidak menggunakan bottom navigation.
+- Komponen dan interaksi konsisten antara pengalaman Android dan web.
+
+Platform sasaran:
+- **Native Android:** Kotlin, Jetpack Compose, dan Material 3.
+- **Web PWA:** pengalaman web yang dapat dipasang melalui browser yang mendukung PWA.
+
+## Arsitektur produk
+
+Gambaran alur tingkat tinggi:
+
+<pre>
+Android App / Web PWA
+        |
+        v
+   API Gateway
+        |
+        v
+ Authentication & Policy
+        |
+        v
+    Orchestrator
+     /    |     \
+    v     v      v
+ Ngobrol Studio  Voice
+    |      |       |
+    v      v       v
+ Models  Isolated  Realtime
+ & Skills Workers  Voice Gateway
+           |
+           v
+      Build / Test
+           |
+           v
+      Artifact Store
+</pre>
+
+Komponen backend dan worker di atas merupakan rancangan arsitektur target. Ketersediaannya bergantung pada implementasi dan integrasi yang telah diverifikasi.
+
+## Status pengembangan
+
+NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi aplikasi Android, prototype web, dokumentasi arsitektur, serta konfigurasi PWA.
+
+| Area | Status |
+|---|---|
+| Fondasi UI Android | Prototype tersedia; terus dikembangkan |
+| Prototype web | Tersedia |
+| Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
+| NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
+| NawakStudio | Workspace UI/prototype; worker build terisolasi belum diklaim siap produksi |
+| NawakVoice | Pengalaman UI dan rancangan alur; runtime voice produksi belum diklaim siap |
+| Backend, model gateway, dan orkestrator produksi | Dalam rancangan/pengembangan; jangan diasumsikan aktif |
+| Agen, Skills, dan memory produksi | Bertahap; kemampuan aktual mengikuti integrasi yang telah diuji |
+
+> **Catatan:** keberhasilan build atau tersedianya UI tidak otomatis berarti backend, model AI, voice realtime, agent orchestration, atau build worker sudah aktif. Dokumentasi ini membedakan rancangan produk dari kemampuan yang telah benar-benar diverifikasi.
+
+## Struktur repository
+
+<pre>
+.
+├── app/                         # Native Android application
+├── prototype/
+│   └── phase-1-web/              # Web prototype and PWA
+├── assets/
+│   ├── brand/                    # Approved brand assets
+│   └── source/                   # Original asset packages
+├── docs/
+│   ├── architecture/             # Architecture and security
+│   ├── decisions/                # Architecture decisions
+│   ├── phase-1/                  # Phase 1 reviews and handoffs
+│   ├── product/                  # Product vision and UX map
+│   ├── roadmap/                  # Milestones and backlog
+│   └── workflows/                # Workflow specifications
+└── .github/
+    └── workflows/                # CI automation
+</pre>
+
+## Menjalankan prototype web
+
+Persyaratan: Node.js yang kompatibel dengan versi Vite pada package.json.
+
+<pre>
+cd prototype/phase-1-web
+npm install
+npm run dev
+</pre>
+
+Untuk pemeriksaan tipe dan build produksi:
+
+<pre>
+npm run lint
+npm run build
+npm run preview
+</pre>
+
+Untuk aplikasi Android, buka repository melalui Android Studio dan gunakan konfigurasi Gradle yang tersedia. Pipeline GitHub Actions juga disediakan untuk proses build APK. Periksa workflow dan log terbaru sebelum menganggap suatu artefak sebagai rilis.
+
+## Dokumentasi
+
+- [Master Builder — product & technical source of truth](docs/MASTER_BUILDER.md)
+- [Product Vision](docs/product/product-vision.md)
+- [Navigation & Screen Map](docs/product/navigation-and-screen-map.md)
+- [Onboarding Workflow](docs/product/onboarding-workflow.md)
+- [Agent Orchestration](docs/architecture/agent-orchestration.md)
+- [Security & Privacy](docs/architecture/security-and-privacy.md)
+- [Delivery Milestones](docs/roadmap/milestones.md)
+- [Phase 1 CI & UX Review](docs/phase-1/CI-51-AND-UX-REVIEW.md)
+- [Work Ownership & Collaboration](docs/phase-1/WORK-OWNERSHIP.md)
+- [Changelog](CHANGELOG.md)
+
+## Kolaborasi & kontribusi
+
+NawakAi dikembangkan dengan pembagian tanggung jawab yang jelas:
+- Google AI Studio menangani implementasi UI dan prototype yang menjadi bagiannya.
+- ChatGPT membantu arsitektur, dokumentasi koordinasi, CI, audit, dan review teknis.
+- Owner memegang keputusan akhir untuk scope, integrasi eksternal, perubahan branch utama, deployment, dan release.
+
+Sebelum mengerjakan perubahan besar, baca [Work Ownership & Collaboration](docs/phase-1/WORK-OWNERSHIP.md). Jangan mengirim secret, API key, signing key, atau data pribadi ke repository.
+
+Pull request, review, dan persetujuan owner menjadi bagian dari alur perubahan. Jangan melakukan merge ke main, deployment produksi, atau aktivasi layanan berbayar tanpa persetujuan eksplisit owner.
+
+## Keamanan & privasi
+
+Keamanan merupakan bagian dari rancangan produk, bukan fitur tambahan:
+- Credential provider dan signing key tidak ditanam di APK atau frontend.
+- Workspace proyek harus terisolasi dan memiliki batas resource.
+- File upload perlu divalidasi dan artefak perlu diperiksa.
+- Aksi eksternal atau destruktif memerlukan persetujuan.
+- Memory jangka panjang harus terpisah dari riwayat percakapan dan berada di bawah kontrol pengguna.
+- Retensi, ekspor, dan penghapusan data perlu dijelaskan secara transparan.
+
+Lihat [Security & Privacy Requirements](docs/architecture/security-and-privacy.md).
+
+## Roadmap ringkas
+
+1. Repository & UI foundation.
+2. Backend foundation dan autentikasi.
+3. Eksekusi NawakNgobrol.
+4. Eksekusi NawakStudio dan build worker terisolasi.
+5. Realtime NawakVoice.
+6. Agent orchestration, Skills, QA, dan memory.
+7. Integrasi, keamanan, CI/CD, dan release.
+
+Setiap milestone dinyatakan selesai setelah kriteria penerimaan dan bukti pengujian ditinjau serta disetujui owner.
+
+## Lisensi & Hak Cipta
+
+NawakAi menggunakan lisensi proprietary resmi milik **itsmefsw**. Seluruh kode sumber, dokumentasi, dan aset asli dilindungi hak cipta:
+
+- [LICENSE.md](LICENSE.md) — NawakAi Proprietary License (`Copyright © 2026 itsmefsw`)
+- [COPYRIGHT.md](COPYRIGHT.md) — Pernyataan hak cipta resmi
+- [NOTICE.md](NOTICE.md) — Atribusi & pemberitahuan proyek
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Daftar komponen pihak ketiga
+- [Intellectual Property Policy](docs/legal/INTELLECTUAL_PROPERTY_POLICY.md) — Kebijakan kekayaan intelektual & merek
+- [SECURITY.md](SECURITY.md) — Pelaporan kerentanan keamanan
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Panduan kontribusi
+
+---
+
+<p align="center">
+  <strong>NawakAi — your digital nawak.</strong><br />
+  Built to help people think further, create better, and get things done.
+</p>

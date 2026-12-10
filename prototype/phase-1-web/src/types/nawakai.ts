@@ -1,0 +1,330 @@
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type LanguageCode = 'auto' | 'id' | 'en';
+export type FocusArea = 'ngobrol' | 'studio' | 'voice';
+
+export type AppColorThemeId =
+  | 'sky'
+  | 'slate'
+  | 'twilight'
+  | 'elan'
+  | 'fae_opal'
+  | 'material_you';
+export type SurfaceStyle = 'glass' | 'solid';
+
+export interface SemanticTokenSet {
+  primary: string;
+  onPrimary: string;
+  primaryContainer: string;
+  onPrimaryContainer: string;
+  secondary: string;
+  onSecondary: string;
+  secondaryContainer: string;
+  onSecondaryContainer: string;
+  tertiary: string;
+  onTertiary: string;
+  tertiaryContainer: string;
+  onTertiaryContainer: string;
+  background: string;
+  onBackground: string;
+  surface: string;
+  onSurface: string;
+  surfaceVariant: string;
+  onSurfaceVariant: string;
+  surfaceContainerLowest: string;
+  surfaceContainerLow: string;
+  surfaceContainer: string;
+  surfaceContainerHigh: string;
+  surfaceContainerHighest: string;
+  outline: string;
+  outlineVariant: string;
+  error: string;
+  onError: string;
+  errorContainer: string;
+  onErrorContainer: string;
+  inverseSurface: string;
+  inverseOnSurface: string;
+  inversePrimary: string;
+  scrim: string;
+  selected: string;
+  focus: string;
+  pressed: string;
+  disabled: string;
+  success: string;
+  onSuccess: string;
+  successContainer: string;
+  onSuccessContainer: string;
+  warning: string;
+  onWarning: string;
+  warningContainer: string;
+  onWarningContainer: string;
+  info: string;
+  onInfo: string;
+  infoContainer: string;
+  onInfoContainer: string;
+  chatUserBubble: string;
+  onChatUserBubble: string;
+  chatAssistantSurface: string;
+  composerSurface: string;
+  navigationContainer: string;
+  navigationSelected: string;
+  divider: string;
+  overlay: string;
+  voiceOrbBase: string;
+  voiceOrbHighlight: string;
+  voiceOrbGlow: string;
+  voiceOrbRibbon: string;
+  studioStatusDraft: string;
+  studioStatusProgress: string;
+  studioStatusReview: string;
+  studioStatusReady: string;
+  bentoVoiceBg: string;
+  bentoVoiceFg: string;
+  bentoNgobrolBg: string;
+  bentoNgobrolFg: string;
+  bentoStudioBg: string;
+  bentoStudioFg: string;
+}
+
+export interface AppColorTheme {
+  id: AppColorThemeId;
+  name: string;
+  subtitle: string;
+  swatchHexes: string[];
+  swatchGradient: string;
+  accentHex: string;
+  accentSoftHex: string;
+  ringColor: string;
+  light: SemanticTokenSet;
+  dark: SemanticTokenSet;
+}
+
+export type AppIconGroup =
+  | 'master'
+  | 'sky'
+  | 'slate'
+  | 'twilight'
+  | 'elan'
+  | 'unique'
+  | 'gradient';
+
+export interface AppIconStyle {
+  id: string;
+  name: string;
+  group: AppIconGroup;
+  assetPath: string;
+  hex?: string;
+}
+
+export type RouteId =
+  | 'home'
+  | 'ngobrol'
+  | 'studio'
+  | 'voice'
+  | 'skills'
+  | 'tasks'
+  | 'library'
+  | 'history'
+  | 'settings'
+  | 'profile'
+  | 'about';
+
+export interface OnboardingState {
+  completed: boolean;
+  currentStep: number;
+  language: LanguageCode;
+  nickname: string;
+  themeMode: ThemeMode;
+  appColorTheme: AppColorThemeId;
+  surfaceStyle: SurfaceStyle;
+  appIconStyle: string;
+  focusAreas: FocusArea[];
+  permissionExplainerAck: boolean;
+}
+
+export interface AttachmentItem {
+  id: string;
+  name: string;
+  type: 'pdf' | 'image' | 'code' | 'doc';
+  sizeLabel: string;
+  previewSummary: string;
+}
+
+export interface ArtifactSummary {
+  id: string;
+  title: string;
+  kind: 'document' | 'image' | 'code' | 'plan';
+  summary: string;
+  previewContent: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  attachments?: AttachmentItem[];
+  codeBlock?: {
+    language: string;
+    code: string;
+  };
+  artifact?: ArtifactSummary;
+  imagePreviewLabel?: string;
+  feedback?: 'like' | 'dislike' | null;
+  isPreview?: boolean;
+  isError?: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  updatedAt: string;
+  previewText: string;
+  originSurface: 'Ngobrol' | 'Voice' | 'Home';
+  pinned?: boolean;
+  linkedTaskId?: string;
+  messages: ChatMessage[];
+}
+
+export type StudioProjectType = 'android' | 'web' | 'game' | 'code' | 'import';
+export type StudioProjectStatus = 'Draft' | 'In progress' | 'Needs review' | 'Build ready';
+
+export interface StudioFile {
+  path: string;
+  language: string;
+  content: string;
+}
+
+export interface StudioProject {
+  id: string;
+  name: string;
+  type: StudioProjectType;
+  goal: string;
+  template: string;
+  status: StudioProjectStatus;
+  updatedAt: string;
+  planSteps: string[];
+  files: StudioFile[];
+  logs: string[];
+  buildState: 'idle' | 'building' | 'ready';
+  linkedTaskId?: string;
+}
+
+export type VoiceState =
+  | 'IDLE'
+  | 'PERMISSION_EXPLAINER'
+  | 'LISTENING'
+  | 'TRANSCRIBING'
+  | 'ROUTING'
+  | 'WORKING'
+  | 'SPEAKING'
+  | 'PAUSED'
+  | 'CANCELLED'
+  | 'ERROR';
+
+export type RoutingDestination = 'NGOBROL' | 'STUDIO' | 'NEEDS_CLARIFICATION';
+
+export interface RoutingResult {
+  destination: RoutingDestination;
+  reason: string;
+  confidence: number;
+  suggestedSkills: string[];
+  requiresApproval: boolean;
+  approvalReason?: string;
+  taskPlan: string[];
+  executionMode: 'PREVIEW_ONLY';
+  clarificationPrompt?: string;
+}
+
+export type TaskStatus =
+  | 'Queued'
+  | 'Planning'
+  | 'Running'
+  | 'Waiting for approval'
+  | 'Completed'
+  | 'Failed'
+  | 'Cancelled';
+
+export type AgentRole =
+  | 'Orchestrator'
+  | 'Intent Analyst'
+  | 'Planner'
+  | 'Ngobrol Specialist'
+  | 'Studio Engineer'
+  | 'Voice Interface Agent'
+  | 'Research Agent'
+  | 'QA Reviewer'
+  | 'Memory & Context Agent';
+
+export interface AgentTimelineEntry {
+  id: string;
+  agent: AgentRole;
+  action: string;
+  timestamp: string;
+  state: 'done' | 'active' | 'waiting' | 'error';
+}
+
+export interface SharedTask {
+  id: string;
+  title: string;
+  prompt: string;
+  originSurface: 'Voice' | 'Ngobrol' | 'Studio';
+  destination: RoutingDestination;
+  status: TaskStatus;
+  createdAt: string;
+  requiresApproval: boolean;
+  approvalReason?: string;
+  planSteps: { label: string; done: boolean }[];
+  agentTimeline: AgentTimelineEntry[];
+  conversationId?: string;
+  projectId?: string;
+  artifactId?: string;
+}
+
+export type SkillCategory =
+  | 'Writing & Communication'
+  | 'Documents & PDF'
+  | 'Research & Learning'
+  | 'Image & Creativity'
+  | 'Productivity'
+  | 'Coding & Development'
+  | 'Data & Analysis'
+  | 'Voice & Accessibility';
+
+export type SkillAvailability = 'Built-in' | 'Preview' | 'Coming soon';
+
+export interface SkillItem {
+  id: string;
+  name: string;
+  shortDescription: string;
+  fullDescription: string;
+  category: SkillCategory;
+  availability: SkillAvailability;
+  targetSurface: 'ngobrol' | 'studio' | 'voice';
+  samplePrompt: string;
+  iconName: string;
+}
+
+export interface LibraryItem {
+  id: string;
+  title: string;
+  kind: 'document' | 'code' | 'image' | 'brief';
+  sourceSurface: 'Ngobrol' | 'Studio' | 'Voice';
+  createdAt: string;
+  sizeLabel: string;
+  content: string;
+}
+
+export interface SettingsState {
+  preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
+  speechRate: number;
+  voiceAlwaysOn: boolean;
+  notificationsEnabled: boolean;
+  taskAlertsEnabled: boolean;
+  saveLocalHistory: boolean;
+  dynamicColorPreview: boolean;
+  dynamicSeedHex: string;
+  micPermissionSimulated: boolean;
+  filesPermissionSimulated: boolean;
+  reducedMotionOverride: boolean;
+  feedbackDrafts: { id: string; message: string; createdAt: string }[];
+}

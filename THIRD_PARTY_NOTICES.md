@@ -1,0 +1,23 @@
+# Third-Party Notices
+
+NawakAi may use third-party software, frameworks, SDKs, fonts, icons, datasets, APIs, and other assets.
+
+Those materials are not owned by itsmefsw merely because they are used by or included in NawakAi. Each remains subject to its own applicable license, attribution requirements, and terms of service.
+
+## Register
+
+This file is the project-level register for third-party notices. Entries should be added as dependencies and assets are audited.
+
+| Component or asset | Version | License / terms | Source | Required notice |
+|---|---|---|---|---|
+| Pending inventory | — | To be verified | — | Add after dependency and asset audit |
+
+## Maintenance requirements
+
+- Verify the license of each direct and transitive dependency where required.
+- Preserve required copyright notices and license texts.
+- Record licenses and attribution for fonts, icons, illustrations, datasets, and media.
+- Review API and hosted-service terms separately from software licenses.
+- Do not assume that a package's public availability permits unrestricted commercial use.
+
+This register may be incomplete until a full dependency and asset audit has been completed.

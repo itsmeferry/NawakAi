@@ -1,0 +1,208 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+    /* Default Sky Light Semantic Tokens (hydrated pre-paint by index.html & AppContext) */
+    --md-primary: #0F5E83;
+    --md-on-primary: #FFFFFF;
+    --md-primary-container: #CBEAF8;
+    --md-on-primary-container: #04202E;
+    --md-secondary: #1786B4;
+    --md-on-secondary: #FFFFFF;
+    --md-secondary-container: #DDF2FC;
+    --md-on-secondary-container: #0A3C55;
+    --md-tertiary: #0D6D7A;
+    --md-on-tertiary: #FFFFFF;
+    --md-tertiary-container: #C8EEF3;
+    --md-on-tertiary-container: #04202E;
+    --md-background: #F3FAFD;
+    --md-on-background: #04202E;
+    --md-surface: #FAFDFE;
+    --md-on-surface: #04202E;
+    --md-surface-variant: #DCEEF7;
+    --md-on-surface-variant: #294D61;
+    --md-surface-container-lowest: #FFFFFF;
+    --md-surface-container-low: #EDF7FC;
+    --md-surface-container: #E1F2FA;
+    --md-surface-container-high: #D3EAF6;
+    --md-surface-container-highest: #C4E2F1;
+    --md-outline: #5B849B;
+    --md-outline-variant: #BBD8E8;
+    --md-error: #B3261E;
+    --md-on-error: #FFFFFF;
+    --md-error-container: #F9DEDC;
+    --md-on-error-container: #410E0B;
+    --md-inverse-surface: #0A2736;
+    --md-inverse-on-surface: #E1F2FA;
+    --md-inverse-primary: #7ACCEB;
+    --md-scrim: rgba(4, 32, 46, 0.45);
+    --md-selected: rgba(15, 94, 131, 0.13);
+    --md-focus: #1786B4;
+    --md-pressed: rgba(15, 94, 131, 0.22);
+    --md-disabled: rgba(4, 32, 46, 0.36);
+    --md-success: #12734A;
+    --md-on-success: #FFFFFF;
+    --md-success-container: #D3F4E3;
+    --md-on-success-container: #063B24;
+    --md-warning: #9A5B00;
+    --md-on-warning: #FFFFFF;
+    --md-warning-container: #FDE8C8;
+    --md-on-warning-container: #3D2200;
+    --md-info: #0F5E83;
+    --md-on-info: #FFFFFF;
+    --md-info-container: #D4EEFA;
+    --md-on-info-container: #04202E;
+    --md-chat-user-bubble: #0F5E83;
+    --md-on-chat-user-bubble: #FFFFFF;
+    --md-chat-assistant-surface: #FFFFFF;
+    --md-composer-surface: #FFFFFF;
+    --md-navigation-container: #EDF7FC;
+    --md-navigation-selected: #CBEAF8;
+    --md-divider: rgba(15, 94, 131, 0.12);
+    --md-overlay: rgba(4, 32, 46, 0.48);
+    --md-voice-orb-base: #1786B4;
+    --md-voice-orb-highlight: #98D5EE;
+    --md-voice-orb-glow: rgba(79, 179, 218, 0.46);
+    --md-voice-orb-ribbon: #4FB3DA;
+    --md-studio-status-draft: #4A6E82;
+    --md-studio-status-progress: #0F5E83;
+    --md-studio-status-review: #9A5B00;
+    --md-studio-status-ready: #12734A;
+    --md-bento-voice-bg: #98D5EE;
+    --md-bento-voice-fg: #04202E;
+    --md-bento-ngobrol-bg: #CBEAF8;
+    --md-bento-ngobrol-fg: #04202E;
+    --md-bento-studio-bg: #E1F2FA;
+    --md-bento-studio-fg: #0A3C55;
+
+    --nawak-accent: var(--md-primary);
+    --nawak-accent-soft: var(--md-primary-container);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: var(--md-background);
+    color: var(--md-on-background);
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--md-background);
+    color: var(--md-on-background);
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--md-focus);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+/* Material 3 Expressive tactile press & settling curve */
+.m3-transition {
+  transition-property: transform, opacity, background-color, border-color, color;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.m3-pressable:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+/* Surface Finish (Glass vs Solid) controlled globally */
+:root[data-surface="glass"] .nawak-card-surface {
+  backdrop-filter: blur(10px);
+}
+
+:root[data-surface="solid"] .nawak-card-surface {
+  backdrop-filter: none;
+}
+
+/* Hide visible vertical and horizontal scrollbars everywhere while keeping scrolling active */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* Voice Orb Animations */
+@keyframes orbFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.03) rotate(5deg);
+  }
+}
+
+@keyframes orbSpinThink {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.orb-idle {
+  animation: orbFloat 6s ease-in-out infinite;
+}
+
+.orb-thinking {
+  animation: orbSpinThink 4.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-idle,
+  .orb-thinking,
+  .m3-transition,
+  .motion-safe-animate {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+:root[data-reduced-motion="true"] .orb-idle,
+:root[data-reduced-motion="true"] .orb-thinking,
+:root[data-reduced-motion="true"] .m3-transition,
+:root[data-reduced-motion="true"] .motion-safe-animate {
+  animation: none !important;
+  transition: none !important;
+}
