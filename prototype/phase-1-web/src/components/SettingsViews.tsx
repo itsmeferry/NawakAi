@@ -127,7 +127,7 @@ export const SettingsView: React.FC = () => {
     {
       id: 'about',
       label: 'About NawakAi',
-      subtitle: 'v0.5.0-beta · Android 17 (SDK 37)',
+      subtitle: 'v0.6.0-beta · Android 17 (SDK 37)',
       icon: <Info className="w-4 h-4" />,
     },
   ];
@@ -181,7 +181,7 @@ export const SettingsView: React.FC = () => {
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="text-xs truncate"
             >
-              Versi 0.5.0-beta · Android 17 Material You
+              Versi 0.6.0-beta · Android 17 Material You
             </div>
           </div>
         </div>
@@ -1251,7 +1251,7 @@ export const SettingsView: React.FC = () => {
           Material 3 Expressive serta antarmuka Web Preview responsif tanpa klaim koneksi model live.
         </p>
         <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-mono">
-          Version: 0.5.0-beta · Target Android 17 (SDK 37) · Storage: Local Only
+          Version: 0.6.0-beta · Target Android 17 (SDK 37) · Storage: Local Only
         </div>
       </div>
     );
@@ -1469,7 +1469,7 @@ export const AboutHelpView: React.FC = () => {
           Help & Feedback
         </h1>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
-          Panduan singkat penggunaan NawakAi v0.5.0-beta (Android 17 Material You).
+          Panduan singkat penggunaan NawakAi v0.6.0-beta (Android 17 Material You).
         </p>
       </div>
 

@@ -20,7 +20,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = NawakPreferencesStore(this)
         val initialPrefs = store.load()
-
         setContent {
             var prefs by remember { mutableStateOf(initialPrefs) }
             val updatePrefs: (NawakUserPrefs) -> Unit = { next ->
@@ -32,14 +31,15 @@ class MainActivity : ComponentActivity() {
                 themeMode = prefs.themeMode,
                 palette = prefs.palette,
                 dynamicColor = prefs.dynamicColor,
-                dynamicSeedHex = prefs.dynamicSeedHex
+                dynamicSeedHex = prefs.dynamicSeedHex,
+                surfaceStyle = prefs.surfaceStyle
             ) {
                 if (!prefs.onboardingCompleted) {
                     OnboardingScreen(
                         initialPrefs = prefs,
                         onUpdatePrefs = updatePrefs,
                         onFinish = { finalPrefs ->
-                            updatePrefs(finalPrefs.copy(onboardingCompleted = true))
+                            updatePrefs(finalPrefs.copy(onboardingCompleted = true, onboardingStep = 0))
                         }
                     )
                 } else {
@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                         prefs = prefs,
                         onUpdatePrefs = updatePrefs,
                         onReplayOnboarding = {
-                            updatePrefs(prefs.copy(onboardingCompleted = false))
+                            updatePrefs(prefs.copy(onboardingCompleted = false, onboardingStep = 0))
                         }
                     )
                 }

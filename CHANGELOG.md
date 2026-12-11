@@ -8,6 +8,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.6.0-beta] - 2026-12-11
+
+### Changed
+- **100% Preview, Web & Release APK Visual Parity (`v0.6.0-beta`, `versionCode 10`)**: Synced Material You default seed (`#2563EB` Pixel Blue with explicit Android 17 Wallpaper option), all 6 palettes, Glass/Solid surface styles, Typography (`Plus Jakarta Sans`, `DM Sans`, `JetBrains Mono`), 34 grouped `.webp` App Icons, 6-step Onboarding, RectangleShape App Drawer, Gemini 2-row Ngobrol composer, and Studio 4-step wizard + 5-tab workspace.
+- **Persistent State & Complete Interactive Flows**: Added local JSON state persistence (`NawakStateStore`) for conversations, Studio projects, tasks, and library items, working Like/Dislike message toggles, Artifact Preview sheets, JSON ShareSheet exports, and 6-step Onboarding BackHandler.
+
+### Added
+- **Full Android Intent & Recommendation Engines**: Ported whole-sentence intent routing (approval gates, clarification prompts, code attachment escalation) and habit/focus-weighted zig-zag recommendations cleanly to Kotlin.
+- **Real Android Hardware & OS Peripherals**: Integrated `AudioRecord` live RMS/band orb reactivity, `SpeechRecognizer` voice dictation & commands, `TextToSpeech` read-aloud (`Bacakan` & voice feedback), `PickVisualMedia`/`OpenDocument` image and file attachments, and Android `NotificationCompat` alerts with just-in-time runtime permissions (`RECORD_AUDIO`, `POST_NOTIFICATIONS`).
+
 ## [0.5.0-beta] - 2026-12-11
 
 ### Changed

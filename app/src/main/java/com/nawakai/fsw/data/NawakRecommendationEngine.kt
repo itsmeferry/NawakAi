@@ -1,6 +1,7 @@
 package com.nawakai.fsw.data
 
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.abs
 
 enum class HabitCategory(val id: String) {
@@ -17,181 +18,232 @@ data class PromptShortcutCandidate(
     val label: String,
     val prompt: String,
     val category: HabitCategory,
-    val keywords: List<String>
+    val target: String = "ngobrol",
+    val keywords: List<String>,
+    val timeSlots: List<String> = listOf("morning", "afternoon", "evening")
 )
 
 data class ZigZagShortcutRow(
-    val alignMode: Int, // 0 = start/left, 1 = end/right, 2 = center-offset
+    val alignMode: Int, // 0 = left, 1 = right, 2 = center-offset
     val items: List<PromptShortcutCandidate>
 )
 
 object NawakRecommendationEngine {
-
     val candidates = listOf(
         PromptShortcutCandidate(
-            id = "rec-ringkas-kerjaan",
-            label = "Ringkas kerjaan",
-            prompt = "Bantu saya menulis ringkasan catatan rapat dan daftar tindak lanjut hari ini.",
-            category = HabitCategory.SUMMARY,
-            keywords = listOf("ringkas", "rapat", "dokumen", "pdf", "kerjaan")
-        ),
-        PromptShortcutCandidate(
-            id = "rec-caption-ig",
-            label = "Caption Instagram",
-            prompt = "Buatkan 3 variasi caption Instagram yang hangat dan relevan untuk produk lokal.",
-            category = HabitCategory.WRITING,
-            keywords = listOf("caption", "instagram", "sosial", "promosi", "kopi")
-        ),
-        PromptShortcutCandidate(
-            id = "rec-ide-kopi",
-            label = "Ide bisnis kopi",
-            prompt = "Susun konsep dan strategi promosi peluncuran produk kopi spesialti lokal.",
+            id = "rec-sleep-story",
+            label = "Cerita pengantar tidur",
+            prompt = "Buat cerita pengantar tidur singkat dan menenangkan bernuansa Nusantara",
             category = HabitCategory.CREATIVE,
-            keywords = listOf("ide", "bisnis", "kopi", "konsep", "branding")
+            keywords = listOf("cerita", "tidur", "story", "kreatif"),
+            timeSlots = listOf("evening")
         ),
         PromptShortcutCandidate(
-            id = "rec-fokus-harian",
-            label = "Tips fokus harian",
-            prompt = "Beri jadwal kerja fokus 90 menit yang realistis supaya tugas penting cepat selesai.",
+            id = "rec-coffee-biz",
+            label = "Ide bisnis kopi",
+            prompt = "Susun rencana bisnis kedai kopi lokal modal ringan dan proyeksi BEP",
             category = HabitCategory.PLANNING,
-            keywords = listOf("fokus", "jadwal", "produktivitas", "harian", "rencana")
+            keywords = listOf("kopi", "bisnis", "ide", "usaha"),
+            timeSlots = listOf("morning", "afternoon")
+        ),
+        PromptShortcutCandidate(
+            id = "rec-work-summary",
+            label = "Ringkas kerjaan",
+            prompt = "Ringkas daftar pekerjaan minggu ini menjadi 3 prioritas utama",
+            category = HabitCategory.SUMMARY,
+            keywords = listOf("ringkas", "kerja", "laporan", "pdf", "poin"),
+            timeSlots = listOf("morning", "afternoon")
+        ),
+        PromptShortcutCandidate(
+            id = "rec-ig-caption",
+            label = "Caption Instagram",
+            prompt = "Buatkan 3 variasi caption Instagram yang hangat untuk peluncuran produk",
+            category = HabitCategory.WRITING,
+            keywords = listOf("caption", "instagram", "sosmed", "copywriting"),
+            timeSlots = listOf("afternoon", "evening")
+        ),
+        PromptShortcutCandidate(
+            id = "rec-daily-focus",
+            label = "Tips fokus harian",
+            prompt = "Bantu buat jadwal fokus harian 90 menit bebas distraksi",
+            category = HabitCategory.PLANNING,
+            keywords = listOf("fokus", "produktivitas", "jadwal", "harian"),
+            timeSlots = listOf("morning")
+        ),
+        PromptShortcutCandidate(
+            id = "rec-quick-reply",
+            label = "Draf balasan cepat",
+            prompt = "Susun balasan pesan profesional yang ramah dan langsung ke inti",
+            category = HabitCategory.WRITING,
+            keywords = listOf("balas", "email", "pesan", "draf", "memo"),
+            timeSlots = listOf("morning", "afternoon")
         ),
         PromptShortcutCandidate(
             id = "rec-android17-ui",
             label = "UI Android 17 Compose",
-            prompt = "Buatkan konsep layar Android 17 Material 3 Expressive di Jetpack Compose yang bersih.",
+            prompt = "Buatkan konsep layar Android 17 Material 3 Expressive di Jetpack Compose",
             category = HabitCategory.CODING,
-            keywords = listOf("android", "compose", "material", "kotlin", "ui", "apk")
+            target = "studio",
+            keywords = listOf("android", "compose", "kotlin", "material", "sdk", "aplikasi")
         ),
         PromptShortcutCandidate(
-            id = "rec-balasan-cepat",
-            label = "Draf balasan cepat",
-            prompt = "Susun balasan pesan yang sopan, singkat, dan profesional untuk klien.",
-            category = HabitCategory.WRITING,
-            keywords = listOf("balas", "pesan", "email", "klien", "draft")
-        ),
-        PromptShortcutCandidate(
-            id = "rec-ekstrak-pdf",
+            id = "rec-pdf-extract",
             label = "Ekstrak inti PDF",
-            prompt = "Ubah poin utama dokumen PDF menjadi 5 poin aksi yang gampang dipantau.",
+            prompt = "Ekstrak poin keputusan, risiko, dan tindak lanjut dari dokumen PDF ini",
             category = HabitCategory.SUMMARY,
-            keywords = listOf("pdf", "ekstrak", "riset", "dokumen", "poin")
+            keywords = listOf("pdf", "dokumen", "riset", "brief")
         ),
         PromptShortcutCandidate(
-            id = "rec-audit-bug",
-            label = "Audit kode & bug",
-            prompt = "Periksa bug layout, state sync, dan performa pada proyek aplikasi saat ini.",
-            category = HabitCategory.CODING,
-            keywords = listOf("debug", "bug", "kode", "repository", "github", "audit")
-        ),
-        PromptShortcutCandidate(
-            id = "rec-cerita-malam",
-            label = "Cerita pengantar tidur",
-            prompt = "Tuliskan cerita pengantar tidur yang tenang dan hangat untuk dibaca malam ini.",
+            id = "rec-poster-palette",
+            label = "Konsep poster Material You",
+            prompt = "Rancang konsep visual poster modern memakai skema warna dinamis Material You",
             category = HabitCategory.CREATIVE,
-            keywords = listOf("cerita", "malam", "kreatif", "narasi", "tenang")
+            keywords = listOf("poster", "desain", "warna", "visual", "gambar")
         ),
         PromptShortcutCandidate(
-            id = "rec-skrip-suara",
-            label = "Brief via suara",
-            prompt = "Bantu ubah catatan suara acak saya menjadi ringkasan tugas yang rapi.",
-            category = HabitCategory.VOICE,
-            keywords = listOf("suara", "voice", "dikte", "transkrip")
-        ),
-        PromptShortcutCandidate(
-            id = "rec-rencana-web",
-            label = "Struktur Web Responsif",
-            prompt = "Rancang struktur halaman web modern dengan palet Material You dinamis.",
+            id = "rec-bug-audit",
+            label = "Audit kode & bug",
+            prompt = "Analisis alur navigasi dan temukan potensi bug layout atau state pada aplikasi",
             category = HabitCategory.CODING,
-            keywords = listOf("web", "website", "responsif", "material")
+            target = "studio",
+            keywords = listOf("bug", "kode", "web", "react", "kotlin", "perbaiki")
         ),
         PromptShortcutCandidate(
-            id = "rec-mindmap-ide",
-            label = "Peta ide proyek",
-            prompt = "Pecah ide besar proyek ini menjadi milestone mingguan dan daftar file awal.",
+            id = "rec-voice-note",
+            label = "Catatan suara cepat",
+            prompt = "Ubah ide mentah ini menjadi checklist tugas terstruktur untuk hari ini",
+            category = HabitCategory.VOICE,
+            target = "voice",
+            keywords = listOf("suara", "voice", "ide", "checklist")
+        ),
+        PromptShortcutCandidate(
+            id = "rec-sprint-plan",
+            label = "Roadmap MVP 2 minggu",
+            prompt = "Pecah target peluncuran produk 2 minggu menjadi milestone harian",
             category = HabitCategory.PLANNING,
-            keywords = listOf("proyek", "studio", "milestone", "rencana")
+            keywords = listOf("roadmap", "mvp", "sprint", "rencana", "target")
         )
     )
 
-    fun recordInteraction(
+    fun inferCategory(text: String): HabitCategory {
+        val lower = text.lowercase(Locale.ROOT)
+        return when {
+            Regex("android|kotlin|compose|kode|code|bug|web|react|studio|aplikasi|apk").containsMatchIn(lower) -> HabitCategory.CODING
+            Regex("pdf|ringkas|rangkum|dokumen|riset|brief|ekstrak").containsMatchIn(lower) -> HabitCategory.SUMMARY
+            Regex("poster|gambar|desain|cerita|visual|warna|ilustrasi|tidur").containsMatchIn(lower) -> HabitCategory.CREATIVE
+            Regex("rencana|jadwal|fokus|bisnis|roadmap|sprint|mvp|checklist").containsMatchIn(lower) -> HabitCategory.PLANNING
+            Regex("suara|voice|bacakan|rekam").containsMatchIn(lower) -> HabitCategory.VOICE
+            else -> HabitCategory.WRITING
+        }
+    }
+
+    fun recordSignal(
         prefs: NawakUserPrefs,
-        promptText: String,
-        clickedId: String? = null
+        prompt: String,
+        candidateId: String? = null
     ): NawakUserPrefs {
-        val lower = promptText.lowercase()
-        val decayed = prefs.habitCategoryScores.mapValues { (_, v) -> v * 0.885f }.toMutableMap()
+        val inferred = inferCategory(prompt)
+        val nextScores = HabitCategory.entries.associate { cat ->
+            val current = prefs.habitCategoryScores[cat.id] ?: 1.0f
+            val decayed = current * 0.94f
+            val bumped = if (cat == inferred) decayed + 1.4f else decayed
+            cat.id to bumped
+        }
 
-        candidates.forEach { candidate ->
-            val matched = candidate.id == clickedId || candidate.keywords.any { lower.contains(it) }
-            if (matched) {
-                val boost = if (candidate.id == clickedId) 2.4f else 1.25f
-                decayed[candidate.category.id] = (decayed[candidate.category.id] ?: 0f) + boost
+        val nextKeywords = prefs.habitKeywordHits.toMutableMap()
+        prompt.lowercase(Locale.ROOT)
+            .split(Regex("[^a-z0-9]+"))
+            .filter { it.length >= 3 }
+            .take(8)
+            .forEach { tok ->
+                nextKeywords[tok] = minOf(20, (nextKeywords[tok] ?: 0) + 1)
             }
-        }
 
-        val updatedClicked = buildList {
-            if (clickedId != null) add(clickedId)
-            prefs.habitLastClickedIds.filter { it != clickedId }.take(7).forEach { add(it) }
-        }
+        val nextLastClicked = if (candidateId != null) {
+            listOf(candidateId) + prefs.habitLastClickedIds.filter { it != candidateId }
+        } else {
+            prefs.habitLastClickedIds
+        }.take(8)
 
         return prefs.copy(
-            habitCategoryScores = decayed,
-            habitLastClickedIds = updatedClicked,
+            habitCategoryScores = nextScores,
+            habitKeywordHits = nextKeywords,
+            habitLastClickedIds = nextLastClicked,
             habitInteractionCount = prefs.habitInteractionCount + 1
         )
     }
 
-    fun getAdaptiveZigZagRows(
-        prefs: NawakUserPrefs,
-        shuffleNonce: Int
-    ): Pair<String, List<ZigZagShortcutRow>> {
+    private fun currentTimeSlot(): String {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val timeBoosts = when (hour) {
-            in 5..11 -> mapOf(HabitCategory.PLANNING to 1.2f, HabitCategory.SUMMARY to 1.0f)
-            in 12..17 -> mapOf(HabitCategory.CODING to 1.1f, HabitCategory.WRITING to 1.1f)
-            else -> mapOf(HabitCategory.CREATIVE to 1.25f, HabitCategory.VOICE to 0.95f)
+        return when {
+            hour < 12 -> "morning"
+            hour < 18 -> "afternoon"
+            else -> "evening"
         }
+    }
 
-        val seedBase = prefs.habitInteractionCount * 31 + shuffleNonce * 17 + hour
-        val ranked = candidates.mapIndexed { idx, item ->
-            val catScore = prefs.habitCategoryScores[item.category.id] ?: 0f
-            val timeScore = timeBoosts[item.category] ?: 0f
-            val recentIdx = prefs.habitLastClickedIds.indexOf(item.id)
-            val noveltyPenalty = when {
-                recentIdx == 0 -> -1.8f
-                recentIdx > 0 -> -0.6f
-                else -> 0.5f
+    fun buildZigZagRows(
+        prefs: NawakUserPrefs,
+        scrambleSeed: Int,
+        conversationSnippets: List<String> = emptyList(),
+        projectNames: List<String> = emptyList()
+    ): Pair<List<ZigZagShortcutRow>, String> {
+        val slot = currentTimeSlot()
+        val combinedHistory = (conversationSnippets + projectNames).joinToString(" ").lowercase(Locale.ROOT)
+
+        val scored = candidates.map { item ->
+            var score = prefs.habitCategoryScores[item.category.id] ?: 1.0f
+
+            if ("studio" in prefs.focusAreas && item.category == HabitCategory.CODING) score += 0.9f
+            if ("ngobrol" in prefs.focusAreas && (item.category == HabitCategory.WRITING || item.category == HabitCategory.SUMMARY)) {
+                score += 0.7f
             }
-            val jitter = (abs((seedBase + idx * 13) * 2654435761L) % 100L) / 100f
-            val score = catScore * 1.4f + timeScore + noveltyPenalty + jitter * (0.95f + shuffleNonce * 0.25f)
+            if ("voice" in prefs.focusAreas && item.category == HabitCategory.VOICE) score += 0.8f
+            if (slot in item.timeSlots) score += 0.65f
+
+            item.keywords.forEach { kw ->
+                val hit = prefs.habitKeywordHits[kw] ?: 0
+                if (hit > 0) score += hit * 0.45f
+                if (combinedHistory.contains(kw)) score += 0.5f
+            }
+
+            val recentIdx = prefs.habitLastClickedIds.indexOf(item.id)
+            if (recentIdx != -1) {
+                score -= maxOf(0.4f, 2.2f - recentIdx * 0.3f)
+            }
+
+            val hash = abs((item.id.hashCode() * 31 + scrambleSeed * 97 + prefs.habitInteractionCount * 17) % 100) / 100f
+            score += hash * 1.45f
             item to score
         }.sortedByDescending { it.second }.map { it.first }
 
-        // Scramble top 6 across 3 zig-zag rows (alternating alignments)
-        val picked = ranked.take(6).toMutableList()
-        if (shuffleNonce % 2 == 1 && picked.size >= 6) {
-            val tmp = picked[0]; picked[0] = picked[2]; picked[2] = tmp
-            val tmp2 = picked[1]; picked[1] = picked[4]; picked[4] = tmp2
-        }
-
+        val topSix = scored.take(6)
+        val alignments = if (scrambleSeed % 2 == 0) listOf(0, 1, 2) else listOf(1, 0, 2)
         val rows = listOf(
-            ZigZagShortcutRow(alignMode = 0, items = picked.subList(0, 2)),
-            ZigZagShortcutRow(alignMode = 1, items = picked.subList(2, 4)),
-            ZigZagShortcutRow(alignMode = 2, items = picked.subList(4, 6))
-        )
+            ZigZagShortcutRow(alignments[0], topSix.subList(0, minOf(2, topSix.size))),
+            ZigZagShortcutRow(alignments[1], if (topSix.size > 2) topSix.subList(2, minOf(4, topSix.size)) else emptyList()),
+            ZigZagShortcutRow(alignments[2], if (topSix.size > 4) topSix.subList(4, minOf(6, topSix.size)) else emptyList())
+        ).filter { it.items.isNotEmpty() }
 
-        val topCat = prefs.habitCategoryScores.maxByOrNull { it.value }?.key
-        val summary = when (topCat) {
-            HabitCategory.CODING.id -> "Dipersonalisasi dari kebiasaan coding & Android kamu"
-            HabitCategory.WRITING.id -> "Dipersonalisasi dari kebiasaan menulis & komunikasi"
-            HabitCategory.SUMMARY.id -> "Dipersonalisasi dari rutinitas ringkasan & dokumen"
-            HabitCategory.CREATIVE.id -> "Dipersonalisasi dari eksplorasi ide & konten kreatif"
-            HabitCategory.PLANNING.id -> "Dipersonalisasi dari jadwal fokus & perencanaanmu"
-            HabitCategory.VOICE.id -> "Dipersonalisasi dari interaksi suara & catatan cepat"
-            else -> "Berubah dinamis mengikuti cache & kebiasaanmu"
+        val topCategory = HabitCategory.entries.maxByOrNull { prefs.habitCategoryScores[it.id] ?: 1.0f } ?: HabitCategory.WRITING
+        val lang = prefs.resolvedLanguage()
+        val categoryLabel = when (topCategory) {
+            HabitCategory.WRITING -> if (lang == "en") "Writing & Copy" else "Penulisan & Komunikasi"
+            HabitCategory.SUMMARY -> if (lang == "en") "Summaries & Research" else "Ringkasan & Riset"
+            HabitCategory.CODING -> if (lang == "en") "Coding & App Studio" else "Coding & Android Studio"
+            HabitCategory.CREATIVE -> if (lang == "en") "Creative & Visual" else "Kreatif & Visual"
+            HabitCategory.PLANNING -> if (lang == "en") "Planning & Focus" else "Strategi & Fokus"
+            HabitCategory.VOICE -> if (lang == "en") "Quick Voice Flows" else "Aksi Suara Cepat"
         }
 
-        return summary to rows
+        val summaryText = if (prefs.habitInteractionCount > 0) {
+            if (lang == "en") "Adapted from your cache · $categoryLabel"
+            else "Disesuaikan dari kebiasaanmu · $categoryLabel"
+        } else {
+            if (lang == "en") "Adapts automatically to your cache & activity"
+            else "Berubah dinamis mengikuti cache & kebiasaanmu"
+        }
+
+        return rows to summaryText
     }
 }
