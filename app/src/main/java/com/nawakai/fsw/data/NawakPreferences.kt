@@ -9,13 +9,16 @@ import com.nawakai.fsw.ui.theme.NawakThemeMode
 @Immutable
 data class NawakUserPrefs(
     val themeMode: NawakThemeMode = NawakThemeMode.SYSTEM,
-    val palette: NawakPalette = NawakPalette.SKY,
-    val dynamicColor: Boolean = false,
+    val palette: NawakPalette = NawakPalette.MATERIAL_YOU,
+    val dynamicColor: Boolean = true,
     val dynamicSeedHex: String = "SYSTEM",
     val reducedMotion: Boolean = false,
     val nickname: String = "",
     val language: String = "id",
     val memoryEnabled: Boolean = false,
+    val notificationsEnabled: Boolean = true,
+    val preferredVoice: String = "Nawak Warm",
+    val speechRate: Float = 1.0f,
     val onboardingCompleted: Boolean = false,
     val iconVariant: String = "Default Master",
     val pinnedChatIds: Set<String> = setOf("conv-caption-ig"),
@@ -25,16 +28,32 @@ data class NawakUserPrefs(
 )
 
 class NawakPreferencesStore(context: Context) {
+    private val appCtx = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("nawakai_prefs_v3", Context.MODE_PRIVATE)
+        appCtx.getSharedPreferences("nawakai_prefs_v4", Context.MODE_PRIVATE)
 
     fun load(): NawakUserPrefs {
-        val rawPalette = NawakPalette.fromId(prefs.getString("palette_id", NawakPalette.SKY.id))
-        val rawDynamic = prefs.getBoolean("dynamic_color", false)
+        val isInitializedV4 = prefs.getBoolean("v4_initialized", false)
+        val source: SharedPreferences = if (!isInitializedV4) {
+            appCtx.getSharedPreferences("nawakai_prefs_v3", Context.MODE_PRIVATE)
+        } else {
+            prefs
+        }
+
+        val rawPalette = if (!isInitializedV4) {
+            NawakPalette.MATERIAL_YOU
+        } else {
+            NawakPalette.fromId(source.getString("palette_id", NawakPalette.MATERIAL_YOU.id))
+        }
+        val rawDynamic = if (!isInitializedV4) {
+            true
+        } else {
+            source.getBoolean("dynamic_color", true)
+        }
         val syncedDynamic = rawDynamic || rawPalette == NawakPalette.MATERIAL_YOU
         val syncedPalette = if (syncedDynamic) NawakPalette.MATERIAL_YOU else rawPalette
 
-        val scoresRaw = prefs.getString("habit_scores", "") ?: ""
+        val scoresRaw = source.getString("habit_scores", "") ?: ""
         val parsedScores = scoresRaw
             .split(";")
             .mapNotNull { entry ->
@@ -46,32 +65,39 @@ class NawakPreferencesStore(context: Context) {
             }
             .toMap()
 
-        val lastClickedRaw = prefs.getString("habit_last_clicked", "") ?: ""
+        val lastClickedRaw = source.getString("habit_last_clicked", "") ?: ""
         val parsedLastClicked = lastClickedRaw
             .split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-        val pinnedSet = prefs.getStringSet("pinned_chat_ids", setOf("conv-caption-ig"))
+        val pinnedSet = source.getStringSet("pinned_chat_ids", setOf("conv-caption-ig"))
             ?.toSet()
             ?: setOf("conv-caption-ig")
 
-        return NawakUserPrefs(
-            themeMode = NawakThemeMode.fromId(prefs.getString("theme_mode", NawakThemeMode.SYSTEM.id)),
+        val loaded = NawakUserPrefs(
+            themeMode = NawakThemeMode.fromId(source.getString("theme_mode", NawakThemeMode.SYSTEM.id)),
             palette = syncedPalette,
             dynamicColor = syncedDynamic,
-            dynamicSeedHex = prefs.getString("dynamic_seed_hex", "SYSTEM") ?: "SYSTEM",
-            reducedMotion = prefs.getBoolean("reduced_motion", false),
-            nickname = prefs.getString("nickname", "") ?: "",
-            language = prefs.getString("language", "id") ?: "id",
-            memoryEnabled = prefs.getBoolean("memory_enabled", false),
-            onboardingCompleted = prefs.getBoolean("onboarding_completed", false),
-            iconVariant = prefs.getString("icon_variant", "Default Master") ?: "Default Master",
+            dynamicSeedHex = source.getString("dynamic_seed_hex", "SYSTEM") ?: "SYSTEM",
+            reducedMotion = source.getBoolean("reduced_motion", false),
+            nickname = source.getString("nickname", "") ?: "",
+            language = source.getString("language", "id") ?: "id",
+            memoryEnabled = source.getBoolean("memory_enabled", false),
+            notificationsEnabled = source.getBoolean("notifications_enabled", true),
+            preferredVoice = source.getString("preferred_voice", "Nawak Warm") ?: "Nawak Warm",
+            speechRate = source.getFloat("speech_rate", 1.0f),
+            onboardingCompleted = source.getBoolean("onboarding_completed", false),
+            iconVariant = source.getString("icon_variant", "Default Master") ?: "Default Master",
             pinnedChatIds = pinnedSet,
             habitCategoryScores = parsedScores,
             habitLastClickedIds = parsedLastClicked,
-            habitInteractionCount = prefs.getInt("habit_interaction_count", 0)
+            habitInteractionCount = source.getInt("habit_interaction_count", 0)
         )
+        if (!isInitializedV4) {
+            save(loaded)
+        }
+        return loaded
     }
 
     fun save(state: NawakUserPrefs) {
@@ -83,6 +109,7 @@ class NawakPreferencesStore(context: Context) {
         val clickedEncoded = state.habitLastClickedIds.take(8).joinToString(",")
 
         prefs.edit()
+            .putBoolean("v4_initialized", true)
             .putString("theme_mode", state.themeMode.id)
             .putString("palette_id", syncedPalette.id)
             .putBoolean("dynamic_color", syncedDynamic)
@@ -91,6 +118,9 @@ class NawakPreferencesStore(context: Context) {
             .putString("nickname", state.nickname)
             .putString("language", state.language)
             .putBoolean("memory_enabled", state.memoryEnabled)
+            .putBoolean("notifications_enabled", state.notificationsEnabled)
+            .putString("preferred_voice", state.preferredVoice)
+            .putFloat("speech_rate", state.speechRate)
             .putBoolean("onboarding_completed", state.onboardingCompleted)
             .putString("icon_variant", state.iconVariant)
             .putStringSet("pinned_chat_ids", state.pinnedChatIds)

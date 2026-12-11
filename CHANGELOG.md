@@ -8,6 +8,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.5.0-beta] - 2026-12-11
+
+### Changed
+- **1000% UI/UX & Theme Parity (Preview, Web & Android APK)**: Defaulted all three surfaces to **Android 17 Material You** + **Material 3 Expressive** (`SDK 37`, `versionCode 9`, `versionName "0.5.0-beta"`), matching Bento colors, dark/light system surfaces, and component hierarchy identically.
+- **Home Screen Cleanup**: Removed the Quick Intent Router bar and decorative SVG waves/ambient blur for a clean theme-driven background, while showing 4 recent History items (`conversations` + `projects`).
+- **Auto-Scrambled Ngobrol Shortcuts**: Removed the manual `"Acak"` button; adaptive zig-zag prompt pills now auto-scramble on every app/chat open based on local habit cache.
+- **Single-Back Stacked Submenu Headers & Global Back Guard**: Removed duplicate mobile back buttons and lifted parent titles (`Settings` / `NawakStudio`) cleanly above submenu titles; implemented full `BackHandler` / `popstate` guard so Back steps through drawers, submenus, and tabs to Home before exiting.
+- **Transparent Floating Composer & Drawer Footer**: Made the Ngobrol bottom composer wrapper and detached `+` button 100% transparent over scrollable chat content with smooth dynamic multiline expansion, and removed the gradient backdrop + avatar outer border ring in the App Drawer footer.
+
 ### Added
 - Upgraded Android project globally to **Android 17 (API/SDK 37)** with AGP `9.5.3`, Gradle `9.9.3`, Compose BOM `2026.11.01`, Material 3 `1.5.0` (`MaterialExpressiveTheme`), `enableEdgeToEdge()`, and predictive back (`android:enableOnBackInvokedCallback="true"`).
 - Added **Material You** as an official sixth app theme across both Android and Web, synced with dynamic wallpaper seed generation (`#2563EB` / system wallpaper + live seed swatches).

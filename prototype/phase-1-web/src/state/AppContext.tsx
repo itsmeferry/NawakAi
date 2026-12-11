@@ -25,6 +25,7 @@ import type {
   RouteId,
   RoutingResult,
   SemanticTokenSet,
+  SettingsSection,
   SettingsState,
   SharedTask,
   SkillItem,
@@ -35,8 +36,8 @@ import type {
 } from '../types/nawakai';
 import { resolveLanguage } from '../utils/i18n';
 
-const STORAGE_KEY = 'nawakai_vnext_phase1_v3';
-const LEGACY_STORAGE_KEY = 'nawakai_vnext_phase1_v2';
+const STORAGE_KEY = 'nawakai_vnext_phase1_v4';
+const LEGACY_STORAGE_KEYS = ['nawakai_vnext_phase1_v3', 'nawakai_vnext_phase1_v2'];
 
 interface PersistedState {
   onboarding: OnboardingState;
@@ -57,7 +58,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     language: 'auto',
     nickname: '',
     themeMode: 'system',
-    appColorTheme: 'sky',
+    appColorTheme: 'material_you',
     surfaceStyle: 'glass',
     appIconStyle: '00_default_master_icon',
     focusAreas: ['ngobrol', 'studio'],
@@ -77,7 +78,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     notificationsEnabled: true,
     taskAlertsEnabled: true,
     saveLocalHistory: true,
-    dynamicColorPreview: false,
+    dynamicColorPreview: true,
     dynamicSeedHex: '#2563EB',
     micPermissionSimulated: false,
     filesPermissionSimulated: true,
@@ -88,27 +89,43 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
 
 function loadInitialState(): PersistedState {
   try {
-    const raw =
-      localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+    const v4Raw = localStorage.getItem(STORAGE_KEY);
+    const legacyRaw = !v4Raw
+      ? LEGACY_STORAGE_KEYS.map((k) => localStorage.getItem(k)).find(Boolean) ?? null
+      : null;
+    const raw = v4Raw || legacyRaw;
     if (!raw) return DEFAULT_PERSISTED_STATE;
+    const isLegacyMigration = !v4Raw && Boolean(legacyRaw);
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const rawOnboarding = parsed.onboarding ?? ({} as Partial<OnboardingState>);
     const mergedSettings: SettingsState = {
       ...DEFAULT_PERSISTED_STATE.settings,
       ...(parsed.settings ?? {}),
     };
-    const effectiveThemeId: AppColorThemeId =
-      rawOnboarding.appColorTheme === 'material_you' ||
-      (!rawOnboarding.appColorTheme && mergedSettings.dynamicColorPreview)
+    const effectiveThemeId: AppColorThemeId = isLegacyMigration
+      ? 'material_you'
+      : rawOnboarding.appColorTheme === 'material_you' ||
+          (!rawOnboarding.appColorTheme && mergedSettings.dynamicColorPreview)
         ? 'material_you'
-        : rawOnboarding.appColorTheme ?? 'sky';
+        : rawOnboarding.appColorTheme ?? 'material_you';
+    const effectiveThemeMode: ThemeMode = isLegacyMigration
+      ? 'system'
+      : rawOnboarding.themeMode ?? 'system';
     const resolvedTheme = resolvePaletteTheme(effectiveThemeId, mergedSettings.dynamicSeedHex);
     const resolvedIcon = resolveIconStyle(rawOnboarding.appIconStyle);
     const saveHistory = mergedSettings.saveLocalHistory !== false;
-    const loadedConversations =
+
+    let loadedConversations =
       saveHistory && Array.isArray(parsed.conversations)
         ? parsed.conversations
         : DEFAULT_PERSISTED_STATE.conversations;
+
+    if (isLegacyMigration && saveHistory && Array.isArray(parsed.conversations)) {
+      const existingIds = new Set(loadedConversations.map((c) => c.id));
+      const missingSeeds = INITIAL_CONVERSATIONS.filter((c) => !existingIds.has(c.id));
+      loadedConversations = [...loadedConversations, ...missingSeeds];
+    }
+
     return {
       ...DEFAULT_PERSISTED_STATE,
       ...parsed,
@@ -120,6 +137,7 @@ function loadInitialState(): PersistedState {
       onboarding: {
         ...DEFAULT_PERSISTED_STATE.onboarding,
         ...rawOnboarding,
+        themeMode: effectiveThemeMode,
         appColorTheme: resolvedTheme.id,
         appIconStyle: resolvedIcon.id,
       },
@@ -136,8 +154,15 @@ function loadInitialState(): PersistedState {
 interface AppContextValue {
   route: RouteId;
   navigate: (route: RouteId) => void;
+  goBack: () => boolean;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
+  settingsSection: SettingsSection;
+  setSettingsSection: (section: SettingsSection) => void;
+  settingsDetailOpen: boolean;
+  setSettingsDetailOpen: (open: boolean) => void;
+  studioViewMode: 'list' | 'workspace';
+  setStudioViewMode: (mode: 'list' | 'workspace') => void;
   splashDone: boolean;
   dismissSplash: () => void;
 
@@ -237,12 +262,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [persisted, setPersisted] = useState<PersistedState>(loadInitialState);
   const [route, setRoute] = useState<RouteId>('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('personalization');
+  const [settingsDetailOpen, setSettingsDetailOpen] = useState(false);
+  const [studioViewMode, setStudioViewMode] = useState<'list' | 'workspace'>('list');
   const [splashDone, setSplashDone] = useState(false);
   const [draftComposerText, setDraftComposerText] = useState('');
   const [isGeneratingReply, setIsGeneratingReply] = useState(false);
   const [habitVersion, setHabitVersion] = useState(0);
   const replyTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const guardPushedRef = useRef<boolean>(false);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
@@ -351,9 +380,134 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const navigate = (nextRoute: RouteId) => {
+    if (nextRoute === 'settings') {
+      setSettingsDetailOpen(false);
+    }
+    if (nextRoute === 'studio') {
+      setStudioViewMode('list');
+    }
     setRoute(nextRoute);
     setDrawerOpen(false);
   };
+
+  const goBack = (): boolean => {
+    if (previewArtifact) {
+      setPreviewArtifact(null);
+      return true;
+    }
+    if (drawerOpen) {
+      setDrawerOpen(false);
+      return true;
+    }
+    if (!persisted.onboarding.completed) {
+      if (persisted.onboarding.currentStep > 0) {
+        updateOnboarding({ currentStep: persisted.onboarding.currentStep - 1 });
+        return true;
+      }
+      return false;
+    }
+    if (route === 'settings' && settingsDetailOpen) {
+      setSettingsDetailOpen(false);
+      return true;
+    }
+    if (route === 'studio' && studioViewMode === 'workspace') {
+      setStudioViewMode('list');
+      return true;
+    }
+    if (route !== 'home') {
+      setRoute('home');
+      return true;
+    }
+    return false;
+  };
+
+  const isAtRoot =
+    !previewArtifact &&
+    !drawerOpen &&
+    (persisted.onboarding.completed
+      ? route === 'home' && !settingsDetailOpen && studioViewMode === 'list'
+      : persisted.onboarding.currentStep === 0);
+
+  const navSnapshotRef = useRef({
+    isAtRoot,
+    previewArtifact,
+    drawerOpen,
+    onboardingCompleted: persisted.onboarding.completed,
+    onboardingStep: persisted.onboarding.currentStep,
+    route,
+    settingsDetailOpen,
+    studioViewMode,
+  });
+
+  navSnapshotRef.current = {
+    isAtRoot,
+    previewArtifact,
+    drawerOpen,
+    onboardingCompleted: persisted.onboarding.completed,
+    onboardingStep: persisted.onboarding.currentStep,
+    route,
+    settingsDetailOpen,
+    studioViewMode,
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!isAtRoot && !guardPushedRef.current) {
+      window.history.pushState({ nawakGuard: true }, '');
+      guardPushedRef.current = true;
+    }
+  }, [isAtRoot]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const snap = navSnapshotRef.current;
+      if (snap.isAtRoot) {
+        guardPushedRef.current = false;
+        return;
+      }
+
+      let willStillHaveBack = false;
+      if (snap.previewArtifact) {
+        setPreviewArtifact(null);
+        willStillHaveBack =
+          snap.drawerOpen ||
+          !snap.onboardingCompleted
+            ? snap.onboardingStep > 0
+            : snap.route !== 'home' || snap.settingsDetailOpen || snap.studioViewMode === 'workspace';
+      } else if (snap.drawerOpen) {
+        setDrawerOpen(false);
+        willStillHaveBack = !snap.onboardingCompleted
+          ? snap.onboardingStep > 0
+          : snap.route !== 'home' || snap.settingsDetailOpen || snap.studioViewMode === 'workspace';
+      } else if (!snap.onboardingCompleted) {
+        if (snap.onboardingStep > 0) {
+          const nextStep = snap.onboardingStep - 1;
+          updateOnboarding({ currentStep: nextStep });
+          willStillHaveBack = nextStep > 0;
+        }
+      } else if (snap.route === 'settings' && snap.settingsDetailOpen) {
+        setSettingsDetailOpen(false);
+        willStillHaveBack = true;
+      } else if (snap.route === 'studio' && snap.studioViewMode === 'workspace') {
+        setStudioViewMode('list');
+        willStillHaveBack = true;
+      } else if (snap.route !== 'home') {
+        setRoute('home');
+        willStillHaveBack = false;
+      }
+
+      if (willStillHaveBack) {
+        window.history.pushState({ nawakGuard: true }, '');
+        guardPushedRef.current = true;
+      } else {
+        guardPushedRef.current = false;
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const updateOnboarding = (patch: Partial<OnboardingState>) => {
     setPersisted((prev) => ({
@@ -790,6 +944,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       tasks: [newTask, ...prev.tasks],
       activeTaskId: taskId,
     }));
+    setStudioViewMode('workspace');
     setRoute('studio');
     return projectId;
   };
@@ -1196,8 +1351,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         route,
         navigate,
+        goBack,
         drawerOpen,
         setDrawerOpen,
+        settingsSection,
+        setSettingsSection,
+        settingsDetailOpen,
+        setSettingsDetailOpen,
+        studioViewMode,
+        setStudioViewMode,
         splashDone,
         dismissSplash: () => setSplashDone(true),
         onboarding: persisted.onboarding,

@@ -37,11 +37,12 @@ export const StudioView: React.FC = () => {
     tasks,
     draftComposerText,
     setDraftComposerText,
+    studioViewMode: viewMode,
+    setStudioViewMode: setViewMode,
     showToast,
   } = useApp();
 
   const t = COPY[activeLanguage];
-  const [viewMode, setViewMode] = useState<'list' | 'workspace'>('list');
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
   const [newType, setNewType] = useState<StudioProjectType>('android');
@@ -182,9 +183,9 @@ export const StudioView: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-              NawakStudio · Workspace Pembangunan Produk
+              Workspace Pembangunan Produk · Demo Lokal
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">
               Project & Workspace
             </h1>
           </div>
@@ -526,7 +527,7 @@ export const StudioView: React.FC = () => {
   /* Studio Multi-Panel Workspace */
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      {/* Studio Workspace Top Bar */}
+      {/* Studio Workspace Top Bar (Mobile uses AppShell single-back header) */}
       <div
         style={{
           backgroundColor: 'var(--md-surface)',
@@ -540,12 +541,14 @@ export const StudioView: React.FC = () => {
             type="button"
             onClick={() => setViewMode('list')}
             aria-label="Kembali ke daftar project"
-            className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 m3-transition m3-pressable"
+            className="hidden lg:inline-flex min-h-[40px] min-w-[40px] rounded-xl hover:bg-[var(--md-selected)] items-center justify-center shrink-0 m3-transition m3-pressable"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <div className="font-display font-semibold text-sm truncate">{activeProject.name}</div>
+            <div className="hidden lg:block font-display font-semibold text-sm truncate">
+              {activeProject.name}
+            </div>
             <div
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="text-xs truncate flex items-center gap-1.5"

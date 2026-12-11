@@ -38,8 +38,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const {
     route,
     navigate,
+    goBack,
     drawerOpen,
     setDrawerOpen,
+    settingsSection,
+    settingsDetailOpen,
+    studioViewMode,
+    projects,
+    activeProjectId,
     onboarding,
     activeLanguage,
     activeThemeResolved,
@@ -132,6 +138,28 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     profile: 'Profile',
     about: 'Help & About',
   };
+
+  const settingsSectionLabels: Record<string, string> = {
+    personalization: 'Personalization',
+    account: 'Account & Profile',
+    language: 'App Language',
+    voice: 'Voice Preferences',
+    notifications: 'Notifications',
+    data: 'Data Controls',
+    privacy: 'Privacy & Permissions',
+    connected: 'Connected Services',
+    about: 'About NawakAi',
+  };
+
+  const activeStudioProject =
+    projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
+
+  const subHeader =
+    route === 'settings' && settingsDetailOpen
+      ? { parent: 'Settings', title: settingsSectionLabels[settingsSection] || 'Personalization' }
+      : route === 'studio' && studioViewMode === 'workspace' && activeStudioProject
+        ? { parent: 'NawakStudio', title: activeStudioProject.name }
+        : null;
 
   const userInitial = (onboarding.nickname.trim() || 'N')[0].toUpperCase();
 
@@ -408,13 +436,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
       </div>
 
-      {/* Floating Sticky Bottom Bar matching Image 1: Pill "Obrolan" CTA + Circular Initials Avatar */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pb-safe pb-3 pt-8"
-        style={{
-          background:
-            'linear-gradient(to top, var(--md-navigation-container) 58%, transparent 100%)',
-        }}
-      >
+      {/* Floating Sticky Bottom Bar: Fully Transparent Backdrop + Detached "Obrolan" Pill & Clean Initials Circle */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pb-safe pb-3 pt-4 bg-transparent">
         {/* Account & Utilities Popover above the avatar */}
         {accountSheetOpen && (
           <div
@@ -481,20 +504,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             onClick={() => setAccountSheetOpen((v) => !v)}
             aria-label="Menu akun, pengaturan, dan bantuan"
             style={{
-              backgroundColor: 'var(--md-surface-container-high)',
-              borderColor: 'var(--md-outline-variant)',
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
             }}
-            className="w-11 h-11 rounded-full border p-1 inline-flex items-center justify-center shadow-sm m3-transition m3-pressable"
+            className="w-11 h-11 rounded-full text-sm font-bold inline-flex items-center justify-center shadow-md m3-transition m3-pressable hover:opacity-95"
           >
-            <span
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-              }}
-              className="w-full h-full rounded-full text-xs font-bold inline-flex items-center justify-center"
-            >
-              {userInitial}
-            </span>
+            {userInitial}
           </button>
         </div>
       </div>
@@ -556,23 +571,42 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
-                onClick={() => navigate('home')}
-                aria-label="Kembali ke Beranda"
-                className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+                onClick={() => goBack()}
+                aria-label="Kembali"
+                className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Buka menu navigasi"
-                className="lg:hidden min-h-[42px] min-w-[42px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-              <span className="font-display font-semibold text-base truncate pl-1">
-                {routeTitles[route]}
-              </span>
+              {!subHeader && (
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  aria-label="Buka menu navigasi"
+                  className="lg:hidden min-h-[42px] min-w-[42px] rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+              )}
+              {subHeader ? (
+                <div className="min-w-0 pl-0.5 leading-tight">
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-[11px] font-medium truncate lg:hidden"
+                  >
+                    {subHeader.parent}
+                  </div>
+                  <div className="font-display font-semibold text-base truncate lg:hidden">
+                    {subHeader.title}
+                  </div>
+                  <span className="hidden lg:inline font-display font-semibold text-base truncate pl-1">
+                    {routeTitles[route]}
+                  </span>
+                </div>
+              ) : (
+                <span className="font-display font-semibold text-base truncate pl-1">
+                  {routeTitles[route]}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2 shrink-0">

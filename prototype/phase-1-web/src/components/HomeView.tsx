@@ -1,7 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
-  AlertTriangle,
-  ArrowRight,
   ArrowUpRight,
   AudioLines,
   CheckCircle2,
@@ -10,13 +8,10 @@ import {
   MessageSquare,
   Moon,
   Plus,
-  Send,
   Sparkles,
   Sun,
 } from 'lucide-react';
-import { routeIntent } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
-import type { RoutingResult } from '../types/nawakai';
 import { NawakAppIcon } from './MascotAvatar';
 
 export const HomeView: React.FC = () => {
@@ -32,12 +27,8 @@ export const HomeView: React.FC = () => {
     createNewChat,
     setActiveConversationId,
     setActiveProjectId,
-    createRoutedTask,
-    showToast,
+    setStudioViewMode,
   } = useApp();
-
-  const [prompt, setPrompt] = useState('');
-  const [routingPreview, setRoutingPreview] = useState<RoutingResult | null>(null);
 
   const greetingName = onboarding.nickname || 'Nawak';
 
@@ -47,75 +38,48 @@ export const HomeView: React.FC = () => {
       : 'Bagaimana Nawak bisa\nmembantu hari ini?';
   }, [activeLanguage]);
 
-  const handleAnalyzeRoute = (customText?: string) => {
-    const targetText = (customText ?? prompt).trim();
-    if (!targetText) return;
-    if (customText !== undefined) setPrompt(customText);
-    setRoutingPreview(
-      routeIntent({
-        text: targetText,
-        originSurface: 'Home',
-      })
-    );
-  };
+  const historyItems = useMemo(() => {
+    type HistoryEntry = {
+      kind: 'conv' | 'proj';
+      id: string;
+      title: string;
+      subtitle: string;
+      isVoice: boolean;
+    };
+    const convEntries: HistoryEntry[] = conversations.map((conv) => ({
+      kind: 'conv',
+      id: conv.id,
+      title: conv.title,
+      subtitle: conv.previewText,
+      isVoice: conv.originSurface === 'Voice',
+    }));
+    const projEntries: HistoryEntry[] = projects.map((proj) => ({
+      kind: 'proj',
+      id: proj.id,
+      title: proj.name,
+      subtitle: `${proj.status} · ${proj.type.toUpperCase()}`,
+      isVoice: false,
+    }));
 
-  const handleExecuteRouted = (forcedDest?: 'NGOBROL' | 'STUDIO') => {
-    if (!prompt.trim()) return;
-    const finalRouting: RoutingResult = forcedDest
-      ? routeIntent({
-          text: prompt,
-          originSurface: 'Home',
-          forcedMode: forcedDest,
-        })
-      : routingPreview!;
-
-    if (finalRouting.destination === 'NEEDS_CLARIFICATION') {
-      return;
+    const picked: HistoryEntry[] = [];
+    const maxConv = Math.min(convEntries.length, projEntries.length > 0 ? 3 : 4);
+    picked.push(...convEntries.slice(0, maxConv));
+    const maxProj = Math.min(projEntries.length, 4 - picked.length);
+    picked.push(...projEntries.slice(0, maxProj));
+    if (picked.length < 4 && convEntries.length > maxConv) {
+      picked.push(...convEntries.slice(maxConv, 4 - picked.length + maxConv));
     }
+    return picked.slice(0, 4);
+  }, [conversations, projects]);
 
-    const res = createRoutedTask({
-      prompt,
-      originSurface: 'Ngobrol',
-      routing: finalRouting,
-    });
-    setPrompt('');
-    setRoutingPreview(null);
-
-    if (res.projectId) {
-      navigate('studio');
-      showToast('Tugas diarahkan ke NawakStudio (Preview lokal).');
-    } else {
-      navigate('ngobrol');
-      showToast('Tugas dimulai di NawakNgobrol (Preview lokal).');
-    }
-  };
-
-  const hasHistory = conversations.length > 0 || projects.length > 0;
+  const hasHistory = historyItems.length > 0;
 
   return (
-    <div className="relative min-h-full overflow-hidden">
-      {/* Topographic Wave Lines Backdrop consuming semantic primary token */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 right-0 w-[340px] sm:w-[480px] h-[280px] opacity-25 dark:opacity-20"
-        style={{ color: 'var(--md-primary)' }}
-      >
-        <svg viewBox="0 0 400 260" fill="none" className="w-full h-full">
-          <path d="M40 -10 C 120 80, 230 40, 390 150" stroke="currentColor" strokeWidth="1" />
-          <path d="M80 -20 C 150 90, 260 60, 410 175" stroke="currentColor" strokeWidth="1" />
-          <path d="M120 -20 C 185 100, 290 80, 420 200" stroke="currentColor" strokeWidth="1" />
-          <path d="M165 -20 C 225 110, 320 100, 420 225" stroke="currentColor" strokeWidth="1" />
-        </svg>
-      </div>
-
-      {/* Subtle ambient glow harmonized with active theme orb glow */}
-      <div
-        aria-hidden="true"
-        style={{ backgroundColor: 'var(--md-voice-orb-glow)' }}
-        className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full blur-3xl opacity-35"
-      />
-
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-2.5 pb-5 space-y-4">
+    <div
+      style={{ backgroundColor: 'var(--md-background)' }}
+      className="relative min-h-full overflow-hidden"
+    >
+      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-2.5 pb-6 space-y-4">
         {/* Clean Header (No bottom navbar) */}
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -314,130 +278,7 @@ export const HomeView: React.FC = () => {
           </button>
         </section>
 
-        {/* Quick Intent Router Bar */}
-        <section className="space-y-3">
-          <div
-            style={{
-              backgroundColor: 'var(--md-composer-surface)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="rounded-full border p-1.5 pl-4 flex items-center gap-2 shadow-sm nawak-card-surface"
-          >
-            <input
-              type="text"
-              value={prompt}
-              onChange={(e) => {
-                setPrompt(e.target.value);
-                if (routingPreview) setRoutingPreview(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAnalyzeRoute();
-                }
-              }}
-              placeholder="Coba ketik tujuan Anda (router otomatis)..."
-              className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm focus:outline-none placeholder:opacity-60"
-            />
-            <button
-              type="button"
-              onClick={() => handleAnalyzeRoute()}
-              disabled={!prompt.trim()}
-              aria-label="Analisis tujuan"
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-              }}
-              className="min-h-[40px] px-4 rounded-full disabled:opacity-40 text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable shrink-0"
-            >
-              <span>Rute</span>
-              <Send className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {routingPreview && (
-            <div
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-primary)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="rounded-2xl border p-4 space-y-3 nawak-card-surface"
-            >
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold">
-                  {routingPreview.destination === 'NEEDS_CLARIFICATION'
-                    ? 'Butuh klarifikasi singkat'
-                    : `Disarankan: ${
-                        routingPreview.destination === 'STUDIO' ? 'NawakStudio' : 'NawakNgobrol'
-                      }`}
-                </span>
-                <span
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="font-mono text-[11px]"
-                >
-                  PREVIEW_ONLY
-                </span>
-              </div>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                {routingPreview.clarificationPrompt || routingPreview.reason}
-              </p>
-              {routingPreview.requiresApproval && (
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-warning-container)',
-                    color: 'var(--md-on-warning-container)',
-                  }}
-                  className="p-2.5 rounded-xl text-xs flex items-start gap-2"
-                >
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{routingPreview.approvalReason}</span>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {routingPreview.destination !== 'NEEDS_CLARIFICATION' && (
-                  <button
-                    type="button"
-                    onClick={() => handleExecuteRouted()}
-                    style={{
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
-                    }}
-                    className="min-h-[38px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
-                  >
-                    Lanjutkan
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleExecuteRouted('NGOBROL')}
-                  style={{
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="min-h-[38px] px-3 rounded-xl border text-xs font-medium m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-                >
-                  Ke Ngobrol
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleExecuteRouted('STUDIO')}
-                  style={{
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="min-h-[38px] px-3 rounded-xl border text-xs font-medium m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-                >
-                  Ke Studio
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* History List (Compact 2-item preview for comfortable canvas proportions) */}
+        {/* History List (Displays at least 4 items from conversations & projects) */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-semibold text-base">History</h2>
@@ -477,15 +318,32 @@ export const HomeView: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-2">
-              {conversations.slice(0, projects.length > 0 ? 1 : 2).map((conv) => {
-                const isVoice = conv.originSurface === 'Voice';
+              {historyItems.map((item) => {
+                const bg =
+                  item.kind === 'proj'
+                    ? 'var(--md-bento-studio-bg)'
+                    : item.isVoice
+                      ? 'var(--md-bento-voice-bg)'
+                      : 'var(--md-bento-ngobrol-bg)';
+                const fg =
+                  item.kind === 'proj'
+                    ? 'var(--md-bento-studio-fg)'
+                    : item.isVoice
+                      ? 'var(--md-bento-voice-fg)'
+                      : 'var(--md-bento-ngobrol-fg)';
                 return (
                   <button
-                    key={conv.id}
+                    key={`${item.kind}-${item.id}`}
                     type="button"
                     onClick={() => {
-                      setActiveConversationId(conv.id);
-                      navigate('ngobrol');
+                      if (item.kind === 'conv') {
+                        setActiveConversationId(item.id);
+                        navigate('ngobrol');
+                      } else {
+                        navigate('studio');
+                        setActiveProjectId(item.id);
+                        setStudioViewMode('workspace');
+                      }
                     }}
                     style={{
                       backgroundColor: 'var(--md-surface-container-low)',
@@ -496,29 +354,24 @@ export const HomeView: React.FC = () => {
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        style={{
-                          backgroundColor: isVoice
-                            ? 'var(--md-bento-voice-bg)'
-                            : 'var(--md-bento-ngobrol-bg)',
-                          color: isVoice
-                            ? 'var(--md-bento-voice-fg)'
-                            : 'var(--md-bento-ngobrol-fg)',
-                        }}
+                        style={{ backgroundColor: bg, color: fg }}
                         className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
                       >
-                        {isVoice ? (
+                        {item.kind === 'proj' ? (
+                          <Layers className="w-4 h-4" />
+                        ) : item.isVoice ? (
                           <AudioLines className="w-4 h-4" />
                         ) : (
                           <MessageSquare className="w-4 h-4" />
                         )}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-sm font-medium truncate">{conv.title}</div>
+                        <div className="text-sm font-medium truncate">{item.title}</div>
                         <div
                           style={{ color: 'var(--md-on-surface-variant)' }}
                           className="text-xs truncate"
                         >
-                          {conv.previewText}
+                          {item.subtitle}
                         </div>
                       </div>
                     </div>
@@ -529,48 +382,6 @@ export const HomeView: React.FC = () => {
                   </button>
                 );
               })}
-
-              {projects.slice(0, 1).map((proj) => (
-                <button
-                  key={proj.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveProjectId(proj.id);
-                    navigate('studio');
-                  }}
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-low)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="w-full text-left p-3 rounded-2xl border m3-transition m3-pressable hover:bg-[var(--md-selected)] flex items-center justify-between gap-3 nawak-card-surface"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      style={{
-                        backgroundColor: 'var(--md-bento-studio-bg)',
-                        color: 'var(--md-bento-studio-fg)',
-                      }}
-                      className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-                    >
-                      <Layers className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium truncate">{proj.name}</div>
-                      <div
-                        style={{ color: 'var(--md-on-surface-variant)' }}
-                        className="text-xs truncate"
-                      >
-                        {proj.status} · {proj.type.toUpperCase()}
-                      </div>
-                    </div>
-                  </div>
-                  <ArrowUpRight
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="w-4 h-4 shrink-0"
-                  />
-                </button>
-              ))}
             </div>
           )}
         </section>

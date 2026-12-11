@@ -128,6 +128,17 @@ export type RouteId =
   | 'profile'
   | 'about';
 
+export type SettingsSection =
+  | 'account'
+  | 'personalization'
+  | 'language'
+  | 'voice'
+  | 'notifications'
+  | 'data'
+  | 'privacy'
+  | 'connected'
+  | 'about';
+
 export interface OnboardingState {
   completed: boolean;
   currentStep: number;

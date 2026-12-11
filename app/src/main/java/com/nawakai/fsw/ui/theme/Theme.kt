@@ -75,7 +75,7 @@ enum class NawakPalette(
 
     companion object {
         fun fromId(id: String?): NawakPalette =
-            entries.firstOrNull { it.id == id } ?: SKY
+            entries.firstOrNull { it.id == id } ?: MATERIAL_YOU
     }
 }
 
@@ -680,10 +680,10 @@ data class MaterialYouSeedPreset(val id: String, val label: String, val hex: Str
 val MaterialYouSeedPresets = listOf(
     MaterialYouSeedPreset("SYSTEM", "Wallpaper Sistem", "SYSTEM", Color(0xFF2563EB)),
     MaterialYouSeedPreset("PIXEL_BLUE", "Pixel Blue", "#2563EB", Color(0xFF2563EB)),
-    MaterialYouSeedPreset("AMETHYST", "Amethyst", "#7C3AED", Color(0xFF7C3AED)),
-    MaterialYouSeedPreset("SAGE", "Sage", "#2E7D5B", Color(0xFF2E7D5B)),
-    MaterialYouSeedPreset("TERRACOTTA", "Terracotta", "#D95F38", Color(0xFFD95F38)),
-    MaterialYouSeedPreset("AMBER", "Amber", "#B46914", Color(0xFFB46914))
+    MaterialYouSeedPreset("SAGE", "Sage Botanical", "#2E7D5B", Color(0xFF2E7D5B)),
+    MaterialYouSeedPreset("TERRACOTTA", "Terracotta Sun", "#C85A32", Color(0xFFC85A32)),
+    MaterialYouSeedPreset("ORCHID", "Orchid Bloom", "#8B46B5", Color(0xFF8B46B5)),
+    MaterialYouSeedPreset("AMBER", "Amber Gold", "#B87A14", Color(0xFFB87A14))
 )
 
 private fun parseHexColor(hex: String): Color {
@@ -799,8 +799,8 @@ val LocalNawakColors = staticCompositionLocalOf { SkyBundle.lightExtended }
 @Composable
 fun NawakTheme(
     themeMode: NawakThemeMode = NawakThemeMode.SYSTEM,
-    palette: NawakPalette = NawakPalette.SKY,
-    dynamicColor: Boolean = false,
+    palette: NawakPalette = NawakPalette.MATERIAL_YOU,
+    dynamicColor: Boolean = true,
     dynamicSeedHex: String = "SYSTEM",
     content: @Composable () -> Unit
 ) {
@@ -822,24 +822,25 @@ fun NawakTheme(
         else -> if (darkTheme) bundle.darkScheme else bundle.lightScheme
     }
 
+    val primaryHue = extractHue(colorScheme.primary)
     val extendedColors = if (usingMaterialYou) {
         NawakExtendedColors(
-            chatUserBubble = colorScheme.primary,
-            onChatUserBubble = colorScheme.onPrimary,
-            chatAssistantSurface = colorScheme.surfaceContainerLow,
-            composerSurface = colorScheme.surfaceContainer,
-            navigationContainer = colorScheme.surfaceContainerLow,
-            navigationSelected = colorScheme.secondaryContainer,
+            chatUserBubble = if (darkTheme) hslColor(primaryHue, 0.72f, 0.44f) else colorScheme.primary,
+            onChatUserBubble = Color.White,
+            chatAssistantSurface = if (darkTheme) colorScheme.surfaceContainerLow else Color.White,
+            composerSurface = if (darkTheme) colorScheme.surfaceContainer else Color.White,
+            navigationContainer = if (darkTheme) colorScheme.surfaceContainerLowest else colorScheme.surfaceContainerLow,
+            navigationSelected = colorScheme.primaryContainer,
             voiceOrbBase = colorScheme.primary,
             voiceOrbHighlight = colorScheme.tertiary,
-            voiceOrbGlow = colorScheme.primary.copy(alpha = 0.36f),
+            voiceOrbGlow = colorScheme.primary.copy(alpha = 0.38f),
             voiceOrbRibbon = colorScheme.secondary,
-            bentoVoiceBg = colorScheme.tertiaryContainer,
-            bentoVoiceFg = colorScheme.onTertiaryContainer,
+            bentoVoiceBg = if (darkTheme) hslColor(primaryHue, 0.74f, 0.44f) else hslColor(primaryHue, 0.80f, 0.82f),
+            bentoVoiceFg = if (darkTheme) Color.White else hslColor(primaryHue, 0.48f, 0.14f),
             bentoNgobrolBg = colorScheme.primaryContainer,
             bentoNgobrolFg = colorScheme.onPrimaryContainer,
-            bentoStudioBg = colorScheme.secondaryContainer,
-            bentoStudioFg = colorScheme.onSecondaryContainer,
+            bentoStudioBg = colorScheme.tertiaryContainer,
+            bentoStudioFg = colorScheme.onTertiaryContainer,
             success = if (darkTheme) Color(0xFF6EE7B7) else Color(0xFF157347),
             warning = if (darkTheme) Color(0xFFFCD34D) else Color(0xFF9A5B00),
             warningContainer = if (darkTheme) Color(0xFF5C3B00) else Color(0xFFFDE8C8)

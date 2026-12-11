@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  assemble-debug:
+  assemble-android:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -38,14 +38,22 @@ jobs:
         with:
           gradle-version: "9.9.3"
 
-      - name: Assemble debug APK
-        run: gradle --no-daemon --max-workers=2 --stacktrace :app:assembleDebug
+      - name: Assemble Debug & Release APKs
+        run: gradle --no-daemon --max-workers=2 --stacktrace :app:assembleDebug :app:assembleRelease
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: NawakAi-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NawakAi-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -57,17 +65,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-
       - name: Type check
         run: npm run lint
-
       - name: Build web preview
         run: npm run build

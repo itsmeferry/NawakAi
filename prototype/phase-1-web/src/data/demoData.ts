@@ -382,6 +382,30 @@ export const INITIAL_CONVERSATIONS: Conversation[] = [
       },
     ],
   },
+  {
+    id: 'conv-focus-daily',
+    title: 'Tips fokus 90 menit harian',
+    updatedAt: '3 hari lalu',
+    previewText: 'Susun jadwal kerja mendalam 90 menit dengan jeda pemulihan terukur...',
+    originSurface: 'Voice',
+    pinned: false,
+    messages: [
+      {
+        id: 'm-7',
+        role: 'user',
+        content: 'Berikan pola jadwal fokus 90 menit untuk kerja mendalam pagi hari.',
+        createdAt: '08:05',
+      },
+      {
+        id: 'm-8',
+        role: 'assistant',
+        content:
+          'Berikut pola 90 menit fokus penuh yang ramah energi:\n\n1. Menit 0–10: Tentukan satu target keluaran spesifik dan senyapkan notifikasi.\n2. Menit 10–80: Eksekusi tanpa berpindah konteks.\n3. Menit 80–90: Catat langkah berikutnya lalu ambil jeda 15 menit menjauh dari layar.',
+        createdAt: '08:05',
+        isPreview: true,
+      },
+    ],
+  },
 ];
 
 export const INITIAL_PROJECTS: StudioProject[] = [

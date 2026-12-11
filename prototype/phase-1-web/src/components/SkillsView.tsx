@@ -89,7 +89,9 @@ export const SkillsView: React.FC = () => {
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Katalog Kemampuan NawakAi · Status Phase 1 ditandai transparan
         </p>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Skills</h1>
+        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
+          Skills
+        </h1>
       </div>
 
       {/* Search & Category Filter */}

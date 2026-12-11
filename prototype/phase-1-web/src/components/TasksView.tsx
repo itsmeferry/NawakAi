@@ -46,6 +46,7 @@ export const TasksView: React.FC = () => {
     navigate,
     setActiveConversationId,
     setActiveProjectId,
+    setStudioViewMode,
   } = useApp();
 
   const [statusFilter, setStatusFilter] = useState<'All' | TaskStatus>('All');
@@ -66,7 +67,7 @@ export const TasksView: React.FC = () => {
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
             Konteks Tugas Terpadu (Voice · Ngobrol · Studio) · Simulasi progres demo
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
             Tasks & Agent Activity
           </h1>
         </div>
@@ -333,8 +334,9 @@ export const TasksView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveProjectId(selectedTask.projectId!);
                       navigate('studio');
+                      setActiveProjectId(selectedTask.projectId!);
+                      setStudioViewMode('workspace');
                     }}
                     style={{
                       backgroundColor: 'var(--md-secondary-container)',

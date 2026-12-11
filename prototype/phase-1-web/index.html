@@ -8,7 +8,7 @@
       name="description"
       content="Personal AI work operating system combining NawakNgobrol, NawakStudio, and NawakVoice."
     />
-    <meta name="theme-color" content="#0F5E83" />
+    <meta name="theme-color" content="#F6F8FC" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -26,13 +26,15 @@
     <script>
       (function () {
         try {
+          var v4Raw = localStorage.getItem('nawakai_vnext_phase1_v4');
           var raw =
+            v4Raw ||
             localStorage.getItem('nawakai_vnext_phase1_v3') ||
             localStorage.getItem('nawakai_vnext_phase1_v2');
           var parsed = raw ? JSON.parse(raw) : null;
           var ob = (parsed && parsed.onboarding) || {};
           var st = (parsed && parsed.settings) || {};
-          var mode = ob.themeMode || 'system';
+          var mode = v4Raw ? (ob.themeMode || 'system') : 'system';
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
           var root = document.documentElement;
@@ -47,9 +49,11 @@
             violet: 'twilight',
             koral: 'fae_opal',
           };
-          var palette = st.dynamicColorPreview
+          var palette = !v4Raw
             ? 'material_you'
-            : (legacyMap[ob.appColorTheme] || ob.appColorTheme || 'sky');
+            : st.dynamicColorPreview
+              ? 'material_you'
+              : (legacyMap[ob.appColorTheme] || ob.appColorTheme || 'material_you');
           var prePaintBg = {
             sky: { l: ['#F3FAFD', '#04202E', '#0F5E83'], d: ['#041620', '#E1F2FA', '#4FB3DA'] },
             slate: { l: ['#F4F6F6', '#06141B', '#253745'], d: ['#06141B', '#EAEFEF', '#CCD0CF'] },
@@ -58,7 +62,7 @@
             fae_opal: { l: ['#F8F4FA', '#2D1036', '#6850AD'], d: ['#140619', '#F3EAF7', '#B7A4F5'] },
             material_you: { l: ['#F6F8FC', '#101828', '#1D5FD6'], d: ['#0B101B', '#E9EEF8', '#A8C7FA'] },
           };
-          var pair = (prePaintBg[palette] || prePaintBg.sky)[isDark ? 'd' : 'l'];
+          var pair = (prePaintBg[palette] || prePaintBg.material_you)[isDark ? 'd' : 'l'];
           root.style.setProperty('--md-background', pair[0]);
           root.style.setProperty('--md-on-background', pair[1]);
           root.style.setProperty('--md-primary', pair[2]);

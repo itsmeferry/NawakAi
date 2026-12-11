@@ -1,5 +1,6 @@
 package com.nawakai.fsw.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -103,6 +104,10 @@ fun OnboardingScreen(
     var page by remember { mutableIntStateOf(0) }
     var draftPrefs by remember(initialPrefs) { mutableStateOf(initialPrefs) }
     val extended = LocalNawakColors.current
+
+    BackHandler(enabled = page > 0) {
+        page--
+    }
 
     fun commitPrefs(next: NawakUserPrefs) {
         draftPrefs = next

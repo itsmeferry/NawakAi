@@ -32,7 +32,9 @@ export const HistoryView: React.FC = () => {
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Penyimpanan demo lokal browser · Tidak tersinkron ke cloud
         </p>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">History</h1>
+        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
+          History
+        </h1>
       </div>
 
       <div className="relative max-w-md">
@@ -186,7 +188,7 @@ export const LibraryView: React.FC = () => {
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Artifact & file demo lokal · Tidak tersinkron ke cloud
         </p>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
           Library & Files
         </h1>
       </div>

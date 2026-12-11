@@ -20,7 +20,6 @@ import {
   PenLine,
   Plus,
   RefreshCw,
-  Shuffle,
   Sparkles,
   Square,
   ThumbsDown,
@@ -101,7 +100,7 @@ export const NgobrolView: React.FC = () => {
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [isComposerExpanded, setIsComposerExpanded] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
-  const [shuffleSeed, setShuffleSeed] = useState<number>(() => Math.floor(Date.now() / 60000) % 97);
+  const [shuffleSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -131,31 +130,37 @@ export const NgobrolView: React.FC = () => {
     const mirror = mirrorRef.current;
     if (!el) return;
 
+    if (!isComposerExpanded && el.clientWidth > 0) {
+      compactWidthRef.current = el.clientWidth;
+    }
+
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 156)}px`;
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 36), 180);
+    el.style.height = `${nextHeight}px`;
+
+    if (inputText.length === 0) {
+      if (isComposerExpanded) setIsComposerExpanded(false);
+      return;
+    }
 
     const hasNewline = inputText.includes('\n');
-    if (!isComposerExpanded) {
-      if (el.clientWidth > 0) {
-        compactWidthRef.current = el.clientWidth;
-      }
-      const lineOverflow = el.scrollHeight > 40;
-      const mirrorOverflow =
-        Boolean(mirror) &&
-        compactWidthRef.current > 0 &&
-        mirror!.offsetWidth > compactWidthRef.current - 6;
-      if (hasNewline || lineOverflow || mirrorOverflow) {
-        setIsComposerExpanded(true);
-      }
-    } else if (!hasNewline) {
-      if (
-        inputText.length === 0 ||
-        (mirror &&
-          compactWidthRef.current > 0 &&
-          mirror.offsetWidth < compactWidthRef.current - 18)
-      ) {
-        setIsComposerExpanded(false);
-      }
+    const effectiveCompactWidth = compactWidthRef.current || el.clientWidth;
+    const lineOverflow = el.scrollHeight > 42;
+    const mirrorOverflow =
+      Boolean(mirror) &&
+      effectiveCompactWidth > 0 &&
+      mirror!.offsetWidth > effectiveCompactWidth - 10;
+
+    if (!isComposerExpanded && (hasNewline || lineOverflow || mirrorOverflow)) {
+      setIsComposerExpanded(true);
+    } else if (
+      isComposerExpanded &&
+      !hasNewline &&
+      mirror &&
+      compactWidthRef.current > 0 &&
+      mirror.offsetWidth < compactWidthRef.current - 20
+    ) {
+      setIsComposerExpanded(false);
     }
   }, [inputText, isComposerExpanded]);
 
@@ -535,10 +540,10 @@ export const NgobrolView: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Scrollable Message Viewport (Scrollbar hidden via global CSS) */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 pb-4">
+      {/* Main Scrollable Message Viewport (Scrollbar hidden via global CSS, generous bottom space for transparent floating composer) */}
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 pb-28 sm:pb-32">
         {!hasMessages ? (
-          /* Clean Empty In-Chat Welcome with Scrambled Suggestion Cards */
+          /* Clean Empty In-Chat Welcome with Auto-Scrambled Suggestion Cards */
           <div className="max-w-xl mx-auto pt-2 sm:pt-7 space-y-5">
             <div className="text-center space-y-2">
               <div className="flex justify-center pb-0.5">
@@ -554,25 +559,15 @@ export const NgobrolView: React.FC = () => {
               </p>
             </div>
 
-            {/* Adaptive Zig-Zag Scrambled Recommendation Cards (driven by local habit cache) */}
+            {/* Adaptive Zig-Zag Auto-Scrambled Recommendation Cards (driven by local habit cache) */}
             <div className="space-y-2.5 py-0.5">
-              <div className="flex items-center justify-between gap-2 px-1">
+              <div className="px-1">
                 <span
                   style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-[11px] font-medium truncate"
+                  className="text-[11px] font-medium block truncate"
                 >
                   {adaptiveSuggestions.habitSummary}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setShuffleSeed((s) => s + 1)}
-                  aria-label="Acak rekomendasi"
-                  style={{ color: 'var(--md-primary)' }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full hover:bg-[var(--md-selected)] m3-transition m3-pressable shrink-0"
-                >
-                  <Shuffle className="w-3 h-3" />
-                  <span>Acak</span>
-                </button>
               </div>
 
               {adaptiveSuggestions.rows.map((row) => (
@@ -1039,7 +1034,7 @@ export const NgobrolView: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Bottom Sticky Gemini-Style Dynamic Chatbox (Detached '+' Circle Preserved, NO Bottom Navbar) */}
+      {/* Bottom Transparent Floating Gemini-Style Dynamic Chatbox (Detached '+' Circle Preserved, NO opaque strip) */}
       <div
         style={{
           paddingBottom:
@@ -1047,9 +1042,9 @@ export const NgobrolView: React.FC = () => {
               ? `${keyboardInset + 10}px`
               : 'max(0.85rem, env(safe-area-inset-bottom))',
         }}
-        className="relative z-40 shrink-0 px-4 sm:px-6 pt-1.5"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 sm:px-6 pt-2 bg-transparent"
       >
-        <div className="max-w-2xl mx-auto relative">
+        <div className="max-w-2xl mx-auto relative pointer-events-auto">
           {/* Sub-panel for Sample Files or Saved Library */}
           <AnimatePresence>
             {attachMenuOpen && attachSubPanel !== 'none' && (
@@ -1300,7 +1295,7 @@ export const NgobrolView: React.FC = () => {
                   }
                 }}
                 placeholder="Tanya Nawak..."
-                className={`w-full min-w-0 bg-transparent text-sm sm:text-[15px] leading-6 resize-none max-h-[156px] overflow-y-auto focus:outline-none placeholder:opacity-60 ${
+                className={`w-full min-w-0 bg-transparent text-sm sm:text-[15px] leading-6 resize-none max-h-[180px] overflow-y-auto focus:outline-none placeholder:opacity-60 ${
                   isComposerExpanded ? 'py-1' : 'py-1.5'
                 }`}
               />

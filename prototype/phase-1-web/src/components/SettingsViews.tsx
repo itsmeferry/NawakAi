@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft,
   Bell,
   Check,
   CheckCircle2,
@@ -23,20 +22,9 @@ import {
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS, buildMaterialYouTheme } from '../theme/tokens';
-import type { LanguageCode, ThemeMode } from '../types/nawakai';
+import type { LanguageCode, SettingsSection, ThemeMode } from '../types/nawakai';
 import { NawakAppIcon } from './MascotAvatar';
 import { PWAInstallButton } from './PWAInstallBanner';
-
-type SettingsSection =
-  | 'account'
-  | 'personalization'
-  | 'language'
-  | 'voice'
-  | 'notifications'
-  | 'data'
-  | 'privacy'
-  | 'connected'
-  | 'about';
 
 export const SettingsView: React.FC = () => {
   const {
@@ -56,10 +44,12 @@ export const SettingsView: React.FC = () => {
     clearAllDemoData,
     replayOnboarding,
     showToast,
+    settingsSection: activeSection,
+    setSettingsSection: setActiveSection,
+    settingsDetailOpen: mobileDetailOpen,
+    setSettingsDetailOpen: setMobileDetailOpen,
   } = useApp();
 
-  const [activeSection, setActiveSection] = useState<SettingsSection>('personalization');
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [confirmClearModal, setConfirmClearModal] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'simulated-done'>('idle');
   const [lastCheckedLabel, setLastCheckedLabel] = useState(
@@ -137,12 +127,10 @@ export const SettingsView: React.FC = () => {
     {
       id: 'about',
       label: 'About NawakAi',
-      subtitle: 'vNext Phase 1 Prototype',
+      subtitle: 'v0.5.0-beta · Android 17 (SDK 37)',
       icon: <Info className="w-4 h-4" />,
     },
   ];
-
-  const activeCategoryMeta = categories.find((c) => c.id === activeSection) ?? categories[0];
 
   const handleSelectCategory = (id: SettingsSection) => {
     setActiveSection(id);
@@ -193,7 +181,7 @@ export const SettingsView: React.FC = () => {
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="text-xs truncate"
             >
-              Versi 1.0.0-phase1 · Build Preview Lokal
+              Versi 0.5.0-beta · Android 17 Material You
             </div>
           </div>
         </div>
@@ -1263,7 +1251,7 @@ export const SettingsView: React.FC = () => {
           Material 3 Expressive serta antarmuka Web Preview responsif tanpa klaim koneksi model live.
         </p>
         <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-mono">
-          Version: 1.0.0-phase1 · Target Android 17 (SDK 37) · Storage: Local Only
+          Version: 0.5.0-beta · Target Android 17 (SDK 37) · Storage: Local Only
         </div>
       </div>
     );
@@ -1271,33 +1259,12 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-4">
-      {mobileDetailOpen ? (
-        <div className="md:hidden flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMobileDetailOpen(false)}
-            aria-label="Kembali ke daftar Settings"
-            className="min-h-[42px] min-w-[42px] -ml-2 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition m3-pressable"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-              Settings
-            </p>
-            <h1 className="font-display text-lg font-bold tracking-tight">
-              {activeCategoryMeta.label}
-            </h1>
-          </div>
-        </div>
-      ) : (
-        <div>
-          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-            Material 3 Expressive · Preferensi Lokal
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight">Settings</h1>
-        </div>
-      )}
+      <div className="hidden lg:block">
+        <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
+          Material 3 Expressive · Preferensi Lokal
+        </p>
+        <h1 className="font-display text-2xl font-bold tracking-tight">Settings</h1>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
         <div
@@ -1497,12 +1464,12 @@ export const AboutHelpView: React.FC = () => {
 
   return (
     <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      <div>
+      <div className="hidden lg:block">
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
           Help & Feedback
         </h1>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
-          Panduan singkat penggunaan NawakAi vNext Phase 1 Prototype.
+          Panduan singkat penggunaan NawakAi v0.5.0-beta (Android 17 Material You).
         </p>
       </div>
 
