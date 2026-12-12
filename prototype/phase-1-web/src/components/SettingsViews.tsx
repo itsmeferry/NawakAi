@@ -26,6 +26,7 @@ import { APP_CURRENT_VERSION } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS, buildMaterialYouTheme } from '../theme/tokens';
 import type { LanguageCode, SettingsSection, ThemeMode } from '../types/nawakai';
+import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { PWAInstallButton } from './PWAInstallBanner';
 
@@ -215,6 +216,12 @@ export const SettingsView: React.FC = () => {
             href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => {
+              if (isNativeApp()) {
+                e.preventDefault();
+                void openExternalUrl(updateInfo.apkDownloadUrl || updateInfo.releaseUrl);
+              }
+            }}
             style={{
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
@@ -737,9 +744,10 @@ export const SettingsView: React.FC = () => {
                 type="button"
                 role="switch"
                 aria-checked={settings.dynamicColorPreview}
-                onClick={() =>
-                  updateSettings({ dynamicColorPreview: !settings.dynamicColorPreview })
-                }
+                onClick={() => {
+                  void triggerHapticLight(settings.reducedMotionOverride);
+                  updateSettings({ dynamicColorPreview: !settings.dynamicColorPreview });
+                }}
                 style={{
                   backgroundColor: settings.dynamicColorPreview
                     ? 'var(--md-primary)'
@@ -1346,6 +1354,14 @@ export const SettingsView: React.FC = () => {
             href={updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => {
+              if (isNativeApp()) {
+                e.preventDefault();
+                void openExternalUrl(
+                  updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'
+                );
+              }
+            }}
             style={{
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',

@@ -44,6 +44,12 @@ import type {
   ThinkingStep,
 } from '../types/nawakai';
 import { resolveLanguage } from '../utils/i18n';
+import {
+  isNativeApp,
+  registerNativeBackButton,
+  syncNativeStatusBar,
+  triggerHapticLight,
+} from '../utils/nativeBridge';
 
 const STORAGE_KEY = 'nawakai_vnext_phase1_v5';
 const LEGACY_STORAGE_KEYS = [
@@ -176,6 +182,8 @@ interface AppContextValue {
   goBack: () => boolean;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
+  accountSheetOpen: boolean;
+  setAccountSheetOpen: (open: boolean) => void;
   settingsSection: SettingsSection;
   setSettingsSection: (section: SettingsSection) => void;
   settingsDetailOpen: boolean;
@@ -293,6 +301,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [persisted, setPersisted] = useState<PersistedState>(loadInitialState);
   const [route, setRoute] = useState<RouteId>('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('personalization');
   const [settingsDetailOpen, setSettingsDetailOpen] = useState(false);
   const [studioViewMode, setStudioViewMode] = useState<'list' | 'workspace'>('list');
@@ -396,6 +405,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (themeMeta) {
       themeMeta.setAttribute('content', activeTokens.background);
     }
+    void syncNativeStatusBar(activeThemeResolved === 'dark', activeTokens.background);
   }, [activeThemeResolved, activeTokens, persisted.onboarding.surfaceStyle, reducedMotion]);
 
   useEffect(() => {
@@ -440,6 +450,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setPreviewArtifact(null);
       return true;
     }
+    if (accountSheetOpen) {
+      setAccountSheetOpen(false);
+      return true;
+    }
     if (drawerOpen) {
       setDrawerOpen(false);
       return true;
@@ -466,8 +480,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   };
 
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
+
   const isAtRoot =
     !previewArtifact &&
+    !accountSheetOpen &&
     !drawerOpen &&
     (persisted.onboarding.completed
       ? route === 'home' && !settingsDetailOpen && studioViewMode === 'list'
@@ -476,6 +494,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const navSnapshotRef = useRef({
     isAtRoot,
     previewArtifact,
+    accountSheetOpen,
     drawerOpen,
     onboardingCompleted: persisted.onboarding.completed,
     onboardingStep: persisted.onboarding.currentStep,
@@ -487,6 +506,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   navSnapshotRef.current = {
     isAtRoot,
     previewArtifact,
+    accountSheetOpen,
     drawerOpen,
     onboardingCompleted: persisted.onboarding.completed,
     onboardingStep: persisted.onboarding.currentStep,
@@ -496,7 +516,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || isNativeApp()) return;
     if (!isAtRoot && !guardPushedRef.current) {
       window.history.pushState({ nawakGuard: true }, '');
       guardPushedRef.current = true;
@@ -505,6 +525,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (isNativeApp()) {
+      let cleanup: (() => void) | undefined;
+      let active = true;
+      void registerNativeBackButton(() => goBackRef.current()).then((fn) => {
+        if (active) {
+          cleanup = fn;
+        } else {
+          fn();
+        }
+      });
+      return () => {
+        active = false;
+        cleanup?.();
+      };
+    }
+
     const handlePopState = () => {
       const snap = navSnapshotRef.current;
       if (snap.isAtRoot) {
@@ -516,10 +552,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (snap.previewArtifact) {
         setPreviewArtifact(null);
         willStillHaveBack =
+          snap.accountSheetOpen ||
           snap.drawerOpen ||
-          !snap.onboardingCompleted
+          (!snap.onboardingCompleted
             ? snap.onboardingStep > 0
-            : snap.route !== 'home' || snap.settingsDetailOpen || snap.studioViewMode === 'workspace';
+            : snap.route !== 'home' || snap.settingsDetailOpen || snap.studioViewMode === 'workspace');
+      } else if (snap.accountSheetOpen) {
+        setAccountSheetOpen(false);
+        willStillHaveBack =
+          snap.drawerOpen ||
+          (!snap.onboardingCompleted
+            ? snap.onboardingStep > 0
+            : snap.route !== 'home' || snap.settingsDetailOpen || snap.studioViewMode === 'workspace');
       } else if (snap.drawerOpen) {
         setDrawerOpen(false);
         willStillHaveBack = !snap.onboardingCompleted
@@ -590,9 +634,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDrawerOpen(false);
   };
 
-  const setThemeMode = (themeMode: ThemeMode) => updateOnboarding({ themeMode });
+  const setThemeMode = (themeMode: ThemeMode) => {
+    void triggerHapticLight(reducedMotion);
+    updateOnboarding({ themeMode });
+  };
   const setLanguage = (language: LanguageCode) => updateOnboarding({ language });
   const setAppColorTheme = (appColorTheme: AppColorThemeId) => {
+    void triggerHapticLight(reducedMotion);
     setPersisted((prev) => ({
       ...prev,
       onboarding: { ...prev.onboarding, appColorTheme },
@@ -602,7 +650,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
     }));
   };
-  const setSurfaceStyle = (surfaceStyle: SurfaceStyle) => updateOnboarding({ surfaceStyle });
+  const setSurfaceStyle = (style: SurfaceStyle) => updateOnboarding({ surfaceStyle: style });
   const setAppIconStyle = (appIconStyle: string) => updateOnboarding({ appIconStyle });
 
   const bumpHabitSignal = (prompt: string, candidateId?: string) => {
@@ -615,6 +663,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const createNewChat = (prefillPrompt?: string) => {
+    void triggerHapticLight(reducedMotion);
     const newId = `conv-${Date.now()}`;
     const newConv: Conversation = {
       id: newId,
@@ -639,6 +688,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const togglePinConversation = (id: string) => {
+    void triggerHapticLight(reducedMotion);
     let nowPinned = false;
     setPersisted((prev) => ({
       ...prev,
@@ -884,6 +934,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ) => {
     const clean = text.trim();
     if (!clean) return;
+    void triggerHapticLight(reducedMotion);
     const effectiveTool = toolMode !== undefined ? toolMode : activeToolMode;
     bumpHabitSignal(clean);
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1501,6 +1552,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         goBack,
         drawerOpen,
         setDrawerOpen,
+        accountSheetOpen,
+        setAccountSheetOpen,
         settingsSection,
         setSettingsSection,
         settingsDetailOpen,

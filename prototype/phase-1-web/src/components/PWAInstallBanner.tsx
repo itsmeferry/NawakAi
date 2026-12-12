@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Download, PlusSquare, RefreshCw, Share, Smartphone, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall, useServiceWorkerStatus } from '../pwa/usePWAInstall';
+import { isNativeApp } from '../utils/nativeBridge';
 
 interface PWAInstallButtonProps {
   variant?: 'drawer' | 'card';
@@ -11,6 +12,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   variant = 'drawer',
   className = '',
 }) => {
+  const nativeAndroid = isNativeApp();
   const { isInstallable, canTriggerNativePrompt, isInstalled, isIOS, promptInstall } =
     usePWAInstall();
   const { registered, offlineReady, needRefresh, applyUpdate } = useServiceWorkerStatus();
@@ -25,8 +27,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   };
 
   if (variant === 'drawer') {
-    if (isInstalled || !isInstallable) {
-      if (needRefresh) {
+    if (nativeAndroid || isInstalled || !isInstallable) {
+      if (!nativeAndroid && needRefresh) {
         return (
           <button
             type="button"
@@ -79,26 +81,41 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             className="w-4 h-4 shrink-0"
           />
           <span className="text-xs sm:text-sm font-semibold truncate">
-            Aplikasi Web (PWA)
+            {nativeAndroid ? 'Aplikasi Android (Capacitor)' : 'Aplikasi Web (PWA)'}
           </span>
         </div>
         <span
           style={{
-            backgroundColor: registered
-              ? 'var(--md-success-container)'
-              : 'var(--md-surface-container-high)',
-            color: registered
-              ? 'var(--md-on-success-container)'
-              : 'var(--md-on-surface-variant)',
+            backgroundColor:
+              nativeAndroid || registered
+                ? 'var(--md-success-container)'
+                : 'var(--md-surface-container-high)',
+            color:
+              nativeAndroid || registered
+                ? 'var(--md-on-success-container)'
+                : 'var(--md-on-surface-variant)',
           }}
           className="px-2 py-0.5 rounded-lg text-[11px] font-medium inline-flex items-center gap-1 shrink-0"
         >
-          {registered && <CheckCircle2 className="w-3 h-3" />}
-          {offlineReady ? 'Offline Ready' : registered ? 'SW Active' : 'Initializing'}
+          {(nativeAndroid || registered) && <CheckCircle2 className="w-3 h-3" />}
+          {nativeAndroid
+            ? 'Native APK'
+            : offlineReady
+              ? 'Offline Ready'
+              : registered
+                ? 'SW Active'
+                : 'Initializing'}
         </span>
       </div>
 
-      {isInstalled ? (
+      {nativeAndroid ? (
+        <div
+          style={{ color: 'var(--md-on-surface-variant)' }}
+          className="text-xs"
+        >
+          Berjalan sebagai aplikasi Android native terpadu dengan dukungan offline penuh.
+        </div>
+      ) : isInstalled ? (
         <div
           style={{ color: 'var(--md-on-surface-variant)' }}
           className="text-xs flex items-center justify-between gap-2"

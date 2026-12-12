@@ -1,72 +1,55 @@
 package com.nawakai.fsw
 
-import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import com.nawakai.fsw.data.NawakPreferencesStore
-import com.nawakai.fsw.data.NawakUserPrefs
-import com.nawakai.fsw.ui.NawakApp
-import com.nawakai.fsw.ui.OnboardingScreen
-import com.nawakai.fsw.ui.theme.NawakTheme
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.getcapacitor.BridgeActivity
 
-class MainActivity : ComponentActivity() {
-    private var openUpdaterTrigger by mutableIntStateOf(0)
+class MainActivity : BridgeActivity() {
+
+    private val runtimePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            // Capacitor BridgeWebChromeClient.onPermissionRequest handles WebView getUserMedia
+            // grants for RESOURCE_AUDIO_CAPTURE once runtime RECORD_AUDIO & MODIFY_AUDIO_SETTINGS exist.
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (intent?.getBooleanExtra("open_updater", false) == true) {
-            openUpdaterTrigger += 1
+        super.onCreate(savedInstanceState)
+
+        // Ensure smooth WebView audio playback & persistent localStorage inside Capacitor WebView
+        bridge?.webView?.settings?.apply {
+            mediaPlaybackRequiresUserGesture = false
+            domStorageEnabled = true
         }
-        val store = NawakPreferencesStore(this)
-        val initialPrefs = store.load()
-        setContent {
-            var prefs by remember { mutableStateOf(initialPrefs) }
-            val updatePrefs: (NawakUserPrefs) -> Unit = { next ->
-                prefs = next
-                store.save(next)
-            }
-            NawakTheme(
-                themeMode = prefs.themeMode,
-                palette = prefs.palette,
-                dynamicColor = prefs.dynamicColor,
-                dynamicSeedHex = prefs.dynamicSeedHex,
-                surfaceStyle = prefs.surfaceStyle
-            ) {
-                if (!prefs.onboardingCompleted) {
-                    OnboardingScreen(
-                        initialPrefs = prefs,
-                        onUpdatePrefs = updatePrefs,
-                        onFinish = { finalPrefs ->
-                            updatePrefs(finalPrefs.copy(onboardingCompleted = true, onboardingStep = 0))
-                        }
-                    )
-                } else {
-                    NawakApp(
-                        prefs = prefs,
-                        onUpdatePrefs = updatePrefs,
-                        onReplayOnboarding = {
-                            updatePrefs(prefs.copy(onboardingCompleted = false, onboardingStep = 0))
-                        },
-                        openUpdaterSignal = openUpdaterTrigger
-                    )
-                }
-            }
-        }
+
+        requestRecommendedRuntimePermissions()
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        if (intent.getBooleanExtra("open_updater", false)) {
-            openUpdaterTrigger += 1
+    private fun requestRecommendedRuntimePermissions() {
+        val toRequest = mutableListOf<String>()
+
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            toRequest.add(Manifest.permission.RECORD_AUDIO)
+        }
+
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            toRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        if (toRequest.isNotEmpty()) {
+            runtimePermissionLauncher.launch(toRequest.toTypedArray())
         }
     }
 }

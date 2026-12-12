@@ -8,7 +8,7 @@
   Satu ruang untuk ngobrol, berkarya, dan beraksi bersama AI.
 </p>
 <p align="center">
-  <a href="https://github.com/itsmeferry/NawakAi/actions/workflows/android-ci.yml"><img src="https://github.com/itsmeferry/NawakAi/actions/workflows/android-ci.yml/badge.svg?branch=ai-studio%2Fphase-1-prototype" alt="Android CI" /></a>
+  <a href="https://github.com/itsmeferry/NawakAi/actions/workflows/android-ci.yml"><img src="https://github.com/itsmeferry/NawakAi/actions/workflows/android-ci.yml/badge.svg?branch=main" alt="Android CI" /></a>
   <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Web%20PWA-1687D9" alt="Android and Web PWA" />
   <img src="https://img.shields.io/badge/Design-Material%203%20Expressive-7866C8" alt="Material 3 Expressive" />
   <img src="https://img.shields.io/badge/Status-Active%20Development-159B79" alt="Active development" />
@@ -278,7 +278,7 @@ Arah desain:
 - Komponen dan interaksi konsisten antara pengalaman Android dan web.
 
 Platform sasaran:
-- **Native Android:** Kotlin, Jetpack Compose, dan Material 3.
+- **Android App (Hybrid Capacitor):** Kotlin `BridgeActivity` (Android 17 / API 37) membungkus single codebase Web `prototype/phase-1-web/` dengan bridge native (`@capacitor/app`, `@capacitor/browser`, `@capacitor/status-bar`, `@capacitor/haptics`).
 - **Web PWA:** pengalaman web yang dapat dipasang melalui browser yang mendukung PWA.
 
 ## Arsitektur produk
@@ -334,9 +334,9 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 
 <pre>
 .
-├── app/                         # Native Android application
+├── app/                         # Android Capacitor shell, resources & Gradle build (API 37)
 ├── prototype/
-│   └── phase-1-web/              # Web prototype and PWA
+│   └── phase-1-web/              # Unified Web, PWA & Capacitor source of truth
 ├── assets/
 │   ├── brand/                    # Approved brand assets
 │   └── source/                   # Original asset packages
@@ -361,15 +361,16 @@ npm install
 npm run dev
 </pre>
 
-Untuk pemeriksaan tipe dan build produksi:
+Untuk pemeriksaan tipe, build produksi, dan sinkronisasi ke proyek Android Capacitor:
 
 <pre>
 npm run lint
 npm run build
 npm run preview
+npx cap sync android
 </pre>
 
-Untuk aplikasi Android, buka repository melalui Android Studio dan gunakan konfigurasi Gradle yang tersedia. Pipeline GitHub Actions juga disediakan untuk proses build APK. Periksa workflow dan log terbaru sebelum menganggap suatu artefak sebagai rilis.
+Setelah `npm run cap:sync` selesai, aplikasi Android dapat dibangun melalui Android Studio atau Gradle (`:app:assembleDebug` / `:app:assembleRelease`). Pipeline GitHub Actions (`android-ci.yml`) juga otomatis membangun serta merilis APK debug & release untuk setiap push ke `main`.
 
 ## Dokumentasi
 

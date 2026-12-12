@@ -8,6 +8,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.8.0-beta] - 2026-12-12
+
+### Changed
+- **Hybrid Web-to-Native Capacitor Architecture (`v0.8.0-beta`, Build 12 / `versionCode 12`)**: Migrated Android APK packaging to Capacitor (`@capacitor/core`, `@capacitor/android`, `@capacitor/app`, `@capacitor/browser`, `@capacitor/status-bar`, `@capacitor/haptics`) serving the single unified bundle from `prototype/phase-1-web/` so Google AI Studio Preview, Web/PWA, and Android Release APK render 100% identically.
+- **Android Engine & Build Pipeline**: Converted `MainActivity.kt` into Capacitor `BridgeActivity` with `enableEdgeToEdge()`, runtime `RECORD_AUDIO` + `POST_NOTIFICATIONS` permission checks, Android 17 (`compileSdk = 37`, `compileSdkMinor = 2`, `targetSdk = 37`, `minSdk = 26`), R8 minification & resource shrinking (`isMinifyEnabled = true`, `isShrinkResources = true`), and dedicated release keystore signing in Gradle + GitHub Actions CI (`NawakAi-v0.8.0-beta-release.apk` & `NawakAi-debug.apk`).
+- **Edge-to-Edge Safe-Area & Native Bridge Guards**: Added `Capacitor.isNativePlatform()` guards across all native plugins (preserving 100% browser/PWA compatibility), synchronized Android hardware Back button with drawers/modals/submenus before app exit, synced StatusBar dark/light icons with active Material You themes, added light haptics on key actions, and wired external APK download links to `@capacitor/browser`.
+
+### Removed
+- Removed duplicated Jetpack Compose UI/data/peripheral Android files (`app/src/main/java/com/nawakai/fsw/ui`, `data`, `peripherals`) and Compose compiler/BOM dependencies while retaining all launcher icon assets (`mipmap-*`, `drawable-nodpi/`).
+
 ## [0.7.0-beta] - 2026-12-12
 
 ### Added

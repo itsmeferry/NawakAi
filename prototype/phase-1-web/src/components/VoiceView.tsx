@@ -18,6 +18,7 @@ import { routeIntent } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
 import type { RoutingResult, VoiceState } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
+import { triggerHapticLight } from '../utils/nativeBridge';
 import { VoiceOrb } from './VoiceOrb';
 
 export const VoiceView: React.FC = () => {
@@ -246,6 +247,7 @@ export const VoiceView: React.FC = () => {
   };
 
   const handleMicOrOrbTap = async () => {
+    void triggerHapticLight(reducedMotion);
     if (voiceState === 'IDLE' || voiceState === 'CANCELLED' || voiceState === 'ERROR') {
       if (!settings.micPermissionSimulated) {
         setVoiceState('PERMISSION_EXPLAINER');
@@ -276,6 +278,7 @@ export const VoiceView: React.FC = () => {
   };
 
   const handleCancelVoice = () => {
+    void triggerHapticLight(reducedMotion);
     clearTimers();
     stopAudioMonitoring();
     setVoiceState('CANCELLED');

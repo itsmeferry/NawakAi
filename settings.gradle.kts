@@ -9,7 +9,7 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
         google()
         // Keep the mirror ahead of Maven Central as the first-choice Central source.
@@ -20,3 +20,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "NawakAi"
 include(":app")
+
+if (file("capacitor.settings.gradle").exists()) {
+    apply(from = "capacitor.settings.gradle")
+}

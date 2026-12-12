@@ -28,6 +28,7 @@ import {
 import { useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
+import { isNativeApp, openExternalUrl } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { OfflineIndicator, PWAInstallButton } from './PWAInstallBanner';
 
@@ -42,6 +43,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     goBack,
     drawerOpen,
     setDrawerOpen,
+    accountSheetOpen,
+    setAccountSheetOpen,
     settingsSection,
     settingsDetailOpen,
     studioViewMode,
@@ -68,7 +71,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const [drawerSearch, setDrawerSearch] = useState('');
   const [drawerSearchOpen, setDrawerSearchOpen] = useState(false);
-  const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const t = COPY[activeLanguage];
 
   const pendingApprovals = tasks.filter((tk) => tk.status === 'Waiting for approval').length;
@@ -441,7 +443,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </div>
 
       {/* Floating Sticky Bottom Bar: Fully Transparent Backdrop + Detached "Obrolan" Pill & Clean Initials Circle */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pb-safe pb-3 pt-4 bg-transparent">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pb-safe pt-4 bg-transparent">
         {/* Account & Utilities Popover above the avatar */}
         {accountSheetOpen && (
           <div
@@ -505,7 +507,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
           <button
             type="button"
-            onClick={() => setAccountSheetOpen((v) => !v)}
+            onClick={() => setAccountSheetOpen(!accountSheetOpen)}
             aria-label="Menu akun, pengaturan, dan bantuan"
             style={{
               backgroundColor: 'var(--md-primary)',
@@ -569,10 +571,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-surface)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
+              paddingTop: 'env(safe-area-inset-top, 0px)',
             }}
-            className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b flex items-center justify-between gap-4 nawak-card-surface"
+            className="sticky top-0 z-30 border-b nawak-card-surface"
           >
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={() => goBack()}
@@ -640,6 +644,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 <span className="sm:hidden">Baru</span>
                 <span className="hidden sm:inline">{t.newChat}</span>
               </button>
+              </div>
             </div>
           </header>
         )}
@@ -666,6 +671,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => {
+                  if (isNativeApp()) {
+                    e.preventDefault();
+                    void openExternalUrl(updateInfo.apkDownloadUrl || updateInfo.releaseUrl);
+                  }
+                }}
                 style={{
                   backgroundColor: 'var(--md-primary)',
                   color: 'var(--md-on-primary)',
@@ -778,8 +789,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           style={{
             backgroundColor: 'var(--md-inverse-surface)',
             color: 'var(--md-inverse-on-surface)',
+            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)',
           }}
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-medium shadow-lg max-w-[90vw] text-center m3-transition"
+          className="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-medium shadow-lg max-w-[90vw] text-center m3-transition"
         >
           {toastMessage}
         </div>

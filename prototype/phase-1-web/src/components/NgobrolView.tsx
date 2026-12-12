@@ -1636,7 +1636,7 @@ export const NgobrolView: React.FC = () => {
           paddingBottom:
             keyboardInset > 0
               ? `${keyboardInset + 10}px`
-              : 'max(0.85rem, env(safe-area-inset-bottom))',
+              : 'calc(env(safe-area-inset-bottom, 0px) + 0.85rem)',
         }}
         className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-4 sm:px-6 pt-2 bg-transparent"
       >
