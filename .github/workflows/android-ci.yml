@@ -185,7 +185,7 @@ jobs:
           ls -lh staged-apks/
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: NawakAi-debug-apk
           path: staged-apks/NawakAi-debug.apk
@@ -193,7 +193,7 @@ jobs:
           retention-days: 14
 
       - name: Upload release APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: NawakAi-release-apk
           path: "staged-apks/NawakAi-v${{ env.RELEASE_VERSION }}-release.apk"
