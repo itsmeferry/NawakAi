@@ -22,7 +22,7 @@ import {
   User,
 } from 'lucide-react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
-import { APP_CURRENT_VERSION } from '../services/intentRouter';
+import { APP_CURRENT_VERSION, APP_VERSION_CODE } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS, buildMaterialYouTheme } from '../theme/tokens';
 import type { LanguageCode, SettingsSection, ThemeMode } from '../types/nawakai';
@@ -1333,8 +1333,8 @@ export const SettingsView: React.FC = () => {
           Material 3 Expressive serta antarmuka Web Preview responsif &amp; pembaruan APK OTA via
           GitHub Releases.
         </p>
-        <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-mono">
-          Version: {APP_CURRENT_VERSION} · Target Android 17 (SDK 37) · Storage: Local Only
+        <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-mono tabular-nums">
+          Version: {APP_CURRENT_VERSION} (Build {APP_VERSION_CODE}) · Target Android 17 (SDK 37)
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <button

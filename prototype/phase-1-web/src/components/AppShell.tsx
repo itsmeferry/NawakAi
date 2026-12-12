@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -25,10 +25,11 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { isNativeApp, openExternalUrl } from '../utils/nativeBridge';
+import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { OfflineIndicator, PWAInstallButton } from './PWAInstallBanner';
 
@@ -53,6 +54,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     onboarding,
     activeLanguage,
     activeThemeResolved,
+    reducedMotion,
     setThemeMode,
     conversations,
     activeConversationId,
@@ -71,7 +73,62 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const [drawerSearch, setDrawerSearch] = useState('');
   const [drawerSearchOpen, setDrawerSearchOpen] = useState(false);
+  const [drawerWidth, setDrawerWidth] = useState(() =>
+    typeof window !== 'undefined' ? Math.min(Math.round(window.innerWidth * 0.85), 320) : 304
+  );
+  const [isDraggingDrawer, setIsDraggingDrawer] = useState(false);
+  const drawerX = useMotionValue(
+    typeof window !== 'undefined' ? -Math.min(Math.round(window.innerWidth * 0.85), 320) : -304
+  );
+  const scrimOpacity = useTransform(drawerX, [-drawerWidth, 0], [0, 1]);
+
+  const swipeStateRef = useRef<{
+    active: boolean;
+    mode: 'pending' | 'dragging' | 'ignored';
+    direction: 'open' | 'close';
+    startX: number;
+    startY: number;
+    lastX: number;
+    startTime: number;
+  }>({
+    active: false,
+    mode: 'ignored',
+    direction: 'open',
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    startTime: 0,
+  });
+
   const t = COPY[activeLanguage];
+
+  useEffect(() => {
+    const updateWidth = () => {
+      const next = Math.min(Math.round(window.innerWidth * 0.85), 320);
+      setDrawerWidth(next);
+      if (!drawerOpen && !isDraggingDrawer) {
+        drawerX.set(-next);
+      }
+    };
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, [drawerOpen, isDraggingDrawer, drawerX]);
+
+  useEffect(() => {
+    if (isDraggingDrawer) return;
+    const target = drawerOpen ? 0 : -drawerWidth;
+    if (reducedMotion) {
+      drawerX.set(target);
+      return;
+    }
+    const controls = animate(drawerX, target, {
+      type: 'spring',
+      stiffness: 380,
+      damping: 36,
+      mass: 0.85,
+    });
+    return () => controls.stop();
+  }, [drawerOpen, drawerWidth, isDraggingDrawer, reducedMotion, drawerX]);
 
   const pendingApprovals = tasks.filter((tk) => tk.status === 'Waiting for approval').length;
 
@@ -93,6 +150,136 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       setAccountSheetOpen(false);
     }
   }, [drawerOpen]);
+
+  const shouldIgnoreDrawerSwipe = (target: EventTarget | null): boolean => {
+    if (!(target instanceof HTMLElement)) return false;
+    if (
+      target.closest(
+        'input, textarea, select, [contenteditable="true"], [data-no-drawer-swipe="true"]'
+      )
+    ) {
+      return true;
+    }
+    let node: HTMLElement | null = target;
+    while (node) {
+      const style = window.getComputedStyle(node);
+      if (
+        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+        node.scrollWidth > node.clientWidth + 4
+      ) {
+        return true;
+      }
+      node = node.parentElement;
+    }
+    return false;
+  };
+
+  const beginOpenSwipe = (clientX: number, clientY: number, target: EventTarget | null) => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
+    if (drawerOpen || route === 'voice') return;
+    if (shouldIgnoreDrawerSwipe(target)) return;
+    swipeStateRef.current = {
+      active: true,
+      mode: 'pending',
+      direction: 'open',
+      startX: clientX,
+      startY: clientY,
+      lastX: clientX,
+      startTime: performance.now(),
+    };
+  };
+
+  const beginCloseSwipe = (clientX: number, clientY: number) => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
+    if (!drawerOpen) return;
+    swipeStateRef.current = {
+      active: true,
+      mode: 'pending',
+      direction: 'close',
+      startX: clientX,
+      startY: clientY,
+      lastX: clientX,
+      startTime: performance.now(),
+    };
+  };
+
+  const moveSwipe = (clientX: number, clientY: number) => {
+    const st = swipeStateRef.current;
+    if (!st.active || st.mode === 'ignored') return;
+    const dx = clientX - st.startX;
+    const dy = clientY - st.startY;
+    st.lastX = clientX;
+
+    if (st.mode === 'pending') {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx) * 0.9) {
+        st.mode = 'ignored';
+        return;
+      }
+      if (st.direction === 'open' && dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        st.mode = 'dragging';
+        setIsDraggingDrawer(true);
+      } else if (st.direction === 'close' && dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        st.mode = 'dragging';
+        setIsDraggingDrawer(true);
+      }
+    }
+
+    if (st.mode === 'dragging') {
+      if (st.direction === 'open') {
+        const nextX = Math.max(-drawerWidth, Math.min(0, -drawerWidth + (dx - 12)));
+        drawerX.set(nextX);
+      } else {
+        const nextX = Math.max(-drawerWidth, Math.min(0, dx + 12));
+        drawerX.set(nextX);
+      }
+    }
+  };
+
+  const endSwipe = () => {
+    const st = swipeStateRef.current;
+    if (!st.active) return;
+    const wasDragging = st.mode === 'dragging';
+    const dx = st.lastX - st.startX;
+    const dt = Math.max(16, performance.now() - st.startTime);
+    const vx = dx / dt;
+    st.active = false;
+    st.mode = 'ignored';
+
+    if (!wasDragging) return;
+    const progress = (drawerWidth + drawerX.get()) / drawerWidth;
+    setIsDraggingDrawer(false);
+
+    if (st.direction === 'open') {
+      const shouldOpen = progress > 0.3 || vx > 0.35;
+      if (shouldOpen) {
+        void triggerHapticLight(reducedMotion);
+        setDrawerOpen(true);
+      } else if (!reducedMotion) {
+        animate(drawerX, -drawerWidth, {
+          type: 'spring',
+          stiffness: 380,
+          damping: 36,
+          mass: 0.85,
+        });
+      } else {
+        drawerX.set(-drawerWidth);
+      }
+    } else {
+      const shouldClose = progress < 0.72 || vx < -0.35;
+      if (shouldClose) {
+        setDrawerOpen(false);
+      } else if (!reducedMotion) {
+        animate(drawerX, 0, {
+          type: 'spring',
+          stiffness: 380,
+          damping: 36,
+          mass: 0.85,
+        });
+      } else {
+        drawerX.set(0);
+      }
+    }
+  };
 
   const filteredConversations = useMemo(() => {
     const q = drawerSearch.trim().toLowerCase();
@@ -542,25 +729,79 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </aside>
       )}
 
-      {/* Mobile Modal Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
-            style={{ backgroundColor: 'var(--md-scrim)' }}
-            className="fixed inset-0 backdrop-blur-sm m3-transition"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <div
-            style={{ borderColor: 'var(--md-outline-variant)' }}
-            className="relative z-10 w-[85vw] max-w-[320px] h-full shadow-2xl border-r"
-          >
-            {renderDrawerContent()}
-          </div>
-        </div>
-      )}
-
-      {/* Main Content Area (Bottom Navigation permanently removed per user override) */}
+      {/* Smooth Spring-Animated & Swipe-Interactive Mobile Modal Drawer */}
       <div
+        aria-hidden={!drawerOpen && !isDraggingDrawer}
+        onTouchStart={(e) => {
+          if (e.touches.length === 1) {
+            beginCloseSwipe(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }}
+        onTouchMove={(e) => {
+          if (e.touches.length === 1) {
+            moveSwipe(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }}
+        onTouchEnd={endSwipe}
+        onTouchCancel={endSwipe}
+        className={`fixed inset-0 z-50 lg:hidden flex ${
+          drawerOpen || isDraggingDrawer ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
+        }`}
+      >
+        <motion.div
+          style={{
+            backgroundColor: 'var(--md-scrim)',
+            opacity: scrimOpacity,
+          }}
+          className="fixed inset-0 backdrop-blur-[2px]"
+          onClick={() => setDrawerOpen(false)}
+        />
+        <motion.div
+          style={{
+            borderColor: 'var(--md-outline-variant)',
+            x: drawerX,
+            width: `${drawerWidth}px`,
+          }}
+          className="relative z-10 h-full shadow-2xl border-r will-change-transform"
+        >
+          {renderDrawerContent()}
+        </motion.div>
+      </div>
+
+      {/* Main Content Area (Supports Smooth Swipe Right Anywhere in Chat to Open Drawer) */}
+      <div
+        onTouchStart={(e) => {
+          if (e.touches.length === 1) {
+            beginOpenSwipe(e.touches[0].clientX, e.touches[0].clientY, e.target);
+          }
+        }}
+        onTouchMove={(e) => {
+          if (e.touches.length === 1) {
+            moveSwipe(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }}
+        onTouchEnd={endSwipe}
+        onTouchCancel={endSwipe}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse' && e.button === 0 && e.clientX <= 56) {
+            beginOpenSwipe(e.clientX, e.clientY, e.target);
+          }
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType === 'mouse' && swipeStateRef.current.active) {
+            moveSwipe(e.clientX, e.clientY);
+          }
+        }}
+        onPointerUp={(e) => {
+          if (e.pointerType === 'mouse') {
+            endSwipe();
+          }
+        }}
+        onPointerCancel={(e) => {
+          if (e.pointerType === 'mouse') {
+            endSwipe();
+          }
+        }}
         className={`flex-1 flex flex-col min-w-0 overflow-x-clip ${
           isImmersive ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100dvh]'
         }`}

@@ -320,6 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.9.0-beta` / Build `13`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -334,6 +335,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 
 <pre>
 .
+├── VERSIONING.md                # Standar permanen versionName, versionCode, tag Git & changelog
 ├── app/                         # Android Capacitor shell, resources & Gradle build (API 37)
 ├── prototype/
 │   └── phase-1-web/              # Unified Web, PWA & Capacitor source of truth
@@ -383,6 +385,7 @@ Setelah `npm run cap:sync` selesai, aplikasi Android dapat dibangun melalui Andr
 - [Delivery Milestones](docs/roadmap/milestones.md)
 - [Phase 1 CI & UX Review](docs/phase-1/CI-51-AND-UX-REVIEW.md)
 - [Work Ownership & Collaboration](docs/phase-1/WORK-OWNERSHIP.md)
+- [Versioning Policy](VERSIONING.md)
 - [Changelog](CHANGELOG.md)
 
 ## Kolaborasi & kontribusi

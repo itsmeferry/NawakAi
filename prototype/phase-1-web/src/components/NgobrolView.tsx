@@ -14,8 +14,10 @@ import {
   Copy,
   FileText,
   FolderSearch,
+  Home,
   Image as ImageIcon,
   Layers,
+  Menu,
   Mic,
   MicOff,
   MoreHorizontal,
@@ -26,18 +28,20 @@ import {
   Share2,
   Sparkles,
   Square,
+  SquarePen,
   ThumbsDown,
   ThumbsUp,
   Volume2,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
 import { routeIntent } from '../services/intentRouter';
 import { getAdaptiveZigZagRecommendations } from '../services/recommendationEngine';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
+import { triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 
 interface SpeechRecognitionAlternative {
@@ -107,10 +111,10 @@ const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
             <code
               key={i}
               style={{
-                backgroundColor: 'var(--md-surface-container)',
                 color: 'var(--md-primary)',
+                borderColor: 'var(--md-outline-variant)',
               }}
-              className="px-1.5 py-0.5 rounded-md font-mono text-[0.9em]"
+              className="px-1.5 py-0.5 rounded-md border font-mono text-[0.88em] bg-transparent"
             >
               {part.slice(1, -1)}
             </code>
@@ -127,6 +131,7 @@ export const NgobrolView: React.FC = () => {
     onboarding,
     activeLanguage,
     reducedMotion,
+    setDrawerOpen,
     conversations,
     activeConversationId,
     setActiveConversationId,
@@ -171,14 +176,14 @@ export const NgobrolView: React.FC = () => {
   const [openMoreMsgId, setOpenMoreMsgId] = useState<string | null>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [isComposerFocused, setIsComposerFocused] = useState(false);
-  const [isComposerExpanded, setIsComposerExpanded] = useState(false);
+  const [isMultiline, setIsMultiline] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
   const [shuffleSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const composerBoxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const mirrorRef = useRef<HTMLSpanElement | null>(null);
-  const compactWidthRef = useRef<number>(0);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -199,61 +204,36 @@ export const NgobrolView: React.FC = () => {
     }
   }, [draftComposerText, setDraftComposerText]);
 
-  // Dynamic Gemini-style composer expansion + auto-grow without unmounting textarea
+  // Flicker-free Gemini auto-grow & single-line <-> multi-line morphing
   useLayoutEffect(() => {
     const el = textareaRef.current;
+    const box = composerBoxRef.current;
     const mirror = mirrorRef.current;
     if (!el) return;
 
-    if (!isComposerExpanded && el.clientWidth > 0) {
-      compactWidthRef.current = el.clientWidth;
-    }
-
     el.style.height = 'auto';
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 34), 180);
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 26), 160);
     el.style.height = `${nextHeight}px`;
 
-    const hasMediaOrTool = attachments.length > 0 || activeToolMode !== null;
     if (inputText.length === 0) {
-      if (hasMediaOrTool) {
-        if (!isComposerExpanded) setIsComposerExpanded(true);
-      } else if (isComposerExpanded) {
-        setIsComposerExpanded(false);
-      }
+      if (isMultiline) setIsMultiline(false);
       return;
     }
 
     const hasNewline = inputText.includes('\n');
-    const effectiveCompactWidth = compactWidthRef.current || el.clientWidth;
-    const lineOverflow = el.scrollHeight > 40;
-    const mirrorOverflow =
-      Boolean(mirror) &&
-      effectiveCompactWidth > 0 &&
-      mirror!.offsetWidth > effectiveCompactWidth - 10;
+    const boxWidth = box?.clientWidth ?? el.clientWidth;
+    // Available text width inside single-row pill: capsule width minus left padding (16) and right controls (~100)
+    const compactAvailableWidth = Math.max(120, boxWidth - 118);
+    const mirrorWidth = mirror?.offsetWidth ?? 0;
 
-    if (!isComposerExpanded && (hasNewline || lineOverflow || mirrorOverflow || hasMediaOrTool)) {
-      setIsComposerExpanded(true);
-    } else if (
-      isComposerExpanded &&
-      !hasNewline &&
-      !hasMediaOrTool &&
-      mirror &&
-      compactWidthRef.current > 0 &&
-      mirror.offsetWidth < compactWidthRef.current - 20
-    ) {
-      setIsComposerExpanded(false);
-    }
-  }, [inputText, attachments.length, activeToolMode, isComposerExpanded]);
-
-  useEffect(() => {
-    const onResize = () => {
-      if (!isComposerExpanded && textareaRef.current && textareaRef.current.clientWidth > 0) {
-        compactWidthRef.current = textareaRef.current.clientWidth;
+    if (!isMultiline) {
+      if (hasNewline || el.scrollHeight > 38 || (mirrorWidth > 0 && mirrorWidth > compactAvailableWidth - 8)) {
+        setIsMultiline(true);
       }
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [isComposerExpanded]);
+    } else if (!hasNewline && mirrorWidth > 0 && mirrorWidth < compactAvailableWidth - 28) {
+      setIsMultiline(false);
+    }
+  }, [inputText, isMultiline]);
 
   useEffect(() => {
     const vv = window.visualViewport;
@@ -308,6 +288,7 @@ export const NgobrolView: React.FC = () => {
   const handleSend = (overrideText?: string) => {
     const text = (overrideText ?? inputText).trim();
     if ((!text && attachments.length === 0) || isGeneratingReply) return;
+    void triggerHapticLight(reducedMotion);
     const finalPrompt =
       text || `Periksa ${attachments.map((a) => a.name).join(', ')}`;
     let targetConvId = activeConv?.id;
@@ -322,7 +303,7 @@ export const NgobrolView: React.FC = () => {
       activeToolMode
     );
     setInputText('');
-    setIsComposerExpanded(false);
+    setIsMultiline(false);
     setAttachments([]);
     setAttachSheetOpen(false);
     setAttachSubPanel('none');
@@ -330,6 +311,7 @@ export const NgobrolView: React.FC = () => {
   };
 
   const handleMicToggle = () => {
+    void triggerHapticLight(reducedMotion);
     if (isDictating) {
       recognitionRef.current?.stop();
       setIsDictating(false);
@@ -487,6 +469,22 @@ export const NgobrolView: React.FC = () => {
     showToast('Konteks percakapan diteruskan ke NawakStudio.');
   };
 
+  const handleToggleAttachSheet = () => {
+    void triggerHapticLight(reducedMotion);
+    setAttachSheetOpen((prev) => {
+      const next = !prev;
+      if (!next) setAttachSubPanel('none');
+      return next;
+    });
+  };
+
+  const handleSheetDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (info.offset.y > 80 || info.velocity.y > 420) {
+      setAttachSheetOpen(false);
+      setAttachSubPanel('none');
+    }
+  };
+
   // Dynamic habit- & cache-adaptive zig-zag shortcut recommendations
   const adaptiveSuggestions = useMemo(() => {
     const convSnippets = conversations.slice(0, 6).map((c) => `${c.title} ${c.previewText}`);
@@ -526,8 +524,8 @@ export const NgobrolView: React.FC = () => {
   ];
 
   const hasDraftInput = Boolean(inputText.trim() || attachments.length > 0);
-  const composerActive =
-    isComposerFocused || isComposerExpanded || hasDraftInput || activeToolMode !== null;
+  // Expanded 2-row Gemini composer ONLY when multiline, media attached, or tool selected (never jumps on empty focus)
+  const isComposerExpanded = isMultiline || attachments.length > 0 || activeToolMode !== null;
 
   return (
     <div
@@ -537,48 +535,74 @@ export const NgobrolView: React.FC = () => {
       }}
       className="relative flex-1 min-h-0 flex flex-col h-full w-full overflow-hidden"
     >
-      {/* Subtle ambient gradient tint derived cleanly from semantic tokens */}
+      {/* Subtle top ambient tint */}
       <div
         aria-hidden="true"
         style={{
           background:
             'radial-gradient(ellipse 80% 45% at 50% 0%, var(--md-primary-container) 0%, transparent 72%)',
         }}
-        className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-40"
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-35"
       />
 
       {/* Clean Borderless Gemini-Style Top Header */}
-      <header className="relative z-30 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => navigate('home')}
-          aria-label="Kembali ke Beranda"
-          style={{ color: 'var(--md-on-surface)' }}
-          className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-
-        {hasMessages ? (
+      <header className="relative z-30 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setOpenHeaderMenu((o) => !o)}
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              setDrawerOpen(true);
+            }}
+            aria-label="Buka menu navigasi"
             style={{ color: 'var(--md-on-surface)' }}
-            className="min-h-[36px] px-3 rounded-full text-sm font-semibold inline-flex items-center gap-1.5 truncate max-w-[60%] hover:bg-[var(--md-selected)] m3-transition"
+            className="lg:hidden w-11 h-11 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] touch-manipulation"
           >
-            <span className="truncate">{activeConv?.title || 'NawakNgobrol'}</span>
+            <Menu className="w-5 h-5" />
           </button>
-        ) : (
-          <div />
-        )}
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            aria-label="Kembali ke Beranda"
+            style={{ color: 'var(--md-on-surface)' }}
+            className="hidden lg:inline-flex w-10 h-10 rounded-full items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        </div>
 
-        <div className="relative">
+        <button
+          type="button"
+          onClick={() => setOpenHeaderMenu((o) => !o)}
+          style={{ color: 'var(--md-on-surface)' }}
+          className="min-h-[38px] px-3 rounded-full text-sm font-semibold inline-flex items-center gap-1.5 truncate max-w-[58%] hover:bg-[var(--md-selected)] m3-transition"
+        >
+          <span className="truncate">
+            {hasMessages ? activeConv?.title || 'NawakNgobrol' : 'NawakAi'}
+          </span>
+        </button>
+
+        <div className="relative flex items-center gap-0.5">
+          {hasMessages && (
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                createNewChat();
+              }}
+              aria-label="Obrolan baru"
+              style={{ color: 'var(--md-on-surface)' }}
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] touch-manipulation"
+            >
+              <SquarePen className="w-[18px] h-[18px]" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setOpenHeaderMenu((o) => !o)}
             aria-label="Opsi percakapan"
             style={{ color: 'var(--md-on-surface)' }}
-            className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] touch-manipulation"
           >
             <MoreHorizontal className="w-5 h-5" />
           </button>
@@ -590,8 +614,19 @@ export const NgobrolView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="absolute right-0 mt-2 w-64 rounded-2xl border shadow-xl p-2 space-y-1 z-40"
+              className="absolute right-0 top-11 w-64 rounded-2xl border shadow-xl p-2 space-y-1 z-40"
             >
+              <button
+                type="button"
+                onClick={() => {
+                  navigate('home');
+                  setOpenHeaderMenu(false);
+                }}
+                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
+              >
+                <Home style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+                Kembali ke Beranda
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -671,7 +706,7 @@ export const NgobrolView: React.FC = () => {
       {/* Main Scrollable Message Viewport */}
       <div
         className={`relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 ${
-          composerActive ? 'pb-40 sm:pb-44' : 'pb-28 sm:pb-32'
+          isComposerExpanded ? 'pb-40 sm:pb-44' : 'pb-28 sm:pb-32'
         }`}
       >
         {!hasMessages ? (
@@ -787,7 +822,7 @@ export const NgobrolView: React.FC = () => {
             </div>
           </div>
         ) : (
-          /* Gemini-Style Active Chat Stream: User bubble + Live/Collapsible Thinking + Clean Cardless Bot Prose */
+          /* Gemini-Style Active Chat Stream: User bubble + Background-Free Thinking + Unboxed Cardless Bot Prose */
           <div className="max-w-2xl mx-auto pt-3 space-y-6">
             {activeConv!.messages.map((msg, msgIdx) =>
               msg.role === 'user' ? (
@@ -875,10 +910,10 @@ export const NgobrolView: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                /* Assistant Message: Gemini Collapsible Thinking Disclosure + Unboxed Clean Prose + Gemini Action Row */
-                <div key={msg.id} className="space-y-3 px-0.5">
+                /* Assistant Message: Pure Background-Free Canvas Prose + Transparent Thinking Disclosure + Gemini Action Row */
+                <div key={msg.id} className="space-y-3 bg-transparent">
                   {msg.isError ? (
-                    <div className="space-y-2.5 py-1">
+                    <div className="space-y-2.5 py-1 bg-transparent">
                       <div
                         style={{ color: 'var(--md-error)' }}
                         className="flex items-center gap-2 text-sm font-semibold"
@@ -907,9 +942,9 @@ export const NgobrolView: React.FC = () => {
                     </div>
                   ) : (
                     <>
-                      {/* Collapsible Gemini Thinking Process Row */}
+                      {/* Collapsible Gemini Thinking Process Row (100% Transparent / No Card Background) */}
                       {msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
-                        <div className="space-y-2">
+                        <div className="space-y-2 bg-transparent">
                           <button
                             type="button"
                             onClick={() =>
@@ -938,74 +973,65 @@ export const NgobrolView: React.FC = () => {
                             />
                           </button>
 
-                          {expandedThinkingMap[msg.id] && (
-                            <div
-                              style={{
-                                borderColor: 'var(--md-outline-variant)',
-                                backgroundColor: 'var(--md-surface-container-low)',
-                              }}
-                              className="rounded-2xl border px-3.5 py-3 space-y-2.5"
-                            >
-                              {msg.thinkingSteps.map((step, sIdx) => (
-                                <div key={step.id} className="flex gap-2.5">
-                                  <div className="flex flex-col items-center pt-1">
-                                    <span
-                                      style={{ backgroundColor: 'var(--md-primary)' }}
-                                      className="w-2 h-2 rounded-full shrink-0"
-                                    />
-                                    {sIdx < msg.thinkingSteps!.length - 1 && (
+                          <AnimatePresence initial={false}>
+                            {expandedThinkingMap[msg.id] && (
+                              <motion.div
+                                initial={reducedMotion ? false : { opacity: 0, y: -4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+                                transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                                className="pl-1.5 py-1 space-y-2.5 bg-transparent"
+                              >
+                                {msg.thinkingSteps.map((step, sIdx) => (
+                                  <div key={step.id} className="flex gap-2.5">
+                                    <div className="flex flex-col items-center pt-1.5">
                                       <span
-                                        style={{ backgroundColor: 'var(--md-outline-variant)' }}
-                                        className="w-px flex-1 mt-1"
+                                        style={{ backgroundColor: 'var(--md-primary)' }}
+                                        className="w-1.5 h-1.5 rounded-full shrink-0"
                                       />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 pb-0.5">
-                                    <div
-                                      style={{ color: 'var(--md-on-surface)' }}
-                                      className="text-xs font-semibold"
-                                    >
-                                      {step.title}
+                                      {sIdx < msg.thinkingSteps!.length - 1 && (
+                                        <span
+                                          style={{ backgroundColor: 'var(--md-outline-variant)' }}
+                                          className="w-px flex-1 mt-1"
+                                        />
+                                      )}
                                     </div>
-                                    <div
-                                      style={{ color: 'var(--md-on-surface-variant)' }}
-                                      className="text-[11px] leading-relaxed mt-0.5"
-                                    >
-                                      {step.detail}
+                                    <div className="min-w-0 pb-0.5">
+                                      <div
+                                        style={{ color: 'var(--md-on-surface)' }}
+                                        className="text-xs font-semibold"
+                                      >
+                                        {step.title}
+                                      </div>
+                                      <div
+                                        style={{ color: 'var(--md-on-surface-variant)' }}
+                                        className="text-[11px] leading-relaxed mt-0.5"
+                                      >
+                                        {step.detail}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </div>
                       )}
 
-                      {/* Clean Unboxed Prose Directly on Canvas */}
+                      {/* Pure Background-Free Unboxed Prose Directly on Canvas */}
                       <div
                         style={{ color: 'var(--md-on-background)' }}
-                        className="text-sm sm:text-[15px] leading-7 whitespace-pre-line"
+                        className="text-[15px] leading-[1.7] whitespace-pre-line bg-transparent"
                       >
                         <FormattedInlineText text={msg.content} />
                       </div>
 
                       {msg.imagePreviewLabel && (
-                        <div
-                          style={{
-                            backgroundColor: 'var(--md-surface-container-low)',
-                            borderColor: 'var(--md-outline-variant)',
-                          }}
-                          className="rounded-2xl border p-3.5 flex items-center gap-3"
-                        >
-                          <div
-                            style={{
-                              backgroundColor: 'var(--md-primary-container)',
-                              color: 'var(--md-on-primary-container)',
-                            }}
-                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                          >
-                            <ImageIcon className="w-5 h-5" />
-                          </div>
+                        <div className="py-1.5 flex items-center gap-2.5 bg-transparent">
+                          <ImageIcon
+                            style={{ color: 'var(--md-primary)' }}
+                            className="w-4 h-4 shrink-0"
+                          />
                           <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                             {msg.imagePreviewLabel}
                           </div>
@@ -1014,6 +1040,7 @@ export const NgobrolView: React.FC = () => {
 
                       {msg.codeBlock && (
                         <div
+                          data-no-drawer-swipe="true"
                           style={{
                             borderColor: 'var(--md-outline-variant)',
                             backgroundColor: 'var(--md-surface-container-lowest)',
@@ -1053,11 +1080,10 @@ export const NgobrolView: React.FC = () => {
                           type="button"
                           onClick={() => setPreviewArtifact(msg.artifact!)}
                           style={{
-                            backgroundColor: 'var(--md-surface-container-low)',
                             borderColor: 'var(--md-outline-variant)',
                             color: 'var(--md-on-surface)',
                           }}
-                          className="w-full text-left p-3.5 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex items-center justify-between gap-3"
+                          className="w-full text-left px-3.5 py-3 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex items-center justify-between gap-3 bg-transparent"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <FileText
@@ -1083,8 +1109,8 @@ export const NgobrolView: React.FC = () => {
                         </button>
                       )}
 
-                      {/* Exact Gemini Action Row (👍 👎 Share Copy ⋯ on left + 🔊 TTS on right) */}
-                      <div className="relative pt-0.5 flex items-center gap-1">
+                      {/* Gemini Action Row (👍 👎 Share Copy ⋯ on left + 🔊 TTS on right) */}
+                      <div className="relative pt-0.5 flex items-center gap-0.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -1101,7 +1127,7 @@ export const NgobrolView: React.FC = () => {
                                 ? 'var(--md-primary)'
                                 : 'var(--md-on-surface-variant)',
                           }}
-                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                          className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                         >
                           <ThumbsUp className="w-4 h-4" />
                         </button>
@@ -1122,7 +1148,7 @@ export const NgobrolView: React.FC = () => {
                                 ? 'var(--md-error)'
                                 : 'var(--md-on-surface-variant)',
                           }}
-                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                          className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                         >
                           <ThumbsDown className="w-4 h-4" />
                         </button>
@@ -1132,7 +1158,7 @@ export const NgobrolView: React.FC = () => {
                           onClick={() => void handleShare(msg.content)}
                           aria-label="Bagikan balasan"
                           style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                          className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                         >
                           <Share2 className="w-4 h-4" />
                         </button>
@@ -1147,7 +1173,7 @@ export const NgobrolView: React.FC = () => {
                                 ? 'var(--md-success)'
                                 : 'var(--md-on-surface-variant)',
                           }}
-                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                          className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                         >
                           {copiedId === msg.id ? (
                             <Check className="w-4 h-4" />
@@ -1163,7 +1189,7 @@ export const NgobrolView: React.FC = () => {
                           }
                           aria-label="Opsi lanjutan balasan"
                           style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                          className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                         >
                           <MoreHorizontal className="w-4 h-4" />
                         </button>
@@ -1178,7 +1204,7 @@ export const NgobrolView: React.FC = () => {
                                 ? 'var(--md-primary)'
                                 : 'var(--md-on-surface-variant)',
                           }}
-                          className="ml-auto w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
+                          className="ml-auto w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-transition m3-pressable"
                         >
                           <Volume2 className="w-4 h-4" />
                         </button>
@@ -1190,7 +1216,7 @@ export const NgobrolView: React.FC = () => {
                               borderColor: 'var(--md-outline-variant)',
                               color: 'var(--md-on-surface)',
                             }}
-                            className="absolute left-0 bottom-10 z-20 w-56 rounded-2xl border shadow-xl p-1.5 space-y-0.5"
+                            className="absolute left-0 bottom-11 z-20 w-56 rounded-2xl border shadow-xl p-1.5 space-y-0.5"
                           >
                             <button
                               type="button"
@@ -1237,19 +1263,13 @@ export const NgobrolView: React.FC = () => {
               )
             )}
 
-            {/* Gemini Live Thinking Process Timeline */}
+            {/* Gemini Live Thinking Process Timeline (100% Background-Free on Canvas) */}
             {isGeneratingReply && (
-              <div
-                style={{
-                  background:
-                    'linear-gradient(180deg, var(--md-primary-container) 0%, transparent 100%)',
-                }}
-                className="relative rounded-2xl p-3.5 space-y-3"
-              >
-                <div className="flex items-center gap-2.5">
+              <div className="py-1 space-y-2.5 bg-transparent">
+                <div className="flex items-center gap-2">
                   <span
                     style={{ color: 'var(--md-primary)' }}
-                    className={`inline-flex items-center gap-1 ${
+                    className={`inline-flex items-center ${
                       reducedMotion ? '' : 'animate-pulse'
                     }`}
                   >
@@ -1257,28 +1277,28 @@ export const NgobrolView: React.FC = () => {
                   </span>
                   <span
                     style={{ color: 'var(--md-on-surface)' }}
-                    className="text-xs sm:text-sm font-semibold"
+                    className="text-xs sm:text-sm font-medium"
                   >
                     Sedang berpikir
                   </span>
                 </div>
 
                 {liveThinkingSteps.length > 0 && (
-                  <div className="space-y-2.5 pl-1">
+                  <div className="space-y-2.5 pl-1.5">
                     {liveThinkingSteps.map((step, sIdx) => {
                       const isDone = sIdx < activeThinkingStepIndex;
                       const isCurrent = sIdx === activeThinkingStepIndex;
                       if (sIdx > activeThinkingStepIndex) return null;
                       return (
                         <div key={step.id} className="flex gap-2.5">
-                          <div className="flex flex-col items-center pt-1">
+                          <div className="flex flex-col items-center pt-1.5">
                             <span
                               style={{
                                 backgroundColor: isCurrent
                                   ? 'var(--md-primary)'
                                   : 'var(--md-outline)',
                               }}
-                              className={`w-2 h-2 rounded-full shrink-0 ${
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                 isCurrent && !reducedMotion ? 'animate-ping' : ''
                               }`}
                             />
@@ -1308,9 +1328,7 @@ export const NgobrolView: React.FC = () => {
                                 {step.detail}
                               </div>
                             )}
-                            {isDone && (
-                              <span className="sr-only">Selesai</span>
-                            )}
+                            {isDone && <span className="sr-only">Selesai</span>}
                           </div>
                         </div>
                       );
@@ -1351,14 +1369,14 @@ export const NgobrolView: React.FC = () => {
         </div>
       )}
 
-      {/* Gemini '+' Modal Bottom Sheet Overlay */}
+      {/* Smooth, Spring-Driven, Responsive & Draggable Gemini '+' Sheet */}
       <AnimatePresence>
         {attachSheetOpen && (
           <>
             <motion.div
               initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0 }}
+              exit={{ opacity: 0 }}
               transition={{ duration: reducedMotion ? 0 : 0.18 }}
               onClick={() => {
                 setAttachSheetOpen(false);
@@ -1368,277 +1386,317 @@ export const NgobrolView: React.FC = () => {
               className="fixed inset-0 z-40 backdrop-blur-[2px]"
             />
             <motion.div
-              initial={reducedMotion ? false : { y: '100%' }}
-              animate={{ y: 0 }}
-              exit={reducedMotion ? undefined : { y: '100%' }}
-              transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
+              initial={
+                reducedMotion
+                  ? false
+                  : { opacity: 0, y: 48, scale: 0.98 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                reducedMotion
+                  ? undefined
+                  : { opacity: 0, y: 48, scale: 0.98 }
+              }
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { type: 'spring', stiffness: 420, damping: 34, mass: 0.85 }
+              }
+              drag={reducedMotion ? false : 'y'}
+              dragConstraints={{ top: 0 }}
+              dragElastic={{ top: 0, bottom: 0.35 }}
+              onDragEnd={handleSheetDragEnd}
               style={{
                 backgroundColor: 'var(--md-surface-container-low)',
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="fixed inset-x-0 bottom-0 z-50 rounded-t-[28px] border-t shadow-2xl max-w-2xl mx-auto px-4 pt-2.5 pb-safe pb-5 space-y-4"
+              className="fixed inset-x-0 bottom-0 sm:bottom-5 sm:inset-x-4 z-50 w-full sm:max-w-[460px] mx-auto rounded-t-[28px] sm:rounded-[28px] border-t sm:border shadow-2xl px-4 pt-2.5 pb-safe pb-5 overflow-hidden touch-pan-x"
             >
               {/* Centered Drag Handle */}
-              <div className="flex justify-center">
+              <div className="flex justify-center pb-3 cursor-grab active:cursor-grabbing">
                 <div
                   style={{ backgroundColor: 'var(--md-outline)' }}
-                  className="w-9 h-1 rounded-full opacity-45"
+                  className="w-10 h-1 rounded-full opacity-45"
                 />
               </div>
 
-              {attachSubPanel === 'library' ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setAttachSubPanel('none')}
-                        className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center"
-                      >
-                        <ArrowLeft className="w-4 h-4" />
-                      </button>
-                      <span className="font-display font-semibold text-sm">
-                        Pilih dari Library &amp; Sampel
-                      </span>
-                    </div>
-                  </div>
-                  <div className="max-h-60 overflow-y-auto space-y-1.5">
-                    {library.map((lib) => (
-                      <button
-                        key={lib.id}
-                        type="button"
-                        onClick={() => {
-                          const item: AttachmentItem = {
-                            id: `lib-att-${lib.id}`,
-                            name: lib.title,
-                            type:
-                              lib.kind === 'image'
-                                ? 'image'
-                                : lib.kind === 'code'
-                                  ? 'code'
-                                  : 'doc',
-                            sizeLabel: lib.sizeLabel,
-                            previewSummary: lib.content.slice(0, 80),
-                          };
-                          if (!attachments.some((a) => a.id === item.id)) {
-                            setAttachments((prev) => [...prev, item]);
-                          }
-                          setAttachSheetOpen(false);
-                          setAttachSubPanel('none');
-                        }}
-                        style={{
-                          backgroundColor: 'var(--md-surface-container)',
-                          color: 'var(--md-on-surface)',
-                        }}
-                        className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold truncate">{lib.title}</div>
-                          <div
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-[11px] truncate"
-                          >
-                            {lib.kind} · {lib.sizeLabel}
-                          </div>
-                        </div>
-                        <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                      </button>
-                    ))}
-                    {SAMPLE_ATTACHMENTS.map((att) => (
-                      <button
-                        key={att.id}
-                        type="button"
-                        onClick={() => {
-                          if (!attachments.some((a) => a.id === att.id)) {
-                            setAttachments((prev) => [...prev, att]);
-                          }
-                          setAttachSheetOpen(false);
-                          setAttachSubPanel('none');
-                        }}
-                        style={{
-                          backgroundColor: 'var(--md-surface-container)',
-                          color: 'var(--md-on-surface)',
-                        }}
-                        className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold truncate">{att.name}</div>
-                          <div
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-[11px] truncate"
-                          >
-                            Sampel · {att.sizeLabel}
-                          </div>
-                        </div>
-                        <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {/* Top 4 Media Cards (Foto, Kamera, File, Library) */}
-                  <div className="grid grid-cols-4 gap-2.5">
-                    {[
-                      {
-                        label: 'Foto',
-                        icon: <ImageIcon className="w-5 h-5" />,
-                        onClick: () => photoInputRef.current?.click(),
-                      },
-                      {
-                        label: 'Kamera',
-                        icon: <Camera className="w-5 h-5" />,
-                        onClick: () => cameraInputRef.current?.click(),
-                      },
-                      {
-                        label: 'File',
-                        icon: <Paperclip className="w-5 h-5" />,
-                        onClick: () => fileInputRef.current?.click(),
-                      },
-                      {
-                        label: 'Library',
-                        icon: <FolderSearch className="w-5 h-5" />,
-                        onClick: () => setAttachSubPanel('library'),
-                      },
-                    ].map((tile) => (
-                      <button
-                        key={tile.label}
-                        type="button"
-                        onClick={tile.onClick}
-                        style={{
-                          backgroundColor: 'var(--md-surface-container)',
-                          color: 'var(--md-on-surface)',
-                        }}
-                        className="rounded-[20px] py-3.5 px-2 flex flex-col items-center justify-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
-                      >
-                        <span style={{ color: 'var(--md-on-surface)' }}>{tile.icon}</span>
-                        <span className="text-xs font-medium">{tile.label}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Bottom 5 Tool Rows */}
-                  <div className="space-y-1">
-                    {(['image', 'canvas', 'research', 'learning'] as ComposerToolMode[]).map(
-                      (mode) => {
-                        const meta = TOOL_MODE_META[mode];
-                        const isSelected = activeToolMode === mode;
-                        return (
-                          <button
-                            key={mode}
-                            type="button"
-                            onClick={() => {
-                              setActiveToolMode(isSelected ? null : mode);
-                              setAttachSheetOpen(false);
-                              window.setTimeout(() => textareaRef.current?.focus(), 60);
-                            }}
-                            style={
-                              isSelected
-                                ? {
-                                    backgroundColor: 'var(--md-primary-container)',
-                                    color: 'var(--md-on-primary-container)',
-                                  }
-                                : { color: 'var(--md-on-surface)' }
-                            }
-                            className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[var(--md-selected)] m3-transition"
-                          >
-                            <span
-                              style={{
-                                color: isSelected
-                                  ? 'var(--md-primary)'
-                                  : 'var(--md-on-surface-variant)',
-                              }}
-                              className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
-                            >
-                              {meta.icon}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="text-sm font-medium leading-tight">{meta.label}</div>
-                              <div
-                                style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-xs truncate mt-0.5"
-                              >
-                                {meta.subtitle}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      }
-                    )}
-
-                    {/* Kecerdasan Personal + Labs Badge + Switch */}
-                    <div
-                      style={{ borderColor: 'var(--md-divider)' }}
-                      className="pt-2 mt-1 border-t px-3 py-2 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <span
-                          style={{ color: 'var(--md-primary)' }}
-                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+              <AnimatePresence mode="wait" initial={false}>
+                {attachSubPanel === 'library' ? (
+                  <motion.div
+                    key="library-panel"
+                    initial={reducedMotion ? false : { opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={reducedMotion ? undefined : { opacity: 0, x: 20 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAttachSubPanel('none')}
+                          className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-pressable"
                         >
-                          <Sparkles className="w-[18px] h-[18px]" />
+                          <ArrowLeft className="w-4 h-4" />
+                        </button>
+                        <span className="font-display font-semibold text-sm">
+                          Pilih dari Library &amp; Sampel
                         </span>
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-sm font-medium truncate">
-                            Kecerdasan Personal
-                          </span>
-                          <span
-                            style={{
-                              backgroundColor: 'var(--md-secondary-container)',
-                              color: 'var(--md-on-secondary-container)',
-                            }}
-                            className="px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0"
-                          >
-                            Labs
-                          </span>
-                        </div>
                       </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={settings.personalIntelligence}
-                        onClick={() =>
-                          updateSettings({
-                            personalIntelligence: !settings.personalIntelligence,
-                          })
+                    </div>
+                    <div className="max-h-64 overflow-y-auto space-y-1.5">
+                      {library.map((lib) => (
+                        <button
+                          key={lib.id}
+                          type="button"
+                          onClick={() => {
+                            const item: AttachmentItem = {
+                              id: `lib-att-${lib.id}`,
+                              name: lib.title,
+                              type:
+                                lib.kind === 'image'
+                                  ? 'image'
+                                  : lib.kind === 'code'
+                                    ? 'code'
+                                    : 'doc',
+                              sizeLabel: lib.sizeLabel,
+                              previewSummary: lib.content.slice(0, 80),
+                            };
+                            if (!attachments.some((a) => a.id === item.id)) {
+                              setAttachments((prev) => [...prev, item]);
+                            }
+                            setAttachSheetOpen(false);
+                            setAttachSubPanel('none');
+                          }}
+                          style={{
+                            backgroundColor: 'var(--md-surface-container)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate">{lib.title}</div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[11px] truncate"
+                            >
+                              {lib.kind} · {lib.sizeLabel}
+                            </div>
+                          </div>
+                          <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                        </button>
+                      ))}
+                      {SAMPLE_ATTACHMENTS.map((att) => (
+                        <button
+                          key={att.id}
+                          type="button"
+                          onClick={() => {
+                            if (!attachments.some((a) => a.id === att.id)) {
+                              setAttachments((prev) => [...prev, att]);
+                            }
+                            setAttachSheetOpen(false);
+                            setAttachSubPanel('none');
+                          }}
+                          style={{
+                            backgroundColor: 'var(--md-surface-container)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate">{att.name}</div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[11px] truncate"
+                            >
+                              Sampel · {att.sizeLabel}
+                            </div>
+                          </div>
+                          <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="main-panel"
+                    initial={reducedMotion ? false : { opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={reducedMotion ? undefined : { opacity: 0, x: -16 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-4"
+                  >
+                    {/* Top 4 Media Cards (Foto, Kamera, File, Library) */}
+                    <div className="grid grid-cols-4 gap-2.5">
+                      {[
+                        {
+                          label: 'Foto',
+                          icon: <ImageIcon className="w-5 h-5" />,
+                          onClick: () => photoInputRef.current?.click(),
+                        },
+                        {
+                          label: 'Kamera',
+                          icon: <Camera className="w-5 h-5" />,
+                          onClick: () => cameraInputRef.current?.click(),
+                        },
+                        {
+                          label: 'File',
+                          icon: <Paperclip className="w-5 h-5" />,
+                          onClick: () => fileInputRef.current?.click(),
+                        },
+                        {
+                          label: 'Library',
+                          icon: <FolderSearch className="w-5 h-5" />,
+                          onClick: () => setAttachSubPanel('library'),
+                        },
+                      ].map((tile) => (
+                        <motion.button
+                          key={tile.label}
+                          type="button"
+                          whileTap={reducedMotion ? undefined : { scale: 0.93 }}
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            tile.onClick();
+                          }}
+                          style={{
+                            backgroundColor: 'var(--md-surface-container)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="rounded-[20px] min-h-[72px] py-3 px-2 flex flex-col items-center justify-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition touch-manipulation"
+                        >
+                          <span style={{ color: 'var(--md-on-surface)' }}>{tile.icon}</span>
+                          <span className="text-xs font-medium">{tile.label}</span>
+                        </motion.button>
+                      ))}
+                    </div>
+
+                    {/* Tool Mode Rows */}
+                    <div className="space-y-1">
+                      {(['image', 'canvas', 'research', 'learning'] as ComposerToolMode[]).map(
+                        (mode) => {
+                          const meta = TOOL_MODE_META[mode];
+                          const isSelected = activeToolMode === mode;
+                          return (
+                            <motion.button
+                              key={mode}
+                              type="button"
+                              whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                              onClick={() => {
+                                void triggerHapticLight(reducedMotion);
+                                setActiveToolMode(isSelected ? null : mode);
+                                setAttachSheetOpen(false);
+                                window.setTimeout(() => textareaRef.current?.focus(), 60);
+                              }}
+                              style={
+                                isSelected
+                                  ? {
+                                      backgroundColor: 'var(--md-primary-container)',
+                                      color: 'var(--md-on-primary-container)',
+                                    }
+                                  : { color: 'var(--md-on-surface)' }
+                              }
+                              className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[var(--md-selected)] m3-transition touch-manipulation"
+                            >
+                              <span
+                                style={{
+                                  color: isSelected
+                                    ? 'var(--md-primary)'
+                                    : 'var(--md-on-surface-variant)',
+                                }}
+                                className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+                              >
+                                {meta.icon}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-sm font-medium leading-tight">{meta.label}</div>
+                                <div
+                                  style={{ color: 'var(--md-on-surface-variant)' }}
+                                  className="text-xs truncate mt-0.5"
+                                >
+                                  {meta.subtitle}
+                                </div>
+                              </div>
+                              {isSelected && (
+                                <Check style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                              )}
+                            </motion.button>
+                          );
                         }
-                        style={{
-                          backgroundColor: settings.personalIntelligence
-                            ? 'var(--md-primary)'
-                            : 'var(--md-surface-container-highest)',
-                        }}
-                        className="w-11 h-6 rounded-full p-0.5 m3-transition shrink-0"
+                      )}
+
+                      {/* Kecerdasan Personal + Labs Switch */}
+                      <div
+                        style={{ borderColor: 'var(--md-divider)' }}
+                        className="pt-2 mt-1 border-t px-3 py-2 flex items-center justify-between gap-3"
                       >
-                        <div
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span
+                            style={{ color: 'var(--md-primary)' }}
+                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+                          >
+                            <Sparkles className="w-[18px] h-[18px]" />
+                          </span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm font-medium truncate">
+                              Kecerdasan Personal
+                            </span>
+                            <span
+                              style={{ color: 'var(--md-primary)' }}
+                              className="text-[11px] font-semibold shrink-0"
+                            >
+                              · Labs
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.personalIntelligence}
+                          onClick={() =>
+                            updateSettings({
+                              personalIntelligence: !settings.personalIntelligence,
+                            })
+                          }
                           style={{
                             backgroundColor: settings.personalIntelligence
-                              ? 'var(--md-on-primary)'
-                              : 'var(--md-on-surface-variant)',
+                              ? 'var(--md-primary)'
+                              : 'var(--md-surface-container-highest)',
                           }}
-                          className={`w-5 h-5 rounded-full m3-transition ${
-                            settings.personalIntelligence ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
+                          className="w-11 h-6 rounded-full p-0.5 m3-transition shrink-0 touch-manipulation"
+                        >
+                          <div
+                            style={{
+                              backgroundColor: settings.personalIntelligence
+                                ? 'var(--md-on-primary)'
+                                : 'var(--md-on-surface-variant)',
+                            }}
+                            className={`w-5 h-5 rounded-full m3-transition ${
+                              settings.personalIntelligence ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.div>
           </>
         )}
       </AnimatePresence>
 
-      {/* Bottom Transparent Floating Gemini-Exact Dynamic Chatbox (Detached '+' Circle Preserved) */}
+      {/* Bottom Floating Gemini-Exact Dynamic Chatbox (Detached '+' Circle Preserved) */}
       <div
         style={{
           paddingBottom:
             keyboardInset > 0
               ? `${keyboardInset + 10}px`
               : 'calc(env(safe-area-inset-bottom, 0px) + 0.85rem)',
+          background:
+            'linear-gradient(to top, var(--md-background) 62%, transparent 100%)',
         }}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-4 sm:px-6 pt-2 bg-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-5"
       >
         <div className="max-w-2xl mx-auto relative pointer-events-auto">
           {/* Hidden File / Gallery / Camera Inputs */}
@@ -1666,24 +1724,23 @@ export const NgobrolView: React.FC = () => {
             onChange={(e) => handleLocalFilePick(e, 'image')}
           />
 
-          {/* Off-screen single-line text width mirror for flicker-free Gemini expand/collapse */}
+          {/* Off-screen single-line width mirror matching textarea typography */}
           <span
             ref={mirrorRef}
             aria-hidden="true"
-            className="invisible fixed -z-10 whitespace-pre pointer-events-none text-sm sm:text-[15px] font-sans"
+            className="invisible fixed -z-10 whitespace-pre pointer-events-none text-[15px] font-sans"
           >
             {inputText}
           </span>
 
-          {/* Detached '+' Circle + Gemini Morphing Chatbox */}
+          {/* Detached '+' Circle + Unified Gemini Composer Capsule */}
           <div className="flex items-end gap-2.5">
-            <button
+            <motion.button
               type="button"
-              onClick={() => {
-                setAttachSheetOpen((o) => !o);
-                setAttachSubPanel('none');
-              }}
+              whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+              onClick={handleToggleAttachSheet}
               aria-label={attachSheetOpen ? 'Tutup menu lampiran' : 'Buka menu lampiran'}
+              aria-expanded={attachSheetOpen}
               style={
                 attachSheetOpen
                   ? {
@@ -1697,14 +1754,23 @@ export const NgobrolView: React.FC = () => {
                       borderColor: 'var(--md-outline-variant)',
                     }
               }
-              className={`w-[52px] h-[52px] rounded-full border inline-flex items-center justify-center shrink-0 shadow-sm m3-transition m3-pressable ${
-                attachSheetOpen ? 'rotate-45' : ''
-              }`}
+              className="w-[52px] h-[52px] rounded-full border inline-flex items-center justify-center shrink-0 shadow-sm nawak-card-surface transition-colors duration-200 touch-manipulation"
             >
-              <Plus className="w-5 h-5" />
-            </button>
+              <motion.span
+                animate={{ rotate: attachSheetOpen ? 45 : 0 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : { type: 'spring', stiffness: 460, damping: 25 }
+                }
+                className="inline-flex items-center justify-center"
+              >
+                <Plus className="w-[22px] h-[22px]" />
+              </motion.span>
+            </motion.button>
 
             <div
+              ref={composerBoxRef}
               onFocus={() => setIsComposerFocused(true)}
               onBlur={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) {
@@ -1712,224 +1778,240 @@ export const NgobrolView: React.FC = () => {
                 }
               }}
               style={{
-                backgroundColor: composerActive
-                  ? 'var(--md-surface-container-high)'
-                  : 'var(--md-composer-surface)',
-                borderColor: composerActive
-                  ? 'var(--md-primary)'
-                  : 'var(--md-outline-variant)',
+                backgroundColor: 'var(--md-composer-surface)',
+                borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
-                boxShadow: composerActive
-                  ? '0 4px 16px -2px var(--md-selected)'
-                  : '0 1px 3px rgba(0,0,0,0.06)',
+                boxShadow: isComposerFocused
+                  ? '0 4px 18px -4px rgba(0, 0, 0, 0.14)'
+                  : '0 2px 8px -2px rgba(0, 0, 0, 0.06)',
               }}
-              className={`flex-1 min-w-0 border nawak-card-surface transition-all duration-200 ease-out ${
-                composerActive
-                  ? 'rounded-[22px] px-3.5 pt-2.5 pb-2 flex flex-col gap-2'
-                  : 'min-h-[52px] rounded-[28px] pl-4 pr-1.5 py-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5'
+              className={`flex-1 min-w-0 border nawak-card-surface transition-[border-radius,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+                isComposerExpanded
+                  ? 'rounded-[24px] pt-2.5 pb-2 px-3.5 flex flex-col gap-2'
+                  : 'rounded-[28px] min-h-[52px] pl-4 pr-1.5 py-1.5 flex flex-col justify-center'
               }`}
             >
               {/* Inline Attachment Thumbnail Strip Inside Composer */}
-              {attachments.length > 0 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-                  {attachments.map((att) =>
-                    att.type === 'image' && att.previewDataUrl ? (
-                      <div key={att.id} className="relative shrink-0 group">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewImageModal({
-                              name: att.name,
-                              url: att.previewDataUrl!,
-                            })
-                          }
-                          style={{ borderColor: 'var(--md-outline-variant)' }}
-                          className="w-[58px] h-[58px] rounded-[14px] overflow-hidden border block"
-                        >
-                          <img
-                            src={att.previewDataUrl}
-                            alt={att.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAttachments((prev) => prev.filter((a) => a.id !== att.id))
-                          }
-                          aria-label={`Hapus ${att.name}`}
+              <AnimatePresence initial={false}>
+                {attachments.length > 0 && (
+                  <motion.div
+                    initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reducedMotion ? undefined : { opacity: 0, y: 6 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                    data-no-drawer-swipe="true"
+                    className="flex items-center gap-2 overflow-x-auto pb-0.5 pt-0.5"
+                  >
+                    {attachments.map((att) =>
+                      att.type === 'image' && att.previewDataUrl ? (
+                        <div key={att.id} className="relative shrink-0 group">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewImageModal({
+                                name: att.name,
+                                url: att.previewDataUrl!,
+                              })
+                            }
+                            style={{ borderColor: 'var(--md-outline-variant)' }}
+                            className="w-[56px] h-[56px] rounded-[14px] overflow-hidden border block"
+                          >
+                            <img
+                              src={att.previewDataUrl}
+                              alt={att.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                            }
+                            aria-label={`Hapus ${att.name}`}
+                            style={{
+                              backgroundColor: 'var(--md-inverse-surface)',
+                              color: 'var(--md-inverse-on-surface)',
+                            }}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full inline-flex items-center justify-center shadow"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          key={att.id}
                           style={{
-                            backgroundColor: 'var(--md-inverse-surface)',
-                            color: 'var(--md-inverse-on-surface)',
+                            backgroundColor: 'var(--md-surface-container)',
+                            borderColor: 'var(--md-outline-variant)',
                           }}
-                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full inline-flex items-center justify-center shadow"
+                          className="relative shrink-0 h-[56px] min-w-[136px] max-w-[185px] rounded-[14px] border px-2.5 flex items-center gap-2"
                         >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
+                          <div
+                            style={{
+                              backgroundColor: 'var(--md-primary-container)',
+                              color: 'var(--md-on-primary-container)',
+                            }}
+                            className="w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0 text-[10px] font-bold uppercase"
+                          >
+                            {att.type === 'pdf'
+                              ? 'PDF'
+                              : att.type === 'code'
+                                ? 'CODE'
+                                : att.type === 'image'
+                                  ? 'IMG'
+                                  : 'DOC'}
+                          </div>
+                          <div className="min-w-0 pr-3">
+                            <div className="text-xs font-medium truncate">{att.name}</div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[10px]"
+                            >
+                              {att.sizeLabel}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                            }
+                            aria-label={`Hapus ${att.name}`}
+                            style={{
+                              backgroundColor: 'var(--md-inverse-surface)',
+                              color: 'var(--md-inverse-on-surface)',
+                            }}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full inline-flex items-center justify-center shadow"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Unified Single-Row <-> Two-Row Textarea & Actions (Zero Unmount / Zero Focus Jump) */}
+              <div
+                className={
+                  isComposerExpanded
+                    ? 'flex flex-col gap-2 w-full'
+                    : 'flex items-center gap-1.5 w-full'
+                }
+              >
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  placeholder="Tanya Nawak..."
+                  className="w-full flex-1 min-w-0 bg-transparent text-[15px] leading-[24px] resize-none max-h-[160px] overflow-y-auto focus:outline-none placeholder:opacity-60 py-0.5"
+                />
+
+                {/* Bottom / Trailing Actions */}
+                <div
+                  className={`flex items-center gap-1.5 shrink-0 ${
+                    isComposerExpanded ? 'w-full justify-between' : ''
+                  }`}
+                >
+                  {isComposerExpanded && activeToolMode ? (
+                    <span
+                      style={{
+                        backgroundColor: 'var(--md-primary-container)',
+                        color: 'var(--md-on-primary-container)',
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium max-w-[65%]"
+                    >
+                      <span className="shrink-0">{TOOL_MODE_META[activeToolMode].icon}</span>
+                      <span className="truncate">{TOOL_MODE_META[activeToolMode].label}</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveToolMode(null)}
+                        aria-label="Hapus mode alat"
+                        className="ml-0.5 rounded-full hover:bg-black/10 p-0.5"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ) : isComposerExpanded ? (
+                    <span />
+                  ) : null}
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <motion.button
+                      type="button"
+                      whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                      onClick={handleMicToggle}
+                      aria-label={isDictating ? 'Hentikan dikte suara' : 'Dikte suara'}
+                      style={
+                        isDictating
+                          ? {
+                              backgroundColor: 'var(--md-error-container)',
+                              color: 'var(--md-on-error-container)',
+                            }
+                          : { color: 'var(--md-on-surface-variant)' }
+                      }
+                      className="w-10 h-10 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 transition-colors touch-manipulation"
+                    >
+                      {isDictating ? <MicOff className="w-[18px] h-[18px]" /> : <Mic className="w-[18px] h-[18px]" />}
+                    </motion.button>
+
+                    {isGeneratingReply ? (
+                      <motion.button
+                        type="button"
+                        whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                        onClick={cancelReplyGeneration}
+                        aria-label="Hentikan respons"
+                        style={{
+                          backgroundColor: 'var(--md-surface-container-highest)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 transition-opacity hover:opacity-90 touch-manipulation"
+                      >
+                        <Square className="w-3.5 h-3.5 fill-current" />
+                      </motion.button>
+                    ) : hasDraftInput ? (
+                      <motion.button
+                        type="button"
+                        initial={reducedMotion ? false : { scale: 0.82, opacity: 0.7 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.14 }}
+                        onClick={() => handleSend()}
+                        aria-label="Kirim pesan"
+                        style={{
+                          backgroundColor: 'var(--md-primary)',
+                          color: 'var(--md-on-primary)',
+                        }}
+                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-xs hover:opacity-95 touch-manipulation"
+                      >
+                        <ArrowUp className="w-[18px] h-[18px] stroke-[2.4]" />
+                      </motion.button>
                     ) : (
-                      <div
-                        key={att.id}
+                      <motion.button
+                        type="button"
+                        whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                        onClick={() => {
+                          void triggerHapticLight(reducedMotion);
+                          navigate('voice');
+                        }}
+                        aria-label="Buka NawakVoice"
                         style={{
                           backgroundColor: 'var(--md-surface-container)',
-                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
                         }}
-                        className="relative shrink-0 h-[58px] min-w-[138px] max-w-[185px] rounded-[14px] border px-2.5 flex items-center gap-2"
+                        className="w-10 h-10 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 transition-colors touch-manipulation"
                       >
-                        <div
-                          style={{
-                            backgroundColor: 'var(--md-primary-container)',
-                            color: 'var(--md-on-primary-container)',
-                          }}
-                          className="w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0 text-[10px] font-bold uppercase"
-                        >
-                          {att.type === 'pdf'
-                            ? 'PDF'
-                            : att.type === 'code'
-                              ? 'CODE'
-                              : att.type === 'image'
-                                ? 'IMG'
-                                : 'DOC'}
-                        </div>
-                        <div className="min-w-0 pr-3">
-                          <div className="text-xs font-medium truncate">{att.name}</div>
-                          <div
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-[10px]"
-                          >
-                            {att.sizeLabel}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAttachments((prev) => prev.filter((a) => a.id !== att.id))
-                          }
-                          aria-label={`Hapus ${att.name}`}
-                          style={{
-                            backgroundColor: 'var(--md-inverse-surface)',
-                            color: 'var(--md-inverse-on-surface)',
-                          }}
-                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full inline-flex items-center justify-center shadow"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )
-                  )}
-                </div>
-              )}
-
-              {/* Active Textarea */}
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                placeholder="Tanya Nawak..."
-                className={`w-full min-w-0 bg-transparent text-sm sm:text-[15px] leading-6 resize-none max-h-[180px] overflow-y-auto focus:outline-none placeholder:opacity-65 ${
-                  composerActive ? 'py-0.5' : 'py-1.5'
-                }`}
-              />
-
-              {/* Action Strip (Inline when Idle, Bottom Row with Active Tool Chip when Focused/Expanded) */}
-              <div
-                className={`flex items-center justify-between gap-2 shrink-0 ${
-                  composerActive ? 'w-full pt-0.5' : ''
-                }`}
-              >
-                {composerActive && activeToolMode ? (
-                  <span
-                    style={{
-                      backgroundColor: 'var(--md-primary-container)',
-                      color: 'var(--md-on-primary-container)',
-                    }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium max-w-[60%]"
-                  >
-                    <span className="shrink-0">{TOOL_MODE_META[activeToolMode].icon}</span>
-                    <span className="truncate">{TOOL_MODE_META[activeToolMode].label}</span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveToolMode(null)}
-                      aria-label="Hapus mode alat"
-                      className="ml-0.5 rounded-full hover:bg-black/10 p-0.5"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                ) : composerActive ? (
-                  <span
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-[11px] opacity-75 truncate pl-0.5"
-                  >
-                    {settings.personalIntelligence ? 'Kecerdasan Personal aktif' : 'Mode lokal'}
-                  </span>
-                ) : null}
-
-                <div className="flex items-center gap-1 shrink-0 ml-auto">
-                  <button
-                    type="button"
-                    onClick={handleMicToggle}
-                    aria-label={isDictating ? 'Hentikan dikte suara' : 'Dikte suara'}
-                    style={
-                      isDictating
-                        ? {
-                            backgroundColor: 'var(--md-error-container)',
-                            color: 'var(--md-on-error-container)',
-                          }
-                        : { color: 'var(--md-on-surface-variant)' }
-                    }
-                    className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 m3-transition m3-pressable"
-                  >
-                    {isDictating ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                  </button>
-
-                  {isGeneratingReply ? (
-                    <button
-                      type="button"
-                      onClick={cancelReplyGeneration}
-                      aria-label="Hentikan respons"
-                      style={{
-                        backgroundColor: 'var(--md-surface-container-highest)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:opacity-90"
-                    >
-                      <Square className="w-3.5 h-3.5 fill-current" />
-                    </button>
-                  ) : hasDraftInput ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSend()}
-                      aria-label="Kirim pesan"
-                      style={{
-                        backgroundColor: 'var(--md-primary)',
-                        color: 'var(--md-on-primary)',
-                      }}
-                      className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:opacity-95"
-                    >
-                      <ArrowUp className="w-4 h-4 stroke-[2.4]" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => navigate('voice')}
-                      aria-label="Buka NawakVoice"
-                      style={{
-                        backgroundColor: 'var(--md-surface-container)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 m3-transition m3-pressable"
-                    >
-                      <AudioLines className="w-4 h-4" />
-                    </button>
-                  )}
+                        <AudioLines className="w-[18px] h-[18px]" />
+                      </motion.button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

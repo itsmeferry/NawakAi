@@ -11,6 +11,7 @@ on:
       - "settings.gradle.kts"
       - "variables.gradle"
       - "gradle.properties"
+      - "VERSIONING.md"
       - ".github/workflows/android-ci.yml"
   pull_request:
     branches:
@@ -22,6 +23,7 @@ on:
       - "settings.gradle.kts"
       - "variables.gradle"
       - "gradle.properties"
+      - "VERSIONING.md"
       - ".github/workflows/android-ci.yml"
   workflow_dispatch:
 
@@ -45,6 +47,35 @@ jobs:
           cache: "npm"
           cache-dependency-path: prototype/phase-1-web/package-lock.json
 
+      - name: Enforce VERSIONING.md policy
+        working-directory: ${{ github.workspace }}
+        run: |
+          node -e '
+          const fs = require("fs");
+          if (!fs.existsSync("VERSIONING.md")) throw new Error("VERSIONING.md missing at repo root");
+          const gradle = fs.readFileSync("app/build.gradle.kts", "utf8");
+          const pkg = JSON.parse(fs.readFileSync("prototype/phase-1-web/package.json", "utf8"));
+          const router = fs.readFileSync("prototype/phase-1-web/src/services/intentRouter.ts", "utf8");
+          const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
+          const gVer = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
+          const gCode = Number(gradle.match(/versionCode\s*=\s*(\d+)/)?.[1] || 0);
+          const rVer = router.match(/APP_CURRENT_VERSION\s*=\s*'([^']+)'/)?.[1];
+          const rCode = Number(router.match(/APP_VERSION_CODE\s*=\s*(\d+)/)?.[1] || 0);
+          if (!gVer || gVer !== pkg.version || gVer !== rVer) {
+            throw new Error(`Version mismatch: gradle=${gVer}, package=${pkg.version}, router=${rVer}`);
+          }
+          if (!gCode || gCode !== rCode) {
+            throw new Error(`versionCode mismatch: gradle=${gCode}, router=${rCode}`);
+          }
+          const validSemVer = /^(0\.0\.[1-9]\d*-alpha|0\.[1-9]\d*\.\d+-beta|1\.0\.[1-9]\d*-rc|[1-9]\d*\.\d+\.\d+(-(?:beta|rc))?)$/;
+          if (!validSemVer.test(gVer)) {
+            throw new Error(`Version ${gVer} violates VERSIONING.md naming rules`);
+          }
+          if (!changelog.includes(`## [${gVer}]`)) {
+            throw new Error(`CHANGELOG.md missing section for ## [${gVer}]`);
+          }
+          console.log(`VERSIONING.md verified: v${gVer} (Build ${gCode})`);
+          '
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
@@ -139,12 +170,14 @@ jobs:
       - name: Stage APK outputs
         run: |
           VERSION=$(node -p "require('./prototype/phase-1-web/package.json').version")
+          VERSION_CODE=$(node -e "const g=require('fs').readFileSync('app/build.gradle.kts','utf8'); console.log(g.match(/versionCode\s*=\s*(\d+)/)[1])")
           mkdir -p staged-apks
           RELEASE_APK=$(find app/build/outputs/apk/release -maxdepth 2 -name "*.apk" | head -n 1)
           DEBUG_APK=$(find app/build/outputs/apk/debug -maxdepth 2 -name "*.apk" | head -n 1)
           cp "$RELEASE_APK" "staged-apks/NawakAi-v${VERSION}-release.apk"
           cp "$DEBUG_APK" "staged-apks/NawakAi-debug.apk"
           echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_BUILD_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           ls -lh staged-apks/
 
       - name: Upload debug APK
@@ -176,6 +209,6 @@ jobs:
           else
             gh release create "$TAG_NAME" "$RELEASE_FILE" "$DEBUG_FILE" \
               --target "$GITHUB_SHA" \
-              --title "NawakAi $TAG_NAME (Build 12)" \
+              --title "NawakAi $TAG_NAME (Build $RELEASE_BUILD_CODE)" \
               --notes "Hybrid Web-to-Native Capacitor architecture (Android 17 SDK 37, Material You & Material 3 Expressive) — 100% identical visual & behavioral parity across Preview, Web/PWA, and Android APK."
           fi

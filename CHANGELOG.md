@@ -8,6 +8,17 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.9.0-beta] - 2026-12-12
+
+### Added
+- **Standar Versi Permanen (`VERSIONING.md`)**: Menambahkan `VERSIONING.md` di root repositori beserta gate validasi otomatis di CI (`.github/workflows/android-ci.yml`) untuk menyelaraskan `versionName` (`0.9.0-beta`), `versionCode` (`13`), `package.json`, `APP_CURRENT_VERSION`, dan `CHANGELOG.md` secara permanen pada setiap rilis.
+- **Swipe-Right App Drawer Gesture**: Menambahkan gestur geser kanan interaktif yang mengikuti jari secara real-time di `AppShell` (dan di dalam chat `NawakNgobrol`) dengan spring physics, backdrop scrim adaptif, serta gestur geser kiri untuk menutup drawer dengan mulus.
+
+### Changed
+- **Redesign Chatbox Bergaya Gemini**: Merombak komposer `NgobrolView` agar lebih bersih, responsif, dan bebas lonjakan layout saat fokus; mempertahankan tombol `+` terpisah di kiri dengan animasi spring tactile, transisi mulus 1-baris ke 2-baris saat multiline/lampiran/tool aktif, serta gradien fade halus di belakang komposer.
+- **Animasi & Responsivitas Menu `+` (Modal Sheet)**: Menambahkan spring physics, dukungan drag-to-dismiss vertikal pada ponsel, panel mengambang responsif pada layar lebih lebar, serta transisi halus antara menu utama dan picker `Library`.
+- **Jawaban Bot Tanpa Latar Belakang**: Menghapus seluruh background gradient dan kotak card pada blok berpikir langsung (`"Sedang berpikir"`), proses berpikir kolapsibel, dan teks balasan asisten agar tampil menyatu langsung di atas kanvas seperti Gemini.
+
 ## [0.8.0-beta] - 2026-12-12
 
 ### Changed
