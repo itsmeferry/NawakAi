@@ -153,8 +153,8 @@ export function routeIntent(input: RoutingInput): RoutingResult {
   };
 }
 
-export const APP_CURRENT_VERSION = '0.9.2-beta';
-export const APP_VERSION_CODE = 15;
+export const APP_CURRENT_VERSION = '0.9.3-beta';
+export const APP_VERSION_CODE = 16;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {

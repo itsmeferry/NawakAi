@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
@@ -8,6 +9,7 @@ import {
   BookOpen,
   Camera,
   Check,
+  ChevronDown,
   ChevronRight,
   Code2,
   Compass,
@@ -101,7 +103,7 @@ const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
       {parts.map((part, i) => {
         if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
           return (
-            <strong key={i} className="font-semibold">
+            <strong key={i} className="font-semibold [overflow-wrap:anywhere]">
               {part.slice(2, -2)}
             </strong>
           );
@@ -114,7 +116,7 @@ const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
                 color: 'var(--md-primary)',
                 borderColor: 'var(--md-outline-variant)',
               }}
-              className="px-1.5 py-0.5 rounded-md border font-mono text-[0.88em] bg-transparent"
+              className="px-1.5 py-0.5 rounded-md border font-mono text-[0.88em] bg-transparent break-words [overflow-wrap:anywhere]"
             >
               {part.slice(1, -1)}
             </code>
@@ -123,6 +125,98 @@ const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
         return <React.Fragment key={i}>{part}</React.Fragment>;
       })}
     </>
+  );
+};
+
+interface UserMessageBubbleProps {
+  content: string;
+  reducedMotion: boolean;
+}
+
+const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({ content, reducedMotion }) => {
+  const textRef = useRef<HTMLDivElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [isCollapsible, setIsCollapsible] = useState(
+    () => content.length > 170 || content.split('\n').length > 4
+  );
+  const [isMultiLine, setIsMultiLine] = useState(
+    () => content.includes('\n') || content.length > 42
+  );
+  const [collapsedMaxPx, setCollapsedMaxPx] = useState(96);
+
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const style = window.getComputedStyle(el);
+      const lineHeight = parseFloat(style.lineHeight) || 23;
+      const limit = Math.ceil(lineHeight * 4 + 4);
+      setCollapsedMaxPx(limit);
+      setIsMultiLine(content.includes('\n') || el.scrollHeight > Math.ceil(lineHeight * 1.45));
+      setIsCollapsible(el.scrollHeight > limit + 4);
+    };
+
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [content]);
+
+  return (
+    <div
+      style={{
+        backgroundColor: 'var(--md-chat-user-bubble)',
+        color: 'var(--md-on-chat-user-bubble)',
+      }}
+      className={`w-fit max-w-[86%] sm:max-w-[78%] min-w-0 shadow-xs transition-[border-radius] duration-200 ${
+        isMultiLine || isCollapsible
+          ? 'rounded-[28px] px-5 pt-3.5 pb-3'
+          : 'rounded-full px-5 py-2.5'
+      }`}
+    >
+      <div
+        ref={textRef}
+        style={
+          isCollapsible && !expanded
+            ? {
+                maxHeight: `${collapsedMaxPx}px`,
+                WebkitMaskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)',
+                maskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)',
+              }
+            : undefined
+        }
+        className={`text-sm sm:text-[15px] leading-[1.55] whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 ${
+          isCollapsible && !expanded ? 'overflow-hidden' : ''
+        }`}
+      >
+        {content}
+      </div>
+
+      {isCollapsible && (
+        <div className="flex justify-end pt-1.5 -mr-1 -mb-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              setExpanded((prev) => !prev);
+            }}
+            aria-expanded={expanded}
+            aria-label={expanded ? 'Ciutkan teks pesan' : 'Lihat seluruh isi pesan'}
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--md-on-chat-user-bubble) 18%, transparent)',
+              color: 'var(--md-on-chat-user-bubble)',
+            }}
+            className="w-8 h-7 rounded-full inline-flex items-center justify-center hover:brightness-110 m3-transition m3-pressable touch-manipulation"
+          >
+            <ChevronDown
+              className={`w-4 h-4 transition-transform duration-200 ${
+                expanded ? 'rotate-180' : 'rotate-0'
+              }`}
+            />
+          </button>
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -179,8 +273,10 @@ export const NgobrolView: React.FC = () => {
   const [isMultiline, setIsMultiline] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(112);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [shuffleSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
 
+  const scrollViewportRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerOverlayRef = useRef<HTMLDivElement | null>(null);
   const composerBoxRef = useRef<HTMLDivElement | null>(null);
@@ -278,12 +374,20 @@ export const NgobrolView: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({
       behavior: reducedMotion ? 'auto' : 'smooth',
     });
+    setShowScrollToBottom(false);
   }, [
     activeConv?.messages.length,
     isGeneratingReply,
     activeThinkingStepIndex,
     reducedMotion,
   ]);
+
+  const handleScrollViewport = () => {
+    const el = scrollViewportRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollToBottom(distanceFromBottom > 140);
+  };
 
   useEffect(() => {
     if (!attachSheetOpen && !openHeaderMenu && !openMoreMsgId && !previewImageModal) return;
@@ -741,12 +845,14 @@ export const NgobrolView: React.FC = () => {
 
       {/* Main Scrollable Message Viewport */}
       <div
+        ref={scrollViewportRef}
+        onScroll={handleScrollViewport}
         onClick={() => {
           if (openHeaderMenu) setOpenHeaderMenu(false);
           if (openMoreMsgId) setOpenMoreMsgId(null);
         }}
         style={{ paddingBottom: `${Math.max(116, composerOverlayHeight + 16)}px` }}
-        className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6"
+        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6"
       >
         {!hasMessages ? (
           /* Clean Empty In-Chat Welcome with Auto-Scrambled Suggestion Cards */
@@ -862,7 +968,7 @@ export const NgobrolView: React.FC = () => {
           </div>
         ) : (
           /* Gemini-Style Active Chat Stream: User bubble + Background-Free Thinking + Unboxed Cardless Bot Prose */
-          <div className="max-w-2xl mx-auto pt-3 space-y-6">
+          <div className="w-full max-w-2xl mx-auto pt-3 space-y-6 min-w-0">
             {activeConv!.messages.map((msg, msgIdx) =>
               msg.role === 'user' ? (
                 <motion.div
@@ -870,7 +976,7 @@ export const NgobrolView: React.FC = () => {
                   initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col items-end gap-2"
+                  className="flex flex-col items-end gap-2 w-full min-w-0"
                 >
                   {msg.attachments && msg.attachments.length > 0 && (
                     <div className="flex flex-wrap justify-end gap-2 max-w-[85%]">
@@ -943,16 +1049,8 @@ export const NgobrolView: React.FC = () => {
                     </span>
                   )}
 
-                  {/* User Bubble */}
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-chat-user-bubble)',
-                      color: 'var(--md-on-chat-user-bubble)',
-                    }}
-                    className="max-w-[84%] sm:max-w-[74%] px-4 py-2.5 rounded-[22px] rounded-br-[6px] text-sm sm:text-[15px] leading-relaxed shadow-xs whitespace-pre-wrap"
-                  >
-                    {msg.content}
-                  </div>
+                  {/* Android 17 Full-Rounded Gemini User Bubble (Collapsible for Long Prompts) */}
+                  <UserMessageBubble content={msg.content} reducedMotion={reducedMotion} />
                 </motion.div>
               ) : (
                 /* Assistant Message: Pure Background-Free Canvas Prose + Transparent Thinking Disclosure + Gemini Action Row */
@@ -961,10 +1059,10 @@ export const NgobrolView: React.FC = () => {
                   initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-3 bg-transparent"
+                  className="space-y-3 bg-transparent w-full min-w-0"
                 >
                   {msg.isError ? (
-                    <div className="space-y-2.5 py-1 bg-transparent">
+                    <div className="space-y-2.5 py-1 bg-transparent w-full min-w-0">
                       <div
                         style={{ color: 'var(--md-error)' }}
                         className="flex items-center gap-2 text-sm font-semibold"
@@ -974,7 +1072,7 @@ export const NgobrolView: React.FC = () => {
                       </div>
                       <p
                         style={{ color: 'var(--md-on-surface)' }}
-                        className="text-sm sm:text-[15px] leading-relaxed"
+                        className="text-sm sm:text-[15px] leading-relaxed break-words [overflow-wrap:anywhere]"
                       >
                         {msg.content}
                       </p>
@@ -1050,13 +1148,13 @@ export const NgobrolView: React.FC = () => {
                                     <div className="min-w-0 pb-0.5">
                                       <div
                                         style={{ color: 'var(--md-on-surface)' }}
-                                        className="text-xs font-semibold"
+                                        className="text-xs font-semibold break-words [overflow-wrap:anywhere]"
                                       >
                                         {step.title}
                                       </div>
                                       <div
                                         style={{ color: 'var(--md-on-surface-variant)' }}
-                                        className="text-[11px] leading-relaxed mt-0.5"
+                                        className="text-[11px] leading-relaxed mt-0.5 break-words [overflow-wrap:anywhere]"
                                       >
                                         {step.detail}
                                       </div>
@@ -1072,7 +1170,7 @@ export const NgobrolView: React.FC = () => {
                       {/* Pure Background-Free Unboxed Prose Directly on Canvas */}
                       <div
                         style={{ color: 'var(--md-on-background)' }}
-                        className="text-[15px] leading-[1.7] whitespace-pre-line bg-transparent"
+                        className="w-full min-w-0 text-[15px] leading-[1.7] whitespace-pre-line break-words [overflow-wrap:anywhere] bg-transparent"
                       >
                         <FormattedInlineText text={msg.content} />
                       </div>
@@ -1373,14 +1471,16 @@ export const NgobrolView: React.FC = () => {
                                   ? 'var(--md-on-surface)'
                                   : 'var(--md-on-surface-variant)',
                               }}
-                              className={`text-xs ${isCurrent ? 'font-semibold' : 'font-medium opacity-75'}`}
+                              className={`text-xs break-words [overflow-wrap:anywhere] ${
+                                isCurrent ? 'font-semibold' : 'font-medium opacity-75'
+                              }`}
                             >
                               {step.title}
                             </div>
                             {isCurrent && (
                               <div
                                 style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-[11px] leading-relaxed mt-0.5"
+                                className="text-[11px] leading-relaxed mt-0.5 break-words [overflow-wrap:anywhere]"
                               >
                                 {step.detail}
                               </div>
@@ -1754,6 +1854,37 @@ export const NgobrolView: React.FC = () => {
         )}
       </AnimatePresence>
 
+      {/* Floating Scroll-to-Bottom Button (Gemini Style) */}
+      <AnimatePresence>
+        {hasMessages && showScrollToBottom && !attachSheetOpen && (
+          <motion.button
+            key="scroll-to-bottom-btn"
+            type="button"
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.85, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.85, y: 8 }}
+            transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+            whileTap={reducedMotion ? undefined : { scale: 0.9 }}
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              messagesEndRef.current?.scrollIntoView({
+                behavior: reducedMotion ? 'auto' : 'smooth',
+              });
+            }}
+            aria-label="Gulir ke pesan terbaru"
+            style={{
+              bottom: `${Math.max(96, composerOverlayHeight + 10)}px`,
+              backgroundColor: 'var(--md-surface-container-high)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="absolute left-1/2 -translate-x-1/2 z-30 w-10 h-10 rounded-full border shadow-md inline-flex items-center justify-center nawak-card-surface touch-manipulation"
+          >
+            <ArrowDown className="w-[18px] h-[18px]" />
+          </motion.button>
+        )}
+      </AnimatePresence>
+
       {/* Bottom Floating Gemini-Exact Dynamic Chatbox (Detached '+' Circle Preserved) */}
       <div
         ref={composerOverlayRef}
@@ -1982,7 +2113,7 @@ export const NgobrolView: React.FC = () => {
                   }}
                   placeholder="Tanya Nawak..."
                   style={{ minHeight: '26px' }}
-                  className={`w-full bg-transparent text-[15px] leading-[24px] resize-none max-h-[176px] overflow-y-auto overscroll-contain focus:outline-none placeholder:opacity-60 py-0.5 ${
+                  className={`w-full bg-transparent text-[15px] leading-[24px] resize-none max-h-[176px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none placeholder:opacity-60 py-0.5 ${
                     isComposerExpanded ? 'flex-none block' : 'flex-1 min-w-0'
                   }`}
                 />

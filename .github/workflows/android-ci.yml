@@ -50,19 +50,23 @@ jobs:
       - name: Enforce VERSIONING.md policy
         working-directory: ${{ github.workspace }}
         run: |
-          node -e '
+          node <<'NODE'
           const fs = require("fs");
           if (!fs.existsSync("VERSIONING.md")) throw new Error("VERSIONING.md missing at repo root");
           const gradle = fs.readFileSync("app/build.gradle.kts", "utf8");
           const pkg = JSON.parse(fs.readFileSync("prototype/phase-1-web/package.json", "utf8"));
+          const lock = JSON.parse(fs.readFileSync("prototype/phase-1-web/package-lock.json", "utf8"));
           const router = fs.readFileSync("prototype/phase-1-web/src/services/intentRouter.ts", "utf8");
           const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
           const gVer = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
           const gCode = Number(gradle.match(/versionCode\s*=\s*(\d+)/)?.[1] || 0);
-          const rVer = router.match(/APP_CURRENT_VERSION\s*=\s*'([^']+)'/)?.[1];
+          const rVer = router.match(/APP_CURRENT_VERSION\s*=\s*['"]([^'"]+)['"]/)?.[1];
           const rCode = Number(router.match(/APP_VERSION_CODE\s*=\s*(\d+)/)?.[1] || 0);
           if (!gVer || gVer !== pkg.version || gVer !== rVer) {
             throw new Error(`Version mismatch: gradle=${gVer}, package=${pkg.version}, router=${rVer}`);
+          }
+          if (lock.version !== pkg.version || lock.packages?.[""]?.version !== pkg.version) {
+            throw new Error(`package-lock.json version mismatch: lock=${lock.version}, package=${pkg.version}`);
           }
           if (!gCode || gCode !== rCode) {
             throw new Error(`versionCode mismatch: gradle=${gCode}, router=${rCode}`);
@@ -75,7 +79,7 @@ jobs:
             throw new Error(`CHANGELOG.md missing section for ## [${gVer}]`);
           }
           console.log(`VERSIONING.md verified: v${gVer} (Build ${gCode})`);
-          '
+          NODE
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 

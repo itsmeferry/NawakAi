@@ -8,6 +8,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.9.3-beta] - 2026-12-12
+### Fixed
+- **CI `VERSIONING.md` Gate (`.github/workflows/android-ci.yml`)**: Memperbaiki error sintaks bash pada step `Enforce VERSIONING.md policy` akibat nested single-quote di regex `APP_CURRENT_VERSION` dengan memindahkannya ke heredoc `node <<'NODE'` serta memvalidasi konsistensi versi `package-lock.json`.
+- **Overflow Horizontal Pesan & URL Panjang (`NgobrolView`)**: Menambahkan pembungkusan kata/URL (`[overflow-wrap:anywhere]`, `min-w-0`, `overflow-x-hidden`) di viewport chat, bubble pengguna, markdown asisten, inline `<code>`, langkah berpikir, dan komposer agar URL panjang tidak lagi melebar keluar layar.
+
+### Changed
+- **Bubble Pengguna Full-Rounded Android 17 & Dropdown Kolapsibel**: Memperbarui `UserMessageBubble` agar pesan pendek memakai kapsul `rounded-full` dan pesan panjang memakai `rounded-[28px]` bergaya Gemini dengan batas ringkas (~4 baris), gradasi bawah halus, serta tombol dropdown bulat di kanan bawah untuk memperluas atau menciutkan isi teks penuh.
+- **Tombol Gulir ke Bawah Bergaya Gemini**: Menambahkan tombol panah melayang di atas komposer saat pengguna menggulir naik ke riwayat chat.
+
 ## [0.9.2-beta] - 2026-12-12
 
 ### Fixed
