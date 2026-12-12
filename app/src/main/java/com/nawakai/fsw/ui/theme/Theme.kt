@@ -1078,6 +1078,26 @@ private fun bundleFor(palette: NawakPalette): PaletteBundle = when (palette) {
     NawakPalette.MATERIAL_YOU -> SkyBundle
 }
 
+fun resolvePreviewColorScheme(
+    palette: NawakPalette,
+    darkTheme: Boolean,
+    dynamicSeedHex: String,
+    context: android.content.Context
+): ColorScheme {
+    val bundle = bundleFor(palette)
+    val usingMaterialYou = palette == NawakPalette.MATERIAL_YOU
+    return when {
+        usingMaterialYou && dynamicSeedHex.equals("SYSTEM", ignoreCase = true) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        usingMaterialYou -> {
+            val seed = parseHexColor(dynamicSeedHex, Color(0xFF2563EB))
+            generateMaterialYouTokens(seed, darkTheme, true).first
+        }
+        else -> if (darkTheme) bundle.darkScheme else bundle.lightScheme
+    }
+}
+
 val LocalNawakColors = staticCompositionLocalOf { SkyBundle.lightExtended }
 
 @Composable

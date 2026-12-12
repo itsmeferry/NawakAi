@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Database,
+  Download,
+  ExternalLink,
   Globe,
   Info,
   Link2,
@@ -20,6 +22,7 @@ import {
   User,
 } from 'lucide-react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
+import { APP_CURRENT_VERSION } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS, buildMaterialYouTheme } from '../theme/tokens';
 import type { LanguageCode, SettingsSection, ThemeMode } from '../types/nawakai';
@@ -48,13 +51,13 @@ export const SettingsView: React.FC = () => {
     setSettingsSection: setActiveSection,
     settingsDetailOpen: mobileDetailOpen,
     setSettingsDetailOpen: setMobileDetailOpen,
+    updateInfo,
+    isCheckingUpdate,
+    updateStatusLabel,
+    checkForAppUpdates,
   } = useApp();
 
   const [confirmClearModal, setConfirmClearModal] = useState(false);
-  const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'simulated-done'>('idle');
-  const [lastCheckedLabel, setLastCheckedLabel] = useState(
-    'Simulasi updater · Belum diperiksa sesi ini'
-  );
 
   const groupedIcons = useMemo(() => {
     const featured = APP_ICON_STYLES.filter(
@@ -127,7 +130,7 @@ export const SettingsView: React.FC = () => {
     {
       id: 'about',
       label: 'About NawakAi',
-      subtitle: 'v0.6.0-beta · Android 17 (SDK 37)',
+      subtitle: `v${APP_CURRENT_VERSION} · Android 17 (SDK 37)`,
       icon: <Info className="w-4 h-4" />,
     },
   ];
@@ -138,15 +141,7 @@ export const SettingsView: React.FC = () => {
   };
 
   const handleCheckUpdates = () => {
-    if (updateStatus === 'checking') return;
-    setUpdateStatus('checking');
-    window.setTimeout(() => {
-      setUpdateStatus('simulated-done');
-      setLastCheckedLabel(
-        `Simulasi lokal · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-      );
-      showToast('Simulasi pemeriksaan update selesai (belum terhubung ke server OTA).');
-    }, 750);
+    void checkForAppUpdates(true);
   };
 
   const handleDownloadExport = () => {
@@ -181,20 +176,56 @@ export const SettingsView: React.FC = () => {
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="text-xs truncate"
             >
-              Versi 0.6.0-beta · Android 17 Material You
+              Versi {APP_CURRENT_VERSION} · Android 17 Material You
             </div>
           </div>
         </div>
-        {updateStatus === 'simulated-done' && (
+        {updateInfo && (
           <span
-            style={{ color: 'var(--md-info)' }}
-            className="text-xs font-medium inline-flex items-center gap-1 shrink-0"
+            style={{
+              color: updateInfo.isNewer ? 'var(--md-primary)' : 'var(--md-success)',
+            }}
+            className="text-xs font-semibold inline-flex items-center gap-1 shrink-0"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Simulasi
+            {updateInfo.isNewer ? `v${updateInfo.latestVersion}` : 'Terbaru'}
           </span>
         )}
       </div>
+
+      {updateInfo?.isNewer && (
+        <div
+          style={{
+            backgroundColor: 'var(--md-primary-container)',
+            color: 'var(--md-on-primary-container)',
+          }}
+          className="rounded-2xl p-3 flex items-center justify-between gap-3"
+        >
+          <div className="min-w-0">
+            <div className="text-xs font-semibold truncate">
+              Pembaruan v{updateInfo.latestVersion} tersedia
+            </div>
+            <div className="text-[11px] opacity-80 truncate">
+              {updateInfo.apkSizeBytes > 0
+                ? `APK (${Math.max(1, Math.round(updateInfo.apkSizeBytes / 1048576))} MB) · GitHub Releases`
+                : 'GitHub Releases APK'}
+            </div>
+          </div>
+          <a
+            href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
+            }}
+            className="min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 m3-pressable"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Unduh APK
+          </a>
+        </div>
+      )}
 
       <PWAInstallButton variant="card" />
 
@@ -205,11 +236,11 @@ export const SettingsView: React.FC = () => {
         }}
         className="text-xs flex items-center justify-between gap-2 pt-3 border-t"
       >
-        <span className="truncate">{lastCheckedLabel}</span>
+        <span className="truncate">{updateStatusLabel}</span>
         <button
           type="button"
           onClick={handleCheckUpdates}
-          disabled={updateStatus === 'checking'}
+          disabled={isCheckingUpdate}
           style={{
             backgroundColor: 'var(--md-primary)',
             color: 'var(--md-on-primary)',
@@ -217,9 +248,9 @@ export const SettingsView: React.FC = () => {
           className="min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 shrink-0 m3-transition m3-pressable hover:opacity-95 disabled:opacity-60"
         >
           <RefreshCw
-            className={`w-3.5 h-3.5 ${updateStatus === 'checking' ? 'animate-spin' : ''}`}
+            className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`}
           />
-          <span>{updateStatus === 'checking' ? 'Memeriksa...' : 'Periksa update'}</span>
+          <span>{isCheckingUpdate ? 'Memeriksa...' : 'Periksa update'}</span>
         </button>
       </div>
     </div>
@@ -1054,21 +1085,29 @@ export const SettingsView: React.FC = () => {
           }}
           className="rounded-3xl border p-6 space-y-4 nawak-card-surface"
         >
-          <h2 className="font-display font-bold text-lg">Notifications</h2>
+          <h2 className="font-display font-bold text-lg">Notifications &amp; App Updates</h2>
           <div className="flex items-center justify-between py-2">
             <div>
-              <div className="text-sm font-medium">Pemberitahuan dalam aplikasi</div>
+              <div className="text-sm font-medium">Notifikasi pembaruan &amp; tugas</div>
               <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Menampilkan toast status tugas di antarmuka web preview.
+                Menampilkan banner &amp; notifikasi sistem saat versi APK baru tersedia.
               </div>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={settings.notificationsEnabled}
-              onClick={() =>
-                updateSettings({ notificationsEnabled: !settings.notificationsEnabled })
-              }
+              onClick={() => {
+                const next = !settings.notificationsEnabled;
+                updateSettings({ notificationsEnabled: next });
+                if (
+                  next &&
+                  typeof Notification !== 'undefined' &&
+                  Notification.permission === 'default'
+                ) {
+                  void Notification.requestPermission();
+                }
+              }}
               style={{
                 backgroundColor: settings.notificationsEnabled
                   ? 'var(--md-primary)'
@@ -1084,6 +1123,41 @@ export const SettingsView: React.FC = () => {
                 }}
                 className={`w-5 h-5 rounded-full m3-transition ${
                   settings.notificationsEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="flex items-center justify-between pt-3 border-t"
+          >
+            <div>
+              <div className="text-sm font-medium">Periksa update otomatis</div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                Cek GitHub Releases secara otomatis saat membuka aplikasi.
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.autoCheckUpdates}
+              onClick={() => updateSettings({ autoCheckUpdates: !settings.autoCheckUpdates })}
+              style={{
+                backgroundColor: settings.autoCheckUpdates
+                  ? 'var(--md-primary)'
+                  : 'var(--md-surface-container-highest)',
+              }}
+              className="w-12 h-7 rounded-full p-1 m3-transition shrink-0"
+            >
+              <div
+                style={{
+                  backgroundColor: settings.autoCheckUpdates
+                    ? 'var(--md-on-primary)'
+                    : 'var(--md-on-surface-variant)',
+                }}
+                className={`w-5 h-5 rounded-full m3-transition ${
+                  settings.autoCheckUpdates ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
             </button>
@@ -1243,15 +1317,44 @@ export const SettingsView: React.FC = () => {
           borderColor: 'var(--md-outline-variant)',
           color: 'var(--md-on-surface)',
         }}
-        className="rounded-3xl border p-6 space-y-3 nawak-card-surface"
+        className="rounded-3xl border p-6 space-y-4 nawak-card-surface"
       >
         <h2 className="font-display font-bold text-lg">About NawakAi vNext</h2>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
           Phase 1 Foundation Prototype — dirancang untuk Android 17 (API 37) dengan Material You &amp;
-          Material 3 Expressive serta antarmuka Web Preview responsif tanpa klaim koneksi model live.
+          Material 3 Expressive serta antarmuka Web Preview responsif &amp; pembaruan APK OTA via
+          GitHub Releases.
         </p>
         <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-mono">
-          Version: 0.6.0-beta · Target Android 17 (SDK 37) · Storage: Local Only
+          Version: {APP_CURRENT_VERSION} · Target Android 17 (SDK 37) · Storage: Local Only
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={handleCheckUpdates}
+            disabled={isCheckingUpdate}
+            style={{
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
+            }}
+            className="min-h-[40px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 m3-pressable"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+            <span>{isCheckingUpdate ? 'Memeriksa...' : 'Cek Pembaruan APK'}</span>
+          </button>
+          <a
+            href={updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="min-h-[40px] px-4 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)]"
+          >
+            <span>GitHub Releases</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
         </div>
       </div>
     );
@@ -1469,7 +1572,7 @@ export const AboutHelpView: React.FC = () => {
           Help & Feedback
         </h1>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
-          Panduan singkat penggunaan NawakAi v0.6.0-beta (Android 17 Material You).
+          Panduan singkat penggunaan NawakAi v{APP_CURRENT_VERSION} (Android 17 Material You).
         </p>
       </div>
 

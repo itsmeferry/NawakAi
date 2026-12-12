@@ -7,16 +7,24 @@ import {
   SKILLS_CATALOG,
   resolveIconStyle,
 } from '../data/demoData';
-import { routeIntent } from '../services/intentRouter';
+import {
+  APP_CURRENT_VERSION,
+  buildThinkingSteps,
+  compareSemVer,
+  generateLocalAssistantPayload,
+  routeIntent,
+} from '../services/intentRouter';
 import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
 import { resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
   AppColorTheme,
   AppColorThemeId,
   AppIconStyle,
+  AppUpdateInfo,
   ArtifactSummary,
   AttachmentItem,
   ChatMessage,
+  ComposerToolMode,
   Conversation,
   FocusArea,
   LanguageCode,
@@ -33,11 +41,16 @@ import type {
   StudioProjectType,
   SurfaceStyle,
   ThemeMode,
+  ThinkingStep,
 } from '../types/nawakai';
 import { resolveLanguage } from '../utils/i18n';
 
-const STORAGE_KEY = 'nawakai_vnext_phase1_v4';
-const LEGACY_STORAGE_KEYS = ['nawakai_vnext_phase1_v3', 'nawakai_vnext_phase1_v2'];
+const STORAGE_KEY = 'nawakai_vnext_phase1_v5';
+const LEGACY_STORAGE_KEYS = [
+  'nawakai_vnext_phase1_v4',
+  'nawakai_vnext_phase1_v3',
+  'nawakai_vnext_phase1_v2',
+];
 
 interface PersistedState {
   onboarding: OnboardingState;
@@ -80,6 +93,8 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     saveLocalHistory: true,
     dynamicColorPreview: true,
     dynamicSeedHex: '#2563EB',
+    personalIntelligence: true,
+    autoCheckUpdates: true,
     micPermissionSimulated: false,
     filesPermissionSimulated: true,
     reducedMotionOverride: false,
@@ -89,31 +104,35 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
 
 function loadInitialState(): PersistedState {
   try {
-    const v4Raw = localStorage.getItem(STORAGE_KEY);
-    const legacyRaw = !v4Raw
-      ? LEGACY_STORAGE_KEYS.map((k) => localStorage.getItem(k)).find(Boolean) ?? null
+    const v5Raw = localStorage.getItem(STORAGE_KEY);
+    const v4Raw = !v5Raw ? localStorage.getItem('nawakai_vnext_phase1_v4') : null;
+    const legacyRaw = !v5Raw && !v4Raw
+      ? ['nawakai_vnext_phase1_v3', 'nawakai_vnext_phase1_v2']
+          .map((k) => localStorage.getItem(k))
+          .find(Boolean) ?? null
       : null;
-    const raw = v4Raw || legacyRaw;
+    const raw = v5Raw || v4Raw || legacyRaw;
     if (!raw) return DEFAULT_PERSISTED_STATE;
-    const isLegacyMigration = !v4Raw && Boolean(legacyRaw);
+    const isOldLegacyMigration = !v5Raw && !v4Raw && Boolean(legacyRaw);
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const rawOnboarding = parsed.onboarding ?? ({} as Partial<OnboardingState>);
     const mergedSettings: SettingsState = {
       ...DEFAULT_PERSISTED_STATE.settings,
       ...(parsed.settings ?? {}),
     };
-    const effectiveThemeId: AppColorThemeId = isLegacyMigration
+    const effectiveThemeId: AppColorThemeId = isOldLegacyMigration
       ? 'material_you'
       : rawOnboarding.appColorTheme === 'material_you' ||
           (!rawOnboarding.appColorTheme && mergedSettings.dynamicColorPreview)
         ? 'material_you'
         : rawOnboarding.appColorTheme ?? 'material_you';
-    const effectiveThemeMode: ThemeMode = isLegacyMigration
+    const effectiveThemeMode: ThemeMode = isOldLegacyMigration
       ? 'system'
       : rawOnboarding.themeMode ?? 'system';
     const resolvedTheme = resolvePaletteTheme(effectiveThemeId, mergedSettings.dynamicSeedHex);
     const resolvedIcon = resolveIconStyle(rawOnboarding.appIconStyle);
     const saveHistory = mergedSettings.saveLocalHistory !== false;
+    const isLegacyMigration = !v5Raw && Boolean(v4Raw || legacyRaw);
 
     let loadedConversations =
       saveHistory && Array.isArray(parsed.conversations)
@@ -194,7 +213,8 @@ interface AppContextValue {
     conversationId: string,
     text: string,
     attachments?: AttachmentItem[],
-    simulateError?: boolean
+    simulateError?: boolean,
+    toolMode?: ComposerToolMode | null
   ) => void;
   retryLastMessage: (conversationId: string) => void;
   regenerateAssistantMessage: (conversationId: string, messageId: string) => void;
@@ -205,8 +225,19 @@ interface AppContextValue {
 
   draftComposerText: string;
   setDraftComposerText: (text: string) => void;
+  activeToolMode: ComposerToolMode | null;
+  setActiveToolMode: (mode: ComposerToolMode | null) => void;
   isGeneratingReply: boolean;
+  liveThinkingSteps: ThinkingStep[];
+  activeThinkingStepIndex: number;
   cancelReplyGeneration: () => void;
+
+  updateInfo: AppUpdateInfo | null;
+  isCheckingUpdate: boolean;
+  updateStatusLabel: string;
+  updateBannerDismissed: boolean;
+  dismissUpdateBanner: () => void;
+  checkForAppUpdates: (manual?: boolean) => Promise<void>;
 
   projects: StudioProject[];
   activeProjectId: string | null;
@@ -267,9 +298,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studioViewMode, setStudioViewMode] = useState<'list' | 'workspace'>('list');
   const [splashDone, setSplashDone] = useState(false);
   const [draftComposerText, setDraftComposerText] = useState('');
+  const [activeToolMode, setActiveToolMode] = useState<ComposerToolMode | null>(null);
   const [isGeneratingReply, setIsGeneratingReply] = useState(false);
+  const [liveThinkingSteps, setLiveThinkingSteps] = useState<ThinkingStep[]>([]);
+  const [activeThinkingStepIndex, setActiveThinkingStepIndex] = useState(0);
   const [habitVersion, setHabitVersion] = useState(0);
-  const replyTimerRef = useRef<number | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateStatusLabel, setUpdateStatusLabel] = useState('Belum diperiksa sesi ini');
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const replyTimersRef = useRef<number[]>([]);
   const toastTimerRef = useRef<number | null>(null);
   const guardPushedRef = useRef<boolean>(false);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactSummary | null>(null);
@@ -283,11 +321,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
+  const clearReplyTimers = () => {
+    for (const tid of replyTimersRef.current) {
+      window.clearTimeout(tid);
+    }
+    replyTimersRef.current = [];
+  };
+
   useEffect(() => {
     const timer = window.setTimeout(() => setSplashDone(true), 550);
     return () => {
       window.clearTimeout(timer);
-      if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
+      clearReplyTimers();
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
@@ -619,103 +664,164 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Obrolan demo dihapus dari penyimpanan lokal.');
   };
 
-  const buildDemoAssistantReply = (prompt: string, attachments?: AttachmentItem[]): ChatMessage => {
-    const routing = routeIntent({ text: prompt, originSurface: 'Ngobrol', attachments });
-    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const lower = prompt.toLowerCase();
-
-    const attachmentNote =
-      attachments && attachments.length > 0
-        ? `\n\nLampiran yang terbaca (simulasi): ${attachments.map((a) => `\`${a.name}\``).join(', ')}.`
-        : '';
-
-    let content = `Berikut contoh respons lokal untuk: "${prompt}".${attachmentNote}\n\n• Langkah 1: Memahami tujuan dan konteks singkat Anda.\n• Langkah 2: Menyusun struktur jawaban yang ringkas dan siap ditindaklanjuti.\n• Langkah 3: Anda bisa menyalin hasil ini, meminta regenerasi, atau melanjutkan ke NawakStudio jika butuh workspace multi-file.`;
-
-    let artifact: ArtifactSummary | undefined;
-    let codeBlock: { language: string; code: string } | undefined;
-    let imagePreviewLabel: string | undefined;
-
-    if (lower.includes('caption') || lower.includes('instagram')) {
-      content = `Berikut 3 variasi caption siap pakai untuk permintaan Anda:${attachmentNote}\n\n1. Ringkas & Hangat\n"Mulai hari dengan langkah kecil yang konsisten. Cerita baru selalu berawal dari kebiasaan sederhana."\n\n2. Informatif\n"Dirancang untuk alur kerja yang lebih tenang—satu tempat untuk ide, catatan, dan eksekusi."\n\n3. Ajakan Interaksi\n"Bagian mana yang paling sering Anda kerjakan lebih dulu pagi ini? Tulis di kolom komentar."`;
-      artifact = {
-        id: `art-${Date.now()}`,
-        title: 'Draf-Caption-Sosmed.md',
-        kind: 'document',
-        summary: '3 variasi copywriting + saran call-to-action.',
-        previewContent: content,
+  const checkForAppUpdates = async (manual = false) => {
+    if (isCheckingUpdate) return;
+    setIsCheckingUpdate(true);
+    try {
+      const res = await fetch(
+        'https://api.github.com/repos/itsmeferry/NawakAi/releases?per_page=8',
+        { headers: { Accept: 'application/vnd.github+json' } }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const releases = (await res.json()) as Array<{
+        tag_name?: string;
+        name?: string;
+        html_url?: string;
+        body?: string;
+        published_at?: string;
+        draft?: boolean;
+        assets?: Array<{
+          name?: string;
+          browser_download_url?: string;
+          size?: number;
+        }>;
+      }>;
+      const latest = releases.find((r) => !r.draft && Boolean(r.tag_name));
+      if (!latest || !latest.tag_name) {
+        setUpdateStatusLabel('Belum ada rilis GitHub ditemukan');
+        if (manual) showToast('Belum ada rilis APK tersedia di GitHub.');
+        return;
+      }
+      const latestClean = latest.tag_name.replace(/^v/i, '');
+      const apkAsset =
+        latest.assets?.find((a) => a.name?.toLowerCase().endsWith('.apk')) ?? null;
+      const isNewer = compareSemVer(latestClean, APP_CURRENT_VERSION) > 0;
+      const info: AppUpdateInfo = {
+        latestVersion: latestClean,
+        tagName: latest.tag_name,
+        releaseName: latest.name || latest.tag_name,
+        releaseUrl:
+          latest.html_url || 'https://github.com/itsmeferry/NawakAi/releases',
+        apkDownloadUrl: apkAsset?.browser_download_url ?? null,
+        apkSizeBytes: apkAsset?.size ?? 0,
+        notes: latest.body || 'Pembaruan NawakAi tersedia di GitHub Releases.',
+        publishedAt: latest.published_at || '',
+        isNewer,
       };
-    } else if (lower.includes('pdf') || lower.includes('ringkas')) {
-      content = `Ringkasan terstruktur (Contoh Preview Lokal):${attachmentNote}\n\n- Inti Bahasan: Penyelarasan alur kerja percakapan dan workspace project dalam satu konteks tugas.\n- Keputusan Utama: Gunakan konfirmasi eksplisit sebelum aksi berisiko tinggi.\n- Tindak Lanjut: Tinjau draf artifact di bawah atau simpan ke Library lokal.`;
-      artifact = {
-        id: `art-${Date.now()}`,
-        title: 'Ringkasan-Dokumen-Preview.md',
-        kind: 'document',
-        summary: 'Poin keputusan utama & daftar tindak lanjut.',
-        previewContent: content,
-      };
-    } else if (lower.includes('poster') || lower.includes('gambar') || lower.includes('image')) {
-      content = `Konsep visual & tata letak poster telah disiapkan (Pratinjau konsep lokal):${attachmentNote}\n\n- Komposisi: Headline kontras tinggi di sepertiga atas, ilustrasi fokus tengah, CTA jelas di bagian bawah.\n- Palet: Latar netral bersih dengan aksen ${activeColorTheme.name}.`;
-      imagePreviewLabel = 'Pratinjau Konsep Poster (Placeholder UI Lokal — bukan generator gambar live)';
-    } else if (routing.destination === 'STUDIO') {
-      content = `Permintaan ini cocok untuk workspace NawakStudio karena melibatkan struktur kode/project multi-file.${attachmentNote}\n\nAnda dapat melihat potongan rencana awalnya di bawah, atau klik "Lanjutkan di NawakStudio".`;
-      codeBlock = {
-        language: 'kotlin',
-        code: `// Contoh struktur awal (Preview lokal)\ndata class NawakTaskPlan(\n  val title: String,\n  val targetSurface: String = "NawakStudio"\n)`,
-      };
+      setUpdateInfo(info);
+      const timeLabel = new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setUpdateStatusLabel(
+        isNewer
+          ? `Versi ${latestClean} tersedia · ${timeLabel}`
+          : `Sudah versi terbaru (${APP_CURRENT_VERSION}) · ${timeLabel}`
+      );
+      if (isNewer) {
+        setUpdateBannerDismissed(false);
+        showToast(`Pembaruan NawakAi v${latestClean} tersedia!`);
+        if (
+          persisted.settings.notificationsEnabled &&
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted'
+        ) {
+          try {
+            new Notification(`Update NawakAi v${latestClean} tersedia`, {
+              body: 'Ketuk untuk mengunduh APK terbaru dari GitHub Releases.',
+            });
+          } catch {
+            // Ignore notification errors in restricted iframes
+          }
+        }
+      } else if (manual) {
+        showToast(`Anda sudah memakai versi terbaru (${APP_CURRENT_VERSION}).`);
+      }
+    } catch {
+      setUpdateStatusLabel('Gagal memeriksa GitHub Releases');
+      if (manual) {
+        showToast('Tidak dapat menghubungi GitHub Releases saat ini.');
+      }
+    } finally {
+      setIsCheckingUpdate(false);
     }
+  };
+
+  useEffect(() => {
+    if (!persisted.settings.autoCheckUpdates) return;
+    const tid = window.setTimeout(() => {
+      void checkForAppUpdates(false);
+    }, 1400);
+    return () => window.clearTimeout(tid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const buildDemoAssistantReply = (
+    prompt: string,
+    attachments?: AttachmentItem[],
+    toolMode?: ComposerToolMode | null
+  ): ChatMessage => {
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const payload = generateLocalAssistantPayload({
+      prompt,
+      attachments,
+      toolMode,
+      personalIntelligence: persisted.settings.personalIntelligence,
+      nickname: persisted.onboarding.nickname,
+      themeName: activeColorTheme.name,
+    });
 
     return {
       id: `msg-${Date.now()}-ai`,
       role: 'assistant',
-      content,
+      content: payload.content,
       createdAt: now,
-      artifact,
-      codeBlock,
-      imagePreviewLabel,
+      thinkingSteps: payload.thinkingSteps,
+      thinkingSummary: payload.thinkingSummary,
+      toolMode: toolMode ?? null,
+      artifact: payload.artifact,
+      codeBlock: payload.codeBlock,
+      imagePreviewLabel: payload.imagePreviewLabel,
       isPreview: true,
     };
   };
 
-  const sendMessageToConversation = (
-    conversationId: string,
-    text: string,
-    attachments: AttachmentItem[] = [],
-    simulateError = false
-  ) => {
-    const clean = text.trim();
-    if (!clean) return;
-    bumpHabitSignal(clean);
-    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const userMsg: ChatMessage = {
-      id: `msg-${Date.now()}-u`,
-      role: 'user',
-      content: clean,
-      createdAt: now,
-      attachments: attachments.length > 0 ? attachments : undefined,
-    };
+  const runProgressiveReply = (params: {
+    conversationId: string;
+    prompt: string;
+    attachments: AttachmentItem[];
+    toolMode: ComposerToolMode | null;
+    simulateError: boolean;
+    filterOldErrors?: boolean;
+  }) => {
+    clearReplyTimers();
+    const steps = buildThinkingSteps({
+      prompt: params.prompt,
+      attachments: params.attachments,
+      toolMode: params.toolMode,
+      personalIntelligence: persisted.settings.personalIntelligence,
+      nickname: persisted.onboarding.nickname,
+    });
 
-    setPersisted((prev) => ({
-      ...prev,
-      conversations: prev.conversations.map((c) =>
-        c.id === conversationId
-          ? {
-              ...c,
-              title: c.messages.length === 0 ? clean.slice(0, 40) : c.title,
-              updatedAt: 'Baru saja',
-              previewText: clean,
-              messages: [...c.messages, userMsg],
-            }
-          : c
-      ),
-    }));
-
-    if (replyTimerRef.current !== null) {
-      window.clearTimeout(replyTimerRef.current);
-    }
+    setLiveThinkingSteps(steps);
+    setActiveThinkingStepIndex(0);
     setIsGeneratingReply(true);
-    replyTimerRef.current = window.setTimeout(() => {
-      replyTimerRef.current = null;
-      const replyMsg: ChatMessage = simulateError
+
+    const stepDelay = reducedMotion ? 160 : 440;
+    steps.forEach((_, idx) => {
+      if (idx > 0) {
+        const stepTimer = window.setTimeout(() => {
+          setActiveThinkingStepIndex(idx);
+        }, idx * stepDelay);
+        replyTimersRef.current.push(stepTimer);
+      }
+    });
+
+    const totalDelay = Math.max(steps.length, 1) * stepDelay + (reducedMotion ? 120 : 280);
+    const finishTimer = window.setTimeout(() => {
+      clearReplyTimers();
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const replyMsg: ChatMessage = params.simulateError
         ? {
             id: `msg-${Date.now()}-err`,
             role: 'assistant',
@@ -725,11 +831,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             isPreview: true,
             isError: true,
           }
-        : buildDemoAssistantReply(clean, attachments);
+        : buildDemoAssistantReply(params.prompt, params.attachments, params.toolMode);
 
       setPersisted((prev) => {
         const nextLibrary =
-          replyMsg.artifact && !simulateError
+          replyMsg.artifact && !params.simulateError
             ? [
                 {
                   id: replyMsg.artifact.id,
@@ -748,25 +854,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev,
           library: nextLibrary,
           conversations: prev.conversations.map((c) =>
-            c.id === conversationId
+            c.id === params.conversationId
               ? {
                   ...c,
-                  messages: [...c.messages, replyMsg],
+                  messages: [
+                    ...(params.filterOldErrors
+                      ? c.messages.filter((m) => !m.isError)
+                      : c.messages),
+                    replyMsg,
+                  ],
                 }
               : c
           ),
         };
       });
       setIsGeneratingReply(false);
-    }, 520);
+      setLiveThinkingSteps([]);
+      setActiveThinkingStepIndex(0);
+    }, totalDelay);
+    replyTimersRef.current.push(finishTimer);
+  };
+
+  const sendMessageToConversation = (
+    conversationId: string,
+    text: string,
+    attachments: AttachmentItem[] = [],
+    simulateError = false,
+    toolMode?: ComposerToolMode | null
+  ) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const effectiveTool = toolMode !== undefined ? toolMode : activeToolMode;
+    bumpHabitSignal(clean);
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const userMsg: ChatMessage = {
+      id: `msg-${Date.now()}-u`,
+      role: 'user',
+      content: clean,
+      createdAt: now,
+      attachments: attachments.length > 0 ? attachments : undefined,
+      toolMode: effectiveTool ?? null,
+    };
+
+    setPersisted((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) =>
+        c.id === conversationId
+          ? {
+              ...c,
+              title: c.messages.length === 0 ? clean.slice(0, 40) : c.title,
+              updatedAt: 'Baru saja',
+              previewText: clean,
+              messages: [...c.messages, userMsg],
+            }
+          : c
+      ),
+    }));
+
+    setActiveToolMode(null);
+    runProgressiveReply({
+      conversationId,
+      prompt: clean,
+      attachments,
+      toolMode: effectiveTool ?? null,
+      simulateError,
+    });
   };
 
   const cancelReplyGeneration = () => {
-    if (replyTimerRef.current !== null) {
-      window.clearTimeout(replyTimerRef.current);
-      replyTimerRef.current = null;
-    }
+    clearReplyTimers();
     setIsGeneratingReply(false);
+    setLiveThinkingSteps([]);
+    setActiveThinkingStepIndex(0);
   };
 
   const retryLastMessage = (conversationId: string) => {
@@ -774,26 +933,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!conv) return;
     const lastUser = [...conv.messages].reverse().find((m) => m.role === 'user');
     if (!lastUser) return;
-    if (replyTimerRef.current !== null) {
-      window.clearTimeout(replyTimerRef.current);
-    }
-    setIsGeneratingReply(true);
-    replyTimerRef.current = window.setTimeout(() => {
-      replyTimerRef.current = null;
-      const replyMsg = buildDemoAssistantReply(lastUser.content, lastUser.attachments);
-      setPersisted((prev) => ({
-        ...prev,
-        conversations: prev.conversations.map((c) =>
-          c.id === conversationId
-            ? {
-                ...c,
-                messages: [...c.messages.filter((m) => !m.isError), replyMsg],
-              }
-            : c
-        ),
-      }));
-      setIsGeneratingReply(false);
-    }, 450);
+    runProgressiveReply({
+      conversationId,
+      prompt: lastUser.content,
+      attachments: lastUser.attachments ?? [],
+      toolMode: lastUser.toolMode ?? null,
+      simulateError: false,
+      filterOldErrors: true,
+    });
   };
 
   const regenerateAssistantMessage = (conversationId: string, messageId: string) => {
@@ -1392,8 +1539,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         bumpHabitSignal,
         draftComposerText,
         setDraftComposerText,
+        activeToolMode,
+        setActiveToolMode,
         isGeneratingReply,
+        liveThinkingSteps,
+        activeThinkingStepIndex,
         cancelReplyGeneration,
+        updateInfo,
+        isCheckingUpdate,
+        updateStatusLabel,
+        updateBannerDismissed,
+        dismissUpdateBanner: () => setUpdateBannerDismissed(true),
+        checkForAppUpdates,
         projects: persisted.projects,
         activeProjectId: persisted.activeProjectId,
         setActiveProjectId,

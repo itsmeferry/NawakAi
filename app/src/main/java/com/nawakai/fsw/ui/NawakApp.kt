@@ -1,6 +1,8 @@
 package com.nawakai.fsw.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -45,9 +48,13 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,11 +66,15 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,7 +92,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nawakai.fsw.BuildConfig
 import com.nawakai.fsw.data.AgentEvent
+import com.nawakai.fsw.data.AppUpdateInfo
 import com.nawakai.fsw.data.ArtifactSummary
 import com.nawakai.fsw.data.AttachmentItem
 import com.nawakai.fsw.data.ChatMessage
@@ -100,9 +113,11 @@ import com.nawakai.fsw.data.RoutingResult
 import com.nawakai.fsw.data.SettingsSection
 import com.nawakai.fsw.data.SharedTask
 import com.nawakai.fsw.data.StudioProject
+import com.nawakai.fsw.data.ThinkingStep
 import com.nawakai.fsw.peripherals.NawakFileHelper
 import com.nawakai.fsw.peripherals.NawakNotificationHelper
 import com.nawakai.fsw.peripherals.NawakSpeechController
+import com.nawakai.fsw.peripherals.NawakUpdater
 import com.nawakai.fsw.ui.components.NawakAppIcon
 import com.nawakai.fsw.ui.components.NawakArtifactPreviewSheet
 import com.nawakai.fsw.ui.theme.LocalNawakColors
@@ -110,6 +125,7 @@ import com.nawakai.fsw.ui.theme.NawakThemeMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 
 private data class DrawerNavItem(
     val route: NawakRoute,
@@ -122,7 +138,8 @@ private data class DrawerNavItem(
 fun NawakApp(
     prefs: NawakUserPrefs,
     onUpdatePrefs: (NawakUserPrefs) -> Unit,
-    onReplayOnboarding: () -> Unit
+    onReplayOnboarding: () -> Unit,
+    openUpdaterSignal: Int = 0
 ) {
     val cs = MaterialTheme.colorScheme
     val ext = LocalNawakColors.current
@@ -147,8 +164,23 @@ fun NawakApp(
     var library by remember { mutableStateOf(initialState.library) }
 
     var draftComposerText by remember { mutableStateOf("") }
+    var activeToolMode by remember { mutableStateOf<String?>(null) }
     var isGeneratingReply by remember { mutableStateOf(false) }
+    var liveThinkingSteps by remember { mutableStateOf<List<ThinkingStep>>(emptyList()) }
+    var activeThinkingStepIndex by remember { mutableIntStateOf(0) }
     var generationJob by remember { mutableStateOf<Job?>(null) }
+
+    var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateStatusLabel by remember { mutableStateOf("Siap memeriksa rilis terbaru") }
+    var updaterDialogOpen by remember { mutableStateOf(false) }
+    var updateBannerDismissed by remember { mutableStateOf(false) }
+    var isDownloadingApk by remember { mutableStateOf(false) }
+    var downloadFraction by remember { mutableFloatStateOf(0f) }
+    var downloadedBytes by remember { mutableLongStateOf(0L) }
+    var totalApkBytes by remember { mutableLongStateOf(0L) }
+    var downloadedApkFile by remember { mutableStateOf<File?>(null) }
+    var pendingInstallFile by remember { mutableStateOf<File?>(null) }
 
     var previewArtifact by remember { mutableStateOf<ArtifactSummary?>(null) }
     var speakingMessageId by remember { mutableStateOf<String?>(null) }
@@ -201,6 +233,61 @@ fun NawakApp(
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    val unknownSourcesLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val file = pendingInstallFile
+        if (file != null && file.exists() && NawakUpdater.canInstallPackages(ctx)) {
+            pendingInstallFile = null
+            try {
+                ctx.startActivity(NawakUpdater.buildInstallApkIntent(ctx, file))
+            } catch (_: Throwable) {
+                showToast("Gagal membuka installer APK.")
+            }
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean) {
+        if (isCheckingUpdate) return
+        scope.launch {
+            isCheckingUpdate = true
+            updateStatusLabel = "Memeriksa rilis terbaru..."
+            val res = NawakUpdater.fetchLatestRelease()
+            isCheckingUpdate = false
+            res.onSuccess { info ->
+                updateInfo = info
+                if (info.isNewer) {
+                    updateStatusLabel = "Pembaruan v${info.latestVersion} tersedia"
+                    updateBannerDismissed = false
+                    NawakUpdater.postUpdateNotification(ctx, info, prefs)
+                    if (manual) updaterDialogOpen = true
+                } else {
+                    updateStatusLabel = "Sudah memakai versi terbaru (v${NawakUpdater.currentVersion()})"
+                    if (manual) showToast("NawakAi v${NawakUpdater.currentVersion()} sudah paling baru.")
+                }
+            }.onFailure { err ->
+                updateStatusLabel = "Gagal cek rilis: ${err.message ?: "periksa koneksi"}"
+                if (manual) showToast(updateStatusLabel)
+            }
+        }
+    }
+
+    LaunchedEffect(prefs.autoCheckUpdates) {
+        if (prefs.autoCheckUpdates && updateInfo == null) {
+            delay(1400L)
+            checkForUpdates(manual = false)
+        }
+    }
+
+    LaunchedEffect(openUpdaterSignal) {
+        if (openUpdaterSignal > 0) {
+            updaterDialogOpen = true
+            if (updateInfo == null) {
+                checkForUpdates(manual = false)
+            }
         }
     }
 
@@ -296,7 +383,8 @@ fun NawakApp(
             role = "user",
             content = trimmed,
             createdAt = "Baru saja",
-            attachments = attachments
+            attachments = attachments,
+            toolMode = activeToolMode
         )
         val firstLineTitle = trimmed.take(42)
         conversations = conversations.map { c ->
@@ -310,13 +398,29 @@ fun NawakApp(
                 )
             } else c
         }
+        val usedTool = activeToolMode
+        val steps = NawakIntentRouter.buildThinkingSteps(
+            prompt = trimmed,
+            attachments = attachments,
+            toolMode = usedTool,
+            personalIntelligence = prefs.personalIntelligence,
+            nickname = prefs.effectiveName
+        )
         draftComposerText = ""
 
         generationJob?.cancel()
+        liveThinkingSteps = steps
+        activeThinkingStepIndex = 0
         isGeneratingReply = true
         generationJob = scope.launch {
-            delay(if (prefs.reducedMotion) 120L else 550L)
+            for (idx in 1 until steps.size) {
+                delay(if (prefs.reducedMotion) 60L else 360L)
+                activeThinkingStepIndex = idx
+            }
+            delay(if (prefs.reducedMotion) 60L else 280L)
             isGeneratingReply = false
+            liveThinkingSteps = emptyList()
+            activeThinkingStepIndex = 0
             val aiMsg = if (simulateError) {
                 ChatMessage(
                     id = "a-${System.currentTimeMillis()}",
@@ -327,7 +431,13 @@ fun NawakApp(
                     isPreview = true
                 )
             } else {
-                val payload = NawakIntentRouter.generateLocalResponse(trimmed, attachments)
+                val payload = NawakIntentRouter.generateLocalResponse(
+                    prompt = trimmed,
+                    attachments = attachments,
+                    toolMode = usedTool,
+                    personalIntelligence = prefs.personalIntelligence,
+                    nickname = prefs.effectiveName
+                )
                 payload.artifact?.let { art ->
                     addLibraryItem(
                         LibraryItem(
@@ -346,6 +456,10 @@ fun NawakApp(
                     role = "assistant",
                     content = payload.content,
                     createdAt = "Baru saja",
+                    thinkingSteps = payload.thinkingSteps,
+                    thinkingSummary = payload.thinkingSummary,
+                    toolMode = usedTool,
+                    imagePreviewLabel = payload.imagePreviewLabel,
                     artifact = payload.artifact,
                     codeBlock = payload.codeBlock,
                     status = "done",
@@ -395,12 +509,21 @@ fun NawakApp(
         } else {
             val id = createNewChat(openImmediately = false)
             val userMsg = ChatMessage("u-${System.currentTimeMillis()}", "user", clean, "Baru saja", attachments)
-            val payload = NawakIntentRouter.generateLocalResponse(clean, attachments)
+            val payload = NawakIntentRouter.generateLocalResponse(
+                prompt = clean,
+                attachments = attachments,
+                toolMode = activeToolMode,
+                personalIntelligence = prefs.personalIntelligence,
+                nickname = prefs.effectiveName
+            )
             val aiMsg = ChatMessage(
                 id = "a-${System.currentTimeMillis() + 1}",
                 role = "assistant",
                 content = payload.content,
                 createdAt = "Baru saja",
+                thinkingSteps = payload.thinkingSteps,
+                thinkingSummary = payload.thinkingSummary,
+                imagePreviewLabel = payload.imagePreviewLabel,
                 artifact = payload.artifact,
                 codeBlock = payload.codeBlock,
                 isPreview = true
@@ -818,7 +941,7 @@ fun NawakApp(
                                 }
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = cs.outlineVariant.copy(alpha = 0.5f))
                                 Text(
-                                    text = "NawakAi v0.6.0-beta · Android 17",
+                                    text = "NawakAi v${BuildConfig.VERSION_NAME} · Android 17",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = cs.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -849,11 +972,11 @@ fun NawakApp(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Surface(
+                                IconButton(
                                     onClick = {
                                         if (subHeaderPair != null || route != NawakRoute.HOME) {
                                             goBack()
@@ -861,18 +984,14 @@ fun NawakApp(
                                             scope.launch { drawerState.open() }
                                         }
                                     },
-                                    shape = CircleShape,
-                                    color = cs.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, cs.outlineVariant),
                                     modifier = Modifier.size(40.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                            contentDescription = "Kembali",
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                        contentDescription = "Kembali",
+                                        tint = cs.onSurface,
+                                        modifier = Modifier.size(21.dp)
+                                    )
                                 }
 
                                 if (subHeaderPair != null) {
@@ -885,6 +1004,7 @@ fun NawakApp(
                                         Text(
                                             text = subHeaderPair.second,
                                             style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -901,46 +1021,43 @@ fun NawakApp(
                                         NawakRoute.ABOUT -> "Help & About"
                                         else -> "NawakAi"
                                     }
-                                    Text(title, style = MaterialTheme.typography.titleLarge)
+                                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 }
                             }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    onClick = { scope.launch { drawerState.open() } },
-                                    shape = CircleShape,
-                                    color = cs.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, cs.outlineVariant),
-                                    modifier = Modifier.size(38.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Outlined.Menu, "Menu", modifier = Modifier.size(18.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (subHeaderPair == null) {
+                                    IconButton(
+                                        onClick = { scope.launch { drawerState.open() } },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Menu, "Menu", tint = cs.onSurface, modifier = Modifier.size(20.dp))
                                     }
                                 }
-                                Surface(
+                                IconButton(
                                     onClick = ::toggleDarkLight,
-                                    shape = CircleShape,
-                                    color = cs.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, cs.outlineVariant),
                                     modifier = Modifier.size(38.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(if (ext.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, "Tema", modifier = Modifier.size(18.dp))
-                                    }
+                                    Icon(
+                                        if (ext.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                        "Tema",
+                                        tint = cs.onSurface,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                                 Surface(
                                     onClick = { createNewChat() },
                                     shape = CircleShape,
-                                    color = cs.primaryContainer,
-                                    contentColor = cs.onPrimaryContainer
+                                    color = cs.primary,
+                                    contentColor = cs.onPrimary
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(Icons.Outlined.Add, null, modifier = Modifier.size(16.dp))
-                                        Text("Baru", style = MaterialTheme.typography.labelMedium)
+                                        Text("Baru", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -984,7 +1101,12 @@ fun NawakApp(
                         library = library,
                         draftText = draftComposerText,
                         onDraftChange = { draftComposerText = it },
+                        activeToolMode = activeToolMode,
+                        onSelectToolMode = { activeToolMode = it },
+                        onUpdatePrefs = onUpdatePrefs,
                         isGenerating = isGeneratingReply,
+                        liveThinkingSteps = liveThinkingSteps,
+                        activeThinkingStepIndex = activeThinkingStepIndex,
                         speakingMessageId = speakingMessageId,
                         speechController = speechController,
                         onBack = { goBack() },
@@ -1001,6 +1123,8 @@ fun NawakApp(
                         onStopGenerating = {
                             generationJob?.cancel()
                             isGeneratingReply = false
+                            liveThinkingSteps = emptyList()
+                            activeThinkingStepIndex = 0
                         },
                         onRetryLast = { cid ->
                             val c = conversations.firstOrNull { it.id == cid }
@@ -1017,12 +1141,25 @@ fun NawakApp(
                             val idx = c.messages.indexOfFirst { it.id == msgId }
                             val prevUser = c.messages.take(idx).lastOrNull { it.role == "user" }
                             if (prevUser != null) {
-                                val regen = NawakIntentRouter.generateLocalResponse(prevUser.content, prevUser.attachments)
+                                val regen = NawakIntentRouter.generateLocalResponse(
+                                    prompt = prevUser.content,
+                                    attachments = prevUser.attachments,
+                                    toolMode = prevUser.toolMode,
+                                    personalIntelligence = prefs.personalIntelligence,
+                                    nickname = prefs.effectiveName
+                                )
                                 conversations = conversations.map { conv ->
                                     if (conv.id == cid) {
                                         conv.copy(
                                             messages = conv.messages.map { m ->
-                                                if (m.id == msgId) m.copy(content = "${regen.content}\n\n_(Diperbarui ulang secara lokal)_", artifact = regen.artifact, codeBlock = regen.codeBlock) else m
+                                                if (m.id == msgId) m.copy(
+                                                    content = "${regen.content}\n\n(Diperbarui ulang secara lokal)",
+                                                    thinkingSteps = regen.thinkingSteps,
+                                                    thinkingSummary = regen.thinkingSummary,
+                                                    imagePreviewLabel = regen.imagePreviewLabel,
+                                                    artifact = regen.artifact,
+                                                    codeBlock = regen.codeBlock
+                                                ) else m
                                             }
                                         )
                                     } else conv
@@ -1212,6 +1349,11 @@ fun NawakApp(
 
                     NawakRoute.SETTINGS -> SettingsMainScreen(
                         prefs = prefs,
+                        updateInfo = updateInfo,
+                        isCheckingUpdate = isCheckingUpdate,
+                        updateStatusLabel = updateStatusLabel,
+                        onCheckUpdates = { checkForUpdates(manual = true) },
+                        onOpenUpdaterSheet = { updaterDialogOpen = true },
                         onOpenSection = { sec -> navigateTo(NawakRoute.SETTINGS_DETAIL, sec) },
                         onReplayOnboarding = onReplayOnboarding,
                         onShowToast = ::showToast
@@ -1221,6 +1363,11 @@ fun NawakApp(
                         section = settingsSection,
                         prefs = prefs,
                         speechController = speechController,
+                        updateInfo = updateInfo,
+                        isCheckingUpdate = isCheckingUpdate,
+                        updateStatusLabel = updateStatusLabel,
+                        onCheckUpdates = { checkForUpdates(manual = true) },
+                        onOpenUpdaterSheet = { updaterDialogOpen = true },
                         onUpdatePrefs = onUpdatePrefs,
                         onReplayOnboarding = onReplayOnboarding,
                         onExportJson = {
@@ -1266,8 +1413,200 @@ fun NawakApp(
                         onShowToast = ::showToast
                     )
                 }
+
+                // Dismissible In-App OTA Update Banner when a newer GitHub Release exists
+                val newerUpdate = updateInfo?.takeIf { it.isNewer && !updateBannerDismissed }
+                if (newerUpdate != null) {
+                    Surface(
+                        onClick = { updaterDialogOpen = true },
+                        shape = RoundedCornerShape(18.dp),
+                        color = cs.primaryContainer,
+                        contentColor = cs.onPrimaryContainer,
+                        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.4f)),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Outlined.SystemUpdate, null, tint = cs.primary, modifier = Modifier.size(20.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Pembaruan NawakAi v${newerUpdate.latestVersion} Tersedia",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "Ketuk untuk unduh & pasang APK langsung di aplikasi.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.onPrimaryContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                            IconButton(
+                                onClick = { updateBannerDismissed = true },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(Icons.Outlined.Close, "Tutup banner", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (updaterDialogOpen) {
+        val info = updateInfo
+        val curVer = NawakUpdater.currentVersion()
+        AlertDialog(
+            onDismissRequest = { if (!isDownloadingApk) updaterDialogOpen = false },
+            icon = { Icon(Icons.Outlined.SystemUpdate, null, tint = cs.primary) },
+            title = {
+                Text(
+                    if (info?.isNewer == true) "Pembaruan v${info.latestVersion}"
+                    else "Pembaruan Aplikasi NawakAi"
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Versi terpasang: v$curVer · Android 17 (SDK 37)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = cs.onSurfaceVariant
+                    )
+                    Text(updateStatusLabel, style = MaterialTheme.typography.bodySmall)
+                    if (info != null) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = cs.surfaceContainerLow,
+                            border = BorderStroke(1.dp, cs.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(info.releaseName.ifBlank { info.tagName }, style = MaterialTheme.typography.titleSmall)
+                                if (info.apkSizeBytes > 0L) {
+                                    val mb = String.format(java.util.Locale.US, "%.1f MB", info.apkSizeBytes / (1024f * 1024f))
+                                    Text("Ukuran APK: $mb", style = MaterialTheme.typography.labelSmall, color = cs.primary)
+                                }
+                                if (info.notes.isNotBlank()) {
+                                    Text(
+                                        info.notes.take(260),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cs.onSurfaceVariant,
+                                        maxLines = 5,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (isDownloadingApk) {
+                        val mbDone = String.format(java.util.Locale.US, "%.1f", downloadedBytes / (1024f * 1024f))
+                        val mbTot = if (totalApkBytes > 0L) String.format(java.util.Locale.US, "%.1f MB", totalApkBytes / (1024f * 1024f)) else "..."
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LinearProgressIndicator(
+                                progress = { downloadFraction },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "Mengunduh APK: $mbDone MB / $mbTot (${(downloadFraction * 100).toInt()}%)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+                    } else if (downloadedApkFile?.exists() == true) {
+                        Text(
+                            "APK siap dipasang dari cache lokal.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ext.success
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                val apkUrl = info?.apkDownloadUrl
+                when {
+                    isDownloadingApk -> Unit
+                    downloadedApkFile?.exists() == true -> {
+                        Button(onClick = {
+                            val file = downloadedApkFile ?: return@Button
+                            if (NawakUpdater.canInstallPackages(ctx)) {
+                                try {
+                                    ctx.startActivity(NawakUpdater.buildInstallApkIntent(ctx, file))
+                                } catch (_: Throwable) {
+                                    showToast("Gagal membuka installer APK.")
+                                }
+                            } else {
+                                pendingInstallFile = file
+                                showToast("Izinkan pemasangan aplikasi dari NawakAi lalu kembali.")
+                                unknownSourcesLauncher.launch(NawakUpdater.buildUnknownSourcesIntent(ctx))
+                            }
+                        }) {
+                            Icon(Icons.Outlined.Download, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Pasang APK")
+                        }
+                    }
+                    info?.isNewer == true && apkUrl != null -> {
+                        Button(onClick = {
+                            scope.launch {
+                                isDownloadingApk = true
+                                downloadFraction = 0f
+                                downloadedBytes = 0L
+                                totalApkBytes = info.apkSizeBytes
+                                val res = NawakUpdater.downloadApkToCache(ctx, apkUrl) { frac, dl, tot ->
+                                    downloadFraction = frac
+                                    downloadedBytes = dl
+                                    totalApkBytes = tot
+                                }
+                                isDownloadingApk = false
+                                res.onSuccess { apkFile ->
+                                    downloadedApkFile = apkFile
+                                    if (NawakUpdater.canInstallPackages(ctx)) {
+                                        try {
+                                            ctx.startActivity(NawakUpdater.buildInstallApkIntent(ctx, apkFile))
+                                        } catch (_: Throwable) {
+                                            showToast("APK tersimpan; ketuk Pasang APK.")
+                                        }
+                                    } else {
+                                        pendingInstallFile = apkFile
+                                        showToast("Aktifkan izin sumber tak dikenal untuk memasang pembaruan.")
+                                        unknownSourcesLauncher.launch(NawakUpdater.buildUnknownSourcesIntent(ctx))
+                                    }
+                                }.onFailure { err ->
+                                    showToast(err.message ?: "Gagal mengunduh APK pembaruan.")
+                                }
+                            }
+                        }) {
+                            Icon(Icons.Outlined.Download, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Unduh & Pasang")
+                        }
+                    }
+                    else -> {
+                        Button(onClick = { checkForUpdates(manual = true) }, enabled = !isCheckingUpdate) {
+                            Text(if (isCheckingUpdate) "Memeriksa..." else "Periksa Ulang")
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { updaterDialogOpen = false },
+                    enabled = !isDownloadingApk
+                ) {
+                    Text("Tutup")
+                }
+            }
+        )
     }
 
     previewArtifact?.let { art ->

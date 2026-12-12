@@ -152,12 +152,23 @@ export interface OnboardingState {
   permissionExplainerAck: boolean;
 }
 
+export type ComposerToolMode = 'image' | 'canvas' | 'research' | 'learning';
+
+export interface ThinkingStep {
+  id: string;
+  title: string;
+  detail: string;
+  kind: 'intent' | 'context' | 'tool' | 'compose';
+}
+
 export interface AttachmentItem {
   id: string;
   name: string;
   type: 'pdf' | 'image' | 'code' | 'doc';
   sizeLabel: string;
   previewSummary: string;
+  previewDataUrl?: string;
+  mimeType?: string;
 }
 
 export interface ArtifactSummary {
@@ -174,6 +185,9 @@ export interface ChatMessage {
   content: string;
   createdAt: string;
   attachments?: AttachmentItem[];
+  thinkingSteps?: ThinkingStep[];
+  thinkingSummary?: string;
+  toolMode?: ComposerToolMode | null;
   codeBlock?: {
     language: string;
     code: string;
@@ -325,6 +339,18 @@ export interface LibraryItem {
   content: string;
 }
 
+export interface AppUpdateInfo {
+  latestVersion: string;
+  tagName: string;
+  releaseName: string;
+  releaseUrl: string;
+  apkDownloadUrl: string | null;
+  apkSizeBytes: number;
+  notes: string;
+  publishedAt: string;
+  isNewer: boolean;
+}
+
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
   speechRate: number;
@@ -334,6 +360,8 @@ export interface SettingsState {
   saveLocalHistory: boolean;
   dynamicColorPreview: boolean;
   dynamicSeedHex: string;
+  personalIntelligence: boolean;
+  autoCheckUpdates: boolean;
   micPermissionSimulated: boolean;
   filesPermissionSimulated: boolean;
   reducedMotionOverride: boolean;

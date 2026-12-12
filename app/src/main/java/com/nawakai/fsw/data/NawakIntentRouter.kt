@@ -14,6 +14,9 @@ data class RoutingResult(
 
 data class GeneratedChatPayload(
     val content: String,
+    val thinkingSteps: List<ThinkingStep> = emptyList(),
+    val thinkingSummary: String = "Menampilkan proses berpikir",
+    val imagePreviewLabel: String? = null,
     val artifact: ArtifactSummary? = null,
     val codeBlock: CodeBlock? = null
 )
@@ -167,52 +170,225 @@ object NawakIntentRouter {
         )
     }
 
-    fun generateLocalResponse(prompt: String, attachments: List<AttachmentItem> = emptyList()): GeneratedChatPayload {
-        val lower = prompt.lowercase()
+    fun buildThinkingSteps(
+        prompt: String,
+        attachments: List<AttachmentItem> = emptyList(),
+        toolMode: String? = null,
+        personalIntelligence: Boolean = true,
+        nickname: String = "Sahabat Nawak"
+    ): List<ThinkingStep> {
+        val clean = prompt.trim()
+        val lower = clean.lowercase()
+        val wantsInspection = Regex("\\b(check|cek|periksa|lihat|analisis|analisa|review|audit|baca)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)
+        val wordCount = clean.split(Regex("\\s+")).filter { it.isNotBlank() }.size
+        if (wantsInspection && attachments.isEmpty() && wordCount <= 5) {
+            return listOf(
+                ThinkingStep(
+                    id = "step-1",
+                    kind = "intent",
+                    title = "Memeriksa konteks permintaan \"$clean\"",
+                    detail = "Mencari berkas, gambar, atau tautan yang dilampirkan pada pesan."
+                ),
+                ThinkingStep(
+                    id = "step-2",
+                    kind = "context",
+                    title = "Memeriksa lampiran & isi ruang kerja lokal",
+                    detail = "Tidak ditemukan lampiran foto, dokumen, maupun potongan kode yang disematkan."
+                ),
+                ThinkingStep(
+                    id = "step-3",
+                    kind = "compose",
+                    title = "Menyusun klarifikasi singkat yang siap ditindaklanjuti",
+                    detail = "Meminta pengguna melampirkan berkas atau menempelkan materi lewat tombol +."
+                )
+            )
+        }
+
+        val steps = mutableListOf(
+            ThinkingStep(
+                id = "step-1",
+                kind = "intent",
+                title = "Memahami maksud & tujuan permintaan",
+                detail = "Menganalisis pesan \"${clean.take(56)}${if (clean.length > 56) "…" else ""}\" untuk menentukan struktur jawaban terbaik."
+            )
+        )
+
+        if (attachments.isNotEmpty()) {
+            steps.add(
+                ThinkingStep(
+                    id = "step-2",
+                    kind = "context",
+                    title = "Memeriksa ${attachments.size} lampiran tersemat",
+                    detail = "Mengambil ringkasan dari ${attachments.joinToString(", ") { it.name }}."
+                )
+            )
+        } else if (personalIntelligence) {
+            steps.add(
+                ThinkingStep(
+                    id = "step-2",
+                    kind = "context",
+                    title = "Menyelaraskan dengan Kecerdasan Personal lokal",
+                    detail = "Menggunakan gaya ringkas & preferensi lokal untuk $nickname."
+                )
+            )
+        } else {
+            steps.add(
+                ThinkingStep(
+                    id = "step-2",
+                    kind = "context",
+                    title = "Mengorganisasi poin penting & referensi lokal",
+                    detail = "Menentukan langkah kerja yang relevan tanpa klaim model eksternal."
+                )
+            )
+        }
+
+        when (toolMode) {
+            "image" -> steps.add(
+                ThinkingStep(
+                    id = "step-3",
+                    kind = "tool",
+                    title = "Merancang konsep visual & komposisi warna",
+                    detail = "Menyesuaikan palet tema Material You & tata letak fokus visual."
+                )
+            )
+            "canvas" -> steps.add(
+                ThinkingStep(
+                    id = "step-3",
+                    kind = "tool",
+                    title = "Menyiapkan struktur Canvas & kode awal",
+                    detail = "Membentuk draf artifact yang bisa langsung dilanjutkan ke NawakStudio."
+                )
+            )
+            "research" -> steps.add(
+                ThinkingStep(
+                    id = "step-3",
+                    kind = "tool",
+                    title = "Menyusun laporan Deep Research terstruktur",
+                    detail = "Memecah topik menjadi ringkasan eksekutif, temuan inti, dan rekomendasi."
+                )
+            )
+            "learning" -> steps.add(
+                ThinkingStep(
+                    id = "step-3",
+                    kind = "tool",
+                    title = "Menyusun panduan pembelajaran bertahap",
+                    detail = "Membagi materi menjadi konsep dasar, contoh konkret, dan latihan singkat."
+                )
+            )
+            else -> steps.add(
+                ThinkingStep(
+                    id = "step-3",
+                    kind = "compose",
+                    title = "Merapikan draf jawaban & tindak lanjut",
+                    detail = "Memformat hasil ke poin terstruktur agar mudah dibaca, disalin, atau dibacakan."
+                )
+            )
+        }
+        return steps
+    }
+
+    fun generateLocalResponse(
+        prompt: String,
+        attachments: List<AttachmentItem> = emptyList(),
+        toolMode: String? = null,
+        personalIntelligence: Boolean = true,
+        nickname: String = "Sahabat Nawak"
+    ): GeneratedChatPayload {
+        val clean = prompt.trim()
+        val lower = clean.lowercase()
+        val routing = routeIntent(clean, "Ngobrol", attachments)
+        val thinkingSteps = buildThinkingSteps(clean, attachments, toolMode, personalIntelligence, nickname)
+        val stamp = System.currentTimeMillis()
+
+        val wantsInspection = Regex("\\b(check|cek|periksa|lihat|analisis|analisa|review|audit|baca)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)
+        val wordCount = clean.split(Regex("\\s+")).filter { it.isNotBlank() }.size
+        if (wantsInspection && attachments.isEmpty() && wordCount <= 5) {
+            return GeneratedChatPayload(
+                thinkingSteps = thinkingSteps,
+                thinkingSummary = "Belum ada dokumen atau gambar terlampir",
+                content = "Sepertinya file, gambar, tautan, atau teksnya belum terlampir di pesan kamu.\n\nSilakan ketuk tombol + di kiri bawah untuk melampirkan foto, dokumen, atau tempelkan apa yang ingin dicek, nanti langsung saya periksa."
+            )
+        }
+
+        val attachmentNote = if (attachments.isNotEmpty()) {
+            "\n\nLampiran yang terbaca (lokal): ${attachments.joinToString(", ") { "`${it.name}` (${it.sizeLabel})" }}."
+        } else {
+            ""
+        }
+
+        val summary = "Menampilkan proses berpikir · ${thinkingSteps.size} langkah"
         val hasPdf = attachments.any { it.type == "pdf" } || lower.contains("pdf") || lower.contains("ringkas")
         val hasCode = attachments.any { it.type == "code" } ||
             lower.contains("kode") || lower.contains("kotlin") || lower.contains("compose") || lower.contains("bug")
-        val isPoster = lower.contains("poster") || lower.contains("gambar") || lower.contains("visual")
-        val stamp = System.currentTimeMillis()
+        val isPoster = toolMode == "image" || lower.contains("poster") || lower.contains("gambar") || lower.contains("visual")
 
         return when {
-            hasPdf -> GeneratedChatPayload(
-                content = "Berikut ringkasan terstruktur untuk \"$prompt\" (Preview mode lokal):\n\n1. Inti Keputusan: Menjaga fokus alur utama pengguna tetap sederhana dan konsisten lintas layar.\n2. Risiko Utama: Ketergantungan izin atau jaringan harus memiliki fallback lokal yang aman.\n3. Langkah Lanjut: Anda dapat menyimpan ringkasan ini ke Library atau mengubahnya menjadi tugas di NawakStudio.",
-                artifact = ArtifactSummary(
-                    id = "art-$stamp",
-                    title = "Ringkasan Dokumen.md",
-                    kind = "document",
-                    summary = "3 poin keputusan utama + rekomendasi langkah berikutnya.",
-                    previewContent = "# Ringkasan Dokumen\n\nPrompt: $prompt\n\n- Inti keputusan dipetakan\n- Risiko & mitigasi dicatat\n- Siap diekspor ke JSON/Markdown"
+            toolMode == "research" -> {
+                val content = "**Laporan Deep Research — $clean**$attachmentNote\n\n1. **Ringkasan Eksekutif**\nFokus utama diarahkan pada konsistensi arsitektur, ketahanan state lokal, dan kejelasan pengalaman pengguna lintas layar.\n\n2. **Temuan Utama**\n• Pemisahan aturan routing dan state lokal menjaga respons tetap deterministik & mudah diuji.\n• Dukungan tema Material You (Android 17) memastikan kontras dan identitas visual seragam.\n\n3. **Rekomendasi Aksi**\nVerifikasi alur utama melalui draf artifact terlampir sebelum masuk ke tahap produksi."
+                GeneratedChatPayload(
+                    content = content,
+                    thinkingSteps = thinkingSteps,
+                    thinkingSummary = summary,
+                    artifact = ArtifactSummary("art-$stamp", "Deep-Research-Report.md", "document", "Laporan riset terstruktur + rekomendasi implementasi.", content)
                 )
-            )
-            hasCode -> GeneratedChatPayload(
-                content = "Saya sudah menganalisis konteks teknis untuk \"$prompt\".\n\nRekomendasi cepat:\n- Pisahkan state UI dan logika routing agar mudah diuji.\n- Gunakan token semantik tema aktif sehingga komponen langsung beradaptasi di mode terang & gelap.\n- Jika perlu mengedit beberapa file sekaligus, pilih menu Lanjutkan di NawakStudio.",
-                codeBlock = CodeBlock(
-                    language = "kotlin",
-                    code = "@Composable\nfun NawakQuickActionCard(title: String, onRun: () -> Unit) {\n    ElevatedCard(onClick = onRun) {\n        Text(text = title, modifier = Modifier.padding(16.dp))\n    }\n}"
-                ),
-                artifact = ArtifactSummary(
-                    id = "art-$stamp",
-                    title = "Snippet Komponen.kt",
-                    kind = "code",
-                    summary = "Contoh komponen Material 3 Expressive yang siap dilanjutkan di NawakStudio.",
-                    previewContent = "NawakQuickActionCard.kt\n- Material 3 Expressive\n- Theme-aware surface"
+            }
+            toolMode == "learning" -> {
+                val content = "**Pembelajaran Terpandu — $clean**$attachmentNote\n\n• **Langkah 1 · Konsep Dasar**: Pahami tujuan inti dan batasan masalah sebelum menulis solusi.\n• **Langkah 2 · Contoh Praktis**: Pecah pekerjaan menjadi unit kecil yang mudah diverifikasi satu per satu.\n• **Langkah 3 · Latihan Cek Mandiri**: Coba terapkan pada satu studi kasus kecil terlebih dulu. Mau lanjut ke bagian mana?"
+                GeneratedChatPayload(
+                    content = content,
+                    thinkingSteps = thinkingSteps,
+                    thinkingSummary = summary
                 )
-            )
-            isPoster -> GeneratedChatPayload(
-                content = "Konsep visual untuk \"$prompt\":\n\n• Komposisi: Fokus tipografi besar di 1/3 atas dengan ruang napas luas.\n• Warna: Memanfaatkan warna primer & container dari tema pilihan Anda.\n• CTA: Pill button tunggal di bagian bawah agar seimbang dengan hierarki visual.",
-                artifact = ArtifactSummary(
-                    id = "art-$stamp",
-                    title = "Arahan Konsep Poster.txt",
-                    kind = "image",
-                    summary = "Panduan tata letak, tipografi, dan palet warna sesuai tema aktif.",
-                    previewContent = "Visual Direction\nPrompt: $prompt\nLayout: Expressive Editorial Card"
+            }
+            toolMode == "canvas" || routing.destination == "STUDIO" || hasCode -> {
+                val safeTopic = clean.replace("\"", "'").take(40)
+                val content = "Workspace **Canvas / NawakStudio** siap disusun untuk permintaan ini.$attachmentNote\n\nSaya menyiapkan kerangka struktur awalnya di bawah—Anda dapat langsung membukanya sebagai proyek interaktif lewat opsi **Lanjutkan di NawakStudio**."
+                GeneratedChatPayload(
+                    content = content,
+                    thinkingSteps = thinkingSteps,
+                    thinkingSummary = summary,
+                    codeBlock = CodeBlock(
+                        language = "kotlin",
+                        code = "// Kerangka Canvas NawakAi\ndata class NawakCanvasSpec(\n  val topic: String = \"$safeTopic\",\n  val surface: String = \"NawakStudio\"\n)"
+                    ),
+                    artifact = ArtifactSummary("art-$stamp", "Canvas-Draft-Spec.md", "code", "Kerangka kerja Canvas siap lanjut ke Studio.", content)
                 )
-            )
-            else -> GeneratedChatPayload(
-                content = "Berikut respons untuk \"$prompt\":\n\n• Langkah 1: Mulai dengan struktur inti yang ringkas dan jelas untuk audiens Anda.\n• Langkah 2: Pastikan tiap bagian punya satu pesan utama agar mudah dipindai di layar ponsel.\n• Langkah 3: Anda bisa menyalin hasil ini, mendengarkannya lewat fitur Bacakan, meminta regenerasi, atau melanjutkan ke NawakStudio jika butuh workspace multi-file."
-            )
+            }
+            isPoster -> {
+                val content = "Konsep visual telah dirancang sesuai palet **Material You** aktif:$attachmentNote\n\n• **Komposisi**: Headline kontras tinggi di sepertiga atas, objek fokus simetris di tengah, dan CTA ringkas di bagian bawah.\n• **Nuansa Warna**: Latar bersih dengan aksen dinamis mengikuti tema aktif perangkat."
+                GeneratedChatPayload(
+                    content = content,
+                    thinkingSteps = thinkingSteps,
+                    thinkingSummary = summary,
+                    imagePreviewLabel = "Pratinjau Konsep Visual Lokal (Material 3 Expressive Layout)"
+                )
+            }
+            lower.contains("caption") || lower.contains("instagram") -> {
+                val content = "Berikut 3 variasi caption siap pakai untuk permintaan Anda:$attachmentNote\n\n1. **Ringkas & Hangat**\n\"Mulai hari dengan langkah kecil yang konsisten. Cerita baru selalu berawal dari kebiasaan sederhana.\"\n\n2. **Informatif**\n\"Dirancang untuk alur kerja yang lebih tenang—satu tempat untuk ide, catatan, dan eksekusi.\"\n\n3. **Ajakan Interaksi**\n\"Bagian mana yang paling sering Anda kerjakan lebih dulu pagi ini? Tulis di kolom komentar.\""
+                GeneratedChatPayload(
+                    content = content,
+                    thinkingSteps = thinkingSteps,
+                    thinkingSummary = summary,
+                    artifact = ArtifactSummary("art-$stamp", "Draf-Caption-Sosmed.md", "document", "3 variasi copywriting + saran call-to-action.", content)
+                )
+            }
+            hasPdf || attachments.isNotEmpty() -> {
+                val content = "Ringkasan terstruktur siap ditinjau:$attachmentNote\n\n• **Inti Bahasan**: Penyelarasan konteks percakapan, lampiran pengguna, dan rencana tindak lanjut.\n• **Keputusan Utama**: Sorot prioritas terpenting yang langsung dapat dieksekusi.\n• **Tindak Lanjut**: Buka kartu artifact di bawah atau simpan ke Library lokal."
+                GeneratedChatPayload(
+                    content = content,
+                    thinkingSteps = thinkingSteps,
+                    thinkingSummary = summary,
+                    artifact = ArtifactSummary("art-$stamp", "Ringkasan-Dokumen.md", "document", "Poin keputusan utama & daftar tindak lanjut.", content)
+                )
+            }
+            else -> {
+                val content = "Berikut rangkuman terstruktur untuk: **$clean**$attachmentNote\n\n• **Inti Permintaan**: Menyusun langkah konkret yang ringkas, terarah, dan langsung siap dipakai.\n• **Langkah Eksekusi**: Gunakan hasil di bawah untuk langsung diterapkan, atau ketuk **Salin** / **Bacakan** sesuai kebutuhan.\n• **Tindak Lanjut**: Bila butuh pengembangan multi-file atau prototipe UI, lanjutkan percakapan ini ke **NawakStudio**."
+                GeneratedChatPayload(
+                    content = content,
+                    thinkingSteps = thinkingSteps,
+                    thinkingSummary = summary
+                )
+            }
         }
     }
 

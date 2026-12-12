@@ -40,6 +40,8 @@ data class NawakUserPrefs(
     val habitKeywordHits: Map<String, Int> = emptyMap(),
     val habitLastClickedIds: List<String> = emptyList(),
     val habitInteractionCount: Int = 0,
+    val personalIntelligence: Boolean = true,
+    val autoCheckUpdates: Boolean = true,
     val feedbackDrafts: List<String> = emptyList()
 ) {
     fun resolvedLanguage(): String = when (language) {
@@ -152,6 +154,8 @@ class NawakPreferencesStore(context: Context) {
             habitKeywordHits = parsedKw,
             habitLastClickedIds = parsedLastClicked,
             habitInteractionCount = source.getInt("habit_interaction_count", 0),
+            personalIntelligence = source.getBoolean("personal_intelligence", true),
+            autoCheckUpdates = source.getBoolean("auto_check_updates", true),
             feedbackDrafts = parsedFeedback
         )
         if (!isInitializedV5) save(loaded)
@@ -196,6 +200,8 @@ class NawakPreferencesStore(context: Context) {
             .putString("habit_keyword_hits", kwEncoded)
             .putString("habit_last_clicked", clickedEncoded)
             .putInt("habit_interaction_count", state.habitInteractionCount)
+            .putBoolean("personal_intelligence", state.personalIntelligence)
+            .putBoolean("auto_check_updates", state.autoCheckUpdates)
             .putString("feedback_drafts", feedbackEncoded)
             .apply()
     }

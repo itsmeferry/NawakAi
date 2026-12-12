@@ -1,6 +1,7 @@
 package com.nawakai.fsw.data
 
 import android.content.Context
+import com.nawakai.fsw.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -62,7 +63,7 @@ class NawakStateStore(context: Context) {
 
     fun exportFullJson(state: PersistedAppState, prefs: NawakUserPrefs): String {
         val root = toJson(state)
-        root.put("version", "0.6.0-beta")
+        root.put("version", BuildConfig.VERSION_NAME)
         root.put("prefs", JSONObject().apply {
             put("nickname", prefs.effectiveName)
             put("themeMode", prefs.themeMode.id)
@@ -108,6 +109,19 @@ class NawakStateStore(context: Context) {
                                 put("status", m.status)
                                 put("feedback", m.feedback ?: "")
                                 put("isPreview", m.isPreview)
+                                put("thinkingSummary", m.thinkingSummary ?: "")
+                                put("toolMode", m.toolMode ?: "")
+                                put("imagePreviewLabel", m.imagePreviewLabel ?: "")
+                                put("thinkingSteps", JSONArray().apply {
+                                    m.thinkingSteps.forEach { ts ->
+                                        put(JSONObject().apply {
+                                            put("id", ts.id)
+                                            put("title", ts.title)
+                                            put("detail", ts.detail)
+                                            put("kind", ts.kind)
+                                        })
+                                    }
+                                })
                                 put("attachments", JSONArray().apply {
                                     m.attachments.forEach { a ->
                                         put(JSONObject().apply {
@@ -116,6 +130,7 @@ class NawakStateStore(context: Context) {
                                             put("type", a.type)
                                             put("sizeLabel", a.sizeLabel)
                                             put("previewSummary", a.previewSummary)
+                                            put("localUri", a.localUri ?: "")
                                         })
                                     }
                                 })
@@ -233,7 +248,8 @@ class NawakStateStore(context: Context) {
                         name = a.optString("name"),
                         type = a.optString("type", "pdf"),
                         sizeLabel = a.optString("sizeLabel", "0 KB"),
-                        previewSummary = a.optString("previewSummary")
+                        previewSummary = a.optString("previewSummary"),
+                        localUri = a.optString("localUri").takeIf { it.isNotBlank() }
                     )
                 }
                 val artObj = m.optJSONObject("artifact")
@@ -253,6 +269,16 @@ class NawakStateStore(context: Context) {
                         code = it.optString("code")
                     )
                 }
+                val stepsArr = m.optJSONArray("thinkingSteps")
+                val tSteps = if (stepsArr == null) emptyList() else (0 until stepsArr.length()).mapNotNull { k ->
+                    val ts = stepsArr.optJSONObject(k) ?: return@mapNotNull null
+                    ThinkingStep(
+                        id = ts.optString("id"),
+                        title = ts.optString("title"),
+                        detail = ts.optString("detail"),
+                        kind = ts.optString("kind", "intent")
+                    )
+                }
                 ChatMessage(
                     id = m.optString("id"),
                     role = m.optString("role", "assistant"),
@@ -263,6 +289,10 @@ class NawakStateStore(context: Context) {
                     codeBlock = cb,
                     status = m.optString("status", "done"),
                     feedback = m.optString("feedback").takeIf { it.isNotBlank() },
+                    thinkingSteps = tSteps,
+                    thinkingSummary = m.optString("thinkingSummary").takeIf { it.isNotBlank() },
+                    toolMode = m.optString("toolMode").takeIf { it.isNotBlank() },
+                    imagePreviewLabel = m.optString("imagePreviewLabel").takeIf { it.isNotBlank() },
                     isPreview = m.optBoolean("isPreview", false)
                 )
             }

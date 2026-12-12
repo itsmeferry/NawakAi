@@ -1,10 +1,12 @@
 package com.nawakai.fsw
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -15,9 +17,14 @@ import com.nawakai.fsw.ui.OnboardingScreen
 import com.nawakai.fsw.ui.theme.NawakTheme
 
 class MainActivity : ComponentActivity() {
+    private var openUpdaterTrigger by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (intent?.getBooleanExtra("open_updater", false) == true) {
+            openUpdaterTrigger += 1
+        }
         val store = NawakPreferencesStore(this)
         val initialPrefs = store.load()
         setContent {
@@ -26,7 +33,6 @@ class MainActivity : ComponentActivity() {
                 prefs = next
                 store.save(next)
             }
-
             NawakTheme(
                 themeMode = prefs.themeMode,
                 palette = prefs.palette,
@@ -48,10 +54,19 @@ class MainActivity : ComponentActivity() {
                         onUpdatePrefs = updatePrefs,
                         onReplayOnboarding = {
                             updatePrefs(prefs.copy(onboardingCompleted = false, onboardingStep = 0))
-                        }
+                        },
+                        openUpdaterSignal = openUpdaterTrigger
                     )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_updater", false)) {
+            openUpdaterTrigger += 1
         }
     }
 }

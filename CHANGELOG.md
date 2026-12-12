@@ -8,6 +8,17 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.7.0-beta] - 2026-12-12
+
+### Added
+- **In-App OTA APK Updater & Android Notifications**: Added real GitHub Releases API polling, dismissible update banner, high-priority Android notification deep-linking directly into the in-app updater dialog, live APK download progress bar, `REQUEST_INSTALL_PACKAGES` handling, and direct `FileProvider` APK installer (`v0.7.0-beta`, `versionCode 11`).
+- **Gemini-Exact Live Thinking Timeline & Collapsible Process Disclosure**: Added progressive multi-step `"Sedang berpikir"` gradient aurora block during generation, collapsible `"Menampilkan proses berpikir · N langkah"` timeline on responses, clean markdown bold/inline-code formatting, and Gemini action row (`👍`, `👎`, `Bagikan`, `Salin`, `⋯`, `🔊`).
+- **Gemini `+` Modal Bottom Sheet & Camera/Gallery/Library Attachments**: Replaced floating pill menu with Gemini-style bottom sheet featuring `Foto`, `Kamera`, `File`, inline `Library` picker, 4 tool modes (`Buat gambar`, `Canvas`, `Deep Research`, `Pembelajaran terpandu`), and `Kecerdasan Personal [Labs]` switch, plus inline image thumbnail strip and fullscreen lightbox preview.
+
+### Changed
+- **100% Web, Preview & Android APK UI Parity**: Morphing Gemini chatbox (`28dp` idle pill <-> `22dp` focused multiline composer) with detached `52dp` `+` button, borderless header buttons, hidden hamburger menu on stacked subheaders (`Settings / Personalization`, `NawakStudio / Project`), filled `primary` `+ Baru` pill, and unified Chrome-style `Personalization` wireframe thumbnails, borderless palette circles, and 4-column 34 App Icons grid.
+
+
 ## [0.6.0-beta] - 2026-12-11
 
 ### Changed

@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.nawakai.fsw.ui
 
@@ -10,13 +10,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,13 +33,14 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
@@ -49,6 +51,7 @@ import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,18 +73,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nawakai.fsw.data.AppIconCatalog
 import com.nawakai.fsw.data.AppIconGroup
+import com.nawakai.fsw.data.AppUpdateInfo
 import com.nawakai.fsw.data.NawakRoute
 import com.nawakai.fsw.data.NawakUserPrefs
 import com.nawakai.fsw.data.SettingsSection
 import com.nawakai.fsw.peripherals.NawakNotificationHelper
 import com.nawakai.fsw.peripherals.NawakPermissionHelper
 import com.nawakai.fsw.peripherals.NawakSpeechController
+import com.nawakai.fsw.peripherals.NawakUpdater
 import com.nawakai.fsw.ui.components.NawakAppIcon
 import com.nawakai.fsw.ui.components.NawakSurfaceCard
 import com.nawakai.fsw.ui.theme.LocalNawakColors
@@ -90,16 +97,24 @@ import com.nawakai.fsw.ui.theme.NawakPalette
 import com.nawakai.fsw.ui.theme.NawakSurfaceStyle
 import com.nawakai.fsw.ui.theme.NawakThemeMode
 import com.nawakai.fsw.ui.theme.parseHexColor
+import com.nawakai.fsw.ui.theme.resolvePreviewColorScheme
 import kotlin.math.roundToInt
 
 @Composable
 fun SettingsMainScreen(
     prefs: NawakUserPrefs,
+    updateInfo: AppUpdateInfo? = null,
+    isCheckingUpdate: Boolean = false,
+    updateStatusLabel: String = "Siap memeriksa rilis terbaru",
+    onCheckUpdates: () -> Unit = {},
+    onOpenUpdaterSheet: () -> Unit = {},
     onOpenSection: (SettingsSection) -> Unit,
     onReplayOnboarding: () -> Unit,
     onShowToast: (String) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val ext = LocalNawakColors.current
+    val curVer = NawakUpdater.currentVersion()
     val categories = listOf(
         Triple(SettingsSection.PERSONALIZATION, "Tema, palet Material You, gaya kaca/solid & 34 ikon", Icons.Outlined.ColorLens),
         Triple(SettingsSection.ACCOUNT, "Nama sapaan (${prefs.effectiveName}) & fokus workspace", Icons.Outlined.Person),
@@ -107,10 +122,9 @@ fun SettingsMainScreen(
         Triple(SettingsSection.VOICE, "Suara ${prefs.preferredVoice} & tempo ${String.format(java.util.Locale.US, "%.2fx", prefs.speechRate)}", Icons.AutoMirrored.Outlined.VolumeUp),
         Triple(SettingsSection.PRIVACY, "Izin mikrofon, notifikasi & riwayat lokal", Icons.Outlined.Security),
         Triple(SettingsSection.DATA, "Ekspor JSON & bersihkan seluruh cache demo", Icons.Outlined.Storage),
-        Triple(SettingsSection.NOTIFICATIONS, "Peringatan persetujuan tugas & simulasi tes", Icons.Outlined.Notifications),
-        Triple(SettingsSection.ABOUT, "v0.6.0-beta · Android 17 (SDK 37) · Release Info", Icons.Outlined.Info)
+        Triple(SettingsSection.NOTIFICATIONS, "Peringatan persetujuan tugas & cek pembaruan", Icons.Outlined.Notifications),
+        Triple(SettingsSection.ABOUT, "v$curVer · Android 17 (SDK 37) · Release Info", Icons.Outlined.Info)
     )
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -150,8 +164,8 @@ fun SettingsMainScreen(
             }
         }
 
-        // Version & Updater Card
-        NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        // Version & Live In-App OTA Updater Card
+        NawakSurfaceCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -161,33 +175,117 @@ fun SettingsMainScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        NawakAppIcon(styleId = prefs.appIconStyle, size = 38.dp)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        NawakAppIcon(styleId = prefs.appIconStyle, size = 44.dp)
                         Column {
-                            Text("NawakAi · Versi 0.6.0-beta", style = MaterialTheme.typography.titleSmall)
-                            Text("Android 17 Material You (SDK 37.2)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            Text("NawakAi vNext", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Versi $curVer · Android 17 Material You", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
+                    }
+                    if (updateInfo != null) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = if (updateInfo.isNewer) cs.primary else ext.success,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (updateInfo.isNewer) "v${updateInfo.latestVersion}" else "Terbaru",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (updateInfo.isNewer) cs.primary else ext.success,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { onShowToast("Aplikasi sudah versi terbaru (v0.6.0-beta).") },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+
+                if (updateInfo?.isNewer == true) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = cs.primaryContainer,
+                        contentColor = cs.onPrimaryContainer,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Outlined.SystemUpdate, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Periksa update")
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text("Pembaruan v${updateInfo.latestVersion} tersedia", style = MaterialTheme.typography.labelLarge)
+                                val sizeMb = if (updateInfo.apkSizeBytes > 0) {
+                                    "${maxOf(1L, updateInfo.apkSizeBytes / 1048576L)} MB · GitHub Releases"
+                                } else {
+                                    "GitHub Releases APK"
+                                }
+                                Text(sizeMb, style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer.copy(alpha = 0.8f))
+                            }
+                            Button(
+                                onClick = onOpenUpdaterSheet,
+                                shape = CircleShape,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary)
+                            ) {
+                                Icon(Icons.Outlined.Download, null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Unduh APK", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
-                    OutlinedButton(
-                        onClick = onReplayOnboarding,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                }
+
+                HorizontalDivider(color = ext.divider)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = updateStatusLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    Button(
+                        onClick = onCheckUpdates,
+                        enabled = !isCheckingUpdate,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
+                        if (isCheckingUpdate) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = cs.onPrimary
+                            )
+                        } else {
+                            Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(15.dp))
+                        }
                         Spacer(Modifier.width(6.dp))
-                        Text("Onboarding")
+                        Text(if (isCheckingUpdate) "Memeriksa..." else "Periksa update", style = MaterialTheme.typography.labelMedium)
                     }
+                }
+
+                OutlinedButton(
+                    onClick = onReplayOnboarding,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Ulangi Onboarding")
                 }
             }
         }
@@ -199,6 +297,11 @@ fun SettingsDetailScreen(
     section: SettingsSection,
     prefs: NawakUserPrefs,
     speechController: NawakSpeechController,
+    updateInfo: AppUpdateInfo? = null,
+    isCheckingUpdate: Boolean = false,
+    updateStatusLabel: String = "Siap memeriksa rilis terbaru",
+    onCheckUpdates: () -> Unit = {},
+    onOpenUpdaterSheet: () -> Unit = {},
     onUpdatePrefs: (NawakUserPrefs) -> Unit,
     onReplayOnboarding: () -> Unit,
     onExportJson: () -> Unit,
@@ -209,7 +312,11 @@ fun SettingsDetailScreen(
     val cs = MaterialTheme.colorScheme
     val ext = LocalNawakColors.current
     val ctx = LocalContext.current
-    var hexDraft by remember(prefs.dynamicSeedHex) { mutableStateOf(prefs.dynamicSeedHex) }
+    val curVer = NawakUpdater.currentVersion()
+    var customHexDialogOpen by remember { mutableStateOf(false) }
+    var hexDraft by remember(prefs.dynamicSeedHex) {
+        mutableStateOf(if (prefs.dynamicSeedHex.equals("SYSTEM", true)) "#2563EB" else prefs.dynamicSeedHex)
+    }
     var confirmClear by remember { mutableStateOf(false) }
     var micGranted by remember { mutableStateOf(NawakPermissionHelper.hasMicPermission(ctx)) }
     var notifGranted by remember { mutableStateOf(NawakPermissionHelper.hasNotificationPermission(ctx)) }
@@ -229,251 +336,657 @@ fun SettingsDetailScreen(
             .background(cs.background)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         when (section) {
             SettingsSection.PERSONALIZATION -> {
-                // Appearance (3 visual device cards)
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Appearance", style = MaterialTheme.typography.titleSmall)
-                        Text("Pilih tampilan terang, gelap, atau ikuti tema sistem perangkat.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf(
-                                Triple(NawakThemeMode.SYSTEM, "System", listOf(Color(0xFFE5EDF8), Color(0xFF101828))),
-                                Triple(NawakThemeMode.LIGHT, "Light", listOf(Color(0xFFFAFDFE), Color(0xFFD8E5FF))),
-                                Triple(NawakThemeMode.DARK, "Dark", listOf(Color(0xFF0B101B), Color(0xFF1B2436)))
-                            ).forEach { (mode, label, previewCols) ->
-                                val selected = prefs.themeMode == mode
-                                Surface(
-                                    onClick = { onUpdatePrefs(prefs.copy(themeMode = mode)) },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = if (selected) cs.primaryContainer else cs.surfaceContainerHighest.copy(alpha = 0.5f),
-                                    border = BorderStroke(1.5.dp, if (selected) cs.primary else cs.outlineVariant),
-                                    modifier = Modifier.weight(1f)
-                                ) {
+                val effectivePreviewPalette = if (prefs.dynamicColor) NawakPalette.MATERIAL_YOU else prefs.palette
+                val lightPreview = remember(effectivePreviewPalette, prefs.dynamicSeedHex) {
+                    resolvePreviewColorScheme(effectivePreviewPalette, false, prefs.dynamicSeedHex, ctx)
+                }
+                val darkPreview = remember(effectivePreviewPalette, prefs.dynamicSeedHex) {
+                    resolvePreviewColorScheme(effectivePreviewPalette, true, prefs.dynamicSeedHex, ctx)
+                }
+
+                // 1. Appearance (Matches Chrome 183241 / Web SettingsViews.tsx 100%)
+                NawakSurfaceCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Pilih tampilan terang, gelap, atau ikuti tema sistem perangkat.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = cs.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                listOf(
+                                    NawakThemeMode.SYSTEM to "System",
+                                    NawakThemeMode.LIGHT to "Light",
+                                    NawakThemeMode.DARK to "Dark"
+                                ).forEach { (mode, label) ->
+                                    val selected = prefs.themeMode == mode
                                     Column(
-                                        modifier = Modifier.padding(10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { onUpdatePrefs(prefs.copy(themeMode = mode)) },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(42.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(Brush.horizontalGradient(previewCols))
-                                                .border(1.dp, cs.outlineVariant, RoundedCornerShape(10.dp))
-                                        )
-                                        Text(label, style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 6 Palettes + Material You Seed + Hex Input
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Color Palette & Material You", style = MaterialTheme.typography.titleSmall)
-                        Text(prefs.palette.subtitle, style = MaterialTheme.typography.bodySmall, color = cs.primary)
-
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NawakPalette.entries.chunked(3).forEach { rowPals ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    rowPals.forEach { pal ->
-                                        val selected = prefs.palette == pal
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .clickable {
-                                                    onUpdatePrefs(
-                                                        prefs.copy(
-                                                            palette = pal,
-                                                            dynamicColor = pal == NawakPalette.MATERIAL_YOU
-                                                        )
-                                                    )
-                                                }
-                                                .padding(vertical = 8.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                .aspectRatio(0.95f)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .then(
+                                                    if (selected) {
+                                                        Modifier.border(2.dp, cs.primary, RoundedCornerShape(16.dp))
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(46.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Brush.linearGradient(pal.swatchColors))
-                                                    .border(
-                                                        width = if (selected) 3.dp else 1.dp,
-                                                        color = if (selected) cs.primary else cs.outlineVariant,
-                                                        shape = CircleShape
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (selected) {
-                                                    Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                            when (mode) {
+                                                NawakThemeMode.SYSTEM -> {
+                                                    Row(modifier = Modifier.fillMaxSize()) {
+                                                        Column(
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .fillMaxHeight()
+                                                                .background(lightPreview.background)
+                                                                .padding(8.dp),
+                                                            verticalArrangement = Arrangement.SpaceBetween
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .height(10.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(lightPreview.surfaceContainerHigh)
+                                                            )
+                                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .height(12.dp)
+                                                                        .clip(RoundedCornerShape(4.dp))
+                                                                        .background(lightPreview.primary.copy(alpha = 0.85f))
+                                                                )
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth(0.75f)
+                                                                        .height(8.dp)
+                                                                        .clip(RoundedCornerShape(4.dp))
+                                                                        .background(lightPreview.surfaceContainerHigh)
+                                                                )
+                                                            }
+                                                        }
+                                                        Column(
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .fillMaxHeight()
+                                                                .background(darkPreview.background)
+                                                                .padding(8.dp),
+                                                            verticalArrangement = Arrangement.SpaceBetween
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .height(10.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(darkPreview.surfaceContainerHigh)
+                                                            )
+                                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .height(12.dp)
+                                                                        .clip(RoundedCornerShape(4.dp))
+                                                                        .background(darkPreview.primary.copy(alpha = 0.85f))
+                                                                )
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth(0.75f)
+                                                                        .height(8.dp)
+                                                                        .clip(RoundedCornerShape(4.dp))
+                                                                        .background(darkPreview.surfaceContainerHigh)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                NawakThemeMode.LIGHT -> {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .clip(RoundedCornerShape(16.dp))
+                                                            .background(lightPreview.background)
+                                                            .border(1.dp, lightPreview.outlineVariant, RoundedCornerShape(16.dp))
+                                                            .padding(10.dp),
+                                                        verticalArrangement = Arrangement.SpaceBetween,
+                                                        horizontalAlignment = Alignment.CenterHorizontally
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .width(32.dp)
+                                                                .height(6.dp)
+                                                                .clip(CircleShape)
+                                                                .background(lightPreview.primary.copy(alpha = 0.85f))
+                                                        )
+                                                        Column(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth(0.75f)
+                                                                    .height(10.dp)
+                                                                    .clip(RoundedCornerShape(4.dp))
+                                                                    .background(lightPreview.surfaceContainerHigh)
+                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .height(24.dp)
+                                                                    .clip(RoundedCornerShape(8.dp))
+                                                                    .background(lightPreview.primaryContainer)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                NawakThemeMode.DARK -> {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .background(darkPreview.background)
+                                                            .padding(10.dp),
+                                                        verticalArrangement = Arrangement.SpaceBetween,
+                                                        horizontalAlignment = Alignment.CenterHorizontally
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .width(32.dp)
+                                                                .height(6.dp)
+                                                                .clip(CircleShape)
+                                                                .background(darkPreview.primary.copy(alpha = 0.85f))
+                                                        )
+                                                        Column(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth(0.75f)
+                                                                    .height(10.dp)
+                                                                    .clip(RoundedCornerShape(4.dp))
+                                                                    .background(darkPreview.surfaceContainerHigh)
+                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .height(24.dp)
+                                                                    .clip(RoundedCornerShape(8.dp))
+                                                                    .background(darkPreview.primaryContainer)
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
-                                            Text(pal.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                                            if (selected) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomStart)
+                                                        .padding(8.dp)
+                                                        .size(20.dp)
+                                                        .clip(CircleShape)
+                                                        .background(cs.primary),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        Icons.Outlined.Check,
+                                                        contentDescription = null,
+                                                        tint = cs.onPrimary,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                }
+                                            }
                                         }
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (selected) cs.onSurface else cs.onSurfaceVariant
+                                        )
                                     }
-                                }
-                            }
-                        }
-
-                        if (prefs.palette == NawakPalette.MATERIAL_YOU) {
-                            HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
-                            Text("Wallpaper Seed Material You", style = MaterialTheme.typography.labelMedium)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    val sysSel = prefs.dynamicSeedHex.equals("SYSTEM", ignoreCase = true)
-                                    Surface(
-                                        onClick = {
-                                            hexDraft = "SYSTEM"
-                                            onUpdatePrefs(prefs.copy(dynamicSeedHex = "SYSTEM"))
-                                        },
-                                        shape = CircleShape,
-                                        color = if (sysSel) cs.primaryContainer else cs.surfaceContainerHighest,
-                                        border = BorderStroke(1.dp, if (sysSel) cs.primary else cs.outlineVariant)
-                                    ) {
-                                        Text("Wallpaper Android", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                                    }
-                                }
-                                MATERIAL_YOU_WALLPAPER_SEEDS.forEach { (label, hex) ->
-                                    val sel = prefs.dynamicSeedHex.equals(hex, ignoreCase = true)
-                                    Surface(
-                                        onClick = {
-                                            hexDraft = hex
-                                            onUpdatePrefs(prefs.copy(dynamicSeedHex = hex))
-                                        },
-                                        shape = CircleShape,
-                                        color = if (sel) cs.primaryContainer else cs.surfaceContainerHighest,
-                                        border = BorderStroke(1.dp, if (sel) cs.primary else cs.outlineVariant)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(12.dp)
-                                                    .clip(CircleShape)
-                                                    .background(parseHexColor(hex))
-                                            )
-                                            Text(label, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = hexDraft,
-                                    onValueChange = { hexDraft = it },
-                                    label = { Text("Custom Hex") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Button(
-                                    onClick = {
-                                        val clean = hexDraft.trim()
-                                        if (Regex("^#[0-9A-Fa-f]{6}$").matches(clean)) {
-                                            onUpdatePrefs(prefs.copy(dynamicSeedHex = clean.uppercase()))
-                                            onShowToast("Seed Material You diperbarui.")
-                                        } else {
-                                            onShowToast("Gunakan format #RRGGBB, misal #2563EB.")
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Text("Terapkan")
                                 }
                             }
                         }
                     }
                 }
 
-                // Live Component Preview
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Live Component Preview", style = MaterialTheme.typography.titleSmall)
+                // 2. Tema & Palet Aplikasi + Material You Seed + Live Preview + Toggles
+                NawakSurfaceCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Tema & Palet Aplikasi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Setiap palet mengadaptasi background, permukaan, tombol, chat, Studio, dan Voice dalam mode Light & Dark.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = prefs.palette.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = cs.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = cs.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                NawakPalette.entries.chunked(3).forEach { rowPals ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        rowPals.forEach { pal ->
+                                            val selected = prefs.palette == pal
+                                            val circleColors = if (pal == NawakPalette.MATERIAL_YOU) {
+                                                listOf(cs.primary, cs.secondary, cs.tertiary)
+                                            } else {
+                                                pal.swatchColors
+                                            }
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clickable {
+                                                        onUpdatePrefs(
+                                                            prefs.copy(
+                                                                palette = pal,
+                                                                dynamicColor = pal == NawakPalette.MATERIAL_YOU
+                                                            )
+                                                        )
+                                                    }
+                                                    .padding(vertical = 4.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .then(
+                                                            if (selected) {
+                                                                Modifier
+                                                                    .background(cs.surfaceContainerLowest)
+                                                                    .border(2.dp, cs.primary, RoundedCornerShape(16.dp))
+                                                                    .padding(4.dp)
+                                                            } else {
+                                                                Modifier.padding(4.dp)
+                                                            }
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(44.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Brush.linearGradient(circleColors))
+                                                    )
+                                                }
+                                                Text(
+                                                    text = pal.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (selected) cs.onSurface else cs.onSurfaceVariant,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (prefs.dynamicColor || prefs.palette == NawakPalette.MATERIAL_YOU) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = cs.surfaceContainer,
+                                border = BorderStroke(1.dp, cs.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Warna Wallpaper Seed (Material You · Android 17)",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        Text(
+                                            text = if (prefs.dynamicSeedHex.equals("SYSTEM", true)) "SYSTEM" else prefs.dynamicSeedHex,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                            color = cs.primary
+                                        )
+                                    }
+
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            val sysSel = prefs.dynamicSeedHex.equals("SYSTEM", ignoreCase = true)
+                                            Surface(
+                                                onClick = { onUpdatePrefs(prefs.copy(dynamicColor = true, dynamicSeedHex = "SYSTEM")) },
+                                                shape = CircleShape,
+                                                color = if (sysSel) cs.primaryContainer else cs.surfaceContainerLow,
+                                                border = BorderStroke(1.dp, if (sysSel) cs.primary else cs.outlineVariant)
+                                            ) {
+                                                Text(
+                                                    text = "Wallpaper Android",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (sysSel) cs.onPrimaryContainer else cs.onSurface,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                                )
+                                            }
+                                        }
+
+                                        MATERIAL_YOU_WALLPAPER_SEEDS.forEach { (label, hex) ->
+                                            val sel = prefs.dynamicSeedHex.equals(hex, ignoreCase = true)
+                                            Surface(
+                                                onClick = {
+                                                    hexDraft = hex
+                                                    onUpdatePrefs(prefs.copy(dynamicColor = true, dynamicSeedHex = hex))
+                                                },
+                                                shape = CircleShape,
+                                                color = if (sel) cs.primaryContainer else cs.surfaceContainerLow,
+                                                border = BorderStroke(1.dp, if (sel) cs.primary else cs.outlineVariant)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(parseHexColor(hex))
+                                                    )
+                                                    Text(
+                                                        text = label,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = if (sel) cs.onPrimaryContainer else cs.onSurface
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        val isCustomHex = !prefs.dynamicSeedHex.equals("SYSTEM", true) &&
+                                            MATERIAL_YOU_WALLPAPER_SEEDS.none { it.second.equals(prefs.dynamicSeedHex, true) }
+                                        Surface(
+                                            onClick = { customHexDialogOpen = true },
+                                            shape = CircleShape,
+                                            color = if (isCustomHex) cs.primaryContainer else cs.surfaceContainerLow,
+                                            border = BorderStroke(1.dp, if (isCustomHex) cs.primary else cs.outlineVariant)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(12.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (prefs.dynamicSeedHex.equals("SYSTEM", true)) cs.primary
+                                                            else parseHexColor(prefs.dynamicSeedHex, cs.primary)
+                                                        )
+                                                )
+                                                Text(
+                                                    text = "Kustom",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (isCustomHex) cs.onPrimaryContainer else cs.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = prefs.palette.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                prefs.palette.swatchColors.forEach { swatch ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clip(CircleShape)
+                                            .background(swatch)
+                                            .border(1.dp, cs.outlineVariant, CircleShape)
+                                    )
+                                }
+                            }
+                        }
+
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = cs.background,
                             border = BorderStroke(1.dp, cs.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = ext.navigationSelected,
+                                        contentColor = cs.onPrimaryContainer
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(13.dp))
+                                            Text("Pratinjau Komponen Aktif", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Text(
+                                        text = prefs.palette.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                        color = cs.onSurfaceVariant
+                                    )
+                                }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     Surface(
                                         shape = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp),
-                                        color = ext.chatUserBubble
+                                        color = ext.chatUserBubble,
+                                        contentColor = ext.onChatUserBubble
                                     ) {
                                         Text(
-                                            text = "Halo Nawak, buat tema Material You!",
+                                            text = "Ringkas rencana sprint hari ini",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = ext.onChatUserBubble,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                         )
                                     }
                                 }
-                                Text("Siap! Token warna & kontras otomatis menyesuaikan palet pilihanmu.", style = MaterialTheme.typography.bodySmall)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Surface(shape = CircleShape, color = cs.primaryContainer) {
-                                        Text("Ngobrol", style = MaterialTheme.typography.labelSmall, color = cs.onPrimaryContainer, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                                    }
-                                    Surface(shape = CircleShape, color = ext.bentoStudioBg) {
-                                        Text("Studio", style = MaterialTheme.typography.labelSmall, color = ext.bentoStudioFg, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Surface Finish + Reduced Motion
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Surface Finish & Motion", style = MaterialTheme.typography.titleSmall)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            NawakSurfaceStyle.entries.forEach { style ->
-                                val selected = prefs.surfaceStyle == style
                                 Surface(
-                                    onClick = { onUpdatePrefs(prefs.copy(surfaceStyle = style)) },
                                     shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) cs.primaryContainer else cs.surfaceContainerHighest.copy(alpha = 0.5f),
-                                    border = BorderStroke(1.5.dp, if (selected) cs.primary else cs.outlineVariant),
-                                    modifier = Modifier.weight(1f)
+                                    color = ext.chatAssistantSurface,
+                                    border = BorderStroke(1.dp, cs.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        text = style.label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(vertical = 12.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Siap! 3 prioritas utama telah dirangkum.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = cs.primary,
+                                            contentColor = cs.onPrimary
+                                        ) {
+                                            Text(
+                                                text = "Aksi",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = ext.composerSurface,
+                                    border = BorderStroke(1.dp, cs.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Composer · ${prefs.surfaceStyle.label}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cs.onSurfaceVariant
+                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = cs.primary,
+                                            contentColor = cs.onPrimary,
+                                            modifier = Modifier.size(22.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Outlined.ChevronRight, null, modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Kurangi Animasi (Reduced Motion)", style = MaterialTheme.typography.titleSmall)
-                                Text("Meminimalkan getaran visual pada Voice Orb dan transisi.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            Text("Gaya permukaan kartu", style = MaterialTheme.typography.titleSmall)
+                            Surface(
+                                shape = CircleShape,
+                                color = cs.surfaceContainer,
+                                border = BorderStroke(1.dp, cs.outlineVariant)
+                            ) {
+                                Row(modifier = Modifier.padding(4.dp)) {
+                                    NawakSurfaceStyle.entries.forEach { style ->
+                                        val selected = prefs.surfaceStyle == style
+                                        Surface(
+                                            onClick = { onUpdatePrefs(prefs.copy(surfaceStyle = style)) },
+                                            shape = CircleShape,
+                                            color = if (selected) cs.primary else Color.Transparent,
+                                            contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant
+                                        ) {
+                                            Text(
+                                                text = style.label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = ext.divider)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text("Android 17 Dynamic Color (Material You)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Menyesuaikan seluruh tema secara dinamis dari warna seed wallpaper (Android 17 API 37).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = prefs.dynamicColor,
+                                onCheckedChange = { onUpdatePrefs(prefs.copy(dynamicColor = it)) }
+                            )
+                        }
+
+                        HorizontalDivider(color = ext.divider)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text("Kurangi Gerakan (Reduced Motion)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Menonaktifkan animasi transisi berulang dan detak orb.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
                             }
                             Switch(
                                 checked = prefs.reducedMotion,
@@ -483,42 +996,86 @@ fun SettingsDetailScreen(
                     }
                 }
 
-                // 34 App Icons grouped by collection
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("App Icon Variant (34 Gaya)", style = MaterialTheme.typography.titleSmall)
+                // 3. 34 App Icons grouped 4-column borderless grid
+                NawakSurfaceCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    val activeIconName = AppIconCatalog.resolve(prefs.appIconStyle).name
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("App Icon (${AppIconCatalog.all.size} Gaya)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Pilih ikon peluncur resmi NawakAi (600DPI Drive Collection).", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            }
+                            Text(
+                                text = activeIconName,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = cs.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
                         AppIconGroup.entries.forEach { group ->
                             val icons = AppIconCatalog.all.filter { it.group == group }
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(group.label, style = MaterialTheme.typography.labelMedium, color = cs.primary)
-                                icons.chunked(3).forEach { rowIcons ->
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = group.label.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+                                    color = cs.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                icons.chunked(4).forEach { rowIcons ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
                                         rowIcons.forEach { icon ->
                                             val selected = prefs.appIconStyle == icon.id
-                                            Surface(
-                                                onClick = { onUpdatePrefs(prefs.copy(appIconStyle = icon.id)) },
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = if (selected) cs.primaryContainer else cs.surfaceContainerHighest.copy(alpha = 0.4f),
-                                                border = BorderStroke(1.5.dp, if (selected) cs.primary else cs.outlineVariant),
-                                                modifier = Modifier.weight(1f)
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clickable {
+                                                        onUpdatePrefs(prefs.copy(appIconStyle = icon.id))
+                                                        onShowToast("App icon diubah ke ${icon.name}.")
+                                                    }
+                                                    .padding(vertical = 4.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
-                                                Column(
-                                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    NawakAppIcon(styleId = icon.id, size = 44.dp)
-                                                    Text(
-                                                        text = icon.name,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        textAlign = TextAlign.Center
-                                                    )
+                                                NawakAppIcon(styleId = icon.id, size = 56.dp)
+                                                Text(
+                                                    text = icon.name,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (selected) cs.onSurface else cs.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                                Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.Center) {
+                                                    if (selected) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(16.dp)
+                                                                .clip(CircleShape)
+                                                                .background(cs.primary),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                Icons.Outlined.Check,
+                                                                contentDescription = null,
+                                                                tint = cs.onPrimary,
+                                                                modifier = Modifier.size(10.dp)
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                        repeat(3 - rowIcons.size) { Spacer(Modifier.weight(1f)) }
+                                        repeat(4 - rowIcons.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                             }
@@ -529,7 +1086,7 @@ fun SettingsDetailScreen(
 
             SettingsSection.ACCOUNT -> {
                 var nick by remember(prefs.nickname) { mutableStateOf(prefs.nickname) }
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                NawakSurfaceCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Nama Sapaan & Profil Lokal", style = MaterialTheme.typography.titleSmall)
                         OutlinedTextField(
@@ -593,7 +1150,7 @@ fun SettingsDetailScreen(
             }
 
             SettingsSection.VOICE -> {
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                NawakSurfaceCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Karakter Suara NawakVoice", style = MaterialTheme.typography.titleSmall)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -615,7 +1172,6 @@ fun SettingsDetailScreen(
                                 }
                             }
                         }
-
                         Text("Kecepatan Bicara: ${String.format(java.util.Locale.US, "%.2fx", prefs.speechRate)}", style = MaterialTheme.typography.labelMedium)
                         Slider(
                             value = prefs.speechRate,
@@ -625,7 +1181,6 @@ fun SettingsDetailScreen(
                             },
                             valueRange = 0.75f..1.5f
                         )
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -634,7 +1189,6 @@ fun SettingsDetailScreen(
                             Text("Aktifkan suara otomatis saat selesai routing", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             Switch(checked = prefs.voiceAlwaysOn, onCheckedChange = { onUpdatePrefs(prefs.copy(voiceAlwaysOn = it)) })
                         }
-
                         Button(
                             onClick = {
                                 val ok = speechController.speak(
@@ -656,7 +1210,7 @@ fun SettingsDetailScreen(
             }
 
             SettingsSection.PRIVACY -> {
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                NawakSurfaceCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Izin Perangkat Keras Android", style = MaterialTheme.typography.titleSmall)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -683,7 +1237,7 @@ fun SettingsDetailScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Simpan Riwayat Lokal", style = MaterialTheme.typography.titleSmall)
-                                Text("Menyimpan obrolan dan project di memori internal aplikasi.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                Text("Simpan percakapan & workspace secara privat di perangkat.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                             }
                             Switch(checked = prefs.saveLocalHistory, onCheckedChange = { onUpdatePrefs(prefs.copy(saveLocalHistory = it)) })
                         }
@@ -699,7 +1253,7 @@ fun SettingsDetailScreen(
             }
 
             SettingsSection.DATA -> {
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                NawakSurfaceCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Kontrol Data Lokal", style = MaterialTheme.typography.titleSmall)
                         Text("Semua obrolan, tugas, pustaka, dan project Studio tersimpan aman secara lokal di perangkat Anda.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
@@ -727,14 +1281,21 @@ fun SettingsDetailScreen(
             }
 
             SettingsSection.NOTIFICATIONS -> {
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                NawakSurfaceCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Aktifkan Notifikasi", style = MaterialTheme.typography.titleSmall)
-                                Text("Tampilkan notifikasi sistem untuk pembaruan tugas.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                Text("Tampilkan notifikasi sistem untuk pembaruan tugas & APK.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                             }
                             Switch(checked = prefs.notificationsEnabled, onCheckedChange = { onUpdatePrefs(prefs.copy(notificationsEnabled = it)) })
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Periksa Update Otomatis", style = MaterialTheme.typography.titleSmall)
+                                Text("Kirim notifikasi ke HP & aplikasi saat rilis APK terbaru tersedia.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            }
+                            Switch(checked = prefs.autoCheckUpdates, onCheckedChange = { onUpdatePrefs(prefs.copy(autoCheckUpdates = it)) })
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -768,25 +1329,89 @@ fun SettingsDetailScreen(
             }
 
             SettingsSection.ABOUT -> {
-                NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NawakSurfaceCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             NawakAppIcon(styleId = prefs.appIconStyle, size = 48.dp)
                             Column {
-                                Text("NawakAi", style = MaterialTheme.typography.titleMedium)
-                                Text("Version 0.6.0-beta · Target Android 17 (SDK 37)", style = MaterialTheme.typography.bodySmall, color = cs.primary)
+                                Text("NawakAi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Version $curVer · Target Android 17 (SDK 37)", style = MaterialTheme.typography.bodySmall, color = cs.primary)
                             }
                         }
-                        Text("Storage: Local Only (No Cloud Sync)\nTheme Engine: Android 17 Material You & Material 3 Expressive\nLicense: MIT License", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        OutlinedButton(onClick = onOpenAboutHelp, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Buka Bantuan & Masukan")
+                        Text(
+                            "Storage: Local Only (No Cloud Sync)\nTheme Engine: Android 17 Material You & Material 3 Expressive\nLicense: MIT License",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
+                        )
+                        Text(updateStatusLabel, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if (updateInfo?.isNewer == true) onOpenUpdaterSheet() else onCheckUpdates()
+                                },
+                                enabled = !isCheckingUpdate,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Outlined.SystemUpdate, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (updateInfo?.isNewer == true) "Pasang v${updateInfo.latestVersion}" else "Periksa Update")
+                            }
+                            OutlinedButton(
+                                onClick = onOpenAboutHelp,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Bantuan")
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (customHexDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { customHexDialogOpen = false },
+            title = { Text("Warna Seed Kustom (Material You)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Masukkan kode hex #RRGGBB untuk menyesuaikan seluruh token Material You Android 17.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = hexDraft,
+                        onValueChange = { hexDraft = it },
+                        label = { Text("Hex Warna (#RRGGBB)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val clean = hexDraft.trim()
+                        if (Regex("^#[0-9A-Fa-f]{6}$").matches(clean)) {
+                            onUpdatePrefs(prefs.copy(dynamicColor = true, dynamicSeedHex = clean.uppercase()))
+                            customHexDialogOpen = false
+                            onShowToast("Seed Material You diperbarui ke ${clean.uppercase()}.")
+                        } else {
+                            onShowToast("Gunakan format #RRGGBB, misal #2563EB.")
+                        }
+                    }
+                ) { Text("Terapkan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { customHexDialogOpen = false }) { Text("Batal") }
+            }
+        )
     }
 
     if (confirmClear) {
@@ -819,8 +1444,8 @@ fun ProfileScreen(
     onShowToast: (String) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val curVer = NawakUpdater.currentVersion()
     var nick by remember(prefs.nickname) { mutableStateOf(prefs.nickname) }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -847,12 +1472,11 @@ fun ProfileScreen(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(prefs.effectiveName, style = MaterialTheme.typography.titleLarge)
-                    Text("${prefs.palette.label} · ${prefs.themeMode.label} · v0.6.0-beta", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    Text("${prefs.palette.label} · ${prefs.themeMode.label} · v$curVer", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
                 NawakAppIcon(styleId = prefs.appIconStyle, size = 38.dp)
             }
         }
-
         NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Edit Sapaan", style = MaterialTheme.typography.titleSmall)
@@ -874,7 +1498,6 @@ fun ProfileScreen(
                 ) { Text("Simpan Nama") }
             }
         }
-
         val quickLinks = listOf(
             Triple("Edit Tema, Palet & Ikon", Icons.Outlined.ColorLens) { onNavigateRoute(NawakRoute.SETTINGS_DETAIL, SettingsSection.PERSONALIZATION) },
             Triple("Pustaka & Dokumen Lokal", Icons.Outlined.FolderOpen) { onNavigateRoute(NawakRoute.LIBRARY, null) },
@@ -910,8 +1533,8 @@ fun AboutHelpScreen(
     onShowToast: (String) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val curVer = NawakUpdater.currentVersion()
     var feedback by remember { mutableStateOf("") }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -922,15 +1545,14 @@ fun AboutHelpScreen(
     ) {
         NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Panduan NawakAi v0.6.0-beta", style = MaterialTheme.typography.titleMedium)
+                Text("Panduan NawakAi v$curVer", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "Panduan singkat penggunaan NawakAi v0.6.0-beta (Android 17 Material You):\n• NawakVoice: ketuk Orb suara untuk SpeechRecognizer & AudioRecord live.\n• NawakNgobrol: lampirkan foto/berkas asli, dengarkan jawaban via TextToSpeech.\n• NawakStudio: bangun project multi-file, edit kode, pratinjau, & ekspor JSON.",
+                    text = "Panduan singkat penggunaan NawakAi v$curVer (Android 17 Material You):\n• NawakVoice: ketuk Orb suara untuk SpeechRecognizer & AudioRecord live.\n• NawakNgobrol: lampirkan foto/foto kamera/berkas lewat tombol '+', pantau proses berpikir live, & dengarkan jawaban via TextToSpeech.\n• NawakStudio: bangun project multi-file, edit kode, pratinjau, & ekspor JSON.",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )
             }
         }
-
         NawakSurfaceCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Kirim Masukan Lokal", style = MaterialTheme.typography.titleSmall)
@@ -953,7 +1575,6 @@ fun AboutHelpScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Simpan Masukan") }
-
                 if (prefs.feedbackDrafts.isNotEmpty()) {
                     Text("Tersimpan (${prefs.feedbackDrafts.size}):", style = MaterialTheme.typography.labelMedium, color = cs.primary)
                     prefs.feedbackDrafts.takeLast(3).forEach { note ->

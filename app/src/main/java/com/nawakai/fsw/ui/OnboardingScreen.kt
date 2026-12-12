@@ -69,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nawakai.fsw.BuildConfig
 import com.nawakai.fsw.data.AppIconCatalog
 import com.nawakai.fsw.data.NawakUserPrefs
 import com.nawakai.fsw.peripherals.NawakPermissionHelper
@@ -597,7 +598,7 @@ fun OnboardingScreen(
                             NawakAppIcon(styleId = prefs.appIconStyle, size = 56.dp)
                             Column {
                                 Text("Semua Siap, ${prefs.effectiveName}!", style = MaterialTheme.typography.headlineSmall)
-                                Text("NawakAi v0.6.0-beta siap dijalankan.", style = MaterialTheme.typography.bodySmall, color = cs.primary)
+                                Text("NawakAi v${BuildConfig.VERSION_NAME} siap dijalankan.", style = MaterialTheme.typography.bodySmall, color = cs.primary)
                             }
                         }
                         NawakSurfaceCard(modifier = Modifier.fillMaxWidth()) {

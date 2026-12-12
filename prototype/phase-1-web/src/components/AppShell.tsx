@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowLeft,
   AudioLines,
+  Download,
   FolderKanban,
   HelpCircle,
   History,
@@ -60,6 +61,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     toastMessage,
     tasks,
     showToast,
+    updateInfo,
+    updateBannerDismissed,
+    dismissUpdateBanner,
   } = useApp();
 
   const [drawerSearch, setDrawerSearch] = useState('');
@@ -641,6 +645,46 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         )}
 
         <OfflineIndicator />
+
+        {updateInfo?.isNewer && !updateBannerDismissed && (
+          <div
+            style={{
+              backgroundColor: 'var(--md-primary-container)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-primary-container)',
+            }}
+            className="mx-4 sm:mx-6 mt-2 px-3.5 py-2 rounded-2xl border flex items-center justify-between gap-2.5 shadow-xs z-20"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Download style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+              <span className="text-xs font-medium truncate">
+                NawakAi v{updateInfo.latestVersion} tersedia di GitHub Releases
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <a
+                href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="px-3 py-1 rounded-full text-[11px] font-semibold"
+              >
+                Unduh APK
+              </a>
+              <button
+                type="button"
+                onClick={dismissUpdateBanner}
+                aria-label="Tutup banner pembaruan"
+                className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/10"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Active Page Viewport */}
         <main

@@ -26,15 +26,18 @@
     <script>
       (function () {
         try {
-          var v4Raw = localStorage.getItem('nawakai_vnext_phase1_v4');
+          var v5Raw = localStorage.getItem('nawakai_vnext_phase1_v5');
+          var v4Raw = !v5Raw ? localStorage.getItem('nawakai_vnext_phase1_v4') : null;
+          var hasModern = Boolean(v5Raw || v4Raw);
           var raw =
+            v5Raw ||
             v4Raw ||
             localStorage.getItem('nawakai_vnext_phase1_v3') ||
             localStorage.getItem('nawakai_vnext_phase1_v2');
           var parsed = raw ? JSON.parse(raw) : null;
           var ob = (parsed && parsed.onboarding) || {};
           var st = (parsed && parsed.settings) || {};
-          var mode = v4Raw ? (ob.themeMode || 'system') : 'system';
+          var mode = hasModern ? (ob.themeMode || 'system') : 'system';
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
           var root = document.documentElement;
@@ -49,7 +52,7 @@
             violet: 'twilight',
             koral: 'fae_opal',
           };
-          var palette = !v4Raw
+          var palette = !hasModern
             ? 'material_you'
             : st.dynamicColorPreview
               ? 'material_you'

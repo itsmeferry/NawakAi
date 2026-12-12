@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -22,6 +23,8 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
 import com.nawakai.fsw.BuildConfig
 import com.nawakai.fsw.R
@@ -408,7 +411,8 @@ object NawakFileHelper {
             name = displayName,
             type = kind,
             sizeLabel = sizeLabel,
-            previewSummary = snippet
+            previewSummary = snippet,
+            localUri = uri.toString()
         )
     }
 
@@ -422,6 +426,56 @@ object NawakFileHelper {
             "// Tidak dapat membaca isi biner ${meta.name}"
         }
         return Triple(meta.name, ext, content)
+    }
+
+    fun createCameraPhotoUri(context: Context): Uri? {
+        return try {
+            val dir = File(context.cacheDir, "camera_photos").apply { mkdirs() }
+            val photoFile = File(dir, "nawak_cam_${System.currentTimeMillis()}.jpg")
+            FileProvider.getUriForFile(
+                context,
+                "${BuildConfig.APPLICATION_ID}.fileprovider",
+                photoFile
+            )
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun loadThumbnailBitmap(context: Context, uriString: String?, maxSizePx: Int = 360): ImageBitmap? {
+        if (uriString.isNullOrBlank()) return null
+        return try {
+            val uri = Uri.parse(uriString)
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, boundsOpts)
+            }
+            var sampleSize = 1
+            val maxDim = maxOf(boundsOpts.outWidth, boundsOpts.outHeight)
+            if (maxDim > maxSizePx) {
+                while (maxDim / sampleSize > maxSizePx * 2) {
+                    sampleSize *= 2
+                }
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bmp = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOpts)
+            }
+            bmp?.asImageBitmap()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun sharePlainText(context: Context, text: String) {
+        try {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(Intent.createChooser(intent, "Bagikan respons NawakAi"))
+        } catch (_: Throwable) {
+        }
     }
 
     fun shareJsonExport(context: Context, jsonText: String): Boolean {

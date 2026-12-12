@@ -152,3 +152,235 @@ export function routeIntent(input: RoutingInput): RoutingResult {
     executionMode: 'PREVIEW_ONLY',
   };
 }
+
+export const APP_CURRENT_VERSION = '0.7.0-beta';
+
+export function compareSemVer(candidate: string, current: string): number {
+  const parse = (v: string) => {
+    const clean = v.trim().replace(/^v/i, '');
+    const [core, pre = ''] = clean.split('-', 2);
+    const nums = core.split('.').map((n) => parseInt(n, 10) || 0);
+    return {
+      major: nums[0] ?? 0,
+      minor: nums[1] ?? 0,
+      patch: nums[2] ?? 0,
+      pre,
+    };
+  };
+  const a = parse(candidate);
+  const b = parse(current);
+  if (a.major !== b.major) return a.major - b.major;
+  if (a.minor !== b.minor) return a.minor - b.minor;
+  if (a.patch !== b.patch) return a.patch - b.patch;
+  if (!a.pre && b.pre) return 1;
+  if (a.pre && !b.pre) return -1;
+  return a.pre.localeCompare(b.pre);
+}
+
+export interface AssistantReplyPayload {
+  thinkingSteps: import('../types/nawakai').ThinkingStep[];
+  thinkingSummary: string;
+  content: string;
+  artifact?: import('../types/nawakai').ArtifactSummary;
+  codeBlock?: { language: string; code: string };
+  imagePreviewLabel?: string;
+}
+
+export function buildThinkingSteps(params: {
+  prompt: string;
+  attachments?: AttachmentItem[];
+  toolMode?: import('../types/nawakai').ComposerToolMode | null;
+  personalIntelligence?: boolean;
+  nickname?: string;
+}): import('../types/nawakai').ThinkingStep[] {
+  const clean = params.prompt.trim();
+  const lower = clean.toLowerCase();
+  const atts = params.attachments ?? [];
+  const wantsInspection = /\b(check|cek|periksa|lihat|analisis|analisa|review|audit|baca)\b/i.test(lower);
+  const steps: import('../types/nawakai').ThinkingStep[] = [];
+
+  if (wantsInspection && atts.length === 0 && clean.split(/\s+/).length <= 5) {
+    steps.push(
+      {
+        id: 'step-1',
+        kind: 'intent',
+        title: `Memeriksa konteks permintaan "${clean}"`,
+        detail: 'Mencari berkas, gambar, atau tautan yang dilampirkan pada pesan.',
+      },
+      {
+        id: 'step-2',
+        kind: 'context',
+        title: 'Memeriksa lampiran & isi ruang kerja lokal',
+        detail: 'Tidak ditemukan lampiran foto, dokumen, maupun potongan kode yang disematkan.',
+      },
+      {
+        id: 'step-3',
+        kind: 'compose',
+        title: 'Menyusun klarifikasi singkat yang siap ditindaklanjuti',
+        detail: 'Meminta pengguna melampirkan berkas atau menempelkan materi lewat tombol +.',
+      }
+    );
+    return steps;
+  }
+
+  steps.push({
+    id: 'step-1',
+    kind: 'intent',
+    title: 'Memahami maksud & tujuan permintaan',
+    detail: `Menganalisis pesan "${clean.slice(0, 56)}${clean.length > 56 ? '…' : ''}" untuk menentukan struktur jawaban terbaik.`,
+  });
+
+  if (atts.length > 0) {
+    steps.push({
+      id: 'step-2',
+      kind: 'context',
+      title: `Memeriksa ${atts.length} lampiran tersemat`,
+      detail: `Mengambil ringkasan dari ${atts.map((a) => a.name).join(', ')}.`,
+    });
+  } else if (params.personalIntelligence) {
+    steps.push({
+      id: 'step-2',
+      kind: 'context',
+      title: 'Menyelaraskan dengan Kecerdasan Personal lokal',
+      detail: `Menggunakan gaya ringkas & preferensi lokal untuk ${params.nickname || 'Nawak'}.`,
+    });
+  } else {
+    steps.push({
+      id: 'step-2',
+      kind: 'context',
+      title: 'Mengorganisasi poin penting & referensi lokal',
+      detail: 'Menentukan langkah kerja yang relevan tanpa klaim model eksternal.',
+    });
+  }
+
+  if (params.toolMode === 'image') {
+    steps.push({
+      id: 'step-3',
+      kind: 'tool',
+      title: 'Merancang konsep visual & komposisi warna',
+      detail: 'Menyesuaikan palet tema Material You & tata letak fokus visual.',
+    });
+  } else if (params.toolMode === 'canvas') {
+    steps.push({
+      id: 'step-3',
+      kind: 'tool',
+      title: 'Menyiapkan struktur Canvas & kode awal',
+      detail: 'Membentuk draf artifact yang bisa langsung dilanjutkan ke NawakStudio.',
+    });
+  } else if (params.toolMode === 'research') {
+    steps.push({
+      id: 'step-3',
+      kind: 'tool',
+      title: 'Menyusun laporan Deep Research terstruktur',
+      detail: 'Memecah topik menjadi ringkasan eksekutif, temuan inti, dan rekomendasi.',
+    });
+  } else if (params.toolMode === 'learning') {
+    steps.push({
+      id: 'step-3',
+      kind: 'tool',
+      title: 'Menyusun panduan pembelajaran bertahap',
+      detail: 'Membagi materi menjadi konsep dasar, contoh konkret, dan latihan singkat.',
+    });
+  } else {
+    steps.push({
+      id: 'step-3',
+      kind: 'compose',
+      title: 'Merapikan draf jawaban & tindak lanjut',
+      detail: 'Memformat hasil ke poin terstruktur agar mudah dibaca, disalin, atau dibacakan.',
+    });
+  }
+
+  return steps;
+}
+
+export function generateLocalAssistantPayload(params: {
+  prompt: string;
+  attachments?: AttachmentItem[];
+  toolMode?: import('../types/nawakai').ComposerToolMode | null;
+  personalIntelligence?: boolean;
+  nickname?: string;
+  themeName?: string;
+}): AssistantReplyPayload {
+  const clean = params.prompt.trim();
+  const lower = clean.toLowerCase();
+  const atts = params.attachments ?? [];
+  const routing = routeIntent({ text: clean, originSurface: 'Ngobrol', attachments: atts });
+  const thinkingSteps = buildThinkingSteps(params);
+
+  const wantsInspection = /\b(check|cek|periksa|lihat|analisis|analisa|review|audit|baca)\b/i.test(lower);
+  if (wantsInspection && atts.length === 0 && clean.split(/\s+/).length <= 5) {
+    return {
+      thinkingSteps,
+      thinkingSummary: 'Belum ada dokumen atau gambar terlampir',
+      content:
+        'Sepertinya file, gambar, tautan, atau teksnya belum terlampir di pesan kamu.\n\nSilakan ketuk tombol + di kiri bawah untuk melampirkan foto, dokumen, atau tempelkan apa yang ingin dicek, nanti langsung saya periksa.',
+    };
+  }
+
+  const attachmentNote =
+    atts.length > 0
+      ? `\n\nLampiran yang terbaca (lokal): ${atts.map((a) => `\`${a.name}\` (${a.sizeLabel})`).join(', ')}.`
+      : '';
+
+  let content = `Berikut rangkuman terstruktur untuk: **${clean}**${attachmentNote}\n\n• **Inti Permintaan**: Menyusun langkah konkret yang ringkas, terarah, dan langsung siap dipakai.\n• **Langkah Eksekusi**: Gunakan hasil di bawah untuk langsung diterapkan, atau ketuk **Salin** / **Bacakan** sesuai kebutuhan.\n• **Tindak Lanjut**: Bila butuh pengembangan multi-file atau prototipe UI, lanjutkan percakapan ini ke **NawakStudio**.`;
+
+  let artifact: import('../types/nawakai').ArtifactSummary | undefined;
+  let codeBlock: { language: string; code: string } | undefined;
+  let imagePreviewLabel: string | undefined;
+
+  if (params.toolMode === 'research') {
+    content = `**Laporan Deep Research — ${clean}**${attachmentNote}\n\n1. **Ringkasan Eksekutif**\nFokus utama diarahkan pada konsistensi arsitektur, ketahanan state lokal, dan kejelasan pengalaman pengguna lintas layar.\n\n2. **Temuan Utama**\n• Pemisahan aturan routing dan state lokal menjaga respons tetap deterministik & mudah diuji.\n• Dukungan tema Material You (Android 17) memastikan kontras dan identitas visual seragam.\n\n3. **Rekomendasi Aksi**\nVerifikasi alur utama melalui draf artifact terlampir sebelum masuk ke tahap produksi.`;
+    artifact = {
+      id: `art-${Date.now()}`,
+      title: 'Deep-Research-Report.md',
+      kind: 'document',
+      summary: 'Laporan riset terstruktur + rekomendasi implementasi.',
+      previewContent: content,
+    };
+  } else if (params.toolMode === 'learning') {
+    content = `**Pembelajaran Terpandu — ${clean}**${attachmentNote}\n\n• **Langkah 1 · Konsep Dasar**: Pahami tujuan inti dan batasan masalah sebelum menulis solusi.\n• **Langkah 2 · Contoh Praktis**: Pecah pekerjaan menjadi unit kecil yang mudah diverifikasi satu per satu.\n• **Langkah 3 · Latihan Cek Mandiri**: Coba terapkan pada satu studi kasus kecil terlebih dulu. Mau lanjut ke bagian mana?`;
+  } else if (params.toolMode === 'canvas' || routing.destination === 'STUDIO') {
+    content = `Workspace **Canvas / NawakStudio** siap disusun untuk permintaan ini.${attachmentNote}\n\nSaya menyiapkan kerangka struktur awalnya di bawah—Anda dapat langsung membukanya sebagai proyek interaktif lewat opsi **Lanjutkan di NawakStudio**.`;
+    codeBlock = {
+      language: 'kotlin',
+      code: `// Kerangka Canvas NawakAi\ndata class NawakCanvasSpec(\n  val topic: String = "${clean.replace(/"/g, "'").slice(0, 40)}",\n  val surface: String = "NawakStudio"\n)`,
+    };
+    artifact = {
+      id: `art-${Date.now()}`,
+      title: 'Canvas-Draft-Spec.md',
+      kind: 'plan',
+      summary: 'Kerangka kerja Canvas siap lanjut ke Studio.',
+      previewContent: content,
+    };
+  } else if (params.toolMode === 'image' || lower.includes('poster') || lower.includes('gambar') || lower.includes('image')) {
+    content = `Konsep visual telah dirancang sesuai palet **${params.themeName || 'Material You'}**:${attachmentNote}\n\n• **Komposisi**: Headline kontras tinggi di sepertiga atas, objek fokus simetris di tengah, dan CTA ringkas di bagian bawah.\n• **Nuansa Warna**: Latar bersih dengan aksen dinamis mengikuti tema aktif perangkat.`;
+    imagePreviewLabel = 'Pratinjau Konsep Visual Lokal (Material 3 Expressive Layout)';
+  } else if (lower.includes('caption') || lower.includes('instagram')) {
+    content = `Berikut 3 variasi caption siap pakai untuk permintaan Anda:${attachmentNote}\n\n1. **Ringkas & Hangat**\n"Mulai hari dengan langkah kecil yang konsisten. Cerita baru selalu berawal dari kebiasaan sederhana."\n\n2. **Informatif**\n"Dirancang untuk alur kerja yang lebih tenang—satu tempat untuk ide, catatan, dan eksekusi."\n\n3. **Ajakan Interaksi**\n"Bagian mana yang paling sering Anda kerjakan lebih dulu pagi ini? Tulis di kolom komentar."`;
+    artifact = {
+      id: `art-${Date.now()}`,
+      title: 'Draf-Caption-Sosmed.md',
+      kind: 'document',
+      summary: '3 variasi copywriting + saran call-to-action.',
+      previewContent: content,
+    };
+  } else if (lower.includes('pdf') || lower.includes('ringkas') || atts.length > 0) {
+    content = `Ringkasan terstruktur siap ditinjau:${attachmentNote}\n\n• **Inti Bahasan**: Penyelarasan konteks percakapan, lampiran pengguna, dan rencana tindak lanjut.\n• **Keputusan Utama**: Sorot prioritas terpenting yang langsung dapat dieksekusi.\n• **Tindak Lanjut**: Buka kartu artifact di bawah atau simpan ke Library lokal.`;
+    artifact = {
+      id: `art-${Date.now()}`,
+      title: 'Ringkasan-Dokumen.md',
+      kind: 'document',
+      summary: 'Poin keputusan utama & daftar tindak lanjut.',
+      previewContent: content,
+    };
+  }
+
+  return {
+    thinkingSteps,
+    thinkingSummary: `Menampilkan proses berpikir · ${thinkingSteps.length} langkah`,
+    content,
+    artifact,
+    codeBlock,
+    imagePreviewLabel,
+  };
+}

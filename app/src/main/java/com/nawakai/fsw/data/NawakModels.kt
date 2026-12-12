@@ -31,7 +31,27 @@ data class AttachmentItem(
     val name: String,
     val type: String, // "pdf" | "image" | "code" | "text"
     val sizeLabel: String,
-    val previewSummary: String
+    val previewSummary: String,
+    val localUri: String? = null
+)
+
+data class ThinkingStep(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val kind: String = "intent" // "intent" | "context" | "tool" | "compose"
+)
+
+data class AppUpdateInfo(
+    val latestVersion: String,
+    val tagName: String,
+    val releaseName: String,
+    val releaseUrl: String,
+    val apkDownloadUrl: String?,
+    val apkSizeBytes: Long,
+    val notes: String,
+    val publishedAt: String,
+    val isNewer: Boolean
 )
 
 data class ArtifactSummary(
@@ -53,6 +73,10 @@ data class ChatMessage(
     val content: String,
     val createdAt: String,
     val attachments: List<AttachmentItem> = emptyList(),
+    val thinkingSteps: List<ThinkingStep> = emptyList(),
+    val thinkingSummary: String? = null,
+    val toolMode: String? = null,
+    val imagePreviewLabel: String? = null,
     val artifact: ArtifactSummary? = null,
     val codeBlock: CodeBlock? = null,
     val status: String = "done", // "sending" | "done" | "error"
