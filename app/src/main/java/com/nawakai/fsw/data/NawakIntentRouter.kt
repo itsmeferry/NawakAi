@@ -296,7 +296,7 @@ object NawakIntentRouter {
     ): GeneratedChatPayload {
         val clean = prompt.trim()
         val lower = clean.lowercase()
-        val routing = routeIntent(clean, "Ngobrol", attachments)
+        val routing = routeIntent(clean, attachments = attachments)
         val thinkingSteps = buildThinkingSteps(clean, attachments, toolMode, personalIntelligence, nickname)
         val stamp = System.currentTimeMillis()
 

@@ -555,12 +555,12 @@ fun ChatScreen(
                         )
 
                         adaptiveRows.first.forEachIndexed { rowIdx, row ->
-                            val rowArrangement = when (row.staggerIndex) {
+                            val rowArrangement = when (row.alignMode) {
                                 0 -> Arrangement.spacedBy(8.dp, Alignment.Start)
                                 1 -> Arrangement.spacedBy(8.dp, Alignment.End)
                                 else -> Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
                             }
-                            val padModifier = when (row.staggerIndex) {
+                            val padModifier = when (row.alignMode) {
                                 0 -> Modifier.padding(start = 2.dp, end = 22.dp)
                                 1 -> Modifier.padding(start = 22.dp, end = 2.dp)
                                 else -> Modifier.padding(horizontal = 10.dp)
@@ -1155,7 +1155,12 @@ fun ChatScreen(
 
                                         IconButton(
                                             onClick = {
-                                                val ok = speechController.speakOrToggle(msg.id, msg.content, prefs)
+                                                val ok = if (speakingMessageId == msg.id) {
+                                                    speechController.stopSpeaking()
+                                                    true
+                                                } else {
+                                                    speechController.speak(msg.id, msg.content, prefs)
+                                                }
                                                 if (!ok) {
                                                     onShowToast("Text-to-Speech perangkat tidak tersedia.")
                                                 }
