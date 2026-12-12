@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
   Layers,
   Plus,
   Redo2,
+  Share2,
   Smartphone,
   Terminal,
   Undo2,
@@ -20,9 +21,11 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { useApp } from '../state/AppContext';
 import type { StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
+import { handoffSessionToDevice } from '../utils/nativeBridge';
 
 export const StudioView: React.FC = () => {
   const {
@@ -60,8 +63,16 @@ export const StudioView: React.FC = () => {
   const [newFileName, setNewFileName] = useState('');
   const [undoStacks, setUndoStacks] = useState<Record<string, string[]>>({});
   const [redoStacks, setRedoStacks] = useState<Record<string, string[]>>({});
+  const fileExplorerScrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
+
+  const fileVirtualizer = useVirtualizer({
+    count: activeProject?.files.length ?? 0,
+    getScrollElement: () => fileExplorerScrollRef.current,
+    estimateSize: () => 38,
+    overscan: 8,
+  });
 
   useEffect(() => {
     if (!wizardOpen && !newFileModal) return;
@@ -325,7 +336,7 @@ export const StudioView: React.FC = () => {
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="p-4 rounded-2xl border flex flex-col justify-between gap-3 nawak-card-surface"
+                className="p-4 rounded-2xl border flex flex-col justify-between gap-3 nawak-card-surface nawak-cv-auto"
               >
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-medium">
@@ -695,6 +706,30 @@ export const StudioView: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={async () => {
+              const res = await handoffSessionToDevice({
+                surface: 'studio',
+                title: activeProject.name,
+                data: { projectId: activeProject.id, filesCount: activeProject.files.length },
+              });
+              showToast(
+                res.ok
+                  ? 'Sesi Studio siap dilanjutkan di perangkat lain (Handoff).'
+                  : 'Tautan sesi disalin untuk dilanjutkan.'
+              );
+            }}
+            aria-label="Lanjutkan di perangkat lain (Handoff)"
+            style={{
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="min-h-[38px] px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Handoff</span>
+          </button>
+          <button
+            type="button"
             onClick={handleExportProjectJson}
             style={{
               backgroundColor: 'var(--md-primary)',
@@ -758,8 +793,9 @@ export const StudioView: React.FC = () => {
 
       {/* 3-Pane Workspace Grid */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        {/* Left: File Explorer */}
+        {/* Left: File Explorer (Virtualized for smooth 120fps scrolling) */}
         <section
+          ref={fileExplorerScrollRef}
           style={{
             backgroundColor: 'var(--md-surface)',
             borderColor: 'var(--md-outline-variant)',
@@ -787,36 +823,77 @@ export const StudioView: React.FC = () => {
               File
             </button>
           </div>
-          <div className="space-y-1">
-            {activeProject.files.map((f) => {
-              const selected = activeFile?.path === f.path;
-              return (
-                <button
-                  key={f.path}
-                  type="button"
-                  onClick={() => {
-                    setSelectedFilePath(f.path);
-                    setCenterTab('editor');
-                    setMobilePanel('editor');
-                  }}
-                  style={
-                    selected
-                      ? {
-                          backgroundColor: 'var(--md-primary-container)',
-                          color: 'var(--md-on-primary-container)',
-                        }
-                      : { color: 'var(--md-on-surface-variant)' }
-                  }
-                  className={`w-full text-left px-2.5 py-2 rounded-xl text-xs font-mono flex items-center gap-2 m3-transition ${
-                    selected ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
-                  }`}
-                >
-                  <FileCode2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{f.path}</span>
-                </button>
-              );
-            })}
-          </div>
+          {activeProject.files.length >= 12 ? (
+            <div
+              style={{ height: `${fileVirtualizer.getTotalSize()}px` }}
+              className="relative w-full"
+            >
+              {fileVirtualizer.getVirtualItems().map((vRow) => {
+                const f = activeProject.files[vRow.index];
+                if (!f) return null;
+                const selected = activeFile?.path === f.path;
+                return (
+                  <button
+                    key={f.path}
+                    ref={fileVirtualizer.measureElement}
+                    data-index={vRow.index}
+                    type="button"
+                    onClick={() => {
+                      setSelectedFilePath(f.path);
+                      setCenterTab('editor');
+                      setMobilePanel('editor');
+                    }}
+                    style={{
+                      transform: `translateY(${vRow.start}px)`,
+                      ...(selected
+                        ? {
+                            backgroundColor: 'var(--md-primary-container)',
+                            color: 'var(--md-on-primary-container)',
+                          }
+                        : { color: 'var(--md-on-surface-variant)' }),
+                    }}
+                    className={`absolute top-0 left-0 w-full text-left px-2.5 py-2 rounded-xl text-xs font-mono flex items-center gap-2 m3-transition ${
+                      selected ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
+                    }`}
+                  >
+                    <FileCode2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{f.path}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {activeProject.files.map((f) => {
+                const selected = activeFile?.path === f.path;
+                return (
+                  <button
+                    key={f.path}
+                    type="button"
+                    onClick={() => {
+                      setSelectedFilePath(f.path);
+                      setCenterTab('editor');
+                      setMobilePanel('editor');
+                    }}
+                    style={
+                      selected
+                        ? {
+                            backgroundColor: 'var(--md-primary-container)',
+                            color: 'var(--md-on-primary-container)',
+                          }
+                        : { color: 'var(--md-on-surface-variant)' }
+                    }
+                    className={`w-full text-left px-2.5 py-2 rounded-xl text-xs font-mono flex items-center gap-2 m3-transition ${
+                      selected ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
+                    }`}
+                  >
+                    <FileCode2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{f.path}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Center: Editor / Preview / Brief (Bugfixed desktop + mobile tab visibility) */}

@@ -13,8 +13,8 @@ android {
         applicationId = "com.nawakai.fsw"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
-        versionName = "0.9.3-beta"
+        versionCode = 17
+        versionName = "0.10.0-beta"
     }
 
     androidResources {
@@ -69,6 +69,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.3.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation(project(":capacitor-android"))
 }
 

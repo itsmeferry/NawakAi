@@ -64,11 +64,21 @@
             elan: { l: ['#F7F1E9', '#341016', '#6A2931'], d: ['#1B090D', '#F3ECE2', '#E7D8C3'] },
             fae_opal: { l: ['#F8F4FA', '#2D1036', '#6850AD'], d: ['#140619', '#F3EAF7', '#B7A4F5'] },
             material_you: { l: ['#F6F8FC', '#101828', '#1D5FD6'], d: ['#0B101B', '#E9EEF8', '#A8C7FA'] },
+            sky_cyan: { l: ['#F3FAFE', '#0B1D26', '#0F698D'], d: ['#091318', '#EAF4FA', '#7DD6F6'] },
+            periwinkle_indigo: { l: ['#F4F5FE', '#101129', '#383FC7'], d: ['#0A0B18', '#ECEDFA', '#797EF6'] },
+            aqua_turquoise: { l: ['#F2FCFC', '#092222', '#0D7878'], d: ['#081515', '#E9F8F8', '#4ADEDE'] },
+            vibrant_azure: { l: ['#F2F9FE', '#0A1C2A', '#0D6BA2'], d: ['#08121B', '#E9F3FA', '#1AA7EC'] },
+            mint_seafoam: { l: ['#F2FCF9', '#0B231E', '#117A63'], d: ['#081613', '#E9F8F4', '#86E3CE'] },
+            warm_butter: { l: ['#FDF9F1', '#261C09', '#94620B'], d: ['#181207', '#FAF3E6', '#FFDD95'] },
+            coral_salmon: { l: ['#FDF4F3', '#290E0C', '#B03429'], d: ['#190B0A', '#FAECEA', '#FC887B'] },
           };
           var pair = (prePaintBg[palette] || prePaintBg.material_you)[isDark ? 'd' : 'l'];
           root.style.setProperty('--md-background', pair[0]);
           root.style.setProperty('--md-on-background', pair[1]);
           root.style.setProperty('--md-primary', pair[2]);
+          root.style.setProperty('--md-sys-color-background', pair[0]);
+          root.style.setProperty('--md-sys-color-on-background', pair[1]);
+          root.style.setProperty('--md-sys-color-primary', pair[2]);
           var themeMeta = document.querySelector('meta[name="theme-color"]');
           if (themeMeta) themeMeta.setAttribute('content', pair[0]);
           root.dataset.surface = ob.surfaceStyle || 'glass';

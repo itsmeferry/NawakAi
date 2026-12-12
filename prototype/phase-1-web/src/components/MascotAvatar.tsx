@@ -35,8 +35,10 @@ export const NawakAppIcon: React.FC<NawakAppIconProps> = ({
           width={size}
           height={size}
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
+          style={{ transform: 'translateZ(0)' }}
           className="w-full h-full object-cover block"
         />
       ) : (

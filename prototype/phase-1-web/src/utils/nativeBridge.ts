@@ -1,8 +1,45 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import type { AudioOutputDeviceInfo, DynamicSystemColors } from '../types/nawakai';
+
+interface NawakSystemBridgePlugin {
+  getDynamicColors(): Promise<DynamicSystemColors>;
+  scheduleBackgroundSync(): Promise<{ scheduled: boolean; workerTag: string }>;
+  setAssistantAudioMode(opts: { enabled: boolean; preferBluetooth: boolean }): Promise<{
+    mode: string;
+    bluetoothActive: boolean;
+  }>;
+  listAudioOutputs(): Promise<{ devices: AudioOutputDeviceInfo[] }>;
+  setPreferredAudioDevice(opts: { deviceId: string }): Promise<{ routed: boolean }>;
+  enterVoicePip(): Promise<{ supported: boolean; active: boolean }>;
+  openChatBubble(opts: { title: string; preview: string }): Promise<{ opened: boolean }>;
+  handoffSession(opts: {
+    surface: string;
+    payloadJson: string;
+    title: string;
+  }): Promise<{ shared: boolean; uri: string }>;
+  publishLiveUpdate(opts: {
+    id: number;
+    title: string;
+    body: string;
+    progress: number;
+    max: number;
+    done: boolean;
+  }): Promise<{ posted: boolean }>;
+  invokeAppFunction(opts: {
+    functionId: string;
+    argsJson?: string;
+  }): Promise<{ ok: boolean; result: string }>;
+  addListener?(
+    eventName: 'dynamicColorChanged' | 'windowInsetsChanged' | 'pipModeChanged' | 'handoffReceived',
+    listenerFunc: (data: Record<string, unknown>) => void
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
+const NawakSystemBridge = registerPlugin<NawakSystemBridgePlugin>('NawakSystemBridge');
 
 export function isNativeApp(): boolean {
   try {
@@ -10,6 +47,247 @@ export function isNativeApp(): boolean {
   } catch {
     return false;
   }
+}
+
+export async function fetchNativeDynamicColors(): Promise<DynamicSystemColors | null> {
+  if (!isNativeApp()) return null;
+  try {
+    const res = await NawakSystemBridge.getDynamicColors();
+    return res?.available ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function triggerNativeBackgroundSync(): Promise<boolean> {
+  if (!isNativeApp()) return false;
+  try {
+    const res = await NawakSystemBridge.scheduleBackgroundSync();
+    return Boolean(res?.scheduled);
+  } catch {
+    return false;
+  }
+}
+
+export async function configureAssistantAudioRouting(opts: {
+  enabled: boolean;
+  preferBluetooth: boolean;
+}): Promise<{ mode: string; bluetoothActive: boolean }> {
+  if (isNativeApp()) {
+    try {
+      return await NawakSystemBridge.setAssistantAudioMode(opts);
+    } catch {
+      // Fallback below
+    }
+  }
+  return {
+    mode: opts.enabled ? 'WEB_COMMUNICATION' : 'NORMAL',
+    bluetoothActive: false,
+  };
+}
+
+export async function queryAvailableAudioDevices(): Promise<AudioOutputDeviceInfo[]> {
+  if (isNativeApp()) {
+    try {
+      const res = await NawakSystemBridge.listAudioOutputs();
+      if (Array.isArray(res?.devices) && res.devices.length > 0) {
+        return res.devices;
+      }
+    } catch {
+      // Fallback to browser device enumeration
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.mediaDevices?.enumerateDevices) {
+    try {
+      const mediaDevices = await navigator.mediaDevices.enumerateDevices();
+      const outputs = mediaDevices.filter((d) => d.kind === 'audiooutput');
+      if (outputs.length > 0) {
+        return outputs.map((d, idx) => {
+          const lower = (d.label || '').toLowerCase();
+          const type: AudioOutputDeviceInfo['type'] = lower.includes('bluetooth') ||
+            lower.includes('airpods') ||
+            lower.includes('buds')
+            ? 'bluetooth'
+            : lower.includes('headset') || lower.includes('headphone')
+              ? 'wired'
+              : 'speaker';
+          return {
+            id: d.deviceId || `web-out-${idx}`,
+            label: d.label || (idx === 0 ? 'Speaker Utama Perangkat' : `Audio Output ${idx + 1}`),
+            type,
+            active: idx === 0,
+          };
+        });
+      }
+    } catch {
+      // Permission or restricted environment
+    }
+  }
+
+  return [
+    {
+      id: 'default-speaker',
+      label: 'Speaker Utama Perangkat',
+      type: 'speaker',
+      active: true,
+    },
+  ];
+}
+
+export async function selectAudioOutputDevice(deviceId: string): Promise<boolean> {
+  if (isNativeApp()) {
+    try {
+      const res = await NawakSystemBridge.setPreferredAudioDevice({ deviceId });
+      return Boolean(res?.routed);
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+export async function enterInteractiveVoicePip(): Promise<{
+  supported: boolean;
+  active: boolean;
+}> {
+  if (isNativeApp()) {
+    try {
+      return await NawakSystemBridge.enterVoicePip();
+    } catch {
+      return { supported: false, active: false };
+    }
+  }
+  // Web Document Picture-in-Picture / compact window hint
+  const docPip = (window as unknown as { documentPictureInPicture?: { requestWindow?: unknown } })
+    .documentPictureInPicture;
+  return {
+    supported: Boolean(docPip?.requestWindow),
+    active: false,
+  };
+}
+
+export async function openQuickChatBubble(title: string, preview: string): Promise<boolean> {
+  if (isNativeApp()) {
+    try {
+      const res = await NawakSystemBridge.openChatBubble({ title, preview });
+      return Boolean(res?.opened);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export async function handoffSessionToDevice(payload: {
+  surface: 'ngobrol' | 'studio' | 'voice';
+  title: string;
+  data: Record<string, unknown>;
+}): Promise<{ method: 'native' | 'broadcast' | 'clipboard'; ok: boolean }> {
+  const serialized = JSON.stringify({
+    app: 'NawakAi',
+    surface: payload.surface,
+    title: payload.title,
+    data: payload.data,
+    ts: Date.now(),
+  });
+
+  if (isNativeApp()) {
+    try {
+      const res = await NawakSystemBridge.handoffSession({
+        surface: payload.surface,
+        title: payload.title,
+        payloadJson: serialized,
+      });
+      if (res?.shared) return { method: 'native', ok: true };
+    } catch {
+      // Fall back to BroadcastChannel / clipboard
+    }
+  }
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const channel = new BroadcastChannel('nawakai_handoff_channel');
+      channel.postMessage(serialized);
+      channel.close();
+      return { method: 'broadcast', ok: true };
+    } catch {
+      // Ignore broadcast channel errors
+    }
+  }
+
+  const copied = await copyTextSafely(`nawakai://handoff?surface=${payload.surface}&title=${encodeURIComponent(payload.title)}`);
+  return { method: 'clipboard', ok: copied };
+}
+
+export async function publishTaskLiveUpdate(opts: {
+  id: number;
+  title: string;
+  body: string;
+  progress: number;
+  max: number;
+  done: boolean;
+}): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    await NawakSystemBridge.publishLiveUpdate(opts);
+  } catch {
+    // Ignore when notification permission not granted
+  }
+}
+
+export async function invokeNativeAppFunction(
+  functionId: string,
+  args?: Record<string, unknown>
+): Promise<{ ok: boolean; result: string }> {
+  if (isNativeApp()) {
+    try {
+      return await NawakSystemBridge.invokeAppFunction({
+        functionId,
+        argsJson: args ? JSON.stringify(args) : undefined,
+      });
+    } catch {
+      return { ok: false, result: 'Bridge AppFunction gagal dipanggil.' };
+    }
+  }
+  return {
+    ok: true,
+    result: `Dieksekusi via Web MCP runtime (${functionId})`,
+  };
+}
+
+export function subscribeNativeSystemEvents(handlers: {
+  onDynamicColor?: (colors: DynamicSystemColors) => void;
+  onWindowInsets?: (insets: { top: number; bottom: number; imeBottom: number }) => void;
+}): () => void {
+  if (!isNativeApp() || !NawakSystemBridge.addListener) return () => {};
+  const removers: Array<Promise<{ remove: () => Promise<void> }>> = [];
+
+  if (handlers.onDynamicColor) {
+    removers.push(
+      NawakSystemBridge.addListener('dynamicColorChanged', (data) => {
+        handlers.onDynamicColor?.(data as unknown as DynamicSystemColors);
+      })
+    );
+  }
+
+  if (handlers.onWindowInsets) {
+    removers.push(
+      NawakSystemBridge.addListener('windowInsetsChanged', (data) => {
+        handlers.onWindowInsets?.({
+          top: Number(data.top || 0),
+          bottom: Number(data.bottom || 0),
+          imeBottom: Number(data.imeBottom || 0),
+        });
+      })
+    );
+  }
+
+  return () => {
+    for (const p of removers) {
+      void p.then((h) => h.remove()).catch(() => {});
+    }
+  };
 }
 
 export async function syncNativeStatusBar(
@@ -23,7 +301,6 @@ export async function syncNativeStatusBar(
     // Ignored on Android 15+ where edge-to-edge overlay is always active
   }
   try {
-    // Style.Dark = light icons for dark backgrounds; Style.Light = dark icons for light backgrounds
     await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
   } catch {
     // Ignore status bar style failures
@@ -119,4 +396,3 @@ export async function copyTextSafely(text: string): Promise<boolean> {
   }
   return false;
 }
-

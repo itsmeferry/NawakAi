@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Main Launcher Icon Background (Gambar 1) -->
+    <color name="nawakai_v4_launcher_bg">#181818</color>
+
+    <!-- In-App Dynamic Mascot Solid Theme Colors (Gambar 3) -->
+    <color name="nawakai_v4_sky_cyan">#7DD6F6</color>
+    <color name="nawakai_v4_periwinkle_indigo">#797EF6</color>
+    <color name="nawakai_v4_aqua_turquoise">#4ADEDE</color>
+    <color name="nawakai_v4_vibrant_azure">#1AA7EC</color>
+    <color name="nawakai_v4_cobalt_royal">#1E2F97</color>
+    <color name="nawakai_v4_mint_seafoam">#86E3CE</color>
+    <color name="nawakai_v4_pistachio_lime">#D0E6A5</color>
+    <color name="nawakai_v4_warm_butter">#FFDD95</color>
+    <color name="nawakai_v4_coral_salmon">#FC887B</color>
+    <color name="nawakai_v4_soft_lavender">#CCABDA</color>
+    <color name="nawakai_v4_midnight_abyss">#0D0745</color>
+    <color name="nawakai_v4_deep_ultramarine">#130D6F</color>
+    <color name="nawakai_v4_royal_periwinkle">#5E72EB</color>
+    <color name="nawakai_v4_blush_coral">#FF9190</color>
+    <color name="nawakai_v4_apricot_peach">#FEC195</color>
+
+    <!-- In-App Dynamic Mascot Gradient Theme Stops (Gambar 3) -->
+    <color name="nawakai_v4_sky_cyan_grad_start">#7ABDF4</color>
+    <color name="nawakai_v4_sky_cyan_grad_end">#7590F7</color>
+    <color name="nawakai_v4_periwinkle_indigo_grad_start">#6A9AEE</color>
+    <color name="nawakai_v4_periwinkle_indigo_grad_end">#50CDE1</color>
+    <color name="nawakai_v4_aqua_turquoise_grad_start">#3FD0E3</color>
+    <color name="nawakai_v4_aqua_turquoise_grad_end">#23B3E8</color>
+    <color name="nawakai_v4_vibrant_azure_grad_start">#1A87D9</color>
+    <color name="nawakai_v4_vibrant_azure_grad_end">#2048A8</color>
+    <color name="nawakai_v4_cobalt_royal_grad_start">#2C61AD</color>
+    <color name="nawakai_v4_cobalt_royal_grad_end">#3FBED1</color>
+    <color name="nawakai_v4_mint_seafoam_grad_start">#9AE4C3</color>
+    <color name="nawakai_v4_mint_seafoam_grad_end">#BFE8AC</color>
+    <color name="nawakai_v4_pistachio_lime_grad_start">#F1E098</color>
+    <color name="nawakai_v4_pistachio_lime_grad_end">#D9E4A2</color>
+    <color name="nawakai_v4_warm_butter_grad_start">#FEA084</color>
+    <color name="nawakai_v4_warm_butter_grad_end">#FCCB91</color>
+    <color name="nawakai_v4_coral_salmon_grad_start">#DAA1C2</color>
+    <color name="nawakai_v4_coral_salmon_grad_end">#F2908F</color>
+    <color name="nawakai_v4_soft_lavender_grad_start">#B9BAD6</color>
+    <color name="nawakai_v4_soft_lavender_grad_end">#90D9D0</color>
+    <color name="nawakai_v4_midnight_abyss_grad_start">#0E0850</color>
+    <color name="nawakai_v4_midnight_abyss_grad_end">#130E6C</color>
+    <color name="nawakai_v4_deep_ultramarine_grad_start">#262994</color>
+    <color name="nawakai_v4_deep_ultramarine_grad_end">#5160D5</color>
+    <color name="nawakai_v4_royal_periwinkle_grad_start">#8B7CD1</color>
+    <color name="nawakai_v4_royal_periwinkle_grad_end">#E5899E</color>
+    <color name="nawakai_v4_blush_coral_grad_start">#FDA091</color>
+    <color name="nawakai_v4_blush_coral_grad_end">#FEB594</color>
+    <color name="nawakai_v4_apricot_peach_grad_start">#D0ACAC</color>
+    <color name="nawakai_v4_apricot_peach_grad_end">#7F84E0</color>
+</resources>

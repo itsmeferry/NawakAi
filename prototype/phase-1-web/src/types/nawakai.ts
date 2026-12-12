@@ -8,7 +8,15 @@ export type AppColorThemeId =
   | 'twilight'
   | 'elan'
   | 'fae_opal'
-  | 'material_you';
+  | 'material_you'
+  | 'sky_cyan'
+  | 'periwinkle_indigo'
+  | 'aqua_turquoise'
+  | 'vibrant_azure'
+  | 'mint_seafoam'
+  | 'warm_butter'
+  | 'coral_salmon';
+
 export type SurfaceStyle = 'glass' | 'solid';
 
 export interface SemanticTokenSet {
@@ -351,6 +359,42 @@ export interface AppUpdateInfo {
   isNewer: boolean;
 }
 
+export interface McpToolDefinition {
+  id: string;
+  name: string;
+  category: 'system' | 'workspace' | 'voice' | 'files' | 'omniroute';
+  description: string;
+  androidAppFunction: string;
+  enabled: boolean;
+}
+
+export interface OmniRouteEngineState {
+  agentId: 'agent-itsmefsw';
+  endpoint: string;
+  activeModel: string;
+  availableModels: string[];
+  mcpToolsCount: number;
+  paletteCount: number;
+  lastBackgroundSync: string;
+  syncSource: 'workmanager' | 'worker-idle' | 'local-cache';
+}
+
+export interface AudioOutputDeviceInfo {
+  id: string;
+  label: string;
+  type: 'speaker' | 'bluetooth' | 'wired' | 'earpiece';
+  active: boolean;
+}
+
+export interface DynamicSystemColors {
+  available: boolean;
+  seedHex: string;
+  accent1: string;
+  accent2: string;
+  accent3: string;
+  neutralSurface: string;
+}
+
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
   speechRate: number;
@@ -365,5 +409,9 @@ export interface SettingsState {
   micPermissionSimulated: boolean;
   filesPermissionSimulated: boolean;
   reducedMotionOverride: boolean;
+  bluetoothAutoRoute: boolean;
+  assistantAudioFocus: boolean;
+  companionSplitEnabled: boolean;
+  enterToSend: boolean;
   feedbackDrafts: { id: string; message: string; createdAt: string }[];
 }

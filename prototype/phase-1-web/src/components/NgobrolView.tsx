@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   Code2,
+  Columns2,
   Compass,
   Copy,
   FileText,
@@ -20,6 +21,7 @@ import {
   Image as ImageIcon,
   Layers,
   Menu,
+  MessageCircle,
   Mic,
   MicOff,
   MoreHorizontal,
@@ -37,13 +39,19 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
 import { routeIntent } from '../services/intentRouter';
 import { getAdaptiveZigZagRecommendations } from '../services/recommendationEngine';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { copyTextSafely, triggerHapticLight } from '../utils/nativeBridge';
+import {
+  copyTextSafely,
+  handoffSessionToDevice,
+  openQuickChatBubble,
+  triggerHapticLight,
+} from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 
 interface SpeechRecognitionAlternative {
@@ -291,6 +299,14 @@ export const NgobrolView: React.FC = () => {
   const activeConv =
     conversations.find((c) => c.id === activeConversationId) ?? conversations[0] ?? null;
 
+  const messageCount = activeConv?.messages.length ?? 0;
+  const messageVirtualizer = useVirtualizer({
+    count: messageCount,
+    getScrollElement: () => scrollViewportRef.current,
+    estimateSize: () => 136,
+    overscan: 6,
+  });
+
   const hasMessages = Boolean(activeConv && activeConv.messages.length > 0);
   const greetingName = onboarding.nickname || 'Nawak';
   const hasDraftInput = Boolean(inputText.trim() || attachments.length > 0);
@@ -371,15 +387,19 @@ export const NgobrolView: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (messageCount > 0) {
+      messageVirtualizer.scrollToIndex(messageCount - 1, { align: 'end' });
+    }
     messagesEndRef.current?.scrollIntoView({
       behavior: reducedMotion ? 'auto' : 'smooth',
     });
     setShowScrollToBottom(false);
   }, [
-    activeConv?.messages.length,
+    messageCount,
     isGeneratingReply,
     activeThinkingStepIndex,
     reducedMotion,
+    messageVirtualizer,
   ]);
 
   const handleScrollViewport = () => {
@@ -779,6 +799,73 @@ export const NgobrolView: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  onClick={async () => {
+                    const opened = await openQuickChatBubble(
+                      activeConv?.title || 'NawakNgobrol',
+                      activeConv?.previewText || 'Obrolan cepat mengambang Android 17'
+                    );
+                    setOpenHeaderMenu(false);
+                    showToast(
+                      opened
+                        ? 'Bubble obrolan cepat dibuka di Android 17.'
+                        : 'Mode App Bubble tersedia saat aplikasi dipasang di Android 17.'
+                    );
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
+                >
+                  <MessageCircle style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+                  Buka Bubble Cepat (Android 17)
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await handoffSessionToDevice({
+                      surface: 'ngobrol',
+                      title: activeConv?.title || 'NawakNgobrol',
+                      data: {
+                        conversationId: activeConv?.id,
+                        messagesCount: activeConv?.messages.length ?? 0,
+                      },
+                    });
+                    setOpenHeaderMenu(false);
+                    showToast(
+                      res.ok
+                        ? 'Sesi obrolan disiapkan untuk Handoff lintas perangkat.'
+                        : 'Tautan Handoff disalin ke clipboard.'
+                    );
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
+                >
+                  <Share2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+                  Lanjutkan di Perangkat Lain
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !settings.companionSplitEnabled;
+                    updateSettings({ companionSplitEnabled: next });
+                    setOpenHeaderMenu(false);
+                    showToast(
+                      next
+                        ? 'Mode Companion Split diaktifkan (layar lebar).'
+                        : 'Mode Companion Split dimatikan.'
+                    );
+                  }}
+                  className="hidden lg:flex w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] items-center justify-between m3-transition"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Columns2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+                    Companion Split
+                  </span>
+                  <span
+                    style={{ color: 'var(--md-primary)' }}
+                    className="text-[11px] font-mono font-semibold"
+                  >
+                    {settings.companionSplitEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setSimulateNextError((v) => !v);
                     setOpenHeaderMenu(false);
@@ -967,12 +1054,26 @@ export const NgobrolView: React.FC = () => {
             </div>
           </div>
         ) : (
-          /* Gemini-Style Active Chat Stream: User bubble + Background-Free Thinking + Unboxed Cardless Bot Prose */
+          /* Gemini-Style Virtualized Chat Stream: 120fps User bubble + Background-Free Thinking + Unboxed Cardless Bot Prose */
           <div className="w-full max-w-2xl mx-auto pt-3 space-y-6 min-w-0">
-            {activeConv!.messages.map((msg, msgIdx) =>
-              msg.role === 'user' ? (
+            <div
+              style={{ height: `${messageVirtualizer.getTotalSize()}px` }}
+              className="relative w-full min-w-0"
+            >
+              {messageVirtualizer.getVirtualItems().map((vItem) => {
+                const msg = activeConv!.messages[vItem.index];
+                const msgIdx = vItem.index;
+                if (!msg) return null;
+                return (
+                  <div
+                    key={msg.id}
+                    ref={messageVirtualizer.measureElement}
+                    data-index={vItem.index}
+                    style={{ transform: `translateY(${vItem.start}px)` }}
+                    className="absolute top-0 left-0 w-full min-w-0 pb-6"
+                  >
+                    {msg.role === 'user' ? (
                 <motion.div
-                  key={msg.id}
                   initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
@@ -1055,7 +1156,6 @@ export const NgobrolView: React.FC = () => {
               ) : (
                 /* Assistant Message: Pure Background-Free Canvas Prose + Transparent Thinking Disclosure + Gemini Action Row */
                 <motion.div
-                  key={msg.id}
                   initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
@@ -1415,8 +1515,11 @@ export const NgobrolView: React.FC = () => {
                     </>
                   )}
                 </motion.div>
-              )
-            )}
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
             {/* Gemini Live Thinking Process Timeline (100% Background-Free on Canvas) */}
             {isGeneratingReply && (
@@ -1892,7 +1995,7 @@ export const NgobrolView: React.FC = () => {
           paddingBottom:
             keyboardInset > 0
               ? `${keyboardInset + 10}px`
-              : 'calc(env(safe-area-inset-bottom, 0px) + 0.85rem)',
+              : 'calc(env(safe-area-inset-bottom, 0px) + var(--native-ime-bottom, 0px) + 0.85rem)',
           background:
             'linear-gradient(to top, var(--md-background) 78%, transparent 100%)',
         }}
@@ -2102,11 +2205,14 @@ export const NgobrolView: React.FC = () => {
                 <textarea
                   ref={textareaRef}
                   rows={1}
-                  enterKeyHint="enter"
+                  enterKeyHint={settings.enterToSend ? 'send' : 'enter'}
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    if (settings.enterToSend && e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                       e.preventDefault();
                       handleSend();
                     }

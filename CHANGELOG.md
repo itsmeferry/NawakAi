@@ -8,6 +8,17 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.0-beta] - 2026-12-12
+
+### Added
+- **Auto-Update Engine Latar Belakang & Sinkronisasi OmniRoute**: Menambahkan `NawakSyncWorker` (`WorkManager` berkala 6 jam dengan constraint jaringan/baterai), Service Worker PWA `autoUpdate` (`skipWaiting` + `clients.claim` + cache rilis GitHub OTA), serta `.github/dependabot.yml` untuk pembaruan otomatis dependensi `npm`, `gradle`, dan `github-actions`.
+- **Android 17 Material You & 13 Palet Resmi (`NawakSystemBridge`)**: Menghubungkan jembatan warna dinamis Monet real-time (`system_accent1..3`, `system_neutral1`), ikon adaptif resmi + `<monochrome>` dari paket aset v4, serta dukungan penuh 13 palet seed NawakAi (`Sky Blue Horizon`, `Twilight Iridescent`, `Elan Velvet Gold`, `Slate Monochrome`, `Sage Mineral`, `Coral Blossom`, `Deep Sea Dusk`, `Unique Fae Opal`, `Terracotta Sun`, `Forest Canopy`, `Neon Cobalt`, `Violet Storm`, `Monochrome Carbon`).
+- **Orb Suara 3D Three.js & Rute Audio Bluetooth SCO/BLE**: Mengganti orb suara menjadi shader gyroid Pastel Plasma 3D Three.js interaktif (dengan fallback 2D otomatis pada GPU lunak), pemrosesan spektrum di Web Worker (`nawakWorker.ts`), serta pemilih perangkat output audio & toggle `MODE_IN_COMMUNICATION` untuk TWS/headset Bluetooth.
+- **Multi-Surface Android 17 & Companion Split**: Menambahkan Interactive Picture-in-Picture (`enterVoicePip`), App Bubbles (`openChatBubble`), Continue On Handoff (`handoffSession`), Live Updates notifikasi tugas (`publishLiveUpdate`), panel eksekusi 25 MCP tools/AppFunctions di `OmniRoute` (`agent-itsmefsw`), mode Companion Split (`Ngobrol` | `Studio`) pada layar lebar/tablet/foldable, dan pintasan keyboard (`Ctrl/Cmd+K`, `Ctrl/Cmd+Shift+S`).
+
+### Changed
+- **Kinerja Zero-Lag 60/120Hz & Penyimpanan Lokal**: Mengaktifkan R8 Full Mode (`android.enableR8.fullMode=true`), Baseline Profiles & Startup Profiles, pemisahan chunk Vite (`vendor-three`, `vendor-motion`, `vendor-virtual`, `vendor-capacitor`), virtualisasi daftar `@tanstack/react-virtual` di chat & explorer file, offloading cache ke IndexedDB (`idbStore.ts`), serta layer hardware WebView & event `windowInsetsChanged` untuk keyboard IME mulus.
+
 ## [0.9.3-beta] - 2026-12-12
 ### Fixed
 - **CI `VERSIONING.md` Gate (`.github/workflows/android-ci.yml`)**: Memperbaiki error sintaks bash pada step `Enforce VERSIONING.md policy` akibat nested single-quote di regex `APP_CURRENT_VERSION` dengan memindahkannya ke heredoc `node <<'NODE'` serta memvalidasi konsistensi versi `package-lock.json`.

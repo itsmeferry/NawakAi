@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowLeft,
   AudioLines,
+  Columns2,
   Download,
   FolderKanban,
   HelpCircle,
@@ -69,6 +70,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     updateInfo,
     updateBannerDismissed,
     dismissUpdateBanner,
+    settings,
+    updateSettings,
   } = useApp();
 
   const [drawerSearch, setDrawerSearch] = useState('');
@@ -133,17 +136,38 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const pendingApprovals = tasks.filter((tk) => tk.status === 'Waiting for approval').length;
 
   useEffect(() => {
-    if (!drawerOpen && !previewArtifact && !accountSheetOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setDrawerOpen(true);
+        setDrawerSearchOpen(true);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        const next = !settings.companionSplitEnabled;
+        updateSettings({ companionSplitEnabled: next });
+        showToast(next ? 'Mode Companion Split diaktifkan (Ngobrol | Studio).' : 'Mode Companion Split dimatikan.');
+        return;
+      }
       if (e.key === 'Escape') {
         if (previewArtifact) setPreviewArtifact(null);
         else if (accountSheetOpen) setAccountSheetOpen(false);
         else if (drawerOpen) setDrawerOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerOpen, previewArtifact, accountSheetOpen, setDrawerOpen, setPreviewArtifact]);
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [
+    drawerOpen,
+    previewArtifact,
+    accountSheetOpen,
+    setDrawerOpen,
+    setPreviewArtifact,
+    settings.companionSplitEnabled,
+    updateSettings,
+    showToast,
+  ]);
 
   useEffect(() => {
     if (!drawerOpen) {
@@ -888,6 +912,39 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <Moon className="w-4 h-4" />
                 )}
               </button>
+              {route === 'studio' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !settings.companionSplitEnabled;
+                    updateSettings({ companionSplitEnabled: next });
+                    showToast(
+                      next
+                        ? 'Mode Companion Split aktif (Ngobrol | Studio).'
+                        : 'Mode Companion Split dimatikan.'
+                    );
+                  }}
+                  title="Mode Split Companion (Ctrl+Shift+S)"
+                  aria-label="Toggle Companion Split"
+                  style={
+                    settings.companionSplitEnabled
+                      ? {
+                          backgroundColor: 'var(--md-primary-container)',
+                          color: 'var(--md-on-primary-container)',
+                          borderColor: 'var(--md-primary)',
+                        }
+                      : {
+                          backgroundColor: 'var(--md-surface-container-high)',
+                          color: 'var(--md-on-surface)',
+                          borderColor: 'var(--md-outline-variant)',
+                        }
+                  }
+                  className="hidden lg:inline-flex min-h-[38px] px-3 rounded-full border text-xs font-medium items-center gap-1.5 m3-transition m3-pressable"
+                >
+                  <Columns2 className="w-3.5 h-3.5" />
+                  <span>Split</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => createNewChat()}

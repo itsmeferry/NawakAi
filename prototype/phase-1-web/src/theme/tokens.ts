@@ -939,14 +939,129 @@ export const DRIVE_COLOR_THEMES: AppColorTheme[] = [
   },
 ];
 
+function makeOfficialPalette(spec: {
+  id: AppColorThemeId;
+  name: string;
+  subtitle: string;
+  seedHex: string;
+  secondaryHex: string;
+  tertiaryHex: string;
+  swatchGradient: string;
+}): AppColorTheme {
+  const light = generateMaterialYouTokens(spec.seedHex, 'light');
+  const dark = generateMaterialYouTokens(spec.seedHex, 'dark');
+  return {
+    id: spec.id,
+    name: spec.name,
+    subtitle: spec.subtitle,
+    swatchHexes: [
+      dark.primaryContainer,
+      light.primary,
+      spec.seedHex,
+      spec.secondaryHex,
+      spec.tertiaryHex,
+    ],
+    swatchGradient: spec.swatchGradient,
+    accentHex: light.primary,
+    accentSoftHex: hexToRgba(spec.seedHex, 0.16),
+    ringColor: spec.seedHex,
+    light: {
+      ...light,
+      voiceOrbBase: spec.seedHex,
+      voiceOrbHighlight: spec.secondaryHex,
+      voiceOrbRibbon: spec.tertiaryHex,
+      voiceOrbGlow: hexToRgba(spec.seedHex, 0.45),
+    },
+    dark: {
+      ...dark,
+      voiceOrbBase: spec.seedHex,
+      voiceOrbHighlight: spec.secondaryHex,
+      voiceOrbRibbon: spec.tertiaryHex,
+      voiceOrbGlow: hexToRgba(spec.seedHex, 0.45),
+    },
+  };
+}
+
+export const OFFICIAL_V4_COLOR_THEMES: AppColorTheme[] = [
+  makeOfficialPalette({
+    id: 'sky_cyan',
+    name: 'Sky Cyan',
+    subtitle: 'Azure Breeze (#7DD6F6 · #7590F7)',
+    seedHex: '#7DD6F6',
+    secondaryHex: '#7ABDF4',
+    tertiaryHex: '#7590F7',
+    swatchGradient: 'linear-gradient(135deg, #7ABDF4 0%, #7DD6F6 50%, #7590F7 100%)',
+  }),
+  makeOfficialPalette({
+    id: 'periwinkle_indigo',
+    name: 'Periwinkle Indigo',
+    subtitle: 'Cosmic Flow (#797EF6 · #50CDE1)',
+    seedHex: '#797EF6',
+    secondaryHex: '#6A9AEE',
+    tertiaryHex: '#50CDE1',
+    swatchGradient: 'linear-gradient(135deg, #6A9AEE 0%, #797EF6 50%, #50CDE1 100%)',
+  }),
+  makeOfficialPalette({
+    id: 'aqua_turquoise',
+    name: 'Aqua Turquoise',
+    subtitle: 'Reef Current (#4ADEDE · #23B3E8)',
+    seedHex: '#4ADEDE',
+    secondaryHex: '#3FD0E3',
+    tertiaryHex: '#23B3E8',
+    swatchGradient: 'linear-gradient(135deg, #3FD0E3 0%, #4ADEDE 50%, #23B3E8 100%)',
+  }),
+  makeOfficialPalette({
+    id: 'vibrant_azure',
+    name: 'Vibrant Azure',
+    subtitle: 'Electric Deep (#1AA7EC · #2048A8)',
+    seedHex: '#1AA7EC',
+    secondaryHex: '#1A87D9',
+    tertiaryHex: '#2048A8',
+    swatchGradient: 'linear-gradient(135deg, #1A87D9 0%, #1AA7EC 50%, #2048A8 100%)',
+  }),
+  makeOfficialPalette({
+    id: 'mint_seafoam',
+    name: 'Mint Seafoam',
+    subtitle: 'Botanical Dew (#86E3CE · #BFE8AC)',
+    seedHex: '#86E3CE',
+    secondaryHex: '#9AE4C3',
+    tertiaryHex: '#BFE8AC',
+    swatchGradient: 'linear-gradient(135deg, #9AE4C3 0%, #86E3CE 50%, #BFE8AC 100%)',
+  }),
+  makeOfficialPalette({
+    id: 'warm_butter',
+    name: 'Warm Butter',
+    subtitle: 'Sunbeam Peach (#FFDD95 · #FEA084)',
+    seedHex: '#FFDD95',
+    secondaryHex: '#FEA084',
+    tertiaryHex: '#FCCB91',
+    swatchGradient: 'linear-gradient(135deg, #FEA084 0%, #FFDD95 50%, #FCCB91 100%)',
+  }),
+  makeOfficialPalette({
+    id: 'coral_salmon',
+    name: 'Coral Salmon',
+    subtitle: 'Blossom Warmth (#FC887B · #DAA1C2)',
+    seedHex: '#FC887B',
+    secondaryHex: '#DAA1C2',
+    tertiaryHex: '#F2908F',
+    swatchGradient: 'linear-gradient(135deg, #DAA1C2 0%, #FC887B 50%, #F2908F 100%)',
+  }),
+];
+
+export const ALL_COLOR_THEMES: AppColorTheme[] = [
+  ...DRIVE_COLOR_THEMES,
+  ...OFFICIAL_V4_COLOR_THEMES,
+];
+
 export const MATERIAL_YOU_WALLPAPER_SEEDS: { label: string; hex: string }[] = [
   { label: 'Pixel Blue', hex: '#2563EB' },
-  { label: 'Aqua Mint', hex: '#0284C7' },
-  { label: 'Royal Violet', hex: '#6D28D9' },
-  { label: 'Emerald Teal', hex: '#0F766E' },
-  { label: 'Sage Botanical', hex: '#2E7D5B' },
-  { label: 'Berry Rose', hex: '#9D174D' },
-  { label: 'Warm Amber', hex: '#B45309' },
+  { label: 'Sky Cyan', hex: '#7DD6F6' },
+  { label: 'Periwinkle Indigo', hex: '#797EF6' },
+  { label: 'Aqua Turquoise', hex: '#4ADEDE' },
+  { label: 'Vibrant Azure', hex: '#1AA7EC' },
+  { label: 'Mint Seafoam', hex: '#86E3CE' },
+  { label: 'Warm Butter', hex: '#FFDD95' },
+  { label: 'Coral Salmon', hex: '#FC887B' },
 ];
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {
@@ -1016,11 +1131,12 @@ export function generateMaterialYouTokens(seedHex: string, mode: 'light' | 'dark
   const terHue = (h + 58) % 360;
 
   if (mode === 'light') {
-    const primary = hslToHex(h, chroma, 42);
+    // Clamp light primary lightness <= 37 so #FFFFFF onPrimary stays accessible (>=4.5:1 even for yellow/mint seeds)
+    const primary = hslToHex(h, Math.min(chroma, 76), 37);
     const primaryContainer = hslToHex(h, Math.min(chroma, 75), 90);
-    const secondary = hslToHex(secHue, Math.max(22, chroma * 0.48), 40);
+    const secondary = hslToHex(secHue, Math.max(22, chroma * 0.48), 38);
     const secondaryContainer = hslToHex(secHue, Math.max(24, chroma * 0.45), 91);
-    const tertiary = hslToHex(terHue, Math.max(30, chroma * 0.65), 42);
+    const tertiary = hslToHex(terHue, Math.max(30, chroma * 0.65), 39);
     const tertiaryContainer = hslToHex(terHue, Math.max(28, chroma * 0.6), 91);
     const bg = hslToHex(h, 24, 97);
     const onBg = hslToHex(h, 28, 11);
@@ -1083,9 +1199,9 @@ export function generateMaterialYouTokens(seedHex: string, mode: 'light' | 'dark
       navigationSelected: primaryContainer,
       divider: hexToRgba(primary, 0.12),
       overlay: hexToRgba(onBg, 0.48),
-      voiceOrbBase: hslToHex(h, chroma, 52),
-      voiceOrbHighlight: hslToHex(h, chroma, 80),
-      voiceOrbGlow: hexToRgba(hslToHex(h, chroma, 56), 0.44),
+      voiceOrbBase: hslToHex(h, chroma, 56),
+      voiceOrbHighlight: hslToHex(h, chroma, 82),
+      voiceOrbGlow: hexToRgba(hslToHex(h, chroma, 58), 0.44),
       voiceOrbRibbon: tertiary,
       studioStatusDraft: secondary,
       studioStatusProgress: primary,
@@ -1159,7 +1275,7 @@ export function generateMaterialYouTokens(seedHex: string, mode: 'light' | 'dark
     onInfo: hslToHex(h, 48, 16),
     infoContainer: primaryContainer,
     onInfoContainer: hslToHex(h, 55, 92),
-    chatUserBubble: hslToHex(h, chroma, 42),
+    chatUserBubble: hslToHex(h, Math.min(72, chroma), 38),
     onChatUserBubble: '#FFFFFF',
     chatAssistantSurface: hslToHex(h, 24, 13),
     composerSurface: hslToHex(h, 24, 16),
@@ -1217,7 +1333,7 @@ export function resolvePaletteTheme(id?: string, dynamicSeedHex?: string): AppCo
   if (mappedId === 'material_you') {
     return buildMaterialYouTheme(dynamicSeedHex || '#2563EB');
   }
-  return DRIVE_COLOR_THEMES.find((t) => t.id === mappedId) ?? DRIVE_COLOR_THEMES[0];
+  return ALL_COLOR_THEMES.find((t) => t.id === mappedId) ?? ALL_COLOR_THEMES[0];
 }
 
 export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, string> {
@@ -1293,8 +1409,25 @@ export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, s
     '--md-bento-ngobrol-fg': tokens.bentoNgobrolFg,
     '--md-bento-studio-bg': tokens.bentoStudioBg,
     '--md-bento-studio-fg': tokens.bentoStudioFg,
+    // Android 17 Material You System Token Aliases (--md-sys-color-*)
+    '--md-sys-color-primary': tokens.primary,
+    '--md-sys-color-on-primary': tokens.onPrimary,
+    '--md-sys-color-primary-container': tokens.primaryContainer,
+    '--md-sys-color-on-primary-container': tokens.onPrimaryContainer,
+    '--md-sys-color-secondary': tokens.secondary,
+    '--md-sys-color-secondary-container': tokens.secondaryContainer,
+    '--md-sys-color-tertiary': tokens.tertiary,
+    '--md-sys-color-background': tokens.background,
+    '--md-sys-color-on-background': tokens.onBackground,
+    '--md-sys-color-surface': tokens.surface,
+    '--md-sys-color-on-surface': tokens.onSurface,
+    '--md-sys-color-surface-container-low': tokens.surfaceContainerLow,
+    '--md-sys-color-surface-container': tokens.surfaceContainer,
+    '--md-sys-color-surface-container-high': tokens.surfaceContainerHigh,
+    '--md-sys-color-outline-variant': tokens.outlineVariant,
     // Keep backwards compatibility vars synced cleanly
     '--nawak-accent': tokens.primary,
     '--nawak-accent-soft': tokens.primaryContainer,
   };
 }
+

@@ -82,6 +82,7 @@
 
     --nawak-accent: var(--md-primary);
     --nawak-accent-soft: var(--md-primary-container);
+    --native-ime-bottom: 0px;
   }
 
   html {
@@ -98,6 +99,7 @@
     margin: 0;
     min-height: 100dvh;
     overflow-x: clip;
+    overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -125,6 +127,12 @@
 
 .pt-safe {
   padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+}
+
+.nawak-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+  transform: translateZ(0);
 }
 
 /* Material 3 Expressive tactile press & settling curve */

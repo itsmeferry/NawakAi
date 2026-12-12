@@ -8,7 +8,7 @@ import type {
   StudioProject,
 } from '../types/nawakai';
 
-export { DRIVE_COLOR_THEMES as APP_COLOR_THEMES } from '../theme/tokens';
+export { ALL_COLOR_THEMES as APP_COLOR_THEMES } from '../theme/tokens';
 
 export const APP_ICON_STYLES: AppIconStyle[] = [
   {

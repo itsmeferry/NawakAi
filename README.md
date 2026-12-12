@@ -353,6 +353,12 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
     └── workflows/                # CI automation
 </pre>
 
+## Arsitektur Hybrid v0.10.0-beta (Android 17 SDK 37 & Zero-Lag Engine)
+
+- **Silent Auto-Update & Engine Sync**: Service Worker PWA `autoUpdate` dengan Workbox, pengecekan rilis OTA latar belakang, Android `WorkManager` (`NawakSyncWorker`) untuk sinkronisasi OmniRoute (`agent-itsmefsw`), 25 MCP tools, serta Dependabot otomatis.
+- **Zero-Lag 60/120Hz**: R8 Full Mode, Baseline Profiles & Startup Profiles, code-splitting Vite (`vendor-three`, `vendor-motion`, `vendor-virtual`), virtualisasi daftar `@tanstack/react-virtual`, IndexedDB caching, serta Web Worker audio/stream (`nawakWorker.ts`).
+- **Android 17 Full Material You & Multi-Surface**: 13 palet seed NawakAi + jembatan Monet dinamis real-time (`NawakSystemBridge`), ikon adaptif `<monochrome>`, orb suara 3D Three.js shader gyroid, rute Bluetooth SCO/BLE `MODE_IN_COMMUNICATION`, Interactive PiP, App Bubbles, Continue On Handoff, dan Companion Split tablet/desktop.
+
 ## Menjalankan prototype web
 
 Persyaratan: Node.js yang kompatibel dengan versi Vite pada package.json.

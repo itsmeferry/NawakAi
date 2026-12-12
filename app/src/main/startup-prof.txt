@@ -1,0 +1,4 @@
+HSPLcom/nawakai/fsw/MainActivity;-><init>()V
+HSPLcom/nawakai/fsw/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/nawakai/fsw/NawakSystemPlugin;->load()V
+HSPLcom/getcapacitor/BridgeActivity;->onCreate(Landroid/os/Bundle;)V

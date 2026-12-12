@@ -1,0 +1,9 @@
+HSPLcom/nawakai/fsw/MainActivity;-><init>()V
+HSPLcom/nawakai/fsw/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/nawakai/fsw/NawakSystemPlugin;-><init>()V
+HSPLcom/nawakai/fsw/NawakSystemPlugin;->load()V
+HSPLcom/nawakai/fsw/NawakSystemPlugin;->getDynamicColors(Lcom/getcapacitor/PluginCall;)V
+HSPLcom/nawakai/fsw/NawakSystemPlugin;->scheduleBackgroundSync(Lcom/getcapacitor/PluginCall;)V
+HSPLcom/nawakai/fsw/NawakSyncWorker;-><init>(Landroid/content/Context;Landroidx/work/WorkerParameters;)V
+HSPLcom/getcapacitor/BridgeActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/getcapacitor/Bridge;->load()V

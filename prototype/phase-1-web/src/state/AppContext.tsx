@@ -14,6 +14,13 @@ import {
   generateLocalAssistantPayload,
   routeIntent,
 } from '../services/intentRouter';
+import { idbSet } from '../services/idbStore';
+import {
+  MCP_TOOLS_CATALOG,
+  getDefaultOmniRouteState,
+  loadCachedOmniRouteState,
+  syncOmniRouteCatalogInBackground,
+} from '../services/omniRouteMcp';
 import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
 import { resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
@@ -23,12 +30,15 @@ import type {
   AppUpdateInfo,
   ArtifactSummary,
   AttachmentItem,
+  AudioOutputDeviceInfo,
   ChatMessage,
   ComposerToolMode,
   Conversation,
   FocusArea,
   LanguageCode,
   LibraryItem,
+  McpToolDefinition,
+  OmniRouteEngineState,
   OnboardingState,
   RouteId,
   RoutingResult,
@@ -45,10 +55,18 @@ import type {
 } from '../types/nawakai';
 import { resolveLanguage } from '../utils/i18n';
 import {
+  configureAssistantAudioRouting,
+  fetchNativeDynamicColors,
+  invokeNativeAppFunction,
   isNativeApp,
+  publishTaskLiveUpdate,
+  queryAvailableAudioDevices,
   registerNativeBackButton,
+  selectAudioOutputDevice,
+  subscribeNativeSystemEvents,
   syncNativeStatusBar,
   triggerHapticLight,
+  triggerNativeBackgroundSync,
 } from '../utils/nativeBridge';
 
 const STORAGE_KEY = 'nawakai_vnext_phase1_v5';
@@ -104,6 +122,10 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     micPermissionSimulated: false,
     filesPermissionSimulated: true,
     reducedMotionOverride: false,
+    bluetoothAutoRoute: true,
+    assistantAudioFocus: true,
+    companionSplitEnabled: false,
+    enterToSend: false,
     feedbackDrafts: [],
   },
 };
@@ -293,6 +315,16 @@ interface AppContextValue {
   setPreviewArtifact: (artifact: ArtifactSummary | null) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+
+  omniRouteState: OmniRouteEngineState;
+  mcpTools: McpToolDefinition[];
+  refreshOmniRouteBackgroundSync: (source?: OmniRouteEngineState['syncSource']) => Promise<void>;
+  executeMcpTool: (toolId: string, args?: Record<string, unknown>) => Promise<string>;
+  nativeDynamicSeedHex: string | null;
+  audioDevices: AudioOutputDeviceInfo[];
+  selectedAudioDeviceId: string;
+  refreshAudioDevices: () => Promise<void>;
+  selectAudioDevice: (id: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -321,6 +353,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const guardPushedRef = useRef<boolean>(false);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [omniRouteState, setOmniRouteState] = useState<OmniRouteEngineState>(getDefaultOmniRouteState);
+  const [nativeDynamicSeedHex, setNativeDynamicSeedHex] = useState<string | null>(null);
+  const [audioDevices, setAudioDevices] = useState<AudioOutputDeviceInfo[]>([
+    {
+      id: 'default-speaker',
+      label: 'Speaker Utama Perangkat',
+      type: 'speaker',
+      active: true,
+    },
+  ]);
+  const [selectedAudioDeviceId, setSelectedAudioDeviceId] = useState<string>('default-speaker');
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -338,7 +381,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSplashDone(true), 550);
+    const timer = window.setTimeout(() => setSplashDone(true), 450);
     return () => {
       window.clearTimeout(timer);
       clearReplyTimers();
@@ -360,6 +403,98 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => mq.removeEventListener('change', handler);
   }, []);
 
+  const refreshAudioDevices = async () => {
+    const devices = await queryAvailableAudioDevices();
+    setAudioDevices(devices);
+    const activeDev = devices.find((d) => d.active) ?? devices[0];
+    if (activeDev) {
+      setSelectedAudioDeviceId(activeDev.id);
+    }
+  };
+
+  const selectAudioDevice = async (id: string) => {
+    const ok = await selectAudioOutputDevice(id);
+    setSelectedAudioDeviceId(id);
+    setAudioDevices((prev) =>
+      prev.map((d) => ({ ...d, active: d.id === id }))
+    );
+    const chosen = audioDevices.find((d) => d.id === id);
+    if (ok && chosen) {
+      showToast(`Audio NawakVoice dialihkan ke ${chosen.label}`);
+    }
+  };
+
+  const refreshOmniRouteBackgroundSync = async (
+    source: OmniRouteEngineState['syncSource'] = 'worker-idle'
+  ) => {
+    const next = await syncOmniRouteCatalogInBackground(source);
+    setOmniRouteState(next);
+    if (source === 'workmanager') {
+      await triggerNativeBackgroundSync();
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadCachedOmniRouteState().then((cached) => {
+      if (!cancelled) setOmniRouteState(cached);
+    });
+
+    const runIdleWarmup = async () => {
+      const [monet] = await Promise.all([
+        fetchNativeDynamicColors(),
+        refreshAudioDevices(),
+        refreshOmniRouteBackgroundSync('worker-idle'),
+        triggerNativeBackgroundSync(),
+      ]);
+      if (!cancelled && monet?.available && monet.seedHex) {
+        setNativeDynamicSeedHex(monet.seedHex);
+      }
+      if (!cancelled && persisted.settings.assistantAudioFocus) {
+        void configureAssistantAudioRouting({
+          enabled: true,
+          preferBluetooth: persisted.settings.bluetoothAutoRoute,
+        });
+      }
+    };
+
+    const unsubscribeNative = subscribeNativeSystemEvents({
+      onDynamicColor: (colors) => {
+        if (colors.available && colors.seedHex) {
+          setNativeDynamicSeedHex(colors.seedHex);
+        }
+      },
+      onWindowInsets: (insets) => {
+        document.documentElement.style.setProperty('--native-ime-bottom', `${insets.imeBottom}px`);
+      },
+    });
+
+    const win =
+      typeof window !== 'undefined'
+        ? (window as Window & {
+            requestIdleCallback?: (cb: () => void) => number;
+            cancelIdleCallback?: (id: number) => void;
+          })
+        : null;
+
+    if (win?.requestIdleCallback) {
+      const idleId = win.requestIdleCallback(() => void runIdleWarmup());
+      return () => {
+        cancelled = true;
+        unsubscribeNative();
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const tid = globalThis.setTimeout(() => void runIdleWarmup(), 800);
+    return () => {
+      cancelled = true;
+      unsubscribeNative();
+      globalThis.clearTimeout(tid);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const activeThemeResolved: 'light' | 'dark' =
     persisted.onboarding.themeMode === 'system'
       ? systemPrefersDark
@@ -371,9 +506,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ? 'material_you'
     : persisted.onboarding.appColorTheme;
 
+  const effectiveDynamicSeedHex =
+    persisted.settings.dynamicColorPreview && nativeDynamicSeedHex
+      ? nativeDynamicSeedHex
+      : persisted.settings.dynamicSeedHex;
+
   const activeColorTheme = useMemo(
-    () => resolvePaletteTheme(effectiveThemeId, persisted.settings.dynamicSeedHex),
-    [effectiveThemeId, persisted.settings.dynamicSeedHex]
+    () => resolvePaletteTheme(effectiveThemeId, effectiveDynamicSeedHex),
+    [effectiveThemeId, effectiveDynamicSeedHex]
   );
 
   const activeTokens: SemanticTokenSet = useMemo(
@@ -418,6 +558,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             activeConversationId: DEFAULT_PERSISTED_STATE.activeConversationId,
           };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+      void idbSet('persisted_workspace_v1', toStore);
     } catch {
       // Ignore storage quota errors in preview
     }
@@ -1219,6 +1360,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             : p
         ),
       }));
+      if (persisted.settings.notificationsEnabled) {
+        void publishTaskLiveUpdate({
+          id: 1702,
+          title: 'NawakStudio Build Ready',
+          body: 'Pemeriksaan struktur & pratinjau komponen lokal selesai.',
+          progress: 100,
+          max: 100,
+          done: true,
+        });
+      }
       showToast('Simulasi build selesai (Demo build — bukan APK asli).');
     }, 900);
   };
@@ -1418,6 +1569,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : t
       ),
     }));
+    if (persisted.settings.notificationsEnabled) {
+      void publishTaskLiveUpdate({
+        id: 1701,
+        title: 'Tugas NawakAi Disetujui',
+        body: 'Eksekusi selesai dan hasil tersimpan di ruang kerja.',
+        progress: 100,
+        max: 100,
+        done: true,
+      });
+    }
     showToast('Tugas disetujui (Simulasi Phase 1).');
   };
 
@@ -1544,6 +1705,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const activeLanguage = resolveLanguage(persisted.onboarding.language);
 
+  const executeMcpTool = async (
+    toolId: string,
+    args?: Record<string, unknown>
+  ): Promise<string> => {
+    const tool = MCP_TOOLS_CATALOG.find((t) => t.id === toolId);
+    if (!tool) return 'Tool MCP tidak ditemukan.';
+    if (tool.id === 'mcp-25-workmanager-sync') {
+      await refreshOmniRouteBackgroundSync('workmanager');
+    } else if (tool.id === 'mcp-24-ota-check') {
+      await checkForAppUpdates(true);
+    } else if (tool.id === 'mcp-14-monet-sync') {
+      const monet = await fetchNativeDynamicColors();
+      if (monet?.available && monet.seedHex) {
+        setNativeDynamicSeedHex(monet.seedHex);
+      }
+    } else if (tool.id === 'mcp-19-bluetooth-route') {
+      await refreshAudioDevices();
+    }
+    const res = await invokeNativeAppFunction(tool.androidAppFunction, args);
+    showToast(`${tool.name}: ${res.result}`);
+    return res.result;
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -1633,6 +1817,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPreviewArtifact,
         toastMessage,
         showToast,
+        omniRouteState,
+        mcpTools: MCP_TOOLS_CATALOG,
+        refreshOmniRouteBackgroundSync,
+        executeMcpTool,
+        nativeDynamicSeedHex,
+        audioDevices,
+        selectedAudioDeviceId,
+        refreshAudioDevices,
+        selectAudioDevice,
       }}
     >
       {children}

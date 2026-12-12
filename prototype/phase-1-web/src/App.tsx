@@ -18,7 +18,7 @@ import { VoiceView } from './components/VoiceView';
 import { AppProvider, useApp } from './state/AppContext';
 
 const NawakRoot: React.FC = () => {
-  const { splashDone, onboarding, route, reducedMotion } = useApp();
+  const { splashDone, onboarding, route, reducedMotion, settings } = useApp();
 
   if (!splashDone) {
     return <SplashBoot />;
@@ -28,7 +28,34 @@ const NawakRoot: React.FC = () => {
     return <OnboardingFlow />;
   }
 
+  const isCompanionSplitActive =
+    settings.companionSplitEnabled && (route === 'ngobrol' || route === 'studio');
+
   const renderActiveRoute = () => {
+    if (isCompanionSplitActive) {
+      return (
+        <div
+          style={{ borderColor: 'var(--md-outline-variant)' }}
+          className="flex-1 flex lg:grid lg:grid-cols-2 min-w-0 min-h-0 lg:divide-x divide-[var(--md-outline-variant)]"
+        >
+          <div
+            className={`${
+              route === 'ngobrol' ? 'flex' : 'hidden lg:flex'
+            } flex-col min-w-0 min-h-0 flex-1`}
+          >
+            <NgobrolView />
+          </div>
+          <div
+            className={`${
+              route === 'studio' ? 'flex' : 'hidden lg:flex'
+            } flex-col min-w-0 min-h-0 flex-1`}
+          >
+            <StudioView />
+          </div>
+        </div>
+      );
+    }
+
     switch (route) {
       case 'home':
         return <HomeView />;
@@ -61,7 +88,7 @@ const NawakRoot: React.FC = () => {
     <AppShell>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
-          key={route}
+          key={isCompanionSplitActive ? 'companion-split' : route}
           initial={reducedMotion ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}

@@ -90,6 +90,20 @@ export default defineConfig(() => {
                 },
               },
             },
+            {
+              urlPattern: /^https:\/\/api\.github\.com\/repos\/itsmeferry\/NawakAi\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'github-ota-releases-cache',
+                expiration: {
+                  maxEntries: 8,
+                  maxAgeSeconds: 60 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
           ],
         },
         devOptions: {
@@ -117,6 +131,21 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      target: 'es2022',
+      chunkSizeWarningLimit: 750,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/three')) return 'vendor-three';
+            if (id.includes('node_modules/motion')) return 'vendor-motion';
+            if (id.includes('node_modules/@tanstack/react-virtual')) return 'vendor-virtual';
+            if (id.includes('node_modules/@capacitor')) return 'vendor-capacitor';
+            if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

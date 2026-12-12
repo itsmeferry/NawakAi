@@ -2,44 +2,92 @@ package com.nawakai.fsw
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.webkit.WebSettings
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.getcapacitor.BridgeActivity
+import kotlin.math.roundToInt
 
 class MainActivity : BridgeActivity() {
 
     private val runtimePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            // Capacitor BridgeWebChromeClient.onPermissionRequest handles WebView getUserMedia
-            // grants for RESOURCE_AUDIO_CAPTURE once runtime RECORD_AUDIO & MODIFY_AUDIO_SETTINGS exist.
+            // Grants RECORD_AUDIO, POST_NOTIFICATIONS, and BLUETOOTH_CONNECT cleanly.
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        registerPlugin(NawakSystemPlugin::class.java)
         super.onCreate(savedInstanceState)
 
-        // Ensure smooth WebView audio playback & persistent localStorage inside Capacitor WebView
-        bridge?.webView?.settings?.apply {
-            mediaPlaybackRequiresUserGesture = false
-            domStorageEnabled = true
+        // Optimize hardware-accelerated WebView & persistent audio/local storage
+        bridge?.webView?.apply {
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            settings.apply {
+                mediaPlaybackRequiresUserGesture = false
+                domStorageEnabled = true
+                databaseEnabled = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+            }
         }
 
+        attachWindowInsetsBridge()
+        NawakSyncWorker.enqueuePeriodic(applicationContext)
         requestRecommendedRuntimePermissions()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        (bridge?.getPlugin("NawakSystemBridge")?.instance as? NawakSystemPlugin)
+            ?.emitDynamicColorsIfChanged()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        (bridge?.getPlugin("NawakSystemBridge")?.instance as? NawakSystemPlugin)
+            ?.emitPipModeChanged(isInPictureInPictureMode)
+    }
+
+    private fun attachWindowInsetsBridge() {
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val topDp = (sysBars.top / density).roundToInt()
+            val bottomDp = (sysBars.bottom / density).roundToInt()
+            val imeBottomDp = ((ime.bottom - sysBars.bottom).coerceAtLeast(0) / density).roundToInt()
+
+            (bridge?.getPlugin("NawakSystemBridge")?.instance as? NawakSystemPlugin)
+                ?.emitWindowInsets(topDp, bottomDp, imeBottomDp)
+            insets
+        }
     }
 
     private fun requestRecommendedRuntimePermissions() {
         val toRequest = mutableListOf<String>()
-
         if (
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
             toRequest.add(Manifest.permission.RECORD_AUDIO)
         }
-
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            toRequest.add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -47,7 +95,6 @@ class MainActivity : BridgeActivity() {
         ) {
             toRequest.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-
         if (toRequest.isNotEmpty()) {
             runtimePermissionLauncher.launch(toRequest.toTypedArray())
         }

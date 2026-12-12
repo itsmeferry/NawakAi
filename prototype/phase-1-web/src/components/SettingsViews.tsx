@@ -1,19 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
+  Bluetooth,
   Check,
   CheckCircle2,
   ChevronRight,
+  Columns2,
+  Cpu,
   Database,
   Download,
   ExternalLink,
   Globe,
   Info,
+  Keyboard,
   Link2,
   MessageSquare,
   Mic,
   Palette,
   Pipette,
+  Play,
   RefreshCw,
   RotateCcw,
   Send,
@@ -111,6 +116,12 @@ export const SettingsView: React.FC = () => {
     isCheckingUpdate,
     updateStatusLabel,
     checkForAppUpdates,
+    omniRouteState,
+    mcpTools,
+    refreshOmniRouteBackgroundSync,
+    executeMcpTool,
+    nativeDynamicSeedHex,
+    audioDevices,
   } = useApp();
 
   const [confirmClearModal, setConfirmClearModal] = useState(false);
@@ -195,8 +206,8 @@ export const SettingsView: React.FC = () => {
     },
     {
       id: 'connected',
-      label: 'Connected Services',
-      subtitle: isEn ? 'All services disconnected' : 'Semua layanan belum terhubung',
+      label: 'OmniRoute & Android 17',
+      subtitle: `${omniRouteState.agentId} · ${mcpTools.length} MCP Tools`,
       icon: <Link2 className="w-4 h-4" />,
     },
     {
@@ -697,7 +708,7 @@ export const SettingsView: React.FC = () => {
 
             <div
               style={{ backgroundColor: 'var(--md-surface-container)' }}
-              className="p-3 rounded-2xl grid grid-cols-3 sm:grid-cols-6 gap-2.5"
+              className="p-3 rounded-2xl grid grid-cols-3 sm:grid-cols-5 gap-2.5"
             >
               {APP_COLOR_THEMES.map((ct) => {
                 const resolvedOption =
@@ -893,6 +904,60 @@ export const SettingsView: React.FC = () => {
                   updateSettings({ reducedMotionOverride: !settings.reducedMotionOverride })
                 }
                 ariaLabel="Toggle Reduced Motion"
+                reducedMotion={reducedMotion}
+              />
+            </div>
+
+            {/* Companion Split-Screen Toggle */}
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="flex items-center justify-between gap-3 pt-3 border-t"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Columns2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                <div>
+                  <div className="text-sm font-medium">
+                    {isEn ? 'Companion Split Mode' : 'Tampilan Split Companion (Desktop/Tablet)'}
+                  </div>
+                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                    {isEn
+                      ? 'Shows Ngobrol and Studio side-by-side on wide screens (Ctrl+Shift+S).'
+                      : 'Tampilkan Ngobrol & Studio berdampingan di layar lebar (Ctrl+Shift+S).'}
+                  </div>
+                </div>
+              </div>
+              <M3Switch
+                checked={settings.companionSplitEnabled}
+                onChange={() =>
+                  updateSettings({ companionSplitEnabled: !settings.companionSplitEnabled })
+                }
+                ariaLabel="Toggle Companion Split Mode"
+                reducedMotion={reducedMotion}
+              />
+            </div>
+
+            {/* Physical Keyboard Enter-to-Send Toggle */}
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="flex items-center justify-between gap-3 pt-3 border-t"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Keyboard style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                <div>
+                  <div className="text-sm font-medium">
+                    {isEn ? 'Enter Key Sends Message' : 'Kirim Pesan dengan Tombol Enter'}
+                  </div>
+                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                    {isEn
+                      ? 'Use Shift+Enter for new line on physical keyboards.'
+                      : 'Aktifkan untuk langsung kirim saat tekan Enter (Shift+Enter untuk baris baru).'}
+                  </div>
+                </div>
+              </div>
+              <M3Switch
+                checked={settings.enterToSend}
+                onChange={() => updateSettings({ enterToSend: !settings.enterToSend })}
+                ariaLabel="Toggle Enter to Send"
                 reducedMotion={reducedMotion}
               />
             </div>
@@ -1174,6 +1239,49 @@ export const SettingsView: React.FC = () => {
               onChange={(e) => updateSettings({ speechRate: parseFloat(e.target.value) })}
               style={{ accentColor: 'var(--md-primary)' }}
               className="w-full"
+            />
+          </div>
+
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="flex items-center justify-between gap-4 pt-3 border-t"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Bluetooth style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+              <div>
+                <div className="text-sm font-medium">Auto-Route Headset Bluetooth (SCO / BLE)</div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                  {audioDevices.length} output audio terdeteksi di perangkat.
+                </div>
+              </div>
+            </div>
+            <M3Switch
+              checked={settings.bluetoothAutoRoute}
+              onChange={() =>
+                updateSettings({ bluetoothAutoRoute: !settings.bluetoothAutoRoute })
+              }
+              ariaLabel="Toggle Bluetooth Auto-Route"
+              reducedMotion={reducedMotion}
+            />
+          </div>
+
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="flex items-center justify-between gap-4 pt-3 border-t"
+          >
+            <div>
+              <div className="text-sm font-medium">Fokus Audio Asisten (MODE_IN_COMMUNICATION)</div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                Mengoptimalkan routing suara &amp; mikrofon selama sesi NawakVoice.
+              </div>
+            </div>
+            <M3Switch
+              checked={settings.assistantAudioFocus}
+              onChange={() =>
+                updateSettings({ assistantAudioFocus: !settings.assistantAudioFocus })
+              }
+              ariaLabel="Toggle Assistant Audio Focus"
+              reducedMotion={reducedMotion}
             />
           </div>
 
@@ -1462,53 +1570,140 @@ export const SettingsView: React.FC = () => {
 
     if (activeSection === 'connected') {
       return (
-        <div
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            borderColor: 'var(--md-outline-variant)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
-        >
-          <h2
-            style={{ color: 'var(--md-primary)' }}
-            className="font-display font-semibold text-sm"
+        <div className="space-y-4">
+          <section
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
           >
-            Connected Services
-          </h2>
-          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-            Integrasi eksternal belum diaktifkan pada Phase 1 (UI/UX Foundation).
-          </p>
-          {['GitHub Repository Sync', 'Google Drive Workspace', 'Android Device Bridge'].map(
-            (svc) => (
-              <div
-                key={svc}
-                style={{
-                  backgroundColor: 'var(--md-surface-container)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="p-4 rounded-2xl border flex items-center justify-between gap-3"
-              >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Cpu style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
                 <div>
-                  <div className="text-sm font-medium">{svc}</div>
-                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                    Belum terhubung (Phase 2+)
-                  </div>
+                  <h2 className="font-display font-semibold text-sm sm:text-base">
+                    OmniRoute &amp; Background Engine
+                  </h2>
+                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                    Agent: {omniRouteState.agentId} · Endpoint {omniRouteState.endpoint}
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  disabled
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-high)',
-                    color: 'var(--md-disabled)',
-                  }}
-                  className="min-h-[38px] px-3.5 rounded-xl text-xs font-medium cursor-not-allowed"
-                >
-                  Disconnected
-                </button>
               </div>
-            )
-          )}
+              <button
+                type="button"
+                onClick={() => {
+                  void refreshOmniRouteBackgroundSync('workmanager');
+                  showToast('Sinkronisasi WorkManager & Web Worker dijalankan.');
+                }}
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="min-h-[36px] px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 m3-pressable"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Sinkronkan
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              {[
+                { label: 'MCP Tools', val: String(omniRouteState.mcpToolsCount) },
+                { label: 'Palet Tema', val: `${omniRouteState.paletteCount} Resmi` },
+                { label: 'Model Aktif', val: omniRouteState.activeModel.split('/').pop() || 'auto' },
+                {
+                  label: 'Monet Seed',
+                  val: nativeDynamicSeedHex || settings.dynamicSeedHex,
+                },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container)',
+                    borderColor: 'var(--md-outline-variant)',
+                  }}
+                  className="p-3 rounded-2xl border"
+                >
+                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px]">
+                    {stat.label}
+                  </div>
+                  <div className="font-semibold font-mono truncate mt-0.5">{stat.val}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="rounded-[28px] border p-5 sm:p-6 space-y-3 nawak-card-surface"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3
+                  style={{ color: 'var(--md-primary)' }}
+                  className="font-display font-semibold text-sm"
+                >
+                  Katalog {mcpTools.length} MCP Tools &amp; Android 17 AppFunctions
+                </h3>
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                  Tersedia untuk agen OmniRoute &amp; AppFunctions Android 17 (API 37).
+                </p>
+              </div>
+            </div>
+
+            <div className="max-h-[340px] overflow-y-auto space-y-2 pr-1">
+              {mcpTools.map((tool) => (
+                <div
+                  key={tool.id}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container)',
+                    borderColor: 'var(--md-outline-variant)',
+                  }}
+                  className="p-3 rounded-2xl border flex items-center justify-between gap-3 nawak-cv-auto"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono font-semibold truncate">{tool.name}</span>
+                      <span
+                        style={{
+                          backgroundColor: 'var(--md-primary-container)',
+                          color: 'var(--md-on-primary-container)',
+                        }}
+                        className="px-2 py-0.5 rounded-full text-[10px] font-medium uppercase shrink-0"
+                      >
+                        {tool.category}
+                      </span>
+                    </div>
+                    <p
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="text-[11px] mt-0.5 line-clamp-2"
+                    >
+                      {tool.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void executeMcpTool(tool.id)}
+                    aria-label={`Uji ${tool.name}`}
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-high)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                    className="min-h-[34px] px-3 rounded-xl text-[11px] font-medium inline-flex items-center gap-1 shrink-0 hover:bg-[var(--md-selected)] m3-pressable"
+                  >
+                    <Play className="w-3 h-3" />
+                    Uji
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       );
     }
@@ -1831,7 +2026,7 @@ export const AboutHelpView: React.FC = () => {
           className="space-y-2 text-sm list-disc pl-5"
         >
           <li>
-            Alur Onboarding 6 langkah beserta pilihan 6 palet (termasuk Material You) &amp; 34 ikon
+            Alur Onboarding 6 langkah beserta pilihan 13 palet (termasuk Material You) &amp; 34 ikon
             peluncur.
           </li>
           <li>Router deterministik di Beranda &amp; NawakVoice ke Ngobrol atau Studio.</li>

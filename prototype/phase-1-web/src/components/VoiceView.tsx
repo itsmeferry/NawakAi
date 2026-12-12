@@ -3,23 +3,34 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Bluetooth,
+  Check,
+  Headphones,
   Keyboard,
   Layers,
   MessageSquare,
   Mic,
   Pause,
+  PictureInPicture2,
   Play,
+  RefreshCw,
   ShieldCheck,
+  Speaker,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { routeIntent } from '../services/intentRouter';
+import { analyzeAudioBinsOffThread } from '../services/omniRouteMcp';
 import { useApp } from '../state/AppContext';
 import type { RoutingResult, VoiceState } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { triggerHapticLight } from '../utils/nativeBridge';
+import {
+  configureAssistantAudioRouting,
+  enterInteractiveVoicePip,
+  triggerHapticLight,
+} from '../utils/nativeBridge';
 import { VoiceOrb } from './VoiceOrb';
 
 export const VoiceView: React.FC = () => {
@@ -33,6 +44,10 @@ export const VoiceView: React.FC = () => {
     draftComposerText,
     setDraftComposerText,
     showToast,
+    audioDevices,
+    selectedAudioDeviceId,
+    refreshAudioDevices,
+    selectAudioDevice,
   } = useApp();
 
   const t = COPY[activeLanguage];
@@ -40,6 +55,7 @@ export const VoiceView: React.FC = () => {
   const [transcript, setTranscript] = useState('');
   const [assistantSpeech, setAssistantSpeech] = useState<string>(t.voiceGreeting);
   const [speakerOn, setSpeakerOn] = useState(true);
+  const [audioSheetOpen, setAudioSheetOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [keyboardInput, setKeyboardInput] = useState('');
   const [liveMicActive, setLiveMicActive] = useState(false);
@@ -159,32 +175,29 @@ export const VoiceView: React.FC = () => {
       streamRef.current = stream;
       audioCtxRef.current = ctx;
       setLiveMicActive(true);
+      if (settings.assistantAudioFocus) {
+        void configureAssistantAudioRouting({
+          enabled: true,
+          preferBluetooth: settings.bluetoothAutoRoute,
+        });
+      }
 
       const data = new Uint8Array(analyser.frequencyBinCount);
       let lastEmit = 0;
+      let workerInFlight = false;
       const loop = (now: number) => {
-        if (now - lastEmit >= 42) {
+        if (now - lastEmit >= 42 && !workerInFlight) {
           lastEmit = now;
+          workerInFlight = true;
           analyser.getByteFrequencyData(data);
-          let sum = 0;
-          let low = 0;
-          let mid = 0;
-          let high = 0;
-          const len = data.length || 1;
-          for (let i = 0; i < len; i++) {
-            const val = data[i] / 255;
-            sum += val;
-            if (i < len * 0.25) low += val;
-            else if (i < len * 0.6) mid += val;
-            else high += val;
-          }
-          const avg = Math.min(1, (sum / len) * 2.2);
-          setAudioLevel(avg);
-          setBands([
-            Math.min(1, (low / Math.max(1, len * 0.25)) * 1.8),
-            Math.min(1, (mid / Math.max(1, len * 0.35)) * 2.0),
-            Math.min(1, (high / Math.max(1, len * 0.4)) * 2.2),
-          ]);
+          void analyzeAudioBinsOffThread(data)
+            .then((res) => {
+              setAudioLevel(res.audioLevel);
+              setBands(res.bands);
+            })
+            .finally(() => {
+              workerInFlight = false;
+            });
         }
         rafRef.current = requestAnimationFrame(loop);
       };
@@ -323,13 +336,17 @@ export const VoiceView: React.FC = () => {
     'Bantu saya',
   ];
 
+  const activeAudioDevice =
+    audioDevices.find((d) => d.id === selectedAudioDeviceId) ?? audioDevices[0];
+
   return (
     <div
       style={{
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--native-ime-bottom, 0px))',
       }}
-      className="flex-1 min-h-0 flex flex-col justify-between px-4 sm:px-6 py-3.5 pt-safe pb-safe relative overflow-y-auto overflow-x-hidden"
+      className="flex-1 min-h-0 flex flex-col justify-between px-4 sm:px-6 py-3.5 pt-safe relative overflow-y-auto overflow-x-hidden"
     >
       {/* Subtle bottom atmospheric glow bound to active palette orb glow */}
       <div
@@ -338,8 +355,8 @@ export const VoiceView: React.FC = () => {
         className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[520px] h-[280px] rounded-full blur-3xl opacity-35"
       />
 
-      {/* Top Bar */}
-      <header className="relative z-10 w-full max-w-2xl mx-auto flex items-center justify-between gap-3">
+      {/* Top Bar (solid surfaces to avoid backdrop-filter issues over WebGL canvas) */}
+      <header className="relative z-10 w-full max-w-2xl mx-auto flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => {
@@ -353,42 +370,178 @@ export const VoiceView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
+          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
 
-        <div
+        <button
+          type="button"
+          onClick={() => {
+            void refreshAudioDevices();
+            setAudioSheetOpen((prev) => !prev);
+          }}
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="px-4 py-1.5 rounded-full border text-xs font-medium flex items-center gap-2 nawak-card-surface"
+          className="px-3.5 py-2 rounded-full border text-xs font-medium flex items-center gap-2 m3-transition m3-pressable hover:bg-[var(--md-selected)] max-w-[230px]"
         >
-          <span className="font-semibold">NawakVoice</span>
-          <span style={{ color: 'var(--md-on-surface-variant)' }}>
-            · {liveMicActive ? 'Mic Visualizer' : 'Preview'}
+          {activeAudioDevice?.type === 'bluetooth' ? (
+            <Bluetooth className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--md-primary)' }} />
+          ) : activeAudioDevice?.type === 'wired' ? (
+            <Headphones className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--md-primary)' }} />
+          ) : (
+            <Speaker className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--md-primary)' }} />
+          )}
+          <span className="truncate font-semibold">
+            {activeAudioDevice?.label || 'NawakVoice'}
           </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setSpeakerOn((s) => !s);
-            showToast(speakerOn ? 'Audio output dimatikan (Demo)' : 'Audio output aktif (Demo)');
-          }}
-          aria-label="Toggle audio output"
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            borderColor: 'var(--md-outline-variant)',
-            color: speakerOn ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
-          }}
-          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
-        >
-          {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
         </button>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await enterInteractiveVoicePip();
+              if (res.active) {
+                showToast('NawakVoice aktif di Interactive Picture-in-Picture.');
+              } else {
+                showToast('Mode Picture-in-Picture tersedia di Android 17 atau browser desktop.');
+              }
+            }}
+            aria-label="Masuk Picture-in-Picture"
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+          >
+            <PictureInPicture2 className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSpeakerOn((s) => !s);
+              showToast(speakerOn ? 'Audio output dimatikan (Demo)' : 'Audio output aktif (Demo)');
+            }}
+            aria-label="Toggle audio output"
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: speakerOn ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
+            }}
+            className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+          >
+            {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+          </button>
+        </div>
       </header>
+
+      {/* Audio Output / Bluetooth Routing Sheet */}
+      <AnimatePresence>
+        {audioSheetOpen && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.16 }}
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="relative z-20 w-full max-w-md mx-auto mt-2 p-3.5 rounded-2xl border shadow-lg space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold">Output Audio & Bluetooth (Android 17)</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void refreshAudioDevices()}
+                  aria-label="Segarkan perangkat audio"
+                  className="p-1.5 rounded-lg hover:bg-[var(--md-selected)]"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAudioSheetOpen(false)}
+                  aria-label="Tutup pemilih audio"
+                  className="p-1.5 rounded-lg hover:bg-[var(--md-selected)]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              {audioDevices.map((dev) => {
+                const selected = dev.id === selectedAudioDeviceId;
+                return (
+                  <button
+                    key={dev.id}
+                    type="button"
+                    onClick={() => {
+                      void selectAudioDevice(dev.id);
+                      setAudioSheetOpen(false);
+                    }}
+                    style={{
+                      backgroundColor: selected
+                        ? 'var(--md-primary-container)'
+                        : 'var(--md-surface-container)',
+                      color: selected
+                        ? 'var(--md-on-primary-container)'
+                        : 'var(--md-on-surface)',
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-xs font-medium m3-transition"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      {dev.type === 'bluetooth' ? (
+                        <Bluetooth className="w-4 h-4 shrink-0" />
+                      ) : dev.type === 'wired' ? (
+                        <Headphones className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <Speaker className="w-4 h-4 shrink-0" />
+                      )}
+                      <span className="truncate">{dev.label}</span>
+                    </span>
+                    {selected && <Check className="w-4 h-4 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !settings.assistantAudioFocus;
+                updateSettings({ assistantAudioFocus: next });
+                void configureAssistantAudioRouting({
+                  enabled: next,
+                  preferBluetooth: settings.bluetoothAutoRoute,
+                });
+                showToast(
+                  next
+                    ? 'Fokus audio asisten (MODE_IN_COMMUNICATION) diaktifkan.'
+                    : 'Fokus audio asisten dimatikan.'
+                );
+              }}
+              style={{
+                backgroundColor: 'var(--md-surface-container)',
+                color: 'var(--md-on-surface-variant)',
+              }}
+              className="w-full px-3 py-2 rounded-xl text-[11px] flex items-center justify-between"
+            >
+              <span>Mode Audio Asisten (SCO / BLE)</span>
+              <strong style={{ color: 'var(--md-primary)' }}>
+                {settings.assistantAudioFocus ? 'Aktif' : 'Nonaktif'}
+              </strong>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Center Interactive Voice-Reactive Orb & Transcript */}
       <main className="relative z-10 flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-center py-3 space-y-4 text-center">
@@ -424,7 +577,7 @@ export const VoiceView: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="w-full max-w-md p-5 rounded-3xl border space-y-4 text-left nawak-card-surface shadow-lg"
+            className="w-full max-w-md p-5 rounded-3xl border space-y-4 text-left shadow-lg"
           >
             <div style={{ color: 'var(--md-primary)' }} className="flex items-center gap-2.5">
               <ShieldCheck className="w-5 h-5 shrink-0" />
@@ -519,7 +672,7 @@ export const VoiceView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="w-full max-w-md p-4 rounded-2xl border text-left space-y-3 nawak-card-surface shadow-sm"
+              className="w-full max-w-md p-4 rounded-2xl border text-left space-y-3 shadow-sm"
             >
               <div
                 style={{ color: 'var(--md-on-surface-variant)' }}
@@ -682,10 +835,10 @@ export const VoiceView: React.FC = () => {
                 setKeyboardOpen(false);
               }}
               style={{
-                backgroundColor: 'var(--md-composer-surface)',
+                backgroundColor: 'var(--md-surface-container-low)',
                 borderColor: 'var(--md-outline-variant)',
               }}
-              className="flex items-center gap-2 p-2 rounded-2xl border shadow-md nawak-card-surface"
+              className="flex items-center gap-2 p-2 rounded-2xl border shadow-md"
             >
               <input
                 type="text"
