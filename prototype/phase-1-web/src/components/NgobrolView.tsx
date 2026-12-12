@@ -41,7 +41,7 @@ import { getAdaptiveZigZagRecommendations } from '../services/recommendationEngi
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { triggerHapticLight } from '../utils/nativeBridge';
+import { copyTextSafely, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 
 interface SpeechRecognitionAlternative {
@@ -406,24 +406,34 @@ export const NgobrolView: React.FC = () => {
     window.setTimeout(() => textareaRef.current?.focus(), 80);
   };
 
-  const handleCopy = (id: string, text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedId(id);
-    showToast('Teks disalin ke clipboard.');
-    window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+  const handleCopy = async (id: string, text: string) => {
+    const copied = await copyTextSafely(text);
+    if (copied) {
+      setCopiedId(id);
+      showToast('Teks disalin ke clipboard.');
+      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } else {
+      showToast('Tidak dapat menyalin otomatis di browser ini.');
+    }
   };
 
   const handleShare = async (text: string) => {
-    if (typeof navigator !== 'undefined' && 'share' in navigator) {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: 'NawakAi', text });
         return;
-      } catch {
-        // Fallback to clipboard copy
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
       }
     }
-    navigator.clipboard?.writeText(text);
-    showToast('Respons disalin untuk dibagikan.');
+    const copied = await copyTextSafely(text);
+    showToast(
+      copied
+        ? 'Respons disalin untuk dibagikan.'
+        : 'Berbagi tidak tersedia; silakan salin teks secara manual.'
+    );
   };
 
   const handleReadAloud = (msgId: string, text: string) => {

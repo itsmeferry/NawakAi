@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.9.0-beta` / Build `13`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.9.1-beta` / Build `14`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |

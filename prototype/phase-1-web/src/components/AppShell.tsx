@@ -29,7 +29,7 @@ import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
+import { copyTextSafely, isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { OfflineIndicator, PWAInstallButton } from './PWAInstallBanner';
 
@@ -995,9 +995,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             >
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(previewArtifact.previewContent);
-                  showToast('Isi artifact disalin.');
+                onClick={async () => {
+                  const copied = await copyTextSafely(previewArtifact.previewContent);
+                  showToast(
+                    copied ? 'Isi artifact disalin.' : 'Gagal menyalin isi artifact.'
+                  );
                 }}
                 style={{
                   borderColor: 'var(--md-outline-variant)',

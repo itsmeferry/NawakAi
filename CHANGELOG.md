@@ -8,6 +8,11 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.9.1-beta] - 2026-12-12
+
+### Fixed
+- **Safe Clipboard & Share Fallback (`v0.9.1-beta`, Build 14)**: Menambahkan helper `copyTextSafely` di `nativeBridge.ts` untuk menangani `NotAllowedError` saat dokumen tidak fokus (misalnya setelah menutup dialog `navigator.share`), dengan fallback `execCommand("copy")` yang aman di `NgobrolView` dan `AppShell`.
+
 ## [0.9.0-beta] - 2026-12-12
 
 ### Added
