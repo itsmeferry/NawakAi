@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   FileCode2,
@@ -8,13 +8,23 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { LibraryItem } from '../types/nawakai';
 
 export const HistoryView: React.FC = () => {
-  const { conversations, setActiveConversationId, navigate, deleteConversation } = useApp();
+  const { conversations, setActiveConversationId, navigate, deleteConversation, reducedMotion } = useApp();
   const [query, setQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setConfirmDeleteId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmDeleteId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -121,61 +131,84 @@ export const HistoryView: React.FC = () => {
         </div>
       )}
 
-      {confirmDeleteId && (
-        <div
-          style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
+      <AnimatePresence>
+        {confirmDeleteId && (
+          <motion.div
+            key="history-delete-backdrop"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setConfirmDeleteId(null);
             }}
-            className="w-full max-w-sm rounded-2xl border p-5 space-y-4 shadow-2xl"
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
           >
-            <h2 className="font-display font-bold text-base">Hapus percakapan ini?</h2>
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-              Tindakan ini menghapus riwayat demo dari penyimpanan lokal browser.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteId(null)}
-                style={{
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  deleteConversation(confirmDeleteId);
-                  setConfirmDeleteId(null);
-                }}
-                style={{
-                  backgroundColor: 'var(--md-error)',
-                  color: 'var(--md-on-error)',
-                }}
-                className="min-h-[40px] px-4 rounded-xl text-xs font-medium"
-              >
-                Hapus
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full max-w-sm rounded-2xl border p-5 space-y-4 shadow-2xl"
+            >
+              <h2 className="font-display font-bold text-base">Hapus percakapan ini?</h2>
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                Tindakan ini menghapus riwayat demo dari penyimpanan lokal browser.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(null)}
+                  style={{
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteConversation(confirmDeleteId);
+                    setConfirmDeleteId(null);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-error)',
+                    color: 'var(--md-on-error)',
+                  }}
+                  className="min-h-[40px] px-4 rounded-xl text-xs font-medium"
+                >
+                  Hapus
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
 
 export const LibraryView: React.FC = () => {
-  const { library, deleteLibraryItem, setPreviewArtifact } = useApp();
+  const { library, deleteLibraryItem, setPreviewArtifact, reducedMotion } = useApp();
   const [filterKind, setFilterKind] = useState<'all' | LibraryItem['kind']>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setConfirmDeleteId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmDeleteId]);
 
   const filtered = useMemo(() => {
     if (filterKind === 'all') return library;
@@ -193,7 +226,7 @@ export const LibraryView: React.FC = () => {
         </h1>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div data-no-drawer-swipe="true" className="flex gap-1.5 overflow-x-auto pb-1 touch-pan-x">
         {(['all', 'document', 'brief', 'code', 'image'] as const).map((k) => {
           const active = filterKind === k;
           return (
@@ -214,7 +247,7 @@ export const LibraryView: React.FC = () => {
                       color: 'var(--md-on-surface-variant)',
                     }
               }
-              className="min-h-[38px] px-3.5 rounded-xl border text-xs font-medium capitalize m3-transition m3-pressable"
+              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium capitalize m3-transition m3-pressable"
             >
               {k === 'all' ? 'Semua' : k}
             </button>
@@ -305,53 +338,67 @@ export const LibraryView: React.FC = () => {
         </div>
       )}
 
-      {confirmDeleteId && (
-        <div
-          style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
+      <AnimatePresence>
+        {confirmDeleteId && (
+          <motion.div
+            key="library-delete-backdrop"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setConfirmDeleteId(null);
             }}
-            className="w-full max-w-sm rounded-2xl border p-5 space-y-4 shadow-2xl"
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
           >
-            <h2 className="font-display font-bold text-base">Hapus file dari Library?</h2>
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-              File demo lokal ini akan dihapus dari browser Anda.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteId(null)}
-                style={{
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  deleteLibraryItem(confirmDeleteId);
-                  setConfirmDeleteId(null);
-                }}
-                style={{
-                  backgroundColor: 'var(--md-error)',
-                  color: 'var(--md-on-error)',
-                }}
-                className="min-h-[40px] px-4 rounded-xl text-xs font-medium"
-              >
-                Hapus
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full max-w-sm rounded-2xl border p-5 space-y-4 shadow-2xl"
+            >
+              <h2 className="font-display font-bold text-base">Hapus file dari Library?</h2>
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                File demo lokal ini akan dihapus dari browser Anda.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(null)}
+                  style={{
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteLibraryItem(confirmDeleteId);
+                    setConfirmDeleteId(null);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-error)',
+                    color: 'var(--md-on-error)',
+                  }}
+                  className="min-h-[40px] px-4 rounded-xl text-xs font-medium"
+                >
+                  Hapus
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

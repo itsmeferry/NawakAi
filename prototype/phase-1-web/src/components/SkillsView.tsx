@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -17,6 +17,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { SkillCategory, SkillItem } from '../types/nawakai';
 
@@ -65,10 +66,19 @@ function renderSkillIcon(name: string) {
 }
 
 export const SkillsView: React.FC = () => {
-  const { skills, useSkill } = useApp();
+  const { skills, useSkill, reducedMotion } = useApp();
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'All' | SkillCategory>('All');
   const [selectedSkill, setSelectedSkill] = useState<SkillItem | null>(null);
+
+  useEffect(() => {
+    if (!selectedSkill) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedSkill(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedSkill]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -115,7 +125,7 @@ export const SkillsView: React.FC = () => {
           />
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div data-no-drawer-swipe="true" className="flex gap-1.5 overflow-x-auto pb-1 touch-pan-x">
           {CATEGORIES.map((cat) => {
             const active = selectedCategory === cat;
             return (
@@ -136,7 +146,7 @@ export const SkillsView: React.FC = () => {
                         color: 'var(--md-on-surface-variant)',
                       }
                 }
-                className="min-h-[38px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap m3-transition m3-pressable"
+                className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap m3-transition m3-pressable"
               >
                 {cat}
               </button>
@@ -234,103 +244,117 @@ export const SkillsView: React.FC = () => {
       )}
 
       {/* Skill Detail Sheet */}
-      {selectedSkill && (
-        <div
-          style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
+      <AnimatePresence>
+        {selectedSkill && (
+          <motion.div
+            key="skill-detail-backdrop"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedSkill(null);
             }}
-            className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 space-y-5 shadow-2xl"
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-primary-container)',
-                    color: 'var(--md-on-primary-container)',
-                  }}
-                  className="w-12 h-12 rounded-2xl flex items-center justify-center"
-                >
-                  {renderSkillIcon(selectedSkill.iconName)}
-                </div>
-                <div>
-                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                    {selectedSkill.category} · {selectedSkill.availability}
-                  </div>
-                  <h2 className="font-display font-bold text-lg">{selectedSkill.name}</h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedSkill(null)}
-                aria-label="Tutup detail skill"
-                className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
-              {selectedSkill.fullDescription}
-            </p>
-
-            <div
-              style={{ backgroundColor: 'var(--md-surface-container)' }}
-              className="p-4 rounded-2xl space-y-1"
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 space-y-5 shadow-2xl"
             >
-              <div
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="text-xs font-medium"
-              >
-                Contoh prompt yang akan diisikan:
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--md-primary-container)',
+                      color: 'var(--md-on-primary-container)',
+                    }}
+                    className="w-12 h-12 rounded-2xl flex items-center justify-center"
+                  >
+                    {renderSkillIcon(selectedSkill.iconName)}
+                  </div>
+                  <div>
+                    <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                      {selectedSkill.category} · {selectedSkill.availability}
+                    </div>
+                    <h2 className="font-display font-bold text-lg">{selectedSkill.name}</h2>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSkill(null)}
+                  aria-label="Tutup detail skill"
+                  className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <div className="text-sm font-medium">“{selectedSkill.samplePrompt}”</div>
-            </div>
 
-            {selectedSkill.availability === 'Coming soon' && (
-              <p style={{ color: 'var(--md-warning)' }} className="text-xs font-medium">
-                Skill ini masih berstatus Coming soon dan belum aktif di Phase 1.
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
+                {selectedSkill.fullDescription}
               </p>
-            )}
 
-            <div className="flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setSelectedSkill(null)}
-                style={{
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
+              <div
+                style={{ backgroundColor: 'var(--md-surface-container)' }}
+                className="p-4 rounded-2xl space-y-1"
               >
-                Tutup
-              </button>
-              <button
-                type="button"
-                disabled={selectedSkill.availability === 'Coming soon'}
-                onClick={() => {
-                  const target = selectedSkill;
-                  setSelectedSkill(null);
-                  useSkill(target);
-                }}
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="min-h-[44px] px-5 rounded-xl disabled:opacity-40 text-sm font-medium inline-flex items-center gap-2 m3-transition m3-pressable"
-              >
-                <span>Gunakan Skill</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                <div
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs font-medium"
+                >
+                  Contoh prompt yang akan diisikan:
+                </div>
+                <div className="text-sm font-medium">“{selectedSkill.samplePrompt}”</div>
+              </div>
+
+              {selectedSkill.availability === 'Coming soon' && (
+                <p style={{ color: 'var(--md-warning)' }} className="text-xs font-medium">
+                  Skill ini masih berstatus Coming soon dan belum aktif di Phase 1.
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSkill(null)}
+                  style={{
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedSkill.availability === 'Coming soon'}
+                  onClick={() => {
+                    const target = selectedSkill;
+                    setSelectedSkill(null);
+                    useSkill(target);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="min-h-[44px] px-5 rounded-xl disabled:opacity-40 text-sm font-medium inline-flex items-center gap-2 m3-transition m3-pressable"
+                >
+                  <span>Gunakan Skill</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

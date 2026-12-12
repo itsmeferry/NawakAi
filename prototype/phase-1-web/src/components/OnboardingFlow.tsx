@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,23 +14,37 @@ import {
   Sun,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { APP_COLOR_THEMES } from '../data/demoData';
 import { useApp } from '../state/AppContext';
+import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
 import type { FocusArea, LanguageCode, ThemeMode } from '../types/nawakai';
 import { NawakAppIcon } from './MascotAvatar';
 
 export const OnboardingFlow: React.FC = () => {
   const {
     onboarding,
+    settings,
+    updateSettings,
     updateOnboarding,
     setAppColorTheme,
     toggleFocusArea,
     completeOnboarding,
     activeColorTheme,
+    reducedMotion,
   } = useApp();
 
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [nicknameError, setNicknameError] = useState('');
+
+  useEffect(() => {
+    if (!showHowItWorks) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowHowItWorks(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showHowItWorks]);
 
   const step = onboarding.currentStep;
   const totalSteps = 6;
@@ -184,6 +198,14 @@ export const OnboardingFlow: React.FC = () => {
 
       {/* Step Content */}
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-4 flex flex-col justify-center">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
         {step === 0 && (
           <section className="space-y-7 py-4">
             <div className="flex items-center gap-4">
@@ -455,6 +477,40 @@ export const OnboardingFlow: React.FC = () => {
                   );
                 })}
               </div>
+
+              {activeColorTheme.id === 'material_you' && (
+                <div className="pt-1.5 space-y-1.5">
+                  <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs block">
+                    Seed Wallpaper Material You
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {MATERIAL_YOU_WALLPAPER_SEEDS.map((seed) => {
+                      const active =
+                        settings.dynamicSeedHex.toUpperCase() === seed.hex.toUpperCase();
+                      return (
+                        <button
+                          key={seed.hex}
+                          type="button"
+                          onClick={() =>
+                            updateSettings({ dynamicSeedHex: seed.hex, dynamicColorPreview: true })
+                          }
+                          aria-label={seed.label}
+                          title={`${seed.label} (${seed.hex})`}
+                          style={{
+                            backgroundColor: seed.hex,
+                            boxShadow: active
+                              ? '0 0 0 2px var(--md-background), 0 0 0 4px var(--md-primary)'
+                              : 'inset 0 0 0 1px rgba(0,0,0,0.12)',
+                          }}
+                          className="w-8 h-8 rounded-full inline-flex items-center justify-center m3-transition m3-pressable"
+                        >
+                          {active && <Check className="w-3.5 h-3.5 text-white drop-shadow" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -681,6 +737,8 @@ export const OnboardingFlow: React.FC = () => {
             </div>
           </section>
         )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Bottom Action Bar */}
@@ -714,70 +772,84 @@ export const OnboardingFlow: React.FC = () => {
       )}
 
       {/* How it works sheet */}
-      {showHowItWorks && (
-        <div
-          style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
+      <AnimatePresence>
+        {showHowItWorks && (
+          <motion.div
+            key="how-it-works-backdrop"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowHowItWorks(false);
             }}
-            className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 space-y-4 shadow-2xl"
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
-                <h2 className="font-display font-bold text-lg">Cara kerja NawakAi</h2>
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
+                  <h2 className="font-display font-bold text-lg">Cara kerja NawakAi</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowHowItWorks(false)}
+                  aria-label="Tutup"
+                  className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition hover:bg-[var(--md-selected)]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
+              <ol
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="space-y-3 text-sm leading-relaxed"
+              >
+                <li>
+                  <strong style={{ color: 'var(--md-on-surface)' }}>
+                    1. Sampaikan tujuan lewat teks atau suara:
+                  </strong>{' '}
+                  Sistem menganalisis intent dan menjelaskan ruang kerja yang cocok sebelum dijalankan.
+                </li>
+                <li>
+                  <strong style={{ color: 'var(--md-on-surface)' }}>
+                    2. Konteks tugas tetap terhubung:
+                  </strong>{' '}
+                  Pekerjaan yang dimulai di NawakVoice dapat langsung dilanjutkan di Ngobrol atau Studio.
+                </li>
+                <li>
+                  <strong style={{ color: 'var(--md-on-surface)' }}>
+                    3. Kontrol penuh di tangan Anda:
+                  </strong>{' '}
+                  Anda bisa mengubah tujuan workspace secara manual, dan aksi berisiko tinggi selalu meminta konfirmasi.
+                </li>
+              </ol>
               <button
                 type="button"
                 onClick={() => setShowHowItWorks(false)}
-                aria-label="Tutup"
-                className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition hover:bg-[var(--md-selected)]"
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="w-full min-h-[48px] rounded-2xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
               >
-                <X className="w-5 h-5" />
+                Mengerti
               </button>
-            </div>
-            <ol
-              style={{ color: 'var(--md-on-surface-variant)' }}
-              className="space-y-3 text-sm leading-relaxed"
-            >
-              <li>
-                <strong style={{ color: 'var(--md-on-surface)' }}>
-                  1. Sampaikan tujuan lewat teks atau suara:
-                </strong>{' '}
-                Sistem menganalisis intent dan menjelaskan ruang kerja yang cocok sebelum dijalankan.
-              </li>
-              <li>
-                <strong style={{ color: 'var(--md-on-surface)' }}>
-                  2. Konteks tugas tetap terhubung:
-                </strong>{' '}
-                Pekerjaan yang dimulai di NawakVoice dapat langsung dilanjutkan di Ngobrol atau Studio.
-              </li>
-              <li>
-                <strong style={{ color: 'var(--md-on-surface)' }}>
-                  3. Kontrol penuh di tangan Anda:
-                </strong>{' '}
-                Anda bisa mengubah tujuan workspace secara manual, dan aksi berisiko tinggi selalu meminta konfirmasi.
-              </li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => setShowHowItWorks(false)}
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-              }}
-              className="w-full min-h-[48px] rounded-2xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
-            >
-              Mengerti
-            </button>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

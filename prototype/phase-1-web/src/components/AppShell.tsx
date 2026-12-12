@@ -25,7 +25,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { animate, motion, useMotionValue, useTransform } from 'motion/react';
+import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
@@ -430,41 +430,50 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
 
         {/* Inline Expandable Search Input */}
-        {drawerSearchOpen && (
-          <div className="relative">
-            <Search
-              style={{ color: 'var(--md-on-surface-variant)' }}
-              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            />
-            <input
-              type="text"
-              inputMode="search"
-              role="searchbox"
-              autoFocus
-              value={drawerSearch}
-              onChange={(e) => setDrawerSearch(e.target.value)}
-              placeholder={t.searchChats}
-              aria-label={t.searchChats}
-              style={{
-                backgroundColor: 'var(--md-surface-container-high)',
-                color: 'var(--md-on-surface)',
-                borderColor: 'var(--md-outline-variant)',
-              }}
-              className="w-full min-h-[40px] pl-10 pr-8 rounded-full border text-sm focus:outline-none placeholder:opacity-65"
-            />
-            {drawerSearch && (
-              <button
-                type="button"
-                onClick={() => setDrawerSearch('')}
-                aria-label="Bersihkan pencarian"
+        <AnimatePresence initial={false}>
+          {drawerSearchOpen && (
+            <motion.div
+              key="drawer-search"
+              initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className="relative overflow-hidden"
+            >
+              <Search
                 style={{ color: 'var(--md-on-surface-variant)' }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        )}
+                className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+              <input
+                type="text"
+                inputMode="search"
+                role="searchbox"
+                autoFocus
+                value={drawerSearch}
+                onChange={(e) => setDrawerSearch(e.target.value)}
+                placeholder={t.searchChats}
+                aria-label={t.searchChats}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="w-full min-h-[40px] pl-10 pr-8 rounded-full border text-sm focus:outline-none placeholder:opacity-65"
+              />
+              {drawerSearch && (
+                <button
+                  type="button"
+                  onClick={() => setDrawerSearch('')}
+                  aria-label="Bersihkan pencarian"
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Clean Scrollable Navigation & Grouped History (Disematkan & Obrolan) */}
@@ -632,51 +641,58 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Floating Sticky Bottom Bar: Fully Transparent Backdrop + Detached "Obrolan" Pill & Clean Initials Circle */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pb-safe pt-4 bg-transparent">
         {/* Account & Utilities Popover above the avatar */}
-        {accountSheetOpen && (
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="pointer-events-auto mb-3 rounded-2xl border p-2 shadow-xl space-y-1"
-          >
-            <PWAInstallButton variant="drawer" />
-            <button
-              type="button"
-              onClick={() => {
-                setAccountSheetOpen(false);
-                navigate('profile');
+        <AnimatePresence>
+          {accountSheetOpen && (
+            <motion.div
+              key="account-sheet"
+              initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.96 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
               }}
-              className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
+              className="pointer-events-auto origin-bottom-right mb-3 rounded-2xl border p-2 shadow-xl space-y-1"
             >
-              <User style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-              <span className="truncate">{onboarding.nickname || 'Pengguna Lokal'} · Profil</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAccountSheetOpen(false);
-                navigate('settings');
-              }}
-              className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
-            >
-              <Settings style={{ color: 'var(--md-on-surface-variant)' }} className="w-4 h-4" />
-              <span>Pengaturan &amp; Tema Material You</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAccountSheetOpen(false);
-                navigate('about');
-              }}
-              className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
-            >
-              <HelpCircle style={{ color: 'var(--md-on-surface-variant)' }} className="w-4 h-4" />
-              <span>Bantuan &amp; Masukan</span>
-            </button>
-          </div>
-        )}
+              <PWAInstallButton variant="drawer" />
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountSheetOpen(false);
+                  navigate('profile');
+                }}
+                className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
+              >
+                <User style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+                <span className="truncate">{onboarding.nickname || 'Pengguna Lokal'} · Profil</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountSheetOpen(false);
+                  navigate('settings');
+                }}
+                className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
+              >
+                <Settings style={{ color: 'var(--md-on-surface-variant)' }} className="w-4 h-4" />
+                <span>Pengaturan &amp; Tema Material You</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountSheetOpen(false);
+                  navigate('about');
+                }}
+                className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
+              >
+                <HelpCircle style={{ color: 'var(--md-on-surface-variant)' }} className="w-4 h-4" />
+                <span>Bantuan &amp; Masukan</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="pointer-events-auto flex items-center justify-between gap-3">
           <button
@@ -949,96 +965,117 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </div>
 
       {/* Global Artifact Preview Modal */}
-      {previewArtifact && (
-        <div
-          style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
+      <AnimatePresence>
+        {previewArtifact && (
+          <motion.div
+            key="artifact-preview-backdrop"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPreviewArtifact(null);
             }}
-            className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl border p-6 max-h-[85vh] flex flex-col shadow-2xl"
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           >
-            <div
-              style={{ borderColor: 'var(--md-outline-variant)' }}
-              className="flex items-start justify-between gap-4 pb-4 border-b"
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl border p-6 max-h-[85vh] flex flex-col shadow-2xl"
             >
-              <div>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                  Artifact Preview · {previewArtifact.kind}
-                </p>
-                <h2 className="font-display font-bold text-lg mt-0.5">{previewArtifact.title}</h2>
+              <div
+                style={{ borderColor: 'var(--md-outline-variant)' }}
+                className="flex items-start justify-between gap-4 pb-4 border-b"
+              >
+                <div>
+                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                    Artifact Preview · {previewArtifact.kind}
+                  </p>
+                  <h2 className="font-display font-bold text-lg mt-0.5">{previewArtifact.title}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewArtifact(null)}
+                  aria-label="Tutup pratinjau artifact"
+                  className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center m3-transition hover:bg-[var(--md-selected)]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewArtifact(null)}
-                aria-label="Tutup pratinjau artifact"
-                className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center m3-transition hover:bg-[var(--md-selected)]"
+              <div className="flex-1 overflow-y-auto py-4">
+                <pre
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="whitespace-pre-wrap text-sm font-sans leading-relaxed"
+                >
+                  {previewArtifact.previewContent}
+                </pre>
+              </div>
+              <div
+                style={{ borderColor: 'var(--md-outline-variant)' }}
+                className="pt-4 border-t flex justify-end gap-2"
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto py-4">
-              <pre
-                style={{ color: 'var(--md-on-surface)' }}
-                className="whitespace-pre-wrap text-sm font-sans leading-relaxed"
-              >
-                {previewArtifact.previewContent}
-              </pre>
-            </div>
-            <div
-              style={{ borderColor: 'var(--md-outline-variant)' }}
-              className="pt-4 border-t flex justify-end gap-2"
-            >
-              <button
-                type="button"
-                onClick={async () => {
-                  const copied = await copyTextSafely(previewArtifact.previewContent);
-                  showToast(
-                    copied ? 'Isi artifact disalin.' : 'Gagal menyalin isi artifact.'
-                  );
-                }}
-                style={{
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="min-h-[44px] px-4 rounded-xl border text-sm font-medium m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-              >
-                Salin isi
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewArtifact(null)}
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="min-h-[44px] px-5 rounded-xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const copied = await copyTextSafely(previewArtifact.previewContent);
+                    showToast(
+                      copied ? 'Isi artifact disalin.' : 'Gagal menyalin isi artifact.'
+                    );
+                  }}
+                  style={{
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+                >
+                  Salin isi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewArtifact(null)}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="min-h-[44px] px-5 rounded-xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
+                >
+                  Tutup
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Global Toast */}
-      {toastMessage && (
-        <div
-          role="status"
-          style={{
-            backgroundColor: 'var(--md-inverse-surface)',
-            color: 'var(--md-inverse-on-surface)',
-            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)',
-          }}
-          className="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-medium shadow-lg max-w-[90vw] text-center m3-transition"
-        >
-          {toastMessage}
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            key={toastMessage}
+            role="status"
+            initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.96 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            style={{
+              backgroundColor: 'var(--md-inverse-surface)',
+              color: 'var(--md-inverse-on-surface)',
+              bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)',
+            }}
+            className="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-medium shadow-lg max-w-[90vw] text-center"
+          >
+            {toastMessage}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

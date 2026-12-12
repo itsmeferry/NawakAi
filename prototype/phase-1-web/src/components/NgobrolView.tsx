@@ -178,9 +178,11 @@ export const NgobrolView: React.FC = () => {
   const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [isMultiline, setIsMultiline] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
+  const [composerOverlayHeight, setComposerOverlayHeight] = useState(112);
   const [shuffleSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const composerOverlayRef = useRef<HTMLDivElement | null>(null);
   const composerBoxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const mirrorRef = useRef<HTMLSpanElement | null>(null);
@@ -195,6 +197,8 @@ export const NgobrolView: React.FC = () => {
 
   const hasMessages = Boolean(activeConv && activeConv.messages.length > 0);
   const greetingName = onboarding.nickname || 'Nawak';
+  const hasDraftInput = Boolean(inputText.trim() || attachments.length > 0);
+  const isComposerExpanded = isMultiline || attachments.length > 0 || activeToolMode !== null;
 
   useEffect(() => {
     if (draftComposerText) {
@@ -211,8 +215,14 @@ export const NgobrolView: React.FC = () => {
     const mirror = mirrorRef.current;
     if (!el) return;
 
-    el.style.height = 'auto';
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 26), 160);
+    const maxViewportBox =
+      typeof window !== 'undefined'
+        ? Math.min(176, Math.max(96, Math.floor((window.visualViewport?.height ?? window.innerHeight) * 0.28)))
+        : 168;
+
+    el.style.height = '0px';
+    const measuredScroll = el.scrollHeight;
+    const nextHeight = Math.min(Math.max(measuredScroll, 26), maxViewportBox);
     el.style.height = `${nextHeight}px`;
 
     if (inputText.length === 0) {
@@ -222,18 +232,32 @@ export const NgobrolView: React.FC = () => {
 
     const hasNewline = inputText.includes('\n');
     const boxWidth = box?.clientWidth ?? el.clientWidth;
-    // Available text width inside single-row pill: capsule width minus left padding (16) and right controls (~100)
-    const compactAvailableWidth = Math.max(120, boxWidth - 118);
+    // Available text width inside single-row pill: capsule width minus left padding (16) and right controls (~106)
+    const compactAvailableWidth = Math.max(110, boxWidth - 122);
     const mirrorWidth = mirror?.offsetWidth ?? 0;
 
     if (!isMultiline) {
-      if (hasNewline || el.scrollHeight > 38 || (mirrorWidth > 0 && mirrorWidth > compactAvailableWidth - 8)) {
+      if (hasNewline || measuredScroll > 36 || (mirrorWidth > 0 && mirrorWidth > compactAvailableWidth - 8)) {
         setIsMultiline(true);
       }
     } else if (!hasNewline && mirrorWidth > 0 && mirrorWidth < compactAvailableWidth - 28) {
       setIsMultiline(false);
     }
-  }, [inputText, isMultiline]);
+  }, [inputText, isMultiline, isComposerExpanded, attachments.length, activeToolMode]);
+
+  useEffect(() => {
+    const el = composerOverlayRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.ceil(el.getBoundingClientRect().height);
+      if (next > 0) setComposerOverlayHeight(next);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isComposerExpanded, attachments.length, activeToolMode, keyboardInset]);
 
   useEffect(() => {
     const vv = window.visualViewport;
@@ -533,10 +557,6 @@ export const NgobrolView: React.FC = () => {
     },
   ];
 
-  const hasDraftInput = Boolean(inputText.trim() || attachments.length > 0);
-  // Expanded 2-row Gemini composer ONLY when multiline, media attached, or tool selected (never jumps on empty focus)
-  const isComposerExpanded = isMultiline || attachments.length > 0 || activeToolMode !== null;
-
   return (
     <div
       style={{
@@ -617,107 +637,116 @@ export const NgobrolView: React.FC = () => {
             <MoreHorizontal className="w-5 h-5" />
           </button>
 
-          {openHeaderMenu && (
-            <div
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="absolute right-0 top-11 w-64 rounded-2xl border shadow-xl p-2 space-y-1 z-40"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  navigate('home');
-                  setOpenHeaderMenu(false);
+          <AnimatePresence>
+            {openHeaderMenu && (
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: -6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: -6 }}
+                transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
+                className="absolute right-0 top-11 w-64 rounded-2xl border shadow-xl p-2 space-y-1 z-40 origin-top-right nawak-card-surface"
               >
-                <Home style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-                Kembali ke Beranda
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  createNewChat();
-                  setOpenHeaderMenu(false);
-                }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
-              >
-                <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-                Obrolan baru
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSimulateNextError((v) => !v);
-                  setOpenHeaderMenu(false);
-                  showToast(
-                    !simulateNextError
-                      ? 'Simulasi error diaktifkan untuk pesan berikutnya.'
-                      : 'Simulasi error dimatikan.'
-                  );
-                }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center justify-between m3-transition"
-              >
-                <span>Uji Error &amp; Retry</span>
-                <span
-                  style={{ color: 'var(--md-primary)' }}
-                  className="text-[11px] font-mono font-semibold"
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('home');
+                    setOpenHeaderMenu(false);
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
                 >
-                  {simulateNextError ? 'ON' : 'OFF'}
-                </span>
-              </button>
-              <div
-                style={{ borderColor: 'var(--md-outline-variant)' }}
-                className="pt-1 border-t"
-              >
-                <div
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="px-3 py-1 text-[11px]"
+                  <Home style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+                  Kembali ke Beranda
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    createNewChat();
+                    setOpenHeaderMenu(false);
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
                 >
-                  Pindah percakapan
-                </div>
-                <div className="max-h-40 overflow-y-auto space-y-0.5">
-                  {conversations.map((c) => {
-                    const isActive = activeConv?.id === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveConversationId(c.id);
-                          setOpenHeaderMenu(false);
-                        }}
-                        style={
-                          isActive
-                            ? {
-                                backgroundColor: 'var(--md-primary-container)',
-                                color: 'var(--md-on-primary-container)',
-                              }
-                            : undefined
-                        }
-                        className={`w-full text-left px-3 py-2 rounded-xl text-xs truncate m3-transition ${
-                          isActive ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
-                        }`}
-                      >
-                        {c.title}
-                      </button>
+                  <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+                  Obrolan baru
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSimulateNextError((v) => !v);
+                    setOpenHeaderMenu(false);
+                    showToast(
+                      !simulateNextError
+                        ? 'Simulasi error diaktifkan untuk pesan berikutnya.'
+                        : 'Simulasi error dimatikan.'
                     );
-                  })}
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center justify-between m3-transition"
+                >
+                  <span>Uji Error &amp; Retry</span>
+                  <span
+                    style={{ color: 'var(--md-primary)' }}
+                    className="text-[11px] font-mono font-semibold"
+                  >
+                    {simulateNextError ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                <div
+                  style={{ borderColor: 'var(--md-outline-variant)' }}
+                  className="pt-1 border-t"
+                >
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="px-3 py-1 text-[11px]"
+                  >
+                    Pindah percakapan
+                  </div>
+                  <div className="max-h-40 overflow-y-auto space-y-0.5">
+                    {conversations.map((c) => {
+                      const isActive = activeConv?.id === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveConversationId(c.id);
+                            setOpenHeaderMenu(false);
+                          }}
+                          style={
+                            isActive
+                              ? {
+                                  backgroundColor: 'var(--md-primary-container)',
+                                  color: 'var(--md-on-primary-container)',
+                                }
+                              : undefined
+                          }
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs truncate m3-transition ${
+                            isActive ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
+                          }`}
+                        >
+                          {c.title}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </header>
 
       {/* Main Scrollable Message Viewport */}
       <div
-        className={`relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 ${
-          isComposerExpanded ? 'pb-40 sm:pb-44' : 'pb-28 sm:pb-32'
-        }`}
+        onClick={() => {
+          if (openHeaderMenu) setOpenHeaderMenu(false);
+          if (openMoreMsgId) setOpenMoreMsgId(null);
+        }}
+        style={{ paddingBottom: `${Math.max(116, composerOverlayHeight + 16)}px` }}
+        className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6"
       >
         {!hasMessages ? (
           /* Clean Empty In-Chat Welcome with Auto-Scrambled Suggestion Cards */
@@ -836,7 +865,13 @@ export const NgobrolView: React.FC = () => {
           <div className="max-w-2xl mx-auto pt-3 space-y-6">
             {activeConv!.messages.map((msg, msgIdx) =>
               msg.role === 'user' ? (
-                <div key={msg.id} className="flex flex-col items-end gap-2">
+                <motion.div
+                  key={msg.id}
+                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col items-end gap-2"
+                >
                   {msg.attachments && msg.attachments.length > 0 && (
                     <div className="flex flex-wrap justify-end gap-2 max-w-[85%]">
                       {msg.attachments.map((att) =>
@@ -918,10 +953,16 @@ export const NgobrolView: React.FC = () => {
                   >
                     {msg.content}
                   </div>
-                </div>
+                </motion.div>
               ) : (
                 /* Assistant Message: Pure Background-Free Canvas Prose + Transparent Thinking Disclosure + Gemini Action Row */
-                <div key={msg.id} className="space-y-3 bg-transparent">
+                <motion.div
+                  key={msg.id}
+                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className="space-y-3 bg-transparent"
+                >
                   {msg.isError ? (
                     <div className="space-y-2.5 py-1 bg-transparent">
                       <div
@@ -1219,44 +1260,50 @@ export const NgobrolView: React.FC = () => {
                           <Volume2 className="w-4 h-4" />
                         </button>
 
-                        {openMoreMsgId === msg.id && (
-                          <div
-                            style={{
-                              backgroundColor: 'var(--md-surface-container-low)',
-                              borderColor: 'var(--md-outline-variant)',
-                              color: 'var(--md-on-surface)',
-                            }}
-                            className="absolute left-0 bottom-11 z-20 w-56 rounded-2xl border shadow-xl p-1.5 space-y-0.5"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                regenerateAssistantMessage(activeConv!.id, msg.id);
-                                setOpenMoreMsgId(null);
+                        <AnimatePresence>
+                          {openMoreMsgId === msg.id && (
+                            <motion.div
+                              initial={reducedMotion ? false : { opacity: 0, scale: 0.95, y: 6 }}
+                              animate={{ opacity: 1, scale: 1, y: 0 }}
+                              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.95, y: 6 }}
+                              transition={{ duration: reducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
+                              style={{
+                                backgroundColor: 'var(--md-surface-container-low)',
+                                borderColor: 'var(--md-outline-variant)',
+                                color: 'var(--md-on-surface)',
                               }}
-                              className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
+                              className="absolute left-0 bottom-11 z-20 w-56 rounded-2xl border shadow-xl p-1.5 space-y-0.5 origin-bottom-left nawak-card-surface"
                             >
-                              <RefreshCw
-                                style={{ color: 'var(--md-primary)' }}
-                                className="w-4 h-4"
-                              />
-                              Buat ulang respons
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleEscalateToStudio(
-                                  activeConv!.messages.find((m) => m.role === 'user')?.content ||
-                                    activeConv!.title
-                                )
-                              }
-                              className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
-                            >
-                              <Layers style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-                              Lanjutkan di NawakStudio
-                            </button>
-                          </div>
-                        )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  regenerateAssistantMessage(activeConv!.id, msg.id);
+                                  setOpenMoreMsgId(null);
+                                }}
+                                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
+                              >
+                                <RefreshCw
+                                  style={{ color: 'var(--md-primary)' }}
+                                  className="w-4 h-4"
+                                />
+                                Buat ulang respons
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleEscalateToStudio(
+                                    activeConv!.messages.find((m) => m.role === 'user')?.content ||
+                                      activeConv!.title
+                                  )
+                                }
+                                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center gap-2 m3-transition"
+                              >
+                                <Layers style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+                                Lanjutkan di NawakStudio
+                              </button>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </div>
 
                       {msgIdx === activeConv!.messages.length - 1 && !isGeneratingReply && (
@@ -1269,7 +1316,7 @@ export const NgobrolView: React.FC = () => {
                       )}
                     </>
                   )}
-                </div>
+                </motion.div>
               )
             )}
 
@@ -1354,30 +1401,41 @@ export const NgobrolView: React.FC = () => {
       </div>
 
       {/* Gemini Fullscreen Image Thumbnail Lightbox */}
-      {previewImageModal && (
-        <div
-          onClick={() => setPreviewImageModal(null)}
-          style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-50 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-3"
-        >
-          <div className="max-w-lg w-full flex items-center justify-between text-white">
-            <span className="text-sm font-medium truncate">{previewImageModal.name}</span>
-            <button
-              type="button"
-              onClick={() => setPreviewImageModal(null)}
-              className="w-9 h-9 rounded-full bg-white/15 inline-flex items-center justify-center"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <img
-            src={previewImageModal.url}
-            alt={previewImageModal.name}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[75vh] max-w-full rounded-2xl object-contain shadow-2xl"
-          />
-        </div>
-      )}
+      <AnimatePresence>
+        {previewImageModal && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.16 }}
+            onClick={() => setPreviewImageModal(null)}
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-3"
+          >
+            <div className="max-w-lg w-full flex items-center justify-between text-white">
+              <span className="text-sm font-medium truncate">{previewImageModal.name}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewImageModal(null)}
+                aria-label="Tutup pratinjau gambar"
+                className="w-10 h-10 rounded-full bg-white/15 inline-flex items-center justify-center hover:bg-white/25 m3-transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <motion.img
+              initial={reducedMotion ? false : { scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={reducedMotion ? undefined : { scale: 0.94, opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+              src={previewImageModal.url}
+              alt={previewImageModal.name}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[75vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Smooth, Spring-Driven, Responsive & Draggable Gemini '+' Sheet */}
       <AnimatePresence>
@@ -1698,15 +1756,16 @@ export const NgobrolView: React.FC = () => {
 
       {/* Bottom Floating Gemini-Exact Dynamic Chatbox (Detached '+' Circle Preserved) */}
       <div
+        ref={composerOverlayRef}
         style={{
           paddingBottom:
             keyboardInset > 0
               ? `${keyboardInset + 10}px`
               : 'calc(env(safe-area-inset-bottom, 0px) + 0.85rem)',
           background:
-            'linear-gradient(to top, var(--md-background) 62%, transparent 100%)',
+            'linear-gradient(to top, var(--md-background) 78%, transparent 100%)',
         }}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-5"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-3.5"
       >
         <div className="max-w-2xl mx-auto relative pointer-events-auto">
           {/* Hidden File / Gallery / Camera Inputs */}
@@ -1905,23 +1964,27 @@ export const NgobrolView: React.FC = () => {
               <div
                 className={
                   isComposerExpanded
-                    ? 'flex flex-col gap-2 w-full'
-                    : 'flex items-center gap-1.5 w-full'
+                    ? 'flex flex-col gap-2 w-full min-w-0'
+                    : 'flex items-center gap-1.5 w-full min-w-0'
                 }
               >
                 <textarea
                   ref={textareaRef}
                   rows={1}
+                  enterKeyHint="enter"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                       e.preventDefault();
                       handleSend();
                     }
                   }}
                   placeholder="Tanya Nawak..."
-                  className="w-full flex-1 min-w-0 bg-transparent text-[15px] leading-[24px] resize-none max-h-[160px] overflow-y-auto focus:outline-none placeholder:opacity-60 py-0.5"
+                  style={{ minHeight: '26px' }}
+                  className={`w-full bg-transparent text-[15px] leading-[24px] resize-none max-h-[176px] overflow-y-auto overscroll-contain focus:outline-none placeholder:opacity-60 py-0.5 ${
+                    isComposerExpanded ? 'flex-none block' : 'flex-1 min-w-0'
+                  }`}
                 />
 
                 {/* Bottom / Trailing Actions */}

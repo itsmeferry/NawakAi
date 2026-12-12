@@ -14,6 +14,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { routeIntent } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
 import type { RoutingResult, VoiceState } from '../types/nawakai';
@@ -29,6 +30,8 @@ export const VoiceView: React.FC = () => {
     settings,
     updateSettings,
     createRoutedTask,
+    draftComposerText,
+    setDraftComposerText,
     showToast,
   } = useApp();
 
@@ -42,6 +45,9 @@ export const VoiceView: React.FC = () => {
   const [liveMicActive, setLiveMicActive] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [bands, setBands] = useState<[number, number, number]>([0, 0, 0]);
+  const [orbSize, setOrbSize] = useState(() =>
+    typeof window !== 'undefined' && window.innerHeight < 700 ? 196 : 240
+  );
 
   const [routedResult, setRoutedResult] = useState<{
     routing: RoutingResult;
@@ -79,11 +85,24 @@ export const VoiceView: React.FC = () => {
   };
 
   useEffect(() => {
+    const updateSize = () => {
+      setOrbSize(window.innerHeight < 700 ? 196 : 240);
+    };
+    window.addEventListener('resize', updateSize);
     return () => {
+      window.removeEventListener('resize', updateSize);
       clearTimers();
       stopAudioMonitoring();
     };
   }, [stopAudioMonitoring]);
+
+  useEffect(() => {
+    if (draftComposerText.trim()) {
+      setKeyboardInput(draftComposerText);
+      setKeyboardOpen(true);
+      setDraftComposerText('');
+    }
+  }, [draftComposerText, setDraftComposerText]);
 
   // Throttled (~24fps) organic audio envelope in scripted preview mode
   useEffect(() => {
@@ -375,7 +394,7 @@ export const VoiceView: React.FC = () => {
       <main className="relative z-10 flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-center py-3 space-y-4 text-center">
         <VoiceOrb
           state={voiceState}
-          size={240}
+          size={orbSize}
           audioLevel={audioLevel}
           bands={bands}
           onPressOrb={handleMicOrOrbTap}
@@ -487,113 +506,120 @@ export const VoiceView: React.FC = () => {
         )}
 
         {/* Routed Task Card */}
-        {routedResult && (
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="w-full max-w-md p-4 rounded-2xl border text-left space-y-3 nawak-card-surface shadow-sm"
-          >
-            <div
-              style={{ color: 'var(--md-on-surface-variant)' }}
-              className="flex items-center justify-between text-xs"
+        <AnimatePresence>
+          {routedResult && (
+            <motion.div
+              key="voice-routed-card"
+              initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full max-w-md p-4 rounded-2xl border text-left space-y-3 nawak-card-surface shadow-sm"
             >
-              <span>
-                Tujuan:{' '}
-                <strong style={{ color: 'var(--md-on-surface)' }}>
-                  {routedResult.routing.destination === 'STUDIO'
-                    ? 'NawakStudio'
-                    : routedResult.routing.destination === 'NGOBROL'
-                      ? 'NawakNgobrol'
-                      : 'Klarifikasi'}
-                </strong>
-              </span>
-              <span className="font-mono">PREVIEW_ONLY</span>
-            </div>
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-              {routedResult.routing.reason}
-            </p>
-
-            {routedResult.routing.requiresApproval && (
               <div
-                style={{
-                  backgroundColor: 'var(--md-warning-container)',
-                  color: 'var(--md-on-warning-container)',
-                }}
-                className="p-2.5 rounded-xl text-xs flex items-start gap-2"
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="flex items-center justify-between text-xs"
               >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{routedResult.routing.approvalReason}</span>
+                <span>
+                  Tujuan:{' '}
+                  <strong style={{ color: 'var(--md-on-surface)' }}>
+                    {routedResult.routing.destination === 'STUDIO'
+                      ? 'NawakStudio'
+                      : routedResult.routing.destination === 'NGOBROL'
+                        ? 'NawakNgobrol'
+                        : 'Klarifikasi'}
+                  </strong>
+                </span>
+                <span className="font-mono">PREVIEW_ONLY</span>
               </div>
-            )}
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                {routedResult.routing.reason}
+              </p>
 
-            <div className="flex flex-wrap gap-2 pt-1">
-              {(routedResult.routing.destination === 'NGOBROL' ||
-                routedResult.routing.destination === 'NEEDS_CLARIFICATION') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopAudioMonitoring();
-                    if (routedResult.routing.destination === 'NEEDS_CLARIFICATION') {
-                      createRoutedTask({
-                        prompt: transcript || 'Bantuan umum NawakNgobrol',
-                        originSurface: 'Voice',
-                        routing: routeIntent({
-                          text: transcript || 'Bantuan umum',
-                          originSurface: 'Voice',
-                          forcedMode: 'NGOBROL',
-                        }),
-                      });
-                    }
-                    navigate('ngobrol');
-                  }}
+              {routedResult.routing.requiresApproval && (
+                <div
                   style={{
-                    backgroundColor: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)',
+                    backgroundColor: 'var(--md-warning-container)',
+                    color: 'var(--md-on-warning-container)',
                   }}
-                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
+                  className="p-2.5 rounded-xl text-xs flex items-start gap-2"
                 >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  Lanjutkan di Ngobrol
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{routedResult.routing.approvalReason}</span>
+                </div>
               )}
 
-              {(routedResult.routing.destination === 'STUDIO' ||
-                routedResult.routing.destination === 'NEEDS_CLARIFICATION') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopAudioMonitoring();
-                    if (routedResult.routing.destination === 'NEEDS_CLARIFICATION') {
-                      createRoutedTask({
-                        prompt: transcript || 'Project baru dari NawakVoice',
-                        originSurface: 'Voice',
-                        routing: routeIntent({
-                          text: transcript || 'Project baru',
+              <div className="flex flex-wrap gap-2 pt-1">
+                {(routedResult.routing.destination === 'NGOBROL' ||
+                  routedResult.routing.destination === 'NEEDS_CLARIFICATION') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopAudioMonitoring();
+                      if (routedResult.routing.destination === 'NEEDS_CLARIFICATION') {
+                        createRoutedTask({
+                          prompt: transcript || 'Bantuan umum NawakNgobrol',
                           originSurface: 'Voice',
-                          forcedMode: 'STUDIO',
-                        }),
-                      });
-                    }
-                    navigate('studio');
-                  }}
-                  style={{
-                    backgroundColor: 'var(--md-secondary-container)',
-                    color: 'var(--md-on-secondary-container)',
-                  }}
-                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  Buka di Studio
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+                          routing: routeIntent({
+                            text: transcript || 'Bantuan umum',
+                            originSurface: 'Voice',
+                            forcedMode: 'NGOBROL',
+                          }),
+                        });
+                      }
+                      navigate('ngobrol');
+                    }}
+                    style={{
+                      backgroundColor: 'var(--md-primary)',
+                      color: 'var(--md-on-primary)',
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    Lanjutkan di Ngobrol
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                {(routedResult.routing.destination === 'STUDIO' ||
+                  routedResult.routing.destination === 'NEEDS_CLARIFICATION') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopAudioMonitoring();
+                      if (routedResult.routing.destination === 'NEEDS_CLARIFICATION') {
+                        createRoutedTask({
+                          prompt: transcript || 'Project baru dari NawakVoice',
+                          originSurface: 'Voice',
+                          routing: routeIntent({
+                            text: transcript || 'Project baru',
+                            originSurface: 'Voice',
+                            forcedMode: 'STUDIO',
+                          }),
+                        });
+                      }
+                      navigate('studio');
+                    }}
+                    style={{
+                      backgroundColor: 'var(--md-secondary-container)',
+                      color: 'var(--md-on-secondary-container)',
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    Buka di Studio
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Scripted Demo Triggers */}
         <div className="w-full max-w-lg space-y-2 pt-1">
@@ -638,43 +664,51 @@ export const VoiceView: React.FC = () => {
 
       {/* Bottom Controls */}
       <footer className="relative z-10 w-full max-w-md mx-auto pb-safe space-y-3">
-        {keyboardOpen && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!keyboardInput.trim()) return;
-              updateSettings({ micPermissionSimulated: true });
-              stopAudioMonitoring();
-              runScriptedCommand(keyboardInput.trim());
-              setKeyboardInput('');
-              setKeyboardOpen(false);
-            }}
-            style={{
-              backgroundColor: 'var(--md-composer-surface)',
-              borderColor: 'var(--md-outline-variant)',
-            }}
-            className="flex items-center gap-2 p-2 rounded-2xl border shadow-md nawak-card-surface"
-          >
-            <input
-              type="text"
-              value={keyboardInput}
-              onChange={(e) => setKeyboardInput(e.target.value)}
-              placeholder="Ketik perintah untuk NawakVoice..."
-              style={{ color: 'var(--md-on-surface)' }}
-              className="flex-1 bg-transparent px-2.5 text-sm placeholder:opacity-60 focus:outline-none"
-            />
-            <button
-              type="submit"
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
+        <AnimatePresence>
+          {keyboardOpen && (
+            <motion.form
+              key="voice-keyboard-form"
+              initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: 8 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!keyboardInput.trim()) return;
+                updateSettings({ micPermissionSimulated: true });
+                stopAudioMonitoring();
+                runScriptedCommand(keyboardInput.trim());
+                setKeyboardInput('');
+                setKeyboardOpen(false);
               }}
-              className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
+              style={{
+                backgroundColor: 'var(--md-composer-surface)',
+                borderColor: 'var(--md-outline-variant)',
+              }}
+              className="flex items-center gap-2 p-2 rounded-2xl border shadow-md nawak-card-surface"
             >
-              Kirim
-            </button>
-          </form>
-        )}
+              <input
+                type="text"
+                autoFocus
+                value={keyboardInput}
+                onChange={(e) => setKeyboardInput(e.target.value)}
+                placeholder="Ketik perintah untuk NawakVoice..."
+                style={{ color: 'var(--md-on-surface)' }}
+                className="flex-1 bg-transparent px-2.5 text-sm placeholder:opacity-60 focus:outline-none"
+              />
+              <button
+                type="submit"
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
+              >
+                Kirim
+              </button>
+            </motion.form>
+          )}
+        </AnimatePresence>
 
         <div
           style={{ color: 'var(--md-on-surface-variant)' }}

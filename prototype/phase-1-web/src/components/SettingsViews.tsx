@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Check,
@@ -13,14 +13,17 @@ import {
   MessageSquare,
   Mic,
   Palette,
+  Pipette,
   RefreshCw,
   RotateCcw,
   Send,
   Shield,
+  ShieldCheck,
   Sparkles,
   Trash2,
   User,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
 import { APP_CURRENT_VERSION, APP_VERSION_CODE } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
@@ -30,8 +33,60 @@ import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativ
 import { NawakAppIcon } from './MascotAvatar';
 import { PWAInstallButton } from './PWAInstallBanner';
 
+interface M3SwitchProps {
+  checked: boolean;
+  onChange: () => void;
+  ariaLabel: string;
+  reducedMotion?: boolean;
+}
+
+const M3Switch: React.FC<M3SwitchProps> = ({
+  checked,
+  onChange,
+  ariaLabel,
+  reducedMotion = false,
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={ariaLabel}
+    onClick={() => {
+      void triggerHapticLight(reducedMotion);
+      onChange();
+    }}
+    style={{
+      backgroundColor: checked ? 'var(--md-primary)' : 'var(--md-surface-container-highest)',
+      borderColor: checked ? 'var(--md-primary)' : 'var(--md-outline)',
+    }}
+    className={`relative w-[52px] h-[32px] rounded-full border p-1 inline-flex items-center shrink-0 m3-transition touch-manipulation ${
+      checked ? 'justify-end' : 'justify-start'
+    }`}
+  >
+    <motion.span
+      layout={!reducedMotion}
+      transition={
+        reducedMotion
+          ? { duration: 0 }
+          : { type: 'spring', stiffness: 520, damping: 32, mass: 0.7 }
+      }
+      style={{
+        backgroundColor: checked ? 'var(--md-on-primary)' : 'var(--md-outline)',
+        color: 'var(--md-primary)',
+      }}
+      className={`rounded-full inline-flex items-center justify-center shadow-xs ${
+        checked ? 'w-6 h-6' : 'w-4 h-4 ml-0.5'
+      }`}
+    >
+      {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+    </motion.span>
+  </button>
+);
+
 export const SettingsView: React.FC = () => {
   const {
+    activeLanguage,
+    reducedMotion,
     onboarding,
     updateOnboarding,
     setThemeMode,
@@ -59,6 +114,16 @@ export const SettingsView: React.FC = () => {
   } = useApp();
 
   const [confirmClearModal, setConfirmClearModal] = useState(false);
+  const isEn = activeLanguage === 'en';
+
+  useEffect(() => {
+    if (!confirmClearModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setConfirmClearModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmClearModal]);
 
   const groupedIcons = useMemo(() => {
     const featured = APP_ICON_STYLES.filter(
@@ -107,25 +172,31 @@ export const SettingsView: React.FC = () => {
     {
       id: 'notifications',
       label: 'Notifications',
-      subtitle: settings.notificationsEnabled ? 'Aktif (Simulasi)' : 'Nonaktif',
+      subtitle: settings.notificationsEnabled
+        ? isEn
+          ? 'Active (Real-time & OTA)'
+          : 'Aktif (Notifikasi & APK OTA)'
+        : isEn
+          ? 'Disabled'
+          : 'Nonaktif',
       icon: <Bell className="w-4 h-4" />,
     },
     {
       id: 'data',
-      label: 'Data Controls',
-      subtitle: 'Ekspor & hapus data demo lokal',
+      label: 'Workspace & Data',
+      subtitle: isEn ? 'Export, walkthrough & local reset' : 'Ekspor, panduan & reset data lokal',
       icon: <Database className="w-4 h-4" />,
     },
     {
       id: 'privacy',
-      label: 'Privacy & Permissions',
-      subtitle: 'Kontrol mikrofon & akses berkas',
+      label: 'Security & Privacy',
+      subtitle: isEn ? 'Microphone, files & local history' : 'Mikrofon, berkas & riwayat lokal',
       icon: <Shield className="w-4 h-4" />,
     },
     {
       id: 'connected',
       label: 'Connected Services',
-      subtitle: 'Semua layanan belum terhubung',
+      subtitle: isEn ? 'All services disconnected' : 'Semua layanan belum terhubung',
       icon: <Link2 className="w-4 h-4" />,
     },
     {
@@ -137,6 +208,7 @@ export const SettingsView: React.FC = () => {
   ];
 
   const handleSelectCategory = (id: SettingsSection) => {
+    void triggerHapticLight(reducedMotion);
     setActiveSection(id);
     setMobileDetailOpen(true);
   };
@@ -154,8 +226,12 @@ export const SettingsView: React.FC = () => {
     a.download = 'nawakai-phase1-demo-data.json';
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Data demo lokal berhasil diekspor.');
+    showToast(isEn ? 'Local demo data exported.' : 'Data demo lokal berhasil diekspor.');
   };
+
+  const isCustomSeed = !MATERIAL_YOU_WALLPAPER_SEEDS.some(
+    (s) => s.hex.toUpperCase() === settings.dynamicSeedHex.toUpperCase()
+  );
 
   const renderVersionUpdaterCard = () => (
     <div
@@ -164,7 +240,7 @@ export const SettingsView: React.FC = () => {
         borderColor: 'var(--md-outline-variant)',
         color: 'var(--md-on-surface)',
       }}
-      className="rounded-3xl border p-4 space-y-3 nawak-card-surface"
+      className="rounded-[28px] border p-4 space-y-3 nawak-card-surface"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3.5 min-w-0">
@@ -263,29 +339,46 @@ export const SettingsView: React.FC = () => {
     </div>
   );
 
+  const themeModeDisplayLabel =
+    onboarding.themeMode === 'system'
+      ? 'System'
+      : onboarding.themeMode === 'light'
+        ? 'Light'
+        : 'Dark';
+
   const renderDetailContent = () => {
     if (activeSection === 'personalization') {
       return (
-        <div className="space-y-6">
-          {/* 1. Pemilihan Gelap / Terang / Sistem */}
+        <div className="space-y-4">
+          {/* Card 1: Appearance & Material You (Styled to match reference layout for NawakAi) */}
           <section
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="rounded-3xl border p-5 sm:p-6 space-y-4 nawak-card-surface"
+            className="rounded-[28px] border p-4 sm:p-6 space-y-5 nawak-card-surface"
           >
-            <div>
-              <h2 className="font-display font-bold text-base sm:text-lg">Appearance</h2>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                Pilih tampilan terang, gelap, atau ikuti tema sistem perangkat.
-              </p>
+            {/* Header Row */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Palette style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
+                <h2 className="font-display font-bold text-base sm:text-lg truncate">
+                  Appearance &amp; Material You
+                </h2>
+              </div>
+              <span
+                style={{ color: 'var(--md-primary)' }}
+                className="text-xs sm:text-sm font-semibold shrink-0"
+              >
+                {themeModeDisplayLabel}
+              </span>
             </div>
 
+            {/* 3-Column Phone Wireframe Mode Selector */}
             <div
               style={{ backgroundColor: 'var(--md-surface-container)' }}
-              className="p-3 rounded-2xl grid grid-cols-3 gap-3"
+              className="p-3 rounded-[22px] grid grid-cols-3 gap-2.5 sm:gap-3"
             >
               {(
                 [
@@ -300,55 +393,55 @@ export const SettingsView: React.FC = () => {
                     key={item.id}
                     type="button"
                     onClick={() => setThemeMode(item.id)}
-                    className="flex flex-col items-center gap-2 focus:outline-none group m3-pressable"
+                    className="flex flex-col items-center gap-2 focus:outline-none group m3-pressable touch-manipulation"
                   >
                     <div
                       style={
                         selected
                           ? { borderColor: 'var(--md-primary)' }
-                          : { borderColor: 'transparent' }
+                          : { borderColor: 'var(--md-outline-variant)' }
                       }
-                      className={`relative w-full aspect-[1/1.05] rounded-2xl overflow-hidden border-2 m3-transition ${
-                        selected ? 'shadow-md scale-[1.02]' : 'hover:opacity-90'
+                      className={`relative w-full aspect-[1/1.06] rounded-[18px] overflow-hidden border-2 m3-transition ${
+                        selected ? 'shadow-md scale-[1.02]' : 'opacity-90 hover:opacity-100'
                       }`}
                     >
                       {item.id === 'system' && (
                         <div className="w-full h-full flex">
                           <div
-                            style={{ backgroundColor: activeColorTheme.light.background }}
+                            style={{ backgroundColor: '#F5F7FA' }}
                             className="w-1/2 h-full p-2 flex flex-col justify-between"
                           >
                             <div
-                              style={{ backgroundColor: activeColorTheme.light.surfaceContainerHigh }}
-                              className="w-full h-2.5 rounded-full"
+                              style={{ backgroundColor: '#1E2430' }}
+                              className="ml-auto w-3 h-1 rounded-l-full opacity-75"
                             />
                             <div className="space-y-1.5">
                               <div
-                                style={{ backgroundColor: activeColorTheme.light.primary }}
-                                className="w-full h-3 rounded opacity-80"
+                                style={{ backgroundColor: '#E1E6EF' }}
+                                className="w-full h-6 rounded-md"
                               />
                               <div
-                                style={{ backgroundColor: activeColorTheme.light.surfaceContainerHigh }}
-                                className="w-3/4 h-2 rounded"
+                                style={{ backgroundColor: activeColorTheme.light.primary }}
+                                className="w-3/4 h-2 rounded-full opacity-80"
                               />
                             </div>
                           </div>
                           <div
-                            style={{ backgroundColor: activeColorTheme.dark.background }}
+                            style={{ backgroundColor: '#141922' }}
                             className="w-1/2 h-full p-2 flex flex-col justify-between"
                           >
                             <div
-                              style={{ backgroundColor: activeColorTheme.dark.surfaceContainerHigh }}
-                              className="w-full h-2.5 rounded-full"
+                              style={{ backgroundColor: '#4B5565' }}
+                              className="mr-auto w-3 h-1 rounded-r-full opacity-75"
                             />
                             <div className="space-y-1.5">
                               <div
-                                style={{ backgroundColor: activeColorTheme.dark.primary }}
-                                className="w-full h-3 rounded opacity-85"
+                                style={{ backgroundColor: '#232B38' }}
+                                className="w-full h-6 rounded-md"
                               />
                               <div
-                                style={{ backgroundColor: activeColorTheme.dark.surfaceContainerHigh }}
-                                className="w-3/4 h-2 rounded"
+                                style={{ backgroundColor: activeColorTheme.dark.primary }}
+                                className="w-3/4 h-2 rounded-full opacity-80"
                               />
                             </div>
                           </div>
@@ -357,24 +450,20 @@ export const SettingsView: React.FC = () => {
 
                       {item.id === 'light' && (
                         <div
-                          style={{
-                            backgroundColor: activeColorTheme.light.background,
-                            borderColor: activeColorTheme.light.outlineVariant,
-                          }}
-                          className="w-full h-full p-2.5 flex flex-col justify-between border rounded-xl"
+                          style={{ backgroundColor: '#F7F9FC' }}
+                          className="w-full h-full p-2.5 flex flex-col justify-between"
                         >
                           <div
-                            style={{ backgroundColor: activeColorTheme.light.primary }}
-                            className="mx-auto w-8 h-1.5 rounded-full opacity-80"
+                            style={{ backgroundColor: '#1E2430' }}
+                            className="mx-auto w-7 h-1.5 rounded-full opacity-85"
                           />
-                          <div className="space-y-1.5">
-                            <div
-                              style={{ backgroundColor: activeColorTheme.light.surfaceContainerHigh }}
-                              className="w-3/4 h-2.5 rounded"
-                            />
+                          <div
+                            style={{ backgroundColor: '#E7ECF4' }}
+                            className="w-full h-[64%] rounded-xl p-1.5 flex flex-col justify-end"
+                          >
                             <div
                               style={{ backgroundColor: activeColorTheme.light.primaryContainer }}
-                              className="w-full h-6 rounded-lg"
+                              className="w-full h-3 rounded-md"
                             />
                           </div>
                         </div>
@@ -382,28 +471,30 @@ export const SettingsView: React.FC = () => {
 
                       {item.id === 'dark' && (
                         <div
-                          style={{ backgroundColor: activeColorTheme.dark.background }}
+                          style={{ backgroundColor: '#141920' }}
                           className="w-full h-full p-2.5 flex flex-col justify-between"
                         >
                           <div
-                            style={{ backgroundColor: activeColorTheme.dark.primary }}
-                            className="mx-auto w-8 h-1.5 rounded-full opacity-80"
+                            style={{ backgroundColor: '#3C4654' }}
+                            className="mx-auto w-7 h-1.5 rounded-full opacity-90"
                           />
-                          <div className="space-y-1.5">
-                            <div
-                              style={{ backgroundColor: activeColorTheme.dark.surfaceContainerHigh }}
-                              className="w-3/4 h-2.5 rounded"
-                            />
+                          <div
+                            style={{ backgroundColor: '#1F2631' }}
+                            className="w-full h-[64%] rounded-xl p-1.5 flex flex-col justify-end"
+                          >
                             <div
                               style={{ backgroundColor: activeColorTheme.dark.primaryContainer }}
-                              className="w-full h-6 rounded-lg"
+                              className="w-full h-3 rounded-md"
                             />
                           </div>
                         </div>
                       )}
 
                       {selected && (
-                        <span
+                        <motion.span
+                          initial={reducedMotion ? false : { scale: 0.6, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={{ type: 'spring', stiffness: 520, damping: 28 }}
                           style={{
                             backgroundColor: 'var(--md-primary)',
                             color: 'var(--md-on-primary)',
@@ -411,14 +502,14 @@ export const SettingsView: React.FC = () => {
                           className="absolute bottom-2 left-2 w-5 h-5 rounded-full inline-flex items-center justify-center shadow"
                         >
                           <Check className="w-3 h-3 stroke-[3]" />
-                        </span>
+                        </motion.span>
                       )}
                     </div>
                     <span
                       style={{
                         color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
                       }}
-                      className={`text-xs sm:text-sm ${selected ? 'font-semibold' : ''}`}
+                      className={`text-xs sm:text-sm ${selected ? 'font-semibold' : 'font-medium'}`}
                     >
                       {item.label}
                     </span>
@@ -426,25 +517,174 @@ export const SettingsView: React.FC = () => {
                 );
               })}
             </div>
+
+            {/* Material You Dynamic Color Row with App Icon Squircle + M3 Expressive Switch */}
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-primary-container)',
+                    borderColor: 'var(--md-outline-variant)',
+                  }}
+                  className="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 overflow-hidden shadow-xs"
+                >
+                  <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={42} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm sm:text-[15px] font-semibold leading-snug">
+                    Material You Dynamic Color
+                  </div>
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-xs leading-relaxed mt-0.5"
+                  >
+                    {isEn
+                      ? 'Syncs wallpaper & NawakAi UI accents automatically'
+                      : 'Menyelaraskan warna wallpaper & tema NawakAi secara otomatis'}
+                  </div>
+                </div>
+              </div>
+              <M3Switch
+                checked={settings.dynamicColorPreview}
+                onChange={() =>
+                  updateSettings({ dynamicColorPreview: !settings.dynamicColorPreview })
+                }
+                ariaLabel="Toggle Material You Dynamic Color"
+                reducedMotion={reducedMotion}
+              />
+            </div>
+
+            {/* NawakAi Seed Palette 2-Column Grid (Matches Reference Screenshot) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs sm:text-sm font-semibold">
+                  NawakAi Seed Palette (Overrides Dynamic Wallpaper)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {MATERIAL_YOU_WALLPAPER_SEEDS.map((seed) => {
+                  const activeSeed =
+                    settings.dynamicColorPreview &&
+                    settings.dynamicSeedHex.toUpperCase() === seed.hex.toUpperCase();
+                  return (
+                    <motion.button
+                      key={seed.hex}
+                      type="button"
+                      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        updateSettings({
+                          dynamicColorPreview: true,
+                          dynamicSeedHex: seed.hex,
+                        });
+                      }}
+                      style={{
+                        backgroundColor: activeSeed
+                          ? 'var(--md-surface-container-highest)'
+                          : 'var(--md-surface-container)',
+                        borderColor: activeSeed
+                          ? 'var(--md-primary)'
+                          : 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[60px] px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 text-left m3-transition hover:bg-[var(--md-selected)] touch-manipulation"
+                    >
+                      <span
+                        style={{ backgroundColor: seed.hex }}
+                        className="w-9 h-9 rounded-xl shrink-0 inline-flex items-center justify-center shadow-xs overflow-hidden"
+                      >
+                        {activeSeed && (
+                          <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={26} />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold truncate">{seed.label}</div>
+                        <div
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="text-[11px] font-mono truncate mt-0.5"
+                        >
+                          {seed.hex}
+                        </div>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+
+                {/* Custom Seed Picker Card completing balanced 2-column grid */}
+                <label
+                  style={{
+                    backgroundColor:
+                      settings.dynamicColorPreview && isCustomSeed
+                        ? 'var(--md-surface-container-highest)'
+                        : 'var(--md-surface-container)',
+                    borderColor:
+                      settings.dynamicColorPreview && isCustomSeed
+                        ? 'var(--md-primary)'
+                        : 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[60px] px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 text-left m3-transition hover:bg-[var(--md-selected)] cursor-pointer touch-manipulation"
+                >
+                  <span
+                    style={{ backgroundColor: settings.dynamicSeedHex }}
+                    className="relative w-9 h-9 rounded-xl shrink-0 inline-flex items-center justify-center shadow-xs overflow-hidden"
+                  >
+                    {settings.dynamicColorPreview && isCustomSeed ? (
+                      <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={26} />
+                    ) : (
+                      <Pipette className="w-4 h-4 text-white drop-shadow" />
+                    )}
+                    <input
+                      type="color"
+                      aria-label="Pilih warna seed kustom Material You"
+                      value={settings.dynamicSeedHex}
+                      onChange={(e) =>
+                        updateSettings({
+                          dynamicColorPreview: true,
+                          dynamicSeedHex: e.target.value.toUpperCase(),
+                        })
+                      }
+                      className="sr-only"
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold truncate">
+                      {isEn ? 'Custom Seed' : 'Kustom Seed'}
+                    </div>
+                    <div
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="text-[11px] font-mono truncate mt-0.5"
+                    >
+                      {settings.dynamicSeedHex.toUpperCase()}
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </div>
           </section>
 
-          {/* 2. Pemilihan Palet Tema Drive + Live Real-Component Preview + Surface/Motion/Dynamic Color */}
+          {/* Card 2: Official NawakAi Palettes, Surface Finish & Live Component Preview */}
           <section
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="rounded-3xl border p-5 sm:p-6 space-y-5 nawak-card-surface"
+            className="rounded-[28px] border p-4 sm:p-6 space-y-5 nawak-card-surface"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-display font-bold text-base sm:text-lg">
-                  Tema & Palet Aplikasi
-                </h2>
+                <h3
+                  style={{ color: 'var(--md-primary)' }}
+                  className="font-display font-semibold text-xs sm:text-sm"
+                >
+                  {isEn ? 'NawakAi Signature Palettes' : 'Palet Tema Resmi NawakAi'}
+                </h3>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  Setiap palet mengadaptasi background, permukaan, tombol, chat, Studio, dan Voice
-                  dalam mode Light & Dark.
+                  {isEn
+                    ? 'Switch between fixed signature themes or Material You dynamic color.'
+                    : 'Pilih tema Signature tetap atau kembali ke Material You dinamis.'}
                 </p>
               </div>
               <span
@@ -455,10 +695,9 @@ export const SettingsView: React.FC = () => {
               </span>
             </div>
 
-            {/* 6 Official Palettes incl. Material You */}
             <div
               style={{ backgroundColor: 'var(--md-surface-container)' }}
-              className="p-3.5 rounded-2xl grid grid-cols-3 sm:grid-cols-6 gap-2.5"
+              className="p-3 rounded-2xl grid grid-cols-3 sm:grid-cols-6 gap-2.5"
             >
               {APP_COLOR_THEMES.map((ct) => {
                 const resolvedOption =
@@ -471,7 +710,7 @@ export const SettingsView: React.FC = () => {
                     key={ct.id}
                     type="button"
                     onClick={() => setAppColorTheme(ct.id)}
-                    className="flex flex-col items-center gap-2 focus:outline-none m3-pressable"
+                    className="flex flex-col items-center gap-2 focus:outline-none m3-pressable touch-manipulation"
                   >
                     <span
                       className={`p-1 rounded-2xl m3-transition ${
@@ -480,14 +719,14 @@ export const SettingsView: React.FC = () => {
                       style={
                         selected
                           ? {
-                              boxShadow: `0 0 0 2px var(--md-primary)`,
+                              boxShadow: '0 0 0 2px var(--md-primary)',
                               backgroundColor: 'var(--md-surface-container-lowest)',
                             }
                           : undefined
                       }
                     >
                       <span
-                        className="block w-10 h-10 sm:w-11 sm:h-11 rounded-full shadow-inner"
+                        className="block w-10 h-10 rounded-full shadow-inner"
                         style={{ background: resolvedOption.swatchGradient }}
                       />
                     </span>
@@ -495,7 +734,7 @@ export const SettingsView: React.FC = () => {
                       style={{
                         color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
                       }}
-                      className={`text-[11px] sm:text-xs text-center truncate w-full ${
+                      className={`text-[11px] text-center truncate w-full ${
                         selected ? 'font-semibold' : ''
                       }`}
                     >
@@ -504,104 +743,6 @@ export const SettingsView: React.FC = () => {
                   </button>
                 );
               })}
-            </div>
-
-            {/* Android 17 Material You Seed Color Swatches (shown when Material You / Dynamic Color is active) */}
-            {(settings.dynamicColorPreview || activeColorTheme.id === 'material_you') && (
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="p-3.5 rounded-2xl border space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold">
-                    Warna Wallpaper Seed (Material You · Android 17)
-                  </span>
-                  <span
-                    style={{ color: 'var(--md-primary)' }}
-                    className="text-[11px] font-mono"
-                  >
-                    {settings.dynamicSeedHex}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {MATERIAL_YOU_WALLPAPER_SEEDS.map((seed) => {
-                    const activeSeed =
-                      settings.dynamicSeedHex.toUpperCase() === seed.hex.toUpperCase();
-                    return (
-                      <button
-                        key={seed.hex}
-                        type="button"
-                        onClick={() =>
-                          updateSettings({
-                            dynamicColorPreview: true,
-                            dynamicSeedHex: seed.hex,
-                          })
-                        }
-                        title={seed.label}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border m3-transition m3-pressable"
-                        style={{
-                          backgroundColor: activeSeed
-                            ? 'var(--md-primary-container)'
-                            : 'var(--md-surface-container-low)',
-                          borderColor: activeSeed
-                            ? 'var(--md-primary)'
-                            : 'var(--md-outline-variant)',
-                          color: activeSeed
-                            ? 'var(--md-on-primary-container)'
-                            : 'var(--md-on-surface)',
-                        }}
-                      >
-                        <span
-                          style={{ backgroundColor: seed.hex }}
-                          className="w-3.5 h-3.5 rounded-full shrink-0"
-                        />
-                        <span>{seed.label}</span>
-                      </button>
-                    );
-                  })}
-                  <label
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-low)',
-                      borderColor: 'var(--md-outline-variant)',
-                    }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border cursor-pointer"
-                  >
-                    <input
-                      type="color"
-                      aria-label="Pilih warna seed kustom Material You"
-                      value={settings.dynamicSeedHex}
-                      onChange={(e) =>
-                        updateSettings({
-                          dynamicColorPreview: true,
-                          dynamicSeedHex: e.target.value.toUpperCase(),
-                        })
-                      }
-                      className="w-5 h-5 rounded-full border-0 bg-transparent cursor-pointer p-0"
-                    />
-                    <span>Kustom</span>
-                  </label>
-                </div>
-              </div>
-            )}
-
-            {/* Swatch Bar of Current Palette */}
-            <div className="flex items-center justify-between gap-3">
-              <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs truncate">
-                {activeColorTheme.subtitle}
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
-                {activeColorTheme.swatchHexes.map((hex) => (
-                  <span
-                    key={hex}
-                    title={hex}
-                    style={{ backgroundColor: hex, borderColor: 'var(--md-outline-variant)' }}
-                    className="w-4 h-4 rounded-full border"
-                  />
-                ))}
-              </div>
             </div>
 
             {/* Real-Component Live Theme Preview */}
@@ -622,7 +763,7 @@ export const SettingsView: React.FC = () => {
                   className="px-3 py-1 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  Pratinjau Komponen Aktif
+                  {isEn ? 'Active Theme Preview' : 'Pratinjau Komponen Aktif'}
                 </span>
                 <span
                   style={{ color: activeTokens.onSurfaceVariant }}
@@ -632,7 +773,6 @@ export const SettingsView: React.FC = () => {
                 </span>
               </div>
 
-              {/* Preview Chat Bubbles */}
               <div className="space-y-2">
                 <div className="flex justify-end">
                   <span
@@ -672,7 +812,6 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Preview Composer */}
               <div
                 style={{
                   backgroundColor: activeTokens.composerSurface,
@@ -696,7 +835,9 @@ export const SettingsView: React.FC = () => {
 
             {/* Surface Style Toggle */}
             <div className="flex items-center justify-between gap-3 pt-1">
-              <span className="text-xs sm:text-sm font-medium">Gaya permukaan kartu</span>
+              <span className="text-xs sm:text-sm font-medium">
+                {isEn ? 'Card Surface Finish' : 'Gaya permukaan kartu'}
+              </span>
               <div
                 style={{
                   backgroundColor: 'var(--md-surface-container)',
@@ -710,7 +851,10 @@ export const SettingsView: React.FC = () => {
                     <button
                       key={styleVal}
                       type="button"
-                      onClick={() => setSurfaceStyle(styleVal)}
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        setSurfaceStyle(styleVal);
+                      }}
                       style={
                         active
                           ? {
@@ -728,101 +872,50 @@ export const SettingsView: React.FC = () => {
               </div>
             </div>
 
-            {/* Android 12+ Dynamic Color Precedence Toggle */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="flex items-center justify-between gap-3 pt-3 border-t"
-            >
-              <div>
-                <div className="text-sm font-medium">Android 17 Dynamic Color (Material You)</div>
-                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  Menyesuaikan seluruh tema secara dinamis dari warna seed wallpaper (Android 17
-                  API 37 Material 3 Expressive). Nonaktifkan untuk kembali ke palet tetap.
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.dynamicColorPreview}
-                onClick={() => {
-                  void triggerHapticLight(settings.reducedMotionOverride);
-                  updateSettings({ dynamicColorPreview: !settings.dynamicColorPreview });
-                }}
-                style={{
-                  backgroundColor: settings.dynamicColorPreview
-                    ? 'var(--md-primary)'
-                    : 'var(--md-surface-container-highest)',
-                }}
-                className="w-12 h-7 rounded-full p-1 m3-transition shrink-0"
-              >
-                <div
-                  style={{
-                    backgroundColor: settings.dynamicColorPreview
-                      ? 'var(--md-on-primary)'
-                      : 'var(--md-on-surface-variant)',
-                  }}
-                  className={`w-5 h-5 rounded-full m3-transition ${
-                    settings.dynamicColorPreview ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
-            </div>
-
             {/* Reduced Motion Accessibility Toggle */}
             <div
               style={{ borderColor: 'var(--md-divider)' }}
               className="flex items-center justify-between gap-3 pt-3 border-t"
             >
               <div>
-                <div className="text-sm font-medium">Kurangi Gerakan (Reduced Motion)</div>
+                <div className="text-sm font-medium">
+                  {isEn ? 'Reduce Motion' : 'Kurangi Gerakan (Reduced Motion)'}
+                </div>
                 <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  Menonaktifkan animasi transisi berulang dan detak orb.
+                  {isEn
+                    ? 'Disables spring transitions and ambient orb animations.'
+                    : 'Menonaktifkan animasi transisi pegas dan detak orb.'}
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.reducedMotionOverride}
-                onClick={() =>
+              <M3Switch
+                checked={settings.reducedMotionOverride}
+                onChange={() =>
                   updateSettings({ reducedMotionOverride: !settings.reducedMotionOverride })
                 }
-                style={{
-                  backgroundColor: settings.reducedMotionOverride
-                    ? 'var(--md-primary)'
-                    : 'var(--md-surface-container-highest)',
-                }}
-                className="w-12 h-7 rounded-full p-1 m3-transition shrink-0"
-              >
-                <div
-                  style={{
-                    backgroundColor: settings.reducedMotionOverride
-                      ? 'var(--md-on-primary)'
-                      : 'var(--md-on-surface-variant)',
-                  }}
-                  className={`w-5 h-5 rounded-full m3-transition ${
-                    settings.reducedMotionOverride ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+                ariaLabel="Toggle Reduced Motion"
+                reducedMotion={reducedMotion}
+              />
             </div>
           </section>
 
-          {/* 3. Pemilihan Warna App Icon (34 Drive Icons grouped cleanly) */}
+          {/* Card 3: 34 Official App Icons */}
           <section
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="rounded-3xl border p-5 sm:p-6 space-y-5 nawak-card-surface"
+            className="rounded-[28px] border p-4 sm:p-6 space-y-5 nawak-card-surface"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display font-bold text-base sm:text-lg">
-                  App Icon ({APP_ICON_STYLES.length} Gaya)
+                  App Icon ({APP_ICON_STYLES.length} {isEn ? 'Styles' : 'Gaya'})
                 </h2>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  Pilih ikon peluncur resmi NawakAi (600DPI Drive Collection).
+                  {isEn
+                    ? 'Choose official NawakAi launcher icon (600DPI Drive Collection).'
+                    : 'Pilih ikon peluncur resmi NawakAi (600DPI Drive Collection).'}
                 </p>
               </div>
               <span
@@ -850,10 +943,11 @@ export const SettingsView: React.FC = () => {
                           key={iconOpt.id}
                           type="button"
                           onClick={() => {
+                            void triggerHapticLight(reducedMotion);
                             setAppIconStyle(iconOpt.id);
                             showToast(`App icon diubah ke ${iconOpt.name}.`);
                           }}
-                          className="flex flex-col items-center gap-1.5 group focus:outline-none m3-pressable"
+                          className="flex flex-col items-center gap-1.5 group focus:outline-none m3-pressable touch-manipulation"
                         >
                           <div
                             className={`m3-transition ${
@@ -907,9 +1001,14 @@ export const SettingsView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-3xl border p-6 space-y-5 nawak-card-surface"
+          className="rounded-[28px] border p-5 sm:p-6 space-y-5 nawak-card-surface"
         >
-          <h2 className="font-display font-bold text-lg">Account & Profile</h2>
+          <h2
+            style={{ color: 'var(--md-primary)' }}
+            className="font-display font-semibold text-sm"
+          >
+            Account &amp; Profile
+          </h2>
           <div className="flex items-center gap-4">
             <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={56} />
             <div>
@@ -917,7 +1016,7 @@ export const SettingsView: React.FC = () => {
                 {onboarding.nickname || 'Pengguna Lokal'}
               </div>
               <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Mode Demo Lokal · Tidak ada akun cloud tersambung di Phase 1
+                Mode Demo Lokal · Profil tersimpan lokal di perangkat Anda
               </div>
             </div>
           </div>
@@ -948,7 +1047,7 @@ export const SettingsView: React.FC = () => {
             }}
             className="min-h-[44px] px-4 rounded-2xl border text-sm font-medium inline-flex items-center gap-2 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
             Ulangi Onboarding
           </button>
         </div>
@@ -963,16 +1062,24 @@ export const SettingsView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-3xl border p-6 space-y-4 nawak-card-surface"
+          className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
         >
-          <h2 className="font-display font-bold text-lg">App Language</h2>
+          <h2
+            style={{ color: 'var(--md-primary)' }}
+            className="font-display font-semibold text-sm"
+          >
+            App Language
+          </h2>
           {(['auto', 'id', 'en'] as LanguageCode[]).map((code) => {
             const active = onboarding.language === code;
             return (
               <button
                 key={code}
                 type="button"
-                onClick={() => setLanguage(code)}
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setLanguage(code);
+                }}
                 style={{
                   backgroundColor: active
                     ? 'var(--md-primary-container)'
@@ -1009,10 +1116,15 @@ export const SettingsView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-3xl border p-6 space-y-5 nawak-card-surface"
+          className="rounded-[28px] border p-5 sm:p-6 space-y-5 nawak-card-surface"
         >
           <div>
-            <h2 className="font-display font-bold text-lg">Voice Preferences</h2>
+            <h2
+              style={{ color: 'var(--md-primary)' }}
+              className="font-display font-semibold text-sm"
+            >
+              Voice Preferences
+            </h2>
             <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
               Pengaturan ini untuk NawakVoice Phase 1. Always-on listening dinonaktifkan secara
               default demi privasi.
@@ -1028,7 +1140,10 @@ export const SettingsView: React.FC = () => {
                   <button
                     key={v}
                     type="button"
-                    onClick={() => updateSettings({ preferredVoice: v })}
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      updateSettings({ preferredVoice: v });
+                    }}
                     style={{
                       backgroundColor: active
                         ? 'var(--md-primary-container)'
@@ -1067,12 +1182,12 @@ export const SettingsView: React.FC = () => {
               backgroundColor: 'var(--md-surface-container)',
               borderColor: 'var(--md-outline-variant)',
             }}
-            className="p-4 rounded-2xl border flex items-center justify-between gap-4 opacity-80"
+            className="p-4 rounded-2xl border flex items-center justify-between gap-4 opacity-85"
           >
             <div>
               <div className="text-sm font-medium">Always-on Wake Word</div>
               <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Dinonaktifkan permanen di Phase 1 untuk privasi & efisiensi baterai.
+                Dinonaktifkan permanen di Phase 1 untuk privasi &amp; efisiensi baterai.
               </div>
             </div>
             <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
@@ -1091,21 +1206,25 @@ export const SettingsView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-3xl border p-6 space-y-4 nawak-card-surface"
+          className="rounded-[28px] border p-5 sm:p-6 space-y-5 nawak-card-surface"
         >
-          <h2 className="font-display font-bold text-lg">Notifications &amp; App Updates</h2>
-          <div className="flex items-center justify-between py-2">
+          <h2
+            style={{ color: 'var(--md-primary)' }}
+            className="font-display font-semibold text-sm"
+          >
+            Alerts &amp; Real-Time Updates
+          </h2>
+
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="text-sm font-medium">Notifikasi pembaruan &amp; tugas</div>
-              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Menampilkan banner &amp; notifikasi sistem saat versi APK baru tersedia.
+              <div className="text-sm font-semibold">Notifications Opt-In</div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                Menampilkan peringatan status tugas &amp; pembaruan APK terbaru.
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.notificationsEnabled}
-              onClick={() => {
+            <M3Switch
+              checked={settings.notificationsEnabled}
+              onChange={() => {
                 const next = !settings.notificationsEnabled;
                 updateSettings({ notificationsEnabled: next });
                 if (
@@ -1116,59 +1235,45 @@ export const SettingsView: React.FC = () => {
                   void Notification.requestPermission();
                 }
               }}
-              style={{
-                backgroundColor: settings.notificationsEnabled
-                  ? 'var(--md-primary)'
-                  : 'var(--md-surface-container-highest)',
-              }}
-              className="w-12 h-7 rounded-full p-1 m3-transition shrink-0"
-            >
-              <div
-                style={{
-                  backgroundColor: settings.notificationsEnabled
-                    ? 'var(--md-on-primary)'
-                    : 'var(--md-on-surface-variant)',
-                }}
-                className={`w-5 h-5 rounded-full m3-transition ${
-                  settings.notificationsEnabled ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
+              ariaLabel="Notifications Opt-In"
+              reducedMotion={reducedMotion}
+            />
           </div>
 
           <div
             style={{ borderColor: 'var(--md-divider)' }}
-            className="flex items-center justify-between pt-3 border-t"
+            className="flex items-center justify-between gap-4 pt-4 border-t"
           >
             <div>
-              <div className="text-sm font-medium">Periksa update otomatis</div>
-              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Cek GitHub Releases secara otomatis saat membuka aplikasi.
+              <div className="text-sm font-semibold">Real-Time APK Auto Check</div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                Memeriksa GitHub Releases secara otomatis untuk rilis APK terbaru.
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.autoCheckUpdates}
-              onClick={() => updateSettings({ autoCheckUpdates: !settings.autoCheckUpdates })}
-              style={{
-                backgroundColor: settings.autoCheckUpdates
-                  ? 'var(--md-primary)'
-                  : 'var(--md-surface-container-highest)',
-              }}
-              className="w-12 h-7 rounded-full p-1 m3-transition shrink-0"
-            >
-              <div
-                style={{
-                  backgroundColor: settings.autoCheckUpdates
-                    ? 'var(--md-on-primary)'
-                    : 'var(--md-on-surface-variant)',
-                }}
-                className={`w-5 h-5 rounded-full m3-transition ${
-                  settings.autoCheckUpdates ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
+            <M3Switch
+              checked={settings.autoCheckUpdates}
+              onChange={() => updateSettings({ autoCheckUpdates: !settings.autoCheckUpdates })}
+              ariaLabel="Real-Time APK Auto Check"
+              reducedMotion={reducedMotion}
+            />
+          </div>
+
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="flex items-center justify-between gap-4 pt-4 border-t"
+          >
+            <div>
+              <div className="text-sm font-semibold">Task Approval Alerts</div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                Tandai tugas berisiko tinggi yang memerlukan konfirmasi manual Anda.
+              </div>
+            </div>
+            <M3Switch
+              checked={settings.taskAlertsEnabled}
+              onChange={() => updateSettings({ taskAlertsEnabled: !settings.taskAlertsEnabled })}
+              ariaLabel="Task Approval Alerts"
+              reducedMotion={reducedMotion}
+            />
           </div>
         </div>
       );
@@ -1182,37 +1287,95 @@ export const SettingsView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-3xl border p-6 space-y-5 nawak-card-surface"
+          className="rounded-[28px] border p-5 sm:p-6 space-y-5 nawak-card-surface"
         >
-          <h2 className="font-display font-bold text-lg">Data Controls</h2>
-          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-            Semua percakapan, project, dan preferensi hanya disimpan di localStorage browser Anda.
-          </p>
+          <h2
+            style={{ color: 'var(--md-primary)' }}
+            className="font-display font-semibold text-sm"
+          >
+            Workspace &amp; Data
+          </h2>
 
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={handleDownloadExport}
-              style={{
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="min-h-[44px] px-4 rounded-2xl border text-sm font-medium hover:bg-[var(--md-selected)] m3-transition m3-pressable"
-            >
-              Ekspor Data Demo (JSON)
-            </button>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-semibold">Simpan Riwayat Percakapan Lokal</div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                Menyimpan obrolan, file Studio, dan preferensi di perangkat ini saja.
+              </div>
+            </div>
+            <M3Switch
+              checked={settings.saveLocalHistory}
+              onChange={() => updateSettings({ saveLocalHistory: !settings.saveLocalHistory })}
+              ariaLabel="Simpan Riwayat Percakapan Lokal"
+              reducedMotion={reducedMotion}
+            />
+          </div>
 
+          <button
+            type="button"
+            onClick={replayOnboarding}
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="w-full pt-4 border-t flex items-center justify-between gap-3 text-left group m3-pressable"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <RotateCcw style={{ color: 'var(--md-success)' }} className="w-4 h-4 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">Replay Onboarding Walkthrough</div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                  Tinjau ulang 6 langkah pengenalan fitur &amp; privasi NawakAi
+                </div>
+              </div>
+            </div>
+            <ChevronRight
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="w-4 h-4 shrink-0 group-hover:translate-x-0.5 m3-transition"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadExport}
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="w-full pt-4 border-t flex items-center justify-between gap-3 text-left group m3-pressable"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Download style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">Export Local Workspace (JSON)</div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                  Unduh salinan lokal percakapan, project, dan konfigurasi tema
+                </div>
+              </div>
+            </div>
+            <ChevronRight
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="w-4 h-4 shrink-0 group-hover:translate-x-0.5 m3-transition"
+            />
+          </button>
+
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="pt-4 border-t flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Trash2 style={{ color: 'var(--md-error)' }} className="w-4 h-4 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">Reset Local Workspace Data</div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                  Kembalikan seluruh obrolan, tugas &amp; project contoh ke awal
+                </div>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => setConfirmClearModal(true)}
               style={{
-                backgroundColor: 'var(--md-error)',
-                color: 'var(--md-on-error)',
+                backgroundColor: 'var(--md-error-container)',
+                color: 'var(--md-on-error-container)',
               }}
-              className="min-h-[44px] px-4 rounded-2xl text-sm font-medium inline-flex items-center gap-2 m3-transition m3-pressable hover:opacity-95"
+              className="min-h-[38px] px-4 rounded-full text-xs font-semibold shrink-0 m3-transition m3-pressable hover:opacity-90"
             >
-              <Trash2 className="w-4 h-4" />
-              Hapus Semua Data Demo
+              Reset Data
             </button>
           </div>
         </div>
@@ -1227,44 +1390,71 @@ export const SettingsView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-3xl border p-6 space-y-4 nawak-card-surface"
+          className="rounded-[28px] border p-5 sm:p-6 space-y-5 nawak-card-surface"
         >
-          <h2 className="font-display font-bold text-lg">Privacy & Permissions</h2>
-          <div
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="flex items-center justify-between py-2 border-b"
+          <h2
+            style={{ color: 'var(--md-primary)' }}
+            className="font-display font-semibold text-sm"
           >
+            Security &amp; Privacy
+          </h2>
+
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="text-sm font-medium">Izin Mikrofon NawakVoice</div>
-              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Mengizinkan NawakVoice meminta akses mikrofon untuk visualisasi orb interaktif.
+              <div className="text-sm font-semibold">Izin Mikrofon NawakVoice</div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                Hanya aktif saat Anda mengetuk orb atau tombol mikrofon di NawakVoice.
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.micPermissionSimulated}
-              onClick={() =>
+            <M3Switch
+              checked={settings.micPermissionSimulated}
+              onChange={() =>
                 updateSettings({ micPermissionSimulated: !settings.micPermissionSimulated })
               }
-              style={{
-                backgroundColor: settings.micPermissionSimulated
-                  ? 'var(--md-primary)'
-                  : 'var(--md-surface-container-highest)',
-              }}
-              className="w-12 h-7 rounded-full p-1 m3-transition shrink-0"
+              ariaLabel="Izin Mikrofon NawakVoice"
+              reducedMotion={reducedMotion}
+            />
+          </div>
+
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="flex items-center justify-between gap-4 pt-4 border-t"
+          >
+            <div>
+              <div className="text-sm font-semibold">Izin Pemilih Berkas &amp; Galeri</div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                Digunakan hanya ketika melampirkan dokumen atau gambar dari tombol +.
+              </div>
+            </div>
+            <M3Switch
+              checked={settings.filesPermissionSimulated}
+              onChange={() =>
+                updateSettings({ filesPermissionSimulated: !settings.filesPermissionSimulated })
+              }
+              ariaLabel="Izin Pemilih Berkas"
+              reducedMotion={reducedMotion}
+            />
+          </div>
+
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="pt-4 border-t flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <ShieldCheck style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">Local-First Privacy Mode</div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                  Tanpa pelacakan eksternal, tanpa mikrofon latar belakang, izin eksplisit sebelum aksi.
+                </div>
+              </div>
+            </div>
+            <span
+              style={{ color: 'var(--md-primary)' }}
+              className="text-xs font-semibold shrink-0"
             >
-              <div
-                style={{
-                  backgroundColor: settings.micPermissionSimulated
-                    ? 'var(--md-on-primary)'
-                    : 'var(--md-on-surface-variant)',
-                }}
-                className={`w-5 h-5 rounded-full m3-transition ${
-                  settings.micPermissionSimulated ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
+              Active
+            </span>
           </div>
         </div>
       );
@@ -1278,9 +1468,14 @@ export const SettingsView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-3xl border p-6 space-y-4 nawak-card-surface"
+          className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
         >
-          <h2 className="font-display font-bold text-lg">Connected Services</h2>
+          <h2
+            style={{ color: 'var(--md-primary)' }}
+            className="font-display font-semibold text-sm"
+          >
+            Connected Services
+          </h2>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
             Integrasi eksternal belum diaktifkan pada Phase 1 (UI/UX Foundation).
           </p>
@@ -1325,15 +1520,23 @@ export const SettingsView: React.FC = () => {
           borderColor: 'var(--md-outline-variant)',
           color: 'var(--md-on-surface)',
         }}
-        className="rounded-3xl border p-6 space-y-4 nawak-card-surface"
+        className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
       >
-        <h2 className="font-display font-bold text-lg">About NawakAi vNext</h2>
+        <h2
+          style={{ color: 'var(--md-primary)' }}
+          className="font-display font-semibold text-sm"
+        >
+          About NawakAi vNext
+        </h2>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
-          Phase 1 Foundation Prototype — dirancang untuk Android 17 (API 37) dengan Material You &amp;
-          Material 3 Expressive serta antarmuka Web Preview responsif &amp; pembaruan APK OTA via
-          GitHub Releases.
+          Phase 1 Foundation Prototype — dirancang untuk Android 17 (API 37) dengan Material You
+          &amp; Material 3 Expressive serta antarmuka Web Preview responsif &amp; pembaruan APK OTA
+          via GitHub Releases.
         </p>
-        <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-mono tabular-nums">
+        <div
+          style={{ color: 'var(--md-on-surface-variant)' }}
+          className="text-xs font-mono tabular-nums"
+        >
           Version: {APP_CURRENT_VERSION} (Build {APP_VERSION_CODE}) · Target Android 17 (SDK 37)
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1380,7 +1583,7 @@ export const SettingsView: React.FC = () => {
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-4">
       <div className="hidden lg:block">
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-          Material 3 Expressive · Preferensi Lokal
+          Android 17 Material You · Material 3 Expressive
         </p>
         <h1 className="font-display text-2xl font-bold tracking-tight">Settings</h1>
       </div>
@@ -1394,7 +1597,7 @@ export const SettingsView: React.FC = () => {
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
             }}
-            className="rounded-3xl border p-1.5 space-y-0.5 nawak-card-surface"
+            className="rounded-[28px] border p-2 space-y-0.5 nawak-card-surface"
           >
             {categories.map((cat) => {
               const active = activeSection === cat.id;
@@ -1411,7 +1614,7 @@ export const SettingsView: React.FC = () => {
                         }
                       : { color: 'var(--md-on-surface)' }
                   }
-                  className={`w-full min-h-[46px] px-3 py-2 rounded-2xl text-left flex items-center justify-between gap-2.5 m3-transition m3-pressable ${
+                  className={`w-full min-h-[48px] px-3 py-2 rounded-2xl text-left flex items-center justify-between gap-2.5 m3-transition m3-pressable ${
                     active ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
                   }`}
                 >
@@ -1423,7 +1626,7 @@ export const SettingsView: React.FC = () => {
                           : 'var(--md-surface-container)',
                         color: active ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
                       }}
-                      className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                     >
                       {cat.icon}
                     </div>
@@ -1450,58 +1653,80 @@ export const SettingsView: React.FC = () => {
         </div>
 
         <div className={`${mobileDetailOpen ? 'block' : 'hidden md:block'} md:col-span-7`}>
-          {renderDetailContent()}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeSection}
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+              transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {renderDetailContent()}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
 
-      {confirmClearModal && (
-        <div
-          style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="w-full max-w-sm rounded-3xl border p-6 space-y-4 shadow-2xl"
+      <AnimatePresence>
+        {confirmClearModal && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.16 }}
+            onClick={() => setConfirmClearModal(false)}
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
           >
-            <h3 className="font-display font-bold text-lg">Hapus semua data demo?</h3>
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">
-              Seluruh percakapan baru, project editor lokal, dan riwayat tugas akan direset ke data
-              contoh awal.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmClearModal(false)}
-                style={{
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearAllDemoData();
-                  setConfirmClearModal(false);
-                }}
-                style={{
-                  backgroundColor: 'var(--md-error)',
-                  color: 'var(--md-on-error)',
-                }}
-                className="min-h-[44px] px-4 rounded-xl text-sm font-medium"
-              >
-                Ya, Hapus Data
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 10 }}
+              transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full max-w-sm rounded-[28px] border p-6 space-y-4 shadow-2xl"
+            >
+              <h3 className="font-display font-bold text-lg">Reset semua data demo?</h3>
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">
+                Seluruh percakapan baru, project editor lokal, dan riwayat tugas akan direset ke
+                data contoh awal.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearModal(false)}
+                  style={{
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearAllDemoData();
+                    setConfirmClearModal(false);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-error)',
+                    color: 'var(--md-on-error)',
+                  }}
+                  className="min-h-[44px] px-4 rounded-xl text-sm font-medium"
+                >
+                  Ya, Reset Data
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
@@ -1525,7 +1750,7 @@ export const ProfileView: React.FC = () => {
           borderColor: 'var(--md-outline-variant)',
           color: 'var(--md-on-surface)',
         }}
-        className="p-6 rounded-3xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 nawak-card-surface"
+        className="p-6 rounded-[28px] border flex flex-col sm:flex-row sm:items-center justify-between gap-4 nawak-card-surface"
       >
         <div className="flex items-center gap-4">
           <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
@@ -1564,7 +1789,7 @@ export const ProfileView: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="p-4 rounded-2xl border nawak-card-surface"
+            className="p-4 rounded-[22px] border nawak-card-surface"
           >
             <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
               {stat.label}
@@ -1585,7 +1810,7 @@ export const AboutHelpView: React.FC = () => {
     <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <div className="hidden lg:block">
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-          Help & Feedback
+          Help &amp; Feedback
         </h1>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
           Panduan singkat penggunaan NawakAi v{APP_CURRENT_VERSION} (Android 17 Material You).
@@ -1598,14 +1823,17 @@ export const AboutHelpView: React.FC = () => {
           borderColor: 'var(--md-outline-variant)',
           color: 'var(--md-on-surface)',
         }}
-        className="p-6 rounded-3xl border space-y-4 nawak-card-surface"
+        className="p-6 rounded-[28px] border space-y-4 nawak-card-surface"
       >
         <h2 className="font-display font-bold text-base">Apa yang bisa diuji di Phase 1?</h2>
         <ul
           style={{ color: 'var(--md-on-surface-variant)' }}
           className="space-y-2 text-sm list-disc pl-5"
         >
-          <li>Alur Onboarding 6 langkah beserta pilihan 6 palet (termasuk Material You) &amp; 34 ikon peluncur.</li>
+          <li>
+            Alur Onboarding 6 langkah beserta pilihan 6 palet (termasuk Material You) &amp; 34 ikon
+            peluncur.
+          </li>
           <li>Router deterministik di Beranda &amp; NawakVoice ke Ngobrol atau Studio.</li>
           <li>Editor file lokal dan simulasi build di NawakStudio (ditandai Demo build).</li>
         </ul>
@@ -1634,7 +1862,7 @@ export const AboutHelpView: React.FC = () => {
           borderColor: 'var(--md-outline-variant)',
           color: 'var(--md-on-surface)',
         }}
-        className="p-6 rounded-3xl border space-y-4 nawak-card-surface"
+        className="p-6 rounded-[28px] border space-y-4 nawak-card-surface"
       >
         <h2 className="font-display font-bold text-base">Kirim Catatan / Feedback (Lokal)</h2>
         <textarea

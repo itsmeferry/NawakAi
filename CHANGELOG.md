@@ -8,6 +8,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.9.2-beta] - 2026-12-12
+
+### Fixed
+- **Chatbox Gemini Multiline & Newline Behavior (`v0.9.2-beta`, Build 15)**: Memperbaiki bug pada komposer `NgobrolView` di mana teks panjang ikut terpotong/tertutup ketika baris meluas (menghapus `flex-1` collapse di `flex-col`, menambah dependensi ukuran di `useLayoutEffect`, serta melacak tinggi overlay komposer via `ResizeObserver` untuk padding daftar pesan dinamis). Menekan `Enter` kini membuat baris baru, sedangkan tombol Kirim atau `Ctrl/Cmd+Enter` mengirim pesan.
+
+### Changed
+- **Redesign Pengaturan Appearance Material You (Android 17)**: Merombak tampilan *Appearance & Material You* pada `SettingsViews.tsx` dengan kartu mode bertema pratinjau ponsel (System/Light/Dark), switch `M3Switch` Material 3 Expressive, grid 2-kolom **NawakAi Seed Palette** dengan `NawakAppIcon` di swatch aktif dan pemilih **Custom Seed**, serta kartu konsisten untuk Notifikasi, Privasi, Data, dan Bahasa.
+- **Kelonggaran Motion, Responsivitas & Kelengkapan Menu Android 17**: Menambahkan transisi `AnimatePresence` yang menghormati `reducedMotion` di routing `App.tsx`, `AppShell`, `HomeView`, `VoiceView`, `StudioView`, `SkillsView`, `TasksView`, `HistoryLibraryView`, dan `OnboardingFlow`; mengaktifkan Undo/Redo per file di `NawakStudio`; menghubungkan peluncuran skill suara ke input `NawakVoice`; serta melindungi strip filter horizontal dari konflik swipe drawer.
+
 ## [0.9.1-beta] - 2026-12-12
 
 ### Fixed

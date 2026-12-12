@@ -9,6 +9,7 @@ import {
   RefreshCw,
   XCircle,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { AgentRole, TaskStatus } from '../types/nawakai';
 
@@ -47,6 +48,7 @@ export const TasksView: React.FC = () => {
     setActiveConversationId,
     setActiveProjectId,
     setStudioViewMode,
+    reducedMotion,
   } = useApp();
 
   const [statusFilter, setStatusFilter] = useState<'All' | TaskStatus>('All');
@@ -85,34 +87,41 @@ export const TasksView: React.FC = () => {
         </button>
       </div>
 
-      {showRolesInfo && (
-        <div
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            borderColor: 'var(--md-outline-variant)',
-          }}
-          className="p-4 rounded-2xl border space-y-3 nawak-card-surface"
-        >
-          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-            Model peran konseptual Phase 1 (bukan agen otonom yang tersambung ke LLM live):
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {AGENT_ROLES.map((item) => (
-              <div
-                key={item.role}
-                style={{ backgroundColor: 'var(--md-surface-container)' }}
-                className="p-3 rounded-xl text-xs space-y-0.5"
-              >
-                <div className="font-semibold">{item.role}</div>
-                <div style={{ color: 'var(--md-on-surface-variant)' }}>{item.summary}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {showRolesInfo && (
+          <motion.div
+            key="agent-roles-panel"
+            initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+            }}
+            className="p-4 rounded-2xl border space-y-3 nawak-card-surface overflow-hidden"
+          >
+            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+              Model peran konseptual Phase 1 (bukan agen otonom yang tersambung ke LLM live):
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {AGENT_ROLES.map((item) => (
+                <div
+                  key={item.role}
+                  style={{ backgroundColor: 'var(--md-surface-container)' }}
+                  className="p-3 rounded-xl text-xs space-y-0.5"
+                >
+                  <div className="font-semibold">{item.role}</div>
+                  <div style={{ color: 'var(--md-on-surface-variant)' }}>{item.summary}</div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Status Filter */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div data-no-drawer-swipe="true" className="flex gap-1.5 overflow-x-auto pb-1 touch-pan-x">
         {ALL_STATUSES.map((st) => {
           const active = statusFilter === st;
           return (
@@ -133,7 +142,7 @@ export const TasksView: React.FC = () => {
                       color: 'var(--md-on-surface-variant)',
                     }
               }
-              className="min-h-[38px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap m3-transition m3-pressable"
+              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap m3-transition m3-pressable"
             >
               {st}
             </button>

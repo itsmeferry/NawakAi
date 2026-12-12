@@ -19,6 +19,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
@@ -26,6 +27,7 @@ import { COPY } from '../utils/i18n';
 export const StudioView: React.FC = () => {
   const {
     activeLanguage,
+    reducedMotion,
     projects,
     activeProjectId,
     setActiveProjectId,
@@ -56,8 +58,22 @@ export const StudioView: React.FC = () => {
   const [rightTab, setRightTab] = useState<'activity' | 'build'>('activity');
   const [newFileModal, setNewFileModal] = useState(false);
   const [newFileName, setNewFileName] = useState('');
+  const [undoStacks, setUndoStacks] = useState<Record<string, string[]>>({});
+  const [redoStacks, setRedoStacks] = useState<Record<string, string[]>>({});
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
+
+  useEffect(() => {
+    if (!wizardOpen && !newFileModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (newFileModal) setNewFileModal(false);
+        else if (wizardOpen) setWizardOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [wizardOpen, newFileModal]);
 
   useEffect(() => {
     if (draftComposerText) {
@@ -175,7 +191,60 @@ export const StudioView: React.FC = () => {
   };
 
   const activeFile = activeProject?.files.find((f) => f.path === selectedFilePath) ?? activeProject?.files[0];
+  const fileKey = activeProject && activeFile ? `${activeProject.id}::${activeFile.path}` : '';
+  const canUndo = Boolean(fileKey && (undoStacks[fileKey]?.length ?? 0) > 0);
+  const canRedo = Boolean(fileKey && (redoStacks[fileKey]?.length ?? 0) > 0);
   const linkedTask = tasks.find((tk) => tk.id === activeProject?.linkedTaskId);
+
+  const handleEditActiveFile = (nextContent: string) => {
+    if (!activeProject || !activeFile) return;
+    const key = `${activeProject.id}::${activeFile.path}`;
+    const prevContent = activeFile.content;
+    if (nextContent === prevContent) return;
+    setUndoStacks((prev) => ({
+      ...prev,
+      [key]: [...(prev[key] ?? []).slice(-39), prevContent],
+    }));
+    setRedoStacks((prev) => ({
+      ...prev,
+      [key]: [],
+    }));
+    updateProjectFile(activeProject.id, activeFile.path, nextContent);
+  };
+
+  const handleUndo = () => {
+    if (!activeProject || !activeFile) return;
+    const key = `${activeProject.id}::${activeFile.path}`;
+    const stack = undoStacks[key] ?? [];
+    if (stack.length === 0) return;
+    const previous = stack[stack.length - 1];
+    setUndoStacks((prev) => ({
+      ...prev,
+      [key]: stack.slice(0, -1),
+    }));
+    setRedoStacks((prev) => ({
+      ...prev,
+      [key]: [...(prev[key] ?? []).slice(-39), activeFile.content],
+    }));
+    updateProjectFile(activeProject.id, activeFile.path, previous);
+  };
+
+  const handleRedo = () => {
+    if (!activeProject || !activeFile) return;
+    const key = `${activeProject.id}::${activeFile.path}`;
+    const stack = redoStacks[key] ?? [];
+    if (stack.length === 0) return;
+    const next = stack[stack.length - 1];
+    setRedoStacks((prev) => ({
+      ...prev,
+      [key]: stack.slice(0, -1),
+    }));
+    setUndoStacks((prev) => ({
+      ...prev,
+      [key]: [...(prev[key] ?? []).slice(-39), activeFile.content],
+    }));
+    updateProjectFile(activeProject.id, activeFile.path, next);
+  };
 
   if (viewMode === 'list' || !activeProject) {
     return (
@@ -310,19 +379,32 @@ export const StudioView: React.FC = () => {
         </section>
 
         {/* Project Wizard Modal */}
-        {wizardOpen && (
-          <div
-            style={{ backgroundColor: 'var(--md-scrim)' }}
-            className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-          >
-            <div
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
+        <AnimatePresence>
+          {wizardOpen && (
+            <motion.div
+              key="studio-wizard-backdrop"
+              initial={reducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setWizardOpen(false);
               }}
-              className="w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl border p-6 space-y-5 max-h-[90vh] overflow-y-auto shadow-2xl"
+              style={{ backgroundColor: 'var(--md-scrim)' }}
+              className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
             >
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
+                transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl border p-6 space-y-5 max-h-[90vh] overflow-y-auto shadow-2xl"
+              >
               <div className="flex items-center justify-between">
                 <div>
                   <p
@@ -517,9 +599,10 @@ export const StudioView: React.FC = () => {
                   </button>
                 )}
               </div>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }
@@ -567,21 +650,31 @@ export const StudioView: React.FC = () => {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            disabled
-            title="Undo belum tersedia di preview lokal Phase 1"
-            aria-label="Undo (tidak tersedia di mode preview)"
+            disabled={!canUndo}
+            onClick={handleUndo}
+            title={canUndo ? 'Urungkan perubahan terakhir' : 'Belum ada riwayat perubahan'}
+            aria-label="Undo perubahan file"
             style={{ borderColor: 'var(--md-outline-variant)' }}
-            className="min-h-[38px] min-w-[38px] rounded-lg border inline-flex items-center justify-center opacity-40 cursor-not-allowed"
+            className={`min-h-[38px] min-w-[38px] rounded-lg border inline-flex items-center justify-center m3-transition ${
+              canUndo
+                ? 'hover:bg-[var(--md-selected)] m3-pressable'
+                : 'opacity-40 cursor-not-allowed'
+            }`}
           >
             <Undo2 className="w-4 h-4" />
           </button>
           <button
             type="button"
-            disabled
-            title="Redo belum tersedia di preview lokal Phase 1"
-            aria-label="Redo (tidak tersedia di mode preview)"
+            disabled={!canRedo}
+            onClick={handleRedo}
+            title={canRedo ? 'Ulangi perubahan' : 'Belum ada redo'}
+            aria-label="Redo perubahan file"
             style={{ borderColor: 'var(--md-outline-variant)' }}
-            className="min-h-[38px] min-w-[38px] rounded-lg border inline-flex items-center justify-center opacity-40 cursor-not-allowed"
+            className={`min-h-[38px] min-w-[38px] rounded-lg border inline-flex items-center justify-center m3-transition ${
+              canRedo
+                ? 'hover:bg-[var(--md-selected)] m3-pressable'
+                : 'opacity-40 cursor-not-allowed'
+            }`}
           >
             <Redo2 className="w-4 h-4" />
           </button>
@@ -617,11 +710,12 @@ export const StudioView: React.FC = () => {
 
       {/* Mobile Panel Switcher (Includes Brief & Plan cleanly!) */}
       <div
+        data-no-drawer-swipe="true"
         style={{
           backgroundColor: 'var(--md-surface-container-low)',
           borderColor: 'var(--md-outline-variant)',
         }}
-        className="lg:hidden px-4 py-2 border-b flex gap-1.5 overflow-x-auto"
+        className="lg:hidden px-4 py-2 border-b flex gap-1.5 overflow-x-auto touch-pan-x"
       >
         {(
           [
@@ -795,10 +889,9 @@ export const StudioView: React.FC = () => {
                     <span>Edit lokal tersimpan</span>
                   </div>
                   <textarea
+                    data-no-drawer-swipe="true"
                     value={activeFile.content}
-                    onChange={(e) =>
-                      updateProjectFile(activeProject.id, activeFile.path, e.target.value)
-                    }
+                    onChange={(e) => handleEditActiveFile(e.target.value)}
                     aria-label="Editor file project demo"
                     style={{
                       backgroundColor: 'var(--md-surface-container-lowest)',
@@ -1057,71 +1150,86 @@ export const StudioView: React.FC = () => {
       </div>
 
       {/* Add File Modal */}
-      {newFileModal && (
-        <div
-          style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
+      <AnimatePresence>
+        {newFileModal && (
+          <motion.div
+            key="new-file-backdrop"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setNewFileModal(false);
             }}
-            className="w-full max-w-sm rounded-2xl border p-5 space-y-4 shadow-2xl"
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
           >
-            <h3 className="font-display font-bold text-base">Tambah File Demo</h3>
-            <input
-              type="text"
-              value={newFileName}
-              onChange={(e) => setNewFileName(e.target.value)}
-              placeholder="Contoh: src/Notes.kt"
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
               style={{
-                backgroundColor: 'var(--md-surface-container)',
+                backgroundColor: 'var(--md-surface-container-low)',
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm font-mono focus:outline-none"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setNewFileModal(false)}
+              className="w-full max-w-sm rounded-2xl border p-5 space-y-4 shadow-2xl"
+            >
+              <h3 className="font-display font-bold text-base">Tambah File Demo</h3>
+              <input
+                type="text"
+                autoFocus
+                value={newFileName}
+                onChange={(e) => setNewFileName(e.target.value)}
+                placeholder="Contoh: src/Notes.kt"
                 style={{
+                  backgroundColor: 'var(--md-surface-container)',
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const clean = newFileName.trim();
-                  if (!clean) return;
-                  addProjectFile(
-                    activeProject.id,
-                    clean,
-                    clean.endsWith('.kt') ? 'kotlin' : 'typescript',
-                    `// File demo baru: ${clean}\n`
-                  );
-                  setSelectedFilePath(clean);
-                  setNewFileName('');
-                  setNewFileModal(false);
-                }}
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="min-h-[40px] px-4 rounded-xl text-xs font-medium"
-              >
-                Simpan File
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm font-mono focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNewFileModal(false)}
+                  style={{
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = newFileName.trim();
+                    if (!clean) return;
+                    addProjectFile(
+                      activeProject.id,
+                      clean,
+                      clean.endsWith('.kt') ? 'kotlin' : 'typescript',
+                      `// File demo baru: ${clean}\n`
+                    );
+                    setSelectedFilePath(clean);
+                    setNewFileName('');
+                    setNewFileModal(false);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="min-h-[40px] px-4 rounded-xl text-xs font-medium"
+                >
+                  Simpan File
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

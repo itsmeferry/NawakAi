@@ -941,10 +941,12 @@ export const DRIVE_COLOR_THEMES: AppColorTheme[] = [
 
 export const MATERIAL_YOU_WALLPAPER_SEEDS: { label: string; hex: string }[] = [
   { label: 'Pixel Blue', hex: '#2563EB' },
+  { label: 'Aqua Mint', hex: '#0284C7' },
+  { label: 'Royal Violet', hex: '#6D28D9' },
+  { label: 'Emerald Teal', hex: '#0F766E' },
   { label: 'Sage Botanical', hex: '#2E7D5B' },
-  { label: 'Terracotta Sun', hex: '#C85A32' },
-  { label: 'Orchid Bloom', hex: '#8B46B5' },
-  { label: 'Amber Gold', hex: '#B87A14' },
+  { label: 'Berry Rose', hex: '#9D174D' },
+  { label: 'Warm Amber', hex: '#B45309' },
 ];
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {

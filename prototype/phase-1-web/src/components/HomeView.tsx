@@ -11,6 +11,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import { NawakAppIcon } from './MascotAvatar';
 
@@ -19,6 +20,7 @@ export const HomeView: React.FC = () => {
     onboarding,
     activeLanguage,
     activeThemeResolved,
+    reducedMotion,
     setThemeMode,
     setDrawerOpen,
     conversations,
@@ -31,12 +33,13 @@ export const HomeView: React.FC = () => {
   } = useApp();
 
   const greetingName = onboarding.nickname || 'Nawak';
+  const isEn = activeLanguage === 'en';
 
   const headlineText = useMemo(() => {
-    return activeLanguage === 'en'
+    return isEn
       ? 'How may I help\nyou today?'
       : 'Bagaimana Nawak bisa\nmembantu hari ini?';
-  }, [activeLanguage]);
+  }, [isEn]);
 
   const historyItems = useMemo(() => {
     type HistoryEntry = {
@@ -86,7 +89,7 @@ export const HomeView: React.FC = () => {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              aria-label="Buka menu navigasi"
+              aria-label={isEn ? 'Open navigation menu' : 'Buka menu navigasi'}
               style={{
                 backgroundColor: 'var(--md-surface-container-low)',
                 borderColor: 'var(--md-outline-variant)',
@@ -112,7 +115,7 @@ export const HomeView: React.FC = () => {
             <button
               type="button"
               onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
-              aria-label="Ubah tema terang atau gelap"
+              aria-label={isEn ? 'Toggle light or dark mode' : 'Ubah tema terang atau gelap'}
               style={{
                 backgroundColor: 'var(--md-surface-container-low)',
                 borderColor: 'var(--md-outline-variant)',
@@ -129,7 +132,7 @@ export const HomeView: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('profile')}
-              aria-label="Buka profil"
+              aria-label={isEn ? 'Open profile' : 'Buka profil'}
               style={{
                 backgroundColor: 'var(--md-primary)',
                 color: 'var(--md-on-primary)',
@@ -142,7 +145,12 @@ export const HomeView: React.FC = () => {
         </header>
 
         {/* Hero Headline */}
-        <section className="space-y-1">
+        <motion.section
+          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-1"
+        >
           <h1
             style={{ color: 'var(--md-on-background)' }}
             className="font-display text-2xl sm:text-[32px] font-bold tracking-tight whitespace-pre-line leading-[1.14]"
@@ -150,12 +158,24 @@ export const HomeView: React.FC = () => {
             {headlineText}
           </h1>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs sm:text-sm">
-            Satu asisten terpadu untuk NawakVoice, NawakNgobrol, dan NawakStudio · Preview lokal
+            {isEn
+              ? 'Unified AI workspace for NawakVoice, NawakNgobrol & NawakStudio · Local preview'
+              : 'Satu asisten terpadu untuk NawakVoice, NawakNgobrol, dan NawakStudio · Preview lokal'}
           </p>
-        </section>
+        </motion.section>
 
         {/* Asymmetric Bento Grid consuming active palette's harmonized Bento tokens */}
-        <section aria-label="Fitur utama NawakAi" className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+        <motion.section
+          initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : { duration: 0.24, delay: 0.04, ease: [0.16, 1, 0.3, 1] }
+          }
+          aria-label="Fitur utama NawakAi"
+          className="grid grid-cols-2 gap-2.5 sm:gap-3.5"
+        >
           {/* Left Tall Card: NawakVoice */}
           <button
             type="button"
@@ -176,10 +196,12 @@ export const HomeView: React.FC = () => {
             <div className="space-y-0.5 pt-4">
               <div className="text-xs font-medium opacity-75">NawakVoice</div>
               <h2 className="font-display text-lg sm:text-2xl font-bold leading-tight">
-                Bicara dengan Nawak
+                {isEn ? 'Talk with Nawak' : 'Bicara dengan Nawak'}
               </h2>
               <p className="text-xs opacity-80 hidden sm:block">
-                Orb suara interaktif yang merespons audio mikrofon secara real-time.
+                {isEn
+                  ? 'Interactive voice orb reactive to live microphone audio.'
+                  : 'Orb suara interaktif yang merespons audio mikrofon secara real-time.'}
               </p>
             </div>
           </button>
@@ -203,9 +225,11 @@ export const HomeView: React.FC = () => {
 
             <div className="pt-2">
               <div className="font-display text-sm sm:text-base font-bold leading-snug">
-                Ngobrol dengan Nawak
+                {isEn ? 'Chat with Nawak' : 'Ngobrol dengan Nawak'}
               </div>
-              <div className="text-[11px] sm:text-xs opacity-80">Tulis, ringkas & tanya jawab</div>
+              <div className="text-[11px] sm:text-xs opacity-80">
+                {isEn ? 'Write, summarize & ask' : 'Tulis, ringkas & tanya jawab'}
+              </div>
             </div>
           </button>
 
@@ -228,12 +252,14 @@ export const HomeView: React.FC = () => {
 
             <div className="pt-2">
               <div className="font-display text-sm sm:text-base font-bold leading-snug">
-                Bangun di Studio
+                {isEn ? 'Build in Studio' : 'Bangun di Studio'}
               </div>
-              <div className="text-[11px] sm:text-xs opacity-80">Android, web & project kode</div>
+              <div className="text-[11px] sm:text-xs opacity-80">
+                {isEn ? 'Android, web & code projects' : 'Android, web & project kode'}
+              </div>
             </div>
           </button>
-        </section>
+        </motion.section>
 
         {/* Secondary Feature Strip (Skills & Tasks) */}
         <section className="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -281,14 +307,16 @@ export const HomeView: React.FC = () => {
         {/* History List (Displays at least 4 items from conversations & projects) */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <h2 className="font-display font-semibold text-base">History</h2>
+            <h2 className="font-display font-semibold text-base">
+              {isEn ? 'Recent Activity' : 'Riwayat Terbaru'}
+            </h2>
             <button
               type="button"
               onClick={() => navigate('history')}
               style={{ color: 'var(--md-primary)' }}
               className="text-xs font-medium min-h-[34px] px-2 rounded-lg m3-transition hover:bg-[var(--md-selected)]"
             >
-              See all
+              {isEn ? 'See all' : 'Lihat semua'}
             </button>
           </div>
 
@@ -301,7 +329,9 @@ export const HomeView: React.FC = () => {
               className="rounded-2xl border p-4 text-center space-y-2"
             >
               <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Belum ada riwayat percakapan atau project lokal.
+                {isEn
+                  ? 'No local chats or projects yet.'
+                  : 'Belum ada riwayat percakapan atau project lokal.'}
               </p>
               <button
                 type="button"
@@ -313,11 +343,11 @@ export const HomeView: React.FC = () => {
                 className="min-h-[40px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Mulai obrolan baru
+                {isEn ? 'Start new chat' : 'Mulai obrolan baru'}
               </button>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {historyItems.map((item) => {
                 const bg =
                   item.kind === 'proj'
