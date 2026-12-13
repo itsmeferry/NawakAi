@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.8-beta` / Build `25`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.9-beta` / Build `26`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -352,6 +352,11 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.9-beta (Build 26)
+
+- **NawakVoice Real-Time Interaktif & HD Swirling Orb (`VoiceOrb.tsx` & `VoiceView.tsx`)**: Menampilkan orb HD `/nawakvoice-orb.png` dengan animasi GPU 120Hz yang bereaksi terhadap status (`IDLE`, `LISTENING`, `THINKING`, `SPEAKING`, `ERROR`) dan amplitudo suara, dukungan ketukan *barge-in*, serta tampilan top bar & subtitle yang lapang dan clean.
+- **Mendengar Langsung & Menjawab dengan Ucapan (`NawakSystemPlugin.kt` & `nativeBridge.ts`)**: Mendukung transkrip live suara pengguna via `useSpeechDictation` (Android `SpeechRecognizer` / Web Speech API), routing otomatis ke `NawakNgobrol`/`NawakStudio`, serta pembacaan jawaban langsung lewat Android `TextToSpeech` (`speakText`/`stopSpeaking`) maupun `window.speechSynthesis` di Web/Preview.
 
 ## Pembaruan Terbaru v0.10.8-beta (Build 25)
 - **Keyboard & IME Anti Double-Push**: Memperbaiki bug keyboard gagal muncul atau auto-blur prematur dengan proteksi `lastFocusAtRef` (`350ms`) + debounce `150ms`, mengaktifkan `isFocusableInTouchMode` di WebView Android, serta menghapus dorongan ganda `--native-ime-bottom` pada mode `adjustResize`.

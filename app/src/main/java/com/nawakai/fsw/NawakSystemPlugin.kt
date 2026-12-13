@@ -18,6 +18,9 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 import android.util.Rational
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -43,6 +46,11 @@ class NawakSystemPlugin : Plugin() {
     private var speechRecognizer: SpeechRecognizer? = null
     @Volatile
     private var dictationActive = false
+    private var textToSpeech: TextToSpeech? = null
+    @Volatile
+    private var ttsReady = false
+    private var pendingTtsText: String? = null
+    private var pendingTtsLang: String = "id-ID"
 
     override fun load() {
         ensureNotificationChannels()
@@ -50,6 +58,7 @@ class NawakSystemPlugin : Plugin() {
 
     override fun handleOnDestroy() {
         releaseSpeechRecognizer()
+        releaseTextToSpeech()
         super.handleOnDestroy()
     }
 
@@ -696,6 +705,137 @@ class NawakSystemPlugin : Plugin() {
         } catch (_: Exception) {
         }
         speechRecognizer = null
+    }
+
+    @PluginMethod
+    fun speakText(call: PluginCall) {
+        val text = call.getString("text")?.trim().orEmpty()
+        val lang = call.getString("lang")?.takeIf { it.isNotBlank() } ?: "id-ID"
+        if (text.isEmpty()) {
+            notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+            call.resolve(JSObject().apply { put("speaking", false) })
+            return
+        }
+
+        val act = activity
+        if (act == null) {
+            notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+            call.resolve(JSObject().apply { put("speaking", false) })
+            return
+        }
+
+        act.runOnUiThread {
+            if (textToSpeech == null) {
+                pendingTtsText = text
+                pendingTtsLang = lang
+                textToSpeech = TextToSpeech(context.applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        ttsReady = true
+                        attachTtsListener()
+                        val queued = pendingTtsText
+                        val queuedLang = pendingTtsLang
+                        pendingTtsText = null
+                        if (!queued.isNullOrBlank()) {
+                            speakWithTtsEngine(queued, queuedLang)
+                        }
+                    } else {
+                        ttsReady = false
+                        pendingTtsText = null
+                        notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+                    }
+                }
+                call.resolve(JSObject().apply { put("speaking", true) })
+            } else if (!ttsReady) {
+                pendingTtsText = text
+                pendingTtsLang = lang
+                call.resolve(JSObject().apply { put("speaking", true) })
+            } else {
+                speakWithTtsEngine(text, lang)
+                call.resolve(JSObject().apply { put("speaking", true) })
+            }
+        }
+    }
+
+    @PluginMethod
+    fun stopSpeaking(call: PluginCall) {
+        pendingTtsText = null
+        val act = activity
+        if (act != null) {
+            act.runOnUiThread {
+                try {
+                    textToSpeech?.stop()
+                } catch (_: Exception) {
+                }
+                notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+                call.resolve(JSObject().apply { put("stopped", true) })
+            }
+        } else {
+            try {
+                textToSpeech?.stop()
+            } catch (_: Exception) {
+            }
+            notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+            call.resolve(JSObject().apply { put("stopped", true) })
+        }
+    }
+
+    private fun attachTtsListener() {
+        textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                notifyListeners("ttsStateChanged", JSObject().apply { put("state", "SPEAKING") })
+            }
+
+            override fun onDone(utteranceId: String?) {
+                notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+            }
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+            }
+        })
+    }
+
+    private fun speakWithTtsEngine(text: String, lang: String) {
+        val tts = textToSpeech ?: return
+        try {
+            val locale = Locale.forLanguageTag(lang)
+            val res = tts.setLanguage(locale)
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(Locale.getDefault())
+            }
+            tts.setSpeechRate(1.02f)
+            tts.setPitch(1.0f)
+            val utteranceId = "nawak_tts_${System.currentTimeMillis()}"
+            val params = Bundle().apply {
+                putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+            }
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+        } catch (_: Exception) {
+            notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
+        }
+    }
+
+    private fun releaseTextToSpeech() {
+        pendingTtsText = null
+        ttsReady = false
+        try {
+            textToSpeech?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            textToSpeech?.shutdown()
+        } catch (_: Exception) {
+        }
+        textToSpeech = null
     }
 
     private fun readSystemDynamicColors(): JSObject {

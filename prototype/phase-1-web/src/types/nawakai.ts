@@ -248,6 +248,7 @@ export type VoiceState =
   | 'PERMISSION_EXPLAINER'
   | 'LISTENING'
   | 'TRANSCRIBING'
+  | 'THINKING'
   | 'ROUTING'
   | 'WORKING'
   | 'SPEAKING'

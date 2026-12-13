@@ -42,6 +42,7 @@ export interface UseSpeechDictationOptions {
   onStopCommit: (transcript: string) => void;
   onSendCommit: (transcript: string) => void;
   onInfoToast?: (message: string) => void;
+  autoCommitSilenceMs?: number;
 }
 
 const BAR_COUNT = 15;
@@ -59,6 +60,7 @@ export function useSpeechDictation({
   onStopCommit,
   onSendCommit,
   onInfoToast,
+  autoCommitSilenceMs,
 }: UseSpeechDictationOptions) {
   const [isDictating, setIsDictating] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
@@ -70,6 +72,7 @@ export function useSpeechDictation({
   const finalSegmentsRef = useRef('');
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const nativeUnlistenRef = useRef<(() => void) | null>(null);
+  const silenceTimerRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -79,6 +82,10 @@ export function useSpeechDictation({
   const isNativeSessionRef = useRef(false);
 
   const cleanupResources = useCallback(() => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -338,7 +345,19 @@ export function useSpeechDictation({
         finalSegmentsRef.current = finals.trim();
         transcriptRef.current = combined;
         setLiveTranscript(combined);
-        if (combined) setStatusHint('');
+        if (combined) {
+          setStatusHint('');
+          if (autoCommitSilenceMs && autoCommitSilenceMs > 0) {
+            if (silenceTimerRef.current !== null) {
+              window.clearTimeout(silenceTimerRef.current);
+            }
+            silenceTimerRef.current = window.setTimeout(() => {
+              if (isDictatingRef.current && transcriptRef.current.trim()) {
+                stopAndCommit('edit');
+              }
+            }, autoCommitSilenceMs);
+          }
+        }
       };
 
       rec.onerror = (err) => {

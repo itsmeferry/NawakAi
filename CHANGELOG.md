@@ -8,6 +8,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.9-beta] - 2026-12-13
+
+### Added
+- **NawakVoice Live Listening, Barge-In & Native TTS (`VoiceView.tsx`, `NawakSystemPlugin.kt`, `nativeBridge.ts`):** Menghubungkan **NawakVoice** secara penuh ke `useSpeechDictation` (Android `SpeechRecognizer` + Web Speech API) dengan deteksi jeda otomatis, dukungan *barge-in* saat orb diketuk di tengah ucapan asisten, serta mesin suara **Text-to-Speech** native (`TextToSpeech` + `UtteranceProgressListener` event `ttsStateChanged`) dan fallback `window.speechSynthesis` untuk Preview/Web.
+- **Aset HD Orb NawakVoice (`public/nawakvoice-orb.png` & `VoiceOrb.tsx`):** Memasang aset orb HD 600dpi dengan animasi GPU 120Hz (`transform` & `opacity` + cincin aura dinamis) yang bereaksi halus terhadap `state` (`IDLE`, `LISTENING`, `THINKING`, `SPEAKING`, `ERROR`) dan `audioLevel`.
+
+### Changed
+- **Tampilan NawakVoice Clean & Auto-Fit (`VoiceView.tsx` & `vite.config.ts`):** Merapikan tata letak NawakVoice dengan top bar minimalis (drawer menu, badge status live, pemilih perangkat audio/hands-free, & toggle speaker), subtitle transkrip serta jawaban ringkas di bawah orb, aksi bawah ergonomis (Keyboard, Mic/Pause, Tutup), serta dukungan precache aset HD orb pada PWA Workbox.
+
 ## [0.10.8-beta] - 2026-12-13
 
 ### Changed

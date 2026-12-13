@@ -40,6 +40,8 @@ interface NawakSystemBridgePlugin {
   }): Promise<{ started: boolean; status: string }>;
   startSpeechDictation(opts: { lang: string }): Promise<{ started: boolean; reason?: string }>;
   stopSpeechDictation(): Promise<{ stopped: boolean }>;
+  speakText(opts: { text: string; lang: string }): Promise<{ speaking: boolean }>;
+  stopSpeaking(): Promise<{ stopped: boolean }>;
   addListener?(
     eventName:
       | 'dynamicColorChanged'
@@ -49,7 +51,8 @@ interface NawakSystemBridgePlugin {
       | 'otaDownloadProgress'
       | 'speechDictationResult'
       | 'speechDictationLevel'
-      | 'speechDictationState',
+      | 'speechDictationState'
+      | 'ttsStateChanged',
     listenerFunc: (data: Record<string, unknown>) => void
   ): Promise<{ remove: () => Promise<void> }>;
 }
@@ -443,6 +446,154 @@ export function subscribeSpeechDictationEvents(handlers: {
       void p.then((h) => h.remove()).catch(() => {});
     }
   };
+}
+
+const webTtsListeners = new Set<(state: 'SPEAKING' | 'IDLE') => void>();
+let webTtsFallbackTimer: number | null = null;
+
+function notifyWebTtsState(state: 'SPEAKING' | 'IDLE') {
+  for (const listener of webTtsListeners) {
+    try {
+      listener(state);
+    } catch {
+      // Ignore subscriber failure
+    }
+  }
+}
+
+function sanitizeTextForSpeech(raw: string): string {
+  return raw
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[*_`#>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function subscribeTtsStateEvents(
+  onState: (state: 'SPEAKING' | 'IDLE') => void
+): () => void {
+  webTtsListeners.add(onState);
+
+  let nativeRemover: Promise<{ remove: () => Promise<void> }> | null = null;
+  if (isNativeApp() && NawakSystemBridge.addListener) {
+    nativeRemover = NawakSystemBridge.addListener('ttsStateChanged', (data) => {
+      const next = String(data.state || 'IDLE').toUpperCase() === 'SPEAKING' ? 'SPEAKING' : 'IDLE';
+      onState(next);
+    });
+  }
+
+  return () => {
+    webTtsListeners.delete(onState);
+    if (nativeRemover) {
+      void nativeRemover.then((h) => h.remove()).catch(() => {});
+    }
+  };
+}
+
+export async function speakAssistantText(
+  text: string,
+  lang: 'id' | 'en' | string = 'id-ID'
+): Promise<{ speaking: boolean }> {
+  const cleanText = sanitizeTextForSpeech(text);
+  if (!cleanText) {
+    notifyWebTtsState('IDLE');
+    return { speaking: false };
+  }
+
+  const normalizedLang = lang === 'en' ? 'en-US' : lang === 'id' ? 'id-ID' : lang;
+
+  if (isNativeApp()) {
+    try {
+      const res = await NawakSystemBridge.speakText({
+        text: cleanText,
+        lang: normalizedLang,
+      });
+      return { speaking: Boolean(res?.speaking) };
+    } catch {
+      notifyWebTtsState('IDLE');
+      return { speaking: false };
+    }
+  }
+
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    notifyWebTtsState('IDLE');
+    return { speaking: false };
+  }
+
+  try {
+    if (webTtsFallbackTimer !== null) {
+      window.clearTimeout(webTtsFallbackTimer);
+      webTtsFallbackTimer = null;
+    }
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.lang = normalizedLang;
+    utterance.rate = 1.02;
+    utterance.pitch = 1.0;
+
+    const voices = window.speechSynthesis.getVoices();
+    const langPrefix = normalizedLang.slice(0, 2).toLowerCase();
+    const matchedVoice =
+      voices.find((v) => v.lang.toLowerCase() === normalizedLang.toLowerCase()) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+    if (matchedVoice) {
+      utterance.voice = matchedVoice;
+    }
+
+    let finished = false;
+    const markDone = () => {
+      if (finished) return;
+      finished = true;
+      if (webTtsFallbackTimer !== null) {
+        window.clearTimeout(webTtsFallbackTimer);
+        webTtsFallbackTimer = null;
+      }
+      notifyWebTtsState('IDLE');
+    };
+
+    utterance.onstart = () => {
+      if (!finished) notifyWebTtsState('SPEAKING');
+    };
+    utterance.onend = markDone;
+    utterance.onerror = markDone;
+
+    // Estimated upper bound safeguard if browser stalls speechSynthesis end event
+    const estMs = Math.max(2500, Math.min(24000, cleanText.length * 95 + 1800));
+    webTtsFallbackTimer = window.setTimeout(markDone, estMs);
+
+    notifyWebTtsState('SPEAKING');
+    window.speechSynthesis.speak(utterance);
+    return { speaking: true };
+  } catch {
+    notifyWebTtsState('IDLE');
+    return { speaking: false };
+  }
+}
+
+export async function stopAssistantSpeech(): Promise<void> {
+  if (webTtsFallbackTimer !== null) {
+    window.clearTimeout(webTtsFallbackTimer);
+    webTtsFallbackTimer = null;
+  }
+
+  if (isNativeApp()) {
+    try {
+      await NawakSystemBridge.stopSpeaking();
+    } catch {
+      // Ignore native stop failure
+    }
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore browser cancel failure
+    }
+  }
+
+  notifyWebTtsState('IDLE');
 }
 
 export async function openExternalUrl(url: string): Promise<void> {
