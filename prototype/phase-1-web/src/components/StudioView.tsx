@@ -1,7 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Check,
   CheckCircle2,
+  ChevronRight,
+  Clock,
   Code2,
   Download,
   Eye,
@@ -15,17 +20,18 @@ import {
   Redo2,
   Share2,
   Smartphone,
+  Sparkles,
   Terminal,
   Undo2,
   Upload,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useApp } from '../state/AppContext';
 import type { StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { handoffSessionToDevice } from '../utils/nativeBridge';
+import { handoffSessionToDevice, triggerHapticLight } from '../utils/nativeBridge';
 
 export const StudioView: React.FC = () => {
   const {
@@ -44,6 +50,7 @@ export const StudioView: React.FC = () => {
     setDraftComposerText,
     studioViewMode: viewMode,
     setStudioViewMode: setViewMode,
+    navigate,
     showToast,
   } = useApp();
 
@@ -64,6 +71,15 @@ export const StudioView: React.FC = () => {
   const [undoStacks, setUndoStacks] = useState<Record<string, string[]>>({});
   const [redoStacks, setRedoStacks] = useState<Record<string, string[]>>({});
   const fileExplorerScrollRef = useRef<HTMLDivElement | null>(null);
+  const [studioPrompt, setStudioPrompt] = useState('');
+  const [isStudioFocused, setIsStudioFocused] = useState(false);
+  const [studioMultiline, setStudioMultiline] = useState(false);
+  const [pillMode, setPillMode] = useState<'ngobrol' | 'studio'>('studio');
+  const studioTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const studioMirrorRef = useRef<HTMLSpanElement | null>(null);
+  const studioBoxRef = useRef<HTMLDivElement | null>(null);
+  const ngobrolNavTimerRef = useRef<number | null>(null);
+  const showStudioModePill = studioPrompt.length === 0;
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
 
@@ -103,6 +119,98 @@ export const StudioView: React.FC = () => {
       }
     }
   }, [activeProject, selectedFilePath]);
+
+  useEffect(() => {
+    return () => {
+      if (ngobrolNavTimerRef.current !== null) {
+        window.clearTimeout(ngobrolNavTimerRef.current);
+      }
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = studioTextareaRef.current;
+    const box = studioBoxRef.current;
+    const mirror = studioMirrorRef.current;
+    if (!el) return;
+
+    el.style.height = '0px';
+    const measuredScroll = el.scrollHeight;
+    const nextHeight = Math.min(Math.max(measuredScroll, 26), 148);
+    el.style.height = `${nextHeight}px`;
+
+    if (studioPrompt.length === 0) {
+      if (studioMultiline) setStudioMultiline(false);
+      return;
+    }
+
+    const hasNewline = studioPrompt.includes('\n');
+    const boxWidth = box?.clientWidth ?? el.clientWidth;
+    const compactAvailableWidth = Math.max(110, boxWidth - 134);
+    const mirrorWidth = mirror?.offsetWidth ?? 0;
+
+    if (!studioMultiline) {
+      if (hasNewline || measuredScroll > 36 || (mirrorWidth > 0 && mirrorWidth > compactAvailableWidth - 8)) {
+        setStudioMultiline(true);
+      }
+    } else if (!hasNewline && mirrorWidth > 0 && mirrorWidth < compactAvailableWidth - 28) {
+      setStudioMultiline(false);
+    }
+  }, [studioPrompt, studioMultiline]);
+
+  const handleSelectStudioPillMode = (mode: 'ngobrol' | 'studio') => {
+    if (mode === 'studio') {
+      setPillMode('studio');
+      return;
+    }
+    if (pillMode === 'ngobrol') return;
+    void triggerHapticLight(reducedMotion);
+    setPillMode('ngobrol');
+    if (ngobrolNavTimerRef.current !== null) {
+      window.clearTimeout(ngobrolNavTimerRef.current);
+    }
+    ngobrolNavTimerRef.current = window.setTimeout(
+      () => {
+        navigate('ngobrol');
+      },
+      reducedMotion ? 0 : 180
+    );
+  };
+
+  const handleStudioPillPanEnd = (_event: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) => {
+    if (info.offset.x < -22 || info.velocity.x < -200) {
+      handleSelectStudioPillMode('ngobrol');
+    } else if (info.offset.x > 22 || info.velocity.x > 200) {
+      handleSelectStudioPillMode('studio');
+    }
+  };
+
+  const handleStudioComposerSend = () => {
+    const trimmed = studioPrompt.trim();
+    if (!trimmed) return;
+    void triggerHapticLight(reducedMotion);
+    const lower = lowerText(trimmed);
+    const detectedType: StudioProjectType =
+      lower.includes('android') || lower.includes('kotlin') || lower.includes('compose')
+        ? 'android'
+        : lower.includes('game') || lower.includes('2d')
+          ? 'game'
+          : lower.includes('code') || lower.includes('api') || lower.includes('script')
+            ? 'code'
+            : lower.includes('import') || lower.includes('repo') || lower.includes('github')
+              ? 'import'
+              : 'web';
+    const matchedType = projectTypes.find((pt) => pt.id === detectedType) ?? projectTypes[0];
+    setNewType(matchedType.id);
+    setNewTemplate(matchedType.templates[0]);
+    setNewName(trimmed.slice(0, 32));
+    setNewGoal(trimmed);
+    setStudioPrompt('');
+    setWizardStep(1);
+    setWizardOpen(true);
+  };
+
+  const lowerText = (val: string) => val.toLowerCase();
 
   const statusColorToken = (status: StudioProjectStatus) => {
     switch (status) {
@@ -258,136 +366,640 @@ export const StudioView: React.FC = () => {
   };
 
   if (viewMode === 'list' || !activeProject) {
+    const studioCapabilities: {
+      id: StudioProjectType;
+      label: string;
+      prompt: string;
+      iconColor: string;
+      icon: React.ReactNode;
+    }[] = [
+      {
+        id: 'android',
+        label: 'Buat Android app',
+        prompt: 'Buatkan aplikasi Android Jetpack Compose Material 3 dengan ',
+        iconColor: '#3DDC84',
+        icon: <Smartphone className="w-4 h-4" style={{ color: '#3DDC84' }} />,
+      },
+      {
+        id: 'web',
+        label: 'Bangun Web / PWA',
+        prompt: 'Buatkan Web App React + Tailwind responsif untuk ',
+        iconColor: '#60A5FA',
+        icon: <Globe className="w-4 h-4" style={{ color: '#60A5FA' }} />,
+      },
+      {
+        id: 'game',
+        label: 'Game 2D interaktif',
+        prompt: 'Buatkan prototype game 2D interaktif dengan ',
+        iconColor: '#C084FC',
+        icon: <Gamepad2 className="w-4 h-4" style={{ color: '#C084FC' }} />,
+      },
+      {
+        id: 'code',
+        label: 'Code sandbox',
+        prompt: 'Buatkan code workspace TypeScript / API sandbox untuk ',
+        iconColor: '#FBBF24',
+        icon: <Code2 className="w-4 h-4" style={{ color: '#FBBF24' }} />,
+      },
+      {
+        id: 'import',
+        label: 'Impor repo lokal',
+        prompt: 'Impor dan analisis struktur repo GitHub untuk ',
+        iconColor: '#38BDF8',
+        icon: <Upload className="w-4 h-4" style={{ color: '#38BDF8' }} />,
+      },
+    ];
+
+    const bentoCards: {
+      id: StudioProjectType;
+      title: string;
+      subtitle: string;
+      bg: string;
+      fg: string;
+      icon: React.ReactNode;
+    }[] = [
+      {
+        id: 'android',
+        title: 'Android App',
+        subtitle: 'Kotlin · Compose M3',
+        bg: 'var(--md-bento-voice-bg)',
+        fg: 'var(--md-bento-voice-fg)',
+        icon: <Smartphone className="w-5 h-5" />,
+      },
+      {
+        id: 'web',
+        title: 'Web & PWA',
+        subtitle: 'React · Tailwind v4',
+        bg: 'var(--md-secondary-container)',
+        fg: 'var(--md-on-secondary-container)',
+        icon: <Globe className="w-5 h-5" />,
+      },
+      {
+        id: 'game',
+        title: 'Game 2D',
+        subtitle: 'Scene · Interactive Loop',
+        bg: 'var(--md-tertiary-container)',
+        fg: 'var(--md-on-tertiary-container)',
+        icon: <Gamepad2 className="w-5 h-5" />,
+      },
+    ];
+
+    const typeIcon = (type: StudioProjectType) => {
+      switch (type) {
+        case 'android':
+          return <Smartphone className="w-5 h-5" />;
+        case 'web':
+          return <Globe className="w-5 h-5" />;
+        case 'game':
+          return <Gamepad2 className="w-5 h-5" />;
+        case 'code':
+          return <Code2 className="w-5 h-5" />;
+        case 'import':
+          return <Upload className="w-5 h-5" />;
+      }
+    };
+
     return (
-      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-              Workspace Pembangunan Produk · Demo Lokal
-            </p>
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">
-              Project & Workspace
-            </h1>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setWizardStep(0);
-              setWizardOpen(true);
-            }}
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
-            }}
-            className="min-h-[48px] px-5 rounded-2xl text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0 m3-transition m3-pressable hover:opacity-95 shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            New project
-          </button>
-        </div>
-
-        {/* Project Types */}
-        <section className="space-y-2.5">
-          <h2 className="font-display font-semibold text-base">Mulai dari tipe project</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {projectTypes.map((pt) => (
-              <button
-                key={pt.id}
-                type="button"
-                onClick={() => {
-                  setNewType(pt.id);
-                  setNewTemplate(pt.templates[0]);
-                  setWizardStep(1);
-                  setWizardOpen(true);
-                }}
+      <div className="relative h-full min-h-[calc(100dvh-56px)] flex flex-col">
+        <div className="flex-1 overflow-y-auto overscroll-contain">
+          <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-[230px] space-y-6">
+            {/* Compact Header */}
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
+                  Workspace Pembangunan Produk · Demo Lokal
+                </p>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">
+                  NawakStudio
+                </h1>
+              </div>
+              <span
                 style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
+                  backgroundColor: 'var(--md-surface-container)',
+                  color: 'var(--md-on-surface-variant)',
                   borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
                 }}
-                className="text-left p-3.5 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex items-start gap-3 nawak-card-surface"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium shrink-0"
               >
-                <div
-                  style={{ backgroundColor: 'var(--md-surface-container)' }}
-                  className="p-2.5 rounded-xl shrink-0"
-                >
-                  {pt.icon}
-                </div>
-                <div>
-                  <div className="font-semibold text-sm">{pt.label}</div>
-                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
-                    {pt.desc}
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
+                <Sparkles style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5" />
+                Builder
+              </span>
+            </div>
 
-        {/* Recent Projects */}
-        <section className="space-y-2.5">
-          <h2 className="font-display font-semibold text-base">Project terbaru (Demo lokal)</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {projects.map((proj) => (
-              <div
-                key={proj.id}
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="p-4 rounded-2xl border flex flex-col justify-between gap-3 nawak-card-surface nawak-cv-auto"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-medium">
-                    <span
-                      style={{ color: statusColorToken(proj.status) }}
-                      className="inline-flex items-center gap-1.5 font-semibold"
-                    >
-                      <span
-                        style={{ backgroundColor: statusColorToken(proj.status) }}
-                        className="w-2 h-2 rounded-full"
-                      />
-                      {proj.status}
-                    </span>
-                    <span style={{ color: 'var(--md-on-surface-variant)' }}>
-                      · {proj.type.toUpperCase()} · {proj.updatedAt}
-                    </span>
-                  </div>
-                  <h3 className="font-display font-bold text-lg">{proj.name}</h3>
-                  <p
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-sm line-clamp-2"
+            {/* Bento Feature Cards (Gambar 3 Style) */}
+            <section className="space-y-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {bentoCards.map((card) => (
+                  <motion.button
+                    key={card.id}
+                    type="button"
+                    whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      const pt = projectTypes.find((p) => p.id === card.id);
+                      setNewType(card.id);
+                      if (pt) setNewTemplate(pt.templates[0]);
+                      setWizardStep(1);
+                      setWizardOpen(true);
+                    }}
+                    style={{
+                      backgroundColor: card.bg,
+                      color: card.fg,
+                    }}
+                    className="text-left p-4 rounded-[26px] min-h-[138px] flex flex-col justify-between shadow-sm hover:opacity-95 m3-transition touch-manipulation"
                   >
-                    {proj.goal}
-                  </p>
-                </div>
-                <div
-                  style={{ borderColor: 'var(--md-divider)' }}
-                  className="flex items-center justify-between pt-3 border-t"
+                    <div
+                      style={{
+                        backgroundColor: 'rgba(12, 16, 24, 0.86)',
+                        color: '#FFFFFF',
+                      }}
+                      className="w-10 h-10 rounded-full inline-flex items-center justify-center shadow-xs"
+                    >
+                      {card.icon}
+                    </div>
+                    <div className="flex items-end justify-between gap-2 pt-3">
+                      <div className="min-w-0">
+                        <div className="font-display font-bold text-[17px] leading-tight truncate">
+                          {card.title}
+                        </div>
+                        <div className="text-[11.5px] opacity-80 mt-0.5 truncate">
+                          {card.subtitle}
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 opacity-70 shrink-0 mb-0.5" />
+                    </div>
+                  </motion.button>
+                ))}
+
+                {/* 4th Bento Tile: '+' New Project (Gambar 3 Bottom-Right Tile Style) */}
+                <motion.button
+                  type="button"
+                  whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setWizardStep(0);
+                    setWizardOpen(true);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="p-4 rounded-[26px] min-h-[138px] border flex flex-col items-center justify-center gap-2.5 nawak-card-surface hover:border-[var(--md-primary)] m3-transition touch-manipulation"
                 >
                   <span
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-xs tabular-nums"
-                  >
-                    {proj.files.length} file demo
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => openProjectWorkspace(proj.id)}
                     style={{
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
+                      backgroundColor: 'var(--md-surface-container-highest)',
+                      color: 'var(--md-on-surface)',
                     }}
-                    className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable hover:opacity-95"
+                    className="w-11 h-11 rounded-full inline-flex items-center justify-center"
                   >
-                    Buka Workspace
-                  </button>
-                </div>
+                    <Plus className="w-5 h-5" />
+                  </span>
+                  <span className="text-xs font-semibold opacity-85">Project Baru</span>
+                </motion.button>
               </div>
-            ))}
+
+              {/* Compact Secondary Capability Chips (Code & Import) */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                {projectTypes
+                  .filter((pt) => pt.id === 'code' || pt.id === 'import')
+                  .map((pt) => (
+                    <button
+                      key={pt.id}
+                      type="button"
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        setNewType(pt.id);
+                        setNewTemplate(pt.templates[0]);
+                        setWizardStep(1);
+                        setWizardOpen(true);
+                      }}
+                      style={{
+                        backgroundColor: 'var(--md-surface-container-low)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="px-3.5 py-2 rounded-full border text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap hover:border-[var(--md-primary)] m3-transition m3-pressable shrink-0"
+                    >
+                      {pt.icon}
+                      <span>{pt.label}</span>
+                    </button>
+                  ))}
+              </div>
+            </section>
+
+            {/* Recent Projects: Activities List Style (Gambar 4) */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-semibold text-base">Activities · Project Terbaru</h2>
+                <span
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs font-medium tabular-nums"
+                >
+                  {projects.length} project
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {projects.map((proj) => {
+                  const isActiveProgress = proj.status === 'In progress';
+                  const isReady = proj.status === 'Build ready';
+                  return (
+                    <motion.button
+                      key={proj.id}
+                      type="button"
+                      whileTap={reducedMotion ? undefined : { scale: 0.985 }}
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        openProjectWorkspace(proj.id);
+                      }}
+                      className="w-full text-left flex items-center gap-2.5 group touch-manipulation"
+                    >
+                      {/* Outer Left Status Circle (Gambar 4 Style) */}
+                      <span
+                        style={
+                          isActiveProgress
+                            ? {
+                                backgroundColor: 'var(--md-primary-container)',
+                                color: 'var(--md-on-primary-container)',
+                              }
+                            : isReady
+                              ? {
+                                  backgroundColor: 'var(--md-surface-container-highest)',
+                                  color: 'var(--md-success)',
+                                }
+                              : {
+                                  backgroundColor: 'var(--md-surface-container)',
+                                  color: 'var(--md-on-surface-variant)',
+                                }
+                        }
+                        className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0"
+                      >
+                        {isReady ? (
+                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                        ) : isActiveProgress ? (
+                          <span
+                            style={{ backgroundColor: 'var(--md-primary)' }}
+                            className="w-2.5 h-2.5 rounded-full animate-pulse"
+                          />
+                        ) : (
+                          <Clock className="w-3.5 h-3.5" />
+                        )}
+                      </span>
+
+                      {/* Activity Pill Card */}
+                      <div
+                        style={
+                          isActiveProgress
+                            ? {
+                                backgroundColor: 'var(--md-primary-container)',
+                                color: 'var(--md-on-primary-container)',
+                                borderColor: 'transparent',
+                              }
+                            : {
+                                backgroundColor: 'var(--md-surface-container-low)',
+                                borderColor: 'var(--md-outline-variant)',
+                                color: 'var(--md-on-surface)',
+                              }
+                        }
+                        className="flex-1 min-w-0 rounded-[22px] border px-3.5 py-3 flex items-center gap-3 nawak-card-surface transition-transform duration-150 group-hover:translate-x-0.5"
+                      >
+                        <div
+                          style={
+                            isActiveProgress
+                              ? {
+                                  backgroundColor: 'rgba(12, 16, 24, 0.14)',
+                                  color: 'var(--md-on-primary-container)',
+                                }
+                              : {
+                                  backgroundColor: 'var(--md-surface-container)',
+                                  color: 'var(--md-primary)',
+                                }
+                          }
+                          className="w-11 h-11 rounded-2xl inline-flex items-center justify-center shrink-0"
+                        >
+                          {typeIcon(proj.type)}
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-display font-bold text-[15px] truncate">
+                              {proj.name}
+                            </span>
+                            {isActiveProgress && (
+                              <span
+                                style={{
+                                  backgroundColor: 'rgba(12, 16, 24, 0.14)',
+                                  color: 'var(--md-on-primary-container)',
+                                }}
+                                className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                              >
+                                Aktif
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs opacity-75 truncate mt-0.5">
+                            {proj.type.toUpperCase()} · {proj.updatedAt} · {proj.goal}
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0 pl-1">
+                          <div className="font-display font-bold text-sm tabular-nums leading-tight">
+                            {proj.files.length}
+                          </div>
+                          <div className="text-[10.5px] opacity-70">file</div>
+                        </div>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </section>
           </div>
-        </section>
+        </div>
+
+        {/* Bottom Floating Gemini-Style Chatbox + Capability Pills (Gambar 2 AI Studio + Auto-Hide Mode Pill) */}
+        <div
+          style={{
+            paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--native-ime-bottom, 0px) + 0.85rem)',
+            background:
+              'linear-gradient(to top, color-mix(in srgb, var(--md-background) 42%, transparent) 0%, transparent 100%)',
+          }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-3"
+        >
+          <div className="max-w-2xl mx-auto relative pointer-events-auto">
+            {/* Off-screen mirror for flicker-free auto-grow */}
+            <span
+              ref={studioMirrorRef}
+              aria-hidden="true"
+              className="invisible fixed -z-10 whitespace-pre pointer-events-none text-[15.5px] font-sans"
+            >
+              {studioPrompt}
+            </span>
+
+            {/* Floating Mode Switcher Pill: Ngobrol | Studio (Auto-hide saat mengetik) */}
+            <AnimatePresence initial={false}>
+              {showStudioModePill && (
+                <motion.div
+                  key="studio-ngobrol-mode-pill"
+                  initial={reducedMotion ? false : { opacity: 0, y: 6, height: 0, marginBottom: 0 }}
+                  animate={{ opacity: 1, y: 0, height: 'auto', marginBottom: 12 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: 6, height: 0, marginBottom: 0 }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0 }
+                      : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
+                  }
+                  className="flex justify-center overflow-hidden"
+                >
+                  <motion.div
+                    role="tablist"
+                    aria-label="Pilih mode Ngobrol atau Studio"
+                    data-no-drawer-swipe="true"
+                    onPanEnd={handleStudioPillPanEnd}
+                    className="nawak-gemini-pill-track inline-flex items-center p-1 rounded-full border border-transparent select-none touch-pan-y cursor-grab active:cursor-grabbing"
+                  >
+                    {(
+                      [
+                        { id: 'ngobrol', label: 'Ngobrol' },
+                        { id: 'studio', label: 'Studio' },
+                      ] as const
+                    ).map((tab) => {
+                      const isActive = pillMode === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => handleSelectStudioPillMode(tab.id)}
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className={`relative px-4 py-1.5 rounded-full text-[13.5px] font-medium tracking-[0.01em] transition-opacity duration-150 touch-manipulation ${
+                            isActive ? 'opacity-100' : 'opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {isActive && (
+                            <motion.span
+                              layoutId="studio-mode-pill-indicator"
+                              transition={
+                                reducedMotion
+                                  ? { duration: 0 }
+                                  : { type: 'spring', stiffness: 480, damping: 34 }
+                              }
+                              className="nawak-gemini-pill-active absolute inset-0 rounded-full border"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="relative z-10">{tab.label}</span>
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Detached '+' Button + Gemini Composer Capsule */}
+            <div className="flex items-end gap-2.5">
+              <motion.button
+                type="button"
+                whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setWizardStep(0);
+                  setWizardOpen(true);
+                }}
+                aria-label="Buat project baru"
+                style={{ color: 'var(--md-on-surface)' }}
+                className="w-[56px] h-[56px] rounded-full border nawak-gemini-glass inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-200 touch-manipulation"
+              >
+                <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
+              </motion.button>
+
+              <motion.div
+                ref={studioBoxRef}
+                layout={reducedMotion ? false : 'size'}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : { type: 'spring', stiffness: 420, damping: 34 }
+                }
+                onFocus={() => setIsStudioFocused(true)}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setIsStudioFocused(false);
+                  }
+                }}
+                style={{
+                  color: 'var(--md-on-surface)',
+                  boxShadow: isStudioFocused
+                    ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
+                    : '0 4px 20px -4px rgba(0, 0, 0, 0.18)',
+                }}
+                className={`flex-1 min-w-0 border nawak-gemini-glass transition-[border-radius,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+                  studioMultiline
+                    ? 'rounded-[28px] pt-3.5 pb-2.5 px-4 flex flex-col gap-2.5'
+                    : 'rounded-[30px] min-h-[56px] pl-5 pr-2 py-1.5 flex flex-col justify-center'
+                }`}
+              >
+                <div
+                  className={
+                    studioMultiline
+                      ? 'flex flex-col gap-2.5 w-full min-w-0'
+                      : 'flex items-center gap-1.5 w-full min-w-0'
+                  }
+                >
+                  <textarea
+                    ref={studioTextareaRef}
+                    rows={1}
+                    enterKeyHint="send"
+                    value={studioPrompt}
+                    onChange={(e) => setStudioPrompt(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleStudioComposerSend();
+                      }
+                    }}
+                    placeholder="Mau bangun apa hari ini?"
+                    style={{ minHeight: '26px' }}
+                    className={`w-full bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none placeholder:opacity-65 py-0.5 ${
+                      studioMultiline ? 'flex-none block' : 'flex-1 min-w-0'
+                    }`}
+                  />
+
+                  <div
+                    className={`flex items-center gap-1.5 shrink-0 ${
+                      studioMultiline ? 'w-full justify-end' : ''
+                    }`}
+                  >
+                    <motion.button
+                      type="button"
+                      whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                      onClick={() => navigate('voice')}
+                      aria-label="Dikte ide suara"
+                      style={{ color: 'var(--md-on-surface)' }}
+                      className="w-10 h-10 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-all touch-manipulation"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="w-[21px] h-[21px]"
+                        aria-hidden="true"
+                      >
+                        <rect x="9" y="3" width="6" height="10" rx="3" />
+                        <path d="M5 10a7 7 0 0 0 14 0" />
+                        <line x1="12" y1="17" x2="12" y2="21" />
+                      </svg>
+                    </motion.button>
+
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      {studioPrompt.trim().length > 0 ? (
+                        <motion.button
+                          key="studio-send-btn"
+                          type="button"
+                          initial={reducedMotion ? false : { scale: 0.78, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={reducedMotion ? undefined : { scale: 0.78, opacity: 0 }}
+                          whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                          transition={
+                            reducedMotion
+                              ? { duration: 0 }
+                              : { type: 'spring', stiffness: 500, damping: 30 }
+                          }
+                          onClick={handleStudioComposerSend}
+                          aria-label="Buat project dari ide"
+                          style={{
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
+                          }}
+                          className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm hover:opacity-95 touch-manipulation"
+                        >
+                          <ArrowUp className="w-[20px] h-[20px] stroke-[2.4]" />
+                        </motion.button>
+                      ) : (
+                        <motion.button
+                          key="studio-voice-btn"
+                          type="button"
+                          initial={reducedMotion ? false : { scale: 0.78, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={reducedMotion ? undefined : { scale: 0.78, opacity: 0 }}
+                          whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                          transition={
+                            reducedMotion
+                              ? { duration: 0 }
+                              : { type: 'spring', stiffness: 500, damping: 30 }
+                          }
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            navigate('voice');
+                          }}
+                          aria-label="Buka NawakVoice"
+                          style={{
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
+                          }}
+                          className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm hover:opacity-95 touch-manipulation"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            className="w-[21px] h-[21px]"
+                            aria-hidden="true"
+                          >
+                            <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
+                            <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
+                            <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
+                            <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                          </svg>
+                        </motion.button>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+
+            {/* Capability Pills Below Chatbox (Gambar 2 AI Studio Style) */}
+            <div
+              data-no-drawer-swipe="true"
+              className="flex items-center gap-2 overflow-x-auto pt-2.5 pb-0.5 pr-2"
+            >
+              {studioCapabilities.map((cap) => (
+                <motion.button
+                  key={cap.id}
+                  type="button"
+                  whileTap={reducedMotion ? undefined : { scale: 0.95 }}
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setNewType(cap.id);
+                    const pt = projectTypes.find((p) => p.id === cap.id);
+                    if (pt) setNewTemplate(pt.templates[0]);
+                    setStudioPrompt(cap.prompt);
+                    window.setTimeout(() => studioTextareaRef.current?.focus(), 40);
+                  }}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="nawak-gemini-glass border rounded-full px-3.5 py-2 text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:opacity-95 transition-opacity touch-manipulation"
+                >
+                  {cap.icon}
+                  <span>{cap.label}</span>
+                </motion.button>
+              ))}
+              <span
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="inline-flex items-center justify-center shrink-0 pl-0.5 opacity-70"
+                aria-hidden="true"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </div>
+          </div>
+        </div>
 
         {/* Project Wizard Modal */}
         <AnimatePresence>
