@@ -8,6 +8,12 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.7-beta] - 2026-12-13
+
+### Changed
+- **Komposer Idle Kembar & Sejajar (`NgobrolView.tsx` & `StudioView.tsx`):** Menyelaraskan posisi vertikal dan ukuran komposer saat idle agar **NawakNgobrol** dan **NawakStudio** tampil identik (`scale(0.93)` menjadi `scale(1)` saat aktif), menyembunyikan chip kemampuan bawah di `StudioView` saat idle dan menampilkannya mulus ketika aktif, serta memulihkan gaya pill transparan `nawak-gemini-pill-track` / `nawak-gemini-pill-active` dan efek kaca `nawak-composer-active` di `index.css`.
+- **Ekspansi Multiline Dinamis & Auto-Blur Keyboard:** Mempertahankan layout satu baris yang ringkas saat input masih kosong (`isComposerActive`), memperluas tinggi textarea secara dinamis mengikuti isi teks/lampiran, serta mereset fokus secara bersih ketika keyboard perangkat lunak ditutup.
+
 ## [0.10.6-beta] - 2026-12-13
 
 ### Changed

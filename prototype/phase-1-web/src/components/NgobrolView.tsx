@@ -287,8 +287,9 @@ export const NgobrolView: React.FC = () => {
   const hasMessages = Boolean(activeConv && activeConv.messages.length > 0);
   const greetingName = onboarding.nickname || 'Nawak';
   const hasDraftInput = Boolean(inputText.trim() || attachments.length > 0);
+  const isDocked = isComposerFocused || keyboardInset > 0;
   const isComposerExpanded = isMultiline || attachments.length > 0 || activeToolMode !== null;
-  const showModePill = !hasMessages && inputText.length === 0 && attachments.length === 0 && activeToolMode === null;
+  const showModePill = !hasMessages && !isDocked && inputText.length === 0 && attachments.length === 0 && activeToolMode === null;
 
   useEffect(() => {
     setPendingMode(null);
@@ -390,9 +391,16 @@ export const NgobrolView: React.FC = () => {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
+    let prevInset = 0;
     const updateInset = () => {
       const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      setKeyboardInset(diff > 40 ? diff : 0);
+      const next = diff > 40 ? diff : 0;
+      if (prevInset > 0 && next === 0) {
+        textareaRef.current?.blur();
+        setIsComposerFocused(false);
+      }
+      prevInset = next;
+      setKeyboardInset(next);
     };
     vv.addEventListener('resize', updateInset);
     vv.addEventListener('scroll', updateInset);
@@ -1891,16 +1899,19 @@ export const NgobrolView: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Bottom Floating Gemini-Exact Dynamic Chatbox (Detached '+' Circle Preserved) */}
+      {/* Bottom Floating Gemini-Exact Dynamic Chatbox (Sejajar persis dengan posisi bawah StudioView) */}
       <div
         ref={composerOverlayRef}
         style={{
-          paddingBottom:
-            keyboardInset > 0
-              ? `${keyboardInset + 10}px`
-              : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 1.15rem)',
+          paddingBottom: isDocked
+            ? keyboardInset > 0
+              ? `${keyboardInset + 8}px`
+              : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 0.5rem)'
+            : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 0.72rem)',
         }}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-10 nawak-bottom-fade"
+        className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 pt-6 nawak-bottom-fade transition-[padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isDocked ? 'px-2.5 sm:px-6' : 'px-3.5 sm:px-6'
+        }`}
       >
         <div className="max-w-2xl mx-auto relative pointer-events-auto">
           {/* Hidden File / Gallery / Camera Inputs */}
@@ -1943,12 +1954,12 @@ export const NgobrolView: React.FC = () => {
               transform: reducedMotion
                 ? 'scale(1)'
                 : isNgobrolPackageActive
-                  ? 'scale(1) translateZ(0)'
-                  : 'scale(0.985) translateZ(0)',
+                  ? 'scale(1) translate3d(0,0,0)'
+                  : 'scale(0.93) translate3d(0,0,0)',
               transformOrigin: 'bottom center',
               transition: reducedMotion
                 ? 'none'
-                : 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+                : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
             className="will-change-transform"
           >
@@ -2073,14 +2084,8 @@ export const NgobrolView: React.FC = () => {
               </motion.span>
             </motion.button>
 
-            <motion.div
+            <div
               ref={composerBoxRef}
-              layout={reducedMotion ? false : 'size'}
-              transition={
-                reducedMotion
-                  ? { duration: 0 }
-                  : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
-              }
               onClick={(e) => {
                 if (e.target === e.currentTarget) textareaRef.current?.focus();
               }}
@@ -2096,9 +2101,11 @@ export const NgobrolView: React.FC = () => {
                   ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
                   : '0 4px 20px -4px rgba(0, 0, 0, 0.18)',
               }}
-              className={`flex-1 min-w-0 border nawak-gemini-glass transition-[border-radius,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+              className={`flex-1 min-w-0 border transition-[border-radius,padding,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isDocked ? 'nawak-composer-active' : 'nawak-gemini-glass'
+              } ${
                 isComposerExpanded
-                  ? 'rounded-[28px] pt-3.5 pb-2.5 px-4 flex flex-col gap-2.5'
+                  ? 'rounded-[26px] pt-3 pb-2.5 px-4 flex flex-col gap-2'
                   : 'rounded-[30px] min-h-[56px] pl-5 pr-2 py-1.5 flex flex-col justify-center'
               }`}
             >
@@ -2374,12 +2381,9 @@ export const NgobrolView: React.FC = () => {
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
           )}
-
-          {/* Reserve exact bottom pill slot height when idle so Ngobrol & Studio chatbox stay aligned */}
-          {showModePill && <div className="h-[46px]" aria-hidden="true" />}
           </div>
         </div>
       </div>

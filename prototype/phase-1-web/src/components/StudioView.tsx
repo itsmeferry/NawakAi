@@ -99,10 +99,13 @@ export const StudioView: React.FC = () => {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const ngobrolNavTimerRef = useRef<number | null>(null);
+  const isStudioDocked = isStudioFocused || keyboardInset > 0;
   const showStudioModePill =
-    studioPrompt.length === 0 && selectedCapabilityId === null && studioAttachments.length === 0;
+    !isStudioDocked && studioPrompt.length === 0 && selectedCapabilityId === null && studioAttachments.length === 0;
   const isStudioExpanded =
     studioMultiline || selectedCapabilityId !== null || studioAttachments.length > 0;
+  const showStudioCapabilityBar =
+    isStudioDocked || studioPrompt.length > 0 || selectedCapabilityId !== null || studioAttachments.length > 0;
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
 
@@ -116,9 +119,16 @@ export const StudioView: React.FC = () => {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
+    let prevInset = 0;
     const updateInset = () => {
       const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      setKeyboardInset(diff > 40 ? diff : 0);
+      const next = diff > 40 ? diff : 0;
+      if (prevInset > 0 && next === 0) {
+        studioTextareaRef.current?.blur();
+        setIsStudioFocused(false);
+      }
+      prevInset = next;
+      setKeyboardInset(next);
     };
     vv.addEventListener('resize', updateInset);
     vv.addEventListener('scroll', updateInset);
@@ -871,15 +881,18 @@ export const StudioView: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Floating Gemini-Style Chatbox + Rounded Capability Capsule */}
+        {/* Bottom Floating Gemini-Style Chatbox (Sejajar persis dengan posisi bawah NgobrolView) */}
         <div
           style={{
-            paddingBottom:
-              keyboardInset > 0
-                ? `${keyboardInset + 10}px`
-                : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 1.15rem)',
+            paddingBottom: isStudioDocked
+              ? keyboardInset > 0
+                ? `${keyboardInset + 8}px`
+                : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 0.5rem)'
+              : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 0.72rem)',
           }}
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-10 nawak-bottom-fade"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 pt-6 nawak-bottom-fade transition-[padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isStudioDocked ? 'px-2.5 sm:px-6' : 'px-3.5 sm:px-6'
+          }`}
         >
           <div className="max-w-2xl mx-auto relative pointer-events-auto">
             {/* Hidden Local Pickers for Studio '+' Sheet */}
@@ -922,12 +935,12 @@ export const StudioView: React.FC = () => {
                 transform: reducedMotion
                   ? 'scale(1)'
                   : isStudioPackageActive
-                    ? 'scale(1) translateZ(0)'
-                    : 'scale(0.985) translateZ(0)',
+                    ? 'scale(1) translate3d(0,0,0)'
+                    : 'scale(0.93) translate3d(0,0,0)',
                 transformOrigin: 'bottom center',
                 transition: reducedMotion
                   ? 'none'
-                  : 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
               className="will-change-transform"
             >
@@ -1055,14 +1068,8 @@ export const StudioView: React.FC = () => {
                 </motion.span>
               </motion.button>
 
-              <motion.div
+              <div
                 ref={studioBoxRef}
-                layout={reducedMotion ? false : 'size'}
-                transition={
-                  reducedMotion
-                    ? { duration: 0 }
-                    : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
-                }
                 onClick={(e) => {
                   if (e.target === e.currentTarget) studioTextareaRef.current?.focus();
                 }}
@@ -1078,9 +1085,11 @@ export const StudioView: React.FC = () => {
                     ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
                     : '0 4px 20px -4px rgba(0, 0, 0, 0.18)',
                 }}
-                className={`col-start-2 row-start-1 min-w-0 border nawak-gemini-glass transition-[border-radius,box-shadow,background-color] duration-150 ease-[cubic-bezier(0.2,0,0,1)] ${
+                className={`col-start-2 row-start-1 min-w-0 border transition-[border-radius,padding,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isStudioDocked ? 'nawak-composer-active' : 'nawak-gemini-glass'
+                } ${
                   isStudioExpanded
-                    ? 'rounded-[28px] pt-3 pb-2.5 px-4 flex flex-col gap-2.5'
+                    ? 'rounded-[26px] pt-3 pb-2.5 px-4 flex flex-col gap-2'
                     : 'rounded-[30px] min-h-[56px] pl-5 pr-2 py-1.5 flex flex-col justify-center'
                 }`}
               >
@@ -1338,19 +1347,23 @@ export const StudioView: React.FC = () => {
                     </AnimatePresence>
                   </div>
                 </div>
-              </motion.div>
+              </div>
 
-              {/* Capability Pills Centered Across '+' & Chatbox Without Outer Rounded Frame */}
+              {/* Capability Pills: Tersembunyi saat idle (sejajar Ngobrol), muncul smooth saat fokus/keyboard/input */}
+              <AnimatePresence initial={false}>
+              {showStudioCapabilityBar && (
               <motion.div
-                initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
+                key="studio-capability-bar"
+                initial={reducedMotion ? false : { opacity: 0, y: 6, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: 46 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: 4, height: 0 }}
                 transition={
                   reducedMotion
                     ? { duration: 0 }
-                    : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
+                    : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
                 }
                 data-no-drawer-swipe="true"
-                className="col-span-2 row-start-2 min-w-0 pt-2.5 h-[46px] flex items-center justify-center"
+                className="col-span-2 row-start-2 min-w-0 pt-2 flex items-center justify-center overflow-hidden"
               >
                 <div className="w-full min-w-0 px-0.5 flex items-center justify-center gap-1">
                   <button
@@ -1435,6 +1448,8 @@ export const StudioView: React.FC = () => {
                   </button>
                 </div>
               </motion.div>
+              )}
+              </AnimatePresence>
             </div>
             )}
             </div>

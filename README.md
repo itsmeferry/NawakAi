@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.6-beta` / Build `23`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.7-beta` / Build `24`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -352,6 +352,10 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.7-beta (Build 24)
+- **Komposer Idle Identik & Sejajar**: Posisi vertikal dan ukuran paket komposer **NawakNgobrol** dan **NawakStudio** saat idle kini identik (`scale(0.93)` → `scale(1)` saat aktif), dengan chip kemampuan bawah `NawakStudio` tersembunyi rapi saat idle dan muncul halus saat fokus/mengetik.
+- **Efek Kaca & Ekspansi Dinamis**: Memperhalus gradien `nawak-bottom-fade`, menambahkan state kaca `nawak-composer-active`, memulihkan track pill switcher transparan, serta menyesuaikan tinggi textarea secara dinamis mengikuti teks tanpa mengubah layout menjadi dua baris saat input masih kosong.
 
 ## Pembaruan Terbaru v0.10.6-beta (Build 23)
 
