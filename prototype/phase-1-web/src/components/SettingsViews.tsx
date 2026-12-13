@@ -64,27 +64,23 @@ const M3Switch: React.FC<M3SwitchProps> = ({
       backgroundColor: checked ? 'var(--md-primary)' : 'var(--md-surface-container-highest)',
       borderColor: checked ? 'var(--md-primary)' : 'var(--md-outline)',
     }}
-    className={`relative w-[52px] h-[32px] rounded-full border p-1 inline-flex items-center shrink-0 m3-transition touch-manipulation ${
-      checked ? 'justify-end' : 'justify-start'
-    }`}
+    className="relative w-[52px] h-[32px] rounded-full border inline-flex items-center shrink-0 m3-transition touch-manipulation"
   >
-    <motion.span
-      layout={!reducedMotion}
-      transition={
-        reducedMotion
-          ? { duration: 0 }
-          : { type: 'spring', stiffness: 520, damping: 32, mass: 0.7 }
-      }
+    <span
       style={{
         backgroundColor: checked ? 'var(--md-on-primary)' : 'var(--md-outline)',
         color: 'var(--md-primary)',
+        transform: checked
+          ? 'translate3d(23px, 0, 0) scale(1)'
+          : 'translate3d(3px, 0, 0) scale(0.667)',
+        transition: reducedMotion
+          ? 'none'
+          : 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms cubic-bezier(0.16, 1, 0.3, 1)',
       }}
-      className={`rounded-full inline-flex items-center justify-center shadow-xs ${
-        checked ? 'w-6 h-6' : 'w-4 h-4 ml-0.5'
-      }`}
+      className="w-6 h-6 rounded-full inline-flex items-center justify-center shadow-xs will-change-transform"
     >
       {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-    </motion.span>
+    </span>
   </button>
 );
 

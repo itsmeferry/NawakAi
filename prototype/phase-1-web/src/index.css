@@ -148,7 +148,8 @@
 
 /* Surface Finish (Glass vs Solid) controlled globally */
 :root[data-surface="glass"] .nawak-card-surface {
-  backdrop-filter: blur(10px);
+  backdrop-filter: none;
+  contain: layout style paint;
 }
 
 :root[data-surface="solid"] .nawak-card-surface {

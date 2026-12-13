@@ -571,19 +571,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [activeThemeResolved, activeTokens, persisted.onboarding.surfaceStyle, reducedMotion]);
 
   useEffect(() => {
-    try {
-      const toStore: PersistedState = persisted.settings.saveLocalHistory
-        ? persisted
-        : {
-            ...persisted,
-            conversations: DEFAULT_PERSISTED_STATE.conversations,
-            activeConversationId: DEFAULT_PERSISTED_STATE.activeConversationId,
-          };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
-      void idbSet('persisted_workspace_v1', toStore);
-    } catch {
-      // Ignore storage quota errors in preview
-    }
+    const tid = window.setTimeout(() => {
+      try {
+        const toStore: PersistedState = persisted.settings.saveLocalHistory
+          ? persisted
+          : {
+              ...persisted,
+              conversations: DEFAULT_PERSISTED_STATE.conversations,
+              activeConversationId: DEFAULT_PERSISTED_STATE.activeConversationId,
+            };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+        void idbSet('persisted_workspace_v1', toStore);
+      } catch {
+        // Ignore storage quota errors in preview
+      }
+    }, 350);
+    return () => window.clearTimeout(tid);
   }, [persisted]);
 
   const showToast = (msg: string) => {
