@@ -1,6 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
   ArrowUp,
   Check,
@@ -85,6 +84,7 @@ export const StudioView: React.FC = () => {
   const capabilityScrollRef = useRef<HTMLDivElement | null>(null);
   const ngobrolNavTimerRef = useRef<number | null>(null);
   const showStudioModePill = studioPrompt.length === 0 && selectedCapabilityId === null;
+  const isStudioExpanded = studioMultiline || selectedCapabilityId !== null;
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
 
@@ -177,13 +177,9 @@ export const StudioView: React.FC = () => {
     setPendingMode('ngobrol');
     if (ngobrolNavTimerRef.current !== null) {
       window.clearTimeout(ngobrolNavTimerRef.current);
+      ngobrolNavTimerRef.current = null;
     }
-    ngobrolNavTimerRef.current = window.setTimeout(
-      () => {
-        navigate('ngobrol');
-      },
-      reducedMotion ? 0 : 150
-    );
+    navigate('ngobrol');
   };
 
   const handleStudioPillPanEnd = (_event: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) => {
@@ -203,7 +199,8 @@ export const StudioView: React.FC = () => {
     void triggerHapticLight(reducedMotion);
     const lower = lowerText(trimmed);
     const detectedType: StudioProjectType =
-      lower.includes('android') || lower.includes('kotlin') || lower.includes('compose')
+      selectedCapabilityId ??
+      (lower.includes('android') || lower.includes('kotlin') || lower.includes('compose')
         ? 'android'
         : lower.includes('game') || lower.includes('2d')
           ? 'game'
@@ -211,13 +208,14 @@ export const StudioView: React.FC = () => {
             ? 'code'
             : lower.includes('import') || lower.includes('repo') || lower.includes('github')
               ? 'import'
-              : 'web';
+              : 'web');
     const matchedType = projectTypes.find((pt) => pt.id === detectedType) ?? projectTypes[0];
     setNewType(matchedType.id);
     setNewTemplate(matchedType.templates[0]);
     setNewName(trimmed.slice(0, 32));
     setNewGoal(trimmed);
     setStudioPrompt('');
+    setSelectedCapabilityId(null);
     setWizardStep(1);
     setWizardOpen(true);
   };
@@ -480,7 +478,7 @@ export const StudioView: React.FC = () => {
 
     return (
       <div className="relative h-[calc(100dvh-56px)] lg:h-[100dvh] overflow-hidden flex flex-col">
-        <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="flex-1 overflow-y-auto nawak-scroll-160hz">
           <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-[230px] space-y-6">
             {/* Compact Header */}
             <div className="flex items-center justify-between gap-3">
@@ -804,7 +802,7 @@ export const StudioView: React.FC = () => {
                               transition={
                                 reducedMotion
                                   ? { duration: 0 }
-                                  : { type: 'spring', stiffness: 480, damping: 34 }
+                                  : { type: 'spring', stiffness: 560, damping: 36, mass: 0.65 }
                               }
                               className="nawak-gemini-pill-active absolute inset-0 rounded-full border"
                               aria-hidden="true"
@@ -819,56 +817,8 @@ export const StudioView: React.FC = () => {
               )}
             </AnimatePresence>
 
-            {/* AI Studio Expandable Capability Preview Banner (Video 2 Style) */}
-            <AnimatePresence initial={false}>
-              {selectedCapability && (
-                <motion.div
-                  key={`cap-preview-${selectedCapability.id}`}
-                  initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.98 }}
-                  transition={
-                    reducedMotion
-                      ? { duration: 0 }
-                      : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
-                  }
-                  style={{ color: 'var(--md-on-surface)' }}
-                  className="nawak-gemini-glass border rounded-[22px] px-3.5 py-2.5 mb-2 flex items-center justify-between gap-3 shadow-md"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      style={{ backgroundColor: 'var(--md-surface-container)' }}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0"
-                    >
-                      {selectedCapability.icon}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{selectedCapability.label}</div>
-                      <div
-                        style={{ color: 'var(--md-on-surface-variant)' }}
-                        className="text-[11px] truncate"
-                      >
-                        {selectedCapability.desc}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCapabilityId(null);
-                      setStudioPrompt('');
-                    }}
-                    aria-label="Tutup pratinjau kemampuan"
-                    className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)] shrink-0"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Detached '+' Button + Gemini Composer Capsule */}
-            <div className="flex items-end gap-2.5">
+            {/* Grid: Col 1 = '+' Button (56px) | Col 2 = Chatbox + Capability Pills Strictly Aligned to Chatbox */}
+            <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-2.5 items-end">
               <motion.button
                 type="button"
                 whileTap={reducedMotion ? undefined : { scale: 0.88 }}
@@ -879,7 +829,7 @@ export const StudioView: React.FC = () => {
                 }}
                 aria-label="Buat project baru"
                 style={{ color: 'var(--md-on-surface)' }}
-                className="w-[56px] h-[56px] rounded-full border nawak-gemini-glass inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-200 touch-manipulation"
+                className="col-start-1 row-start-1 self-end w-[56px] h-[56px] rounded-full border nawak-gemini-glass inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation"
               >
                 <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
               </motion.button>
@@ -890,7 +840,7 @@ export const StudioView: React.FC = () => {
                 transition={
                   reducedMotion
                     ? { duration: 0 }
-                    : { type: 'spring', stiffness: 420, damping: 34 }
+                    : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
                 }
                 onFocus={() => setIsStudioFocused(true)}
                 onBlur={(e) => {
@@ -904,15 +854,75 @@ export const StudioView: React.FC = () => {
                     ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
                     : '0 4px 20px -4px rgba(0, 0, 0, 0.18)',
                 }}
-                className={`flex-1 min-w-0 border nawak-gemini-glass transition-[border-radius,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                  studioMultiline
-                    ? 'rounded-[28px] pt-3.5 pb-2.5 px-4 flex flex-col gap-2.5'
+                className={`col-start-2 row-start-1 min-w-0 border nawak-gemini-glass transition-[border-radius,box-shadow,background-color] duration-150 ease-[cubic-bezier(0.2,0,0,1)] ${
+                  isStudioExpanded
+                    ? 'rounded-[28px] pt-3 pb-2.5 px-4 flex flex-col gap-2.5'
                     : 'rounded-[30px] min-h-[56px] pl-5 pr-2 py-1.5 flex flex-col justify-center'
                 }`}
               >
+                {/* Selected Task Capability Attachment Inside Chatbox */}
+                <AnimatePresence initial={false}>
+                  {selectedCapability && (
+                    <motion.div
+                      key={`cap-att-${selectedCapability.id}`}
+                      initial={reducedMotion ? false : { opacity: 0, y: 4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={reducedMotion ? undefined : { opacity: 0, y: 4, scale: 0.98 }}
+                      transition={
+                        reducedMotion
+                          ? { duration: 0 }
+                          : { duration: 0.12, ease: [0.16, 1, 0.3, 1] }
+                      }
+                      data-no-drawer-swipe="true"
+                      className="flex items-center gap-2 pt-0.5 pb-0.5"
+                    >
+                      <div
+                        style={{
+                          backgroundColor: 'var(--md-surface-container)',
+                          borderColor: 'var(--md-outline-variant)',
+                        }}
+                        className="relative h-[46px] max-w-full rounded-[14px] border pl-2 pr-8 flex items-center gap-2.5"
+                      >
+                        <div
+                          style={{ backgroundColor: 'var(--md-primary-container)' }}
+                          className="w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0"
+                        >
+                          {selectedCapability.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold truncate">
+                            {selectedCapability.label}
+                          </div>
+                          <div
+                            style={{ color: 'var(--md-on-surface-variant)' }}
+                            className="text-[10px] truncate"
+                          >
+                            {selectedCapability.desc}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            setSelectedCapabilityId(null);
+                            if (studioPrompt === selectedCapability.prompt) {
+                              setStudioPrompt('');
+                            }
+                          }}
+                          aria-label="Hapus lampiran kemampuan"
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
                 <div
                   className={
-                    studioMultiline
+                    isStudioExpanded
                       ? 'flex flex-col gap-2.5 w-full min-w-0'
                       : 'flex items-center gap-1.5 w-full min-w-0'
                   }
@@ -932,13 +942,13 @@ export const StudioView: React.FC = () => {
                     placeholder="Mau bangun apa hari ini?"
                     style={{ minHeight: '26px' }}
                     className={`w-full bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none placeholder:opacity-65 py-0.5 ${
-                      studioMultiline ? 'flex-none block' : 'flex-1 min-w-0'
+                      isStudioExpanded ? 'flex-none block' : 'flex-1 min-w-0'
                     }`}
                   />
 
                   <div
                     className={`flex items-center gap-1.5 shrink-0 ${
-                      studioMultiline ? 'w-full justify-end' : ''
+                      isStudioExpanded ? 'w-full justify-end' : ''
                     }`}
                   >
                     <motion.button
@@ -970,14 +980,14 @@ export const StudioView: React.FC = () => {
                         <motion.button
                           key="studio-send-btn"
                           type="button"
-                          initial={reducedMotion ? false : { scale: 0.78, opacity: 0 }}
+                          initial={reducedMotion ? false : { scale: 0.8, opacity: 0 }}
                           animate={{ scale: 1, opacity: 1 }}
-                          exit={reducedMotion ? undefined : { scale: 0.78, opacity: 0 }}
+                          exit={reducedMotion ? undefined : { scale: 0.8, opacity: 0 }}
                           whileTap={reducedMotion ? undefined : { scale: 0.88 }}
                           transition={
                             reducedMotion
                               ? { duration: 0 }
-                              : { type: 'spring', stiffness: 500, damping: 30 }
+                              : { type: 'spring', stiffness: 560, damping: 32 }
                           }
                           onClick={handleStudioComposerSend}
                           aria-label="Buat project dari ide"
@@ -993,14 +1003,14 @@ export const StudioView: React.FC = () => {
                         <motion.button
                           key="studio-voice-btn"
                           type="button"
-                          initial={reducedMotion ? false : { scale: 0.78, opacity: 0 }}
+                          initial={reducedMotion ? false : { scale: 0.8, opacity: 0 }}
                           animate={{ scale: 1, opacity: 1 }}
-                          exit={reducedMotion ? undefined : { scale: 0.78, opacity: 0 }}
+                          exit={reducedMotion ? undefined : { scale: 0.8, opacity: 0 }}
                           whileTap={reducedMotion ? undefined : { scale: 0.88 }}
                           transition={
                             reducedMotion
                               ? { duration: 0 }
-                              : { type: 'spring', stiffness: 500, damping: 30 }
+                              : { type: 'spring', stiffness: 560, damping: 32 }
                           }
                           onClick={() => {
                             void triggerHapticLight(reducedMotion);
@@ -1030,86 +1040,88 @@ export const StudioView: React.FC = () => {
                   </div>
                 </div>
               </motion.div>
+
+              {/* Capability Pills Strictly Aligned Below Chatbox Only (Does Not Span Under '+' Button) */}
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
+                }
+                data-no-drawer-swipe="true"
+                className="col-start-2 row-start-2 min-w-0 flex items-center gap-1 pt-2.5 pb-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    capabilityScrollRef.current?.scrollBy({ left: -170, behavior: 'smooth' })
+                  }
+                  aria-label="Geser kemampuan ke kiri"
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                <div
+                  ref={capabilityScrollRef}
+                  className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto scroll-smooth"
+                >
+                  {studioCapabilities.map((cap) => {
+                    const isCapActive = selectedCapabilityId === cap.id;
+                    return (
+                      <motion.button
+                        key={cap.id}
+                        type="button"
+                        whileTap={reducedMotion ? undefined : { scale: 0.95 }}
+                        onClick={() => {
+                          void triggerHapticLight(reducedMotion);
+                          if (isCapActive) {
+                            setSelectedCapabilityId(null);
+                            if (studioPrompt === cap.prompt) {
+                              setStudioPrompt('');
+                            }
+                            return;
+                          }
+                          setSelectedCapabilityId(cap.id);
+                          setNewType(cap.id);
+                          const pt = projectTypes.find((p) => p.id === cap.id);
+                          if (pt) setNewTemplate(pt.templates[0]);
+                          setStudioPrompt(cap.prompt);
+                          window.setTimeout(() => studioTextareaRef.current?.focus(), 30);
+                        }}
+                        style={{
+                          color: 'var(--md-on-surface)',
+                          borderColor: isCapActive ? 'var(--md-primary)' : undefined,
+                        }}
+                        className="nawak-gemini-glass border rounded-full px-3.5 py-2 text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:opacity-95 transition-all touch-manipulation"
+                      >
+                        {isCapActive ? (
+                          <Check style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5 stroke-[2.5]" />
+                        ) : (
+                          cap.icon
+                        )}
+                        <span>{cap.label}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    capabilityScrollRef.current?.scrollBy({ left: 170, behavior: 'smooth' })
+                  }
+                  aria-label="Geser kemampuan ke kanan"
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </motion.div>
             </div>
-
-            {/* Capability Pills Below Chatbox (Dinamis & Rapih seperti AI Studio Video 2) */}
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={
-                reducedMotion
-                  ? { duration: 0 }
-                  : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
-              }
-              data-no-drawer-swipe="true"
-              className="flex items-center gap-1 pt-2.5 pb-0.5"
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  capabilityScrollRef.current?.scrollBy({ left: -170, behavior: 'smooth' })
-                }
-                aria-label="Geser kemampuan ke kiri"
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-
-              <div
-                ref={capabilityScrollRef}
-                className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto scroll-smooth"
-              >
-                {studioCapabilities.map((cap) => {
-                  const isCapActive = selectedCapabilityId === cap.id;
-                  return (
-                    <motion.button
-                      key={cap.id}
-                      type="button"
-                      whileTap={reducedMotion ? undefined : { scale: 0.95 }}
-                      onClick={() => {
-                        void triggerHapticLight(reducedMotion);
-                        if (isCapActive) {
-                          setSelectedCapabilityId(null);
-                          setStudioPrompt('');
-                          return;
-                        }
-                        setSelectedCapabilityId(cap.id);
-                        setNewType(cap.id);
-                        const pt = projectTypes.find((p) => p.id === cap.id);
-                        if (pt) setNewTemplate(pt.templates[0]);
-                        setStudioPrompt(cap.prompt);
-                        window.setTimeout(() => studioTextareaRef.current?.focus(), 40);
-                      }}
-                      style={{
-                        color: 'var(--md-on-surface)',
-                        borderColor: isCapActive ? 'var(--md-primary)' : undefined,
-                      }}
-                      className="nawak-gemini-glass border rounded-full px-3.5 py-2 text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:opacity-95 transition-all touch-manipulation"
-                    >
-                      {isCapActive ? (
-                        <Check style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5 stroke-[2.5]" />
-                      ) : (
-                        cap.icon
-                      )}
-                      <span>{cap.label}</span>
-                    </motion.button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  capabilityScrollRef.current?.scrollBy({ left: 170, behavior: 'smooth' })
-                }
-                aria-label="Geser kemampuan ke kanan"
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </motion.div>
           </div>
         </div>
 
@@ -1358,10 +1370,16 @@ export const StudioView: React.FC = () => {
           <button
             type="button"
             onClick={() => setViewMode('list')}
-            aria-label="Kembali ke daftar project"
-            className="hidden lg:inline-flex min-h-[40px] min-w-[40px] rounded-xl hover:bg-[var(--md-selected)] items-center justify-center shrink-0 m3-transition m3-pressable"
+            aria-label="Daftar project Studio"
+            style={{
+              backgroundColor: 'var(--md-surface-container-high)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="min-h-[36px] px-3 rounded-full border inline-flex items-center gap-1.5 text-xs font-medium shrink-0 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <FolderOpen className="w-3.5 h-3.5" />
+            <span>Semua Project</span>
           </button>
           <div className="min-w-0">
             <div className="hidden lg:block font-display font-semibold text-sm truncate">

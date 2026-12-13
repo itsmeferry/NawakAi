@@ -1900,18 +1900,60 @@ export const SettingsView: React.FC = () => {
           {renderVersionUpdaterCard()}
         </div>
 
-        <div className={`${mobileDetailOpen ? 'block' : 'hidden md:block'} md:col-span-7`}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeSection}
-              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-              transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+        <div className={`${mobileDetailOpen ? 'block' : 'hidden md:block'} md:col-span-7 space-y-3`}>
+          {/* Quick section switcher on mobile so no back arrow is needed */}
+          <div className="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setMobileDetailOpen(false);
+              }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-high)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 m3-transition m3-pressable"
             >
-              {renderDetailContent()}
-            </motion.div>
-          </AnimatePresence>
+              Semua Menu
+            </button>
+            {categories.map((cat) => {
+              const active = activeSection === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleSelectCategory(cat.id)}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--md-primary-container)',
+                          borderColor: 'var(--md-primary)',
+                          color: 'var(--md-on-primary-container)',
+                        }
+                      : {
+                          backgroundColor: 'var(--md-surface-container-low)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface-variant)',
+                        }
+                  }
+                  className="px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 m3-transition m3-pressable"
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <motion.div
+            key={activeSection}
+            initial={reducedMotion ? false : { opacity: 0.85, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.1, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {renderDetailContent()}
+          </motion.div>
         </div>
       </div>
 

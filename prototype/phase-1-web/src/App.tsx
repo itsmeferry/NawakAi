@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { AppShell } from './components/AppShell';
 import { HistoryView, LibraryView } from './components/HistoryLibraryView';
 import { HomeView } from './components/HomeView';
@@ -84,24 +84,32 @@ const NawakRoot: React.FC = () => {
     }
   };
 
+  const isNgobrolStudioPair =
+    !isCompanionSplitActive && (route === 'ngobrol' || route === 'studio');
+
   return (
     <AppShell>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={isCompanionSplitActive ? 'companion-split' : route}
-          initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
-          transition={
-            reducedMotion
-              ? { duration: 0 }
-              : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
-          }
-          className="flex-1 flex flex-col min-w-0 min-h-0"
-        >
-          {renderActiveRoute()}
-        </motion.div>
-      </AnimatePresence>
+      <motion.div
+        key={isCompanionSplitActive ? 'companion-split' : route}
+        initial={
+          reducedMotion
+            ? false
+            : isNgobrolStudioPair
+              ? { opacity: 0.94 }
+              : { opacity: 0.85, y: 3 }
+        }
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          reducedMotion
+            ? { duration: 0 }
+            : isNgobrolStudioPair
+              ? { duration: 0.065, ease: [0.2, 0, 0, 1] }
+              : { duration: 0.11, ease: [0.16, 1, 0.3, 1] }
+        }
+        className="flex-1 flex flex-col min-w-0 min-h-0 will-change-[opacity,transform]"
+      >
+        {renderActiveRoute()}
+      </motion.div>
     </AppShell>
   );
 };

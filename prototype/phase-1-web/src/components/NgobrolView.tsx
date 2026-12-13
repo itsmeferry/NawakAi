@@ -2,7 +2,6 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import {
   AlertCircle,
   ArrowDown,
-  ArrowLeft,
   ArrowRight,
   ArrowUp,
   AudioLines,
@@ -339,13 +338,9 @@ export const NgobrolView: React.FC = () => {
     setPendingMode('studio');
     if (studioNavTimerRef.current !== null) {
       window.clearTimeout(studioNavTimerRef.current);
+      studioNavTimerRef.current = null;
     }
-    studioNavTimerRef.current = window.setTimeout(
-      () => {
-        navigate('studio');
-      },
-      reducedMotion ? 0 : 150
-    );
+    navigate('studio');
   };
 
   const handlePillPanEnd = (_event: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) => {
@@ -761,15 +756,6 @@ export const NgobrolView: React.FC = () => {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            aria-label="Kembali ke Beranda"
-            style={{ color: 'var(--md-on-surface)' }}
-            className="hidden lg:inline-flex w-10 h-10 rounded-full items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
         </div>
 
         <button
@@ -986,7 +972,7 @@ export const NgobrolView: React.FC = () => {
           if (openMoreMsgId) setOpenMoreMsgId(null);
         }}
         style={{ paddingBottom: `${Math.max(116, composerOverlayHeight + 16)}px` }}
-        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6"
+        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6 nawak-scroll-160hz"
       >
         {!hasMessages ? (
           /* Clean Gemini-Style Empty Home: Hanya Logo/Maskot + Sapaan ke User */
@@ -1644,29 +1630,27 @@ export const NgobrolView: React.FC = () => {
                 />
               </div>
 
-              <AnimatePresence mode="wait" initial={false}>
+              <AnimatePresence initial={false}>
                 {attachSubPanel === 'library' ? (
                   <motion.div
                     key="library-panel"
-                    initial={reducedMotion ? false : { opacity: 0, x: 20 }}
+                    initial={reducedMotion ? false : { opacity: 0, x: 14 }}
                     animate={{ opacity: 1, x: 0 }}
-                    exit={reducedMotion ? undefined : { opacity: 0, x: 20 }}
-                    transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: reducedMotion ? 0 : 0.12, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setAttachSubPanel('none')}
-                          className="w-9 h-9 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-pressable"
-                        >
-                          <ArrowLeft className="w-4 h-4" />
-                        </button>
-                        <span className="font-display font-semibold text-sm">
-                          Pilih dari Library &amp; Sampel
-                        </span>
-                      </div>
+                      <span className="font-display font-semibold text-sm">
+                        Pilih dari Library &amp; Sampel
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAttachSubPanel('none')}
+                        aria-label="Tutup daftar library"
+                        className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-pressable"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
                     <div className="max-h-64 overflow-y-auto space-y-1.5">
                       {library.map((lib) => (
@@ -2037,7 +2021,7 @@ export const NgobrolView: React.FC = () => {
                         transition={
                           reducedMotion
                             ? { duration: 0 }
-                            : { type: 'spring', stiffness: 480, damping: 34 }
+                            : { type: 'spring', stiffness: 560, damping: 36, mass: 0.65 }
                         }
                         className="nawak-gemini-pill-active absolute inset-0 rounded-full border"
                         aria-hidden="true"
@@ -2071,7 +2055,7 @@ export const NgobrolView: React.FC = () => {
                       color: 'var(--md-on-surface)',
                     }
               }
-              className={`w-[56px] h-[56px] rounded-full border inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-200 touch-manipulation ${
+              className={`w-[56px] h-[56px] rounded-full border inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation ${
                 attachSheetOpen ? '' : 'nawak-gemini-glass'
               }`}
             >
@@ -2080,7 +2064,7 @@ export const NgobrolView: React.FC = () => {
                 transition={
                   reducedMotion
                     ? { duration: 0 }
-                    : { type: 'spring', stiffness: 460, damping: 25 }
+                    : { type: 'spring', stiffness: 540, damping: 28, mass: 0.65 }
                 }
                 className="inline-flex items-center justify-center"
               >
@@ -2094,7 +2078,7 @@ export const NgobrolView: React.FC = () => {
               transition={
                 reducedMotion
                   ? { duration: 0 }
-                  : { type: 'spring', stiffness: 420, damping: 34 }
+                  : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
               }
               onFocus={() => setIsComposerFocused(true)}
               onBlur={(e) => {

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
-  ArrowLeft,
   AudioLines,
   Columns2,
   Download,
@@ -42,7 +41,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const {
     route,
     navigate,
-    goBack,
     drawerOpen,
     setDrawerOpen,
     accountSheetOpen,
@@ -129,9 +127,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     }
     const controls = animate(drawerX, target, {
       type: 'spring',
-      stiffness: 380,
-      damping: 36,
-      mass: 0.85,
+      stiffness: 540,
+      damping: 40,
+      mass: 0.7,
     });
     return () => controls.stop();
   }, [drawerOpen, drawerWidth, isDraggingDrawer, reducedMotion, drawerX]);
@@ -178,7 +176,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     }
   }, [drawerOpen]);
 
-  const shouldIgnoreDrawerSwipe = (target: EventTarget | null): boolean => {
+  const shouldIgnoreDrawerSwipe = (clientX: number, target: EventTarget | null): boolean => {
     if (!(target instanceof HTMLElement)) return false;
     if (
       target.closest(
@@ -187,12 +185,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     ) {
       return true;
     }
+    if (clientX <= 44) return false;
     let node: HTMLElement | null = target;
     while (node) {
       const style = window.getComputedStyle(node);
       if (
         (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
-        node.scrollWidth > node.clientWidth + 4
+        node.scrollWidth > node.clientWidth + 4 &&
+        node.scrollLeft > 2
       ) {
         return true;
       }
@@ -203,8 +203,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const beginOpenSwipe = (clientX: number, clientY: number, target: EventTarget | null) => {
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
-    if (drawerOpen || route === 'voice') return;
-    if (shouldIgnoreDrawerSwipe(target)) return;
+    if (drawerOpen) return;
+    if (shouldIgnoreDrawerSwipe(clientX, target)) return;
     swipeStateRef.current = {
       active: true,
       mode: 'pending',
@@ -242,10 +242,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         st.mode = 'ignored';
         return;
       }
-      if (st.direction === 'open' && dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (st.direction === 'open' && dx > 8 && Math.abs(dx) > Math.abs(dy) * 1.1) {
         st.mode = 'dragging';
         setIsDraggingDrawer(true);
-      } else if (st.direction === 'close' && dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      } else if (st.direction === 'close' && dx < -8 && Math.abs(dx) > Math.abs(dy) * 1.1) {
         st.mode = 'dragging';
         setIsDraggingDrawer(true);
       }
@@ -253,10 +253,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
     if (st.mode === 'dragging') {
       if (st.direction === 'open') {
-        const nextX = Math.max(-drawerWidth, Math.min(0, -drawerWidth + (dx - 12)));
+        const nextX = Math.max(-drawerWidth, Math.min(0, -drawerWidth + (dx - 8)));
         drawerX.set(nextX);
       } else {
-        const nextX = Math.max(-drawerWidth, Math.min(0, dx + 12));
+        const nextX = Math.max(-drawerWidth, Math.min(0, dx + 8));
         drawerX.set(nextX);
       }
     }
@@ -284,9 +284,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       } else if (!reducedMotion) {
         animate(drawerX, -drawerWidth, {
           type: 'spring',
-          stiffness: 380,
-          damping: 36,
-          mass: 0.85,
+          stiffness: 540,
+          damping: 40,
+          mass: 0.7,
         });
       } else {
         drawerX.set(-drawerWidth);
@@ -298,9 +298,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       } else if (!reducedMotion) {
         animate(drawerX, 0, {
           type: 'spring',
-          stiffness: 380,
-          damping: 36,
-          mass: 0.85,
+          stiffness: 540,
+          damping: 40,
+          mass: 0.7,
         });
       } else {
         drawerX.set(0);
@@ -796,7 +796,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             backgroundColor: 'var(--md-scrim)',
             opacity: scrimOpacity,
           }}
-          className="fixed inset-0 backdrop-blur-[2px]"
+          className="fixed inset-0 will-change-opacity"
           onClick={() => setDrawerOpen(false)}
         />
         <motion.div
@@ -826,7 +826,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         onTouchEnd={endSwipe}
         onTouchCancel={endSwipe}
         onPointerDown={(e) => {
-          if (e.pointerType === 'mouse' && e.button === 0 && e.clientX <= 56) {
+          if (e.pointerType === 'mouse' && e.button === 0 && e.clientX <= 72) {
             beginOpenSwipe(e.clientX, e.clientY, e.target);
           }
         }}
@@ -863,22 +863,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
-                onClick={() => goBack()}
-                aria-label="Kembali"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setDrawerOpen(true);
+                }}
+                aria-label="Buka menu navigasi"
                 className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
               >
-                <ArrowLeft className="w-5 h-5" />
+                <Menu className="w-5 h-5" />
               </button>
-              {!subHeader && (
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(true)}
-                  aria-label="Buka menu navigasi"
-                  className="lg:hidden min-h-[42px] min-w-[42px] rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-                >
-                  <Menu className="w-5 h-5" />
-                </button>
-              )}
               {subHeader ? (
                 <div className="min-w-0 pl-0.5 leading-tight">
                   <div

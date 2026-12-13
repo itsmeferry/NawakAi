@@ -101,6 +101,7 @@
     overflow-x: clip;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -135,15 +136,27 @@
   transform: translateZ(0);
 }
 
-/* Material 3 Expressive tactile press & settling curve */
+.nawak-scroll-160hz {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  transform: translate3d(0, 0, 0);
+  contain: layout style;
+}
+
+/* Material 3 Expressive 160Hz tactile press & settling curve */
 .m3-transition {
   transition-property: transform, opacity, background-color, border-color, color;
-  transition-duration: 180ms;
+  transition-duration: 125ms;
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.m3-pressable {
+  will-change: transform;
+}
+
 .m3-pressable:active:not(:disabled) {
-  transform: scale(0.975);
+  transform: scale(0.972) translateZ(0);
+  transition-duration: 75ms;
 }
 
 /* Surface Finish (Glass vs Solid) controlled globally */

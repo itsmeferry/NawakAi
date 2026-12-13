@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   Bluetooth,
   Check,
   Headphones,
   Keyboard,
   Layers,
+  Menu,
   MessageSquare,
   Mic,
   Pause,
@@ -38,6 +38,7 @@ export const VoiceView: React.FC = () => {
     activeLanguage,
     reducedMotion,
     navigate,
+    setDrawerOpen,
     settings,
     updateSettings,
     createRoutedTask,
@@ -360,11 +361,10 @@ export const VoiceView: React.FC = () => {
         <button
           type="button"
           onClick={() => {
-            clearTimers();
-            stopAudioMonitoring();
-            navigate('home');
+            void triggerHapticLight(reducedMotion);
+            setDrawerOpen(true);
           }}
-          aria-label="Kembali ke Beranda"
+          aria-label="Buka menu navigasi"
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
             borderColor: 'var(--md-outline-variant)',
@@ -372,7 +372,7 @@ export const VoiceView: React.FC = () => {
           }}
           className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <Menu className="w-5 h-5" />
         </button>
 
         <button

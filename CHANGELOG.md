@@ -8,6 +8,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.2-beta] - 2026-12-13
+
+### Fixed
+- **NawakStudio Composer Attachment & Alignment:** Memindahkan chip lampiran kemampuan tugas terpilih ke dalam kapsul chatbox NawakStudio serta mensejajarkan baris pill kemampuan di bawah chatbox agar sejajar persis dengan lebar chatbox (tidak melebar ke tombol `+`).
+- **Seamless Ngobrol ↔ Studio Transition:** Menghapus jeda transisi pemblokir (`AnimatePresence mode="wait"` dan delay navigasi 150ms) sehingga perpindahan antara NawakNgobrol dan NawakStudio terasa instan dan nyaris tak terlihat.
+- **Zero Back Buttons & Universal Swipe-Right Drawer:** Menghapus seluruh tombol panah kembali di header menu dan sub-menu, memastikan tombol menu drawer selalu tersedia, serta mengaktifkan gestur swipe ke kanan di setiap menu (termasuk NawakVoice dan daftar horizontal) untuk membuka App Drawer.
+
+### Changed
+- **160Hz Performance & Motion Tuning:** Menyelaraskan kurva pegas drawer, chip, dan scroll momentum (`nawak-scroll-160hz`), menghapus blur pada scrim drawer yang sedang bergeser, serta mempercepat respons tekan tombol untuk target 160Hz.
+
 ## [0.10.1-beta] - 2026-12-13
 ### Fixed
 - **Release APK Startup Crash:** Menonaktifkan `android.enableR8.fullMode` serta menambahkan aturan ProGuard lengkap untuk Capacitor, AndroidX Startup (`Initializer`), WorkManager, dan `NawakSystemPlugin` agar `NawakAi-release.apk` tidak force close saat dibuka.
