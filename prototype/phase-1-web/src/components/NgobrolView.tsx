@@ -258,6 +258,7 @@ export const NgobrolView: React.FC = () => {
     updateSettings,
     habitVersion,
     bumpHabitSignal,
+    route,
     navigate,
     showToast,
   } = useApp();
@@ -282,7 +283,8 @@ export const NgobrolView: React.FC = () => {
   const [isDictating, setIsDictating] = useState(false);
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(112);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
-  const [pillMode, setPillMode] = useState<'ngobrol' | 'studio'>('ngobrol');
+  const [pendingMode, setPendingMode] = useState<'ngobrol' | 'studio' | null>(null);
+  const pillMode: 'ngobrol' | 'studio' = pendingMode ?? (route === 'studio' ? 'studio' : 'ngobrol');
   const studioNavTimerRef = useRef<number | null>(null);
   const [shuffleSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
 
@@ -316,6 +318,10 @@ export const NgobrolView: React.FC = () => {
   const showModePill = !hasMessages && inputText.length === 0 && attachments.length === 0 && activeToolMode === null;
 
   useEffect(() => {
+    setPendingMode(null);
+  }, [route]);
+
+  useEffect(() => {
     return () => {
       if (studioNavTimerRef.current !== null) {
         window.clearTimeout(studioNavTimerRef.current);
@@ -325,12 +331,12 @@ export const NgobrolView: React.FC = () => {
 
   const handleSelectPillMode = (mode: 'ngobrol' | 'studio') => {
     if (mode === 'ngobrol') {
-      setPillMode('ngobrol');
+      setPendingMode(null);
       return;
     }
-    if (pillMode === 'studio') return;
+    if (route === 'studio' || pendingMode === 'studio') return;
     void triggerHapticLight(reducedMotion);
-    setPillMode('studio');
+    setPendingMode('studio');
     if (studioNavTimerRef.current !== null) {
       window.clearTimeout(studioNavTimerRef.current);
     }
@@ -338,14 +344,17 @@ export const NgobrolView: React.FC = () => {
       () => {
         navigate('studio');
       },
-      reducedMotion ? 0 : 180
+      reducedMotion ? 0 : 150
     );
   };
 
   const handlePillPanEnd = (_event: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) => {
-    if (info.offset.x > 22 || info.velocity.x > 200) {
+    const absX = Math.abs(info.offset.x);
+    const absY = Math.abs(info.offset.y);
+    if (absX < 28 || absX < absY) return;
+    if (info.offset.x > 28) {
       handleSelectPillMode('studio');
-    } else if (info.offset.x < -22 || info.velocity.x < -200) {
+    } else if (info.offset.x < -28) {
       handleSelectPillMode('ngobrol');
     }
   };
@@ -980,116 +989,21 @@ export const NgobrolView: React.FC = () => {
         className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6"
       >
         {!hasMessages ? (
-          /* Clean Empty In-Chat Welcome with Auto-Scrambled Suggestion Cards */
-          <div className="max-w-xl mx-auto pt-2 sm:pt-7 space-y-5">
-            <div className="text-center space-y-2">
-              <div className="flex justify-center pb-0.5">
-                <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={44} />
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
+          /* Clean Gemini-Style Empty Home: Hanya Logo/Maskot + Sapaan ke User */
+          <div className="h-full min-h-[55vh] flex flex-col items-center justify-center max-w-lg mx-auto px-4 text-center select-none">
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-col items-center gap-4"
+            >
+              <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={52} />
+              <h1 className="font-display text-[26px] sm:text-[30px] font-semibold tracking-tight leading-[1.28]">
                 Halo, {greetingName}
                 <br />
                 Ada yang bisa dibantu?
               </h1>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                NawakNgobrol · {t.previewTag}
-              </p>
-            </div>
-
-            {/* Adaptive Zig-Zag Auto-Scrambled Recommendation Cards */}
-            <div className="space-y-2.5 py-0.5">
-              <div className="px-1">
-                <span
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-[11px] font-medium block truncate"
-                >
-                  {adaptiveSuggestions.habitSummary}
-                </span>
-              </div>
-
-              {adaptiveSuggestions.rows.map((row) => (
-                <div
-                  key={`${row.rowIndex}-${row.stagger}`}
-                  className={`flex flex-wrap items-center gap-2 ${staggerClasses[row.stagger]}`}
-                >
-                  {row.items.map((item, idx) => {
-                    const zigzagShift =
-                      row.rowIndex % 2 === 0
-                        ? idx === 0
-                          ? '-translate-y-0.5'
-                          : 'translate-y-0.5'
-                        : idx === 0
-                          ? 'translate-y-0.5'
-                          : '-translate-y-0.5';
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          bumpHabitSignal(item.prompt, item.id);
-                          handleSend(item.prompt);
-                        }}
-                        style={{
-                          backgroundColor: 'var(--md-surface-container-low)',
-                          borderColor: 'var(--md-outline-variant)',
-                          color: 'var(--md-on-surface)',
-                        }}
-                        className={`min-h-[40px] px-3.5 py-1.5 rounded-2xl border text-xs sm:text-[13px] font-medium shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] hover:border-[var(--md-primary)] nawak-card-surface whitespace-nowrap ${zigzagShift}`}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-
-            {/* Popular Topics Section */}
-            <div className="space-y-2.5 pt-0.5">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="font-display font-semibold text-sm sm:text-base">Topik populer</h2>
-                <button
-                  type="button"
-                  onClick={() => navigate('skills')}
-                  style={{ color: 'var(--md-primary)' }}
-                  className="text-xs font-medium hover:underline min-h-[34px] px-2"
-                >
-                  Lihat semua
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {popularTopics.map((topic) => (
-                  <button
-                    key={topic.title}
-                    type="button"
-                    onClick={() => handleSend(topic.prompt)}
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-low)',
-                      borderColor: 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                    }}
-                    className="text-left p-3.5 rounded-2xl border shadow-xs m3-transition m3-pressable hover:bg-[var(--md-selected)] space-y-2 nawak-card-surface"
-                  >
-                    <span
-                      style={{ backgroundColor: topic.iconBg, color: topic.iconFg }}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center"
-                    >
-                      {topic.icon}
-                    </span>
-                    <div className="space-y-0.5">
-                      <div className="font-display font-semibold text-sm">{topic.title}</div>
-                      <p
-                        style={{ color: 'var(--md-on-surface-variant)' }}
-                        className="text-xs leading-relaxed line-clamp-2"
-                      >
-                        {topic.description}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            </motion.div>
           </div>
         ) : (
           /* Gemini-Style Virtualized Chat Stream: 120fps User bubble + Background-Free Thinking + Unboxed Cardless Bot Prose */
@@ -2119,7 +2033,7 @@ export const NgobrolView: React.FC = () => {
                   >
                     {isActive && (
                       <motion.span
-                        layoutId="gemini-mode-pill-indicator"
+                        layoutId="ngobrol-view-pill-indicator"
                         transition={
                           reducedMotion
                             ? { duration: 0 }

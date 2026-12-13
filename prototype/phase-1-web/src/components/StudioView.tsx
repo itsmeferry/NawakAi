@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Check,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Code2,
@@ -50,6 +51,7 @@ export const StudioView: React.FC = () => {
     setDraftComposerText,
     studioViewMode: viewMode,
     setStudioViewMode: setViewMode,
+    route,
     navigate,
     showToast,
   } = useApp();
@@ -74,12 +76,15 @@ export const StudioView: React.FC = () => {
   const [studioPrompt, setStudioPrompt] = useState('');
   const [isStudioFocused, setIsStudioFocused] = useState(false);
   const [studioMultiline, setStudioMultiline] = useState(false);
-  const [pillMode, setPillMode] = useState<'ngobrol' | 'studio'>('studio');
+  const [pendingMode, setPendingMode] = useState<'ngobrol' | 'studio' | null>(null);
+  const pillMode: 'ngobrol' | 'studio' = pendingMode ?? (route === 'studio' ? 'studio' : 'ngobrol');
+  const [selectedCapabilityId, setSelectedCapabilityId] = useState<StudioProjectType | null>(null);
   const studioTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const studioMirrorRef = useRef<HTMLSpanElement | null>(null);
   const studioBoxRef = useRef<HTMLDivElement | null>(null);
+  const capabilityScrollRef = useRef<HTMLDivElement | null>(null);
   const ngobrolNavTimerRef = useRef<number | null>(null);
-  const showStudioModePill = studioPrompt.length === 0;
+  const showStudioModePill = studioPrompt.length === 0 && selectedCapabilityId === null;
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
 
@@ -121,6 +126,10 @@ export const StudioView: React.FC = () => {
   }, [activeProject, selectedFilePath]);
 
   useEffect(() => {
+    setPendingMode(null);
+  }, [route]);
+
+  useEffect(() => {
     return () => {
       if (ngobrolNavTimerRef.current !== null) {
         window.clearTimeout(ngobrolNavTimerRef.current);
@@ -160,12 +169,12 @@ export const StudioView: React.FC = () => {
 
   const handleSelectStudioPillMode = (mode: 'ngobrol' | 'studio') => {
     if (mode === 'studio') {
-      setPillMode('studio');
+      setPendingMode(null);
       return;
     }
-    if (pillMode === 'ngobrol') return;
+    if (route === 'ngobrol' || pendingMode === 'ngobrol') return;
     void triggerHapticLight(reducedMotion);
-    setPillMode('ngobrol');
+    setPendingMode('ngobrol');
     if (ngobrolNavTimerRef.current !== null) {
       window.clearTimeout(ngobrolNavTimerRef.current);
     }
@@ -173,14 +182,17 @@ export const StudioView: React.FC = () => {
       () => {
         navigate('ngobrol');
       },
-      reducedMotion ? 0 : 180
+      reducedMotion ? 0 : 150
     );
   };
 
   const handleStudioPillPanEnd = (_event: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) => {
-    if (info.offset.x < -22 || info.velocity.x < -200) {
+    const absX = Math.abs(info.offset.x);
+    const absY = Math.abs(info.offset.y);
+    if (absX < 28 || absX < absY) return;
+    if (info.offset.x < -28) {
       handleSelectStudioPillMode('ngobrol');
-    } else if (info.offset.x > 22 || info.velocity.x > 200) {
+    } else if (info.offset.x > 28) {
       handleSelectStudioPillMode('studio');
     }
   };
@@ -369,6 +381,7 @@ export const StudioView: React.FC = () => {
     const studioCapabilities: {
       id: StudioProjectType;
       label: string;
+      desc: string;
       prompt: string;
       iconColor: string;
       icon: React.ReactNode;
@@ -376,6 +389,7 @@ export const StudioView: React.FC = () => {
       {
         id: 'android',
         label: 'Buat Android app',
+        desc: 'Aplikasi native Kotlin & Jetpack Compose Material 3 Expressive',
         prompt: 'Buatkan aplikasi Android Jetpack Compose Material 3 dengan ',
         iconColor: '#3DDC84',
         icon: <Smartphone className="w-4 h-4" style={{ color: '#3DDC84' }} />,
@@ -383,6 +397,7 @@ export const StudioView: React.FC = () => {
       {
         id: 'web',
         label: 'Bangun Web / PWA',
+        desc: 'Antarmuka web modern React + Tailwind v4 yang responsif',
         prompt: 'Buatkan Web App React + Tailwind responsif untuk ',
         iconColor: '#60A5FA',
         icon: <Globe className="w-4 h-4" style={{ color: '#60A5FA' }} />,
@@ -390,6 +405,7 @@ export const StudioView: React.FC = () => {
       {
         id: 'game',
         label: 'Game 2D interaktif',
+        desc: 'Prototype game 2D dengan loop, skor, dan kontrol sentuh',
         prompt: 'Buatkan prototype game 2D interaktif dengan ',
         iconColor: '#C084FC',
         icon: <Gamepad2 className="w-4 h-4" style={{ color: '#C084FC' }} />,
@@ -397,6 +413,7 @@ export const StudioView: React.FC = () => {
       {
         id: 'code',
         label: 'Code sandbox',
+        desc: 'Workspace multi-file TypeScript, utility, atau mock API',
         prompt: 'Buatkan code workspace TypeScript / API sandbox untuk ',
         iconColor: '#FBBF24',
         icon: <Code2 className="w-4 h-4" style={{ color: '#FBBF24' }} />,
@@ -404,11 +421,13 @@ export const StudioView: React.FC = () => {
       {
         id: 'import',
         label: 'Impor repo lokal',
+        desc: 'Impor & tinjau struktur repositori GitHub secara cepat',
         prompt: 'Impor dan analisis struktur repo GitHub untuk ',
         iconColor: '#38BDF8',
         icon: <Upload className="w-4 h-4" style={{ color: '#38BDF8' }} />,
       },
     ];
+    const selectedCapability = studioCapabilities.find((c) => c.id === selectedCapabilityId) ?? null;
 
     const bentoCards: {
       id: StudioProjectType;
@@ -460,7 +479,7 @@ export const StudioView: React.FC = () => {
     };
 
     return (
-      <div className="relative h-full min-h-[calc(100dvh-56px)] flex flex-col">
+      <div className="relative h-[calc(100dvh-56px)] lg:h-[100dvh] overflow-hidden flex flex-col">
         <div className="flex-1 overflow-y-auto overscroll-contain">
           <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-[230px] space-y-6">
             {/* Compact Header */}
@@ -781,7 +800,7 @@ export const StudioView: React.FC = () => {
                         >
                           {isActive && (
                             <motion.span
-                              layoutId="studio-mode-pill-indicator"
+                              layoutId="studio-view-pill-indicator"
                               transition={
                                 reducedMotion
                                   ? { duration: 0 }
@@ -796,6 +815,54 @@ export const StudioView: React.FC = () => {
                       );
                     })}
                   </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* AI Studio Expandable Capability Preview Banner (Video 2 Style) */}
+            <AnimatePresence initial={false}>
+              {selectedCapability && (
+                <motion.div
+                  key={`cap-preview-${selectedCapability.id}`}
+                  initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.98 }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0 }
+                      : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
+                  }
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="nawak-gemini-glass border rounded-[22px] px-3.5 py-2.5 mb-2 flex items-center justify-between gap-3 shadow-md"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      style={{ backgroundColor: 'var(--md-surface-container)' }}
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0"
+                    >
+                      {selectedCapability.icon}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">{selectedCapability.label}</div>
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="text-[11px] truncate"
+                      >
+                        {selectedCapability.desc}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCapabilityId(null);
+                      setStudioPrompt('');
+                    }}
+                    aria-label="Tutup pratinjau kemampuan"
+                    className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)] shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -965,39 +1032,84 @@ export const StudioView: React.FC = () => {
               </motion.div>
             </div>
 
-            {/* Capability Pills Below Chatbox (Gambar 2 AI Studio Style) */}
-            <div
+            {/* Capability Pills Below Chatbox (Dinamis & Rapih seperti AI Studio Video 2) */}
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
+              }
               data-no-drawer-swipe="true"
-              className="flex items-center gap-2 overflow-x-auto pt-2.5 pb-0.5 pr-2"
+              className="flex items-center gap-1 pt-2.5 pb-0.5"
             >
-              {studioCapabilities.map((cap) => (
-                <motion.button
-                  key={cap.id}
-                  type="button"
-                  whileTap={reducedMotion ? undefined : { scale: 0.95 }}
-                  onClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    setNewType(cap.id);
-                    const pt = projectTypes.find((p) => p.id === cap.id);
-                    if (pt) setNewTemplate(pt.templates[0]);
-                    setStudioPrompt(cap.prompt);
-                    window.setTimeout(() => studioTextareaRef.current?.focus(), 40);
-                  }}
-                  style={{ color: 'var(--md-on-surface)' }}
-                  className="nawak-gemini-glass border rounded-full px-3.5 py-2 text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:opacity-95 transition-opacity touch-manipulation"
-                >
-                  {cap.icon}
-                  <span>{cap.label}</span>
-                </motion.button>
-              ))}
-              <span
+              <button
+                type="button"
+                onClick={() =>
+                  capabilityScrollRef.current?.scrollBy({ left: -170, behavior: 'smooth' })
+                }
+                aria-label="Geser kemampuan ke kiri"
                 style={{ color: 'var(--md-on-surface-variant)' }}
-                className="inline-flex items-center justify-center shrink-0 pl-0.5 opacity-70"
-                aria-hidden="true"
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <div
+                ref={capabilityScrollRef}
+                className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto scroll-smooth"
+              >
+                {studioCapabilities.map((cap) => {
+                  const isCapActive = selectedCapabilityId === cap.id;
+                  return (
+                    <motion.button
+                      key={cap.id}
+                      type="button"
+                      whileTap={reducedMotion ? undefined : { scale: 0.95 }}
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        if (isCapActive) {
+                          setSelectedCapabilityId(null);
+                          setStudioPrompt('');
+                          return;
+                        }
+                        setSelectedCapabilityId(cap.id);
+                        setNewType(cap.id);
+                        const pt = projectTypes.find((p) => p.id === cap.id);
+                        if (pt) setNewTemplate(pt.templates[0]);
+                        setStudioPrompt(cap.prompt);
+                        window.setTimeout(() => studioTextareaRef.current?.focus(), 40);
+                      }}
+                      style={{
+                        color: 'var(--md-on-surface)',
+                        borderColor: isCapActive ? 'var(--md-primary)' : undefined,
+                      }}
+                      className="nawak-gemini-glass border rounded-full px-3.5 py-2 text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:opacity-95 transition-all touch-manipulation"
+                    >
+                      {isCapActive ? (
+                        <Check style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5 stroke-[2.5]" />
+                      ) : (
+                        cap.icon
+                      )}
+                      <span>{cap.label}</span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  capabilityScrollRef.current?.scrollBy({ left: 170, behavior: 'smooth' })
+                }
+                aria-label="Geser kemampuan ke kanan"
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
               >
                 <ChevronRight className="w-4 h-4" />
-              </span>
-            </div>
+              </button>
+            </motion.div>
           </div>
         </div>
 
