@@ -1,9 +1,19 @@
 import { createRoot } from 'react-dom/client';
+import { Capacitor } from '@capacitor/core';
 import App from './App.tsx';
 import './index.css';
 import './pwa/usePWAInstall';
 import { initSilentAutoUpdateSW } from './pwa/swRegister';
 
-initSilentAutoUpdateSW();
+if (Capacitor.isNativePlatform()) {
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {});
+  }
+} else {
+  initSilentAutoUpdateSW();
+}
 
 createRoot(document.getElementById('root')!).render(<App />);

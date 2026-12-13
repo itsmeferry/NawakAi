@@ -27,14 +27,24 @@ class MainActivity : BridgeActivity() {
         registerPlugin(NawakSystemPlugin::class.java)
         super.onCreate(savedInstanceState)
 
-        // Optimize hardware-accelerated WebView & persistent audio/local storage
+        // Optimize hardware-accelerated WebView & enforce 100% Web/Preview/APK parity
         bridge?.webView?.apply {
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             settings.apply {
                 mediaPlaybackRequiresUserGesture = false
                 domStorageEnabled = true
                 databaseEnabled = true
                 cacheMode = WebSettings.LOAD_DEFAULT
+                textZoom = 100
+                setSupportZoom(false)
+                builtInZoomControls = false
+                displayZoomControls = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    isAlgorithmicDarkeningAllowed = false
+                }
             }
         }
 

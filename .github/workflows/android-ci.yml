@@ -80,6 +80,44 @@ jobs:
           }
           console.log(`VERSIONING.md verified: v${gVer} (Build ${gCode})`);
           NODE
+      - name: Enforce Web/Preview/APK Parity Lock
+        working-directory: ${{ github.workspace }}
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+          const mainActivity = fs.readFileSync("app/src/main/java/com/nawakai/fsw/MainActivity.kt", "utf8");
+          const mainTsx = fs.readFileSync("prototype/phase-1-web/src/main.tsx", "utf8");
+          const indexCss = fs.readFileSync("prototype/phase-1-web/src/index.css", "utf8");
+
+          const requiredActivity = [
+            "isVerticalScrollBarEnabled = false",
+            "isHorizontalScrollBarEnabled = false",
+            "overScrollMode = View.OVER_SCROLL_NEVER",
+            "textZoom = 100",
+            "setSupportZoom(false)",
+            "isAlgorithmicDarkeningAllowed = false",
+          ];
+          for (const rule of requiredActivity) {
+            if (!mainActivity.includes(rule)) {
+              throw new Error(`Parity Lock violation in MainActivity.kt: missing '${rule}'`);
+            }
+          }
+
+          if (!mainTsx.includes("isNativePlatform()")) {
+            throw new Error("Parity Lock violation in main.tsx: must guard Service Worker registration with Capacitor.isNativePlatform()");
+          }
+          if (!mainTsx.includes("initSilentAutoUpdateSW()")) {
+            throw new Error("Parity Lock violation in main.tsx: missing initSilentAutoUpdateSW() for Web/PWA");
+          }
+
+          if (!indexCss.includes("*::-webkit-scrollbar") || !indexCss.includes("display: none")) {
+            throw new Error("Parity Lock violation in index.css: missing hidden *::-webkit-scrollbar rule");
+          }
+          if (!indexCss.includes("scrollbar-width: none") || !indexCss.includes("overscroll-behavior: none")) {
+            throw new Error("Parity Lock violation in index.css: missing scrollbar-width: none or overscroll-behavior: none");
+          }
+          console.log("Web/Preview/APK 100% Parity Lock verified.");
+          NODE
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
@@ -168,6 +206,44 @@ jobs:
             echo "RELEASE_KEY_PASSWORD=nawak-ci-release-key" >> "$GITHUB_ENV"
           fi
 
+      - name: Enforce Web/Preview/APK Parity Lock
+        working-directory: ${{ github.workspace }}
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+          const mainActivity = fs.readFileSync("app/src/main/java/com/nawakai/fsw/MainActivity.kt", "utf8");
+          const mainTsx = fs.readFileSync("prototype/phase-1-web/src/main.tsx", "utf8");
+          const indexCss = fs.readFileSync("prototype/phase-1-web/src/index.css", "utf8");
+
+          const requiredActivity = [
+            "isVerticalScrollBarEnabled = false",
+            "isHorizontalScrollBarEnabled = false",
+            "overScrollMode = View.OVER_SCROLL_NEVER",
+            "textZoom = 100",
+            "setSupportZoom(false)",
+            "isAlgorithmicDarkeningAllowed = false",
+          ];
+          for (const rule of requiredActivity) {
+            if (!mainActivity.includes(rule)) {
+              throw new Error(`Parity Lock violation in MainActivity.kt: missing '${rule}'`);
+            }
+          }
+
+          if (!mainTsx.includes("isNativePlatform()")) {
+            throw new Error("Parity Lock violation in main.tsx: must guard Service Worker registration with Capacitor.isNativePlatform()");
+          }
+          if (!mainTsx.includes("initSilentAutoUpdateSW()")) {
+            throw new Error("Parity Lock violation in main.tsx: missing initSilentAutoUpdateSW() for Web/PWA");
+          }
+
+          if (!indexCss.includes("*::-webkit-scrollbar") || !indexCss.includes("display: none")) {
+            throw new Error("Parity Lock violation in index.css: missing hidden *::-webkit-scrollbar rule");
+          }
+          if (!indexCss.includes("scrollbar-width: none") || !indexCss.includes("overscroll-behavior: none")) {
+            throw new Error("Parity Lock violation in index.css: missing scrollbar-width: none or overscroll-behavior: none");
+          }
+          console.log("Web/Preview/APK 100% Parity Lock verified.");
+          NODE
       - name: Assemble Debug & Release APKs
         run: gradle --no-daemon --max-workers=2 --stacktrace :app:assembleDebug :app:assembleRelease
 

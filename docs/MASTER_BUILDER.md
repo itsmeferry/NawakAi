@@ -150,3 +150,18 @@ A phase is complete only when acceptance criteria and tests pass and the owner a
 Audit repository structure, build system, branches, CI, releases, application ID and data risks before editing. Treat this document as product source of truth. Preserve original NawakAi v4 assets unchanged under `assets/brand/nawakai-v4/`. Provide gap analysis and reversible migration plan. Stop before deleting/replacing/mass-moving source, changing package identity, provisioning paid services, creating production databases, adding secrets or deploying.
 
 After owner approval, implement **Phase 1 only** as a polished native Android UI prototype with mock data. Do not claim live LLM, voice, build or agent capability until integrations work. Supply build/test results and screenshots for review.
+
+## 13. Web/Preview/APK 100% Parity Lock (Permanent Guardrail)
+
+Seluruh perubahan UI/UX pada **NawakAi** wajib menjamin kesamaan visual dan perilaku 100% antara Google AI Studio Preview, Web/PWA, dan Android APK Release. Aturan berikut dikunci permanen dan divalidasi otomatis oleh `.github/workflows/android-ci.yml`:
+
+1. **Android WebView Normalization (`app/src/main/java/com/nawakai/fsw/MainActivity.kt`):**
+   - `isVerticalScrollBarEnabled = false` dan `isHorizontalScrollBarEnabled = false` serta `overScrollMode = View.OVER_SCROLL_NEVER` wajib aktif agar scrollbar native Android maupun efek stretch/glow tidak merusak tata letak CSS.
+   - `textZoom = 100`, `setSupportZoom(false)`, `builtInZoomControls = false`, `displayZoomControls = false` mengunci skala font & viewport 1:1 terhadap perangkat.
+   - Pada Android 13+ (`Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU`), `isAlgorithmicDarkeningAllowed = false` wajib aktif agar sistem operasi tidak menimpa token warna Material You / tema NawakAi.
+2. **CSS Viewport & Scrollbar Parity (`prototype/phase-1-web/src/index.css`):**
+   - `html, body` mengunci `overscroll-behavior: none;` dan `-webkit-tap-highlight-color: transparent;`.
+   - Aturan global `scrollbar-width: none; -ms-overflow-style: none;` dan `*::-webkit-scrollbar { width: 0; height: 0; display: none; }` wajib dipertahankan tanpa menghapus fungsionalitas gulir.
+3. **Service Worker Isolation (`prototype/phase-1-web/src/main.tsx`):**
+   - Pendaftaran `initSilentAutoUpdateSW()` wajib dibungkus `if (Capacitor.isNativePlatform()) { ... } else { initSilentAutoUpdateSW(); }`.
+   - Pada APK Capacitor (`isNativePlatform() === true`), Service Worker PWA dilarang didaftarkan dan seluruh registrasi lama di-unregister agar APK selalu memuat aset lokal bundel terbaru tanpa terjebak cache lama.

@@ -8,6 +8,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.5-beta] - 2026-12-13
+
+### Added
+- **Web/Preview/APK 100% Parity Lock Guardrail (`.github/workflows/android-ci.yml` & `docs/MASTER_BUILDER.md`):** Menambahkan pemeriksaan otomatis di CI untuk memastikan konfigurasi normalisasi WebView Android, isolasi Service Worker native, dan aturan CSS scrollbar/overscroll tetap terkunci permanen.
+
+### Changed
+- **Normalisasi Penuh Android WebView (`MainActivity.kt`):** Menonaktifkan scrollbar native WebView, mengunci `OVER_SCROLL_NEVER`, menetapkan `textZoom = 100`, menonaktifkan kontrol zoom WebView, serta mengatur `isAlgorithmicDarkeningAllowed = false` pada Android 13+ (API 33+) agar tema CSS NawakAi tidak diubah paksa oleh sistem.
+- **Isolasi Service Worker Native & Konsistensi CSS (`main.tsx` & `index.css`):** Membungkus `initSilentAutoUpdateSW()` dengan `Capacitor.isNativePlatform()` agar APK native tidak mendaftarkan Service Worker PWA (serta membersihkan registrasi lama), dan mengunci `overscroll-behavior: none` serta `-webkit-tap-highlight-color: transparent` pada `html, body`.
+
 ## [0.10.4-beta] - 2026-12-13
 
 ### Added
