@@ -82,70 +82,73 @@ export const HomeView: React.FC = () => {
   return (
     <div
       style={{ backgroundColor: 'var(--md-background)' }}
-      className="relative min-h-full overflow-hidden"
+      className="relative min-h-full overflow-x-clip"
     >
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-2.5 pb-6 space-y-4">
-        {/* Clean Header (No bottom navbar) */}
-        <header className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label={isEn ? 'Open navigation menu' : 'Buka menu navigasi'}
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="lg:hidden min-h-[42px] min-w-[42px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-          </div>
+      {/* Clean Sticky Header (Closes scroll behind status bar) */}
+      <header
+        style={{ backgroundColor: 'var(--md-background)' }}
+        className="sticky top-0 z-40 shrink-0 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-2.5 pb-2 flex items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label={isEn ? 'Open navigation menu' : 'Buka menu navigasi'}
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="lg:hidden min-h-[42px] min-w-[42px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        </div>
 
+        <button
+          type="button"
+          onClick={() => navigate('profile')}
+          style={{ color: 'var(--md-on-surface)' }}
+          className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-full m3-transition m3-pressable hover:bg-[var(--md-selected)] min-w-0"
+        >
+          <span className="text-sm font-medium truncate">Hi, {greetingName}</span>
+          <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={24} />
+        </button>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
+            aria-label={isEn ? 'Toggle light or dark mode' : 'Ubah tema terang atau gelap'}
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="min-h-[40px] min-w-[40px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
+          >
+            {activeThemeResolved === 'dark' ? (
+              <Sun className="w-4 h-4" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
           <button
             type="button"
             onClick={() => navigate('profile')}
-            style={{ color: 'var(--md-on-surface)' }}
-            className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-full m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+            aria-label={isEn ? 'Open profile' : 'Buka profil'}
+            style={{
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
+            }}
+            className="w-10 h-10 rounded-full text-xs font-bold inline-flex items-center justify-center shadow-sm m3-transition m3-pressable"
           >
-            <span className="text-sm font-medium">Hi, {greetingName}</span>
-            <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={24} />
+            {greetingName[0].toUpperCase()}
           </button>
+        </div>
+      </header>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
-              aria-label={isEn ? 'Toggle light or dark mode' : 'Ubah tema terang atau gelap'}
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="min-h-[40px] min-w-[40px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
-            >
-              {activeThemeResolved === 'dark' ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('profile')}
-              aria-label={isEn ? 'Open profile' : 'Buka profil'}
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-              }}
-              className="w-10 h-10 rounded-full text-xs font-bold inline-flex items-center justify-center shadow-sm m3-transition m3-pressable"
-            >
-              {greetingName[0].toUpperCase()}
-            </button>
-          </div>
-        </header>
-
+      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-2 pb-6 space-y-4">
         {/* Hero Headline */}
         <motion.section
           initial={reducedMotion ? false : { opacity: 0, y: 8 }}
@@ -155,7 +158,7 @@ export const HomeView: React.FC = () => {
         >
           <h1
             style={{ color: 'var(--md-on-background)' }}
-            className="font-display text-2xl sm:text-[32px] font-bold tracking-tight whitespace-pre-line leading-[1.14]"
+            className="font-display text-[clamp(1.375rem,5vw,2rem)] font-bold tracking-tight whitespace-pre-line leading-[1.14]"
           >
             {headlineText}
           </h1>

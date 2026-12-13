@@ -345,9 +345,9 @@ export const VoiceView: React.FC = () => {
       style={{
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
-        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--native-ime-bottom, 0px))',
+        paddingBottom: 'max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px))',
       }}
-      className="flex-1 min-h-0 flex flex-col justify-between px-4 sm:px-6 py-3.5 pt-safe relative overflow-y-auto overflow-x-hidden"
+      className="flex-1 min-h-0 flex flex-col justify-between px-4 sm:px-6 py-3.5 pt-safe relative overflow-y-auto overflow-x-clip nawak-scroll-160hz"
     >
       {/* Subtle bottom atmospheric glow bound to active palette orb glow */}
       <div

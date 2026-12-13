@@ -84,6 +84,7 @@
     --nawak-accent-soft: var(--md-primary-container);
     --native-ime-bottom: 0px;
     --native-nav-bottom: 0px;
+    --native-nav-top: 0px;
   }
 
   html {
@@ -130,13 +131,13 @@
 }
 
 .pt-safe {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+  padding-top: calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.5rem);
 }
 
 .nawak-cv-auto {
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
-  transform: translateZ(0);
+  transform: translate3d(0, 0, 0);
 }
 
 .nawak-scroll-160hz {
@@ -144,6 +145,12 @@
   overscroll-behavior-y: contain;
   transform: translate3d(0, 0, 0);
   contain: layout style;
+}
+
+.nawak-gpu-layer {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  will-change: transform, opacity;
 }
 
 /* Material 3 Expressive 160Hz tactile press & settling curve */

@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.7-beta` / Build `24`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.8-beta` / Build `25`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -352,6 +352,11 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.8-beta (Build 25)
+- **Keyboard & IME Anti Double-Push**: Memperbaiki bug keyboard gagal muncul atau auto-blur prematur dengan proteksi `lastFocusAtRef` (`350ms`) + debounce `150ms`, mengaktifkan `isFocusableInTouchMode` di WebView Android, serta menghapus dorongan ganda `--native-ime-bottom` pada mode `adjustResize`.
+- **Auto-Fit Status Bar & Semua Ukuran Layar**: Kontainer `100dvh` kini terkunci bersih dengan header `shrink-0 z-40` opak, inset `--native-nav-top`, dan tipografi `clamp()` yang responsif dari HP 320px hingga tablet.
+- **120Hz/144Hz High Refresh Rate**: Menambahkan `enableHighRefreshRate()` di `MainActivity.kt` serta optimasi lapisan GPU dan scroll halus di seluruh tampilan.
 
 ## Pembaruan Terbaru v0.10.7-beta (Build 24)
 - **Komposer Idle Identik & Sejajar**: Posisi vertikal dan ukuran paket komposer **NawakNgobrol** dan **NawakStudio** saat idle kini identik (`scale(0.93)` → `scale(1)` saat aktif), dengan chip kemampuan bawah `NawakStudio` tersembunyi rapi saat idle dan muncul halus saat fokus/mengetik.

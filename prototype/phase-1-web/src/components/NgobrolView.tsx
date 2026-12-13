@@ -267,6 +267,7 @@ export const NgobrolView: React.FC = () => {
   const composerOverlayRef = useRef<HTMLDivElement | null>(null);
   const composerBoxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const lastFocusAtRef = useRef<number>(0);
   const mirrorRef = useRef<HTMLSpanElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -333,7 +334,10 @@ export const NgobrolView: React.FC = () => {
     if (draftComposerText) {
       setInputText(draftComposerText);
       setDraftComposerText('');
-      window.setTimeout(() => textareaRef.current?.focus(), 60);
+      window.setTimeout(() => {
+        lastFocusAtRef.current = Date.now();
+        textareaRef.current?.focus({ preventScroll: true });
+      }, 60);
     }
   }, [draftComposerText, setDraftComposerText]);
 
@@ -392,12 +396,29 @@ export const NgobrolView: React.FC = () => {
     const vv = window.visualViewport;
     if (!vv) return;
     let prevInset = 0;
+    let blurTimer: number | null = null;
+    const clearBlurTimer = () => {
+      if (blurTimer !== null) {
+        window.clearTimeout(blurTimer);
+        blurTimer = null;
+      }
+    };
     const updateInset = () => {
       const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
       const next = diff > 40 ? diff : 0;
-      if (prevInset > 0 && next === 0) {
-        textareaRef.current?.blur();
-        setIsComposerFocused(false);
+      if (next > 0) {
+        clearBlurTimer();
+      } else if (prevInset > 0 && next === 0) {
+        clearBlurTimer();
+        blurTimer = window.setTimeout(() => {
+          blurTimer = null;
+          if (Date.now() - lastFocusAtRef.current < 350) return;
+          const currentDiff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+          if (currentDiff <= 40) {
+            textareaRef.current?.blur();
+            setIsComposerFocused(false);
+          }
+        }, 150);
       }
       prevInset = next;
       setKeyboardInset(next);
@@ -405,6 +426,7 @@ export const NgobrolView: React.FC = () => {
     vv.addEventListener('resize', updateInset);
     vv.addEventListener('scroll', updateInset);
     return () => {
+      clearBlurTimer();
       vv.removeEventListener('resize', updateInset);
       vv.removeEventListener('scroll', updateInset);
     };
@@ -495,7 +517,10 @@ export const NgobrolView: React.FC = () => {
     reducedMotion,
     onStopCommit: (spoken) => {
       setInputText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
-      window.setTimeout(() => textareaRef.current?.focus(), 40);
+      window.setTimeout(() => {
+        lastFocusAtRef.current = Date.now();
+        textareaRef.current?.focus({ preventScroll: true });
+      }, 40);
     },
     onSendCommit: (spoken) => {
       const combined = inputText.trim() ? `${inputText.trim()} ${spoken}` : spoken;
@@ -568,7 +593,10 @@ export const NgobrolView: React.FC = () => {
     setAttachSheetOpen(false);
     setAttachSubPanel('none');
     e.target.value = '';
-    window.setTimeout(() => textareaRef.current?.focus(), 80);
+    window.setTimeout(() => {
+      lastFocusAtRef.current = Date.now();
+      textareaRef.current?.focus({ preventScroll: true });
+    }, 80);
   };
 
   const handleCopy = async (id: string, text: string) => {
@@ -717,7 +745,7 @@ export const NgobrolView: React.FC = () => {
       />
 
       {/* Clean Borderless Gemini-Style Top Header */}
-      <header className="relative z-30 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 flex items-center justify-between gap-2">
+      <header className="relative z-40 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -947,11 +975,11 @@ export const NgobrolView: React.FC = () => {
           if (openMoreMsgId) setOpenMoreMsgId(null);
         }}
         style={{ paddingBottom: `${Math.max(116, composerOverlayHeight + 16)}px` }}
-        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6 nawak-scroll-160hz"
+        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 nawak-scroll-160hz"
       >
         {!hasMessages ? (
           /* Clean Gemini-Style Empty Home: Hanya Logo/Maskot + Sapaan ke User */
-          <div className="h-full min-h-[55vh] flex flex-col items-center justify-center max-w-lg mx-auto px-4 text-center select-none">
+          <div className="h-full min-h-[48vh] flex flex-col items-center justify-center max-w-lg mx-auto px-4 text-center select-none">
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -959,7 +987,7 @@ export const NgobrolView: React.FC = () => {
               className="flex flex-col items-center gap-4"
             >
               <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={52} />
-              <h1 className="font-display text-[26px] sm:text-[30px] font-semibold tracking-tight leading-[1.28]">
+              <h1 className="font-display text-[clamp(1.375rem,5.2vw,1.875rem)] font-semibold tracking-tight leading-[1.28]">
                 Halo, {greetingName}
                 <br />
                 Ada yang bisa dibantu?
@@ -1768,7 +1796,10 @@ export const NgobrolView: React.FC = () => {
                                 void triggerHapticLight(reducedMotion);
                                 setActiveToolMode(isSelected ? null : mode);
                                 setAttachSheetOpen(false);
-                                window.setTimeout(() => textareaRef.current?.focus(), 60);
+                                window.setTimeout(() => {
+                                  lastFocusAtRef.current = Date.now();
+                                  textareaRef.current?.focus({ preventScroll: true });
+                                }, 60);
                               }}
                               style={
                                 isSelected
@@ -1906,10 +1937,10 @@ export const NgobrolView: React.FC = () => {
           paddingBottom: isDocked
             ? keyboardInset > 0
               ? `${keyboardInset + 8}px`
-              : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 0.5rem)'
-            : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 0.72rem)',
+              : '0.5rem'
+            : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.72rem)',
         }}
-        className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 pt-6 nawak-bottom-fade transition-[padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 pt-6 nawak-bottom-fade ${
           isDocked ? 'px-2.5 sm:px-6' : 'px-3.5 sm:px-6'
         }`}
       >
@@ -1952,16 +1983,16 @@ export const NgobrolView: React.FC = () => {
           <div
             style={{
               transform: reducedMotion
-                ? 'scale(1)'
+                ? 'scale(1) translate3d(0,0,0)'
                 : isNgobrolPackageActive
                   ? 'scale(1) translate3d(0,0,0)'
                   : 'scale(0.93) translate3d(0,0,0)',
               transformOrigin: 'bottom center',
               transition: reducedMotion
                 ? 'none'
-                : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
             }}
-            className="will-change-transform"
+            className="nawak-gpu-layer"
           >
           {/* Floating Gemini-Style Mode Switcher Pill: Ngobrol | Studio (Backgroundless track matching Screenshot 6) */}
           <AnimatePresence initial={false}>
@@ -2087,9 +2118,15 @@ export const NgobrolView: React.FC = () => {
             <div
               ref={composerBoxRef}
               onClick={(e) => {
-                if (e.target === e.currentTarget) textareaRef.current?.focus();
+                if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                  lastFocusAtRef.current = Date.now();
+                  textareaRef.current?.focus({ preventScroll: true });
+                }
               }}
-              onFocus={() => setIsComposerFocused(true)}
+              onFocus={() => {
+                lastFocusAtRef.current = Date.now();
+                setIsComposerFocused(true);
+              }}
               onBlur={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                   setIsComposerFocused(false);
@@ -2101,7 +2138,7 @@ export const NgobrolView: React.FC = () => {
                   ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
                   : '0 4px 20px -4px rgba(0, 0, 0, 0.18)',
               }}
-              className={`flex-1 min-w-0 border transition-[border-radius,padding,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`flex-1 min-w-0 border transition-colors duration-150 ${
                 isDocked ? 'nawak-composer-active' : 'nawak-gemini-glass'
               } ${
                 isComposerExpanded

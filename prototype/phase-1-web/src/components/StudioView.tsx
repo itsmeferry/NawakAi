@@ -92,6 +92,7 @@ export const StudioView: React.FC = () => {
   const pillMode: 'ngobrol' | 'studio' = pendingMode ?? (route === 'studio' ? 'studio' : 'ngobrol');
   const [selectedCapabilityId, setSelectedCapabilityId] = useState<StudioProjectType | null>(null);
   const studioTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const studioLastFocusAtRef = useRef<number>(0);
   const studioMirrorRef = useRef<HTMLSpanElement | null>(null);
   const studioBoxRef = useRef<HTMLDivElement | null>(null);
   const capabilityScrollRef = useRef<HTMLDivElement | null>(null);
@@ -120,12 +121,29 @@ export const StudioView: React.FC = () => {
     const vv = window.visualViewport;
     if (!vv) return;
     let prevInset = 0;
+    let blurTimer: number | null = null;
+    const clearBlurTimer = () => {
+      if (blurTimer !== null) {
+        window.clearTimeout(blurTimer);
+        blurTimer = null;
+      }
+    };
     const updateInset = () => {
       const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
       const next = diff > 40 ? diff : 0;
-      if (prevInset > 0 && next === 0) {
-        studioTextareaRef.current?.blur();
-        setIsStudioFocused(false);
+      if (next > 0) {
+        clearBlurTimer();
+      } else if (prevInset > 0 && next === 0) {
+        clearBlurTimer();
+        blurTimer = window.setTimeout(() => {
+          blurTimer = null;
+          if (Date.now() - studioLastFocusAtRef.current < 350) return;
+          const currentDiff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+          if (currentDiff <= 40) {
+            studioTextareaRef.current?.blur();
+            setIsStudioFocused(false);
+          }
+        }, 150);
       }
       prevInset = next;
       setKeyboardInset(next);
@@ -133,6 +151,7 @@ export const StudioView: React.FC = () => {
     vv.addEventListener('resize', updateInset);
     vv.addEventListener('scroll', updateInset);
     return () => {
+      clearBlurTimer();
       vv.removeEventListener('resize', updateInset);
       vv.removeEventListener('scroll', updateInset);
     };
@@ -288,7 +307,10 @@ export const StudioView: React.FC = () => {
     reducedMotion,
     onStopCommit: (spoken) => {
       setStudioPrompt((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
-      window.setTimeout(() => studioTextareaRef.current?.focus(), 40);
+      window.setTimeout(() => {
+        studioLastFocusAtRef.current = Date.now();
+        studioTextareaRef.current?.focus({ preventScroll: true });
+      }, 40);
     },
     onSendCommit: (spoken) => {
       const combined = studioPrompt.trim() ? `${studioPrompt.trim()} ${spoken}` : spoken;
@@ -352,7 +374,10 @@ export const StudioView: React.FC = () => {
     setStudioSheetOpen(false);
     setStudioSheetSubPanel('none');
     e.target.value = '';
-    window.setTimeout(() => studioTextareaRef.current?.focus(), 80);
+    window.setTimeout(() => {
+      studioLastFocusAtRef.current = Date.now();
+      studioTextareaRef.current?.focus({ preventScroll: true });
+    }, 80);
   };
 
   const handleStudioSheetDragEnd = (
@@ -623,7 +648,7 @@ export const StudioView: React.FC = () => {
 
     return (
       <div className="relative flex-1 min-h-0 h-full overflow-hidden flex flex-col">
-        <div className="flex-1 overflow-y-auto nawak-scroll-160hz">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz">
           <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-[264px] space-y-6">
             {/* Compact Header */}
             <div className="flex items-center justify-between gap-3">
@@ -631,7 +656,7 @@ export const StudioView: React.FC = () => {
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
                   Workspace Pembangunan Produk · Demo Lokal
                 </p>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">
+                <h1 className="font-display text-[clamp(1.375rem,4.5vw,1.875rem)] font-bold tracking-tight mt-0.5">
                   NawakStudio
                 </h1>
               </div>
@@ -668,7 +693,7 @@ export const StudioView: React.FC = () => {
                       backgroundColor: card.bg,
                       color: card.fg,
                     }}
-                    className="text-left p-4 rounded-[26px] min-h-[138px] flex flex-col justify-between shadow-sm hover:opacity-95 m3-transition touch-manipulation"
+                    className="text-left p-3.5 sm:p-4 rounded-[26px] min-h-[124px] sm:min-h-[138px] flex flex-col justify-between shadow-sm hover:opacity-95 m3-transition touch-manipulation"
                   >
                     <div
                       style={{
@@ -681,7 +706,7 @@ export const StudioView: React.FC = () => {
                     </div>
                     <div className="flex items-end justify-between gap-2 pt-3">
                       <div className="min-w-0">
-                        <div className="font-display font-bold text-[17px] leading-tight truncate">
+                        <div className="font-display font-bold text-[clamp(0.95rem,3.6vw,1.0625rem)] leading-tight truncate">
                           {card.title}
                         </div>
                         <div className="text-[11.5px] opacity-80 mt-0.5 truncate">
@@ -887,10 +912,10 @@ export const StudioView: React.FC = () => {
             paddingBottom: isStudioDocked
               ? keyboardInset > 0
                 ? `${keyboardInset + 8}px`
-                : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 0.5rem)'
-              : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 0.72rem)',
+                : '0.5rem'
+              : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.72rem)',
           }}
-          className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 pt-6 nawak-bottom-fade transition-[padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 pt-6 nawak-bottom-fade ${
             isStudioDocked ? 'px-2.5 sm:px-6' : 'px-3.5 sm:px-6'
           }`}
         >
@@ -933,16 +958,16 @@ export const StudioView: React.FC = () => {
             <div
               style={{
                 transform: reducedMotion
-                  ? 'scale(1)'
+                  ? 'scale(1) translate3d(0,0,0)'
                   : isStudioPackageActive
                     ? 'scale(1) translate3d(0,0,0)'
                     : 'scale(0.93) translate3d(0,0,0)',
                 transformOrigin: 'bottom center',
                 transition: reducedMotion
                   ? 'none'
-                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
               }}
-              className="will-change-transform"
+              className="nawak-gpu-layer"
             >
             {/* Floating Mode Switcher Pill: Ngobrol | Studio (Backgroundless track matching Screenshot 6) */}
             <AnimatePresence initial={false}>
@@ -1071,9 +1096,15 @@ export const StudioView: React.FC = () => {
               <div
                 ref={studioBoxRef}
                 onClick={(e) => {
-                  if (e.target === e.currentTarget) studioTextareaRef.current?.focus();
+                  if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                    studioLastFocusAtRef.current = Date.now();
+                    studioTextareaRef.current?.focus({ preventScroll: true });
+                  }
                 }}
-                onFocus={() => setIsStudioFocused(true)}
+                onFocus={() => {
+                  studioLastFocusAtRef.current = Date.now();
+                  setIsStudioFocused(true);
+                }}
                 onBlur={(e) => {
                   if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                     setIsStudioFocused(false);
@@ -1085,7 +1116,7 @@ export const StudioView: React.FC = () => {
                     ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
                     : '0 4px 20px -4px rgba(0, 0, 0, 0.18)',
                 }}
-                className={`col-start-2 row-start-1 min-w-0 border transition-[border-radius,padding,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`col-start-2 row-start-1 min-w-0 border transition-colors duration-150 ${
                   isStudioDocked ? 'nawak-composer-active' : 'nawak-gemini-glass'
                 } ${
                   isStudioExpanded
@@ -1409,7 +1440,10 @@ export const StudioView: React.FC = () => {
                             const pt = projectTypes.find((p) => p.id === cap.id);
                             if (pt) setNewTemplate(pt.templates[0]);
                             setStudioPrompt(cap.prompt);
-                            window.setTimeout(() => studioTextareaRef.current?.focus(), 30);
+                            window.setTimeout(() => {
+                              studioLastFocusAtRef.current = Date.now();
+                              studioTextareaRef.current?.focus({ preventScroll: true });
+                            }, 30);
                           }}
                           style={{
                             backgroundColor: isCapActive
@@ -1685,7 +1719,10 @@ export const StudioView: React.FC = () => {
                                   if (!studioPrompt.trim()) setStudioPrompt(cap.prompt);
                                 }
                                 setStudioSheetOpen(false);
-                                window.setTimeout(() => studioTextareaRef.current?.focus(), 60);
+                                window.setTimeout(() => {
+                                  studioLastFocusAtRef.current = Date.now();
+                                  studioTextareaRef.current?.focus({ preventScroll: true });
+                                }, 60);
                               }}
                               style={
                                 isSelected
@@ -2234,7 +2271,7 @@ export const StudioView: React.FC = () => {
           }}
           className={`${
             mobilePanel === 'files' ? 'block' : 'hidden'
-          } lg:block lg:col-span-3 border-r p-3 space-y-3 overflow-y-auto`}
+          } lg:block lg:col-span-3 border-r p-3 space-y-3 min-h-0 overflow-y-auto nawak-scroll-160hz`}
         >
           <div className="flex items-center justify-between px-1">
             <span
@@ -2381,7 +2418,7 @@ export const StudioView: React.FC = () => {
             })}
           </div>
 
-          <div className="flex-1 p-4 overflow-y-auto">
+          <div className="flex-1 min-h-0 p-4 overflow-y-auto nawak-scroll-160hz">
             {/* Code Editor Pane */}
             <div
               className={`${mobilePanel === 'editor' ? 'flex' : 'hidden'} ${
@@ -2566,7 +2603,7 @@ export const StudioView: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex-1 p-4 overflow-y-auto space-y-4">
+          <div className="flex-1 min-h-0 p-4 overflow-y-auto nawak-scroll-160hz space-y-4">
             {rightTab === 'activity' ? (
               <div className="space-y-3">
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">

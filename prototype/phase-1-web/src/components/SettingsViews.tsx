@@ -1999,12 +1999,12 @@ export const SettingsView: React.FC = () => {
   );
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-4">
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-4 overflow-x-clip">
       <div className="hidden lg:block">
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Android 17 Material You · Material 3 Expressive
         </p>
-        <h1 className="font-display text-2xl font-bold tracking-tight">Pengaturan</h1>
+        <h1 className="font-display text-[clamp(1.375rem,3vw,1.625rem)] font-bold tracking-tight">Pengaturan</h1>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">

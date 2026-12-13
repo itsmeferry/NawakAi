@@ -3,8 +3,10 @@ package com.nawakai.fsw
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import android.view.View
 import android.webkit.WebSettings
 import androidx.activity.enableEdgeToEdge
@@ -27,9 +29,13 @@ class MainActivity : BridgeActivity() {
         registerPlugin(NawakSystemPlugin::class.java)
         super.onCreate(savedInstanceState)
 
+        enableHighRefreshRate()
+
         // Optimize hardware-accelerated WebView & enforce 100% Web/Preview/APK parity
         bridge?.webView?.apply {
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            isFocusable = true
+            isFocusableInTouchMode = true
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -49,12 +55,33 @@ class MainActivity : BridgeActivity() {
         }
 
         attachWindowInsetsBridge()
+
         try {
             NawakSyncWorker.enqueuePeriodic(applicationContext)
         } catch (_: Exception) {
             // Guard against WorkManager initialization edge cases
         }
+
         requestRecommendedRuntimePermissions()
+    }
+
+    private fun enableHighRefreshRate() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val currentDisplay = display
+                    ?: getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+                val bestMode = currentDisplay?.supportedModes?.maxByOrNull { it.refreshRate }
+                if (bestMode != null) {
+                    val params = window.attributes
+                    if (params.preferredDisplayModeId != bestMode.modeId) {
+                        params.preferredDisplayModeId = bestMode.modeId
+                        window.attributes = params
+                    }
+                }
+            } catch (_: Exception) {
+                // Fallback safely if device display modes cannot be overridden
+            }
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -80,7 +107,6 @@ class MainActivity : BridgeActivity() {
             val topDp = (sysBars.top / density).roundToInt()
             val bottomDp = (sysBars.bottom / density).roundToInt()
             val imeBottomDp = ((ime.bottom - sysBars.bottom).coerceAtLeast(0) / density).roundToInt()
-
             (bridge?.getPlugin("NawakSystemBridge")?.instance as? NawakSystemPlugin)
                 ?.emitWindowInsets(topDp, bottomDp, imeBottomDp)
             insets

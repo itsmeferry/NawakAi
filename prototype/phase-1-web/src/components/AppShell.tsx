@@ -226,8 +226,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     drawerOpen,
     previewArtifact,
     accountSheetOpen,
+    renameModal,
+    convMenu,
     setDrawerOpen,
     setPreviewArtifact,
+    setAccountSheetOpen,
     settings.companionSplitEnabled,
     updateSettings,
     showToast,
@@ -577,7 +580,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </div>
 
       {/* Clean Scrollable Navigation & Grouped History (Disematkan & Obrolan) */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 pt-1 pb-28 space-y-5">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-1 pb-28 space-y-5 nawak-scroll-160hz">
         <nav aria-label="Navigasi utama" className="space-y-0.5">
           {drawerMainItems.map((item) => {
             const active = route === item.id;
@@ -846,7 +849,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className={`flex overflow-x-clip ${isViewportLocked ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'}`}
+      className="flex h-[100dvh] overflow-hidden overflow-x-clip"
     >
       {/* Desktop Persistent Sidebar */}
       {route !== 'voice' && (
@@ -931,9 +934,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             endSwipe();
           }
         }}
-        className={`flex-1 flex flex-col min-w-0 overflow-x-clip ${
-          isViewportLocked ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100dvh]'
-        }`}
+        className="flex-1 flex flex-col min-w-0 h-[100dvh] min-h-0 overflow-hidden overflow-x-clip"
       >
         {!isImmersive && route !== 'home' && (
           <header
@@ -941,9 +942,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-surface)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
-              paddingTop: 'env(safe-area-inset-top, 0px)',
+              paddingTop: 'max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px))',
             }}
-            className="sticky top-0 z-30 border-b nawak-card-surface"
+            className="shrink-0 sticky top-0 z-40 border-b"
           >
             <div className="h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -1125,8 +1126,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         {/* Active Page Viewport */}
         <main
-          className={`flex-1 flex flex-col min-w-0 ${
-            isViewportLocked ? 'min-h-0 overflow-hidden' : 'pb-safe'
+          className={`flex-1 flex flex-col min-w-0 min-h-0 ${
+            isViewportLocked
+              ? 'overflow-hidden'
+              : 'overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe'
           }`}
         >
           {children}

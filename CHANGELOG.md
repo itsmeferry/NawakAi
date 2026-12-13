@@ -8,6 +8,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.8-beta] - 2026-12-13
+
+### Changed
+- **Perbaikan Fokus Keyboard & Proteksi Auto-Blur (`NgobrolView.tsx`, `StudioView.tsx`, `MainActivity.kt`):** Memastikan ketukan pada area non-interaktif kotak komposer selalu memanggil `focus({ preventScroll: true })`, menambahkan proteksi debounce `150ms` serta jeda aman `350ms` (`lastFocusAtRef`) pada listener `visualViewport` agar keyboard tidak tertutup prematur, dan mengaktifkan `isFocusable` / `isFocusableInTouchMode` pada Android WebView.
+- **Anti Double-Push IME & Auto-Fit Semua Layar (`AppShell.tsx`, `HomeView.tsx`, `VoiceView.tsx`):** Menghapus `--native-ime-bottom` ganda di atas `windowSoftInputMode="adjustResize"`, menyimpan `--native-nav-top` untuk safe-area atas, mengunci kontainer utama `100dvh` dengan `overflow-hidden` serta header `shrink-0 z-40` opak agar konten scroll tidak pernah masuk ke area status bar, serta memakai `clamp()` dan `overflow-x: clip` agar rapi di layar 320px hingga tablet.
+- **High Refresh Rate 90Hz/120Hz/144Hz & Smooth Scroll (`MainActivity.kt` & `index.css`):** Menambahkan `enableHighRefreshRate()` untuk memilih mode layar dengan `refreshRate` tertinggi di Android 11+ (API 30+), menambahkan lapisan GPU `nawak-gpu-layer`, serta mengoptimalkan `nawak-scroll-160hz` (`overscroll-behavior-y: contain`, `contain: layout style`).
+
 ## [0.10.7-beta] - 2026-12-13
 
 ### Changed
