@@ -11,10 +11,13 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.util.Rational
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -22,9 +25,16 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
 @CapacitorPlugin(name = "NawakSystemBridge")
 class NawakSystemPlugin : Plugin() {
+
+    private val otaExecutor = Executors.newSingleThreadExecutor()
 
     override fun load() {
         ensureNotificationChannels()
@@ -49,6 +59,205 @@ class NawakSystemPlugin : Plugin() {
     internal fun emitDynamicColorsIfChanged() {
         val data = readSystemDynamicColors()
         notifyListeners("dynamicColorChanged", data)
+    }
+
+    private fun emitOtaProgress(
+        status: String,
+        progress: Int,
+        downloadedBytes: Long = 0L,
+        totalBytes: Long = 0L,
+        message: String = ""
+    ) {
+        val data = JSObject().apply {
+            put("status", status)
+            put("progress", progress.coerceIn(0, 100))
+            put("downloadedBytes", downloadedBytes)
+            put("totalBytes", totalBytes)
+            put("message", message)
+        }
+        notifyListeners("otaDownloadProgress", data)
+    }
+
+    @PluginMethod
+    fun downloadAndInstallApk(call: PluginCall) {
+        val rawUrl = call.getString("url")?.trim()
+        if (rawUrl.isNullOrEmpty() || !rawUrl.startsWith("https://")) {
+            call.reject("URL APK tidak valid.")
+            return
+        }
+        val versionLabel = (call.getString("version") ?: "latest")
+            .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val expectedBytes = call.getInt("expectedBytes")?.toLong() ?: 0L
+
+        otaExecutor.execute {
+            try {
+                val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+                val targetFile = File(updatesDir, "NawakAi-$versionLabel-release.apk")
+
+                // Reuse cached APK if already downloaded completely
+                val alreadyCached = targetFile.exists() &&
+                    targetFile.length() > 100_000L &&
+                    (expectedBytes <= 0L || targetFile.length() == expectedBytes)
+
+                if (!alreadyCached) {
+                    // Clean up older cached APKs
+                    updatesDir.listFiles()?.forEach { oldFile ->
+                        if (oldFile.name != targetFile.name) {
+                            oldFile.delete()
+                        }
+                    }
+
+                    emitOtaProgress("downloading", 0, 0L, expectedBytes, "Menghubungkan ke GitHub Releases...")
+
+                    var currentUrl = rawUrl
+                    var conn: HttpURLConnection? = null
+                    var redirects = 0
+                    while (redirects < 6) {
+                        val candidate = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                            instanceFollowRedirects = false
+                            connectTimeout = 15000
+                            readTimeout = 30000
+                            requestMethod = "GET"
+                            setRequestProperty("User-Agent", "NawakAi-Android-OTA")
+                            setRequestProperty("Accept", "application/octet-stream")
+                        }
+                        val code = candidate.responseCode
+                        if (code in 300..399) {
+                            val location = candidate.getHeaderField("Location")
+                            candidate.disconnect()
+                            if (location.isNullOrBlank()) {
+                                throw IllegalStateException("Redirect kosong saat mengunduh APK.")
+                            }
+                            currentUrl = location
+                            redirects++
+                        } else {
+                            conn = candidate
+                            break
+                        }
+                    }
+
+                    val activeConn = conn ?: throw IllegalStateException("Terlalu banyak redirect saat mengunduh APK.")
+                    try {
+                        val code = activeConn.responseCode
+                        if (code !in 200..299) {
+                            throw IllegalStateException("Gagal mengunduh APK (HTTP $code).")
+                        }
+
+                        val totalLen = activeConn.contentLengthLong.takeIf { it > 0 } ?: expectedBytes
+                        val tempFile = File(updatesDir, "NawakAi-$versionLabel-release.apk.part")
+                        if (tempFile.exists()) tempFile.delete()
+
+                        var downloaded = 0L
+                        var lastEmittedPct = -1
+                        activeConn.inputStream.use { input ->
+                            FileOutputStream(tempFile).use { output ->
+                                val buffer = ByteArray(16 * 1024)
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    output.write(buffer, 0, read)
+                                    downloaded += read
+                                    val pct = if (totalLen > 0L) {
+                                        ((downloaded * 100L) / totalLen).toInt().coerceIn(0, 99)
+                                    } else {
+                                        0
+                                    }
+                                    if (pct != lastEmittedPct) {
+                                        lastEmittedPct = pct
+                                        emitOtaProgress(
+                                            "downloading",
+                                            pct,
+                                            downloaded,
+                                            totalLen,
+                                            "Mengunduh pembaruan ($pct%)..."
+                                        )
+                                    }
+                                }
+                                output.flush()
+                            }
+                        }
+
+                        if (!tempFile.renameTo(targetFile)) {
+                            tempFile.copyTo(targetFile, overwrite = true)
+                            tempFile.delete()
+                        }
+                    } finally {
+                        activeConn.disconnect()
+                    }
+                }
+
+                if (!targetFile.exists() || targetFile.length() < 100_000L) {
+                    throw IllegalStateException("Berkas APK tidak lengkap.")
+                }
+
+                val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.packageManager.canRequestPackageInstalls()
+                } else {
+                    true
+                }
+
+                val act = activity
+                if (!canInstall) {
+                    emitOtaProgress(
+                        "permission_required",
+                        100,
+                        targetFile.length(),
+                        targetFile.length(),
+                        "Izinkan pemasangan dari sumber ini untuk memasang APK."
+                    )
+                    if (act != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        act.runOnUiThread {
+                            val permIntent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:${context.packageName}")
+                            ).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            act.startActivity(permIntent)
+                        }
+                    }
+                    call.resolve(JSObject().apply {
+                        put("started", true)
+                        put("status", "permission_required")
+                    })
+                    return@execute
+                }
+
+                val contentUri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    targetFile
+                )
+
+                emitOtaProgress(
+                    "installing",
+                    100,
+                    targetFile.length(),
+                    targetFile.length(),
+                    "Membuka pemasang aplikasi..."
+                )
+
+                if (act != null) {
+                    act.runOnUiThread {
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(contentUri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        act.startActivity(installIntent)
+                    }
+                }
+
+                call.resolve(JSObject().apply {
+                    put("started", true)
+                    put("status", "installing")
+                })
+            } catch (e: Exception) {
+                val msg = e.message ?: "Gagal mengunduh pembaruan APK."
+                emitOtaProgress("error", 0, 0L, 0L, msg)
+                call.reject(msg)
+            }
+        }
     }
 
     @PluginMethod

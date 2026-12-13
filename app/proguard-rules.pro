@@ -1,4 +1,9 @@
-# Capacitor & Plugin R8 Full Mode Keep Rules
+# Capacitor & Plugin R8 Keep Rules
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
+
+-keep class com.getcapacitor.** { *; }
+-keep class com.capacitorjs.** { *; }
+-keep class org.apache.cordova.** { *; }
 -keep class * extends com.getcapacitor.Plugin { *; }
 -keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
 -keepclassmembers class * {
@@ -7,9 +12,20 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
--keep class com.nawakai.fsw.NawakSystemPlugin { *; }
--keep class com.nawakai.fsw.NawakSyncWorker { *; }
+
+# App Classes & Native Bridge
+-keep class com.nawakai.fsw.** { *; }
+
+# AndroidX Startup, WorkManager & ProfileInstaller
+-keep class * implements androidx.startup.Initializer { *; }
+-keep class androidx.work.** { *; }
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
 -keep class * extends androidx.work.CoroutineWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
--keepattributes *Annotation*
+-keep class androidx.profileinstaller.** { *; }
+
+-dontwarn org.apache.cordova.**
+-dontwarn com.getcapacitor.**

@@ -63,6 +63,9 @@ import {
   queryAvailableAudioDevices,
   registerNativeBackButton,
   selectAudioOutputDevice,
+  downloadAndInstallUpdateApk,
+  OtaDownloadProgressEvent,
+  setHapticFeedbackEnabled,
   subscribeNativeSystemEvents,
   syncNativeStatusBar,
   triggerHapticLight,
@@ -122,6 +125,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     micPermissionSimulated: false,
     filesPermissionSimulated: true,
     reducedMotionOverride: false,
+    hapticFeedbackEnabled: false,
     bluetoothAutoRoute: true,
     assistantAudioFocus: true,
     companionSplitEnabled: false,
@@ -264,10 +268,13 @@ interface AppContextValue {
 
   updateInfo: AppUpdateInfo | null;
   isCheckingUpdate: boolean;
+  isDownloadingUpdate: boolean;
+  otaProgress: OtaDownloadProgressEvent | null;
   updateStatusLabel: string;
   updateBannerDismissed: boolean;
   dismissUpdateBanner: () => void;
   checkForAppUpdates: (manual?: boolean) => Promise<void>;
+  installAppUpdate: () => Promise<void>;
 
   projects: StudioProject[];
   activeProjectId: string | null;
@@ -346,6 +353,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [habitVersion, setHabitVersion] = useState(0);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [isDownloadingUpdate, setIsDownloadingUpdate] = useState(false);
+  const [otaProgress, setOtaProgress] = useState<OtaDownloadProgressEvent | null>(null);
+  const autoOtaStartedRef = useRef<string | null>(null);
   const [updateStatusLabel, setUpdateStatusLabel] = useState('Belum diperiksa sesi ini');
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const replyTimersRef = useRef<number[]>([]);
@@ -467,6 +477,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       onWindowInsets: (insets) => {
         document.documentElement.style.setProperty('--native-ime-bottom', `${insets.imeBottom}px`);
       },
+      onOtaProgress: (evt) => {
+        setOtaProgress(evt);
+        if (evt.status === 'downloading') {
+          setIsDownloadingUpdate(true);
+        } else if (evt.status === 'installing' || evt.status === 'permission_required' || evt.status === 'error') {
+          setIsDownloadingUpdate(false);
+        }
+      },
     });
 
     const win =
@@ -527,6 +545,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const reducedMotion = persisted.settings.reducedMotionOverride || systemPrefersReducedMotion;
+
+  useEffect(() => {
+    setHapticFeedbackEnabled(Boolean(persisted.settings.hapticFeedbackEnabled) && !reducedMotion);
+  }, [persisted.settings.hapticFeedbackEnabled, reducedMotion]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -884,8 +906,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
       const latestClean = latest.tag_name.replace(/^v/i, '');
+      const apkAssets = (latest.assets ?? []).filter((a) =>
+        a.name?.toLowerCase().endsWith('.apk')
+      );
       const apkAsset =
-        latest.assets?.find((a) => a.name?.toLowerCase().endsWith('.apk')) ?? null;
+        apkAssets.find((a) => {
+          const n = a.name?.toLowerCase() ?? '';
+          return n.includes('-release') && !n.includes('debug');
+        }) ??
+        apkAssets.find((a) => !(a.name?.toLowerCase() ?? '').includes('debug')) ??
+        apkAssets[0] ??
+        null;
       const isNewer = compareSemVer(latestClean, APP_CURRENT_VERSION) > 0;
       const info: AppUpdateInfo = {
         latestVersion: latestClean,
@@ -913,6 +944,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setUpdateBannerDismissed(false);
         showToast(`Pembaruan NawakAi v${latestClean} tersedia!`);
         if (
+          !manual &&
+          isNativeApp() &&
+          info.apkDownloadUrl &&
+          autoOtaStartedRef.current !== latestClean
+        ) {
+          autoOtaStartedRef.current = latestClean;
+          void triggerApkDownloadInstall(info);
+        }
+        if (
           persisted.settings.notificationsEnabled &&
           typeof Notification !== 'undefined' &&
           Notification.permission === 'granted'
@@ -936,6 +976,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } finally {
       setIsCheckingUpdate(false);
     }
+  };
+
+  const triggerApkDownloadInstall = async (targetInfo: AppUpdateInfo | null = updateInfo) => {
+    if (!targetInfo || isDownloadingUpdate) return;
+    const targetUrl = targetInfo.apkDownloadUrl || targetInfo.releaseUrl;
+    if (!targetUrl) return;
+    setIsDownloadingUpdate(true);
+    setOtaProgress({
+      status: 'downloading',
+      progress: 0,
+      downloadedBytes: 0,
+      totalBytes: targetInfo.apkSizeBytes,
+      message: `Mengunduh NawakAi v${targetInfo.latestVersion}...`,
+    });
+    try {
+      const res = await downloadAndInstallUpdateApk({
+        url: targetUrl,
+        version: targetInfo.latestVersion,
+        expectedBytes: targetInfo.apkSizeBytes,
+      });
+      if (res.status === 'permission_required') {
+        showToast('Aktifkan izin "Install unknown apps" untuk NawakAi lalu ketuk Pasang lagi.');
+      } else if (res.status === 'installing') {
+        showToast(`Membuka pemasang NawakAi v${targetInfo.latestVersion}...`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunduh APK pembaruan.';
+      setOtaProgress({
+        status: 'error',
+        progress: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        message: msg,
+      });
+      showToast(msg);
+    } finally {
+      setIsDownloadingUpdate(false);
+    }
+  };
+
+  const installAppUpdate = async () => {
+    await triggerApkDownloadInstall(updateInfo);
   };
 
   useEffect(() => {
@@ -1784,10 +1866,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         cancelReplyGeneration,
         updateInfo,
         isCheckingUpdate,
+        isDownloadingUpdate,
+        otaProgress,
         updateStatusLabel,
         updateBannerDismissed,
         dismissUpdateBanner: () => setUpdateBannerDismissed(true),
         checkForAppUpdates,
+        installAppUpdate,
         projects: persisted.projects,
         activeProjectId: persisted.activeProjectId,
         setActiveProjectId,

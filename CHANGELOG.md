@@ -8,6 +8,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.1-beta] - 2026-12-13
+### Fixed
+- **Release APK Startup Crash:** Menonaktifkan `android.enableR8.fullMode` serta menambahkan aturan ProGuard lengkap untuk Capacitor, AndroidX Startup (`Initializer`), WorkManager, dan `NawakSystemPlugin` agar `NawakAi-release.apk` tidak force close saat dibuka.
+- **OTA Release APK Selection & In-App Installer:** Memperbaiki filter aset GitHub Releases agar selalu memilih `-release.apk` (bukan `NawakAi-debug.apk`), serta menambahkan pengunduh dan pemasang APK langsung di dalam aplikasi via `FileProvider` lengkap dengan progres unduhan.
+
+### Changed
+- **Haptic Feedback Setting:** Menonaktifkan getar sentuhan secara bawaan dan menambahkan sakelar **Getar Sentuhan (Haptic Feedback)** di Pengaturan agar pengguna bebas mengatur sesuai selera.
+
 ## [0.10.0-beta] - 2026-12-12
 
 ### Added

@@ -409,6 +409,7 @@ export interface SettingsState {
   micPermissionSimulated: boolean;
   filesPermissionSimulated: boolean;
   reducedMotionOverride: boolean;
+  hapticFeedbackEnabled: boolean;
   bluetoothAutoRoute: boolean;
   assistantAudioFocus: boolean;
   companionSplitEnabled: boolean;

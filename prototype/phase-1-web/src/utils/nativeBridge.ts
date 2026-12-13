@@ -33,10 +33,28 @@ interface NawakSystemBridgePlugin {
     functionId: string;
     argsJson?: string;
   }): Promise<{ ok: boolean; result: string }>;
+  downloadAndInstallApk(opts: {
+    url: string;
+    version: string;
+    expectedBytes?: number;
+  }): Promise<{ started: boolean; status: string }>;
   addListener?(
-    eventName: 'dynamicColorChanged' | 'windowInsetsChanged' | 'pipModeChanged' | 'handoffReceived',
+    eventName:
+      | 'dynamicColorChanged'
+      | 'windowInsetsChanged'
+      | 'pipModeChanged'
+      | 'handoffReceived'
+      | 'otaDownloadProgress',
     listenerFunc: (data: Record<string, unknown>) => void
   ): Promise<{ remove: () => Promise<void> }>;
+}
+
+export interface OtaDownloadProgressEvent {
+  status: 'idle' | 'downloading' | 'installing' | 'permission_required' | 'error';
+  progress: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  message: string;
 }
 
 const NawakSystemBridge = registerPlugin<NawakSystemBridgePlugin>('NawakSystemBridge');
@@ -259,6 +277,7 @@ export async function invokeNativeAppFunction(
 export function subscribeNativeSystemEvents(handlers: {
   onDynamicColor?: (colors: DynamicSystemColors) => void;
   onWindowInsets?: (insets: { top: number; bottom: number; imeBottom: number }) => void;
+  onOtaProgress?: (evt: OtaDownloadProgressEvent) => void;
 }): () => void {
   if (!isNativeApp() || !NawakSystemBridge.addListener) return () => {};
   const removers: Array<Promise<{ remove: () => Promise<void> }>> = [];
@@ -278,6 +297,20 @@ export function subscribeNativeSystemEvents(handlers: {
           top: Number(data.top || 0),
           bottom: Number(data.bottom || 0),
           imeBottom: Number(data.imeBottom || 0),
+        });
+      })
+    );
+  }
+
+  if (handlers.onOtaProgress) {
+    removers.push(
+      NawakSystemBridge.addListener('otaDownloadProgress', (data) => {
+        handlers.onOtaProgress?.({
+          status: (String(data.status || 'idle') as OtaDownloadProgressEvent['status']),
+          progress: Number(data.progress || 0),
+          downloadedBytes: Number(data.downloadedBytes || 0),
+          totalBytes: Number(data.totalBytes || 0),
+          message: String(data.message || ''),
         });
       })
     );
@@ -314,13 +347,32 @@ export async function syncNativeStatusBar(
   }
 }
 
+let globalHapticEnabled = false;
+
+export function setHapticFeedbackEnabled(enabled: boolean): void {
+  globalHapticEnabled = enabled;
+}
+
 export async function triggerHapticLight(disabled = false): Promise<void> {
-  if (disabled || !isNativeApp()) return;
+  if (!globalHapticEnabled || disabled || !isNativeApp()) return;
   try {
     await Haptics.impact({ style: ImpactStyle.Light });
   } catch {
     // Ignore haptic failures on devices without vibrator
   }
+}
+
+export async function downloadAndInstallUpdateApk(opts: {
+  url: string;
+  version: string;
+  expectedBytes?: number;
+}): Promise<{ started: boolean; status: string }> {
+  if (!opts.url) return { started: false, status: 'error' };
+  if (isNativeApp()) {
+    return await NawakSystemBridge.downloadAndInstallApk(opts);
+  }
+  await openExternalUrl(opts.url);
+  return { started: true, status: 'external' };
 }
 
 export async function openExternalUrl(url: string): Promise<void> {

@@ -114,8 +114,11 @@ export const SettingsView: React.FC = () => {
     setSettingsDetailOpen: setMobileDetailOpen,
     updateInfo,
     isCheckingUpdate,
+    isDownloadingUpdate,
+    otaProgress,
     updateStatusLabel,
     checkForAppUpdates,
+    installAppUpdate,
     omniRouteState,
     mcpTools,
     refreshOmniRouteBackgroundSync,
@@ -289,35 +292,64 @@ export const SettingsView: React.FC = () => {
           }}
           className="rounded-2xl p-3 flex items-center justify-between gap-3"
         >
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold truncate">
               Pembaruan v{updateInfo.latestVersion} tersedia
             </div>
             <div className="text-[11px] opacity-80 truncate">
-              {updateInfo.apkSizeBytes > 0
-                ? `APK (${Math.max(1, Math.round(updateInfo.apkSizeBytes / 1048576))} MB) · GitHub Releases`
-                : 'GitHub Releases APK'}
+              {isDownloadingUpdate && otaProgress
+                ? otaProgress.message || `Mengunduh (${otaProgress.progress}%)...`
+                : updateInfo.apkSizeBytes > 0
+                  ? `Release APK (${Math.max(1, Math.round(updateInfo.apkSizeBytes / 1048576))} MB) · GitHub Releases`
+                  : 'GitHub Releases APK'}
             </div>
+            {isDownloadingUpdate && otaProgress && (
+              <div className="mt-1.5 h-1.5 w-full rounded-full bg-black/15 overflow-hidden">
+                <div
+                  style={{
+                    width: `${Math.max(4, otaProgress.progress)}%`,
+                    backgroundColor: 'var(--md-primary)',
+                  }}
+                  className="h-full rounded-full transition-all duration-200"
+                />
+              </div>
+            )}
           </div>
-          <a
-            href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => {
-              if (isNativeApp()) {
-                e.preventDefault();
-                void openExternalUrl(updateInfo.apkDownloadUrl || updateInfo.releaseUrl);
-              }
-            }}
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
-            }}
-            className="min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 m3-pressable"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Unduh APK
-          </a>
+          {isNativeApp() ? (
+            <button
+              type="button"
+              disabled={isDownloadingUpdate}
+              onClick={() => void installAppUpdate()}
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 m3-pressable disabled:opacity-60"
+            >
+              <Download className={`w-3.5 h-3.5 ${isDownloadingUpdate ? 'animate-bounce' : ''}`} />
+              {isDownloadingUpdate ? `${otaProgress?.progress ?? 0}%` : 'Unduh & Pasang'}
+            </button>
+          ) : (
+            <a
+              href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                if (isNativeApp()) {
+                  e.preventDefault();
+                  void openExternalUrl(updateInfo.apkDownloadUrl || updateInfo.releaseUrl);
+                }
+              }}
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 m3-pressable"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Unduh APK
+            </a>
+          )}
         </div>
       )}
 
@@ -881,6 +913,31 @@ export const SettingsView: React.FC = () => {
                   );
                 })}
               </div>
+            </div>
+
+            {/* Haptic Feedback Toggle */}
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="flex items-center justify-between gap-3 pt-3 border-t"
+            >
+              <div>
+                <div className="text-sm font-medium">
+                  {isEn ? 'Haptic Touch Feedback' : 'Getar Sentuhan (Haptic Feedback)'}
+                </div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                  {isEn
+                    ? 'Provide gentle vibration when tapping menus, tabs, and buttons.'
+                    : 'Berikan getaran halus saat mengetuk menu, tab, dan tombol.'}
+                </div>
+              </div>
+              <M3Switch
+                checked={settings.hapticFeedbackEnabled}
+                onChange={() =>
+                  updateSettings({ hapticFeedbackEnabled: !settings.hapticFeedbackEnabled })
+                }
+                ariaLabel="Toggle Haptic Feedback"
+                reducedMotion={reducedMotion}
+              />
             </div>
 
             {/* Reduced Motion Accessibility Toggle */}

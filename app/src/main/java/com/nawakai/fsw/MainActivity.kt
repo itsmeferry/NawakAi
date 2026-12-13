@@ -39,7 +39,11 @@ class MainActivity : BridgeActivity() {
         }
 
         attachWindowInsetsBridge()
-        NawakSyncWorker.enqueuePeriodic(applicationContext)
+        try {
+            NawakSyncWorker.enqueuePeriodic(applicationContext)
+        } catch (_: Exception) {
+            // Guard against WorkManager initialization edge cases
+        }
         requestRecommendedRuntimePermissions()
     }
 

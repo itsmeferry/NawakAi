@@ -68,6 +68,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     tasks,
     showToast,
     updateInfo,
+    isDownloadingUpdate,
+    otaProgress,
+    installAppUpdate,
     updateBannerDismissed,
     dismissUpdateBanner,
     settings,
@@ -974,31 +977,61 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             }}
             className="mx-4 sm:mx-6 mt-2 px-3.5 py-2 rounded-2xl border flex items-center justify-between gap-2.5 shadow-xs z-20"
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <Download style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-              <span className="text-xs font-medium truncate">
-                NawakAi v{updateInfo.latestVersion} tersedia di GitHub Releases
-              </span>
+              <div className="min-w-0 flex-1">
+                <span className="text-xs font-medium truncate block">
+                  {isDownloadingUpdate && otaProgress
+                    ? otaProgress.message || `Mengunduh v${updateInfo.latestVersion} (${otaProgress.progress}%)`
+                    : `NawakAi v${updateInfo.latestVersion} tersedia di GitHub Releases`}
+                </span>
+                {isDownloadingUpdate && otaProgress && (
+                  <div className="mt-1 h-1 w-full rounded-full bg-black/15 overflow-hidden">
+                    <div
+                      style={{
+                        width: `${Math.max(4, otaProgress.progress)}%`,
+                        backgroundColor: 'var(--md-primary)',
+                      }}
+                      className="h-full rounded-full transition-all duration-200"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <a
-                href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => {
-                  if (isNativeApp()) {
-                    e.preventDefault();
-                    void openExternalUrl(updateInfo.apkDownloadUrl || updateInfo.releaseUrl);
-                  }
-                }}
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="px-3 py-1 rounded-full text-[11px] font-semibold"
-              >
-                Unduh APK
-              </a>
+              {isNativeApp() ? (
+                <button
+                  type="button"
+                  disabled={isDownloadingUpdate}
+                  onClick={() => void installAppUpdate()}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="px-3 py-1 rounded-full text-[11px] font-semibold disabled:opacity-60"
+                >
+                  {isDownloadingUpdate ? `${otaProgress?.progress ?? 0}%` : 'Unduh & Pasang'}
+                </button>
+              ) : (
+                <a
+                  href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    if (isNativeApp()) {
+                      e.preventDefault();
+                      void openExternalUrl(updateInfo.apkDownloadUrl || updateInfo.releaseUrl);
+                    }
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="px-3 py-1 rounded-full text-[11px] font-semibold"
+                >
+                  Unduh APK
+                </a>
+              )}
               <button
                 type="button"
                 onClick={dismissUpdateBanner}
