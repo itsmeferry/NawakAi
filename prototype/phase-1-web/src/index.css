@@ -204,6 +204,33 @@
   display: none;
 }
 
+
+/* Smooth bottom scroll fade for chatbox & app drawer */
+.nawak-bottom-fade {
+  background: linear-gradient(
+    to top,
+    var(--md-background) 0%,
+    color-mix(in srgb, var(--md-background) 92%, transparent) 42%,
+    color-mix(in srgb, var(--md-background) 55%, transparent) 75%,
+    transparent 100%
+  );
+}
+
+.nawak-drawer-bottom-fade {
+  background: linear-gradient(
+    to top,
+    var(--md-navigation-container) 0%,
+    color-mix(in srgb, var(--md-navigation-container) 92%, transparent) 48%,
+    color-mix(in srgb, var(--md-navigation-container) 55%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+.nawak-longpress-active {
+  transform: scale(0.975) translateZ(0);
+  background-color: var(--md-selected);
+}
+
 /* Voice Orb Animations */
 @keyframes orbFloat {
   0%, 100% {

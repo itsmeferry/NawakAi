@@ -1891,10 +1891,8 @@ export const NgobrolView: React.FC = () => {
             keyboardInset > 0
               ? `${keyboardInset + 10}px`
               : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 1.15rem)',
-          background:
-            'linear-gradient(to top, color-mix(in srgb, var(--md-background) 32%, transparent) 0%, transparent 100%)',
         }}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-3"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-10 nawak-bottom-fade"
       >
         <div className="max-w-2xl mx-auto relative pointer-events-auto">
           {/* Hidden File / Gallery / Camera Inputs */}
@@ -2353,6 +2351,9 @@ export const NgobrolView: React.FC = () => {
             </motion.div>
           </div>
           )}
+
+          {/* Reserve exact bottom pill slot height when idle so Ngobrol & Studio chatbox stay aligned */}
+          {showModePill && <div className="h-[46px]" aria-hidden="true" />}
         </div>
       </div>
     </div>

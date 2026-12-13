@@ -49,13 +49,15 @@ export const HomeView: React.FC = () => {
       subtitle: string;
       isVoice: boolean;
     };
-    const convEntries: HistoryEntry[] = conversations.map((conv) => ({
-      kind: 'conv',
-      id: conv.id,
-      title: conv.title,
-      subtitle: conv.previewText,
-      isVoice: conv.originSurface === 'Voice',
-    }));
+    const convEntries: HistoryEntry[] = conversations
+      .filter((conv) => !conv.archived)
+      .map((conv) => ({
+        kind: 'conv',
+        id: conv.id,
+        title: conv.title,
+        subtitle: conv.previewText,
+        isVoice: conv.originSurface === 'Voice',
+      }));
     const projEntries: HistoryEntry[] = projects.map((proj) => ({
       kind: 'proj',
       id: proj.id,
@@ -65,14 +67,14 @@ export const HomeView: React.FC = () => {
     }));
 
     const picked: HistoryEntry[] = [];
-    const maxConv = Math.min(convEntries.length, projEntries.length > 0 ? 3 : 4);
+    const maxConv = Math.min(convEntries.length, projEntries.length > 0 ? 3 : 5);
     picked.push(...convEntries.slice(0, maxConv));
-    const maxProj = Math.min(projEntries.length, 4 - picked.length);
+    const maxProj = Math.min(projEntries.length, 5 - picked.length);
     picked.push(...projEntries.slice(0, maxProj));
-    if (picked.length < 4 && convEntries.length > maxConv) {
-      picked.push(...convEntries.slice(maxConv, 4 - picked.length + maxConv));
+    if (picked.length < 5 && convEntries.length > maxConv) {
+      picked.push(...convEntries.slice(maxConv, 5 - picked.length + maxConv));
     }
-    return picked.slice(0, 4);
+    return picked.slice(0, 5);
   }, [conversations, projects]);
 
   const hasHistory = historyItems.length > 0;
@@ -304,7 +306,7 @@ export const HomeView: React.FC = () => {
           </button>
         </section>
 
-        {/* History List (Displays at least 4 items from conversations & projects) */}
+        {/* History List (Displays up to 5 latest items from conversations & projects) */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-semibold text-base">

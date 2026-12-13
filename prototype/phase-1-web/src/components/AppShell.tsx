@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Archive,
   AudioLines,
   Columns2,
   Download,
   FolderKanban,
+  FolderPlus,
   HelpCircle,
   History,
   Home,
@@ -14,6 +16,7 @@ import {
   MessageCircle,
   MessageSquare,
   Moon,
+  Pencil,
   Pin,
   PinOff,
   Plus,
@@ -22,6 +25,7 @@ import {
   SlidersHorizontal,
   SquarePen,
   Sun,
+  Trash2,
   User,
   X,
 } from 'lucide-react';
@@ -60,6 +64,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     setActiveConversationId,
     createNewChat,
     togglePinConversation,
+    renameConversation,
+    archiveConversation,
+    deleteConversation,
+    setDraftComposerText,
     previewArtifact,
     setPreviewArtifact,
     toastMessage,
@@ -77,6 +85,63 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const [drawerSearch, setDrawerSearch] = useState('');
   const [drawerSearchOpen, setDrawerSearchOpen] = useState(false);
+  const [longPressConvId, setLongPressConvId] = useState<string | null>(null);
+  const [convMenu, setConvMenu] = useState<{
+    id: string;
+    title: string;
+    pinned: boolean;
+    top: number;
+    left: number;
+    placeAbove: boolean;
+  } | null>(null);
+  const [renameModal, setRenameModal] = useState<{ id: string; title: string } | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    setLongPressConvId(null);
+  };
+
+  const startLongPress = (
+    e: React.PointerEvent<HTMLElement>,
+    conv: { id: string; title: string; pinned?: boolean }
+  ) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    clearLongPressTimer();
+    longPressTriggeredRef.current = false;
+    longPressOriginRef.current = { x: e.clientX, y: e.clientY };
+    setLongPressConvId(conv.id);
+    const targetEl = e.currentTarget;
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      setLongPressConvId(null);
+      void triggerHapticLight(reducedMotion);
+      const rect = targetEl.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      const placeAbove = rect.bottom > vh - 260;
+      setConvMenu({
+        id: conv.id,
+        title: conv.title,
+        pinned: Boolean(conv.pinned),
+        top: placeAbove ? Math.max(16, rect.top - 8) : Math.min(vh - 240, rect.bottom + 6),
+        left: Math.max(12, Math.min(rect.left + 8, Math.max(12, drawerWidth - 236))),
+        placeAbove,
+      });
+    }, 380);
+  };
+
+  const moveLongPress = (e: React.PointerEvent<HTMLElement>) => {
+    const orig = longPressOriginRef.current;
+    if (!orig) return;
+    if (Math.hypot(e.clientX - orig.x, e.clientY - orig.y) > 8) {
+      clearLongPressTimer();
+    }
+  };
   const [drawerWidth, setDrawerWidth] = useState(() =>
     typeof window !== 'undefined' ? Math.min(Math.round(window.innerWidth * 0.85), 320) : 304
   );
@@ -152,7 +217,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         return;
       }
       if (e.key === 'Escape') {
-        if (previewArtifact) setPreviewArtifact(null);
+        if (renameModal) setRenameModal(null);
+        else if (convMenu) setConvMenu(null);
+        else if (previewArtifact) setPreviewArtifact(null);
         else if (accountSheetOpen) setAccountSheetOpen(false);
         else if (drawerOpen) setDrawerOpen(false);
       }
@@ -173,6 +240,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   useEffect(() => {
     if (!drawerOpen) {
       setAccountSheetOpen(false);
+      setConvMenu(null);
+      clearLongPressTimer();
     }
   }, [drawerOpen]);
 
@@ -309,9 +378,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   };
 
   const filteredConversations = useMemo(() => {
+    const activeConvs = conversations.filter((c) => !c.archived);
     const q = drawerSearch.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter(
+    if (!q) return activeConvs;
+    return activeConvs.filter(
       (c) =>
         c.title.toLowerCase().includes(q) ||
         c.previewText.toLowerCase().includes(q)
@@ -342,7 +412,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       badge: pendingApprovals > 0 ? String(pendingApprovals) : undefined,
     },
     { id: 'history', label: 'Riwayat', icon: <History className="w-[18px] h-[18px]" /> },
-    { id: 'settings', label: 'Sesuaikan', icon: <SlidersHorizontal className="w-[18px] h-[18px]" /> },
+    { id: 'settings', label: 'Pengaturan', icon: <Settings className="w-[18px] h-[18px]" /> },
   ];
 
   const routeTitles: Record<RouteId, string> = {
@@ -354,7 +424,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     tasks: 'Tasks & Activity',
     library: 'Library & Files',
     history: 'History',
-    settings: 'Settings',
+    settings: 'Pengaturan',
     profile: 'Profile',
     about: 'Help & About',
   };
@@ -504,7 +574,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </div>
 
       {/* Clean Scrollable Navigation & Grouped History (Disematkan & Obrolan) */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 pt-1 pb-24 space-y-5">
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 pt-1 pb-28 space-y-5">
         <nav aria-label="Navigasi utama" className="space-y-0.5">
           {drawerMainItems.map((item) => {
             const active = route === item.id;
@@ -562,6 +632,24 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 return (
                   <div
                     key={conv.id}
+                    onPointerDown={(e) => startLongPress(e, conv)}
+                    onPointerMove={moveLongPress}
+                    onPointerUp={clearLongPressTimer}
+                    onPointerCancel={clearLongPressTimer}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const vh = window.innerHeight || 800;
+                      const placeAbove = rect.bottom > vh - 260;
+                      setConvMenu({
+                        id: conv.id,
+                        title: conv.title,
+                        pinned: Boolean(conv.pinned),
+                        top: placeAbove ? Math.max(16, rect.top - 8) : Math.min(vh - 240, rect.bottom + 6),
+                        left: Math.max(12, Math.min(rect.left + 8, Math.max(12, drawerWidth - 236))),
+                        placeAbove,
+                      });
+                    }}
                     style={
                       isSelected
                         ? {
@@ -570,11 +658,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className="group flex items-center gap-1 rounded-xl px-1 m3-transition hover:bg-[var(--md-selected)]"
+                    className={`group flex items-center gap-1 rounded-xl px-1 m3-transition select-none hover:bg-[var(--md-selected)] ${
+                      longPressConvId === conv.id ? 'nawak-longpress-active' : ''
+                    }`}
                   >
                     <button
                       type="button"
                       onClick={() => {
+                        if (longPressTriggeredRef.current) {
+                          longPressTriggeredRef.current = false;
+                          return;
+                        }
                         setActiveConversationId(conv.id);
                         navigate('ngobrol');
                       }}
@@ -627,6 +721,24 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 return (
                   <div
                     key={conv.id}
+                    onPointerDown={(e) => startLongPress(e, conv)}
+                    onPointerMove={moveLongPress}
+                    onPointerUp={clearLongPressTimer}
+                    onPointerCancel={clearLongPressTimer}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const vh = window.innerHeight || 800;
+                      const placeAbove = rect.bottom > vh - 260;
+                      setConvMenu({
+                        id: conv.id,
+                        title: conv.title,
+                        pinned: Boolean(conv.pinned),
+                        top: placeAbove ? Math.max(16, rect.top - 8) : Math.min(vh - 240, rect.bottom + 6),
+                        left: Math.max(12, Math.min(rect.left + 8, Math.max(12, drawerWidth - 236))),
+                        placeAbove,
+                      });
+                    }}
                     style={
                       isSelected
                         ? {
@@ -635,11 +747,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className="group flex items-center gap-1 rounded-xl px-1 m3-transition hover:bg-[var(--md-selected)]"
+                    className={`group flex items-center gap-1 rounded-xl px-1 m3-transition select-none hover:bg-[var(--md-selected)] ${
+                      longPressConvId === conv.id ? 'nawak-longpress-active' : ''
+                    }`}
                   >
                     <button
                       type="button"
                       onClick={() => {
+                        if (longPressTriggeredRef.current) {
+                          longPressTriggeredRef.current = false;
+                          return;
+                        }
                         setActiveConversationId(conv.id);
                         navigate('ngobrol');
                       }}
@@ -665,8 +783,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
       </div>
 
-      {/* Floating Sticky Bottom Bar: Fully Transparent Backdrop + Detached "Obrolan" Pill & Clean Initials Circle */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pb-safe pt-4 bg-transparent">
+      {/* Floating Sticky Bottom Bar: Smooth Gradient Fade + Chatbox-Aligned "Obrolan" Pill & Profile Circle */}
+      <div
+        style={{
+          paddingBottom:
+            'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 1.15rem)',
+        }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pt-10 nawak-drawer-bottom-fade"
+      >
         {/* Account & Utilities Popover above the avatar */}
         <AnimatePresence>
           {accountSheetOpen && (
@@ -729,9 +853,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
             }}
-            className="min-h-[46px] px-5 rounded-full text-sm font-semibold inline-flex items-center gap-2.5 shadow-md m3-transition m3-pressable hover:opacity-95"
+            className="h-[56px] px-6 rounded-full text-[15px] font-semibold inline-flex items-center gap-2.5 shadow-md m3-transition m3-pressable hover:opacity-95"
           >
-            <SquarePen className="w-[18px] h-[18px]" />
+            <SquarePen className="w-[19px] h-[19px]" />
             <span className="whitespace-nowrap">Obrolan</span>
           </button>
 
@@ -743,7 +867,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
             }}
-            className="w-11 h-11 rounded-full text-sm font-bold inline-flex items-center justify-center shadow-md m3-transition m3-pressable hover:opacity-95"
+            className="w-[56px] h-[56px] rounded-full text-base font-bold inline-flex items-center justify-center shadow-md m3-transition m3-pressable hover:opacity-95 shrink-0"
           >
             {userInitial}
           </button>
@@ -753,6 +877,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   );
 
   const isImmersive = route === 'voice' || route === 'ngobrol';
+  const isViewportLocked = isImmersive || (route === 'studio' && studioViewMode === 'list');
 
   return (
     <div
@@ -760,7 +885,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className={`flex overflow-x-clip ${isImmersive ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'}`}
+      className={`flex overflow-x-clip ${isViewportLocked ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'}`}
     >
       {/* Desktop Persistent Sidebar */}
       {route !== 'voice' && (
@@ -846,7 +971,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           }
         }}
         className={`flex-1 flex flex-col min-w-0 overflow-x-clip ${
-          isImmersive ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100dvh]'
+          isViewportLocked ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100dvh]'
         }`}
       >
         {!isImmersive && route !== 'home' && (
@@ -1040,7 +1165,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {/* Active Page Viewport */}
         <main
           className={`flex-1 flex flex-col min-w-0 ${
-            isImmersive ? 'min-h-0 overflow-hidden' : 'pb-safe'
+            isViewportLocked ? 'min-h-0 overflow-hidden' : 'pb-safe'
           }`}
         >
           {children}
@@ -1134,6 +1259,166 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 </button>
               </div>
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ChatGPT-Style Long-Press Context Menu for Drawer Conversations */}
+      <AnimatePresence>
+        {convMenu && (
+          <>
+            <motion.div
+              key="conv-menu-backdrop"
+              initial={reducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.12 }}
+              onClick={() => setConvMenu(null)}
+              className="fixed inset-0 z-[60] bg-black/25 backdrop-blur-[1px]"
+            />
+            <motion.div
+              key="conv-menu-popover"
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.92, y: convMenu.placeAbove ? 8 : -8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.92, y: convMenu.placeAbove ? 6 : -6 }}
+              transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 32 }}
+              style={{
+                top: convMenu.placeAbove ? undefined : `${convMenu.top}px`,
+                bottom: convMenu.placeAbove ? `${Math.max(16, (typeof window !== 'undefined' ? window.innerHeight : 800) - convMenu.top)}px` : undefined,
+                left: `${convMenu.left}px`,
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="fixed z-[61] w-[228px] rounded-[22px] border p-1.5 shadow-2xl space-y-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  togglePinConversation(convMenu.id);
+                  setConvMenu(null);
+                }}
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-selected)] m3-transition text-left"
+              >
+                {convMenu.pinned ? <PinOff className="w-4 h-4 shrink-0" /> : <Pin className="w-4 h-4 shrink-0" />}
+                <span>{convMenu.pinned ? 'Lepas sematkan' : 'Sematkan'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenameModal({ id: convMenu.id, title: convMenu.title });
+                  setConvMenu(null);
+                }}
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-selected)] m3-transition text-left"
+              >
+                <Pencil className="w-4 h-4 shrink-0" />
+                <span>Ganti nama</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftComposerText(convMenu.title);
+                  setConvMenu(null);
+                  navigate('studio');
+                  showToast('Konteks diteruskan ke NawakStudio.');
+                }}
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-selected)] m3-transition text-left"
+              >
+                <FolderPlus className="w-4 h-4 shrink-0" />
+                <span>Tambahkan ke proyek</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  archiveConversation(convMenu.id);
+                  setConvMenu(null);
+                }}
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-selected)] m3-transition text-left"
+              >
+                <Archive className="w-4 h-4 shrink-0" />
+                <span>Arsipkan</span>
+              </button>
+              <div style={{ borderColor: 'var(--md-divider)' }} className="my-1 border-t" />
+              <button
+                type="button"
+                onClick={() => {
+                  deleteConversation(convMenu.id);
+                  setConvMenu(null);
+                }}
+                style={{ color: 'var(--md-error)' }}
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-error-container)] m3-transition text-left"
+              >
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <span>Hapus</span>
+              </button>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Rename Conversation Modal */}
+      <AnimatePresence>
+        {renameModal && (
+          <motion.div
+            key="rename-conv-modal"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            onClick={() => setRenameModal(null)}
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-[70] backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.form
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 10 }}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (renameModal.title.trim()) {
+                  renameConversation(renameModal.id, renameModal.title);
+                  setRenameModal(null);
+                }
+              }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full max-w-sm rounded-[28px] border p-5 space-y-4 shadow-2xl"
+            >
+              <h3 className="font-display font-bold text-base">Ganti nama obrolan</h3>
+              <input
+                type="text"
+                autoFocus
+                value={renameModal.title}
+                onChange={(e) => setRenameModal({ ...renameModal, title: e.target.value })}
+                style={{
+                  backgroundColor: 'var(--md-surface-container)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full min-h-[44px] px-4 rounded-2xl border text-sm focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameModal(null)}
+                  style={{ borderColor: 'var(--md-outline-variant)', color: 'var(--md-on-surface)' }}
+                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={!renameModal.title.trim()}
+                  style={{ backgroundColor: 'var(--md-primary)', color: 'var(--md-on-primary)' }}
+                  className="min-h-[40px] px-4 rounded-xl text-xs font-semibold disabled:opacity-50"
+                >
+                  Simpan
+                </button>
+              </div>
+            </motion.form>
           </motion.div>
         )}
       </AnimatePresence>

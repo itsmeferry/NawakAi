@@ -242,6 +242,8 @@ interface AppContextValue {
   setActiveConversationId: (id: string | null) => void;
   createNewChat: (prefillPrompt?: string) => string;
   togglePinConversation: (id: string) => void;
+  renameConversation: (id: string, title: string) => void;
+  archiveConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
   sendMessageToConversation: (
     conversationId: string,
@@ -851,6 +853,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setRoute('ngobrol');
     setDrawerOpen(false);
+    setAccountSheetOpen(false);
     return newId;
   };
 
@@ -866,6 +869,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }),
     }));
     showToast(nowPinned ? 'Obrolan disematkan ke atas.' : 'Sematkan obrolan dilepas.');
+  };
+
+  const renameConversation = (id: string, title: string) => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    void triggerHapticLight(reducedMotion);
+    setPersisted((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) =>
+        c.id === id ? { ...c, title: trimmed } : c
+      ),
+    }));
+    showToast('Nama obrolan diperbarui.');
+  };
+
+  const archiveConversation = (id: string) => {
+    void triggerHapticLight(reducedMotion);
+    setPersisted((prev) => {
+      const nextList = prev.conversations.map((c) =>
+        c.id === id ? { ...c, archived: true, pinned: false } : c
+      );
+      const fallback = nextList.find((c) => !c.archived)?.id ?? null;
+      return {
+        ...prev,
+        conversations: nextList,
+        activeConversationId:
+          prev.activeConversationId === id ? fallback : prev.activeConversationId,
+      };
+    });
+    showToast('Obrolan diarsipkan.');
   };
 
   const deleteConversation = (id: string) => {
@@ -1853,6 +1886,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveConversationId,
         createNewChat,
         togglePinConversation,
+        renameConversation,
+        archiveConversation,
         deleteConversation,
         sendMessageToConversation,
         retryLastMessage,

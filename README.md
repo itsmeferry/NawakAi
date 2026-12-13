@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.3-beta` / Build `20`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.4-beta` / Build `21`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -352,6 +352,12 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.4-beta (Build 21)
+
+- **Penyelarasan Chatbox & Pill Kemampuan NawakStudio**: Posisi Y chatbox, tombol `+`, dan switcher `Ngobrol | Studio` kini identik antar-mode; baris pill kemampuan di `StudioView` dipusatkan (`col-span-2`) tanpa bingkai ganda di atas gradasi `nawak-bottom-fade`.
+- **App Drawer `56px` & Long-Press Context Menu**: Bilah bawah App Drawer (`Obrolan` + avatar profil `56px`) dilengkapi gradasi `nawak-drawer-bottom-fade` serta menu tekan lama (`Sematkan`, `Ganti nama`, `Tambahkan ke proyek`, `Arsipkan`, `Hapus`).
+- **Tampilan Bersih & Navigasi Pengaturan**: Scrollbar vertikal/horizontal disembunyikan global, tinggi `StudioView` responsif `100dvh`, riwayat beranda dibatasi 5 item, serta menu **Pengaturan** terpisah rapi dan dapat dibuka langsung dari **Profile**.
 
 ## Pembaruan Terbaru v0.10.3-beta (Build 20)
 

@@ -22,6 +22,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  Settings,
   Shield,
   ShieldCheck,
   Sparkles,
@@ -155,12 +156,6 @@ export const SettingsView: React.FC = () => {
       label: 'Personalization',
       subtitle: `${onboarding.themeMode} · ${activeColorTheme.name} · ${activeIconStyle.name}`,
       icon: <Palette className="w-4 h-4" />,
-    },
-    {
-      id: 'account',
-      label: 'Account & Profile',
-      subtitle: onboarding.nickname || 'Pengguna Lokal',
-      icon: <User className="w-4 h-4" />,
     },
     {
       id: 'language',
@@ -2024,51 +2019,82 @@ export const SettingsView: React.FC = () => {
 export const ProfileView: React.FC = () => {
   const {
     onboarding,
+    updateOnboarding,
+    replayOnboarding,
     activeColorTheme,
     activeIconStyle,
     conversations,
     projects,
     tasks,
     navigate,
+    reducedMotion,
   } = useApp();
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
+      {/* Header Profil Pengguna */}
       <div
         style={{
           backgroundColor: 'var(--md-surface-container-low)',
           borderColor: 'var(--md-outline-variant)',
           color: 'var(--md-on-surface)',
         }}
-        className="p-6 rounded-[28px] border flex flex-col sm:flex-row sm:items-center justify-between gap-4 nawak-card-surface"
+        className="p-5 sm:p-6 rounded-[28px] border space-y-5 nawak-card-surface"
       >
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 min-w-0">
           <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
-          <div>
-            <h1 className="font-display text-2xl font-bold">
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-xl sm:text-2xl font-bold truncate">
               {onboarding.nickname || 'Pengguna Lokal'}
             </h1>
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-              Palet {activeColorTheme.name} · App Icon {activeIconStyle.name} · Profil Demo Lokal
+            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5 truncate">
+              Palet {activeColorTheme.name} · Ikon {activeIconStyle.name} · Profil Lokal
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('settings')}
-          style={{
-            backgroundColor: 'var(--md-primary)',
-            color: 'var(--md-on-primary)',
-          }}
-          className="min-h-[44px] px-4 rounded-2xl text-sm font-medium self-start sm:self-center m3-transition m3-pressable hover:opacity-95"
-        >
-          Kelola di Settings
-        </button>
+
+        <div className="space-y-1.5">
+          <label htmlFor="profile-nickname" className="text-xs font-semibold block">
+            Nama Panggilan Tampilan
+          </label>
+          <input
+            id="profile-nickname"
+            type="text"
+            value={onboarding.nickname}
+            onChange={(e) => updateOnboarding({ nickname: e.target.value.slice(0, 28) })}
+            placeholder="Masukkan nama panggilan..."
+            style={{
+              backgroundColor: 'var(--md-surface-container)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-full min-h-[44px] px-4 rounded-2xl border text-sm focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              replayOnboarding();
+            }}
+            style={{
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="min-h-[42px] px-4 rounded-2xl border text-xs font-medium inline-flex items-center gap-2 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+          >
+            <RotateCcw style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5" />
+            Ulangi Onboarding
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      {/* Ringkasan Aktivitas */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         {[
-          { label: 'Percakapan', value: conversations.length },
+          { label: 'Percakapan', value: conversations.filter((c) => !c.archived).length },
           { label: 'Project Studio', value: projects.length },
           { label: 'Tugas Terpadu', value: tasks.length },
         ].map((stat) => (
@@ -2079,15 +2105,59 @@ export const ProfileView: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="p-4 rounded-[22px] border nawak-card-surface"
+            className="p-3.5 sm:p-4 rounded-[22px] border nawak-card-surface min-w-0"
           >
-            <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+            <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px] sm:text-xs truncate">
               {stat.label}
             </div>
-            <div className="font-display text-2xl font-bold tabular-nums mt-1">{stat.value}</div>
+            <div className="font-display text-xl sm:text-2xl font-bold tabular-nums mt-1">
+              {stat.value}
+            </div>
           </div>
         ))}
       </div>
+
+      {/* Menu Pengaturan (Settings) di dalam Menu Profile */}
+      <button
+        type="button"
+        onClick={() => {
+          void triggerHapticLight(reducedMotion);
+          navigate('settings');
+        }}
+        style={{
+          backgroundColor: 'var(--md-surface-container-low)',
+          borderColor: 'var(--md-outline-variant)',
+          color: 'var(--md-on-surface)',
+        }}
+        className="w-full p-4 sm:p-5 rounded-[26px] border flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition m3-pressable nawak-card-surface"
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <span
+            style={{
+              backgroundColor: 'var(--md-primary-container)',
+              color: 'var(--md-on-primary-container)',
+            }}
+            className="w-11 h-11 rounded-2xl inline-flex items-center justify-center shrink-0"
+          >
+            <Settings className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="font-display font-semibold text-sm sm:text-base truncate">
+              Pengaturan
+            </div>
+            <div
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="text-xs truncate mt-0.5"
+            >
+              Tema Material You, bahasa, suara, data, privasi &amp; pembaruan APK
+            </div>
+          </div>
+        </div>
+        <ChevronRight
+          style={{ color: 'var(--md-on-surface-variant)' }}
+          className="w-5 h-5 shrink-0"
+        />
+      </button>
     </div>
   );
 };

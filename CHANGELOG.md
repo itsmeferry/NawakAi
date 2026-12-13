@@ -8,6 +8,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.4-beta] - 2026-12-13
+
+### Added
+- **Bottom Scroll Fade Halus (`nawak-bottom-fade` & `nawak-drawer-bottom-fade`):** Menambahkan gradien pudar halus di area bawah chatbox **NawakNgobrol**, **NawakStudio**, **TasksView**, serta **App Drawer** (`AppShell.tsx`) agar konten gulir memudar rapi di balik area kontrol bawah.
+- **Long-Press Context Menu di App Drawer:** Menambahkan gestur tekan lama (serta klik kanan) ala ChatGPT pada daftar obrolan drawer (`Sematkan` / `Lepas sematkan`, `Ganti nama`, `Tambahkan ke proyek`, `Arsipkan`, dan `Hapus`) lengkap dengan modal ganti nama obrolan.
+
+### Changed
+- **Penyelarasan Presisi Composer & Pill `Ngobrol | Studio`:** Menyelaraskan posisi Y chatbox, tombol `+`, dan switcher `Ngobrol | Studio` antara `NgobrolView` dan `StudioView` agar tidak bergeser saat berpindah mode, serta memusatkan baris pill kemampuan `StudioView` (`col-span-2`) tanpa bingkai/border ganda.
+- **Pembaruan Bottom Bar App Drawer (`56px`), Scrollbar Tersembunyi & `Pengaturan`:** Menyesuaikan tinggi pil `Obrolan` dan avatar profil drawer menjadi `56px`, menyembunyikan seluruh scrollbar vertikal maupun horizontal tanpa memutus gulir, mengunci viewport `StudioView` secara responsif ke `100dvh`, membatasi riwayat beranda `HomeView` maksimal 5 item aktif, serta mengganti menu `"Sesuaikan"` menjadi `"Pengaturan"` yang dapat diakses langsung dari **ProfileView**.
+
 ## [0.10.3-beta] - 2026-12-13
 
 ### Added

@@ -604,7 +604,7 @@ export const StudioView: React.FC = () => {
     };
 
     return (
-      <div className="relative h-[calc(100dvh-56px)] lg:h-[100dvh] overflow-hidden flex flex-col">
+      <div className="relative flex-1 min-h-0 h-full overflow-hidden flex flex-col">
         <div className="flex-1 overflow-y-auto nawak-scroll-160hz">
           <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-[264px] space-y-6">
             {/* Compact Header */}
@@ -869,11 +869,9 @@ export const StudioView: React.FC = () => {
             paddingBottom:
               keyboardInset > 0
                 ? `${keyboardInset + 10}px`
-                : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 1.5rem)',
-            background:
-              'linear-gradient(to top, color-mix(in srgb, var(--md-background) 46%, transparent) 0%, transparent 100%)',
+                : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 1.15rem)',
           }}
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-3"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-10 nawak-bottom-fade"
         >
           <div className="max-w-2xl mx-auto relative pointer-events-auto">
             {/* Hidden Local Pickers for Studio '+' Sheet */}
@@ -1316,7 +1314,7 @@ export const StudioView: React.FC = () => {
                 </div>
               </motion.div>
 
-              {/* Capability Pills Strictly Aligned Below Chatbox in Rounded Capsule Frame */}
+              {/* Capability Pills Centered Across '+' & Chatbox Without Outer Rounded Frame */}
               <motion.div
                 initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1326,15 +1324,9 @@ export const StudioView: React.FC = () => {
                     : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
                 }
                 data-no-drawer-swipe="true"
-                className="col-start-2 row-start-2 min-w-0 pt-3 pb-0.5 flex items-center justify-center"
+                className="col-span-2 row-start-2 min-w-0 pt-2.5 h-[46px] flex items-center justify-center"
               >
-                <div
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--md-composer-surface) 38%, transparent)',
-                    borderColor: 'color-mix(in srgb, var(--md-on-surface) 9%, transparent)',
-                  }}
-                  className="w-full min-w-0 rounded-[28px] border px-1.5 py-1 flex items-center gap-1 nawak-gemini-glass"
-                >
+                <div className="w-full min-w-0 px-0.5 flex items-center justify-center gap-1">
                   <button
                     type="button"
                     onClick={() =>

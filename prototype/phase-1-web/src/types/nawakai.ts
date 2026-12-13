@@ -214,6 +214,7 @@ export interface Conversation {
   previewText: string;
   originSurface: 'Ngobrol' | 'Voice' | 'Home';
   pinned?: boolean;
+  archived?: boolean;
   linkedTaskId?: string;
   messages: ChatMessage[];
 }
