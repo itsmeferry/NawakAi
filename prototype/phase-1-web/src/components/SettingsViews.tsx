@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   Globe,
+  HelpCircle,
   Info,
   Keyboard,
   Link2,
@@ -27,7 +28,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  User,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
@@ -122,10 +122,25 @@ export const SettingsView: React.FC = () => {
     executeMcpTool,
     nativeDynamicSeedHex,
     audioDevices,
+    conversations,
+    projects,
+    tasks,
+    submitFeedback,
   } = useApp();
 
   const [confirmClearModal, setConfirmClearModal] = useState(false);
+  const [feedbackText, setFeedbackText] = useState('');
   const isEn = activeLanguage === 'en';
+
+  const userInitials = useMemo(() => {
+    const trimmed = onboarding.nickname.trim();
+    if (!trimmed) return 'N';
+    const parts = trimmed.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return parts[0][0].toUpperCase();
+  }, [onboarding.nickname]);
 
   useEffect(() => {
     if (!confirmClearModal) return;
@@ -152,14 +167,30 @@ export const SettingsView: React.FC = () => {
 
   const categories: { id: SettingsSection; label: string; subtitle: string; icon: React.ReactNode }[] = [
     {
+      id: 'account',
+      label: isEn ? 'Account & Profile' : 'Akun & Profil',
+      subtitle: onboarding.nickname || 'Pengguna Lokal',
+      icon: (
+        <span
+          style={{
+            backgroundColor: 'var(--md-primary)',
+            color: 'var(--md-on-primary)',
+          }}
+          className="w-6 h-6 rounded-full text-[11px] font-bold inline-flex items-center justify-center"
+        >
+          {userInitials}
+        </span>
+      ),
+    },
+    {
       id: 'personalization',
-      label: 'Personalization',
+      label: isEn ? 'Personalization' : 'Personalisasi & Tema',
       subtitle: `${onboarding.themeMode} · ${activeColorTheme.name} · ${activeIconStyle.name}`,
       icon: <Palette className="w-4 h-4" />,
     },
     {
       id: 'language',
-      label: 'App Language',
+      label: isEn ? 'App Language' : 'Bahasa Aplikasi',
       subtitle:
         onboarding.language === 'auto'
           ? 'Otomatis'
@@ -170,13 +201,13 @@ export const SettingsView: React.FC = () => {
     },
     {
       id: 'voice',
-      label: 'Voice Preferences',
+      label: isEn ? 'Voice Preferences' : 'Suara',
       subtitle: `${settings.preferredVoice} (${settings.speechRate.toFixed(1)}x)`,
       icon: <Mic className="w-4 h-4" />,
     },
     {
       id: 'notifications',
-      label: 'Notifications',
+      label: isEn ? 'Notifications' : 'Notifikasi',
       subtitle: settings.notificationsEnabled
         ? isEn
           ? 'Active (Real-time & OTA)'
@@ -188,13 +219,13 @@ export const SettingsView: React.FC = () => {
     },
     {
       id: 'data',
-      label: 'Workspace & Data',
+      label: isEn ? 'Workspace & Data' : 'Riwayat & Data',
       subtitle: isEn ? 'Export, walkthrough & local reset' : 'Ekspor, panduan & reset data lokal',
       icon: <Database className="w-4 h-4" />,
     },
     {
       id: 'privacy',
-      label: 'Security & Privacy',
+      label: isEn ? 'Security & Privacy' : 'Keamanan & Privasi',
       subtitle: isEn ? 'Microphone, files & local history' : 'Mikrofon, berkas & riwayat lokal',
       icon: <Shield className="w-4 h-4" />,
     },
@@ -206,9 +237,9 @@ export const SettingsView: React.FC = () => {
     },
     {
       id: 'about',
-      label: 'About NawakAi',
+      label: isEn ? 'Help, Feedback & About' : 'Bantuan, Masukan & Tentang',
       subtitle: `v${APP_CURRENT_VERSION} · Android 17 (SDK 37)`,
-      icon: <Info className="w-4 h-4" />,
+      icon: <HelpCircle className="w-4 h-4" />,
     },
   ];
 
@@ -1108,61 +1139,110 @@ export const SettingsView: React.FC = () => {
 
     if (activeSection === 'account') {
       return (
-        <div
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            borderColor: 'var(--md-outline-variant)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="rounded-[28px] border p-5 sm:p-6 space-y-5 nawak-card-surface"
-        >
-          <h2
-            style={{ color: 'var(--md-primary)' }}
-            className="font-display font-semibold text-sm"
-          >
-            Account &amp; Profile
-          </h2>
-          <div className="flex items-center gap-4">
-            <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={56} />
-            <div>
-              <div className="font-semibold text-base">
-                {onboarding.nickname || 'Pengguna Lokal'}
-              </div>
-              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Mode Demo Lokal · Profil tersimpan lokal di perangkat Anda
-              </div>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="settings-nickname" className="text-sm font-medium block">
-              Nama panggilan tampilan
-            </label>
-            <input
-              id="settings-nickname"
-              type="text"
-              value={onboarding.nickname}
-              onChange={(e) => updateOnboarding({ nickname: e.target.value.slice(0, 28) })}
-              placeholder="Masukkan nama panggilan..."
-              style={{
-                backgroundColor: 'var(--md-surface-container)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="w-full min-h-[44px] px-4 rounded-2xl border text-sm focus:outline-none"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={replayOnboarding}
+        <div className="space-y-4">
+          <div
             style={{
+              backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[44px] px-4 rounded-2xl border text-sm font-medium inline-flex items-center gap-2 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+            className="rounded-[28px] border p-5 sm:p-6 space-y-5 nawak-card-surface"
           >
-            <RotateCcw style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-            Ulangi Onboarding
-          </button>
+            <h2
+              style={{ color: 'var(--md-primary)' }}
+              className="font-display font-semibold text-sm"
+            >
+              Akun &amp; Profil Lokal
+            </h2>
+            <div className="flex items-center gap-4">
+              <div
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 8%, transparent)',
+                  borderColor: 'color-mix(in srgb, var(--md-on-surface) 14%, transparent)',
+                }}
+                className="w-14 h-14 rounded-full border inline-flex items-center justify-center shrink-0"
+              >
+                <span
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="w-10 h-10 rounded-full text-sm font-bold inline-flex items-center justify-center"
+                >
+                  {userInitials}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <div className="font-semibold text-base truncate">
+                  {onboarding.nickname || 'Pengguna Lokal'}
+                </div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                  Palet {activeColorTheme.name} · Ikon {activeIconStyle.name} · Profil Lokal
+                </div>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="settings-nickname" className="text-sm font-medium block">
+                Nama panggilan tampilan
+              </label>
+              <input
+                id="settings-nickname"
+                type="text"
+                value={onboarding.nickname}
+                onChange={(e) => updateOnboarding({ nickname: e.target.value.slice(0, 28) })}
+                placeholder="Masukkan nama panggilan..."
+                style={{
+                  backgroundColor: 'var(--md-surface-container)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full min-h-[44px] px-4 rounded-2xl border text-sm focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                replayOnboarding();
+              }}
+              style={{
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="min-h-[44px] px-4 rounded-2xl border text-sm font-medium inline-flex items-center gap-2 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+            >
+              <RotateCcw style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+              Ulangi Onboarding
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            {[
+              { label: 'Percakapan', value: conversations.filter((c) => !c.archived).length },
+              { label: 'Project Studio', value: projects.length },
+              { label: 'Tugas Terpadu', value: tasks.length },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="p-3.5 sm:p-4 rounded-[22px] border nawak-card-surface min-w-0"
+              >
+                <div
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-[11px] sm:text-xs truncate"
+                >
+                  {stat.label}
+                </div>
+                <div className="font-display text-xl sm:text-2xl font-bold tabular-nums mt-1">
+                  {stat.value}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       );
     }
@@ -1757,70 +1837,166 @@ export const SettingsView: React.FC = () => {
     }
 
     return (
-      <div
-        style={{
-          backgroundColor: 'var(--md-surface-container-low)',
-          borderColor: 'var(--md-outline-variant)',
-          color: 'var(--md-on-surface)',
-        }}
-        className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
-      >
-        <h2
-          style={{ color: 'var(--md-primary)' }}
-          className="font-display font-semibold text-sm"
-        >
-          About NawakAi
-        </h2>
-        <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
-          Phase 1 Foundation Prototype — dirancang untuk Android 17 (API 37) dengan Material You
-          &amp; Material 3 Expressive serta antarmuka Web Preview responsif &amp; pembaruan APK OTA
-          via GitHub Releases.
-        </p>
+      <div className="space-y-4">
         <div
-          style={{ color: 'var(--md-on-surface-variant)' }}
-          className="text-xs font-mono tabular-nums"
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
         >
-          Version: {APP_CURRENT_VERSION} (Build {APP_VERSION_CODE}) · Target Android 17 (SDK 37)
-        </div>
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <button
-            type="button"
-            onClick={handleCheckUpdates}
-            disabled={isCheckingUpdate}
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
-            }}
-            className="min-h-[40px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 m3-pressable"
+          <div className="flex items-center gap-2">
+            <Info style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+            <h2
+              style={{ color: 'var(--md-primary)' }}
+              className="font-display font-semibold text-sm"
+            >
+              Tentang NawakAi
+            </h2>
+          </div>
+          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
+            Phase 1 Foundation Prototype — dirancang untuk Android 17 (API 37) dengan Material You
+            &amp; Material 3 Expressive serta antarmuka Web Preview responsif &amp; pembaruan APK OTA
+            via GitHub Releases.
+          </p>
+          <div
+            style={{ color: 'var(--md-on-surface-variant)' }}
+            className="text-xs font-mono tabular-nums"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
-            <span>{isCheckingUpdate ? 'Memeriksa...' : 'Cek Pembaruan APK'}</span>
-          </button>
-          <a
-            href={updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => {
-              if (isNativeApp()) {
-                e.preventDefault();
-                void openExternalUrl(
-                  updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'
-                );
-              }
-            }}
+            Version: {APP_CURRENT_VERSION} (Build {APP_VERSION_CODE}) · Target Android 17 (SDK 37)
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleCheckUpdates}
+              disabled={isCheckingUpdate}
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="min-h-[40px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 m3-pressable"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+              <span>{isCheckingUpdate ? 'Memeriksa...' : 'Cek Pembaruan APK'}</span>
+            </button>
+            <a
+              href={updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                if (isNativeApp()) {
+                  e.preventDefault();
+                  void openExternalUrl(
+                    updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'
+                  );
+                }
+              }}
+              style={{
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="min-h-[40px] px-4 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)]"
+            >
+              <span>GitHub Releases</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!feedbackText.trim()) return;
+            submitFeedback(feedbackText);
+            setFeedbackText('');
+          }}
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
+        >
+          <div className="flex items-center gap-2">
+            <HelpCircle style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+            <h3 className="font-display font-bold text-sm sm:text-base">
+              Bantuan &amp; Masukan (Lokal)
+            </h3>
+          </div>
+          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs leading-relaxed">
+            Kirim catatan review UI/UX langsung dari perangkat atau putar ulang panduan Onboarding 6
+            langkah kapan saja.
+          </p>
+          <textarea
+            rows={3}
+            value={feedbackText}
+            onChange={(e) => setFeedbackText(e.target.value)}
+            placeholder="Tulis catatan review UI/UX atau masukan..."
             style={{
+              backgroundColor: 'var(--md-surface-container)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[40px] px-4 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)]"
-          >
-            <span>GitHub Releases</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
+            className="w-full p-3.5 rounded-2xl border text-sm focus:outline-none"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={!feedbackText.trim()}
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="min-h-[40px] px-4 rounded-full disabled:opacity-40 text-xs font-semibold m3-transition m3-pressable"
+            >
+              Simpan Masukan
+            </button>
+            <button
+              type="button"
+              onClick={replayOnboarding}
+              style={{
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="min-h-[40px] px-4 rounded-full border text-xs font-medium hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+            >
+              Putar Ulang Onboarding
+            </button>
+          </div>
+
+          {settings.feedbackDrafts.length > 0 && (
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="pt-3 border-t space-y-2"
+            >
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
+                Catatan tersimpan ({settings.feedbackDrafts.length}):
+              </div>
+              {settings.feedbackDrafts.map((fb) => (
+                <div
+                  key={fb.id}
+                  style={{ backgroundColor: 'var(--md-surface-container)' }}
+                  className="p-3 rounded-xl text-xs flex justify-between gap-3"
+                >
+                  <span>{fb.message}</span>
+                  <span style={{ color: 'var(--md-on-surface-variant)' }} className="shrink-0">
+                    {fb.createdAt}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </form>
       </div>
     );
   };
+
+  const accountCat = categories.find((c) => c.id === 'account')!;
+  const personalizationCat = categories.find((c) => c.id === 'personalization')!;
+  const mainListCategories = categories.filter(
+    (c) => c.id !== 'account' && c.id !== 'personalization'
+  );
 
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-4">
@@ -1828,48 +2004,145 @@ export const SettingsView: React.FC = () => {
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Android 17 Material You · Material 3 Expressive
         </p>
-        <h1 className="font-display text-2xl font-bold tracking-tight">Settings</h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight">Pengaturan</h1>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
         <div
           className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} md:col-span-5 space-y-3`}
         >
+          {/* Card 1: Akun & Profil (ChatGPT-Style Grouped Top Card) */}
           <div
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
             }}
-            className="rounded-[28px] border p-2 space-y-0.5 nawak-card-surface"
+            className="rounded-[26px] border overflow-hidden nawak-card-surface"
           >
-            {categories.map((cat) => {
+            <button
+              type="button"
+              onClick={() => handleSelectCategory('account')}
+              style={
+                activeSection === 'account'
+                  ? {
+                      backgroundColor: 'var(--md-navigation-selected)',
+                      color: 'var(--md-on-primary-container)',
+                    }
+                  : { color: 'var(--md-on-surface)' }
+              }
+              className="w-full min-h-[54px] px-4 py-3 text-left flex items-center justify-between gap-3 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="w-8 h-8 rounded-full text-xs font-bold inline-flex items-center justify-center shrink-0"
+                >
+                  {userInitials}
+                </span>
+                <span className="text-sm font-medium truncate">{accountCat.label}</span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0 max-w-[46%]">
+                <span
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs font-medium truncate"
+                >
+                  {onboarding.nickname || 'Pengguna Lokal'}
+                </span>
+                <ChevronRight
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="w-4 h-4 shrink-0"
+                />
+              </div>
+            </button>
+          </div>
+
+          {/* Card 2: Personalisasi & Tema Material You */}
+          <div
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+            }}
+            className="rounded-[26px] border overflow-hidden nawak-card-surface"
+          >
+            <button
+              type="button"
+              onClick={() => handleSelectCategory('personalization')}
+              style={
+                activeSection === 'personalization'
+                  ? {
+                      backgroundColor: 'var(--md-navigation-selected)',
+                      color: 'var(--md-on-primary-container)',
+                    }
+                  : { color: 'var(--md-on-surface)' }
+              }
+              className="w-full min-h-[58px] px-4 py-3 text-left flex items-center justify-between gap-3 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  style={{
+                    color:
+                      activeSection === 'personalization'
+                        ? 'var(--md-primary)'
+                        : 'var(--md-on-surface-variant)',
+                  }}
+                  className="w-8 h-8 rounded-xl inline-flex items-center justify-center shrink-0"
+                >
+                  {personalizationCat.icon}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-medium truncate">{personalizationCat.label}</div>
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-[11px] truncate"
+                  >
+                    {personalizationCat.subtitle}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="w-4 h-4 shrink-0"
+              />
+            </button>
+          </div>
+
+          {/* Card 3: Grouped Core Settings Rows */}
+          <div
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+            }}
+            className="rounded-[26px] border overflow-hidden nawak-card-surface"
+          >
+            {mainListCategories.map((cat, idx) => {
               const active = activeSection === cat.id;
               return (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => handleSelectCategory(cat.id)}
-                  style={
-                    active
+                  style={{
+                    borderColor: 'var(--md-divider)',
+                    ...(active
                       ? {
                           backgroundColor: 'var(--md-navigation-selected)',
                           color: 'var(--md-on-primary-container)',
                         }
-                      : { color: 'var(--md-on-surface)' }
-                  }
-                  className={`w-full min-h-[48px] px-3 py-2 rounded-2xl text-left flex items-center justify-between gap-2.5 m3-transition m3-pressable ${
-                    active ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
-                  }`}
+                      : { color: 'var(--md-on-surface)' }),
+                  }}
+                  className={`w-full min-h-[54px] px-4 py-2.5 text-left flex items-center justify-between gap-3 m3-transition m3-pressable ${
+                    idx > 0 ? 'border-t' : ''
+                  } ${active ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'}`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       style={{
-                        backgroundColor: active
-                          ? 'var(--md-primary)'
-                          : 'var(--md-surface-container)',
-                        color: active ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
+                        color: active ? 'var(--md-primary)' : 'var(--md-on-surface-variant)',
                       }}
-                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                      className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                     >
                       {cat.icon}
                     </div>

@@ -287,6 +287,14 @@ export const StudioView: React.FC = () => {
     onInfoToast: showToast,
   });
 
+  const isStudioPackageActive =
+    isStudioFocused ||
+    studioPrompt.length > 0 ||
+    studioAttachments.length > 0 ||
+    selectedCapabilityId !== null ||
+    studioSheetOpen ||
+    isStudioDictating;
+
   const handleStudioFilePick = (
     e: React.ChangeEvent<HTMLInputElement>,
     forcedType?: AttachmentItem['type']
@@ -908,6 +916,21 @@ export const StudioView: React.FC = () => {
               {studioPrompt}
             </span>
 
+            {/* Dynamic Idle-vs-Active Package Wrapper (Ngobrol|Studio Pill + '+' + Chatbox + Capability Pills) */}
+            <div
+              style={{
+                transform: reducedMotion
+                  ? 'scale(1)'
+                  : isStudioPackageActive
+                    ? 'scale(1) translateZ(0)'
+                    : 'scale(0.985) translateZ(0)',
+                transformOrigin: 'bottom center',
+                transition: reducedMotion
+                  ? 'none'
+                  : 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+              className="will-change-transform"
+            >
             {/* Floating Mode Switcher Pill: Ngobrol | Studio (Backgroundless track matching Screenshot 6) */}
             <AnimatePresence initial={false}>
               {showStudioModePill && (
@@ -1040,6 +1063,9 @@ export const StudioView: React.FC = () => {
                     ? { duration: 0 }
                     : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
                 }
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) studioTextareaRef.current?.focus();
+                }}
                 onFocus={() => setIsStudioFocused(true)}
                 onBlur={(e) => {
                   if (!e.currentTarget.contains(e.relatedTarget as Node)) {
@@ -1411,6 +1437,7 @@ export const StudioView: React.FC = () => {
               </motion.div>
             </div>
             )}
+            </div>
           </div>
         </div>
 

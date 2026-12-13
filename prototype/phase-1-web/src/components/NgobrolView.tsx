@@ -496,6 +496,14 @@ export const NgobrolView: React.FC = () => {
     onInfoToast: showToast,
   });
 
+  const isNgobrolPackageActive =
+    isComposerFocused ||
+    inputText.length > 0 ||
+    attachments.length > 0 ||
+    activeToolMode !== null ||
+    attachSheetOpen ||
+    isDictating;
+
   const handleMicToggle = () => {
     void triggerHapticLight(reducedMotion);
     if (isDictating) {
@@ -1929,6 +1937,21 @@ export const NgobrolView: React.FC = () => {
             {inputText}
           </span>
 
+          {/* Dynamic Idle-vs-Active Package Wrapper (Ngobrol|Studio Pill + '+' + Chatbox) */}
+          <div
+            style={{
+              transform: reducedMotion
+                ? 'scale(1)'
+                : isNgobrolPackageActive
+                  ? 'scale(1) translateZ(0)'
+                  : 'scale(0.985) translateZ(0)',
+              transformOrigin: 'bottom center',
+              transition: reducedMotion
+                ? 'none'
+                : 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+            className="will-change-transform"
+          >
           {/* Floating Gemini-Style Mode Switcher Pill: Ngobrol | Studio (Backgroundless track matching Screenshot 6) */}
           <AnimatePresence initial={false}>
             {showModePill && (
@@ -2058,6 +2081,9 @@ export const NgobrolView: React.FC = () => {
                   ? { duration: 0 }
                   : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
               }
+              onClick={(e) => {
+                if (e.target === e.currentTarget) textareaRef.current?.focus();
+              }}
               onFocus={() => setIsComposerFocused(true)}
               onBlur={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) {
@@ -2354,6 +2380,7 @@ export const NgobrolView: React.FC = () => {
 
           {/* Reserve exact bottom pill slot height when idle so Ngobrol & Studio chatbox stay aligned */}
           {showModePill && <div className="h-[46px]" aria-hidden="true" />}
+          </div>
         </div>
       </div>
     </div>

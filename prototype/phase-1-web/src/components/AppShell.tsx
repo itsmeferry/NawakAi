@@ -7,7 +7,6 @@ import {
   Download,
   FolderKanban,
   FolderPlus,
-  HelpCircle,
   History,
   Home,
   LayoutGrid,
@@ -21,12 +20,9 @@ import {
   PinOff,
   Plus,
   Search,
-  Settings,
-  SlidersHorizontal,
   SquarePen,
   Sun,
   Trash2,
-  User,
   X,
 } from 'lucide-react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
@@ -35,7 +31,7 @@ import type { RouteId } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import { copyTextSafely, isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
-import { OfflineIndicator, PWAInstallButton } from './PWAInstallBanner';
+import { OfflineIndicator } from './PWAInstallBanner';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -412,7 +408,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       badge: pendingApprovals > 0 ? String(pendingApprovals) : undefined,
     },
     { id: 'history', label: 'Riwayat', icon: <History className="w-[18px] h-[18px]" /> },
-    { id: 'settings', label: 'Pengaturan', icon: <Settings className="w-[18px] h-[18px]" /> },
   ];
 
   const routeTitles: Record<RouteId, string> = {
@@ -451,7 +446,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         ? { parent: 'NawakStudio', title: activeStudioProject.name }
         : null;
 
-  const userInitial = (onboarding.nickname.trim() || 'N')[0].toUpperCase();
+  const userInitials = useMemo(() => {
+    const trimmed = onboarding.nickname.trim();
+    if (!trimmed) return 'N';
+    const parts = trimmed.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return parts[0][0].toUpperCase();
+  }, [onboarding.nickname]);
 
   const renderDrawerContent = () => (
     <div
@@ -783,7 +786,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
       </div>
 
-      {/* Floating Sticky Bottom Bar: Smooth Gradient Fade + Chatbox-Aligned "Obrolan" Pill & Profile Circle */}
+      {/* Floating Sticky Bottom Bar: Smooth Gradient Fade + Balanced "Obrolan" Pill & ChatGPT-Style Ring Profile */}
       <div
         style={{
           paddingBottom:
@@ -791,60 +794,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         }}
         className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pt-10 nawak-drawer-bottom-fade"
       >
-        {/* Account & Utilities Popover above the avatar */}
-        <AnimatePresence>
-          {accountSheetOpen && (
-            <motion.div
-              key="account-sheet"
-              initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.96 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="pointer-events-auto origin-bottom-right mb-3 rounded-2xl border p-2 shadow-xl space-y-1"
-            >
-              <PWAInstallButton variant="drawer" />
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountSheetOpen(false);
-                  navigate('profile');
-                }}
-                className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
-              >
-                <User style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-                <span className="truncate">{onboarding.nickname || 'Pengguna Lokal'} · Profil</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountSheetOpen(false);
-                  navigate('settings');
-                }}
-                className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
-              >
-                <Settings style={{ color: 'var(--md-on-surface-variant)' }} className="w-4 h-4" />
-                <span>Pengaturan &amp; Tema Material You</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountSheetOpen(false);
-                  navigate('about');
-                }}
-                className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--md-selected)] m3-transition"
-              >
-                <HelpCircle style={{ color: 'var(--md-on-surface-variant)' }} className="w-4 h-4" />
-                <span>Bantuan &amp; Masukan</span>
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         <div className="pointer-events-auto flex items-center justify-between gap-3">
           <button
             type="button"
@@ -853,23 +802,35 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
             }}
-            className="h-[56px] px-6 rounded-full text-[15px] font-semibold inline-flex items-center gap-2.5 shadow-md m3-transition m3-pressable hover:opacity-95"
+            className="h-[44px] px-[18px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 shadow-sm m3-transition m3-pressable hover:opacity-95"
           >
-            <SquarePen className="w-[19px] h-[19px]" />
+            <SquarePen className="w-[17px] h-[17px]" />
             <span className="whitespace-nowrap">Obrolan</span>
           </button>
 
           <button
             type="button"
-            onClick={() => setAccountSheetOpen(!accountSheetOpen)}
-            aria-label="Menu akun, pengaturan, dan bantuan"
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              setAccountSheetOpen(false);
+              navigate('settings');
             }}
-            className="w-[56px] h-[56px] rounded-full text-base font-bold inline-flex items-center justify-center shadow-md m3-transition m3-pressable hover:opacity-95 shrink-0"
+            aria-label="Buka Pengaturan"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 8%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--md-on-surface) 14%, transparent)',
+            }}
+            className="w-[44px] h-[44px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-110 shrink-0"
           >
-            {userInitial}
+            <span
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="w-[30px] h-[30px] rounded-full text-[11.5px] font-bold tracking-wide inline-flex items-center justify-center shadow-xs"
+            >
+              {userInitials}
+            </span>
           </button>
         </div>
       </div>

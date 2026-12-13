@@ -8,6 +8,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.6-beta] - 2026-12-13
+
+### Changed
+- **App Drawer Lebih Ringkas & Navigasi Langsung ke Pengaturan (`AppShell.tsx`):** Menghapus menu `Pengaturan` dari daftar navigasi utama App Drawer, meniadakan popover profil agar ketukan tombol profil langsung menutup drawer dan membuka halaman **Pengaturan**, mengecilkan ukuran tombol **Obrolan** dan profil (`44px`), serta menerapkan gaya lingkaran ganda transparan bergaya ChatGPT pada avatar profil.
+- **Pengaturan Terpadu Bergaya ChatGPT (`SettingsViews.tsx`):** Mengelompokkan menu **Akun & Profil**, **Personalisasi & Tema Material You**, pengaturan inti, serta **Bantuan, Masukan & Tentang** (termasuk statistik profil lokal, form masukan, dan tombol instalasi PWA) langsung di dalam **Pengaturan**.
+- **Ukuran Paket Komposer Dinamis (`NgobrolView.tsx` & `StudioView.tsx`):** Menambahkan transisi ukuran halus (~1,5% lebih ringkas saat idle sebelum disentuh/diisi) pada keseluruhan paket komposer (**NawakNgobrol**: switcher `Ngobrol | Studio`, tombol `+`, & chatbox; **NawakStudio**: switcher `Ngobrol | Studio`, tombol `+`, chatbox, & baris pill kemampuan bawah) yang kembali ke ukuran penuh 100% saat diklik atau diisi teks.
+
 ## [0.10.5-beta] - 2026-12-13
 
 ### Added

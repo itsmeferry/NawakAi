@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.5-beta` / Build `22`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.6-beta` / Build `23`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -352,6 +352,12 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.6-beta (Build 23)
+
+- **App Drawer & Profil Ringkas**: Menu `Pengaturan` dihapus dari daftar navigasi drawer; tombol profil kini berukuran `44px` dengan cincin luar transparan bergaya ChatGPT bersama tombol `Obrolan` yang lebih proporsional dan langsung membuka halaman **Pengaturan**.
+- **Pengaturan Terpadu**: Seluruh opsi akun/profil, personalisasi Material You, pembaruan APK/PWA, serta bantuan & masukan lokal kini terintegrasi rapi di dalam **Pengaturan**.
+- **Paket Komposer Dinamis**: Seluruh paket chatbox **NawakNgobrol** dan **NawakStudio** mengecil halus (~1,5%) saat idle dan kembali ke ukuran penuh 100% secara mulus ketika diklik atau diisi teks.
 
 ## Pembaruan Terbaru v0.10.4-beta (Build 21)
 
