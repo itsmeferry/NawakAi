@@ -475,6 +475,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       },
       onWindowInsets: (insets) => {
+        document.documentElement.style.setProperty('--native-nav-bottom', `${insets.bottom}px`);
         document.documentElement.style.setProperty('--native-ime-bottom', `${insets.imeBottom}px`);
       },
       onOtaProgress: (evt) => {

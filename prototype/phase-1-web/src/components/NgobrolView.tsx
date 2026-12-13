@@ -21,8 +21,6 @@ import {
   Layers,
   Menu,
   MessageCircle,
-  Mic,
-  MicOff,
   MoreHorizontal,
   Paperclip,
   PenLine,
@@ -40,6 +38,7 @@ import {
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
+import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { routeIntent } from '../services/intentRouter';
 import { getAdaptiveZigZagRecommendations } from '../services/recommendationEngine';
 import { useApp } from '../state/AppContext';
@@ -51,31 +50,8 @@ import {
   openQuickChatBubble,
   triggerHapticLight,
 } from '../utils/nativeBridge';
+import { DictationWaveformBar } from './DictationWaveformBar';
 import { NawakAppIcon } from './MascotAvatar';
-
-interface SpeechRecognitionAlternative {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultItem {
-  isFinal: boolean;
-  0: SpeechRecognitionAlternative;
-}
-
-interface SpeechRecognitionEventLike {
-  results: ArrayLike<SpeechRecognitionResultItem>;
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
 
 const TOOL_MODE_META: Record<
   ComposerToolMode,
@@ -279,7 +255,6 @@ export const NgobrolView: React.FC = () => {
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [isMultiline, setIsMultiline] = useState(false);
-  const [isDictating, setIsDictating] = useState(false);
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(112);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [pendingMode, setPendingMode] = useState<'ngobrol' | 'studio' | null>(null);
@@ -293,7 +268,6 @@ export const NgobrolView: React.FC = () => {
   const composerBoxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const mirrorRef = useRef<HTMLSpanElement | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -468,7 +442,6 @@ export const NgobrolView: React.FC = () => {
 
   useEffect(() => {
     return () => {
-      recognitionRef.current?.stop();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -500,50 +473,36 @@ export const NgobrolView: React.FC = () => {
     setSimulateNextError(false);
   };
 
+  const {
+    isDictating,
+    liveTranscript,
+    statusHint: dictationHint,
+    barLevels: dictationBars,
+    startDictation,
+    stopToEdit: stopDictationToEdit,
+    stopAndSend: stopDictationAndSend,
+    cancelDictation,
+  } = useSpeechDictation({
+    language: activeLanguage,
+    reducedMotion,
+    onStopCommit: (spoken) => {
+      setInputText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+      window.setTimeout(() => textareaRef.current?.focus(), 40);
+    },
+    onSendCommit: (spoken) => {
+      const combined = inputText.trim() ? `${inputText.trim()} ${spoken}` : spoken;
+      handleSend(combined);
+    },
+    onInfoToast: showToast,
+  });
+
   const handleMicToggle = () => {
     void triggerHapticLight(reducedMotion);
     if (isDictating) {
-      recognitionRef.current?.stop();
-      setIsDictating(false);
+      stopDictationToEdit();
       return;
     }
-
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-
-    if (!SpeechRec) {
-      showToast('Dikte browser tidak tersedia; gunakan NawakVoice untuk mode suara penuh.');
-      navigate('voice');
-      return;
-    }
-
-    try {
-      const rec = new SpeechRec();
-      rec.lang = activeLanguage === 'en' ? 'en-US' : 'id-ID';
-      rec.interimResults = false;
-      rec.continuous = false;
-      rec.onresult = (event) => {
-        const spoken = Array.from(event.results)
-          .map((r) => r[0]?.transcript || '')
-          .join(' ')
-          .trim();
-        if (spoken) {
-          setInputText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
-          textareaRef.current?.focus();
-        }
-      };
-      rec.onerror = () => setIsDictating(false);
-      rec.onend = () => setIsDictating(false);
-      recognitionRef.current = rec;
-      rec.start();
-      setIsDictating(true);
-    } catch {
-      setIsDictating(false);
-      navigate('voice');
-    }
+    void startDictation();
   };
 
   const handleLocalFilePick = (
@@ -1832,7 +1791,7 @@ export const NgobrolView: React.FC = () => {
                         }
                       )}
 
-                      {/* Kecerdasan Personal + Labs Switch */}
+                      {/* Smart Nawak Agent + Labs Switch */}
                       <div
                         style={{ borderColor: 'var(--md-divider)' }}
                         className="pt-2 mt-1 border-t px-3 py-2 flex items-center justify-between gap-3"
@@ -1846,7 +1805,7 @@ export const NgobrolView: React.FC = () => {
                           </span>
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="text-sm font-medium truncate">
-                              Kecerdasan Personal
+                              Smart Nawak Agent
                             </span>
                             <span
                               style={{ color: 'var(--md-primary)' }}
@@ -1931,7 +1890,7 @@ export const NgobrolView: React.FC = () => {
           paddingBottom:
             keyboardInset > 0
               ? `${keyboardInset + 10}px`
-              : 'calc(env(safe-area-inset-bottom, 0px) + var(--native-ime-bottom, 0px) + 0.85rem)',
+              : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 1.15rem)',
           background:
             'linear-gradient(to top, color-mix(in srgb, var(--md-background) 32%, transparent) 0%, transparent 100%)',
         }}
@@ -1972,18 +1931,18 @@ export const NgobrolView: React.FC = () => {
             {inputText}
           </span>
 
-          {/* Floating Gemini-Style Mode Switcher Pill: Ngobrol | Studio (Auto-hide saat mengetik / masuk chat) */}
+          {/* Floating Gemini-Style Mode Switcher Pill: Ngobrol | Studio (Backgroundless track matching Screenshot 6) */}
           <AnimatePresence initial={false}>
             {showModePill && (
               <motion.div
                 key="ngobrol-studio-mode-pill"
                 initial={reducedMotion ? false : { opacity: 0, y: 6, height: 0, marginBottom: 0 }}
-                animate={{ opacity: 1, y: 0, height: 'auto', marginBottom: 12 }}
+                animate={{ opacity: 1, y: 0, height: 'auto', marginBottom: 10 }}
                 exit={reducedMotion ? undefined : { opacity: 0, y: 6, height: 0, marginBottom: 0 }}
                 transition={
                   reducedMotion
                     ? { duration: 0 }
-                    : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
+                    : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
                 }
                 className="flex justify-center overflow-hidden"
               >
@@ -1992,7 +1951,7 @@ export const NgobrolView: React.FC = () => {
               aria-label="Pilih mode Ngobrol atau Studio"
               data-no-drawer-swipe="true"
               onPanEnd={handlePillPanEnd}
-              className="nawak-gemini-pill-track inline-flex items-center p-1 rounded-full border border-transparent select-none touch-pan-y cursor-grab active:cursor-grabbing"
+              className="nawak-gemini-pill-track inline-flex items-center gap-0.5 p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
             >
               {(
                 [
@@ -2011,8 +1970,8 @@ export const NgobrolView: React.FC = () => {
                     style={{
                       color: 'var(--md-on-surface)',
                     }}
-                    className={`relative px-4 py-1.5 rounded-full text-[13.5px] font-medium tracking-[0.01em] transition-opacity duration-150 touch-manipulation ${
-                      isActive ? 'opacity-100' : 'opacity-75 hover:opacity-100'
+                    className={`relative px-3.5 py-1 rounded-full text-[12.5px] font-medium tracking-[0.01em] transition-opacity duration-150 touch-manipulation ${
+                      isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100'
                     }`}
                   >
                     {isActive && (
@@ -2036,7 +1995,28 @@ export const NgobrolView: React.FC = () => {
             )}
           </AnimatePresence>
 
-          {/* Detached '+' Circle + Unified Gemini Composer Capsule */}
+          {/* Detached '+' Circle + Unified Gemini Composer Capsule OR Screenshot-6 Dictation Waveform Bar */}
+          {isDictating ? (
+            <DictationWaveformBar
+              barLevels={dictationBars}
+              liveTranscript={liveTranscript}
+              statusHint={dictationHint}
+              reducedMotion={reducedMotion}
+              onPlusClick={() => {
+                void triggerHapticLight(reducedMotion);
+                cancelDictation();
+                setAttachSheetOpen(true);
+              }}
+              onStop={() => {
+                void triggerHapticLight(reducedMotion);
+                stopDictationToEdit();
+              }}
+              onSend={() => {
+                void triggerHapticLight(reducedMotion);
+                stopDictationAndSend();
+              }}
+            />
+          ) : (
           <div className="flex items-end gap-2.5">
             <motion.button
               type="button"
@@ -2262,37 +2242,24 @@ export const NgobrolView: React.FC = () => {
                       type="button"
                       whileTap={reducedMotion ? undefined : { scale: 0.88 }}
                       onClick={handleMicToggle}
-                      aria-label={isDictating ? 'Hentikan dikte suara' : 'Dikte suara'}
-                      style={
-                        isDictating
-                          ? {
-                              backgroundColor: 'var(--md-error-container)',
-                              color: 'var(--md-on-error-container)',
-                            }
-                          : { color: 'var(--md-on-surface)' }
-                      }
-                      className={`w-10 h-10 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 transition-all touch-manipulation ${
-                        isDictating ? '' : 'opacity-85 hover:opacity-100'
-                      }`}
+                      aria-label="Dikte suara"
+                      style={{ color: 'var(--md-on-surface)' }}
+                      className="w-10 h-10 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-all touch-manipulation"
                     >
-                      {isDictating ? (
-                        <MicOff className="w-[20px] h-[20px]" />
-                      ) : (
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.9"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="w-[21px] h-[21px]"
-                          aria-hidden="true"
-                        >
-                          <rect x="9" y="3" width="6" height="10" rx="3" />
-                          <path d="M5 10a7 7 0 0 0 14 0" />
-                          <line x1="12" y1="17" x2="12" y2="21" />
-                        </svg>
-                      )}
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="w-[21px] h-[21px]"
+                        aria-hidden="true"
+                      >
+                        <rect x="9" y="3" width="6" height="10" rx="3" />
+                        <path d="M5 10a7 7 0 0 0 14 0" />
+                        <line x1="12" y1="17" x2="12" y2="21" />
+                      </svg>
                     </motion.button>
 
                     <AnimatePresence mode="popLayout" initial={false}>
@@ -2385,6 +2352,7 @@ export const NgobrolView: React.FC = () => {
               </div>
             </motion.div>
           </div>
+          )}
         </div>
       </div>
     </div>

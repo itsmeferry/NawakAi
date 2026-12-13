@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ArrowRight,
   ArrowUp,
+  Camera,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -12,10 +12,13 @@ import {
   Eye,
   FileCode2,
   FolderOpen,
+  FolderSearch,
   Gamepad2,
   Globe,
   Hammer,
+  Image as ImageIcon,
   Layers,
+  Paperclip,
   Plus,
   Redo2,
   Share2,
@@ -28,10 +31,13 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { SAMPLE_ATTACHMENTS } from '../data/demoData';
+import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { useApp } from '../state/AppContext';
-import type { StudioProjectStatus, StudioProjectType } from '../types/nawakai';
+import type { AttachmentItem, StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import { handoffSessionToDevice, triggerHapticLight } from '../utils/nativeBridge';
+import { DictationWaveformBar } from './DictationWaveformBar';
 
 export const StudioView: React.FC = () => {
   const {
@@ -46,6 +52,9 @@ export const StudioView: React.FC = () => {
     updateProjectGoal,
     runSimulatedBuild,
     tasks,
+    library,
+    settings,
+    updateSettings,
     draftComposerText,
     setDraftComposerText,
     studioViewMode: viewMode,
@@ -75,6 +84,10 @@ export const StudioView: React.FC = () => {
   const [studioPrompt, setStudioPrompt] = useState('');
   const [isStudioFocused, setIsStudioFocused] = useState(false);
   const [studioMultiline, setStudioMultiline] = useState(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const [studioSheetOpen, setStudioSheetOpen] = useState(false);
+  const [studioSheetSubPanel, setStudioSheetSubPanel] = useState<'none' | 'library'>('none');
+  const [studioAttachments, setStudioAttachments] = useState<AttachmentItem[]>([]);
   const [pendingMode, setPendingMode] = useState<'ngobrol' | 'studio' | null>(null);
   const pillMode: 'ngobrol' | 'studio' = pendingMode ?? (route === 'studio' ? 'studio' : 'ngobrol');
   const [selectedCapabilityId, setSelectedCapabilityId] = useState<StudioProjectType | null>(null);
@@ -82,9 +95,14 @@ export const StudioView: React.FC = () => {
   const studioMirrorRef = useRef<HTMLSpanElement | null>(null);
   const studioBoxRef = useRef<HTMLDivElement | null>(null);
   const capabilityScrollRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const ngobrolNavTimerRef = useRef<number | null>(null);
-  const showStudioModePill = studioPrompt.length === 0 && selectedCapabilityId === null;
-  const isStudioExpanded = studioMultiline || selectedCapabilityId !== null;
+  const showStudioModePill =
+    studioPrompt.length === 0 && selectedCapabilityId === null && studioAttachments.length === 0;
+  const isStudioExpanded =
+    studioMultiline || selectedCapabilityId !== null || studioAttachments.length > 0;
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
 
@@ -96,16 +114,34 @@ export const StudioView: React.FC = () => {
   });
 
   useEffect(() => {
-    if (!wizardOpen && !newFileModal) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const updateInset = () => {
+      const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardInset(diff > 40 ? diff : 0);
+    };
+    vv.addEventListener('resize', updateInset);
+    vv.addEventListener('scroll', updateInset);
+    return () => {
+      vv.removeEventListener('resize', updateInset);
+      vv.removeEventListener('scroll', updateInset);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!wizardOpen && !newFileModal && !studioSheetOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (newFileModal) setNewFileModal(false);
-        else if (wizardOpen) setWizardOpen(false);
+        else if (studioSheetOpen) {
+          setStudioSheetOpen(false);
+          setStudioSheetSubPanel('none');
+        } else if (wizardOpen) setWizardOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [wizardOpen, newFileModal]);
+  }, [wizardOpen, newFileModal, studioSheetOpen]);
 
   useEffect(() => {
     if (draftComposerText) {
@@ -193,8 +229,13 @@ export const StudioView: React.FC = () => {
     }
   };
 
-  const handleStudioComposerSend = () => {
-    const trimmed = studioPrompt.trim();
+  const handleStudioComposerSend = (overrideText?: string) => {
+    const rawText = (overrideText ?? studioPrompt).trim();
+    const attachmentSummary =
+      studioAttachments.length > 0
+        ? ` [Lampiran: ${studioAttachments.map((a) => a.name).join(', ')}]`
+        : '';
+    const trimmed = rawText || (studioAttachments.length > 0 ? `Buat project dari ${studioAttachments.map((a) => a.name).join(', ')}` : '');
     if (!trimmed) return;
     void triggerHapticLight(reducedMotion);
     const lower = lowerText(trimmed);
@@ -213,11 +254,97 @@ export const StudioView: React.FC = () => {
     setNewType(matchedType.id);
     setNewTemplate(matchedType.templates[0]);
     setNewName(trimmed.slice(0, 32));
-    setNewGoal(trimmed);
+    setNewGoal(`${trimmed}${attachmentSummary}`);
     setStudioPrompt('');
     setSelectedCapabilityId(null);
+    setStudioAttachments([]);
+    setStudioSheetOpen(false);
+    setStudioSheetSubPanel('none');
     setWizardStep(1);
     setWizardOpen(true);
+  };
+
+  const {
+    isDictating: isStudioDictating,
+    liveTranscript: studioLiveTranscript,
+    statusHint: studioDictationHint,
+    barLevels: studioDictationBars,
+    startDictation: startStudioDictation,
+    stopToEdit: stopStudioDictationToEdit,
+    stopAndSend: stopStudioDictationAndSend,
+    cancelDictation: cancelStudioDictation,
+  } = useSpeechDictation({
+    language: activeLanguage,
+    reducedMotion,
+    onStopCommit: (spoken) => {
+      setStudioPrompt((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+      window.setTimeout(() => studioTextareaRef.current?.focus(), 40);
+    },
+    onSendCommit: (spoken) => {
+      const combined = studioPrompt.trim() ? `${studioPrompt.trim()} ${spoken}` : spoken;
+      handleStudioComposerSend(combined);
+    },
+    onInfoToast: showToast,
+  });
+
+  const handleStudioFilePick = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    forcedType?: AttachmentItem['type']
+  ) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    files.forEach((file, idx) => {
+      const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+      const isImage =
+        forcedType === 'image' ||
+        file.type.startsWith('image/') ||
+        ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic'].includes(ext);
+      const type: AttachmentItem['type'] =
+        forcedType ??
+        (isImage
+          ? 'image'
+          : ext === 'pdf'
+            ? 'pdf'
+            : ['kt', 'ts', 'tsx', 'js', 'jsx', 'json', 'py', 'html', 'css'].includes(ext)
+              ? 'code'
+              : 'doc');
+
+      const baseItem: AttachmentItem = {
+        id: `studio-att-${Date.now()}-${idx}`,
+        name: file.name || `Lampiran-${idx + 1}`,
+        type,
+        mimeType: file.type || undefined,
+        sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+        previewSummary: `Berkas Studio (${file.type || ext || 'dokumen'}).`,
+      };
+
+      if (isImage) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = typeof reader.result === 'string' ? reader.result : undefined;
+          setStudioAttachments((prev) => [...prev, { ...baseItem, previewDataUrl: dataUrl }]);
+        };
+        reader.readAsDataURL(file);
+      } else {
+        setStudioAttachments((prev) => [...prev, baseItem]);
+      }
+    });
+
+    setStudioSheetOpen(false);
+    setStudioSheetSubPanel('none');
+    e.target.value = '';
+    window.setTimeout(() => studioTextareaRef.current?.focus(), 80);
+  };
+
+  const handleStudioSheetDragEnd = (
+    _event: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo
+  ) => {
+    if (info.offset.y > 80 || info.velocity.y > 420) {
+      setStudioSheetOpen(false);
+      setStudioSheetSubPanel('none');
+    }
   };
 
   const lowerText = (val: string) => val.toLowerCase();
@@ -479,7 +606,7 @@ export const StudioView: React.FC = () => {
     return (
       <div className="relative h-[calc(100dvh-56px)] lg:h-[100dvh] overflow-hidden flex flex-col">
         <div className="flex-1 overflow-y-auto nawak-scroll-160hz">
-          <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-[230px] space-y-6">
+          <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-[264px] space-y-6">
             {/* Compact Header */}
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -736,16 +863,44 @@ export const StudioView: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Floating Gemini-Style Chatbox + Capability Pills (Gambar 2 AI Studio + Auto-Hide Mode Pill) */}
+        {/* Bottom Floating Gemini-Style Chatbox + Rounded Capability Capsule */}
         <div
           style={{
-            paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--native-ime-bottom, 0px) + 0.85rem)',
+            paddingBottom:
+              keyboardInset > 0
+                ? `${keyboardInset + 10}px`
+                : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + var(--native-ime-bottom, 0px) + 1.5rem)',
             background:
-              'linear-gradient(to top, color-mix(in srgb, var(--md-background) 42%, transparent) 0%, transparent 100%)',
+              'linear-gradient(to top, color-mix(in srgb, var(--md-background) 46%, transparent) 0%, transparent 100%)',
           }}
           className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3.5 sm:px-6 pt-3"
         >
           <div className="max-w-2xl mx-auto relative pointer-events-auto">
+            {/* Hidden Local Pickers for Studio '+' Sheet */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => handleStudioFilePick(e)}
+            />
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => handleStudioFilePick(e, 'image')}
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => handleStudioFilePick(e, 'image')}
+            />
+
             {/* Off-screen mirror for flicker-free auto-grow */}
             <span
               ref={studioMirrorRef}
@@ -755,18 +910,18 @@ export const StudioView: React.FC = () => {
               {studioPrompt}
             </span>
 
-            {/* Floating Mode Switcher Pill: Ngobrol | Studio (Auto-hide saat mengetik) */}
+            {/* Floating Mode Switcher Pill: Ngobrol | Studio (Backgroundless track matching Screenshot 6) */}
             <AnimatePresence initial={false}>
               {showStudioModePill && (
                 <motion.div
                   key="studio-ngobrol-mode-pill"
                   initial={reducedMotion ? false : { opacity: 0, y: 6, height: 0, marginBottom: 0 }}
-                  animate={{ opacity: 1, y: 0, height: 'auto', marginBottom: 12 }}
+                  animate={{ opacity: 1, y: 0, height: 'auto', marginBottom: 10 }}
                   exit={reducedMotion ? undefined : { opacity: 0, y: 6, height: 0, marginBottom: 0 }}
                   transition={
                     reducedMotion
                       ? { duration: 0 }
-                      : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
+                      : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
                   }
                   className="flex justify-center overflow-hidden"
                 >
@@ -775,7 +930,7 @@ export const StudioView: React.FC = () => {
                     aria-label="Pilih mode Ngobrol atau Studio"
                     data-no-drawer-swipe="true"
                     onPanEnd={handleStudioPillPanEnd}
-                    className="nawak-gemini-pill-track inline-flex items-center p-1 rounded-full border border-transparent select-none touch-pan-y cursor-grab active:cursor-grabbing"
+                    className="nawak-gemini-pill-track inline-flex items-center gap-0.5 p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
                   >
                     {(
                       [
@@ -792,8 +947,8 @@ export const StudioView: React.FC = () => {
                           aria-selected={isActive}
                           onClick={() => handleSelectStudioPillMode(tab.id)}
                           style={{ color: 'var(--md-on-surface)' }}
-                          className={`relative px-4 py-1.5 rounded-full text-[13.5px] font-medium tracking-[0.01em] transition-opacity duration-150 touch-manipulation ${
-                            isActive ? 'opacity-100' : 'opacity-75 hover:opacity-100'
+                          className={`relative px-3.5 py-1 rounded-full text-[12.5px] font-medium tracking-[0.01em] transition-opacity duration-150 touch-manipulation ${
+                            isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100'
                           }`}
                         >
                           {isActive && (
@@ -817,21 +972,66 @@ export const StudioView: React.FC = () => {
               )}
             </AnimatePresence>
 
-            {/* Grid: Col 1 = '+' Button (56px) | Col 2 = Chatbox + Capability Pills Strictly Aligned to Chatbox */}
+            {/* Dictation Waveform Composer (Screenshot 6) OR '+' Button + Chatbox + Rounded Capability Capsule */}
+            {isStudioDictating ? (
+              <DictationWaveformBar
+                barLevels={studioDictationBars}
+                liveTranscript={studioLiveTranscript}
+                statusHint={studioDictationHint}
+                reducedMotion={reducedMotion}
+                onPlusClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  cancelStudioDictation();
+                  setStudioSheetOpen(true);
+                }}
+                onStop={() => {
+                  void triggerHapticLight(reducedMotion);
+                  stopStudioDictationToEdit();
+                }}
+                onSend={() => {
+                  void triggerHapticLight(reducedMotion);
+                  stopStudioDictationAndSend();
+                }}
+              />
+            ) : (
             <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-2.5 items-end">
               <motion.button
                 type="button"
                 whileTap={reducedMotion ? undefined : { scale: 0.88 }}
                 onClick={() => {
                   void triggerHapticLight(reducedMotion);
-                  setWizardStep(0);
-                  setWizardOpen(true);
+                  setStudioSheetOpen((prev) => {
+                    const next = !prev;
+                    if (!next) setStudioSheetSubPanel('none');
+                    return next;
+                  });
                 }}
-                aria-label="Buat project baru"
-                style={{ color: 'var(--md-on-surface)' }}
-                className="col-start-1 row-start-1 self-end w-[56px] h-[56px] rounded-full border nawak-gemini-glass inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation"
+                aria-label={studioSheetOpen ? 'Tutup menu Studio' : 'Buka menu lampiran & mode Studio'}
+                aria-expanded={studioSheetOpen}
+                style={
+                  studioSheetOpen
+                    ? {
+                        backgroundColor: 'var(--md-primary-container)',
+                        color: 'var(--md-on-primary-container)',
+                        borderColor: 'var(--md-primary)',
+                      }
+                    : { color: 'var(--md-on-surface)' }
+                }
+                className={`col-start-1 row-start-1 self-end w-[56px] h-[56px] rounded-full border inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation ${
+                  studioSheetOpen ? '' : 'nawak-gemini-glass'
+                }`}
               >
-                <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
+                <motion.span
+                  animate={{ rotate: studioSheetOpen ? 45 : 0 }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 540, damping: 28, mass: 0.65 }
+                  }
+                  className="inline-flex items-center justify-center"
+                >
+                  <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
+                </motion.span>
               </motion.button>
 
               <motion.div
@@ -860,11 +1060,11 @@ export const StudioView: React.FC = () => {
                     : 'rounded-[30px] min-h-[56px] pl-5 pr-2 py-1.5 flex flex-col justify-center'
                 }`}
               >
-                {/* Selected Task Capability Attachment Inside Chatbox */}
+                {/* Selected Task Capability & File Attachments Inside Chatbox */}
                 <AnimatePresence initial={false}>
-                  {selectedCapability && (
+                  {(selectedCapability || studioAttachments.length > 0) && (
                     <motion.div
-                      key={`cap-att-${selectedCapability.id}`}
+                      key="studio-att-strip"
                       initial={reducedMotion ? false : { opacity: 0, y: 4, scale: 0.98 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={reducedMotion ? undefined : { opacity: 0, y: 4, scale: 0.98 }}
@@ -874,48 +1074,120 @@ export const StudioView: React.FC = () => {
                           : { duration: 0.12, ease: [0.16, 1, 0.3, 1] }
                       }
                       data-no-drawer-swipe="true"
-                      className="flex items-center gap-2 pt-0.5 pb-0.5"
+                      className="flex items-center gap-2 overflow-x-auto pt-0.5 pb-0.5"
                     >
-                      <div
-                        style={{
-                          backgroundColor: 'var(--md-surface-container)',
-                          borderColor: 'var(--md-outline-variant)',
-                        }}
-                        className="relative h-[46px] max-w-full rounded-[14px] border pl-2 pr-8 flex items-center gap-2.5"
-                      >
+                      {selectedCapability && (
                         <div
-                          style={{ backgroundColor: 'var(--md-primary-container)' }}
-                          className="w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0"
-                        >
-                          {selectedCapability.icon}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold truncate">
-                            {selectedCapability.label}
-                          </div>
-                          <div
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-[10px] truncate"
-                          >
-                            {selectedCapability.desc}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void triggerHapticLight(reducedMotion);
-                            setSelectedCapabilityId(null);
-                            if (studioPrompt === selectedCapability.prompt) {
-                              setStudioPrompt('');
-                            }
+                          style={{
+                            backgroundColor: 'var(--md-surface-container)',
+                            borderColor: 'var(--md-outline-variant)',
                           }}
-                          aria-label="Hapus lampiran kemampuan"
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                          className="relative shrink-0 h-[46px] max-w-[230px] rounded-[14px] border pl-2 pr-8 flex items-center gap-2.5"
                         >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                          <div
+                            style={{ backgroundColor: 'var(--md-primary-container)' }}
+                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0"
+                          >
+                            {selectedCapability.icon}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate">
+                              {selectedCapability.label}
+                            </div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[10px] truncate"
+                            >
+                              {selectedCapability.desc}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void triggerHapticLight(reducedMotion);
+                              setSelectedCapabilityId(null);
+                              if (studioPrompt === selectedCapability.prompt) {
+                                setStudioPrompt('');
+                              }
+                            }}
+                            aria-label="Hapus lampiran kemampuan"
+                            style={{ color: 'var(--md-on-surface-variant)' }}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+
+                      {studioAttachments.map((att) =>
+                        att.type === 'image' && att.previewDataUrl ? (
+                          <div key={att.id} className="relative shrink-0">
+                            <div
+                              style={{ borderColor: 'var(--md-outline-variant)' }}
+                              className="w-[46px] h-[46px] rounded-[14px] overflow-hidden border"
+                            >
+                              <img
+                                src={att.previewDataUrl}
+                                alt={att.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStudioAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                              }
+                              aria-label={`Hapus ${att.name}`}
+                              style={{
+                                backgroundColor: 'var(--md-inverse-surface)',
+                                color: 'var(--md-inverse-on-surface)',
+                              }}
+                              className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full inline-flex items-center justify-center shadow"
+                            >
+                              <X className="w-2.5 h-2.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div
+                            key={att.id}
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              borderColor: 'var(--md-outline-variant)',
+                            }}
+                            className="relative shrink-0 h-[46px] max-w-[170px] rounded-[14px] border pl-2 pr-7 flex items-center gap-2"
+                          >
+                            <span
+                              style={{
+                                backgroundColor: 'var(--md-primary-container)',
+                                color: 'var(--md-on-primary-container)',
+                              }}
+                              className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-[9px] font-bold uppercase shrink-0"
+                            >
+                              {att.type === 'code' ? 'CODE' : 'DOC'}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-medium truncate">{att.name}</div>
+                              <div
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-[9.5px]"
+                              >
+                                {att.sizeLabel}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStudioAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                              }
+                              aria-label={`Hapus ${att.name}`}
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -954,7 +1226,10 @@ export const StudioView: React.FC = () => {
                     <motion.button
                       type="button"
                       whileTap={reducedMotion ? undefined : { scale: 0.88 }}
-                      onClick={() => navigate('voice')}
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        void startStudioDictation();
+                      }}
                       aria-label="Dikte ide suara"
                       style={{ color: 'var(--md-on-surface)' }}
                       className="w-10 h-10 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-all touch-manipulation"
@@ -976,7 +1251,7 @@ export const StudioView: React.FC = () => {
                     </motion.button>
 
                     <AnimatePresence mode="popLayout" initial={false}>
-                      {studioPrompt.trim().length > 0 ? (
+                      {studioPrompt.trim().length > 0 || studioAttachments.length > 0 ? (
                         <motion.button
                           key="studio-send-btn"
                           type="button"
@@ -989,7 +1264,7 @@ export const StudioView: React.FC = () => {
                               ? { duration: 0 }
                               : { type: 'spring', stiffness: 560, damping: 32 }
                           }
-                          onClick={handleStudioComposerSend}
+                          onClick={() => handleStudioComposerSend()}
                           aria-label="Buat project dari ide"
                           style={{
                             backgroundColor: 'var(--md-primary)',
@@ -1041,7 +1316,7 @@ export const StudioView: React.FC = () => {
                 </div>
               </motion.div>
 
-              {/* Capability Pills Strictly Aligned Below Chatbox Only (Does Not Span Under '+' Button) */}
+              {/* Capability Pills Strictly Aligned Below Chatbox in Rounded Capsule Frame */}
               <motion.div
                 initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1051,79 +1326,460 @@ export const StudioView: React.FC = () => {
                     : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
                 }
                 data-no-drawer-swipe="true"
-                className="col-start-2 row-start-2 min-w-0 flex items-center gap-1 pt-2.5 pb-0.5"
+                className="col-start-2 row-start-2 min-w-0 pt-3 pb-0.5 flex items-center justify-center"
               >
-                <button
-                  type="button"
-                  onClick={() =>
-                    capabilityScrollRef.current?.scrollBy({ left: -170, behavior: 'smooth' })
-                  }
-                  aria-label="Geser kemampuan ke kiri"
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-
                 <div
-                  ref={capabilityScrollRef}
-                  className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto scroll-smooth"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--md-composer-surface) 38%, transparent)',
+                    borderColor: 'color-mix(in srgb, var(--md-on-surface) 9%, transparent)',
+                  }}
+                  className="w-full min-w-0 rounded-[28px] border px-1.5 py-1 flex items-center gap-1 nawak-gemini-glass"
                 >
-                  {studioCapabilities.map((cap) => {
-                    const isCapActive = selectedCapabilityId === cap.id;
-                    return (
-                      <motion.button
-                        key={cap.id}
-                        type="button"
-                        whileTap={reducedMotion ? undefined : { scale: 0.95 }}
-                        onClick={() => {
-                          void triggerHapticLight(reducedMotion);
-                          if (isCapActive) {
-                            setSelectedCapabilityId(null);
-                            if (studioPrompt === cap.prompt) {
-                              setStudioPrompt('');
-                            }
-                            return;
-                          }
-                          setSelectedCapabilityId(cap.id);
-                          setNewType(cap.id);
-                          const pt = projectTypes.find((p) => p.id === cap.id);
-                          if (pt) setNewTemplate(pt.templates[0]);
-                          setStudioPrompt(cap.prompt);
-                          window.setTimeout(() => studioTextareaRef.current?.focus(), 30);
-                        }}
-                        style={{
-                          color: 'var(--md-on-surface)',
-                          borderColor: isCapActive ? 'var(--md-primary)' : undefined,
-                        }}
-                        className="nawak-gemini-glass border rounded-full px-3.5 py-2 text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:opacity-95 transition-all touch-manipulation"
-                      >
-                        {isCapActive ? (
-                          <Check style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5 stroke-[2.5]" />
-                        ) : (
-                          cap.icon
-                        )}
-                        <span>{cap.label}</span>
-                      </motion.button>
-                    );
-                  })}
-                </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      capabilityScrollRef.current?.scrollBy({ left: -170, behavior: 'smooth' })
+                    }
+                    aria-label="Geser kemampuan ke kiri"
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    capabilityScrollRef.current?.scrollBy({ left: 170, behavior: 'smooth' })
-                  }
-                  aria-label="Geser kemampuan ke kanan"
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                  <div
+                    ref={capabilityScrollRef}
+                    style={{
+                      WebkitMaskImage:
+                        'linear-gradient(to right, transparent 0%, #000 14px, #000 calc(100% - 14px), transparent 100%)',
+                      maskImage:
+                        'linear-gradient(to right, transparent 0%, #000 14px, #000 calc(100% - 14px), transparent 100%)',
+                    }}
+                    className="flex-1 min-w-0 rounded-full flex items-center gap-1.5 overflow-x-auto scroll-smooth px-1"
+                  >
+                    {studioCapabilities.map((cap) => {
+                      const isCapActive = selectedCapabilityId === cap.id;
+                      return (
+                        <motion.button
+                          key={cap.id}
+                          type="button"
+                          whileTap={reducedMotion ? undefined : { scale: 0.95 }}
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            if (isCapActive) {
+                              setSelectedCapabilityId(null);
+                              if (studioPrompt === cap.prompt) {
+                                setStudioPrompt('');
+                              }
+                              return;
+                            }
+                            setSelectedCapabilityId(cap.id);
+                            setNewType(cap.id);
+                            const pt = projectTypes.find((p) => p.id === cap.id);
+                            if (pt) setNewTemplate(pt.templates[0]);
+                            setStudioPrompt(cap.prompt);
+                            window.setTimeout(() => studioTextareaRef.current?.focus(), 30);
+                          }}
+                          style={{
+                            backgroundColor: isCapActive
+                              ? 'var(--md-primary-container)'
+                              : 'color-mix(in srgb, var(--md-surface-container-high) 72%, transparent)',
+                            color: isCapActive
+                              ? 'var(--md-on-primary-container)'
+                              : 'var(--md-on-surface)',
+                            borderColor: isCapActive
+                              ? 'var(--md-primary)'
+                              : 'color-mix(in srgb, var(--md-on-surface) 10%, transparent)',
+                          }}
+                          className="border rounded-full px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:opacity-95 transition-all touch-manipulation"
+                        >
+                          {isCapActive ? (
+                            <Check style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5 stroke-[2.5]" />
+                          ) : (
+                            cap.icon
+                          )}
+                          <span>{cap.label}</span>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      capabilityScrollRef.current?.scrollBy({ left: 170, behavior: 'smooth' })
+                    }
+                    aria-label="Geser kemampuan ke kanan"
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
               </motion.div>
             </div>
+            )}
           </div>
         </div>
+
+        {/* Draggable Screenshot-4 Style Gemini '+' Bottom Sheet for NawakStudio */}
+        <AnimatePresence>
+          {studioSheetOpen && (
+            <>
+              <motion.div
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                onClick={() => {
+                  setStudioSheetOpen(false);
+                  setStudioSheetSubPanel('none');
+                }}
+                style={{ backgroundColor: 'var(--md-scrim)' }}
+                className="fixed inset-0 z-40 backdrop-blur-[2px]"
+              />
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, y: 48, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: 48, scale: 0.98 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : { type: 'spring', stiffness: 420, damping: 34, mass: 0.85 }
+                }
+                drag={reducedMotion ? false : 'y'}
+                dragConstraints={{ top: 0 }}
+                dragElastic={{ top: 0, bottom: 0.35 }}
+                onDragEnd={handleStudioSheetDragEnd}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="fixed inset-x-0 bottom-0 sm:bottom-5 sm:inset-x-4 z-50 w-full sm:max-w-[460px] mx-auto rounded-t-[28px] sm:rounded-[28px] border-t sm:border shadow-2xl px-4 pt-2.5 pb-safe pb-5 overflow-hidden touch-pan-x"
+              >
+                <div className="flex justify-center pb-3 cursor-grab active:cursor-grabbing">
+                  <div
+                    style={{ backgroundColor: 'var(--md-outline)' }}
+                    className="w-10 h-1 rounded-full opacity-45"
+                  />
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {studioSheetSubPanel === 'library' ? (
+                    <motion.div
+                      key="studio-sheet-library"
+                      initial={reducedMotion ? false : { opacity: 0, x: 14 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: reducedMotion ? 0 : 0.12, ease: [0.16, 1, 0.3, 1] }}
+                      className="space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-display font-semibold text-sm">
+                          Lampirkan dari Library &amp; Sampel
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setStudioSheetSubPanel('none')}
+                          aria-label="Tutup daftar library"
+                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-pressable"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="max-h-64 overflow-y-auto space-y-1.5">
+                        {library.map((lib) => (
+                          <button
+                            key={lib.id}
+                            type="button"
+                            onClick={() => {
+                              const item: AttachmentItem = {
+                                id: `studio-lib-${lib.id}`,
+                                name: lib.title,
+                                type:
+                                  lib.kind === 'image'
+                                    ? 'image'
+                                    : lib.kind === 'code'
+                                      ? 'code'
+                                      : 'doc',
+                                sizeLabel: lib.sizeLabel,
+                                previewSummary: lib.content.slice(0, 80),
+                              };
+                              if (!studioAttachments.some((a) => a.id === item.id)) {
+                                setStudioAttachments((prev) => [...prev, item]);
+                              }
+                              setStudioSheetOpen(false);
+                              setStudioSheetSubPanel('none');
+                            }}
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color: 'var(--md-on-surface)',
+                            }}
+                            className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold truncate">{lib.title}</div>
+                              <div
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-[11px] truncate"
+                              >
+                                {lib.kind} · {lib.sizeLabel}
+                              </div>
+                            </div>
+                            <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                          </button>
+                        ))}
+                        {SAMPLE_ATTACHMENTS.map((att) => (
+                          <button
+                            key={att.id}
+                            type="button"
+                            onClick={() => {
+                              if (!studioAttachments.some((a) => a.id === att.id)) {
+                                setStudioAttachments((prev) => [...prev, att]);
+                              }
+                              setStudioSheetOpen(false);
+                              setStudioSheetSubPanel('none');
+                            }}
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color: 'var(--md-on-surface)',
+                            }}
+                            className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold truncate">{att.name}</div>
+                              <div
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-[11px] truncate"
+                              >
+                                Sampel · {att.sizeLabel}
+                              </div>
+                            </div>
+                            <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="studio-sheet-main"
+                      initial={reducedMotion ? false : { opacity: 0, x: -12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: reducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
+                      className="space-y-4"
+                    >
+                      {/* Top 4 Quick Media & Input Tiles matching Screenshot 4 */}
+                      <div className="grid grid-cols-4 gap-2.5">
+                        {[
+                          {
+                            label: 'Foto',
+                            icon: <ImageIcon className="w-5 h-5" />,
+                            onClick: () => photoInputRef.current?.click(),
+                          },
+                          {
+                            label: 'Kamera',
+                            icon: <Camera className="w-5 h-5" />,
+                            onClick: () => cameraInputRef.current?.click(),
+                          },
+                          {
+                            label: 'File',
+                            icon: <Paperclip className="w-5 h-5" />,
+                            onClick: () => fileInputRef.current?.click(),
+                          },
+                          {
+                            label: 'Library',
+                            icon: <FolderSearch className="w-5 h-5" />,
+                            onClick: () => setStudioSheetSubPanel('library'),
+                          },
+                        ].map((tile) => (
+                          <motion.button
+                            key={tile.label}
+                            type="button"
+                            whileTap={reducedMotion ? undefined : { scale: 0.93 }}
+                            onClick={() => {
+                              void triggerHapticLight(reducedMotion);
+                              tile.onClick();
+                            }}
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              color: 'var(--md-on-surface)',
+                            }}
+                            className="rounded-[22px] min-h-[76px] py-3 px-2 flex flex-col items-center justify-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition touch-manipulation"
+                          >
+                            <span style={{ color: 'var(--md-on-surface)' }}>{tile.icon}</span>
+                            <span className="text-xs font-medium">{tile.label}</span>
+                          </motion.button>
+                        ))}
+                      </div>
+
+                      {/* Studio Action Rows */}
+                      <div className="space-y-1">
+                        {[
+                          {
+                            id: 'android' as StudioProjectType,
+                            title: 'Buat Android app',
+                            subtitle: 'Kotlin & Jetpack Compose Material 3',
+                            icon: <Smartphone className="w-[18px] h-[18px]" />,
+                          },
+                          {
+                            id: 'web' as StudioProjectType,
+                            title: 'Bangun Web / PWA',
+                            subtitle: 'Antarmuka web modern React + Tailwind v4',
+                            icon: <Globe className="w-[18px] h-[18px]" />,
+                          },
+                          {
+                            id: 'import' as StudioProjectType,
+                            title: 'Impor repo lokal',
+                            subtitle: 'Analisis & tinjau struktur repositori',
+                            icon: <Upload className="w-[18px] h-[18px]" />,
+                          },
+                        ].map((item) => {
+                          const isSelected = selectedCapabilityId === item.id;
+                          return (
+                            <motion.button
+                              key={item.id}
+                              type="button"
+                              whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                              onClick={() => {
+                                void triggerHapticLight(reducedMotion);
+                                const cap = studioCapabilities.find((c) => c.id === item.id);
+                                setSelectedCapabilityId(isSelected ? null : item.id);
+                                if (!isSelected && cap) {
+                                  setNewType(cap.id);
+                                  const pt = projectTypes.find((p) => p.id === cap.id);
+                                  if (pt) setNewTemplate(pt.templates[0]);
+                                  if (!studioPrompt.trim()) setStudioPrompt(cap.prompt);
+                                }
+                                setStudioSheetOpen(false);
+                                window.setTimeout(() => studioTextareaRef.current?.focus(), 60);
+                              }}
+                              style={
+                                isSelected
+                                  ? {
+                                      backgroundColor: 'var(--md-primary-container)',
+                                      color: 'var(--md-on-primary-container)',
+                                    }
+                                  : { color: 'var(--md-on-surface)' }
+                              }
+                              className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[var(--md-selected)] m3-transition touch-manipulation"
+                            >
+                              <span
+                                style={{
+                                  color: isSelected
+                                    ? 'var(--md-primary)'
+                                    : 'var(--md-on-surface-variant)',
+                                }}
+                                className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+                              >
+                                {item.icon}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-sm font-medium leading-tight">{item.title}</div>
+                                <div
+                                  style={{ color: 'var(--md-on-surface-variant)' }}
+                                  className="text-xs truncate mt-0.5"
+                                >
+                                  {item.subtitle}
+                                </div>
+                              </div>
+                              {isSelected && (
+                                <Check style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                              )}
+                            </motion.button>
+                          );
+                        })}
+
+                        <motion.button
+                          type="button"
+                          whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            setStudioSheetOpen(false);
+                            setWizardStep(0);
+                            setWizardOpen(true);
+                          }}
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[var(--md-selected)] m3-transition touch-manipulation"
+                        >
+                          <span
+                            style={{ color: 'var(--md-on-surface-variant)' }}
+                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+                          >
+                            <Layers className="w-[18px] h-[18px]" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium leading-tight">
+                              Wizard Project Lengkap
+                            </div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-xs truncate mt-0.5"
+                            >
+                              Pilih Game 2D, Code Sandbox, template &amp; arsitektur
+                            </div>
+                          </div>
+                        </motion.button>
+
+                        {/* Smart Nawak Agent + Labs Switch */}
+                        <div
+                          style={{ borderColor: 'var(--md-divider)' }}
+                          className="pt-2 mt-1 border-t px-3 py-2 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span
+                              style={{ color: 'var(--md-primary)' }}
+                              className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+                            >
+                              <Sparkles className="w-[18px] h-[18px]" />
+                            </span>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-sm font-medium truncate">
+                                Smart Nawak Agent
+                              </span>
+                              <span
+                                style={{ color: 'var(--md-primary)' }}
+                                className="text-[11px] font-semibold shrink-0"
+                              >
+                                · Labs
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.personalIntelligence}
+                            onClick={() =>
+                              updateSettings({
+                                personalIntelligence: !settings.personalIntelligence,
+                              })
+                            }
+                            style={{
+                              backgroundColor: settings.personalIntelligence
+                                ? 'var(--md-primary)'
+                                : 'var(--md-surface-container-highest)',
+                            }}
+                            className="w-11 h-6 rounded-full p-0.5 m3-transition shrink-0 touch-manipulation"
+                          >
+                            <div
+                              style={{
+                                backgroundColor: settings.personalIntelligence
+                                  ? 'var(--md-on-primary)'
+                                  : 'var(--md-on-surface-variant)',
+                              }}
+                              className={`w-5 h-5 rounded-full m3-transition ${
+                                settings.personalIntelligence ? 'translate-x-5' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
 
         {/* Project Wizard Modal */}
         <AnimatePresence>

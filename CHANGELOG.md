@@ -8,6 +8,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.3-beta] - 2026-12-13
+
+### Added
+- **Live Speech-to-Text Waveform Composer:** Mengaktifkan tombol dikte suara di chatbox **NawakNgobrol** dan **NawakStudio** dengan UI kapsul waveform interaktif (`DictationWaveformBar`), tombol `+`, tombol **Stop** untuk mengedit hasil teks, serta tombol **Kirim** langsung, didukung Web Speech API & jembatan native Android `SpeechRecognizer` (`NawakSystemPlugin.kt`).
+- **Menu Tombol `+` NawakStudio Bergaya Gemini:** Mengganti tombol `+` NawakStudio agar membuka bottom sheet berisi 4 ubin lampiran (`Foto`, `Kamera`, `File`, `Library`), peluncur Wizard 4 langkah NawakStudio, serta sakelar **Smart Nawak Agent · Labs**.
+
+### Changed
+- **Penyesuaian Nama Resmi `NawakAi` & `Smart Nawak Agent`:** Menyeragamkan nama aplikasi secara mutlak menjadi **NawakAi** di seluruh UI, manifest, dan dokumentasi repository, serta memperbarui label kecerdasan personal menjadi **Smart Nawak Agent**.
+- **Pill Kemampuan NawakStudio & Switcher Tanpa Latar Belakang:** Merapikan posisi pill kemampuan di bawah chatbox NawakStudio agar aman di atas gesture/navigation bar Android dengan bingkai kapsul rounded dan efek pudar tepi kiri-kanan, memperkecil pill `Ngobrol | Studio`, serta menghapus latar belakang blur pada track pill switcher.
+
 ## [0.10.2-beta] - 2026-12-13
 
 ### Fixed

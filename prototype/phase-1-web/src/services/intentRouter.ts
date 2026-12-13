@@ -153,8 +153,8 @@ export function routeIntent(input: RoutingInput): RoutingResult {
   };
 }
 
-export const APP_CURRENT_VERSION = '0.10.2-beta';
-export const APP_VERSION_CODE = 19;
+export const APP_CURRENT_VERSION = '0.10.3-beta';
+export const APP_VERSION_CODE = 20;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {
@@ -242,7 +242,7 @@ export function buildThinkingSteps(params: {
     steps.push({
       id: 'step-2',
       kind: 'context',
-      title: 'Menyelaraskan dengan Kecerdasan Personal lokal',
+      title: 'Menyelaraskan dengan Smart Nawak Agent lokal',
       detail: `Menggunakan gaya ringkas & preferensi lokal untuk ${params.nickname || 'Nawak'}.`,
     });
   } else {

@@ -22,7 +22,7 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'NawakAi vNext',
+          name: 'NawakAi',
           short_name: 'NawakAi',
           description:
             'Personal AI work operating system combining NawakNgobrol, NawakStudio, and NawakVoice.',

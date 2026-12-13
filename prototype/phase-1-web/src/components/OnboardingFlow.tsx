@@ -212,7 +212,7 @@ export const OnboardingFlow: React.FC = () => {
               <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={68} />
               <div>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-                  NawakAi vNext · Phase 1 Prototype
+                  NawakAi · Phase 1 Prototype
                 </p>
                 <p style={{ color: 'var(--md-primary)' }} className="text-sm font-semibold">
                   Personal AI Work Operating System

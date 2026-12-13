@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  isNativeApp,
+  startNativeSpeechDictation,
+  stopNativeSpeechDictation,
+  subscribeSpeechDictationEvents,
+} from '../utils/nativeBridge';
+
+interface SpeechRecognitionAlternative {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultItem {
+  isFinal: boolean;
+  0: SpeechRecognitionAlternative;
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex?: number;
+  results: ArrayLike<SpeechRecognitionResultItem>;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error?: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+}
+
+export interface UseSpeechDictationOptions {
+  language: 'id' | 'en';
+  reducedMotion: boolean;
+  onStopCommit: (transcript: string) => void;
+  onSendCommit: (transcript: string) => void;
+  onInfoToast?: (message: string) => void;
+}
+
+const BAR_COUNT = 15;
+const ENVELOPE_WEIGHTS = [
+  0.18, 0.24, 0.34, 0.44, 0.58, 0.78, 0.94, 1.0, 0.94, 0.78, 0.58, 0.44, 0.34, 0.24, 0.18,
+];
+
+function buildInitialBars(): number[] {
+  return Array.from({ length: BAR_COUNT }, (_, idx) => Math.max(0.14, ENVELOPE_WEIGHTS[idx] * 0.25));
+}
+
+export function useSpeechDictation({
+  language,
+  reducedMotion,
+  onStopCommit,
+  onSendCommit,
+  onInfoToast,
+}: UseSpeechDictationOptions) {
+  const [isDictating, setIsDictating] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState('');
+  const [statusHint, setStatusHint] = useState('');
+  const [barLevels, setBarLevels] = useState<number[]>(buildInitialBars);
+
+  const isDictatingRef = useRef(false);
+  const transcriptRef = useRef('');
+  const finalSegmentsRef = useRef('');
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const nativeUnlistenRef = useRef<(() => void) | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const nativeLevelRef = useRef(0);
+  const hasRealAudioRef = useRef(false);
+  const isNativeSessionRef = useRef(false);
+
+  const cleanupResources = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop error
+      }
+      recognitionRef.current = null;
+    }
+    if (isNativeSessionRef.current) {
+      isNativeSessionRef.current = false;
+      void stopNativeSpeechDictation();
+    }
+    if (nativeUnlistenRef.current) {
+      nativeUnlistenRef.current();
+      nativeUnlistenRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((tr) => tr.stop());
+      streamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    analyserRef.current = null;
+    hasRealAudioRef.current = false;
+    nativeLevelRef.current = 0;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cleanupResources();
+    };
+  }, [cleanupResources]);
+
+  const startWaveformLoop = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (reducedMotion) {
+      setBarLevels(
+        Array.from({ length: BAR_COUNT }, (_, i) => Math.max(0.18, ENVELOPE_WEIGHTS[i] * 0.72))
+      );
+      return;
+    }
+
+    let phase = 0;
+    let lastEmit = 0;
+    const freqData = new Uint8Array(64);
+
+    const tick = (now: number) => {
+      if (!isDictatingRef.current) return;
+      if (now - lastEmit >= 36) {
+        lastEmit = now;
+        phase += 0.22;
+
+        let energy = nativeLevelRef.current;
+        if (analyserRef.current) {
+          analyserRef.current.getByteFrequencyData(freqData);
+          let sum = 0;
+          const bins = Math.min(24, freqData.length);
+          for (let i = 0; i < bins; i++) sum += freqData[i];
+          energy = Math.min(1, (sum / (bins * 255)) * 2.2);
+          hasRealAudioRef.current = true;
+        }
+
+        const next = Array.from({ length: BAR_COUNT }, (_, idx) => {
+          const weight = ENVELOPE_WEIGHTS[idx];
+          const wave =
+            0.35 +
+            0.35 * Math.sin(phase + idx * 0.55) +
+            0.3 * Math.cos(phase * 1.35 - idx * 0.42);
+          const dynamicEnergy = hasRealAudioRef.current
+            ? Math.max(0.16, energy * 0.88 + wave * 0.22)
+            : 0.28 + wave * 0.48;
+          return Math.min(1, Math.max(0.14, weight * dynamicEnergy));
+        });
+        setBarLevels(next);
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+  }, [reducedMotion]);
+
+  const startMicAnalyser = async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!isDictatingRef.current) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.7;
+      source.connect(analyser);
+      streamRef.current = stream;
+      audioCtxRef.current = ctx;
+      analyserRef.current = analyser;
+      hasRealAudioRef.current = true;
+    } catch {
+      // Fall back to organic listening wave when mic stream is busy or blocked
+    }
+  };
+
+  const stopAndCommit = useCallback(
+    (mode: 'edit' | 'send' | 'cancel') => {
+      const text = transcriptRef.current.trim();
+      isDictatingRef.current = false;
+      setIsDictating(false);
+      cleanupResources();
+      setBarLevels(buildInitialBars());
+      setStatusHint('');
+
+      if (mode === 'cancel') {
+        transcriptRef.current = '';
+        finalSegmentsRef.current = '';
+        setLiveTranscript('');
+        return;
+      }
+
+      if (mode === 'send') {
+        transcriptRef.current = '';
+        finalSegmentsRef.current = '';
+        setLiveTranscript('');
+        if (text) {
+          onSendCommit(text);
+        } else {
+          onInfoToast?.(
+            language === 'en'
+              ? 'No speech captured yet. Please speak or type your message.'
+              : 'Belum ada suara yang tertangkap. Silakan bicara atau ketik pesan.'
+          );
+        }
+        return;
+      }
+
+      // mode === 'edit'
+      transcriptRef.current = '';
+      finalSegmentsRef.current = '';
+      setLiveTranscript('');
+      if (text) {
+        onStopCommit(text);
+      }
+    },
+    [cleanupResources, language, onInfoToast, onSendCommit, onStopCommit]
+  );
+
+  const startDictation = useCallback(async () => {
+    if (isDictatingRef.current) {
+      stopAndCommit('edit');
+      return;
+    }
+
+    transcriptRef.current = '';
+    finalSegmentsRef.current = '';
+    setLiveTranscript('');
+    setStatusHint(language === 'en' ? 'Listening...' : 'Mendengarkan suara...');
+    isDictatingRef.current = true;
+    setIsDictating(true);
+    startWaveformLoop();
+
+    const locale = language === 'en' ? 'en-US' : 'id-ID';
+
+    if (isNativeApp()) {
+      isNativeSessionRef.current = true;
+      nativeUnlistenRef.current = subscribeSpeechDictationEvents({
+        onResult: (evt) => {
+          if (!isDictatingRef.current) return;
+          const clean = evt.transcript.trim();
+          if (!clean) return;
+          transcriptRef.current = clean;
+          setLiveTranscript(clean);
+          setStatusHint('');
+        },
+        onLevel: (level) => {
+          nativeLevelRef.current = level;
+          hasRealAudioRef.current = true;
+        },
+        onState: (evt) => {
+          if (!isDictatingRef.current) return;
+          if (evt.state === 'error') {
+            setStatusHint(
+              evt.message ||
+                (language === 'en'
+                  ? 'Speech service unavailable on this device'
+                  : 'Layanan suara belum tersedia, silakan ketik manual')
+            );
+          } else if (evt.state === 'stopped' && isDictatingRef.current) {
+            stopAndCommit('edit');
+          }
+        },
+      });
+
+      const started = await startNativeSpeechDictation(locale);
+      if (started.started) {
+        return;
+      }
+      isNativeSessionRef.current = false;
+      if (nativeUnlistenRef.current) {
+        nativeUnlistenRef.current();
+        nativeUnlistenRef.current = null;
+      }
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    void startMicAnalyser();
+
+    if (!SpeechRec) {
+      setStatusHint(
+        language === 'en'
+          ? 'Browser speech-to-text unavailable — audio monitor active'
+          : 'Dikte browser tidak aktif — ketuk stop untuk kembali mengetik'
+      );
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = locale;
+      rec.interimResults = true;
+      rec.continuous = true;
+
+      rec.onresult = (event) => {
+        if (!isDictatingRef.current) return;
+        let interim = '';
+        let finals = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const item = event.results[i];
+          const text = item[0]?.transcript ?? '';
+          if (item.isFinal) {
+            finals += `${text} `;
+          } else {
+            interim += text;
+          }
+        }
+        const combined = `${finals}${interim}`.replace(/\s+/g, ' ').trim();
+        finalSegmentsRef.current = finals.trim();
+        transcriptRef.current = combined;
+        setLiveTranscript(combined);
+        if (combined) setStatusHint('');
+      };
+
+      rec.onerror = (err) => {
+        if (!isDictatingRef.current) return;
+        if (err.error === 'not-allowed' || err.error === 'service-not-allowed') {
+          setStatusHint(
+            language === 'en'
+              ? 'Microphone permission needed'
+              : 'Izin mikrofon diperlukan untuk dikte suara'
+          );
+        }
+      };
+
+      rec.onend = () => {
+        if (isDictatingRef.current) {
+          stopAndCommit('edit');
+        }
+      };
+
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setStatusHint(
+        language === 'en'
+          ? 'Could not start speech recognition'
+          : 'Gagal memulai pengenalan suara'
+      );
+    }
+  }, [language, startWaveformLoop, stopAndCommit]);
+
+  return {
+    isDictating,
+    liveTranscript,
+    statusHint,
+    barLevels,
+    startDictation,
+    stopToEdit: () => stopAndCommit('edit'),
+    stopAndSend: () => stopAndCommit('send'),
+    cancelDictation: () => stopAndCommit('cancel'),
+  };
+}

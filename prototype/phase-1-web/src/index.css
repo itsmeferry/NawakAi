@@ -83,6 +83,7 @@
     --nawak-accent: var(--md-primary);
     --nawak-accent-soft: var(--md-primary-container);
     --native-ime-bottom: 0px;
+    --native-nav-bottom: 0px;
   }
 
   html {
@@ -178,17 +179,17 @@
 }
 
 .nawak-gemini-pill-track {
-  background-color: color-mix(in srgb, var(--md-composer-surface) 38%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .nawak-gemini-pill-active {
-  background-color: color-mix(in srgb, var(--md-composer-surface) 82%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  backdrop-filter: blur(20px) saturate(165%);
-  border-color: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
-  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.22);
+  background-color: color-mix(in srgb, var(--md-surface-container-high) 86%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: color-mix(in srgb, var(--md-on-surface) 14%, transparent);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.16);
 }
 
 /* Hide visible vertical and horizontal scrollbars everywhere while keeping scrolling active */

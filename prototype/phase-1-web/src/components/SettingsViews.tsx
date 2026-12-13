@@ -257,7 +257,7 @@ export const SettingsView: React.FC = () => {
           <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={46} />
           <div className="min-w-0">
             <div className="font-display font-bold text-sm sm:text-base truncate">
-              NawakAi vNext
+              NawakAi
             </div>
             <div
               style={{ color: 'var(--md-on-surface-variant)' }}
@@ -1774,7 +1774,7 @@ export const SettingsView: React.FC = () => {
           style={{ color: 'var(--md-primary)' }}
           className="font-display font-semibold text-sm"
         >
-          About NawakAi vNext
+          About NawakAi
         </h2>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
           Phase 1 Foundation Prototype — dirancang untuk Android 17 (API 37) dengan Material You

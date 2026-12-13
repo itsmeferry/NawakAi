@@ -38,13 +38,18 @@ interface NawakSystemBridgePlugin {
     version: string;
     expectedBytes?: number;
   }): Promise<{ started: boolean; status: string }>;
+  startSpeechDictation(opts: { lang: string }): Promise<{ started: boolean; reason?: string }>;
+  stopSpeechDictation(): Promise<{ stopped: boolean }>;
   addListener?(
     eventName:
       | 'dynamicColorChanged'
       | 'windowInsetsChanged'
       | 'pipModeChanged'
       | 'handoffReceived'
-      | 'otaDownloadProgress',
+      | 'otaDownloadProgress'
+      | 'speechDictationResult'
+      | 'speechDictationLevel'
+      | 'speechDictationState',
     listenerFunc: (data: Record<string, unknown>) => void
   ): Promise<{ remove: () => Promise<void> }>;
 }
@@ -373,6 +378,71 @@ export async function downloadAndInstallUpdateApk(opts: {
   }
   await openExternalUrl(opts.url);
   return { started: true, status: 'external' };
+}
+
+export async function startNativeSpeechDictation(
+  lang: string
+): Promise<{ started: boolean; reason?: string }> {
+  if (!isNativeApp()) return { started: false, reason: 'web' };
+  try {
+    return await NawakSystemBridge.startSpeechDictation({ lang });
+  } catch {
+    return { started: false, reason: 'bridge_error' };
+  }
+}
+
+export async function stopNativeSpeechDictation(): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    await NawakSystemBridge.stopSpeechDictation();
+  } catch {
+    // Ignore stop error
+  }
+}
+
+export function subscribeSpeechDictationEvents(handlers: {
+  onResult?: (evt: { transcript: string; isFinal: boolean }) => void;
+  onLevel?: (level: number) => void;
+  onState?: (evt: { state: 'listening' | 'stopped' | 'error'; message?: string }) => void;
+}): () => void {
+  if (!isNativeApp() || !NawakSystemBridge.addListener) return () => {};
+  const removers: Array<Promise<{ remove: () => Promise<void> }>> = [];
+
+  if (handlers.onResult) {
+    removers.push(
+      NawakSystemBridge.addListener('speechDictationResult', (data) => {
+        handlers.onResult?.({
+          transcript: String(data.transcript || ''),
+          isFinal: Boolean(data.isFinal),
+        });
+      })
+    );
+  }
+
+  if (handlers.onLevel) {
+    removers.push(
+      NawakSystemBridge.addListener('speechDictationLevel', (data) => {
+        handlers.onLevel?.(Number(data.level || 0));
+      })
+    );
+  }
+
+  if (handlers.onState) {
+    removers.push(
+      NawakSystemBridge.addListener('speechDictationState', (data) => {
+        handlers.onState?.({
+          state: String(data.state || 'stopped') as 'listening' | 'stopped' | 'error',
+          message: data.message ? String(data.message) : undefined,
+        });
+      })
+    );
+  }
+
+  return () => {
+    for (const p of removers) {
+      void p.then((h) => h.remove()).catch(() => {});
+    }
+  };
 }
 
 export async function openExternalUrl(url: string): Promise<void> {

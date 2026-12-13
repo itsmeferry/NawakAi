@@ -13,8 +13,13 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.util.Rational
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -35,9 +40,17 @@ import java.util.concurrent.Executors
 class NawakSystemPlugin : Plugin() {
 
     private val otaExecutor = Executors.newSingleThreadExecutor()
+    private var speechRecognizer: SpeechRecognizer? = null
+    @Volatile
+    private var dictationActive = false
 
     override fun load() {
         ensureNotificationChannels()
+    }
+
+    override fun handleOnDestroy() {
+        releaseSpeechRecognizer()
+        super.handleOnDestroy()
     }
 
     internal fun emitWindowInsets(topDp: Int, bottomDp: Int, imeBottomDp: Int) {
@@ -517,6 +530,172 @@ class NawakSystemPlugin : Plugin() {
             put("ok", functionId.isNotBlank())
             put("result", summary)
         })
+    }
+
+    @PluginMethod
+    fun startSpeechDictation(call: PluginCall) {
+        val lang = call.getString("lang")?.takeIf { it.isNotBlank() } ?: "id-ID"
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            activity?.let { act ->
+                ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.RECORD_AUDIO), 4401)
+            }
+            notifyListeners("speechDictationState", JSObject().apply {
+                put("state", "error")
+                put("message", "Izin mikrofon diperlukan — izinkan lalu ketuk ikon mikrofon lagi.")
+            })
+            call.resolve(JSObject().apply {
+                put("started", false)
+                put("reason", "permission_required")
+            })
+            return
+        }
+
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            call.resolve(JSObject().apply {
+                put("started", false)
+                put("reason", "unavailable")
+            })
+            return
+        }
+
+        val act = activity
+        if (act == null) {
+            call.resolve(JSObject().apply {
+                put("started", false)
+                put("reason", "no_activity")
+            })
+            return
+        }
+
+        act.runOnUiThread {
+            try {
+                releaseSpeechRecognizer()
+                val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                speechRecognizer = recognizer
+                dictationActive = true
+
+                recognizer.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        if (!dictationActive) return
+                        notifyListeners("speechDictationState", JSObject().apply {
+                            put("state", "listening")
+                        })
+                    }
+
+                    override fun onBeginningOfSpeech() {}
+
+                    override fun onRmsChanged(rmsdB: Float) {
+                        if (!dictationActive) return
+                        val normalized = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f).toDouble()
+                        notifyListeners("speechDictationLevel", JSObject().apply {
+                            put("level", normalized)
+                        })
+                    }
+
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+
+                    override fun onEndOfSpeech() {}
+
+                    override fun onError(error: Int) {
+                        if (!dictationActive) return
+                        val msg = when (error) {
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                                "Izin mikrofon diperlukan untuk dikte suara."
+                            SpeechRecognizer.ERROR_NETWORK,
+                            SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                                "Koneksi speech recognizer terganggu — periksa jaringan atau coba lagi."
+                            SpeechRecognizer.ERROR_NO_MATCH,
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                                "Belum ada suara yang tertangkap — silakan bicara lebih dekat."
+                            else -> "Layanan pengenalan suara belum siap (kode $error)."
+                        }
+                        notifyListeners("speechDictationState", JSObject().apply {
+                            put("state", "error")
+                            put("message", msg)
+                        })
+                    }
+
+                    override fun onResults(results: Bundle?) {
+                        val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull()
+                            ?.trim()
+                            .orEmpty()
+                        if (best.isNotEmpty()) {
+                            notifyListeners("speechDictationResult", JSObject().apply {
+                                put("transcript", best)
+                                put("isFinal", true)
+                            })
+                        }
+                        if (dictationActive) {
+                            dictationActive = false
+                            notifyListeners("speechDictationState", JSObject().apply {
+                                put("state", "stopped")
+                            })
+                        }
+                    }
+
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        if (!dictationActive) return
+                        val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull()
+                            ?.trim()
+                            .orEmpty()
+                        if (partial.isNotEmpty()) {
+                            notifyListeners("speechDictationResult", JSObject().apply {
+                                put("transcript", partial)
+                                put("isFinal", false)
+                            })
+                        }
+                    }
+
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                }
+                recognizer.startListening(intent)
+                call.resolve(JSObject().apply { put("started", true) })
+            } catch (e: Exception) {
+                dictationActive = false
+                call.resolve(JSObject().apply {
+                    put("started", false)
+                    put("reason", e.message ?: "start_failed")
+                })
+            }
+        }
+    }
+
+    @PluginMethod
+    fun stopSpeechDictation(call: PluginCall) {
+        dictationActive = false
+        val act = activity
+        if (act != null) {
+            act.runOnUiThread {
+                releaseSpeechRecognizer()
+                call.resolve(JSObject().apply { put("stopped", true) })
+            }
+        } else {
+            releaseSpeechRecognizer()
+            call.resolve(JSObject().apply { put("stopped", true) })
+        }
+    }
+
+    private fun releaseSpeechRecognizer() {
+        try {
+            speechRecognizer?.stopListening()
+        } catch (_: Exception) {
+        }
+        try {
+            speechRecognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        speechRecognizer = null
     }
 
     private fun readSystemDynamicColors(): JSObject {

@@ -1,6 +1,6 @@
 # Phase 1 — Work Ownership & Collaboration Contract
 
-**Project:** NawakAi vNext  
+**Project:** NawakAi  
 **Repository:** `itsmeferry/NawakAi`  
 **Coordination rule:** Google AI Studio and ChatGPT are working as separate contributors. They must not duplicate each other's implementation work.
 

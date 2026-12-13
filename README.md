@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.9.3-beta` / Build `16`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.3-beta` / Build `20`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -352,6 +352,12 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.3-beta (Build 20)
+
+- **Identitas Tunggal NawakAi & Smart Nawak Agent**: Penamaan resmi disatukan menjadi **NawakAi** di seluruh aplikasi, manifest PWA, dan dokumentasi, beserta penyesuaian label **Smart Nawak Agent**.
+- **NawakStudio Composer & Menu `+` Terpadu**: Bar pill kemampuan kini terpasang aman di atas navigation bar dalam kapsul rounded selaras chatbox, disertai bottom sheet tombol `+` bergaya Gemini (`Foto`, `Kamera`, `File`, `Library`, Wizard NawakStudio, dan sakelar `Smart Nawak Agent`).
+- **Dikte Suara Real-Time (Speech-to-Text)**: Tombol mikrofon chatbox di **NawakNgobrol** dan **NawakStudio** menampilkan kapsul waveform audio real-time dengan kontrol Stop-untuk-edit dan Kirim langsung via Web Speech API & `SpeechRecognizer` Android.
 
 ## Arsitektur Hybrid v0.10.0-beta (Android 17 SDK 37 & Zero-Lag Engine)
 

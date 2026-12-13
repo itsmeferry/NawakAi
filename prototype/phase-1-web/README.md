@@ -1,6 +1,6 @@
-# NawakAi vNext — Phase 1 Interactive Prototype
+# NawakAi — Phase 1 Interactive Prototype
 
-UI/UX foundation prototype for **NawakAi vNext**, combining **NawakNgobrol**, **NawakStudio**, and **NawakVoice** with a shared local task context and deterministic preview router.
+UI/UX foundation prototype for **NawakAi**, combining **NawakNgobrol**, **NawakStudio**, and **NawakVoice** with a shared local task context and deterministic preview router.
 
 ## Run Locally
 

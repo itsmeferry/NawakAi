@@ -1,4 +1,4 @@
-# NawakAi vNext — Master Builder
+# NawakAi — Master Builder
 
 **Product:** NawakAi — Unified AI Workspace  
 **Android application ID:** `com.nawakai.fsw`  
