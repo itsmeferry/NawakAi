@@ -315,21 +315,19 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi aplikasi Android, prototype web, dokumentasi arsitektur, serta konfigurasi PWA.
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI (OmniRoute/Gemini SSE) & CI/CD** telah selesai dikerjakan pada rilis **`v0.10.13-beta` (Build `30`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.13-beta` / Build `30`) |
-| Prototype web | Tersedia |
-| Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
-| NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
-| NawakStudio | Workspace UI/prototype; worker build terisolasi belum diklaim siap produksi |
-| NawakVoice | Streaming TTS per kalimat, Web VAD barge-in, 3 persona suara, MCP Action Card, serta integrasi Audio Focus, MediaSession, App Bubble & Quick Settings Tile Android 17 |
-| Backend, model gateway, dan orkestrator produksi | Dalam rancangan/pengembangan; jangan diasumsikan aktif |
-| Agen, Skills, dan memory produksi | Bertahap; kemampuan aktual mengikuti integrasi yang telah diuji |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.10.13-beta` / Build `30`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
+| Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
+| NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
+| NawakStudio (Phase 4 — UI Workspace) | **Selesai (UI Workspace)** — Header & menu `⋯` Studio, Bento 2×2 project, Wizard & handoff; *remote isolated build worker* masuk backlog lanjutan |
+| NawakVoice (Phase 5 — Web + Android 17) | **Selesai di Kode** — Streaming TTS per kalimat, Web VAD barge-in, 8 ekspresi maskot 120Hz, 3 persona, MCP Action Card, Audio Focus, MediaSession, App Bubble & Quick Settings Tile |
+| Backend, Agen & Worker Produksi (Sisa Phase 2–6) | **Dipisahkan ke Fokus Selanjutnya** — lihat daftar lengkap item yang belum dikerjakan di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md) |
 
-> **Catatan:** keberhasilan build atau tersedianya UI tidak otomatis berarti backend, model AI, voice realtime, agent orchestration, atau build worker sudah aktif. Dokumentasi ini membedakan rancangan produk dari kemampuan yang telah benar-benar diverifikasi.
+> **Catatan:** pemisahan di atas menjaga transparansi antara fitur aplikasi/gateway yang sudah aktif dan komponen server/worker produksi yang masih menjadi fokus sprint berikutnya.
 
 ## Struktur repository
 
@@ -476,15 +474,18 @@ Lihat [Security & Privacy Requirements](docs/architecture/security-and-privacy.m
 
 ## Roadmap ringkas
 
-1. Repository & UI foundation.
-2. Backend foundation dan autentikasi.
-3. Eksekusi NawakNgobrol.
-4. Eksekusi NawakStudio dan build worker terisolasi.
-5. Realtime NawakVoice.
-6. Agent orchestration, Skills, QA, dan memory.
-7. Integrasi, keamanan, CI/CD, dan release.
+Seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, serta pipeline CI/CD rilis telah selesai dikerjakan (lihat rincian per phase di [Delivery Milestones](docs/roadmap/milestones.md)):
 
-Setiap milestone dinyatakan selesai setelah kriteria penerimaan dan bukti pengujian ditinjau serta disetujui owner.
+1. **Phase 0** — Repository audit & Parity Lock *(Selesai)*.
+2. **Phase 1** — UI foundation Material 3 Expressive & shell Android 17 *(Selesai)*.
+3. **Phase 2** — Backend foundation & OmniRoute/Gemini gateway client *(Selesai tahap client/gateway; backend server terpusat masuk backlog lanjutan)*.
+4. **Phase 3** — Eksekusi NawakNgobrol *(Selesai tahap client/gateway)*.
+5. **Phase 4** — NawakStudio UI workspace & handoff *(Selesai tahap UI workspace; isolated build worker masuk backlog lanjutan)*.
+6. **Phase 5** — Realtime NawakVoice & kontrol Android 17 *(Selesai di kode; siap uji perangkat fisik)*.
+7. **Phase 6** — Agents, Nawak Clone & 25 MCP catalog *(Selesai tahap UI/katalog; runtime server masuk backlog lanjutan)*.
+8. **Phase 7** — Integrasi CI/CD, OTA APK & signed release *(Selesai; rilis publik & audit backend masuk backlog lanjutan)*.
+
+Seluruh item yang belum dikerjakan dipisahkan tersendiri di **[Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md)** sebagai bahan fokus pengembangan selanjutnya.
 
 ## Lisensi & Hak Cipta
 
