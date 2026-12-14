@@ -11,6 +11,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.1-beta] - 2026-12-14
+
+### Fixed
+- **Koneksi Server Online pada APK Release (`server.ts`, `bffClient.ts`, `omnirouteService.ts`):** Menambahkan header CORS untuk `/api/*` agar Capacitor Android WebView dapat menghubungi server BFF, serta mengarahkan fallback `/api/gemini/health` dan `/api/gemini/generate` ke URL root server BFF yang aktif (bukan selalu path relatif `localhost`).
+
+### Added
+- **Pengaturan Alamat Server NawakAi (`AccountAuthCard.tsx`):** Menambahkan input **Alamat Server NawakAi** beserta tombol **Simpan & Cek** di **Pengaturan → Akun** agar APK dapat langsung dihubungkan ke server BFF publik tanpa harus build ulang.
+
 ## [0.11.0-beta] - 2026-12-14
 
 ### Added
