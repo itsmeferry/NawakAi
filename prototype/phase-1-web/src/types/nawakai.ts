@@ -343,6 +343,12 @@ export interface VoiceActionCardData {
 
 export type RoutingDestination = 'NGOBROL' | 'STUDIO' | 'NEEDS_CLARIFICATION';
 
+export type ExecutionMode = 'fast_agent' | 'agentic_full';
+
+export type InputChannel = 'chat' | 'voice' | 'studio';
+
+export type NawakAgentRole = AgentRole;
+
 export interface RoutingResult {
   destination: RoutingDestination;
   reason: string;
@@ -351,7 +357,9 @@ export interface RoutingResult {
   requiresApproval: boolean;
   approvalReason?: string;
   taskPlan: string[];
-  executionMode: 'PREVIEW_ONLY';
+  executionMode: ExecutionMode;
+  activeAgents: NawakAgentRole[];
+  isOfflinePreview?: boolean;
   clarificationPrompt?: string;
 }
 
@@ -395,6 +403,8 @@ export interface SharedTask {
   approvalReason?: string;
   planSteps: { label: string; done: boolean }[];
   agentTimeline: AgentTimelineEntry[];
+  executionMode?: ExecutionMode;
+  activeAgents?: NawakAgentRole[];
   conversationId?: string;
   projectId?: string;
   artifactId?: string;

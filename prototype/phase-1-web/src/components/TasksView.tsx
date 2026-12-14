@@ -291,12 +291,49 @@ export const TasksView: React.FC = () => {
 
               {/* Agent Timeline */}
               <div className="space-y-2.5">
-                <div
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-xs font-semibold"
-                >
-                  Linimasa Aktivitas Agent
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-xs font-semibold"
+                  >
+                    Linimasa Aktivitas Agent
+                  </div>
+                  {selectedTask.executionMode && (
+                    <span
+                      style={{
+                        backgroundColor:
+                          selectedTask.executionMode === 'agentic_full'
+                            ? 'var(--md-primary-container)'
+                            : 'var(--md-secondary-container)',
+                        color:
+                          selectedTask.executionMode === 'agentic_full'
+                            ? 'var(--md-on-primary-container)'
+                            : 'var(--md-on-secondary-container)',
+                      }}
+                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                    >
+                      {selectedTask.executionMode === 'agentic_full'
+                        ? 'Jalur Agen Penuh'
+                        : 'Jalur Cepat'}
+                    </span>
+                  )}
                 </div>
+                {selectedTask.activeAgents && selectedTask.activeAgents.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedTask.activeAgents.map((role) => (
+                      <span
+                        key={role}
+                        style={{
+                          backgroundColor: 'var(--md-surface-container)',
+                          color: 'var(--md-on-surface-variant)',
+                        }}
+                        className="text-[11px] font-medium px-2.5 py-1 rounded-lg"
+                      >
+                        {role}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="space-y-2">
                   {selectedTask.agentTimeline.map((ag) => (
                     <div

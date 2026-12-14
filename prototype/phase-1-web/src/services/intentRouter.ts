@@ -1,10 +1,39 @@
-import type { AttachmentItem, RoutingDestination, RoutingResult } from '../types/nawakai';
+import type {
+  AgentRole,
+  AttachmentItem,
+  ComposerToolMode,
+  RoutingDestination,
+  RoutingResult,
+} from '../types/nawakai';
+
+export type ExecutionMode = 'fast_agent' | 'agentic_full';
+export type InputChannel = 'chat' | 'voice' | 'studio';
+export type NawakAgentRole = AgentRole;
 
 export interface RoutingInput {
   text: string;
   originSurface: 'Voice' | 'Ngobrol' | 'Studio' | 'Home';
   attachments?: AttachmentItem[];
   forcedMode?: 'NGOBROL' | 'STUDIO';
+  channel?: InputChannel;
+  toolMode?: ComposerToolMode | null;
+  memoryOptIn?: boolean;
+}
+
+export interface BffDispatchPayload {
+  agentId: 'agent-itsmefsw';
+  executionMode: ExecutionMode;
+  surface: RoutingInput['originSurface'];
+  channel: InputChannel;
+  prompt: string;
+  activeAgents: NawakAgentRole[];
+  requiresApproval: boolean;
+  stream: true;
+  options: {
+    useMemory: boolean;
+    maxAgentLoops: 1 | 5;
+    preferLowLatency: boolean;
+  };
 }
 
 const HIGH_IMPACT_PATTERNS = [
@@ -23,10 +52,73 @@ const AMBIGUOUS_PATTERNS = [
   /^(bantu saya|help me|tolong|halo|hi|test|cek|mulai|apa saja|\?+)$/i,
 ];
 
+function inferInputChannel(input: RoutingInput): InputChannel {
+  if (input.channel) return input.channel;
+  if (input.originSurface === 'Voice') return 'voice';
+  if (input.originSurface === 'Studio') return 'studio';
+  return 'chat';
+}
+
+function resolveDualModePlan(params: {
+  destination: RoutingDestination;
+  channel: InputChannel;
+  toolMode?: ComposerToolMode | null;
+  hasCodeAttachment: boolean;
+  requiresApproval: boolean;
+  memoryOptIn: boolean;
+  textLower: string;
+}): { executionMode: ExecutionMode; activeAgents: NawakAgentRole[] } {
+  const isDeepResearch =
+    params.toolMode === 'research' || /\b(riset mendalam|deep research)\b/i.test(params.textLower);
+  const isSingleToolFast =
+    params.toolMode === 'image' ||
+    params.toolMode === 'canvas' ||
+    /\b(ekspor|export)\s+(pdf|docx|xlsx|csv)\b/i.test(params.textLower);
+
+  const shouldUseAgenticFull =
+    params.destination === 'STUDIO' ||
+    isDeepResearch ||
+    params.hasCodeAttachment ||
+    params.requiresApproval;
+
+  if (shouldUseAgenticFull && !(isSingleToolFast && !params.requiresApproval && params.destination !== 'STUDIO' && !params.hasCodeAttachment)) {
+    const specialists: NawakAgentRole[] = [];
+    if (params.destination === 'STUDIO' || params.hasCodeAttachment) {
+      specialists.push('Studio Engineer');
+    }
+    if (isDeepResearch) {
+      specialists.push('Research Agent');
+    }
+    if (specialists.length === 0) {
+      specialists.push('Ngobrol Specialist');
+    }
+    const activeAgents: NawakAgentRole[] = [
+      'Intent Analyst',
+      'Orchestrator',
+      'Planner',
+      ...specialists,
+      ...(params.memoryOptIn ? (['Memory & Context Agent'] as NawakAgentRole[]) : []),
+      'QA Reviewer',
+    ];
+    return { executionMode: 'agentic_full', activeAgents };
+  }
+
+  const baseFastAgents: NawakAgentRole[] =
+    params.channel === 'voice'
+      ? ['Voice Interface Agent', 'Intent Analyst', 'Ngobrol Specialist']
+      : ['Intent Analyst', 'Ngobrol Specialist'];
+  if (params.memoryOptIn) {
+    baseFastAgents.push('Memory & Context Agent');
+  }
+  return { executionMode: 'fast_agent', activeAgents: baseFastAgents };
+}
+
 export function routeIntent(input: RoutingInput): RoutingResult {
   const cleanText = input.text.trim();
   const lower = cleanText.toLowerCase();
   const hasCodeAttachment = (input.attachments ?? []).some((a) => a.type === 'code');
+  const channel = inferInputChannel(input);
+  const memoryOptIn = Boolean(input.memoryOptIn);
 
   const requiresApproval = HIGH_IMPACT_PATTERNS.some((re) => re.test(lower));
   const approvalReason = requiresApproval
@@ -35,6 +127,15 @@ export function routeIntent(input: RoutingInput): RoutingResult {
 
   if (input.forcedMode) {
     const isStudio = input.forcedMode === 'STUDIO';
+    const { executionMode, activeAgents } = resolveDualModePlan({
+      destination: input.forcedMode,
+      channel,
+      toolMode: input.toolMode,
+      hasCodeAttachment,
+      requiresApproval,
+      memoryOptIn,
+      textLower: lower,
+    });
     return {
       destination: input.forcedMode,
       reason: isStudio
@@ -57,11 +158,21 @@ export function routeIntent(input: RoutingInput): RoutingResult {
             'Susun draf atau ringkasan terstruktur',
             'Sajikan hasil dengan opsi tindak lanjut',
           ],
-      executionMode: 'PREVIEW_ONLY',
+      executionMode,
+      activeAgents,
     };
   }
 
   if (cleanText.length < 4 || AMBIGUOUS_PATTERNS.some((re) => re.test(cleanText))) {
+    const { executionMode, activeAgents } = resolveDualModePlan({
+      destination: 'NEEDS_CLARIFICATION',
+      channel,
+      toolMode: input.toolMode,
+      hasCodeAttachment,
+      requiresApproval: false,
+      memoryOptIn,
+      textLower: lower,
+    });
     return {
       destination: 'NEEDS_CLARIFICATION',
       reason:
@@ -70,7 +181,8 @@ export function routeIntent(input: RoutingInput): RoutingResult {
       suggestedSkills: ['skill-brainstorm', 'skill-task-planner'],
       requiresApproval: false,
       taskPlan: ['Minta satu klarifikasi singkat kepada pengguna'],
-      executionMode: 'PREVIEW_ONLY',
+      executionMode,
+      activeAgents,
       clarificationPrompt:
         'Apakah Anda ingin membuat konten/ringkasan cepat di NawakNgobrol, atau membangun aplikasi/website di NawakStudio?',
     };
@@ -129,6 +241,15 @@ export function routeIntent(input: RoutingInput): RoutingResult {
     reason = 'Permintaan konsep visual atau poster diarahkan ke NawakNgobrol dengan pratinjau konsep lokal.';
     confidence = 0.87;
   } else if (cleanText.split(/\s+/).length <= 2 && !matchesNgobrol && !matchesStudio) {
+    const { executionMode, activeAgents } = resolveDualModePlan({
+      destination: 'NEEDS_CLARIFICATION',
+      channel,
+      toolMode: input.toolMode,
+      hasCodeAttachment,
+      requiresApproval: false,
+      memoryOptIn,
+      textLower: lower,
+    });
     return {
       destination: 'NEEDS_CLARIFICATION',
       reason: 'Konteks singkat ini bisa berarti diskusi ringan atau pembuatan project. Perlu satu klarifikasi.',
@@ -136,10 +257,21 @@ export function routeIntent(input: RoutingInput): RoutingResult {
       suggestedSkills: ['skill-brainstorm'],
       requiresApproval: false,
       taskPlan: ['Tanyakan workspace tujuan kepada pengguna'],
-      executionMode: 'PREVIEW_ONLY',
+      executionMode,
+      activeAgents,
       clarificationPrompt: `Untuk "${cleanText}", apakah Anda ingin berdiskusi di Ngobrol atau membuka workspace project di Studio?`,
     };
   }
+
+  const { executionMode, activeAgents } = resolveDualModePlan({
+    destination,
+    channel,
+    toolMode: input.toolMode,
+    hasCodeAttachment,
+    requiresApproval,
+    memoryOptIn,
+    textLower: lower,
+  });
 
   return {
     destination,
@@ -149,12 +281,36 @@ export function routeIntent(input: RoutingInput): RoutingResult {
     requiresApproval,
     approvalReason,
     taskPlan,
-    executionMode: 'PREVIEW_ONLY',
+    executionMode,
+    activeAgents,
   };
 }
 
-export const APP_CURRENT_VERSION = '0.11.1-beta';
-export const APP_VERSION_CODE = 34;
+export function buildBffDispatchPayload(
+  input: RoutingInput,
+  route: RoutingResult
+): BffDispatchPayload {
+  const channel = inferInputChannel(input);
+  const useMemory = Boolean(input.memoryOptIn) && route.activeAgents.includes('Memory & Context Agent');
+  return {
+    agentId: 'agent-itsmefsw',
+    executionMode: route.executionMode,
+    surface: input.originSurface,
+    channel,
+    prompt: input.text.trim(),
+    activeAgents: route.activeAgents,
+    requiresApproval: route.requiresApproval,
+    stream: true,
+    options: {
+      useMemory,
+      maxAgentLoops: route.executionMode === 'fast_agent' ? 1 : 5,
+      preferLowLatency: route.executionMode === 'fast_agent' || channel === 'voice',
+    },
+  };
+}
+
+export const APP_CURRENT_VERSION = '0.11.2-beta';
+export const APP_VERSION_CODE = 35;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {

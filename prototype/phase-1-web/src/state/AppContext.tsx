@@ -1834,32 +1834,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         requiresApproval: routing.requiresApproval,
         approvalReason: routing.approvalReason,
         projectId: projId,
+        executionMode: routing.executionMode,
+        activeAgents: routing.activeAgents,
         planSteps: routing.taskPlan.map((label, idx) => ({ label, done: idx === 0 })),
-        agentTimeline: [
-          {
-            id: `ag-${Date.now()}-1`,
-            agent: originSurface === 'Voice' ? 'Voice Interface Agent' : 'Orchestrator',
-            action: `Menerima permintaan dari ${originSurface}.`,
+        agentTimeline: routing.activeAgents.map((agent, idx) => {
+          const isFirst = idx === 0;
+          const isLast = idx === routing.activeAgents.length - 1;
+          const action =
+            agent === 'Intent Analyst'
+              ? routing.reason
+              : agent === 'Voice Interface Agent'
+                ? `Menerima perintah suara dari ${originSurface}.`
+                : agent === 'Orchestrator'
+                  ? `Mengatur alur ${routing.executionMode === 'agentic_full' ? 'agen penuh' : 'cepat'} ke NawakStudio.`
+                  : agent === 'Planner'
+                    ? `Menyusun ${routing.taskPlan.length} langkah pengerjaan.`
+                    : agent === 'Studio Engineer'
+                      ? routing.requiresApproval
+                        ? 'Menunggu persetujuan pengguna sebelum melanjutkan.'
+                        : 'Menyiapkan workspace NawakStudio.'
+                      : agent === 'Research Agent'
+                        ? 'Mengumpulkan referensi dan verifikasi sumber.'
+                        : agent === 'Memory & Context Agent'
+                          ? 'Menyelaraskan konteks berdasarkan izin pengguna.'
+                          : agent === 'QA Reviewer'
+                            ? 'Siap memeriksa hasil akhir & keamanan.'
+                            : 'Memproses tugas.';
+          return {
+            id: `ag-${Date.now()}-${idx + 1}`,
+            agent,
+            action,
             timestamp: now,
-            state: 'done',
-          },
-          {
-            id: `ag-${Date.now()}-2`,
-            agent: 'Intent Analyst',
-            action: routing.reason,
-            timestamp: now,
-            state: 'done',
-          },
-          {
-            id: `ag-${Date.now()}-3`,
-            agent: 'Studio Engineer',
-            action: routing.requiresApproval
-              ? 'Menunggu persetujuan pengguna sebelum melanjutkan.'
-              : 'Menyiapkan workspace NawakStudio.',
-            timestamp: now,
-            state: routing.requiresApproval ? 'waiting' : 'active',
-          },
-        ],
+            state: routing.requiresApproval && agent === 'Studio Engineer'
+              ? 'waiting'
+              : isFirst || agent === 'Intent Analyst' || agent === 'Orchestrator'
+                ? 'done'
+                : isLast
+                  ? 'waiting'
+                  : 'active',
+          };
+        }),
       };
 
       setPersisted((prev) => ({
@@ -1906,23 +1920,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       approvalReason: routing.approvalReason,
       conversationId: convId,
       artifactId: replyMsg.artifact?.id,
+      executionMode: routing.executionMode,
+      activeAgents: routing.activeAgents,
       planSteps: routing.taskPlan.map((label) => ({ label, done: !routing.requiresApproval })),
-      agentTimeline: [
-        {
-          id: `ag-${Date.now()}-1`,
-          agent: originSurface === 'Voice' ? 'Voice Interface Agent' : 'Orchestrator',
-          action: `Menerima tugas dari ${originSurface}.`,
-          timestamp: now,
-          state: 'done',
-        },
-        {
-          id: `ag-${Date.now()}-2`,
-          agent: 'Ngobrol Specialist',
-          action: 'Menyusun respons terstruktur di NawakNgobrol.',
-          timestamp: now,
-          state: routing.requiresApproval ? 'waiting' : 'done',
-        },
-      ],
+      agentTimeline: routing.activeAgents.map((agent, idx) => ({
+        id: `ag-${Date.now()}-${idx + 1}`,
+        agent,
+        action:
+          agent === 'Voice Interface Agent'
+            ? `Menerima interaksi suara dari ${originSurface}.`
+            : agent === 'Intent Analyst'
+              ? routing.reason
+              : agent === 'Ngobrol Specialist'
+                ? 'Menyusun respons terstruktur di NawakNgobrol.'
+                : agent === 'Research Agent'
+                  ? 'Mengumpulkan sumber referensi terverifikasi.'
+                  : agent === 'Memory & Context Agent'
+                    ? 'Menyelaraskan konteks berdasarkan izin pengguna.'
+                    : agent === 'QA Reviewer'
+                      ? 'Memvalidasi kejelasan dan keamanan jawaban.'
+                      : `Menerima tugas dari ${originSurface}.`,
+        timestamp: now,
+        state: routing.requiresApproval && agent === 'Ngobrol Specialist' ? 'waiting' : 'done',
+      })),
     };
 
     setPersisted((prev) => ({
