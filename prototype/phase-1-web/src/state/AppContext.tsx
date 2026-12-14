@@ -13,7 +13,6 @@ import {
   buildThinkingSteps,
   compareSemVer,
   generateLocalAssistantPayload,
-  routeIntent,
 } from '../services/intentRouter';
 import { idbSet } from '../services/idbStore';
 import {
@@ -22,7 +21,12 @@ import {
   loadCachedOmniRouteState,
   syncOmniRouteCatalogInBackground,
 } from '../services/omniRouteMcp';
+import {
+  getDefaultOmniRouteBaseUrl,
+  sendChatViaOmniRoute,
+} from '../services/omnirouteService';
 import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
+import { classifyWorkflow } from '../services/workflowRouter';
 import { resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
   AppColorTheme,
@@ -54,6 +58,8 @@ import type {
   SurfaceStyle,
   ThemeMode,
   ThinkingStep,
+  VoicePersonaId,
+  VoiceTranscriptTurn,
 } from '../types/nawakai';
 import { resolveLanguage } from '../utils/i18n';
 import {
@@ -69,6 +75,7 @@ import {
   OtaDownloadProgressEvent,
   setHapticFeedbackEnabled,
   subscribeNativeSystemEvents,
+  subscribeVoiceHardwareEvents,
   syncNativeStatusBar,
   triggerHapticLight,
   triggerNativeBackgroundSync,
@@ -115,6 +122,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
   library: INITIAL_LIBRARY,
   settings: {
     preferredVoice: 'Nawak Warm',
+    voicePersona: 'santai',
     speechRate: 1.0,
     voiceAlwaysOn: false,
     notificationsEnabled: true,
@@ -133,10 +141,31 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     companionSplitEnabled: false,
     enterToSend: false,
     nawakCloneEnabled: false,
+    omniRouteEnabled: true,
+    omniRouteBaseUrl: getDefaultOmniRouteBaseUrl(),
+    omniRouteApiKey: '',
+    routingStrategy: 'auto-combo',
+    showRouteInfo: true,
     feedbackDrafts: [],
     bugReports: [],
   },
 };
+
+function resolveVoicePersonaFromPreferred(
+  preferred?: SettingsState['preferredVoice'],
+  explicit?: VoicePersonaId
+): VoicePersonaId {
+  if (explicit === 'santai' || explicit === 'fokus' || explicit === 'malam') return explicit;
+  if (preferred === 'Nawak Clear') return 'fokus';
+  if (preferred === 'Nawak Calm') return 'malam';
+  return 'santai';
+}
+
+function preferredVoiceFromPersona(persona: VoicePersonaId): SettingsState['preferredVoice'] {
+  if (persona === 'fokus') return 'Nawak Clear';
+  if (persona === 'malam') return 'Nawak Calm';
+  return 'Nawak Warm';
+}
 
 function loadInitialState(): PersistedState {
   try {
@@ -152,9 +181,19 @@ function loadInitialState(): PersistedState {
     const isOldLegacyMigration = !v5Raw && !v4Raw && Boolean(legacyRaw);
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const rawOnboarding = parsed.onboarding ?? ({} as Partial<OnboardingState>);
+    const resolvedVoicePersona = resolveVoicePersonaFromPreferred(
+      parsed.settings?.preferredVoice,
+      parsed.settings?.voicePersona
+    );
     const mergedSettings: SettingsState = {
       ...DEFAULT_PERSISTED_STATE.settings,
       ...(parsed.settings ?? {}),
+      voicePersona: resolvedVoicePersona,
+      preferredVoice: preferredVoiceFromPersona(resolvedVoicePersona),
+      omniRouteBaseUrl:
+        typeof parsed.settings?.omniRouteBaseUrl === 'string' && parsed.settings.omniRouteBaseUrl.trim()
+          ? parsed.settings.omniRouteBaseUrl
+          : getDefaultOmniRouteBaseUrl(),
       feedbackDrafts: Array.isArray(parsed.settings?.feedbackDrafts)
         ? parsed.settings.feedbackDrafts
         : [],
@@ -264,6 +303,7 @@ interface AppContextValue {
   retryLastMessage: (conversationId: string) => void;
   regenerateAssistantMessage: (conversationId: string, messageId: string) => void;
   setMessageFeedback: (conversationId: string, messageId: string, feedback: 'like' | 'dislike' | null) => void;
+  toggleChecklistItemInMessage: (conversationId: string, messageId: string, lineIndex: number) => void;
 
   habitVersion: number;
   bumpHabitSignal: (prompt: string, candidateId?: string) => void;
@@ -312,6 +352,15 @@ interface AppContextValue {
     routing: RoutingResult;
     attachments?: AttachmentItem[];
   }) => { taskId: string; conversationId?: string; projectId?: string };
+  saveVoiceExchangeToHistory: (payload: {
+    conversationId?: string | null;
+    userText: string;
+    assistantText: string;
+    personaLabel?: string;
+    routeLabel?: string;
+  }) => string;
+  handoffVoiceToNgobrol: (conversationId?: string | null, turns?: VoiceTranscriptTurn[]) => void;
+  handoffVoiceToStudio: (turns: VoiceTranscriptTurn[], fallbackTopic?: string) => string;
   approveTask: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
   retryTask: (taskId: string) => void;
@@ -376,6 +425,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [updateStatusLabel, setUpdateStatusLabel] = useState('Belum diperiksa sesi ini');
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const replyTimersRef = useRef<number[]>([]);
+  const replyAbortRef = useRef<AbortController | null>(null);
   const cloneTimersRef = useRef<number[]>([]);
   const toastTimerRef = useRef<number | null>(null);
   const guardPushedRef = useRef<boolean>(false);
@@ -420,6 +470,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       window.clearTimeout(timer);
       clearReplyTimers();
+      replyAbortRef.current?.abort();
       clearCloneTimers();
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
@@ -515,6 +566,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
     });
 
+    const unsubscribeVoiceShortcut = subscribeVoiceHardwareEvents({
+      onVoiceShortcutLaunched: () => {
+        setDrawerOpen(false);
+        setAccountSheetOpen(false);
+        setSettingsDetailOpen(false);
+        setRoute('voice');
+      },
+    });
+
     const win =
       typeof window !== 'undefined'
         ? (window as Window & {
@@ -528,6 +588,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return () => {
         cancelled = true;
         unsubscribeNative();
+        unsubscribeVoiceShortcut();
         win.cancelIdleCallback?.(idleId);
       };
     }
@@ -536,6 +597,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       cancelled = true;
       unsubscribeNative();
+      unsubscribeVoiceShortcut();
       globalThis.clearTimeout(tid);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1149,22 +1211,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toolMode: ComposerToolMode | null;
     simulateError: boolean;
     filterOldErrors?: boolean;
+    replaceMessageId?: string;
+    historyOverride?: { role: 'user' | 'assistant'; content: string }[];
   }) => {
     clearReplyTimers();
-    const steps = buildThinkingSteps({
+    replyAbortRef.current?.abort();
+    const abortController = new AbortController();
+    replyAbortRef.current = abortController;
+
+    const decision = classifyWorkflow(params.prompt, {
+      toolMode: params.toolMode,
+      attachments: params.attachments,
+      routingStrategy: persisted.settings.routingStrategy,
+      language: resolveLanguage(persisted.onboarding.language),
+      nickname: persisted.onboarding.nickname,
+      personalIntelligence: persisted.settings.personalIntelligence,
+    });
+
+    const baseSteps = buildThinkingSteps({
       prompt: params.prompt,
       attachments: params.attachments,
       toolMode: params.toolMode,
       personalIntelligence: persisted.settings.personalIntelligence,
       nickname: persisted.onboarding.nickname,
     });
+    const liveSteps: ThinkingStep[] = [
+      {
+        id: 'step-route-preview',
+        kind: 'intent',
+        title: `Workflow: ${decision.label} (${decision.comboTier})`,
+        detail: decision.reason,
+      },
+      ...baseSteps.slice(1),
+    ];
 
-    setLiveThinkingSteps(steps);
+    setLiveThinkingSteps(liveSteps);
     setActiveThinkingStepIndex(0);
     setIsGeneratingReply(true);
 
-    const stepDelay = reducedMotion ? 160 : 440;
-    steps.forEach((_, idx) => {
+    const stepDelay = reducedMotion ? 140 : 380;
+    liveSteps.forEach((_, idx) => {
       if (idx > 0) {
         const stepTimer = window.setTimeout(() => {
           setActiveThinkingStepIndex(idx);
@@ -1173,25 +1259,101 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    const totalDelay = Math.max(steps.length, 1) * stepDelay + (reducedMotion ? 120 : 280);
-    const finishTimer = window.setTimeout(() => {
-      clearReplyTimers();
-      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const replyMsg: ChatMessage = params.simulateError
-        ? {
-            id: `msg-${Date.now()}-err`,
-            role: 'assistant',
-            content:
-              'Gagal memuat respons saat ini. Tekan tombol "Coba lagi" di bawah untuk memulihkan percakapan.',
-            createdAt: now,
-            isPreview: true,
-            isError: true,
-          }
-        : buildDemoAssistantReply(params.prompt, params.attachments, params.toolMode);
+    if (params.simulateError) {
+      const totalDelay = Math.max(liveSteps.length, 1) * stepDelay + (reducedMotion ? 100 : 220);
+      const finishTimer = window.setTimeout(() => {
+        if (abortController.signal.aborted) return;
+        clearReplyTimers();
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const replyMsg: ChatMessage = {
+          id: `msg-${Date.now()}-err`,
+          role: 'assistant',
+          content:
+            'Gagal memuat respons saat ini. Tekan tombol "Coba lagi" di bawah untuk memulihkan percakapan.',
+          createdAt: now,
+          isPreview: true,
+          isError: true,
+        };
+        setPersisted((prev) => ({
+          ...prev,
+          conversations: prev.conversations.map((c) =>
+            c.id === params.conversationId
+              ? {
+                  ...c,
+                  messages: [
+                    ...(params.filterOldErrors
+                      ? c.messages.filter((m) => !m.isError)
+                      : c.messages),
+                    replyMsg,
+                  ],
+                }
+              : c
+          ),
+        }));
+        setIsGeneratingReply(false);
+        setLiveThinkingSteps([]);
+        setActiveThinkingStepIndex(0);
+        replyAbortRef.current = null;
+      }, totalDelay);
+      replyTimersRef.current.push(finishTimer);
+      return;
+    }
 
-      setPersisted((prev) => {
-        const nextLibrary =
-          replyMsg.artifact && !params.simulateError
+    const existingConv = persisted.conversations.find((c) => c.id === params.conversationId);
+    const historyTurns =
+      params.historyOverride ??
+      (existingConv?.messages ?? [])
+        .filter((m) => !m.isError)
+        .slice(-6)
+        .map((m) => ({ role: m.role, content: m.content }));
+
+    const minUiPause = new Promise<void>((resolve) => {
+      const tid = window.setTimeout(resolve, reducedMotion ? 140 : 480);
+      replyTimersRef.current.push(tid);
+    });
+
+    void (async () => {
+      try {
+        const [result] = await Promise.all([
+          sendChatViaOmniRoute({
+            prompt: params.prompt,
+            history: historyTurns,
+            attachments: params.attachments,
+            toolMode: params.toolMode,
+            settings: persisted.settings,
+            language: resolveLanguage(persisted.onboarding.language),
+            nickname: persisted.onboarding.nickname,
+            themeName: activeColorTheme.name,
+            signal: abortController.signal,
+          }),
+          minUiPause,
+        ]);
+
+        if (abortController.signal.aborted) return;
+        clearReplyTimers();
+
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const replyMsg: ChatMessage = {
+          id: params.replaceMessageId || `msg-${Date.now()}-ai`,
+          role: 'assistant',
+          content: result.content,
+          createdAt: now,
+          thinkingSteps: result.thinkingSteps,
+          thinkingSummary: result.thinkingSummary,
+          toolMode: params.toolMode ?? null,
+          artifact: result.artifact,
+          codeBlock: result.codeBlock,
+          imagePreviewLabel: result.imagePreviewLabel,
+          isPreview: result.routeSource === 'local-offline',
+          workflow: result.workflow,
+          comboTier: result.comboTier,
+          routeSource: result.routeSource,
+          routeLabel: result.routeLabel,
+          lightTaskSubtype: result.lightTaskSubtype,
+        };
+
+        setPersisted((prev) => {
+          const nextLibrary = replyMsg.artifact
             ? [
                 {
                   id: replyMsg.artifact.id,
@@ -1206,29 +1368,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ]
             : prev.library;
 
-        return {
+          return {
+            ...prev,
+            library: nextLibrary,
+            conversations: prev.conversations.map((c) => {
+              if (c.id !== params.conversationId) return c;
+              const baseMessages = params.filterOldErrors
+                ? c.messages.filter((m) => !m.isError)
+                : c.messages;
+              const updatedMessages = params.replaceMessageId
+                ? baseMessages.map((m) => (m.id === params.replaceMessageId ? replyMsg : m))
+                : [...baseMessages, replyMsg];
+              return {
+                ...c,
+                updatedAt: 'Baru saja',
+                messages: updatedMessages,
+              };
+            }),
+          };
+        });
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+        clearReplyTimers();
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const fallbackErrMsg: ChatMessage = {
+          id: `msg-${Date.now()}-err`,
+          role: 'assistant',
+          content:
+            'Terjadi gangguan sementara saat memproses pesan. Tekan "Coba lagi" untuk mengulang.',
+          createdAt: now,
+          isPreview: true,
+          isError: true,
+        };
+        setPersisted((prev) => ({
           ...prev,
-          library: nextLibrary,
           conversations: prev.conversations.map((c) =>
             c.id === params.conversationId
-              ? {
-                  ...c,
-                  messages: [
-                    ...(params.filterOldErrors
-                      ? c.messages.filter((m) => !m.isError)
-                      : c.messages),
-                    replyMsg,
-                  ],
-                }
+              ? { ...c, messages: [...c.messages, fallbackErrMsg] }
               : c
           ),
-        };
-      });
-      setIsGeneratingReply(false);
-      setLiveThinkingSteps([]);
-      setActiveThinkingStepIndex(0);
-    }, totalDelay);
-    replyTimersRef.current.push(finishTimer);
+        }));
+      } finally {
+        if (!abortController.signal.aborted) {
+          setIsGeneratingReply(false);
+          setLiveThinkingSteps([]);
+          setActiveThinkingStepIndex(0);
+          replyAbortRef.current = null;
+        }
+      }
+    })();
   };
 
   const sendMessageToConversation = (
@@ -1244,6 +1434,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const effectiveTool = toolMode !== undefined ? toolMode : activeToolMode;
     bumpHabitSignal(clean);
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const existingConv = persisted.conversations.find((c) => c.id === conversationId);
+    const priorHistory = (existingConv?.messages ?? [])
+      .filter((m) => !m.isError)
+      .slice(-6)
+      .map((m) => ({ role: m.role, content: m.content }));
+
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}-u`,
       role: 'user',
@@ -1278,10 +1474,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       attachments,
       toolMode: effectiveTool ?? null,
       simulateError,
+      historyOverride: priorHistory,
     });
   };
 
   const cancelReplyGeneration = () => {
+    replyAbortRef.current?.abort();
+    replyAbortRef.current = null;
     clearReplyTimers();
     setIsGeneratingReply(false);
     setLiveThinkingSteps([]);
@@ -1304,24 +1503,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const regenerateAssistantMessage = (conversationId: string, messageId: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      conversations: prev.conversations.map((c) => {
-        if (c.id !== conversationId) return c;
-        return {
-          ...c,
-          messages: c.messages.map((m) =>
-            m.id === messageId
-              ? {
-                  ...m,
-                  content: `${m.content}\n\n[Versi Alternatif]\nDirapikan dengan struktur poin yang lebih singkat dan langsung ke aksi utama.`,
-                }
-              : m
-          ),
-        };
-      }),
-    }));
-    showToast('Respons diperbarui dengan variasi alternatif.');
+    const conv = persisted.conversations.find((c) => c.id === conversationId);
+    if (!conv) return;
+    const targetIdx = conv.messages.findIndex((m) => m.id === messageId);
+    const precedingUser =
+      targetIdx > 0
+        ? [...conv.messages.slice(0, targetIdx)].reverse().find((m) => m.role === 'user')
+        : [...conv.messages].reverse().find((m) => m.role === 'user');
+    if (!precedingUser) return;
+
+    runProgressiveReply({
+      conversationId,
+      prompt: precedingUser.content,
+      attachments: precedingUser.attachments ?? [],
+      toolMode: precedingUser.toolMode ?? null,
+      simulateError: false,
+      replaceMessageId: messageId,
+      historyOverride: conv.messages
+        .slice(0, Math.max(0, conv.messages.findIndex((m) => m.id === precedingUser.id)))
+        .filter((m) => !m.isError)
+        .slice(-6)
+        .map((m) => ({ role: m.role, content: m.content })),
+    });
+    showToast('Membuat ulang respons lewat routing aktif...');
   };
 
   const setMessageFeedback = (
@@ -1339,6 +1543,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           : c
       ),
+    }));
+  };
+
+  const toggleChecklistItemInMessage = (
+    conversationId: string,
+    messageId: string,
+    lineIndex: number
+  ) => {
+    void triggerHapticLight(reducedMotion);
+    setPersisted((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) => {
+        if (c.id !== conversationId) return c;
+        return {
+          ...c,
+          messages: c.messages.map((m) => {
+            if (m.id !== messageId) return m;
+            const lines = m.content.split('\n');
+            const target = lines[lineIndex];
+            if (typeof target !== 'string') return m;
+            const match = target.match(/^(\s*-\s*\[)([ xX])(\]\s+.*)$/);
+            if (!match) return m;
+            const nextMark = match[2].toLowerCase() === 'x' ? ' ' : 'x';
+            lines[lineIndex] = `${match[1]}${nextMark}${match[3]}`;
+            return { ...m, content: lines.join('\n') };
+          }),
+        };
+      }),
     }));
   };
 
@@ -1723,6 +1955,155 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { taskId, conversationId: convId };
   };
 
+  const saveVoiceExchangeToHistory: AppContextValue['saveVoiceExchangeToHistory'] = ({
+    conversationId,
+    userText,
+    assistantText,
+    personaLabel,
+    routeLabel,
+  }) => {
+    const cleanUser = userText.trim();
+    const cleanAssistant = assistantText.trim();
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const targetId = conversationId || `conv-voice-${Date.now()}`;
+
+    const userMsg: ChatMessage | null = cleanUser
+      ? {
+          id: `msg-v-u-${Date.now()}`,
+          role: 'user',
+          content: cleanUser,
+          createdAt: now,
+        }
+      : null;
+
+    const assistantMsg: ChatMessage | null = cleanAssistant
+      ? {
+          id: `msg-v-ai-${Date.now() + 1}`,
+          role: 'assistant',
+          content: cleanAssistant,
+          createdAt: now,
+          thinkingSummary: personaLabel ? `NawakVoice · ${personaLabel}` : 'NawakVoice',
+          routeLabel: routeLabel || 'NawakVoice Streaming',
+        }
+      : null;
+
+    const appendedMsgs = [userMsg, assistantMsg].filter((m): m is ChatMessage => Boolean(m));
+    if (appendedMsgs.length === 0) return targetId;
+
+    setPersisted((prev) => {
+      const exists = prev.conversations.some((c) => c.id === targetId);
+      if (exists) {
+        return {
+          ...prev,
+          conversations: prev.conversations.map((c) =>
+            c.id === targetId
+              ? {
+                  ...c,
+                  updatedAt: 'Baru saja',
+                  previewText: cleanAssistant || cleanUser || c.previewText,
+                  originSurface: 'Voice',
+                  messages: [...c.messages, ...appendedMsgs],
+                }
+              : c
+          ),
+        };
+      }
+
+      const titleSeed = cleanUser || cleanAssistant || 'Sesi NawakVoice';
+      const newVoiceConv: Conversation = {
+        id: targetId,
+        title: titleSeed.slice(0, 42),
+        updatedAt: 'Baru saja',
+        previewText: cleanAssistant || cleanUser,
+        originSurface: 'Voice',
+        messages: appendedMsgs,
+      };
+      return {
+        ...prev,
+        conversations: [newVoiceConv, ...prev.conversations],
+      };
+    });
+
+    return targetId;
+  };
+
+  const handoffVoiceToNgobrol: AppContextValue['handoffVoiceToNgobrol'] = (
+    conversationId,
+    turns = []
+  ) => {
+    void triggerHapticLight(reducedMotion);
+    if (conversationId && persisted.conversations.some((c) => c.id === conversationId)) {
+      setPersisted((prev) => ({
+        ...prev,
+        activeConversationId: conversationId,
+      }));
+      setRoute('ngobrol');
+      return;
+    }
+
+    const newId = `conv-voice-${Date.now()}`;
+    const mappedMsgs: ChatMessage[] = turns.map((turn, idx) => ({
+      id: `msg-vh-${Date.now()}-${idx}`,
+      role: turn.role,
+      content: turn.text,
+      createdAt: turn.createdAt,
+    }));
+    const firstUser = turns.find((t) => t.role === 'user')?.text ?? 'Lanjutan NawakVoice';
+    const lastTurn = turns[turns.length - 1]?.text ?? 'Percakapan dilanjutkan dari NawakVoice.';
+    const newConv: Conversation = {
+      id: newId,
+      title: firstUser.slice(0, 42),
+      updatedAt: 'Baru saja',
+      previewText: lastTurn,
+      originSurface: 'Voice',
+      messages: mappedMsgs,
+    };
+    setPersisted((prev) => ({
+      ...prev,
+      conversations: [newConv, ...prev.conversations],
+      activeConversationId: newId,
+    }));
+    setRoute('ngobrol');
+  };
+
+  const handoffVoiceToStudio: AppContextValue['handoffVoiceToStudio'] = (
+    turns,
+    fallbackTopic
+  ) => {
+    void triggerHapticLight(reducedMotion);
+    const summaryText =
+      turns
+        .map((t) => `${t.role === 'user' ? 'User' : 'NawakVoice'}: ${t.text}`)
+        .join('\n') ||
+      fallbackTopic ||
+      'Workspace dari transkrip NawakVoice';
+    const topicTitle =
+      turns.find((t) => t.role === 'user')?.text.slice(0, 34) ||
+      fallbackTopic?.slice(0, 34) ||
+      'Voice Studio Brief';
+    const inferredType: StudioProjectType = /android|apk|kotlin/i.test(summaryText)
+      ? 'android'
+      : /game|platformer/i.test(summaryText)
+        ? 'game'
+        : 'web';
+
+    return createStudioProject({
+      name: topicTitle,
+      type: inferredType,
+      goal: summaryText.slice(0, 480),
+      template:
+        inferredType === 'android'
+          ? 'Material 3 Expressive Starter'
+          : 'Responsive App Starter',
+      planSteps: [
+        'Tinjau ringkasan transkrip NawakVoice',
+        'Rancang struktur komponen & alur utama',
+        'Bangun kode awal dan uji pratinjau',
+      ],
+      originSurface: 'Voice',
+    });
+  };
+
   const approveTask = (taskId: string) => {
     setPersisted((prev) => ({
       ...prev,
@@ -1970,7 +2351,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateSettings = (patch: Partial<SettingsState>) => {
     setPersisted((prev) => {
-      const nextSettings = { ...prev.settings, ...patch };
+      const nextSettings: SettingsState = { ...prev.settings, ...patch };
+      if (patch.voicePersona && !patch.preferredVoice) {
+        nextSettings.preferredVoice = preferredVoiceFromPersona(patch.voicePersona);
+      } else if (patch.preferredVoice && !patch.voicePersona) {
+        nextSettings.voicePersona = resolveVoicePersonaFromPreferred(patch.preferredVoice);
+      }
       let nextTheme = prev.onboarding.appColorTheme;
       if (patch.dynamicColorPreview === true) {
         nextTheme = 'material_you';
@@ -2108,6 +2494,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         retryLastMessage,
         regenerateAssistantMessage,
         setMessageFeedback,
+        toggleChecklistItemInMessage,
         habitVersion,
         bumpHabitSignal,
         draftComposerText,
@@ -2139,6 +2526,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeTaskId: persisted.activeTaskId,
         setActiveTaskId,
         createRoutedTask,
+        saveVoiceExchangeToHistory,
+        handoffVoiceToNgobrol,
+        handoffVoiceToStudio,
         approveTask,
         cancelTask,
         retryTask,

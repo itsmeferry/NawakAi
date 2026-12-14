@@ -1,0 +1,806 @@
+import type {
+  AppColorThemeId,
+  McpToolDefinition,
+  ResolvedLanguageCode,
+  RouteId,
+  RouteSource,
+  SettingsState,
+  ThemeMode,
+  VoicePersonaConfig,
+  VoicePersonaId,
+} from '../types/nawakai';
+import { generateLocalAssistantPayload } from './intentRouter';
+import { MCP_TOOLS_CATALOG } from './omniRouteMcp';
+import {
+  loadOmniRouteConfigFromStorage,
+  normalizeOmniRouteEndpoints,
+  resolveComboModelName,
+  type ChatTurnMessage,
+} from './omnirouteService';
+import { classifyWorkflow } from './workflowRouter';
+import { isNativeApp, speakSentenceChunk, stopAssistantSpeech } from '../utils/nativeBridge';
+
+export const VOICE_PERSONAS: Record<VoicePersonaId, VoicePersonaConfig> = {
+  santai: {
+    id: 'santai',
+    label: 'Nawak Santai',
+    shortLabel: 'Santai',
+    descriptionId: 'Hangat, ceria, humor ringan Indonesia, tempo santai.',
+    descriptionEn: 'Warm, cheerful, light humor, natural pace.',
+    ttsRate: 1.02,
+    ttsPitch: 1.04,
+    ttsVolume: 1.0,
+    systemPromptHint:
+      'Gunakan gaya bicara yang hangat, santai, ramah, dan ceria dengan humor ringan natural bila cocok. Jawab dengan kalimat lisan pendek yang enak didengar (maksimal 2-4 kalimat kecuali diminta detail).',
+  },
+  fokus: {
+    id: 'fokus',
+    label: 'Nawak Fokus',
+    shortLabel: 'Fokus',
+    descriptionId: 'Ringkas, tegas, bebas basa-basi, langsung ke inti.',
+    descriptionEn: 'Crisp, direct, zero-fluff execution answers.',
+    ttsRate: 1.12,
+    ttsPitch: 0.98,
+    ttsVolume: 1.0,
+    systemPromptHint:
+      'Gunakan gaya bicara ringkas, lugas, tegas, dan bebas basa-basi. Langsung sampaikan inti jawaban atau langkah eksekusi terpenting dalam kalimat padat.',
+  },
+  malam: {
+    id: 'malam',
+    label: 'Nawak Malam',
+    shortLabel: 'Malam',
+    descriptionId: 'Volume lebih lembut, tempo tenang, UI redup ramah mata.',
+    descriptionEn: 'Softer volume, calmer cadence, restful night UI.',
+    ttsRate: 0.92,
+    ttsPitch: 0.94,
+    ttsVolume: 0.72,
+    systemPromptHint:
+      'Gunakan nada suara yang tenang, lembut, menenangkan, dan nyaman untuk sesi malam hari. Hindari kalimat terburu-buru atau tanda seru berlebihan.',
+  },
+};
+
+export function getVoicePersonaConfig(personaId?: VoicePersonaId): VoicePersonaConfig {
+  if (personaId && personaId in VOICE_PERSONAS) {
+    return VOICE_PERSONAS[personaId];
+  }
+  return VOICE_PERSONAS.santai;
+}
+
+export function cleanSpeechChunk(raw: string): string {
+  return raw
+    .replace(/```[\s\S]*?```/g, ' kode disiapkan di layar. ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_`#>~•]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Extracts completed speakable sentences or long comma clauses from a streaming buffer.
+ * Guarantees first TTS chunk fires early (<800ms TTFA) while keeping natural prosody.
+ */
+export function extractSpeakableChunks(
+  buffer: string,
+  forceFlush = false
+): { chunks: string[]; remainder: string } {
+  const chunks: string[] = [];
+  let working = buffer;
+
+  // Match sentence ends (. ! ? \n) avoiding version numbers / decimals like v0.10.13 or 3.14
+  const sentenceBoundaryRegex = /([.!?](?=\s|$)(?!\d)|\n+)/;
+
+  while (true) {
+    const match = sentenceBoundaryRegex.exec(working);
+    if (!match || match.index === undefined) break;
+
+    const endPos = match.index + match[0].length;
+    const candidate = working.slice(0, endPos).trim();
+    const rest = working.slice(endPos).trimStart();
+
+    // Avoid splitting on tiny abbreviations like "No." or "1."
+    if (candidate.length >= 12 || match[0].includes('\n')) {
+      const cleaned = cleanSpeechChunk(candidate);
+      if (cleaned) chunks.push(cleaned);
+      working = rest;
+    } else {
+      break;
+    }
+  }
+
+  // If buffer grew beyond ~52 chars without sentence punctuation, split on natural comma/colon pause
+  if (!forceFlush && working.length >= 52) {
+    const clauseMatch = /^(.{36,}?[,;:])\s+(.*)$/s.exec(working);
+    if (clauseMatch) {
+      const cleaned = cleanSpeechChunk(clauseMatch[1]);
+      if (cleaned) chunks.push(cleaned);
+      working = clauseMatch[2].trimStart();
+    }
+  }
+
+  if (forceFlush && working.trim()) {
+    const cleaned = cleanSpeechChunk(working);
+    if (cleaned) chunks.push(cleaned);
+    working = '';
+  }
+
+  return { chunks, remainder: working };
+}
+
+export interface VoiceMcpActionMatch {
+  tool: McpToolDefinition;
+  title: string;
+  summary: string;
+  targetRoute?: RouteId;
+  actionLabel?: string;
+  spokenConfirmId: string;
+  spokenConfirmEn: string;
+  themeModeSwitch?: ThemeMode;
+  paletteSwitch?: AppColorThemeId;
+  shouldCheckUpdates?: boolean;
+  shouldOpenAudioSheet?: boolean;
+  shouldLaunchBubble?: boolean;
+  shouldScaffoldStudio?: boolean;
+}
+
+export function detectVoiceMcpAction(
+  spokenText: string,
+  language: ResolvedLanguageCode
+): VoiceMcpActionMatch | null {
+  const lower = spokenText.toLowerCase().trim();
+  const byId = (id: string) =>
+    MCP_TOOLS_CATALOG.find((t) => t.id === id) ?? MCP_TOOLS_CATALOG[0];
+
+  // 1. Check OTA release / updates
+  if (/\b(cek update|periksa update|cek pembaruan|update apk|versi baru|check update|ota)\b/i.test(lower)) {
+    const tool = byId('mcp-24-ota-check');
+    return {
+      tool,
+      title: language === 'en' ? 'OTA Release Check' : 'Pemeriksaan Update OTA',
+      summary:
+        language === 'en'
+          ? 'Checking GitHub Releases for the latest NawakAi build.'
+          : 'Memeriksa rilis NawakAi terbaru di GitHub Releases.',
+      targetRoute: 'settings',
+      actionLabel: language === 'en' ? 'Open About' : 'Buka Tentang',
+      spokenConfirmId: 'Siap, saya periksa pembaruan NawakAi dari GitHub Releases sekarang.',
+      spokenConfirmEn: 'Sure, checking GitHub Releases for the latest NawakAi update now.',
+      shouldCheckUpdates: true,
+    };
+  }
+
+  // 2. Sync OmniRoute / 25 MCP tools / A2A
+  if (/\b(sinkron|sync|segarkan)\b.*\b(omniroute|mcp|a2a|agent|engine)\b/i.test(lower)) {
+    const tool = byId('mcp-25-workmanager-sync');
+    return {
+      tool,
+      title: 'OmniRoute · 25 MCP Sync',
+      summary:
+        language === 'en'
+          ? 'Synchronized agent-itsmefsw catalog, models, and 25 MCP tools.'
+          : 'Menyinkronkan katalog agent-itsmefsw, model, dan 25 tool MCP.',
+      targetRoute: 'settings',
+      actionLabel: language === 'en' ? 'View OmniRoute' : 'Lihat OmniRoute',
+      spokenConfirmId: 'Katalog OmniRoute dan 25 MCP tools sudah saya sinkronkan.',
+      spokenConfirmEn: 'OmniRoute catalog and 25 MCP tools have been synchronized.',
+    };
+  }
+
+  // 3. Theme / Palette / Material You Monet switch
+  if (/\b(ganti|ubah|aktifkan|pakai|switch|set)\b.*\b(tema|theme|mode gelap|dark mode|mode terang|light mode|sistem|material you|monet|palet)\b/i.test(lower)) {
+    const isDark = /\b(gelap|dark|malam)\b/i.test(lower);
+    const isLight = /\b(terang|light|siang)\b/i.test(lower);
+    const isSystem = /\b(sistem|system|otomatis|auto)\b/i.test(lower);
+    const isMonet = /\b(material you|monet|wallpaper)\b/i.test(lower);
+
+    const themeModeSwitch: ThemeMode | undefined = isDark
+      ? 'dark'
+      : isLight
+        ? 'light'
+        : isSystem
+          ? 'system'
+          : undefined;
+
+    const tool = byId(isMonet ? 'mcp-14-monet-sync' : 'mcp-15-switch-palette');
+    return {
+      tool,
+      title: isMonet
+        ? 'Material You Monet Sync'
+        : language === 'en'
+          ? 'Theme & Palette Updated'
+          : 'Tema Tampilan Diperbarui',
+      summary: themeModeSwitch
+        ? `Mode tampilan dialihkan ke ${themeModeSwitch.toUpperCase()}.`
+        : isMonet
+          ? 'Menyelaraskan warna dinamis Material You.'
+          : 'Membuka pengaturan tampilan & palet NawakAi.',
+      targetRoute: 'settings',
+      actionLabel: language === 'en' ? 'Theme Settings' : 'Atur Tema',
+      spokenConfirmId: themeModeSwitch
+        ? `Baik, mode tampilan sudah saya ubah ke ${themeModeSwitch === 'dark' ? 'gelap' : themeModeSwitch === 'light' ? 'terang' : 'otomatis sistem'}.`
+        : 'Siap, warna Material You sudah diselaraskan.',
+      spokenConfirmEn: themeModeSwitch
+        ? `Done, appearance switched to ${themeModeSwitch} mode.`
+        : 'Done, Material You colors synced.',
+      themeModeSwitch,
+      paletteSwitch: isMonet ? 'material_you' : undefined,
+    };
+  }
+
+  // 4. Floating App Bubble / Quick Bubble
+  if (/\b(bubble|gelembung cepat|floating chat)\b/i.test(lower)) {
+    const tool = byId('mcp-22-bubble-chat');
+    return {
+      tool,
+      title: 'Android 17 App Bubble',
+      summary:
+        language === 'en'
+          ? 'Launching floating NawakVoice / Chat Bubble.'
+          : 'Membuka jendela cepat App Bubble Android 17.',
+      spokenConfirmId: 'Gelembung cepat NawakAi sudah saya aktifkan.',
+      spokenConfirmEn: 'NawakAi quick bubble has been launched.',
+      shouldLaunchBubble: true,
+    };
+  }
+
+  // 5. Bluetooth / Audio output routing
+  if (/\b(bluetooth|headset|earphone|tws|audio output|speaker luar|ganti audio)\b/i.test(lower)) {
+    const tool = byId('mcp-19-bluetooth-route');
+    return {
+      tool,
+      title: language === 'en' ? 'Audio & Bluetooth Route' : 'Routing Audio & Bluetooth',
+      summary:
+        language === 'en'
+          ? 'Refreshed connected audio devices and Bluetooth SCO/BLE.'
+          : 'Memindai perangkat audio & koneksi headset Bluetooth.',
+      spokenConfirmId: 'Daftar perangkat audio sudah saya segarkan, silakan pilih output yang diinginkan.',
+      spokenConfirmEn: 'Audio output devices refreshed. You can pick your preferred device.',
+      shouldOpenAudioSheet: true,
+    };
+  }
+
+  // 6. Export Workspace
+  if (/\b(ekspor|export|backup)\b.*\b(data|workspace|riwayat|json)\b/i.test(lower)) {
+    const tool = byId('mcp-10-export-workspace');
+    return {
+      tool,
+      title: language === 'en' ? 'Workspace Export' : 'Ekspor Ruang Kerja',
+      summary:
+        language === 'en'
+          ? 'Prepared workspace JSON bundle in Data settings.'
+          : 'Menyiapkan bundel JSON percakapan, tugas, dan project.',
+      targetRoute: 'settings',
+      actionLabel: language === 'en' ? 'Open Data' : 'Buka Data',
+      spokenConfirmId: 'Bundel ekspor ruang kerja siap diakses melalui menu Data.',
+      spokenConfirmEn: 'Workspace export bundle is ready in Data settings.',
+    };
+  }
+
+  // 7. Search / Open History
+  if (/\b(cari|buka|lihat)\b.*\b(riwayat|history|percakapan lama|arsip)\b/i.test(lower)) {
+    const tool = byId('mcp-05-search-history');
+    return {
+      tool,
+      title: language === 'en' ? 'History Index' : 'Pencarian Riwayat',
+      summary:
+        language === 'en'
+          ? 'Ready to browse saved voice and chat conversations.'
+          : 'Menyiapkan daftar riwayat percakapan NawakNgobrol dan NawakVoice.',
+      targetRoute: 'history',
+      actionLabel: language === 'en' ? 'Open History' : 'Buka Riwayat',
+      spokenConfirmId: 'Riwayat obrolan dan sesi suara sudah siap dilihat.',
+      spokenConfirmEn: 'Your chat and voice history is ready to browse.',
+    };
+  }
+
+  // 8. Scaffold Studio Project via explicit build command
+  if (/\b(buat|bangun|scaffold|bikin)\b.*\b(aplikasi|android|web app|website|game|project|prototipe)\b/i.test(lower)) {
+    const tool = byId('mcp-06-studio-scaffold');
+    return {
+      tool,
+      title: 'NawakStudio Scaffold',
+      summary:
+        language === 'en'
+          ? 'Drafted workspace structure in NawakStudio.'
+          : 'Menyiapkan kerangka project baru langsung di NawakStudio.',
+      targetRoute: 'studio',
+      actionLabel: language === 'en' ? 'Open Studio' : 'Buka Studio',
+      spokenConfirmId: 'Siap, kerangka project sudah saya siapkan di NawakStudio.',
+      spokenConfirmEn: 'Done, your project workspace is ready in NawakStudio.',
+      shouldScaffoldStudio: true,
+    };
+  }
+
+  return null;
+}
+
+function parseApiKeys(rawApiKey: string): string[] {
+  return rawApiKey
+    .split(/[\n,]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+}
+
+async function consumeOpenAISseStream(
+  response: Response,
+  signal: AbortSignal,
+  onDelta: (delta: string) => void
+): Promise<string> {
+  if (!response.body) throw new Error('Empty stream body');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let fullText = '';
+  let lineBuffer = '';
+
+  try {
+    while (true) {
+      if (signal.aborted) break;
+      const { value, done } = await reader.read();
+      if (done) break;
+      lineBuffer += decoder.decode(value, { stream: true });
+
+      const lines = lineBuffer.split(/\r?\n/);
+      lineBuffer = lines.pop() ?? '';
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (payload === '[DONE]') {
+          return fullText;
+        }
+        try {
+          const parsed = JSON.parse(payload) as {
+            delta?: string;
+            error?: string;
+            choices?: Array<{ delta?: { content?: string }; text?: string }>;
+          };
+          if (parsed.error) {
+            throw new Error(parsed.error);
+          }
+          const delta =
+            parsed.delta ??
+            parsed.choices?.[0]?.delta?.content ??
+            parsed.choices?.[0]?.text ??
+            '';
+          if (delta) {
+            fullText += delta;
+            onDelta(delta);
+          }
+        } catch (err) {
+          if (err instanceof SyntaxError) {
+            continue;
+          }
+          throw err;
+        }
+      }
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore reader release errors
+    }
+  }
+  return fullText;
+}
+
+export async function streamVoiceReply(params: {
+  prompt: string;
+  history: ChatTurnMessage[];
+  personaId: VoicePersonaId;
+  settings: SettingsState;
+  language: ResolvedLanguageCode;
+  nickname: string;
+  themeName: string;
+  signal: AbortSignal;
+  onDelta: (fullText: string, delta: string) => void;
+  onSentenceChunk: (chunk: string) => void;
+}): Promise<{ fullText: string; routeSource: RouteSource; routeLabel: string }> {
+  const persona = getVoicePersonaConfig(params.personaId);
+  const stored = loadOmniRouteConfigFromStorage();
+  const omniEnabled = params.settings.omniRouteEnabled ?? stored.enabled;
+  const baseUrl = (params.settings.omniRouteBaseUrl ?? stored.baseUrl).trim();
+  const apiKey = params.settings.omniRouteApiKey ?? stored.apiKey;
+  const routingStrategy = params.settings.routingStrategy ?? stored.routingStrategy;
+
+  const decision = classifyWorkflow(params.prompt, {
+    routingStrategy,
+    language: params.language,
+    nickname: params.nickname,
+    personalIntelligence: params.settings.personalIntelligence,
+  });
+
+  const voiceSystemPrompt = `${decision.systemPrompt}\n\n[Mode Suara · ${persona.label}]\n${persona.systemPromptHint}\nAturan NawakVoice: Jangan gunakan tabel Markdown, blok kode panjang, atau format bullet bertele-tele. Jawab alami seperti berbicara langsung.`;
+
+  let sentenceBuffer = '';
+  let accumulated = '';
+
+  const handleDelta = (delta: string) => {
+    accumulated += delta;
+    params.onDelta(accumulated, delta);
+    sentenceBuffer += delta;
+    const { chunks, remainder } = extractSpeakableChunks(sentenceBuffer, false);
+    sentenceBuffer = remainder;
+    for (const chunk of chunks) {
+      params.onSentenceChunk(chunk);
+    }
+  };
+
+  const flushRemaining = () => {
+    const { chunks } = extractSpeakableChunks(sentenceBuffer, true);
+    sentenceBuffer = '';
+    for (const chunk of chunks) {
+      params.onSentenceChunk(chunk);
+    }
+  };
+
+  const endpoints = normalizeOmniRouteEndpoints(baseUrl);
+  const keys = parseApiKeys(apiKey);
+  const safeHistory = params.history.slice(-6);
+
+  // 1. Primary: OmniRoute /v1/chat/completions (stream: true)
+  if (omniEnabled && endpoints.valid) {
+    const maxAttempts = Math.max(1, Math.min(keys.length || 1, 2));
+    const model = resolveComboModelName(decision.comboTier);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (params.signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      const timeoutCtrl = new AbortController();
+      const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
+      params.signal.addEventListener('abort', onExternalAbort, { once: true });
+      const connectTimer = window.setTimeout(() => {
+        if (!accumulated) timeoutCtrl.abort(new Error('OmniRoute stream connect timeout'));
+      }, 5500);
+
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        };
+        const activeKey = keys[attempt];
+        if (activeKey) headers.Authorization = `Bearer ${activeKey}`;
+
+        const res = await fetch(endpoints.chatCompletionsUrl, {
+          method: 'POST',
+          headers,
+          signal: timeoutCtrl.signal,
+          body: JSON.stringify({
+            model,
+            stream: true,
+            temperature: persona.id === 'fokus' ? 0.42 : persona.id === 'malam' ? 0.58 : 0.72,
+            max_tokens: 380,
+            messages: [
+              { role: 'system', content: voiceSystemPrompt },
+              ...safeHistory.map((h) => ({ role: h.role, content: h.content })),
+              { role: 'user', content: params.prompt.trim() },
+            ],
+          }),
+        });
+
+        window.clearTimeout(connectTimer);
+        if (res.ok) {
+          const contentType = res.headers.get('content-type') || '';
+          if (contentType.includes('text/event-stream') || res.body) {
+            await consumeOpenAISseStream(res, params.signal, handleDelta);
+          } else {
+            const json = (await res.json()) as {
+              choices?: Array<{ message?: { content?: string } }>;
+            };
+            const txt = (json.choices?.[0]?.message?.content ?? '').trim();
+            if (txt) handleDelta(txt);
+          }
+          if (accumulated.trim()) {
+            flushRemaining();
+            return {
+              fullText: accumulated.trim(),
+              routeSource: 'omniroute',
+              routeLabel: `OmniRoute Stream (${decision.comboTier})`,
+            };
+          }
+        }
+      } catch (err) {
+        if (params.signal.aborted) {
+          throw err;
+        }
+      } finally {
+        window.clearTimeout(connectTimer);
+        params.signal.removeEventListener('abort', onExternalAbort);
+      }
+    }
+  }
+
+  // 2. Secondary: Server-side Gemini SSE stream (/api/gemini/stream)
+  if (!params.signal.aborted) {
+    const timeoutCtrl = new AbortController();
+    const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
+    params.signal.addEventListener('abort', onExternalAbort, { once: true });
+    const connectTimer = window.setTimeout(() => {
+      if (!accumulated) timeoutCtrl.abort(new Error('Gemini stream timeout'));
+    }, 6500);
+
+    try {
+      const res = await fetch('/api/gemini/stream', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        },
+        signal: timeoutCtrl.signal,
+        body: JSON.stringify({
+          prompt: params.prompt.trim(),
+          systemInstruction: voiceSystemPrompt,
+          history: safeHistory,
+          comboTier: decision.comboTier,
+        }),
+      });
+      window.clearTimeout(connectTimer);
+
+      if (res.ok && res.body) {
+        await consumeOpenAISseStream(res, params.signal, handleDelta);
+        if (accumulated.trim()) {
+          flushRemaining();
+          return {
+            fullText: accumulated.trim(),
+            routeSource: 'gemini-direct',
+            routeLabel: 'Gemini Direct Stream',
+          };
+        }
+      }
+    } catch (err) {
+      if (params.signal.aborted) {
+        throw err;
+      }
+    } finally {
+      window.clearTimeout(connectTimer);
+      params.signal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+
+  if (params.signal.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
+  // 3. Fast Local Fallback (chunked cleanly for immediate <200ms TTFA)
+  const local = generateLocalAssistantPayload({
+    prompt: params.prompt,
+    personalIntelligence: params.settings.personalIntelligence,
+    nickname: params.nickname,
+    themeName: params.themeName,
+  });
+
+  const cleanLocal = cleanSpeechChunk(local.content);
+  const { chunks, remainder } = extractSpeakableChunks(cleanLocal, true);
+  const allParts = [...chunks, ...(remainder ? [remainder] : [])];
+  for (let i = 0; i < allParts.length; i++) {
+    if (params.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const piece = (i > 0 ? ' ' : '') + allParts[i];
+    accumulated += piece;
+    params.onDelta(accumulated, piece);
+    params.onSentenceChunk(allParts[i]);
+  }
+
+  return {
+    fullText: accumulated.trim(),
+    routeSource: 'local-offline',
+    routeLabel: 'NawakVoice Mode Lokal',
+  };
+}
+
+/**
+ * Sentence-chunked streaming TTS queue. Speaks sentences sequentially as they arrive
+ * from LLM streams, and stops instantaneously on interrupt / barge-in.
+ */
+export class VoiceSpeechQueue {
+  private queue: string[] = [];
+  private active = false;
+  private abortCtrl: AbortController | null = null;
+  private streamDone = false;
+  private lang = 'id-ID';
+  private rate = 1.02;
+  private pitch = 1.02;
+  private volume = 1.0;
+  private onStartCb?: () => void;
+  private onDrainCb?: () => void;
+
+  configure(opts: {
+    lang: string;
+    rate: number;
+    pitch: number;
+    volume: number;
+    onStart?: () => void;
+    onDrain?: () => void;
+  }) {
+    this.lang = opts.lang;
+    this.rate = opts.rate;
+    this.pitch = opts.pitch;
+    this.volume = opts.volume;
+    this.onStartCb = opts.onStart;
+    this.onDrainCb = opts.onDrain;
+  }
+
+  reset() {
+    this.queue = [];
+    this.streamDone = false;
+    this.abortCtrl?.abort();
+    this.abortCtrl = new AbortController();
+    this.active = false;
+  }
+
+  enqueue(chunk: string) {
+    const cleaned = cleanSpeechChunk(chunk);
+    if (!cleaned) return;
+    this.queue.push(cleaned);
+    if (!this.active) {
+      void this.drain();
+    }
+  }
+
+  markStreamComplete() {
+    this.streamDone = true;
+    if (!this.active && this.queue.length === 0) {
+      this.onDrainCb?.();
+    }
+  }
+
+  async stopImmediately() {
+    this.queue = [];
+    this.streamDone = true;
+    this.active = false;
+    this.abortCtrl?.abort();
+    await stopAssistantSpeech();
+  }
+
+  isBusy(): boolean {
+    return this.active || this.queue.length > 0;
+  }
+
+  private async drain() {
+    if (this.active) return;
+    if (!this.abortCtrl || this.abortCtrl.signal.aborted) {
+      this.abortCtrl = new AbortController();
+    }
+    const signal = this.abortCtrl.signal;
+    this.active = true;
+    this.onStartCb?.();
+
+    while (this.queue.length > 0 && !signal.aborted) {
+      const nextChunk = this.queue.shift();
+      if (!nextChunk) continue;
+      const result = await speakSentenceChunk(nextChunk, this.lang, {
+        rate: this.rate,
+        pitch: this.pitch,
+        volume: this.volume,
+        signal,
+      });
+      if (result === 'interrupted' || signal.aborted) {
+        this.active = false;
+        return;
+      }
+    }
+
+    this.active = false;
+    if (this.streamDone && !signal.aborted) {
+      this.onDrainCb?.();
+    }
+  }
+}
+
+/**
+ * Local Web Audio API VAD monitor for natural Barge-In during assistant SPEAKING.
+ * Guarded strictly with !isNativeApp() so native Android SpeechRecognizer keeps exclusive mic ownership.
+ */
+export class VoiceBargeInMonitor {
+  private stream: MediaStream | null = null;
+  private audioCtx: AudioContext | null = null;
+  private analyser: AnalyserNode | null = null;
+  private rafId: number | null = null;
+  private running = false;
+
+  async start(onBargeIn: () => void): Promise<boolean> {
+    if (isNativeApp()) return false;
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      this.running
+    ) {
+      return false;
+    }
+
+    this.running = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      if (!this.running) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
+
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      this.stream = stream;
+      this.audioCtx = ctx;
+      this.analyser = analyser;
+
+      const timeData = new Float32Array(analyser.fftSize);
+      const startedAt = performance.now();
+      let voiceStartedAt: number | null = null;
+      let lastAboveAt = 0;
+      let baselineRms = 0.015;
+      let calibrationSamples = 0;
+
+      const tick = (now: number) => {
+        if (!this.running || !this.analyser) return;
+        this.analyser.getFloatTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const s = timeData[i];
+          sumSq += s * s;
+        }
+        const rms = Math.sqrt(sumSq / timeData.length);
+
+        // Warm-up noise floor calibration for first 250ms (also skips initial TTS pop)
+        if (now - startedAt < 260) {
+          calibrationSamples += 1;
+          baselineRms =
+            (baselineRms * (calibrationSamples - 1) + Math.min(rms, 0.05)) /
+            calibrationSamples;
+          this.rafId = requestAnimationFrame(tick);
+          return;
+        }
+
+        const threshold = Math.max(0.052, Math.min(0.11, baselineRms * 2.8 + 0.028));
+        if (rms >= threshold) {
+          lastAboveAt = now;
+          if (voiceStartedAt === null) {
+            voiceStartedAt = now;
+          } else if (now - voiceStartedAt >= 170) {
+            // Sustained speech for ~170ms -> natural barge-in!
+            this.stop();
+            onBargeIn();
+            return;
+          }
+        } else if (voiceStartedAt !== null && now - lastAboveAt > 45) {
+          voiceStartedAt = null;
+        }
+
+        this.rafId = requestAnimationFrame(tick);
+      };
+
+      this.rafId = requestAnimationFrame(tick);
+      return true;
+    } catch {
+      this.stop();
+      return false;
+    }
+  }
+
+  stop() {
+    this.running = false;
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.stream) {
+      this.stream.getTracks().forEach((tr) => tr.stop());
+      this.stream = null;
+    }
+    if (this.audioCtx) {
+      this.audioCtx.close().catch(() => {});
+      this.audioCtx = null;
+    }
+    this.analyser = null;
+  }
+}

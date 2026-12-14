@@ -8,6 +8,7 @@ import {
   FileText,
   Image as ImageIcon,
   MessageSquare,
+  Mic,
   Search,
   Square,
   Trash2,
@@ -178,7 +179,11 @@ export const HistoryView: React.FC = () => {
                           }}
                           className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
                         >
-                          <MessageSquare className="w-4 h-4" />
+                          {deleteTarget.item.originSurface === 'Voice' ? (
+                            <Mic className="w-4 h-4" />
+                          ) : (
+                            <MessageSquare className="w-4 h-4" />
+                          )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold leading-snug break-words">
@@ -211,10 +216,17 @@ export const HistoryView: React.FC = () => {
                           }}
                           className="p-2.5 rounded-xl border flex items-center gap-2.5"
                         >
-                          <MessageSquare
-                            style={{ color: 'var(--md-error)' }}
-                            className="w-4 h-4 shrink-0"
-                          />
+                          {conv.originSurface === 'Voice' ? (
+                            <Mic
+                              style={{ color: 'var(--md-error)' }}
+                              className="w-4 h-4 shrink-0"
+                            />
+                          ) : (
+                            <MessageSquare
+                              style={{ color: 'var(--md-error)' }}
+                              className="w-4 h-4 shrink-0"
+                            />
+                          )}
                           <div className="min-w-0 flex-1">
                             <div className="text-xs font-semibold truncate">{conv.title}</div>
                             <div
@@ -462,7 +474,11 @@ export const HistoryView: React.FC = () => {
                     }}
                     className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                   >
-                    <MessageSquare className="w-4 h-4" />
+                    {conv.originSurface === 'Voice' ? (
+                      <Mic className="w-4 h-4" />
+                    ) : (
+                      <MessageSquare className="w-4 h-4" />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-medium text-sm truncate">{conv.title}</div>

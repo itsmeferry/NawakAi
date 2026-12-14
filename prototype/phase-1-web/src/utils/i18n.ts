@@ -284,6 +284,21 @@ export interface LocalizedCopy {
   featuredCapabilities: string;
   localMemberLabel: string;
   allLabel: string;
+  chipSummarize: string;
+  chipTodo: string;
+  chipDraft: string;
+  chipTranslate: string;
+  chipBrainstorm: string;
+  openInStudio: string;
+  voicePersonaSantaiDesc: string;
+  voicePersonaFokusDesc: string;
+  voicePersonaMalamDesc: string;
+  voiceContinueNgobrol: string;
+  voiceSendStudio: string;
+  voiceTranscriptCopied: string;
+  voiceBargeInHint: string;
+  voiceNightModeHint: string;
+  voiceOpenResult: string;
 }
 
 const BASE_ID: LocalizedCopy = {
@@ -435,7 +450,7 @@ const BASE_ID: LocalizedCopy = {
   settingsNotifications: 'Notifikasi',
   settingsData: 'Riwayat & Data',
   settingsPrivacy: 'Keamanan & Privasi',
-  settingsConnected: 'OmniRoute & Android 17',
+  settingsConnected: 'OmniRoute & Workflow',
   checkUpdate: 'Periksa update',
   checkingUpdate: 'Memeriksa...',
   upToDateLabel: 'Terbaru',
@@ -451,6 +466,21 @@ const BASE_ID: LocalizedCopy = {
   featuredCapabilities: 'Fitur Unggulan NawakAi',
   localMemberLabel: 'Pengguna Lokal',
   allLabel: 'Semua',
+  chipSummarize: 'Ringkas Teks',
+  chipTodo: 'Buat To-Do',
+  chipDraft: 'Draf Pesan',
+  chipTranslate: 'Terjemahkan',
+  chipBrainstorm: 'Ide Cepat',
+  openInStudio: 'Buka di Studio',
+  voicePersonaSantaiDesc: 'Ramah, ceria & humor ringan',
+  voicePersonaFokusDesc: 'Singkat, padat & langsung eksekusi',
+  voicePersonaMalamDesc: 'Suara tenang & tampilan redup nyaman',
+  voiceContinueNgobrol: 'Lanjut di Ngobrol',
+  voiceSendStudio: 'Kirim ke Studio',
+  voiceTranscriptCopied: 'Transkrip disalin ke clipboard.',
+  voiceBargeInHint: 'Bicara kapan saja untuk menyela',
+  voiceNightModeHint: 'Mode Malam Aktif',
+  voiceOpenResult: 'Buka hasil',
 };
 
 const BASE_EN: LocalizedCopy = {
@@ -602,7 +632,7 @@ const BASE_EN: LocalizedCopy = {
   settingsNotifications: 'Notifications',
   settingsData: 'Workspace & Data',
   settingsPrivacy: 'Security & Privacy',
-  settingsConnected: 'OmniRoute & Android 17',
+  settingsConnected: 'OmniRoute & Workflow',
   checkUpdate: 'Check for updates',
   checkingUpdate: 'Checking...',
   upToDateLabel: 'Up to date',
@@ -618,6 +648,21 @@ const BASE_EN: LocalizedCopy = {
   featuredCapabilities: 'Featured Capabilities',
   localMemberLabel: 'Local Member',
   allLabel: 'All',
+  chipSummarize: 'Summarize',
+  chipTodo: 'To-Do List',
+  chipDraft: 'Draft Message',
+  chipTranslate: 'Translate',
+  chipBrainstorm: 'Quick Ideas',
+  openInStudio: 'Open in Studio',
+  voicePersonaSantaiDesc: 'Warm, cheerful & light humor',
+  voicePersonaFokusDesc: 'Concise, direct & execution-first',
+  voicePersonaMalamDesc: 'Softer voice & eye-friendly dim UI',
+  voiceContinueNgobrol: 'Continue in Ngobrol',
+  voiceSendStudio: 'Send to Studio',
+  voiceTranscriptCopied: 'Transcript copied to clipboard.',
+  voiceBargeInHint: 'Speak anytime to interrupt',
+  voiceNightModeHint: 'Night Mode Active',
+  voiceOpenResult: 'Open result',
 };
 
 export const COPY: Record<ResolvedLanguageCode, LocalizedCopy> = {

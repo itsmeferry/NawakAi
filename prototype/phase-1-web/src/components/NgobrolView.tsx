@@ -18,11 +18,16 @@ import {
   FolderSearch,
   Home,
   Image as ImageIcon,
+  Languages,
   Layers,
+  Lightbulb,
+  ListTodo,
   Menu,
   MessageCircle,
+  Mic,
   MoreHorizontal,
   Paperclip,
+  PenLine,
   Plus,
   RefreshCw,
   Share2,
@@ -82,6 +87,110 @@ const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
         return <React.Fragment key={i}>{part}</React.Fragment>;
       })}
     </>
+  );
+};
+
+interface AssistantRichContentProps {
+  text: string;
+  onToggleChecklist?: (lineIndex: number) => void;
+}
+
+function getChecklistStats(text: string): { total: number; done: number } {
+  const lines = text.split('\n');
+  let total = 0;
+  let done = 0;
+  for (const line of lines) {
+    const match = line.match(/^\s*-\s*\[([ xX])\]\s+(.+)$/);
+    if (match) {
+      total += 1;
+      if (match[1].toLowerCase() === 'x') done += 1;
+    }
+  }
+  return { total, done };
+}
+
+const AssistantRichContent: React.FC<AssistantRichContentProps> = ({
+  text,
+  onToggleChecklist,
+}) => {
+  const lines = text.split('\n');
+  const hasChecklist = lines.some((l) => /^\s*-\s*\[([ xX])\]\s+.+$/.test(l));
+
+  if (!hasChecklist) {
+    return (
+      <div
+        style={{ color: 'var(--md-on-background)' }}
+        className="w-full min-w-0 text-[15px] leading-[1.7] whitespace-pre-line break-words [overflow-wrap:anywhere] bg-transparent"
+      >
+        <FormattedInlineText text={text} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{ color: 'var(--md-on-background)' }}
+      className="w-full min-w-0 text-[15px] leading-[1.65] space-y-1.5 bg-transparent"
+    >
+      {lines.map((line, idx) => {
+        const match = line.match(/^\s*-\s*\[([ xX])\]\s+(.+)$/);
+        if (match) {
+          const checked = match[1].toLowerCase() === 'x';
+          const labelText = match[2];
+          return (
+            <button
+              key={`chk-${idx}`}
+              type="button"
+              role="checkbox"
+              aria-checked={checked}
+              onClick={() => onToggleChecklist?.(idx)}
+              style={{
+                backgroundColor: checked
+                  ? 'var(--md-surface-container)'
+                  : 'var(--md-surface-container-low)',
+                borderColor: checked ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+              }}
+              className="w-full text-left px-3 py-2.5 rounded-2xl border flex items-start gap-2.5 nawak-row-interactive m3-transition touch-manipulation"
+            >
+              <span
+                style={
+                  checked
+                    ? {
+                        backgroundColor: 'var(--md-primary)',
+                        borderColor: 'var(--md-primary)',
+                        color: 'var(--md-on-primary)',
+                      }
+                    : {
+                        borderColor: 'var(--md-outline)',
+                        backgroundColor: 'transparent',
+                      }
+                }
+                className="mt-0.5 w-[18px] h-[18px] rounded-[6px] border-2 inline-flex items-center justify-center shrink-0 m3-transition"
+              >
+                {checked && <Check className="w-3 h-3 stroke-[3]" />}
+              </span>
+              <span
+                className={`min-w-0 flex-1 break-words [overflow-wrap:anywhere] ${
+                  checked ? 'line-through opacity-60' : ''
+                }`}
+              >
+                <FormattedInlineText text={labelText} />
+              </span>
+            </button>
+          );
+        }
+
+        if (!line.trim()) {
+          return <div key={`sp-${idx}`} className="h-1.5" />;
+        }
+
+        return (
+          <div key={`ln-${idx}`} className="break-words [overflow-wrap:anywhere]">
+            <FormattedInlineText text={line} />
+          </div>
+        );
+      })}
+    </div>
   );
 };
 
@@ -191,6 +300,7 @@ export const NgobrolView: React.FC = () => {
     retryLastMessage,
     regenerateAssistantMessage,
     setMessageFeedback,
+    toggleChecklistItemInMessage,
     draftComposerText,
     setDraftComposerText,
     activeToolMode,
@@ -719,6 +829,77 @@ export const NgobrolView: React.FC = () => {
     { bg: 'var(--md-tertiary-container)', fg: 'var(--md-on-tertiary-container)' },
   ];
 
+  const lightTaskChips = useMemo(
+    () => [
+      {
+        id: 'summarize',
+        label: t.chipSummarize,
+        icon: <FileText className="w-3.5 h-3.5" />,
+        starter:
+          activeLanguage === 'en'
+            ? 'Summarize the following notes into 3 key takeaways:\n'
+            : 'Ringkas catatan berikut menjadi 3 poin inti dan tindak lanjut:\n',
+      },
+      {
+        id: 'todo_list',
+        label: t.chipTodo,
+        icon: <ListTodo className="w-3.5 h-3.5" />,
+        starter:
+          activeLanguage === 'en'
+            ? 'Create a prioritized to-do checklist for: '
+            : 'Buatkan daftar to-do prioritas untuk: ',
+      },
+      {
+        id: 'draft_copy',
+        label: t.chipDraft,
+        icon: <PenLine className="w-3.5 h-3.5" />,
+        starter:
+          activeLanguage === 'en'
+            ? 'Draft a polite, concise message about: '
+            : 'Buatkan draf pesan yang sopan dan singkat tentang: ',
+      },
+      {
+        id: 'translate_polish',
+        label: t.chipTranslate,
+        icon: <Languages className="w-3.5 h-3.5" />,
+        starter:
+          activeLanguage === 'en'
+            ? 'Translate and polish the grammar of this text:\n'
+            : 'Terjemahkan dan rapikan tata bahasa teks ini:\n',
+      },
+      {
+        id: 'brainstorm',
+        label: t.chipBrainstorm,
+        icon: <Lightbulb className="w-3.5 h-3.5" />,
+        starter:
+          activeLanguage === 'en'
+            ? 'Give me 5 practical, quick ideas for: '
+            : 'Beri 5 ide cepat dan praktis untuk: ',
+      },
+    ],
+    [t, activeLanguage]
+  );
+
+  const showLightTaskChips =
+    !hasMessages &&
+    !isComposerFocused &&
+    inputText.length === 0 &&
+    attachments.length === 0 &&
+    activeToolMode === null;
+
+  const handleSelectLightTaskChip = (starter: string) => {
+    void triggerHapticLight(reducedMotion);
+    setInputText(starter);
+    window.setTimeout(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      lastFocusAtRef.current = Date.now();
+      el.focus({ preventScroll: true });
+      const end = starter.length;
+      el.setSelectionRange(end, end);
+    }, 30);
+  };
+
   return (
     <div
       style={{
@@ -929,11 +1110,14 @@ export const NgobrolView: React.FC = () => {
                                   }
                                 : undefined
                             }
-                            className={`w-full text-left px-3 py-2 rounded-xl text-xs truncate m3-transition ${
+                            className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center gap-2 truncate m3-transition ${
                               isActive ? 'font-semibold' : 'nawak-row-interactive'
                             }`}
                           >
-                            {c.title}
+                            {c.originSurface === 'Voice' && (
+                              <Mic className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                            )}
+                            <span className="truncate">{c.title}</span>
                           </button>
                         );
                       })}
@@ -999,7 +1183,11 @@ export const NgobrolView: React.FC = () => {
                       }}
                       className="w-10 h-10 rounded-full inline-flex items-center justify-center shadow-xs"
                     >
-                      <MessageCircle className="w-5 h-5" />
+                      {conv.originSurface === 'Voice' ? (
+                        <Mic className="w-5 h-5" />
+                      ) : (
+                        <MessageCircle className="w-5 h-5" />
+                      )}
                     </div>
                     <div className="flex items-end justify-between gap-2 pt-3">
                       <div className="min-w-0">
@@ -1048,6 +1236,37 @@ export const NgobrolView: React.FC = () => {
                 </span>
               </motion.button>
             </div>
+
+            {/* Compact Quick Light-Task Chips Row (Empty Home Only, Auto-Hides Once Chatting/Typing) */}
+            <AnimatePresence initial={false}>
+              {showLightTaskChips && (
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: 4 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  data-no-drawer-swipe="true"
+                  className="pt-1 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+                >
+                  {lightTaskChips.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => handleSelectLightTaskChip(chip.starter)}
+                      style={{
+                        backgroundColor: 'var(--md-surface-container-low)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[34px] px-3 py-1.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 nawak-row-interactive m3-transition m3-pressable touch-manipulation"
+                    >
+                      <span style={{ color: 'var(--md-primary)' }}>{chip.icon}</span>
+                      <span>{chip.label}</span>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         ) : (
           /* Gemini-Style Virtualized Chat Stream: 120fps User bubble + Background-Free Thinking + Unboxed Cardless Bot Prose */
@@ -1263,13 +1482,33 @@ export const NgobrolView: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Pure Background-Free Unboxed Prose Directly on Canvas */}
-                      <div
-                        style={{ color: 'var(--md-on-background)' }}
-                        className="w-full min-w-0 text-[15px] leading-[1.7] whitespace-pre-line break-words [overflow-wrap:anywhere] bg-transparent"
-                      >
-                        <FormattedInlineText text={msg.content} />
-                      </div>
+                      {/* Pure Background-Free Unboxed Prose + Interactive Checklists Directly on Canvas */}
+                      {settings.showRouteInfo && msg.routeLabel && (
+                        <div
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="flex items-center gap-1.5 text-[11px] font-medium opacity-85"
+                        >
+                          <span
+                            style={{
+                              backgroundColor:
+                                msg.routeSource === 'omniroute'
+                                  ? 'var(--md-success)'
+                                  : msg.routeSource === 'gemini-direct'
+                                    ? 'var(--md-primary)'
+                                    : 'var(--md-outline)',
+                            }}
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                          />
+                          <span className="truncate">{msg.routeLabel}</span>
+                        </div>
+                      )}
+
+                      <AssistantRichContent
+                        text={msg.content}
+                        onToggleChecklist={(lineIndex) =>
+                          toggleChecklistItemInMessage(activeConv!.id, msg.id, lineIndex)
+                        }
+                      />
 
                       {msg.imagePreviewLabel && (
                         <div className="py-1.5 flex items-center gap-2.5 bg-transparent">
@@ -1352,6 +1591,73 @@ export const NgobrolView: React.FC = () => {
                             className="w-4 h-4 shrink-0"
                           />
                         </button>
+                      )}
+
+                      {msg.workflow === 'light_task' && (() => {
+                        const stats = getChecklistStats(msg.content);
+                        return (
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(`${msg.id}-light`, msg.content)}
+                              style={{
+                                backgroundColor: 'var(--md-surface-container-low)',
+                                borderColor: 'var(--md-outline-variant)',
+                                color:
+                                  copiedId === `${msg.id}-light`
+                                    ? 'var(--md-success)'
+                                    : 'var(--md-on-surface)',
+                              }}
+                              className="min-h-[32px] px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
+                            >
+                              {copiedId === `${msg.id}-light` ? (
+                                <Check className="w-3.5 h-3.5" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                              <span>
+                                {copiedId === `${msg.id}-light` ? 'Tersalin' : 'Salin hasil'}
+                              </span>
+                            </button>
+                            {stats.total > 0 && (
+                              <span
+                                style={{
+                                  backgroundColor: 'var(--md-primary-container)',
+                                  color: 'var(--md-on-primary-container)',
+                                }}
+                                className="min-h-[28px] px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
+                              >
+                                <ListTodo className="w-3 h-3" />
+                                {stats.done}/{stats.total} selesai
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {msg.workflow === 'studio_handoff' && (
+                        <div className="pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const promptForStudio =
+                                [...activeConv!.messages.slice(0, msgIdx)]
+                                  .reverse()
+                                  .find((m) => m.role === 'user')?.content || activeConv!.title;
+                              handleEscalateToStudio(promptForStudio);
+                            }}
+                            style={{
+                              backgroundColor: 'var(--md-primary-container)',
+                              color: 'var(--md-on-primary-container)',
+                              borderColor: 'var(--md-outline-variant)',
+                            }}
+                            className="min-h-[36px] px-4 rounded-full border text-xs font-semibold inline-flex items-center gap-2 hover:brightness-95 m3-transition m3-pressable touch-manipulation"
+                          >
+                            <Layers className="w-3.5 h-3.5" />
+                            <span>{t.openInStudio}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       )}
 
                       {/* Gemini Action Row (👍 👎 Share Copy ⋯ on left + 🔊 TTS on right) */}

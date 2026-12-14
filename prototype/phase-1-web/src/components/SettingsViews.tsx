@@ -12,6 +12,8 @@ import {
   Database,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Globe,
   HelpCircle,
   Keyboard,
@@ -31,14 +33,26 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Wifi,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
 import { APP_CURRENT_VERSION, APP_VERSION_CODE } from '../services/intentRouter';
+import {
+  getDefaultOmniRouteBaseUrl,
+  testOmniRouteConnection,
+  type OmniRouteHealthResult,
+} from '../services/omnirouteService';
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
-import type { AppIconGroup, SettingsSection, ThemeMode } from '../types/nawakai';
+import type {
+  AppIconGroup,
+  RoutingStrategy,
+  SettingsSection,
+  ThemeMode,
+  VoicePersonaId,
+} from '../types/nawakai';
 import { COPY, LANGUAGE_OPTIONS } from '../utils/i18n';
 import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
@@ -141,9 +155,41 @@ export const SettingsView: React.FC = () => {
   const [iconGroupFilter, setIconGroupFilter] = useState<
     'all' | 'signature' | Extract<AppIconGroup, 'sky' | 'slate' | 'twilight' | 'elan'>
   >('all');
+  const [omniUrlDraft, setOmniUrlDraft] = useState(
+    () => settings.omniRouteBaseUrl || getDefaultOmniRouteBaseUrl()
+  );
+  const [omniKeyDraft, setOmniKeyDraft] = useState(() => settings.omniRouteApiKey || '');
+  const [showOmniKey, setShowOmniKey] = useState(false);
+  const [isTestingOmni, setIsTestingOmni] = useState(false);
+  const [omniTestResult, setOmniTestResult] = useState<OmniRouteHealthResult | null>(null);
 
   const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
+
+  useEffect(() => {
+    setOmniUrlDraft(settings.omniRouteBaseUrl || getDefaultOmniRouteBaseUrl());
+  }, [settings.omniRouteBaseUrl]);
+
+  useEffect(() => {
+    setOmniKeyDraft(settings.omniRouteApiKey || '');
+  }, [settings.omniRouteApiKey]);
+
+  useEffect(() => {
+    const tid = window.setTimeout(() => {
+      const normalizedDraft = omniUrlDraft.trim();
+      if (
+        normalizedDraft !== (settings.omniRouteBaseUrl || '').trim() ||
+        omniKeyDraft !== (settings.omniRouteApiKey || '')
+      ) {
+        updateSettings({
+          omniRouteBaseUrl: normalizedDraft || getDefaultOmniRouteBaseUrl(),
+          omniRouteApiKey: omniKeyDraft,
+        });
+      }
+    }, 350);
+    return () => window.clearTimeout(tid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [omniUrlDraft, omniKeyDraft]);
 
   const userInitials = useMemo(() => {
     const trimmed = onboarding.nickname.trim();
@@ -260,7 +306,13 @@ export const SettingsView: React.FC = () => {
     {
       id: 'voice',
       label: copy.settingsVoice,
-      subtitle: `${settings.preferredVoice} (${settings.speechRate.toFixed(1)}x)`,
+      subtitle: `${
+        settings.voicePersona === 'fokus'
+          ? 'Nawak Fokus'
+          : settings.voicePersona === 'malam'
+            ? 'Nawak Malam'
+            : 'Nawak Santai'
+      } (${settings.speechRate.toFixed(1)}x)`,
       icon: <Mic className="w-4 h-4" />,
     },
     {
@@ -286,7 +338,7 @@ export const SettingsView: React.FC = () => {
     {
       id: 'connected',
       label: copy.settingsConnected,
-      subtitle: `${omniRouteState.agentId} · ${mcpTools.length} MCP Tools`,
+      subtitle: `${settings.omniRouteEnabled ? (isEn ? 'Gateway ON' : 'Gateway Aktif') : 'Fallback'} · ${settings.routingStrategy}`,
       icon: <Link2 className="w-4 h-4" />,
     },
     {
@@ -1582,18 +1634,36 @@ export const SettingsView: React.FC = () => {
 
           <div className="space-y-2">
             <span className="text-sm font-medium block">
-              {isEn ? 'Voice Persona' : 'Karakter Suara'}
+              {isEn ? 'Voice Persona' : 'Persona Suara NawakVoice'}
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {(['Nawak Warm', 'Nawak Clear', 'Nawak Calm'] as const).map((v) => {
-                const active = settings.preferredVoice === v;
+              {(
+                [
+                  {
+                    id: 'santai' as VoicePersonaId,
+                    label: 'Nawak Santai',
+                    desc: copy.voicePersonaSantaiDesc,
+                  },
+                  {
+                    id: 'fokus' as VoicePersonaId,
+                    label: 'Nawak Fokus',
+                    desc: copy.voicePersonaFokusDesc,
+                  },
+                  {
+                    id: 'malam' as VoicePersonaId,
+                    label: 'Nawak Malam',
+                    desc: copy.voicePersonaMalamDesc,
+                  },
+                ]
+              ).map((p) => {
+                const active = settings.voicePersona === p.id;
                 return (
                   <button
-                    key={v}
+                    key={p.id}
                     type="button"
                     onClick={() => {
                       void triggerHapticLight(reducedMotion);
-                      updateSettings({ preferredVoice: v });
+                      updateSettings({ voicePersona: p.id });
                     }}
                     style={{
                       backgroundColor: active
@@ -1602,9 +1672,10 @@ export const SettingsView: React.FC = () => {
                       borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
                       color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
                     }}
-                    className="min-h-[44px] px-3 rounded-2xl border text-sm font-medium m3-transition m3-pressable"
+                    className="min-h-[58px] px-3 py-2.5 rounded-2xl border text-left m3-transition m3-pressable"
                   >
-                    {v}
+                    <div className="text-sm font-semibold">{p.label}</div>
+                    <div className="text-[11px] opacity-80 mt-0.5 leading-snug">{p.desc}</div>
                   </button>
                 );
               })}
@@ -2000,8 +2071,287 @@ export const SettingsView: React.FC = () => {
     }
 
     if (activeSection === 'connected') {
+      const routingStrategyOptions: {
+        id: RoutingStrategy;
+        title: string;
+        desc: string;
+      }[] = [
+        {
+          id: 'auto-combo',
+          title: 'Auto-Combo',
+          desc: isEn
+            ? 'Automatically chooses combo-fast, combo-structured, or combo-builder per intent.'
+            : 'Otomatis memilih combo-fast, combo-structured, atau combo-builder sesuai task.',
+        },
+        {
+          id: 'fast',
+          title: isEn ? 'Fast / Economy' : 'Hemat / Fast',
+          desc: isEn
+            ? 'Prioritizes low-latency fast tier for casual chat and quick tasks.'
+            : 'Prioritas latensi cepat (combo-fast) untuk obrolan dan tugas ringan.',
+        },
+        {
+          id: 'quality',
+          title: isEn ? 'Quality First' : 'Prioritas Kualitas',
+          desc: isEn
+            ? 'Upgrades routing tier for deeper structured reasoning & drafts.'
+            : 'Meningkatkan tier routing untuk hasil terstruktur dan analisis lebih detail.',
+        },
+      ];
+
+      const handleRunConnectionTest = async () => {
+        if (isTestingOmni) return;
+        void triggerHapticLight(reducedMotion);
+        setIsTestingOmni(true);
+        try {
+          const res = await testOmniRouteConnection(omniUrlDraft, omniKeyDraft);
+          setOmniTestResult(res);
+          showToast(res.message);
+        } finally {
+          setIsTestingOmni(false);
+        }
+      };
+
       return (
         <div className="space-y-4">
+          {/* Card 1: OmniRoute & Workflow Configuration */}
+          <section
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="rounded-[28px] border p-5 sm:p-6 space-y-5 nawak-card-surface"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Wifi style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
+                <div className="min-w-0">
+                  <h2 className="font-display font-semibold text-sm sm:text-base truncate">
+                    OmniRoute &amp; Workflow
+                  </h2>
+                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                    {isEn
+                      ? 'OpenAI-compatible AI gateway with automatic Gemini & local fallback.'
+                      : 'Gateway AI OpenAI-compatible dengan fallback otomatis Gemini & mode lokal.'}
+                  </p>
+                </div>
+              </div>
+              <M3Switch
+                checked={settings.omniRouteEnabled}
+                onChange={() =>
+                  updateSettings({ omniRouteEnabled: !settings.omniRouteEnabled })
+                }
+                ariaLabel={isEn ? 'Enable OmniRoute' : 'Aktifkan OmniRoute'}
+                reducedMotion={reducedMotion}
+              />
+            </div>
+
+            <div className="space-y-3.5 pt-1">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="omniroute-base-url"
+                  className="text-xs font-semibold block"
+                >
+                  {isEn ? 'OmniRoute Base URL' : 'OmniRoute Base URL'}
+                </label>
+                <input
+                  id="omniroute-base-url"
+                  type="url"
+                  value={omniUrlDraft}
+                  onChange={(e) => setOmniUrlDraft(e.target.value)}
+                  placeholder="http://localhost:20128/v1"
+                  style={{
+                    backgroundColor: 'var(--md-surface-container)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="w-full min-h-[44px] px-3.5 rounded-2xl border text-xs sm:text-sm font-mono focus:outline-none focus:border-[var(--md-primary)]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="omniroute-api-key"
+                  className="text-xs font-semibold block"
+                >
+                  {isEn ? 'API Key (Optional · Supports comma/newline rotation)' : 'API Key (Opsional · Mendukung rotasi pisah koma)'}
+                </label>
+                <div className="relative flex items-center">
+                  <input
+                    id="omniroute-api-key"
+                    type={showOmniKey ? 'text' : 'password'}
+                    value={omniKeyDraft}
+                    onChange={(e) => setOmniKeyDraft(e.target.value)}
+                    placeholder={isEn ? 'Enter OmniRoute key(s)...' : 'Masukkan API Key OmniRoute...'}
+                    autoComplete="off"
+                    style={{
+                      backgroundColor: 'var(--md-surface-container)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                    className="w-full min-h-[44px] pl-3.5 pr-11 rounded-2xl border text-xs sm:text-sm font-mono focus:outline-none focus:border-[var(--md-primary)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowOmniKey((prev) => !prev)}
+                    aria-label={showOmniKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="absolute right-1.5 w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive"
+                  >
+                    {showOmniKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Routing Strategy Selector */}
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="pt-4 border-t space-y-2.5"
+            >
+              <div className="text-xs font-semibold">
+                {isEn ? 'Routing Strategy' : 'Strategi Routing'}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {routingStrategyOptions.map((opt) => {
+                  const selected = settings.routingStrategy === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        updateSettings({ routingStrategy: opt.id });
+                      }}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: 'var(--md-primary-container)',
+                              borderColor: 'var(--md-primary)',
+                              color: 'var(--md-on-primary-container)',
+                            }
+                          : {
+                              backgroundColor: 'var(--md-surface-container)',
+                              borderColor: 'var(--md-outline-variant)',
+                              color: 'var(--md-on-surface)',
+                            }
+                      }
+                      className="p-3 rounded-2xl border text-left space-y-1 m3-transition m3-pressable touch-manipulation"
+                    >
+                      <div className="text-xs font-semibold flex items-center justify-between gap-1.5">
+                        <span className="truncate">{opt.title}</span>
+                        {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </div>
+                      <p className="text-[11px] opacity-80 leading-snug">{opt.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Show Route Info Toggle */}
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="flex items-center justify-between gap-4 pt-4 border-t"
+            >
+              <div>
+                <div className="text-sm font-semibold">
+                  {isEn ? 'Show Route Info (Test Mode)' : 'Tampilkan Info Route (Mode Uji Coba)'}
+                </div>
+                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                  {isEn
+                    ? 'Displays active gateway, workflow, and combo tier badge on AI replies.'
+                    : 'Menampilkan badge jalur AI (OmniRoute/Fallback), workflow, dan combo tier di balasan.'}
+                </div>
+              </div>
+              <M3Switch
+                checked={settings.showRouteInfo}
+                onChange={() => updateSettings({ showRouteInfo: !settings.showRouteInfo })}
+                ariaLabel="Tampilkan Info Route"
+                reducedMotion={reducedMotion}
+              />
+            </div>
+
+            {/* Connection Test Button + Live Status Badge */}
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="pt-4 border-t flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="min-w-0 flex-1">
+                {omniTestResult ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      style={
+                        omniTestResult.status === 'connected'
+                          ? {
+                              backgroundColor: 'var(--md-success-container)',
+                              color: 'var(--md-on-success-container)',
+                            }
+                          : omniTestResult.status === 'fallback'
+                            ? {
+                                backgroundColor: 'var(--md-primary-container)',
+                                color: 'var(--md-on-primary-container)',
+                              }
+                            : {
+                                backgroundColor: 'var(--md-error-container)',
+                                color: 'var(--md-on-error-container)',
+                              }
+                      }
+                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
+                    >
+                      {omniTestResult.status === 'connected'
+                        ? isEn
+                          ? 'Connected'
+                          : 'Terhubung'
+                        : omniTestResult.status === 'fallback'
+                          ? isEn
+                            ? 'Fallback Active'
+                            : 'Fallback Aktif'
+                          : isEn
+                            ? 'Failed'
+                            : 'Gagal'}
+                    </span>
+                    <span
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="text-xs truncate"
+                    >
+                      {omniTestResult.message}
+                    </span>
+                  </div>
+                ) : (
+                  <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                    {isEn
+                      ? 'Test endpoint reachability & Gemini fallback readiness.'
+                      : 'Uji jangkauan endpoint OmniRoute dan kesiapan fallback Gemini.'}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={isTestingOmni}
+                onClick={() => void handleRunConnectionTest()}
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 shrink-0 m3-transition m3-pressable hover:opacity-95 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isTestingOmni ? 'animate-spin' : ''}`} />
+                <span>
+                  {isTestingOmni
+                    ? isEn
+                      ? 'Testing...'
+                      : 'Menguji...'
+                    : isEn
+                      ? 'Test Connection'
+                      : 'Uji Koneksi'}
+                </span>
+              </button>
+            </div>
+          </section>
+
           <section
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
@@ -2938,7 +3288,7 @@ export const ProfileView: React.FC = () => {
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="text-xs truncate mt-0.5"
             >
-              Tema Material You, bahasa, suara, data, privasi &amp; pembaruan APK
+              Tema Material You, OmniRoute, bahasa, suara, data &amp; pembaruan APK
             </div>
           </div>
         </div>

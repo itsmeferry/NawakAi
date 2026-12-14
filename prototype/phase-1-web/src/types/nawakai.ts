@@ -173,6 +173,17 @@ export interface OnboardingState {
 
 export type ComposerToolMode = 'image' | 'canvas' | 'research' | 'learning';
 
+export type WorkflowType = 'casual_chat' | 'light_task' | 'studio_handoff';
+export type ComboTier = 'combo-fast' | 'combo-structured' | 'combo-builder';
+export type RoutingStrategy = 'auto-combo' | 'fast' | 'quality';
+export type LightTaskSubtype =
+  | 'summarize'
+  | 'todo_list'
+  | 'draft_copy'
+  | 'translate_polish'
+  | 'brainstorm';
+export type RouteSource = 'omniroute' | 'gemini-direct' | 'local-offline';
+
 export interface ThinkingStep {
   id: string;
   title: string;
@@ -216,6 +227,11 @@ export interface ChatMessage {
   feedback?: 'like' | 'dislike' | null;
   isPreview?: boolean;
   isError?: boolean;
+  workflow?: WorkflowType;
+  comboTier?: ComboTier;
+  routeSource?: RouteSource;
+  routeLabel?: string;
+  lightTaskSubtype?: LightTaskSubtype;
 }
 
 export interface Conversation {
@@ -266,6 +282,49 @@ export type VoiceState =
   | 'PAUSED'
   | 'CANCELLED'
   | 'ERROR';
+
+export type VoicePersonaId = 'santai' | 'fokus' | 'malam';
+
+export type NawakMascotExpression =
+  | 'idle_calm'
+  | 'listening_attentive'
+  | 'thinking_curious'
+  | 'speaking_cheerful'
+  | 'speaking_focused'
+  | 'speaking_malam'
+  | 'barge_in_surprised'
+  | 'error_apologetic';
+
+export interface VoicePersonaConfig {
+  id: VoicePersonaId;
+  label: string;
+  shortLabel: string;
+  descriptionId: string;
+  descriptionEn: string;
+  ttsRate: number;
+  ttsPitch: number;
+  ttsVolume: number;
+  systemPromptHint: string;
+}
+
+export interface VoiceTranscriptTurn {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt: string;
+}
+
+export interface VoiceActionCardData {
+  id: string;
+  toolId: string;
+  toolName: string;
+  status: 'running' | 'completed' | 'error';
+  title: string;
+  summary: string;
+  targetRoute?: RouteId;
+  actionLabel?: string;
+  a2aStage?: string;
+}
 
 export type RoutingDestination = 'NGOBROL' | 'STUDIO' | 'NEEDS_CLARIFICATION';
 
@@ -419,6 +478,7 @@ export interface DynamicSystemColors {
 
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
+  voicePersona: VoicePersonaId;
   speechRate: number;
   voiceAlwaysOn: boolean;
   notificationsEnabled: boolean;
@@ -437,6 +497,11 @@ export interface SettingsState {
   companionSplitEnabled: boolean;
   enterToSend: boolean;
   nawakCloneEnabled: boolean;
+  omniRouteEnabled: boolean;
+  omniRouteBaseUrl: string;
+  omniRouteApiKey: string;
+  routingStrategy: RoutingStrategy;
+  showRouteInfo: boolean;
   feedbackDrafts: { id: string; message: string; createdAt: string }[];
   bugReports: {
     id: string;

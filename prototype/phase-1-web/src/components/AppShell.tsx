@@ -13,6 +13,7 @@ import {
   Menu,
   MessageCircle,
   MessageSquare,
+  Mic,
   Moon,
   Pencil,
   Pin,
@@ -674,10 +675,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       }}
                       className="flex-1 min-w-0 text-left px-2 py-2.5 min-h-[42px] flex items-center gap-3 text-sm font-medium"
                     >
-                      <MessageCircle
-                        style={{ color: 'var(--md-on-surface-variant)' }}
-                        className="w-4 h-4 shrink-0"
-                      />
+                      {conv.originSurface === 'Voice' ? (
+                        <Mic
+                          style={{ color: 'var(--md-primary)' }}
+                          className="w-4 h-4 shrink-0"
+                        />
+                      ) : (
+                        <MessageCircle
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="w-4 h-4 shrink-0"
+                        />
+                      )}
                       <span className="truncate">{conv.title}</span>
                     </button>
                     <button
@@ -759,8 +767,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                         setActiveConversationId(conv.id);
                         navigate('ngobrol');
                       }}
-                      className="flex-1 min-w-0 text-left px-2 py-2.5 min-h-[42px] text-sm truncate"
+                      className="flex-1 min-w-0 text-left px-2 py-2.5 min-h-[42px] flex items-center gap-2.5 text-sm truncate"
                     >
+                      {conv.originSurface === 'Voice' && (
+                        <Mic
+                          style={{ color: 'var(--md-primary)' }}
+                          className="w-3.5 h-3.5 shrink-0"
+                        />
+                      )}
                       <span className="truncate block">{conv.title}</span>
                     </button>
                     <button

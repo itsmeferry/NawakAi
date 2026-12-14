@@ -1,0 +1,269 @@
+import { GoogleGenAI } from '@google/genai';
+import dotenv from 'dotenv';
+import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const PORT = Number(process.env.APP_PORT) || 3000;
+const GEMINI_FALLBACK_MODEL = 'gemini-4-hydrogen';
+
+interface ChatHistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+function getConfiguredGeminiKey(): string | null {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key || key === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return key;
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '2mb' }));
+
+  app.get('/api/gemini/health', (_req, res) => {
+    const key = getConfiguredGeminiKey();
+    res.json({
+      ok: true,
+      configured: Boolean(key),
+      model: GEMINI_FALLBACK_MODEL,
+    });
+  });
+
+  app.post('/api/gemini/generate', async (req, res) => {
+    const apiKey = getConfiguredGeminiKey();
+    if (!apiKey) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY_NOT_CONFIGURED',
+        message: 'Server-side Gemini fallback key is not configured.',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as {
+      prompt?: unknown;
+      systemInstruction?: unknown;
+      history?: unknown;
+      comboTier?: unknown;
+    };
+
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({
+        error: 'INVALID_PROMPT',
+        message: 'Prompt must be a non-empty string.',
+      });
+      return;
+    }
+
+    const systemInstruction =
+      typeof body.systemInstruction === 'string' && body.systemInstruction.trim()
+        ? body.systemInstruction.trim()
+        : undefined;
+
+    const comboTier = typeof body.comboTier === 'string' ? body.comboTier : 'combo-fast';
+    const rawHistory = Array.isArray(body.history) ? body.history : [];
+    const safeHistory: ChatHistoryTurn[] = rawHistory
+      .filter(
+        (item): item is ChatHistoryTurn =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          ((item as ChatHistoryTurn).role === 'user' ||
+            (item as ChatHistoryTurn).role === 'assistant') &&
+          typeof (item as ChatHistoryTurn).content === 'string' &&
+          (item as ChatHistoryTurn).content.trim().length > 0
+      )
+      .slice(-8);
+
+    const contents = [
+      ...safeHistory.map((turn) => ({
+        role: turn.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: turn.content.slice(0, 4000) }],
+      })),
+      {
+        role: 'user',
+        parts: [{ text: prompt.slice(0, 12000) }],
+      },
+    ];
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+
+      const temperature =
+        comboTier === 'combo-builder' ? 0.35 : comboTier === 'combo-structured' ? 0.45 : 0.7;
+
+      const response = await ai.models.generateContent({
+        model: GEMINI_FALLBACK_MODEL,
+        contents,
+        config: {
+          ...(systemInstruction ? { systemInstruction } : {}),
+          temperature,
+        },
+      });
+
+      const text = (response.text ?? '').trim();
+      if (!text) {
+        res.status(502).json({
+          error: 'EMPTY_GEMINI_RESPONSE',
+          message: 'Gemini returned an empty response.',
+        });
+        return;
+      }
+
+      res.json({
+        text,
+        model: GEMINI_FALLBACK_MODEL,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gemini fallback request failed.';
+      res.status(502).json({
+        error: 'GEMINI_UPSTREAM_ERROR',
+        message: msg,
+      });
+    }
+  });
+
+  app.post('/api/gemini/stream', async (req, res) => {
+    const apiKey = getConfiguredGeminiKey();
+    if (!apiKey) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY_NOT_CONFIGURED',
+        message: 'Server-side Gemini fallback key is not configured.',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as {
+      prompt?: unknown;
+      systemInstruction?: unknown;
+      history?: unknown;
+      comboTier?: unknown;
+    };
+
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({
+        error: 'INVALID_PROMPT',
+        message: 'Prompt must be a non-empty string.',
+      });
+      return;
+    }
+
+    const systemInstruction =
+      typeof body.systemInstruction === 'string' && body.systemInstruction.trim()
+        ? body.systemInstruction.trim()
+        : undefined;
+
+    const comboTier = typeof body.comboTier === 'string' ? body.comboTier : 'combo-fast';
+    const rawHistory = Array.isArray(body.history) ? body.history : [];
+    const safeHistory: ChatHistoryTurn[] = rawHistory
+      .filter(
+        (item): item is ChatHistoryTurn =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          ((item as ChatHistoryTurn).role === 'user' ||
+            (item as ChatHistoryTurn).role === 'assistant') &&
+          typeof (item as ChatHistoryTurn).content === 'string' &&
+          (item as ChatHistoryTurn).content.trim().length > 0
+      )
+      .slice(-8);
+
+    const contents = [
+      ...safeHistory.map((turn) => ({
+        role: turn.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: turn.content.slice(0, 4000) }],
+      })),
+      {
+        role: 'user',
+        parts: [{ text: prompt.slice(0, 12000) }],
+      },
+    ];
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    let clientClosed = false;
+    req.on('close', () => {
+      clientClosed = true;
+    });
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+
+      const temperature =
+        comboTier === 'combo-builder' ? 0.35 : comboTier === 'combo-structured' ? 0.45 : 0.68;
+
+      const stream = await ai.models.generateContentStream({
+        model: GEMINI_FALLBACK_MODEL,
+        contents,
+        config: {
+          ...(systemInstruction ? { systemInstruction } : {}),
+          temperature,
+        },
+      });
+
+      for await (const chunk of stream) {
+        if (clientClosed || res.writableEnded) break;
+        const delta = chunk.text ?? '';
+        if (delta) {
+          res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+        }
+      }
+
+      if (!clientClosed && !res.writableEnded) {
+        res.write('data: [DONE]\n\n');
+        res.end();
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gemini streaming request failed.';
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ error: msg })}\n\n`);
+        res.end();
+      }
+    }
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      root: __dirname,
+      configFile: path.resolve(__dirname, 'vite.config.ts'),
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      res.sendFile(path.resolve(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`NawakAi server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+void startServer();

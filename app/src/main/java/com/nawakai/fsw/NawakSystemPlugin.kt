@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
@@ -68,6 +69,9 @@ class NawakSystemPlugin : Plugin() {
     private var ttsReady = false
     private var pendingTtsText: String? = null
     private var pendingTtsLang: String = "id-ID"
+    private var pendingTtsRate: Float = 1.02f
+    private var pendingTtsPitch: Float = 1.0f
+    private var pendingTtsVolume: Float = 1.0f
 
     override fun load() {
         ensureNotificationChannels()
@@ -783,6 +787,10 @@ class NawakSystemPlugin : Plugin() {
     fun speakText(call: PluginCall) {
         val text = call.getString("text")?.trim().orEmpty()
         val lang = call.getString("lang")?.takeIf { it.isNotBlank() } ?: "id-ID"
+        val rate = (call.getFloat("rate") ?: call.getDouble("rate")?.toFloat() ?: 1.02f).coerceIn(0.65f, 1.6f)
+        val pitch = (call.getFloat("pitch") ?: call.getDouble("pitch")?.toFloat() ?: 1.0f).coerceIn(0.7f, 1.4f)
+        val volume = (call.getFloat("volume") ?: call.getDouble("volume")?.toFloat() ?: 1.0f).coerceIn(0.15f, 1.0f)
+
         if (text.isEmpty()) {
             notifyListeners("ttsStateChanged", JSObject().apply { put("state", "IDLE") })
             call.resolve(JSObject().apply { put("speaking", false) })
@@ -800,15 +808,27 @@ class NawakSystemPlugin : Plugin() {
             if (textToSpeech == null) {
                 pendingTtsText = text
                 pendingTtsLang = lang
+                pendingTtsRate = rate
+                pendingTtsPitch = pitch
+                pendingTtsVolume = volume
                 textToSpeech = TextToSpeech(context.applicationContext) { status ->
                     if (status == TextToSpeech.SUCCESS) {
                         ttsReady = true
+                        textToSpeech?.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
                         attachTtsListener()
                         val queued = pendingTtsText
                         val queuedLang = pendingTtsLang
+                        val queuedRate = pendingTtsRate
+                        val queuedPitch = pendingTtsPitch
+                        val queuedVol = pendingTtsVolume
                         pendingTtsText = null
                         if (!queued.isNullOrBlank()) {
-                            speakWithTtsEngine(queued, queuedLang)
+                            speakWithTtsEngine(queued, queuedLang, queuedRate, queuedPitch, queuedVol)
                         }
                     } else {
                         ttsReady = false
@@ -820,9 +840,12 @@ class NawakSystemPlugin : Plugin() {
             } else if (!ttsReady) {
                 pendingTtsText = text
                 pendingTtsLang = lang
+                pendingTtsRate = rate
+                pendingTtsPitch = pitch
+                pendingTtsVolume = volume
                 call.resolve(JSObject().apply { put("speaking", true) })
             } else {
-                speakWithTtsEngine(text, lang)
+                speakWithTtsEngine(text, lang, rate, pitch, volume)
                 call.resolve(JSObject().apply { put("speaking", true) })
             }
         }
@@ -876,7 +899,13 @@ class NawakSystemPlugin : Plugin() {
         })
     }
 
-    private fun speakWithTtsEngine(text: String, lang: String) {
+    private fun speakWithTtsEngine(
+        text: String,
+        lang: String,
+        rate: Float = 1.02f,
+        pitch: Float = 1.0f,
+        volume: Float = 1.0f
+    ) {
         val tts = textToSpeech ?: return
         try {
             val locale = Locale.forLanguageTag(lang)
@@ -884,11 +913,12 @@ class NawakSystemPlugin : Plugin() {
             if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.setLanguage(Locale.getDefault())
             }
-            tts.setSpeechRate(1.02f)
-            tts.setPitch(1.0f)
+            tts.setSpeechRate(rate)
+            tts.setPitch(pitch)
             val utteranceId = "nawak_tts_${System.currentTimeMillis()}"
             val params = Bundle().apply {
                 putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume)
             }
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
         } catch (_: Exception) {

@@ -8,6 +8,21 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.13-beta] - 2026-12-14
+
+### Added
+- **Streaming Audio Sentence-Chunked TTS & Server Gemini SSE (`voiceStreamEngine.ts`, `server.ts`):** Memecah respons streaming OmniRoute dan fallback `/api/gemini/stream` per kalimat/klausa secara real-time untuk memutar suara pertama < 800 ms melalui antrean `VoiceSpeechQueue` sambil melanjutkan streaming sisa teks.
+- **Natural Voice Barge-In & 8 Ekspresi Maskot (`voiceStreamEngine.ts`, `VoiceOrb.tsx`, `VoiceView.tsx`):** Menambahkan deteksi suara pengguna lokal (*Voice Activity Detection* berbasis `AudioContext` + `AnalyserNode`, threshold terkelola 150–200 ms, terisolasi ketat pada web/non-native) untuk menginterupsi TTS secara instan dan kembali ke mode `LISTENING`, beserta 8 ekspresi vektor maskot NawakAi (`idle`, `listening`, `thinking`, `speaking`, `happy`, `focused`, `sleeping`, `error`) pada cincin GPU 120Hz.
+- **3 Persona Suara & Live Transcript Handoff (`VoiceView.tsx`, `SettingsViews.tsx`, `AppContext.tsx`, `i18n.ts`):** Menghadirkan preset persona **Nawak Santai** (`1.0x`), **Nawak Fokus** (`1.12x`), dan **Nawak Malam** (latar gelap redup, kecepatan `0.88x`, volume `0.68`) lengkap dengan kartu transkrip langsung 2–3 baris (salin cepat, **Lanjut di Ngobrol**, dan **Kirim ke Studio**) serta auto-save percakapan `originSurface: 'Voice'`.
+- **Voice-to-Action MCP Action Card & Penanda Mic Riwayat (`voiceStreamEngine.ts`, `VoiceView.tsx`, `AppShell.tsx`, `HistoryLibraryView.tsx`, `NgobrolView.tsx`):** Mendeteksi intent tool dari ucapan untuk menampilkan kartu aksi interaktif 1-ketuk sebelum dieksekusi serta menambahkan lencana `<Mic />` pada percakapan suara di App Drawer, Riwayat, dan Bento Grid Ngobrol.
+- **Android 17 Audio Focus, Headset MediaSession, App Bubbles & Quick Settings Tile (`NawakVoicePlugin.kt`, `NawakVoiceTileService.kt`, `NawakSystemPlugin.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `proguard-rules.pro`):** Mengintegrasikan manajemen fokus audio native (`AudioFocusRequest`), tombol headset Bluetooth `MediaSession`, peluncuran `BubbleMetadata` / shortcut dinamis `ShortcutInfoCompat`, Quick Settings Tile **Tanya Nawak** (`nawakai://voice`), serta kustomisasi `rate`, `pitch`, dan `volume` TTS native.
+
+### Changed
+- **Pengaturan Suara & Maskot 120Hz Bebas `backdrop-filter` (`VoiceOrb.tsx`, `SettingsViews.tsx`):** Memperbarui kontrol persona suara di Pengaturan agar tersinkron dua arah dengan `VoiceView` dan membatasi seluruh animasi orb ke properti `transform` dan `opacity`.
+
+### Fixed
+- **Pencegahan Bentrok Mikrofon Native Android (`VoiceView.tsx`, `voiceStreamEngine.ts`):** Memastikan `VoiceBargeInMonitor` Web Audio API tidak pernah membuka `getUserMedia` ketika berjalan di APK Android Capacitor agar `SpeechRecognizer` tetap stabil tanpa konflik hardware.
+
 ## [0.10.12-beta] - 2026-12-14
 
 ### Added

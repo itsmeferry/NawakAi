@@ -1,12 +1,14 @@
 package com.nawakai.fsw
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
+import android.view.KeyEvent
 import android.view.View
 import android.webkit.PermissionRequest
 import android.webkit.WebSettings
@@ -29,6 +31,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         registerPlugin(NawakSystemPlugin::class.java)
+        registerPlugin(NawakVoicePlugin::class.java)
         super.onCreate(savedInstanceState)
 
         enableHighRefreshRate()
@@ -105,6 +108,42 @@ class MainActivity : BridgeActivity() {
         }
 
         requestRecommendedRuntimePermissions()
+        handleVoiceDeepLink(intent, delayForWebBoot = true)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleVoiceDeepLink(intent, delayForWebBoot = false)
+    }
+
+    private fun handleVoiceDeepLink(incomingIntent: Intent?, delayForWebBoot: Boolean) {
+        val data = incomingIntent?.data ?: return
+        if (data.scheme == "nawakai" && data.host == "voice") {
+            val emitAction = Runnable {
+                (bridge?.getPlugin("NawakVoice")?.instance as? NawakVoicePlugin)
+                    ?.emitVoiceShortcutLaunched("deeplink")
+            }
+            if (delayForWebBoot) {
+                bridge?.webView?.postDelayed(emitAction, 950L)
+            } else {
+                emitAction.run()
+            }
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_HEADSETHOOK ||
+                event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        ) {
+            val voicePlugin = bridge?.getPlugin("NawakVoice")?.instance as? NawakVoicePlugin
+            if (voicePlugin?.isVoiceSessionActive == true) {
+                voicePlugin.emitHeadsetMicToggle()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun enableHighRefreshRate() {

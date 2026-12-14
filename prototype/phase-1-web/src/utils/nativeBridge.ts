@@ -40,7 +40,13 @@ interface NawakSystemBridgePlugin {
   }): Promise<{ started: boolean; status: string }>;
   startSpeechDictation(opts: { lang: string }): Promise<{ started: boolean; reason?: string }>;
   stopSpeechDictation(): Promise<{ stopped: boolean }>;
-  speakText(opts: { text: string; lang: string }): Promise<{ speaking: boolean }>;
+  speakText(opts: {
+    text: string;
+    lang: string;
+    rate?: number;
+    pitch?: number;
+    volume?: number;
+  }): Promise<{ speaking: boolean; utteranceId?: string }>;
   stopSpeaking(): Promise<{ stopped: boolean }>;
   requestCameraPermission(): Promise<{ granted: boolean }>;
   addListener?(
@@ -58,6 +64,18 @@ interface NawakSystemBridgePlugin {
   ): Promise<{ remove: () => Promise<void> }>;
 }
 
+interface NawakVoiceBridgePlugin {
+  requestAudioFocus(opts?: { duckOthers?: boolean }): Promise<{ granted: boolean }>;
+  abandonAudioFocus(): Promise<{ abandoned: boolean }>;
+  setVoiceSessionActive(opts: { active: boolean; persona?: string }): Promise<{ active: boolean }>;
+  launchVoiceBubble(opts?: { title?: string; preview?: string }): Promise<{ opened: boolean }>;
+  publishVoiceShortcut(): Promise<{ published: boolean }>;
+  addListener?(
+    eventName: 'headsetMicToggle' | 'voiceShortcutLaunched',
+    listenerFunc: (data: Record<string, unknown>) => void
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
 export interface OtaDownloadProgressEvent {
   status: 'idle' | 'downloading' | 'installing' | 'permission_required' | 'error';
   progress: number;
@@ -67,6 +85,7 @@ export interface OtaDownloadProgressEvent {
 }
 
 const NawakSystemBridge = registerPlugin<NawakSystemBridgePlugin>('NawakSystemBridge');
+const NawakVoiceBridge = registerPlugin<NawakVoiceBridgePlugin>('NawakVoice');
 
 export function isNativeApp(): boolean {
   try {
@@ -503,9 +522,17 @@ export function subscribeTtsStateEvents(
   };
 }
 
+export interface SpeakOptions {
+  rate?: number;
+  pitch?: number;
+  volume?: number;
+  signal?: AbortSignal;
+}
+
 export async function speakAssistantText(
   text: string,
-  lang: 'id' | 'en' | string = 'id-ID'
+  lang: 'id' | 'en' | string = 'id-ID',
+  options?: SpeakOptions
 ): Promise<{ speaking: boolean }> {
   const cleanText = sanitizeTextForSpeech(text);
   if (!cleanText) {
@@ -514,12 +541,18 @@ export async function speakAssistantText(
   }
 
   const normalizedLang = lang === 'en' ? 'en-US' : lang === 'id' ? 'id-ID' : lang;
+  const rate = Math.max(0.65, Math.min(1.6, options?.rate ?? 1.02));
+  const pitch = Math.max(0.7, Math.min(1.4, options?.pitch ?? 1.0));
+  const volume = Math.max(0.15, Math.min(1.0, options?.volume ?? 1.0));
 
   if (isNativeApp()) {
     try {
       const res = await NawakSystemBridge.speakText({
         text: cleanText,
         lang: normalizedLang,
+        rate,
+        pitch,
+        volume,
       });
       return { speaking: Boolean(res?.speaking) };
     } catch {
@@ -542,8 +575,9 @@ export async function speakAssistantText(
 
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = normalizedLang;
-    utterance.rate = 1.02;
-    utterance.pitch = 1.0;
+    utterance.rate = rate;
+    utterance.pitch = pitch;
+    utterance.volume = volume;
 
     const voices = window.speechSynthesis.getVoices();
     const langPrefix = normalizedLang.slice(0, 2).toLowerCase();
@@ -572,7 +606,7 @@ export async function speakAssistantText(
     utterance.onerror = markDone;
 
     // Estimated upper bound safeguard if browser stalls speechSynthesis end event
-    const estMs = Math.max(2500, Math.min(24000, cleanText.length * 95 + 1800));
+    const estMs = Math.max(2500, Math.min(24000, Math.round((cleanText.length * 95) / rate) + 1800));
     webTtsFallbackTimer = window.setTimeout(markDone, estMs);
 
     notifyWebTtsState('SPEAKING');
@@ -582,6 +616,231 @@ export async function speakAssistantText(
     notifyWebTtsState('IDLE');
     return { speaking: false };
   }
+}
+
+/**
+ * Speaks a single sentence/clause chunk and resolves when playback completes
+ * or immediately when interrupted by AbortSignal / stopAssistantSpeech.
+ */
+export async function speakSentenceChunk(
+  text: string,
+  lang: 'id' | 'en' | string = 'id-ID',
+  options?: SpeakOptions
+): Promise<'completed' | 'interrupted' | 'unavailable'> {
+  const cleanText = sanitizeTextForSpeech(text);
+  if (!cleanText || options?.signal?.aborted) {
+    return options?.signal?.aborted ? 'interrupted' : 'completed';
+  }
+
+  const normalizedLang = lang === 'en' ? 'en-US' : lang === 'id' ? 'id-ID' : lang;
+  const rate = Math.max(0.65, Math.min(1.6, options?.rate ?? 1.02));
+  const pitch = Math.max(0.7, Math.min(1.4, options?.pitch ?? 1.0));
+  const volume = Math.max(0.15, Math.min(1.0, options?.volume ?? 1.0));
+
+  if (isNativeApp()) {
+    return new Promise<'completed' | 'interrupted' | 'unavailable'>((resolve) => {
+      let settled = false;
+      let timerId: number | null = null;
+      let nativeSub: Promise<{ remove: () => Promise<void> }> | null = null;
+      let sawSpeaking = false;
+
+      const finish = (outcome: 'completed' | 'interrupted' | 'unavailable') => {
+        if (settled) return;
+        settled = true;
+        if (timerId !== null) window.clearTimeout(timerId);
+        options?.signal?.removeEventListener('abort', onAbort);
+        if (nativeSub) {
+          void nativeSub.then((h) => h.remove()).catch(() => {});
+        }
+        resolve(outcome);
+      };
+
+      const onAbort = () => {
+        void stopAssistantSpeech();
+        finish('interrupted');
+      };
+
+      options?.signal?.addEventListener('abort', onAbort, { once: true });
+
+      if (NawakSystemBridge.addListener) {
+        nativeSub = NawakSystemBridge.addListener('ttsStateChanged', (data) => {
+          const state = String(data.state || 'IDLE').toUpperCase();
+          if (state === 'SPEAKING') {
+            sawSpeaking = true;
+          } else if (state === 'IDLE' && sawSpeaking) {
+            finish(options?.signal?.aborted ? 'interrupted' : 'completed');
+          }
+        });
+      }
+
+      const estMs = Math.max(2400, Math.min(20000, Math.round((cleanText.length * 90) / rate) + 1600));
+      timerId = window.setTimeout(() => {
+        finish(options?.signal?.aborted ? 'interrupted' : 'completed');
+      }, estMs);
+
+      void NawakSystemBridge.speakText({
+        text: cleanText,
+        lang: normalizedLang,
+        rate,
+        pitch,
+        volume,
+      })
+        .then((res) => {
+          if (!res?.speaking) {
+            finish('unavailable');
+          }
+        })
+        .catch(() => finish('unavailable'));
+    });
+  }
+
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return 'unavailable';
+  }
+
+  return new Promise<'completed' | 'interrupted' | 'unavailable'>((resolve) => {
+    let settled = false;
+    let timerId: number | null = null;
+
+    const finish = (outcome: 'completed' | 'interrupted' | 'unavailable') => {
+      if (settled) return;
+      settled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+      options?.signal?.removeEventListener('abort', onAbort);
+      resolve(outcome);
+    };
+
+    const onAbort = () => {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore
+      }
+      notifyWebTtsState('IDLE');
+      finish('interrupted');
+    };
+
+    options?.signal?.addEventListener('abort', onAbort, { once: true });
+
+    try {
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      utterance.lang = normalizedLang;
+      utterance.rate = rate;
+      utterance.pitch = pitch;
+      utterance.volume = volume;
+
+      const voices = window.speechSynthesis.getVoices();
+      const langPrefix = normalizedLang.slice(0, 2).toLowerCase();
+      const matchedVoice =
+        voices.find((v) => v.lang.toLowerCase() === normalizedLang.toLowerCase()) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+      if (matchedVoice) {
+        utterance.voice = matchedVoice;
+      }
+
+      utterance.onstart = () => {
+        if (!settled) notifyWebTtsState('SPEAKING');
+      };
+      utterance.onend = () => {
+        finish(options?.signal?.aborted ? 'interrupted' : 'completed');
+      };
+      utterance.onerror = () => {
+        finish(options?.signal?.aborted ? 'interrupted' : 'completed');
+      };
+
+      const estMs = Math.max(2000, Math.min(20000, Math.round((cleanText.length * 90) / rate) + 1500));
+      timerId = window.setTimeout(() => {
+        finish(options?.signal?.aborted ? 'interrupted' : 'completed');
+      }, estMs);
+
+      notifyWebTtsState('SPEAKING');
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      finish('unavailable');
+    }
+  });
+}
+
+export async function requestNativeVoiceAudioFocus(duckOthers = true): Promise<boolean> {
+  if (!isNativeApp()) return true;
+  try {
+    const res = await NawakVoiceBridge.requestAudioFocus({ duckOthers });
+    return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function abandonNativeVoiceAudioFocus(): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    await NawakVoiceBridge.abandonAudioFocus();
+  } catch {
+    // Ignore release error
+  }
+}
+
+export async function setNativeVoiceSessionActive(active: boolean, persona?: string): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    await NawakVoiceBridge.setVoiceSessionActive({ active, persona });
+  } catch {
+    // Ignore session error
+  }
+}
+
+export async function launchNativeVoiceBubble(title = 'NawakVoice', preview = 'Ketuk untuk mulai berbicara'): Promise<boolean> {
+  if (!isNativeApp()) return false;
+  try {
+    const res = await NawakVoiceBridge.launchVoiceBubble({ title, preview });
+    return Boolean(res?.opened);
+  } catch {
+    return false;
+  }
+}
+
+export function subscribeVoiceHardwareEvents(handlers: {
+  onHeadsetMicToggle?: () => void;
+  onVoiceShortcutLaunched?: (source?: string) => void;
+}): () => void {
+  const removers: Array<Promise<{ remove: () => Promise<void> }>> = [];
+
+  if (isNativeApp()) {
+    if (NawakVoiceBridge.addListener) {
+      if (handlers.onHeadsetMicToggle) {
+        removers.push(
+          NawakVoiceBridge.addListener('headsetMicToggle', () => {
+            handlers.onHeadsetMicToggle?.();
+          })
+        );
+      }
+      if (handlers.onVoiceShortcutLaunched) {
+        removers.push(
+          NawakVoiceBridge.addListener('voiceShortcutLaunched', (data) => {
+            handlers.onVoiceShortcutLaunched?.(
+              data.source ? String(data.source) : 'native'
+            );
+          })
+        );
+      }
+    }
+
+    if (handlers.onVoiceShortcutLaunched) {
+      removers.push(
+        App.addListener('appUrlOpen', ({ url }) => {
+          if (typeof url === 'string' && url.toLowerCase().startsWith('nawakai://voice')) {
+            handlers.onVoiceShortcutLaunched?.('deeplink');
+          }
+        })
+      );
+    }
+  }
+
+  return () => {
+    for (const p of removers) {
+      void p.then((h) => h.remove()).catch(() => {});
+    }
+  };
 }
 
 export async function stopAssistantSpeech(): Promise<void> {

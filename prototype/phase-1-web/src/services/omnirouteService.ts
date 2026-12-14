@@ -1,0 +1,643 @@
+import type {
+  ArtifactSummary,
+  AttachmentItem,
+  ComboTier,
+  ComposerToolMode,
+  ResolvedLanguageCode,
+  RouteSource,
+  RoutingStrategy,
+  SettingsState,
+  ThinkingStep,
+} from '../types/nawakai';
+import { generateLocalAssistantPayload } from './intentRouter';
+import { classifyWorkflow, type WorkflowRouteDecision } from './workflowRouter';
+
+export interface OmniRouteConfig {
+  enabled: boolean;
+  baseUrl: string;
+  apiKey: string;
+  routingStrategy: RoutingStrategy;
+  showRouteInfo: boolean;
+}
+
+export interface OmniRouteHealthResult {
+  status: 'connected' | 'fallback' | 'failed';
+  message: string;
+  latencyMs: number;
+  modelsCount?: number;
+  geminiAvailable?: boolean;
+}
+
+export interface ChatTurnMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface OmniRouteChatResult {
+  content: string;
+  workflow: WorkflowRouteDecision['workflow'];
+  comboTier: ComboTier;
+  routeSource: RouteSource;
+  routeLabel: string;
+  lightTaskSubtype?: WorkflowRouteDecision['lightTaskSubtype'];
+  thinkingSteps: ThinkingStep[];
+  thinkingSummary: string;
+  codeBlock?: { language: string; code: string };
+  artifact?: ArtifactSummary;
+  imagePreviewLabel?: string;
+}
+
+const DEFAULT_SETTINGS_KEY = 'nawakai_vnext_phase1_v5';
+const OMNIROUTE_KEY_INDEX_STORAGE = 'nawakai_omniroute_key_idx_v1';
+
+export function getDefaultOmniRouteBaseUrl(): string {
+  const envUrl =
+    typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    typeof import.meta.env.VITE_OMNIROUTE_URL === 'string'
+      ? import.meta.env.VITE_OMNIROUTE_URL.trim()
+      : '';
+  return envUrl || 'http://localhost:20128/v1';
+}
+
+export function loadOmniRouteConfigFromStorage(): OmniRouteConfig {
+  const fallbackBase = getDefaultOmniRouteBaseUrl();
+  try {
+    const raw = localStorage.getItem(DEFAULT_SETTINGS_KEY);
+    if (!raw) {
+      return {
+        enabled: true,
+        baseUrl: fallbackBase,
+        apiKey: '',
+        routingStrategy: 'auto-combo',
+        showRouteInfo: true,
+      };
+    }
+    const parsed = JSON.parse(raw) as { settings?: Partial<SettingsState> };
+    const s = parsed.settings ?? {};
+    return {
+      enabled: s.omniRouteEnabled ?? true,
+      baseUrl: (s.omniRouteBaseUrl ?? fallbackBase).trim() || fallbackBase,
+      apiKey: s.omniRouteApiKey ?? '',
+      routingStrategy: s.routingStrategy ?? 'auto-combo',
+      showRouteInfo: s.showRouteInfo ?? true,
+    };
+  } catch {
+    return {
+      enabled: true,
+      baseUrl: fallbackBase,
+      apiKey: '',
+      routingStrategy: 'auto-combo',
+      showRouteInfo: true,
+    };
+  }
+}
+
+export function normalizeOmniRouteEndpoints(rawBaseUrl: string): {
+  valid: boolean;
+  baseClean: string;
+  chatCompletionsUrl: string;
+  modelsUrl: string;
+  healthUrl: string;
+} {
+  const trimmed = rawBaseUrl.trim().replace(/\/+$/, '');
+  if (!trimmed || !/^https?:\/\/.+/i.test(trimmed)) {
+    return {
+      valid: false,
+      baseClean: trimmed,
+      chatCompletionsUrl: '',
+      modelsUrl: '',
+      healthUrl: '',
+    };
+  }
+  const hasV1 = /\/v1$/i.test(trimmed);
+  const rootBase = hasV1 ? trimmed.replace(/\/v1$/i, '') : trimmed;
+  const v1Base = hasV1 ? trimmed : `${trimmed}/v1`;
+  return {
+    valid: true,
+    baseClean: v1Base,
+    chatCompletionsUrl: `${v1Base}/chat/completions`,
+    modelsUrl: `${v1Base}/models`,
+    healthUrl: `${rootBase}/health`,
+  };
+}
+
+function parseApiKeys(rawApiKey: string): string[] {
+  return rawApiKey
+    .split(/[\n,]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+}
+
+function getNextKeyIndex(totalKeys: number): number {
+  if (totalKeys <= 1) return 0;
+  try {
+    const prev = Number(localStorage.getItem(OMNIROUTE_KEY_INDEX_STORAGE) || '0') || 0;
+    return prev % totalKeys;
+  } catch {
+    return 0;
+  }
+}
+
+function advanceKeyIndex(current: number, totalKeys: number): void {
+  if (totalKeys <= 1) return;
+  try {
+    localStorage.setItem(OMNIROUTE_KEY_INDEX_STORAGE, String((current + 1) % totalKeys));
+  } catch {
+    // Ignore storage error
+  }
+}
+
+export function resolveComboModelName(tier: ComboTier): string {
+  switch (tier) {
+    case 'combo-fast':
+      return 'combo-fast';
+    case 'combo-structured':
+      return 'combo-structured';
+    case 'combo-builder':
+      return 'combo-builder';
+  }
+}
+
+function composeTimedSignal(timeoutMs: number, externalSignal?: AbortSignal): {
+  signal: AbortSignal;
+  cleanup: () => void;
+  wasExternalAbort: () => boolean;
+} {
+  const controller = new AbortController();
+  let externalAborted = Boolean(externalSignal?.aborted);
+  if (externalAborted) {
+    controller.abort(externalSignal?.reason);
+  }
+
+  const onExternalAbort = () => {
+    externalAborted = true;
+    controller.abort(externalSignal?.reason);
+  };
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  const timer = window.setTimeout(() => {
+    controller.abort(new Error('Request timed out'));
+  }, timeoutMs);
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      window.clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    },
+    wasExternalAbort: () => externalAborted,
+  };
+}
+
+function extractFirstCodeBlock(text: string): { language: string; code: string } | undefined {
+  const match = text.match(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/);
+  if (!match) return undefined;
+  const code = match[2].trim();
+  if (!code) return undefined;
+  return {
+    language: match[1] || 'typescript',
+    code,
+  };
+}
+
+function buildRouteThinkingSteps(
+  decision: WorkflowRouteDecision,
+  routeSource: RouteSource,
+  attachments: AttachmentItem[]
+): ThinkingStep[] {
+  const sourceTitle =
+    routeSource === 'omniroute'
+      ? `Menghubungi OmniRoute (${decision.comboTier})`
+      : routeSource === 'gemini-direct'
+        ? 'Menjalankan Fallback Gemini Direct'
+        : 'Menyusun respons lewat Mode Lokal';
+
+  const sourceDetail =
+    routeSource === 'omniroute'
+      ? `Gateway OpenAI-compatible memproses jalur ${decision.workflow}.`
+      : routeSource === 'gemini-direct'
+        ? 'OmniRoute tidak terjangkau di preview; dialihkan aman ke proxy server Gemini.'
+        : 'Server gateway tidak aktif; menyusun hasil terstruktur secara lokal.';
+
+  const steps: ThinkingStep[] = [
+    {
+      id: 'step-route-1',
+      kind: 'intent',
+      title: `Klasifikasi Workflow: ${decision.label}`,
+      detail: decision.reason,
+    },
+    {
+      id: 'step-route-2',
+      kind: 'tool',
+      title: sourceTitle,
+      detail: sourceDetail,
+    },
+  ];
+
+  if (attachments.length > 0) {
+    steps.push({
+      id: 'step-route-att',
+      kind: 'context',
+      title: `Menyertakan ${attachments.length} lampiran`,
+      detail: attachments.map((a) => `${a.name} (${a.sizeLabel})`).join(', '),
+    });
+  }
+
+  steps.push({
+    id: 'step-route-3',
+    kind: 'compose',
+    title: 'Memformat hasil siap pakai',
+    detail:
+      decision.outputFormat === 'checklist'
+        ? 'Menyusun checklist interaktif agar tugas bisa langsung dicentang.'
+        : decision.outputFormat === 'builder_spec'
+          ? 'Menyiapkan struktur kode & opsi lanjutan ke NawakStudio.'
+          : 'Merapikan teks agar mudah dibaca, disalin, dan ditindaklanjuti.',
+  });
+
+  return steps;
+}
+
+function buildWorkflowLocalFallback(params: {
+  prompt: string;
+  decision: WorkflowRouteDecision;
+  attachments: AttachmentItem[];
+  toolMode?: ComposerToolMode | null;
+  personalIntelligence?: boolean;
+  nickname?: string;
+  themeName?: string;
+}): {
+  content: string;
+  codeBlock?: { language: string; code: string };
+  artifact?: ArtifactSummary;
+  imagePreviewLabel?: string;
+} {
+  const clean = params.prompt.trim();
+  const { decision, attachments } = params;
+
+  if (decision.workflow === 'light_task') {
+    const attNote =
+      attachments.length > 0
+        ? `\n\nLampiran: ${attachments.map((a) => `\`${a.name}\` (${a.sizeLabel})`).join(', ')}`
+        : '';
+
+    if (decision.lightTaskSubtype === 'todo_list') {
+      const topic = clean.replace(/^(buat|bikinkan|susun)\s+(to-?do|checklist|daftar tugas)\s*(untuk|tentang)?\s*/i, '').trim() || clean;
+      const content = `Berikut daftar to-do terstruktur untuk **${topic}**:${attNote}\n\n- [ ] Tentukan target utama dan batas waktu penyelesaian\n- [ ] Pecah pekerjaan **${topic.slice(0, 48)}** menjadi 3 bagian prioritas\n- [ ] Kerjakan langkah pertama selama 25 menit fokus tanpa distraksi\n- [ ] Tinjau hasil sementara dan catat poin yang perlu diperbaiki\n- [ ] Tandai tugas selesai dan rapikan catatan tindak lanjut`;
+      return {
+        content,
+        artifact: {
+          id: `art-${Date.now()}`,
+          title: 'Checklist-Tugas.md',
+          kind: 'plan',
+          summary: 'Daftar tugas interaktif siap centang.',
+          previewContent: content,
+        },
+      };
+    }
+
+    if (decision.lightTaskSubtype === 'draft_copy') {
+      const content = `Berikut draf pesan yang siap Anda salin dan sesuaikan:${attNote}\n\n**Draf Utama:**\nHalo, izin menyampaikan pembaruan terkait **${clean.slice(0, 80)}**. Saat ini progres berjalan baik dan kami siap melangkah ke tahap berikutnya. Kabari jika ada bagian yang ingin disesuaikan ya, terima kasih!\n\n**Alternatif Singkat:**\nHalo! Terkait ${clean.slice(0, 60)}, semuanya sudah siap ditinjau. Mohon konfirmasinya jika sudah sesuai.`;
+      return {
+        content,
+        artifact: {
+          id: `art-${Date.now()}`,
+          title: 'Draf-Pesan.md',
+          kind: 'document',
+          summary: 'Draf pesan siap kirim + variasi singkat.',
+          previewContent: content,
+        },
+      };
+    }
+
+    if (decision.lightTaskSubtype === 'translate_polish') {
+      const content = `Berikut hasil perapian & terjemahan cepat untuk teks Anda:${attNote}\n\n• **Versi Rapi & Natural**: "${clean.replace(/^(terjemahkan|translate|rapikan|perbaiki)\s*/i, '').trim() || clean}"\n• **Catatan Gaya**: Struktur kalimat dibuat lebih lugas, konsisten, dan siap dipakai untuk komunikasi formal maupun santai.\n\n*Tips: Aktifkan OmniRoute atau Gemini server proxy di Pengaturan untuk hasil terjemahan kontekstual penuh.*`;
+      return { content };
+    }
+
+    if (decision.lightTaskSubtype === 'brainstorm') {
+      const topic = clean.replace(/^(beri|cari|buat)\s+(ide|brainstorm|gagasan)\s*(tentang|untuk)?\s*/i, '').trim() || clean;
+      const content = `Ini beberapa ide segar yang bisa langsung dieksekusi untuk **${topic}**:${attNote}\n\n1. **Mulai dari Masalah Terbesar**: Fokus pada 1 hambatan paling sering dialami pengguna, lalu buat solusi tercepatnya.\n2. **Format Ringkas 3 Langkah**: Kemas alur utama menjadi 3 langkah yang selesai di bawah 2 menit.\n3. **Sentuhan Personal**: Tambahkan template siap pakai agar pengguna langsung merasakan hasilnya di percobaan pertama.\n4. **Uji Coba Cepat**: Validasi ke 3–5 orang terdekat sebelum memperluas fitur.`;
+      return { content };
+    }
+
+    // summarize
+    const content = `Ringkasan terstruktur siap ditinjau:${attNote}\n\n• **Intisari**: Fokus utama dari "${clean.slice(0, 72)}" adalah menyaring informasi terpenting menjadi poin yang langsung bisa ditindaklanjuti.\n• **Poin Kunci**: Prioritaskan informasi inti, catat keputusan utama, dan pisahkan tugas lanjutan agar mudah dicek ulang.\n• **Tindak Lanjut**: Gunakan tombol **Salin** untuk memindahkan ringkasan ini ke catatan Anda.`;
+    return {
+      content,
+      artifact: {
+        id: `art-${Date.now()}`,
+        title: 'Ringkasan-Cepat.md',
+        kind: 'document',
+        summary: 'Intisari & poin utama siap salin.',
+        previewContent: content,
+      },
+    };
+  }
+
+  const localPayload = generateLocalAssistantPayload({
+    prompt: clean,
+    attachments,
+    toolMode: params.toolMode,
+    personalIntelligence: params.personalIntelligence,
+    nickname: params.nickname,
+    themeName: params.themeName,
+  });
+
+  return {
+    content: localPayload.content,
+    codeBlock: localPayload.codeBlock,
+    artifact: localPayload.artifact,
+    imagePreviewLabel: localPayload.imagePreviewLabel,
+  };
+}
+
+export async function testOmniRouteConnection(
+  baseUrlOverride?: string,
+  apiKeyOverride?: string
+): Promise<OmniRouteHealthResult> {
+  const stored = loadOmniRouteConfigFromStorage();
+  const baseUrl = (baseUrlOverride ?? stored.baseUrl).trim();
+  const apiKey = apiKeyOverride ?? stored.apiKey;
+  const endpoints = normalizeOmniRouteEndpoints(baseUrl);
+  const keys = parseApiKeys(apiKey);
+  const firstKey = keys[0];
+
+  const geminiHealthPromise = (async (): Promise<boolean> => {
+    const timed = composeTimedSignal(4000);
+    try {
+      const res = await fetch('/api/gemini/health', { signal: timed.signal });
+      if (!res.ok) return false;
+      const json = (await res.json()) as { configured?: boolean };
+      return Boolean(json.configured);
+    } catch {
+      return false;
+    } finally {
+      timed.cleanup();
+    }
+  })();
+
+  const start = performance.now();
+
+  if (endpoints.valid) {
+    const timed = composeTimedSignal(5500);
+    try {
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (firstKey) headers.Authorization = `Bearer ${firstKey}`;
+
+      let res = await fetch(endpoints.modelsUrl, { headers, signal: timed.signal });
+      if (!res.ok && res.status !== 401 && res.status !== 403) {
+        res = await fetch(endpoints.healthUrl, { headers, signal: timed.signal });
+      }
+      const latencyMs = Math.max(1, Math.round(performance.now() - start));
+
+      if (res.ok) {
+        let modelsCount: number | undefined;
+        try {
+          const data = (await res.json()) as { data?: unknown[]; models?: unknown[] };
+          if (Array.isArray(data.data)) modelsCount = data.data.length;
+          else if (Array.isArray(data.models)) modelsCount = data.models.length;
+        } catch {
+          // Non-JSON health response is still valid
+        }
+        const geminiAvailable = await geminiHealthPromise;
+        return {
+          status: 'connected',
+          latencyMs,
+          modelsCount,
+          geminiAvailable,
+          message:
+            modelsCount !== undefined
+              ? `Terhubung ke OmniRoute (${modelsCount} model · ${latencyMs} ms)`
+              : `Terhubung ke OmniRoute (${latencyMs} ms)`,
+        };
+      }
+    } catch {
+      // Fall through to Gemini fallback check
+    } finally {
+      timed.cleanup();
+    }
+  }
+
+  const latencyMs = Math.max(1, Math.round(performance.now() - start));
+  const geminiAvailable = await geminiHealthPromise;
+  if (geminiAvailable) {
+    return {
+      status: 'fallback',
+      latencyMs,
+      geminiAvailable: true,
+      message: endpoints.valid
+        ? 'OmniRoute tidak terjangkau · Fallback Gemini Direct aktif'
+        : 'Base URL belum diisi · Menggunakan Fallback Gemini Direct',
+    };
+  }
+
+  return {
+    status: 'failed',
+    latencyMs,
+    geminiAvailable: false,
+    message: endpoints.valid
+      ? 'Gagal terhubung ke OmniRoute & server Gemini belum aktif (mode lokal tetap berjalan).'
+      : 'URL OmniRoute tidak valid & server Gemini belum aktif.',
+  };
+}
+
+export async function sendChatViaOmniRoute(params: {
+  prompt: string;
+  history?: ChatTurnMessage[];
+  attachments?: AttachmentItem[];
+  toolMode?: ComposerToolMode | null;
+  settings?: Partial<SettingsState>;
+  language?: ResolvedLanguageCode;
+  nickname?: string;
+  themeName?: string;
+  signal?: AbortSignal;
+}): Promise<OmniRouteChatResult> {
+  const stored = loadOmniRouteConfigFromStorage();
+  const omniRouteEnabled = params.settings?.omniRouteEnabled ?? stored.enabled;
+  const baseUrl = (params.settings?.omniRouteBaseUrl ?? stored.baseUrl).trim();
+  const apiKey = params.settings?.omniRouteApiKey ?? stored.apiKey;
+  const routingStrategy: RoutingStrategy =
+    params.settings?.routingStrategy ?? stored.routingStrategy;
+  const personalIntelligence = params.settings?.personalIntelligence ?? true;
+  const attachments = params.attachments ?? [];
+
+  const decision = classifyWorkflow(params.prompt, {
+    toolMode: params.toolMode,
+    attachments,
+    routingStrategy,
+    language: params.language,
+    nickname: params.nickname,
+    personalIntelligence,
+  });
+
+  const attachmentContext =
+    attachments.length > 0
+      ? `\n\n[Lampiran tersemat: ${attachments
+          .map((a) => `${a.name} (${a.type}, ${a.sizeLabel}): ${a.previewSummary}`)
+          .join('; ')}]`
+      : '';
+  const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
+
+  const safeHistory = (params.history ?? []).slice(-6);
+  const endpoints = normalizeOmniRouteEndpoints(baseUrl);
+  const keys = parseApiKeys(apiKey);
+
+  // 1. Primary: OmniRoute OpenAI-Compatible Gateway (/v1/chat/completions)
+  if (omniRouteEnabled && endpoints.valid) {
+    const startIdx = getNextKeyIndex(keys.length);
+    const maxAttempts = Math.max(1, Math.min(keys.length || 1, 3));
+    const model = resolveComboModelName(decision.comboTier);
+    const temperature =
+      decision.comboTier === 'combo-builder'
+        ? 0.35
+        : decision.comboTier === 'combo-structured'
+          ? 0.45
+          : 0.7;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (params.signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      const keyIdx = keys.length > 0 ? (startIdx + attempt) % keys.length : 0;
+      const activeKey = keys[keyIdx];
+      const timed = composeTimedSignal(12000, params.signal);
+
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (activeKey) {
+          headers.Authorization = `Bearer ${activeKey}`;
+        }
+
+        const res = await fetch(endpoints.chatCompletionsUrl, {
+          method: 'POST',
+          headers,
+          signal: timed.signal,
+          body: JSON.stringify({
+            model,
+            temperature,
+            messages: [
+              { role: 'system', content: decision.systemPrompt },
+              ...safeHistory.map((h) => ({ role: h.role, content: h.content })),
+              { role: 'user', content: enrichedPrompt },
+            ],
+          }),
+        });
+
+        if (res.ok) {
+          const data = (await res.json()) as {
+            choices?: Array<{ message?: { content?: string }; text?: string }>;
+          };
+          const replyText = (
+            data.choices?.[0]?.message?.content ??
+            data.choices?.[0]?.text ??
+            ''
+          ).trim();
+
+          if (replyText) {
+            if (keys.length > 1) advanceKeyIndex(keyIdx, keys.length);
+            const codeBlock = extractFirstCodeBlock(replyText);
+            return {
+              content: replyText,
+              workflow: decision.workflow,
+              comboTier: decision.comboTier,
+              routeSource: 'omniroute',
+              routeLabel: `OmniRoute • ${decision.workflow} (${decision.comboTier})`,
+              lightTaskSubtype: decision.lightTaskSubtype,
+              thinkingSteps: buildRouteThinkingSteps(decision, 'omniroute', attachments),
+              thinkingSummary: `OmniRoute (${decision.comboTier}) · ${decision.label}`,
+              codeBlock,
+            };
+          }
+        }
+
+        // Rotate key on auth/rate-limit before falling back
+        if ((res.status === 401 || res.status === 403 || res.status === 429) && attempt + 1 < maxAttempts) {
+          continue;
+        }
+        break;
+      } catch (err) {
+        if (timed.wasExternalAbort() || (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted)) {
+          throw err;
+        }
+        if (attempt + 1 < maxAttempts) {
+          continue;
+        }
+      } finally {
+        timed.cleanup();
+      }
+    }
+  }
+
+  // 2. Secondary Fallback: Server-Side Gemini Proxy (/api/gemini/generate)
+  if (params.signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+  const geminiTimed = composeTimedSignal(15000, params.signal);
+  try {
+    const res = await fetch('/api/gemini/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: geminiTimed.signal,
+      body: JSON.stringify({
+        prompt: enrichedPrompt,
+        systemInstruction: decision.systemPrompt,
+        history: safeHistory,
+        comboTier: decision.comboTier,
+      }),
+    });
+
+    if (res.ok) {
+      const data = (await res.json()) as { text?: string; model?: string };
+      const replyText = (data.text ?? '').trim();
+      if (replyText) {
+        const codeBlock = extractFirstCodeBlock(replyText);
+        return {
+          content: replyText,
+          workflow: decision.workflow,
+          comboTier: decision.comboTier,
+          routeSource: 'gemini-direct',
+          routeLabel: `Fallback • Gemini Direct (${decision.workflow})`,
+          lightTaskSubtype: decision.lightTaskSubtype,
+          thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments),
+          thinkingSummary: `Fallback Gemini Direct · ${decision.label}`,
+          codeBlock,
+        };
+      }
+    }
+  } catch (err) {
+    if (geminiTimed.wasExternalAbort() || (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted)) {
+      throw err;
+    }
+  } finally {
+    geminiTimed.cleanup();
+  }
+
+  // 3. Tertiary Safe Offline / Local Fallback (Capacitor APK or Preview without keys)
+  const local = buildWorkflowLocalFallback({
+    prompt: params.prompt,
+    decision,
+    attachments,
+    toolMode: params.toolMode,
+    personalIntelligence,
+    nickname: params.nickname,
+    themeName: params.themeName,
+  });
+
+  return {
+    content: local.content,
+    workflow: decision.workflow,
+    comboTier: decision.comboTier,
+    routeSource: 'local-offline',
+    routeLabel: `Fallback • Mode Lokal (${decision.workflow})`,
+    lightTaskSubtype: decision.lightTaskSubtype,
+    thinkingSteps: buildRouteThinkingSteps(decision, 'local-offline', attachments),
+    thinkingSummary: `Mode Lokal · ${decision.label}`,
+    codeBlock: local.codeBlock,
+    artifact: local.artifact,
+    imagePreviewLabel: local.imagePreviewLabel,
+  };
+}

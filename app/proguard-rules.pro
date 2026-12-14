@@ -15,6 +15,9 @@
 
 # App Classes & Native Bridge
 -keep class com.nawakai.fsw.** { *; }
+-keep class com.nawakai.fsw.NawakVoicePlugin { *; }
+-keep class com.nawakai.fsw.NawakVoiceTileService { *; }
+-keep class android.media.session.** { *; }
 
 # AndroidX Startup, WorkManager & ProfileInstaller
 -keep class * implements androidx.startup.Initializer { *; }

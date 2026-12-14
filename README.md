@@ -320,12 +320,12 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.11-beta` / Build `28`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.13-beta` / Build `30`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
 | NawakStudio | Workspace UI/prototype; worker build terisolasi belum diklaim siap produksi |
-| NawakVoice | Pengalaman UI dan rancangan alur; runtime voice produksi belum diklaim siap |
+| NawakVoice | Streaming TTS per kalimat, Web VAD barge-in, 3 persona suara, MCP Action Card, serta integrasi Audio Focus, MediaSession, App Bubble & Quick Settings Tile Android 17 |
 | Backend, model gateway, dan orkestrator produksi | Dalam rancangan/pengembangan; jangan diasumsikan aktif |
 | Agen, Skills, dan memory produksi | Bertahap; kemampuan aktual mengikuti integrasi yang telah diuji |
 
@@ -352,6 +352,12 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.13-beta (Build 30)
+
+- **NawakVoice Streaming TTS & Natural Barge-In (`voiceStreamEngine.ts`, `server.ts`, `VoiceView.tsx`)**: Menambahkan pemecahan kalimat streaming real-time dari OmniRoute maupun endpoint SSE `/api/gemini/stream` dengan antrean audio < 800 ms TTFA serta deteksi interupsi suara lokal (Web Audio `AnalyserNode` VAD, terisolasi non-native).
+- **Orb 120Hz, 8 Ekspresi Maskot & 3 Persona (`VoiceOrb.tsx`, `VoiceView.tsx`, `SettingsViews.tsx`)**: Menghadirkan 8 ekspresi maskot vektor interaktif tanpa `backdrop-filter`, 3 persona suara (**Nawak Santai**, **Nawak Fokus**, **Nawak Malam** dengan tema malam redup), transkrip live 2–3 baris dengan salin cepat, handoff ke **Ngobrol** / **Studio**, lencana `<Mic />` di riwayat, dan **Voice-to-Action MCP Card**.
+- **Kontrol Native Android 17 (`NawakVoicePlugin.kt`, `NawakVoiceTileService.kt`, `NawakSystemPlugin.kt`, `MainActivity.kt`)**: Menambahkan manajemen `AudioFocusRequest`, dukungan headset `MediaSession`, Android 17 `BubbleMetadata` + dynamic shortcut, Quick Settings Tile **Tanya Nawak** (`nawakai://voice`), serta kustomisasi `rate`/`pitch`/`volume` TTS native.
 
 ## Pembaruan Terbaru v0.10.12-beta (Build 29)
 
