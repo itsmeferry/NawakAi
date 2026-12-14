@@ -21,6 +21,7 @@ import {
   retryJob,
 } from './jobQueue.ts';
 import { generateChatCompletion } from './omnirouteClient.ts';
+import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
 import {
   createPresignedUploadInfo,
   getObjectBuffer,
@@ -393,11 +394,16 @@ export function createBffRouter(): express.Router {
       return;
     }
 
+    const enriched = await enrichSystemInstructionWithSuggestion({
+      suggestionId: req.body?.suggestionId,
+      systemInstruction:
+        typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+    });
+
     const result = await generateChatCompletion({
       userId: req.auth?.sub,
       prompt,
-      systemInstruction:
-        typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+      systemInstruction: enriched.systemInstruction || undefined,
       history: Array.isArray(req.body?.history) ? req.body.history : [],
       comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
     });

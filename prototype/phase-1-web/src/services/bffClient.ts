@@ -294,6 +294,7 @@ export const bffClient = {
     systemInstruction?: string;
     history?: Array<{ role: 'user' | 'assistant'; content: string }>;
     comboTier?: string;
+    suggestionId?: string;
   }): Promise<{ text: string; routeSource: string; model: string; latencyMs: number }> {
     return bffRequest('/chat/completions', {
       method: 'POST',

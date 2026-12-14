@@ -43,6 +43,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { routeIntent } from '../services/intentRouter';
+import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
 import { COPY, SPEECH_LOCALES } from '../utils/i18n';
@@ -320,6 +321,7 @@ export const NgobrolView: React.FC = () => {
   } = useApp();
 
   const [inputText, setInputText] = useState('');
+  const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [attachSheetOpen, setAttachSheetOpen] = useState(false);
   const [attachSubPanel, setAttachSubPanel] = useState<'none' | 'library'>('none');
@@ -577,9 +579,11 @@ export const NgobrolView: React.FC = () => {
       finalPrompt,
       attachments,
       simulateNextError,
-      activeToolMode
+      activeToolMode,
+      activeSuggestionId ?? undefined
     );
     setInputText('');
+    setActiveSuggestionId(null);
     setIsMultiline(false);
     setAttachments([]);
     setAttachSheetOpen(false);
@@ -2527,6 +2531,21 @@ export const NgobrolView: React.FC = () => {
               }}
             />
           ) : (
+          <>
+          {!inputText.trim() && (
+            <DynamicSuggestionPills
+              surface="NGOBROL"
+              selectedId={activeSuggestionId}
+              className="mb-2 px-0.5"
+              onSelect={(pill) => {
+                setActiveSuggestionId(pill.id);
+                setInputText(pill.starterText);
+                window.setTimeout(() => {
+                  textareaRef.current?.focus({ preventScroll: true });
+                }, 0);
+              }}
+            />
+          )}
           <div className="flex items-end gap-2.5">
             <motion.button
               type="button"
@@ -2809,6 +2828,7 @@ export const NgobrolView: React.FC = () => {
               </div>
             </div>
           </div>
+          </>
           )}
           </div>
         </div>

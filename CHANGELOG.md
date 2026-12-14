@@ -11,6 +11,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.3-beta] - 2026-12-14
+
+### Added
+- **Sistem Prompt Template Latar Belakang & Dynamic Floating Pills (`002_prompt_templates.sql`, `server/promptEngine.ts`, `server/scripts/syncPromptsCsv.ts`):** Menambahkan tabel `prompt_templates` di Postgres/Supabase dengan indeks `(surface, is_featured)`, skrip sinkronisasi CLI `sync:prompts` (parser CSV RFC-4180 + klasifikasi `NGOBROL`/`STUDIO` + proteksi `is_custom = true`), serta 12 *seed* pilihan berbahasa Indonesia.
+- **Endpoint `GET /api/suggestions` & Pengayaan Senyap (`server.ts`, `bffRouter.ts`, `omnirouteService.ts`):** Menyajikan 5–8 *dynamic pills* dengan fallback lokal serta menggabungkan `prompt_body` secara senyap di server saat request membawa `suggestionId`.
+- **Carousel Saran Cepat 120Hz (`DynamicSuggestionPills.tsx`, `NgobrolView.tsx`, `StudioView.tsx`):** Menampilkan baris *pill* ringan di atas komposer tanpa modal/halaman katalog *prompt*, dengan *cache* lokal dan *first paint* instan.
+
 ## [0.11.2-beta] - 2026-12-14
 
 ### Changed

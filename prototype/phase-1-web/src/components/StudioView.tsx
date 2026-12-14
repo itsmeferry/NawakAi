@@ -36,6 +36,7 @@ import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
+import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { useApp } from '../state/AppContext';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
 import type { AttachmentItem, StudioProjectStatus, StudioProjectType } from '../types/nawakai';
@@ -96,6 +97,7 @@ export const StudioView: React.FC = () => {
   const [redoStacks, setRedoStacks] = useState<Record<string, string[]>>({});
   const fileExplorerScrollRef = useRef<HTMLDivElement | null>(null);
   const [studioPrompt, setStudioPrompt] = useState('');
+  const [activeStudioSuggestionId, setActiveStudioSuggestionId] = useState<string | null>(null);
   const [isStudioFocused, setIsStudioFocused] = useState(false);
   const [studioMultiline, setStudioMultiline] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
@@ -1124,6 +1126,21 @@ export const StudioView: React.FC = () => {
                 }}
               />
             ) : (
+            <>
+            {!studioPrompt.trim() && (
+              <DynamicSuggestionPills
+                surface="STUDIO"
+                selectedId={activeStudioSuggestionId}
+                className="mb-2 px-0.5"
+                onSelect={(pill) => {
+                  setActiveStudioSuggestionId(pill.id);
+                  setStudioPrompt(pill.starterText);
+                  window.setTimeout(() => {
+                    studioTextareaRef.current?.focus({ preventScroll: true });
+                  }, 0);
+                }}
+              />
+            )}
             <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-2.5 items-end">
               <motion.button
                 type="button"
@@ -1507,6 +1524,7 @@ export const StudioView: React.FC = () => {
               )}
               </AnimatePresence>
             </div>
+            </>
             )}
             </div>
           </div>

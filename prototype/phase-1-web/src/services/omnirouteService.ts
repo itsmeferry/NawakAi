@@ -457,6 +457,7 @@ export async function sendChatViaOmniRoute(params: {
   nickname?: string;
   themeName?: string;
   signal?: AbortSignal;
+  suggestionId?: string;
 }): Promise<OmniRouteChatResult> {
   const stored = loadOmniRouteConfigFromStorage();
   const omniRouteEnabled = params.settings?.omniRouteEnabled ?? stored.enabled;
@@ -540,6 +541,7 @@ export async function sendChatViaOmniRoute(params: {
         systemInstruction: decision.systemPrompt,
         history: safeHistory,
         comboTier: decision.comboTier,
+        suggestionId: params.suggestionId,
       });
       if (bffRes.text && bffRes.routeSource !== 'local-safe') {
         const codeBlock = extractFirstCodeBlock(bffRes.text);
@@ -697,6 +699,7 @@ export async function sendChatViaOmniRoute(params: {
         systemInstruction: decision.systemPrompt,
         history: safeHistory,
         comboTier: decision.comboTier,
+        suggestionId: params.suggestionId,
       }),
     });
 

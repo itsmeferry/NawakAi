@@ -4,6 +4,11 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBffRouter } from './server/bffRouter.ts';
+import {
+  enrichSystemInstructionWithSuggestion,
+  getSuggestionsBySurface,
+  type PromptSurface,
+} from './server/promptEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,6 +54,15 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
   app.use('/api/bff/v1', createBffRouter());
 
+  // Dynamic floating pills backed by Postgres prompt_templates (with curated local fallback)
+  app.get('/api/suggestions', async (req, res) => {
+    const rawSurface = String(req.query.surface ?? 'NGOBROL').toUpperCase();
+    const surface: PromptSurface = rawSurface === 'STUDIO' ? 'STUDIO' : 'NGOBROL';
+    const rawLimit = Number(req.query.limit) || 6;
+    const pills = await getSuggestionsBySurface(surface, rawLimit);
+    res.json({ surface, pills });
+  });
+
   app.get('/api/gemini/health', (_req, res) => {
     const key = getConfiguredGeminiKey();
     res.json({
@@ -73,6 +87,7 @@ async function startServer() {
       systemInstruction?: unknown;
       history?: unknown;
       comboTier?: unknown;
+      suggestionId?: unknown;
     };
 
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
@@ -84,10 +99,11 @@ async function startServer() {
       return;
     }
 
-    const systemInstruction =
-      typeof body.systemInstruction === 'string' && body.systemInstruction.trim()
-        ? body.systemInstruction.trim()
-        : undefined;
+    const enriched = await enrichSystemInstructionWithSuggestion({
+      suggestionId: body.suggestionId,
+      systemInstruction: typeof body.systemInstruction === 'string' ? body.systemInstruction : undefined,
+    });
+    const systemInstruction = enriched.systemInstruction || undefined;
 
     const comboTier = typeof body.comboTier === 'string' ? body.comboTier : 'combo-fast';
     const rawHistory = Array.isArray(body.history) ? body.history : [];
@@ -169,6 +185,7 @@ async function startServer() {
       systemInstruction?: unknown;
       history?: unknown;
       comboTier?: unknown;
+      suggestionId?: unknown;
     };
 
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
@@ -180,10 +197,11 @@ async function startServer() {
       return;
     }
 
-    const systemInstruction =
-      typeof body.systemInstruction === 'string' && body.systemInstruction.trim()
-        ? body.systemInstruction.trim()
-        : undefined;
+    const enriched = await enrichSystemInstructionWithSuggestion({
+      suggestionId: body.suggestionId,
+      systemInstruction: typeof body.systemInstruction === 'string' ? body.systemInstruction : undefined,
+    });
+    const systemInstruction = enriched.systemInstruction || undefined;
 
     const comboTier = typeof body.comboTier === 'string' ? body.comboTier : 'combo-fast';
     const rawHistory = Array.isArray(body.history) ? body.history : [];

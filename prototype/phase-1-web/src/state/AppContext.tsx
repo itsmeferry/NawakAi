@@ -298,7 +298,8 @@ interface AppContextValue {
     text: string,
     attachments?: AttachmentItem[],
     simulateError?: boolean,
-    toolMode?: ComposerToolMode | null
+    toolMode?: ComposerToolMode | null,
+    suggestionId?: string
   ) => void;
   retryLastMessage: (conversationId: string) => void;
   regenerateAssistantMessage: (conversationId: string, messageId: string) => void;
@@ -1209,6 +1210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     filterOldErrors?: boolean;
     replaceMessageId?: string;
     historyOverride?: { role: 'user' | 'assistant'; content: string }[];
+    suggestionId?: string;
   }) => {
     clearReplyTimers();
     replyAbortRef.current?.abort();
@@ -1321,6 +1323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             nickname: persisted.onboarding.nickname,
             themeName: activeColorTheme.name,
             signal: abortController.signal,
+            suggestionId: params.suggestionId,
           }),
           minUiPause,
         ]);
@@ -1425,7 +1428,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     text: string,
     attachments: AttachmentItem[] = [],
     simulateError = false,
-    toolMode?: ComposerToolMode | null
+    toolMode?: ComposerToolMode | null,
+    suggestionId?: string
   ) => {
     const clean = text.trim();
     if (!clean) return;
@@ -1474,6 +1478,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toolMode: effectiveTool ?? null,
       simulateError,
       historyOverride: priorHistory,
+      suggestionId,
     });
   };
 

@@ -1,0 +1,344 @@
+import { serverConfig } from './config.ts';
+
+export type PromptSurface = 'NGOBROL' | 'STUDIO';
+
+export interface PromptTemplateRecord {
+  id: string;
+  slug: string;
+  act_title: string;
+  pill_label: string;
+  surface: PromptSurface;
+  category: string;
+  prompt_body: string;
+  starter_text: string | null;
+  icon: string;
+  is_featured: boolean;
+  is_custom: boolean;
+}
+
+export interface DynamicSuggestionPill {
+  id: string;
+  label: string;
+  icon: string;
+  surface: PromptSurface;
+  starterText: string;
+}
+
+export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
+  // NGOBROL (6 curated Indonesian pills)
+  {
+    id: 'seed-ngobrol-rangkum-cepat',
+    slug: 'nawak-rangkum-cepat',
+    act_title: 'Ringkasan Eksekutif Cepat',
+    pill_label: 'Rangkum Cepat',
+    surface: 'NGOBROL',
+    category: 'summary',
+    prompt_body:
+      'Bertindak sebagai analis ringkas yang teliti. Saring teks atau topik pengguna menjadi: (1) Intisari 2 kalimat, (2) 3–5 poin kunci berurutan, dan (3) langkah tindak lanjut praktis. Gunakan bahasa Indonesia yang lugas dan mudah dipindai.',
+    starter_text: 'Rangkum poin penting dari: ',
+    icon: 'file-text',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-susun-todo',
+    slug: 'nawak-susun-todo',
+    act_title: 'Perencana Daftar Tugas',
+    pill_label: 'Susun To-Do',
+    surface: 'NGOBROL',
+    category: 'productivity',
+    prompt_body:
+      'Susun daftar tugas (to-do checklist) yang realistis dan terprioritas. Pecah tujuan pengguna menjadi langkah konkret dengan format checkbox `- [ ]`, tandai urutan prioritas, dan beri estimasi waktu singkat untuk tiap langkah.',
+    starter_text: 'Susun to-do prioritas untuk: ',
+    icon: 'check-square',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-bantu-balas',
+    slug: 'nawak-bantu-balas',
+    act_title: 'Asisten Balasan Pesan',
+    pill_label: 'Bantu Balas',
+    surface: 'NGOBROL',
+    category: 'writing',
+    prompt_body:
+      'Buat 2 versi balasan pesan atau email yang sopan, alami, dan tepat sasaran dalam bahasa Indonesia: (1) versi hangat/santai dan (2) versi ringkas profesional. Hindari basa-basi berlebihan.',
+    starter_text: 'Bantu buatkan balasan sopan untuk pesan: ',
+    icon: 'message-square',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-cek-fakta',
+    slug: 'nawak-cek-fakta',
+    act_title: 'Verifikasi Fakta & Klaim',
+    pill_label: 'Cek Fakta',
+    surface: 'NGOBROL',
+    category: 'research',
+    prompt_body:
+      'Evaluasi klaim pengguna secara objektif dan berimbang. Pisahkan antara fakta yang jelas, bagian yang perlu verifikasi tambahan, dan potensi bias atau salah kaprah. Jika tidak yakin, nyatakan dengan jujur.',
+    starter_text: 'Cek kebenaran dan konteks dari: ',
+    icon: 'search',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-tulis-caption',
+    slug: 'nawak-tulis-caption',
+    act_title: 'Penulis Caption Kreatif',
+    pill_label: 'Buat Caption',
+    surface: 'NGOBROL',
+    category: 'writing',
+    prompt_body:
+      'Tulis 3 variasi caption media sosial yang segar, ringkas, dan punya ajakan interaksi natural sesuai konteks pengguna. Hindari bahasa kaku atau terlalu banyak tanda seru.',
+    starter_text: 'Buatkan 3 caption menarik tentang: ',
+    icon: 'sparkles',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-ide-segar',
+    slug: 'nawak-ide-segar',
+    act_title: 'Brainstorm Ide Praktis',
+    pill_label: 'Cari Ide',
+    surface: 'NGOBROL',
+    category: 'brainstorm',
+    prompt_body:
+      'Hasilkan 5 ide yang langsung bisa dieksekusi dengan tingkat usaha bertahap (mulai dari langkah paling cepat hari ini). Jelaskan nilai utama setiap ide dalam satu kalimat padat.',
+    starter_text: 'Beri ide praktis untuk: ',
+    icon: 'lightbulb',
+    is_featured: true,
+    is_custom: true,
+  },
+
+  // STUDIO (6 curated Indonesian pills)
+  {
+    id: 'seed-studio-buat-webapp',
+    slug: 'nawak-buat-webapp',
+    act_title: 'Arsitek Web App Modern',
+    pill_label: 'Buat Web App',
+    surface: 'STUDIO',
+    category: 'web',
+    prompt_body:
+      'Bertindak sebagai Senior Frontend Architect. Rancang aplikasi web responsif (React + TypeScript + Tailwind CSS) lengkap dengan struktur file rapi, komponen modular, state yang bersih, dan kode siap jalan.',
+    starter_text: 'Buat aplikasi web untuk ',
+    icon: 'globe',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-studio-game-2d',
+    slug: 'nawak-game-2d-cepat',
+    act_title: 'Desainer Game 2D Web',
+    pill_label: 'Game 2D Cepat',
+    surface: 'STUDIO',
+    category: 'game',
+    prompt_body:
+      'Rancang game 2D ringan berbasis Canvas/TypeScript dengan loop permainan 60/120Hz yang stabil, kontrol responsif (sentuh & keyboard), sistem skor, kondisi mulai/ulang, dan arsitektur file terpisah.',
+    starter_text: 'Buat game 2D sederhana bertema ',
+    icon: 'gamepad-2',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-studio-audit-kode',
+    slug: 'nawak-audit-kode',
+    act_title: 'Auditor Kualitas Kode',
+    pill_label: 'Audit Kode',
+    surface: 'STUDIO',
+    category: 'debug',
+    prompt_body:
+      'Lakukan audit kode menyeluruh: cari potensi bug, masalah performa, celah keamanan, dan edge case. Berikan prioritas temuan serta contoh perbaikan kode yang minimal dan jelas.',
+    starter_text: 'Audit dan perbaiki masalah pada kode: ',
+    icon: 'shield-check',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-studio-desain-ui',
+    slug: 'nawak-desain-ui',
+    act_title: 'Desainer UI Material 3',
+    pill_label: 'Desain UI',
+    surface: 'STUDIO',
+    category: 'ui',
+    prompt_body:
+      'Rancang antarmuka modern yang bersih, lega, kontras tinggi, dan responsif di layar HP maupun desktop. Susun hirarki tipografi, palet warna konsisten, dan struktur komponen siap implementasi.',
+    starter_text: 'Rancang tampilan UI modern untuk ',
+    icon: 'layout',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-studio-skema-sql',
+    slug: 'nawak-skema-sql',
+    act_title: 'Arsitek Database SQL',
+    pill_label: 'Skema SQL',
+    surface: 'STUDIO',
+    category: 'database',
+    prompt_body:
+      'Rancang skema PostgreSQL/Supabase produksi lengkap dengan relasi foreign key, indeks performa, constraint validasi, serta aturan Row Level Security (RLS) yang aman.',
+    starter_text: 'Buat skema database SQL untuk ',
+    icon: 'database',
+    is_featured: true,
+    is_custom: true,
+  },
+  {
+    id: 'seed-studio-refactor-cepat',
+    slug: 'nawak-refactor-cepat',
+    act_title: 'Refaktor Kode Bersih',
+    pill_label: 'Rapikan Kode',
+    surface: 'STUDIO',
+    category: 'coding',
+    prompt_body:
+      'Refaktor kode agar lebih mudah dibaca, modular, aman secara tipe (TypeScript ketat), dan bebas duplikasi tanpa mengubah perilaku utama yang sudah berjalan.',
+    starter_text: 'Rapikan dan refaktor bagian kode: ',
+    icon: 'code-2',
+    is_featured: true,
+    is_custom: true,
+  },
+];
+
+function supabaseHeaders(): Record<string, string> {
+  return {
+    apikey: serverConfig.supabaseServiceRoleKey,
+    Authorization: `Bearer ${serverConfig.supabaseServiceRoleKey}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+function toPill(row: PromptTemplateRecord): DynamicSuggestionPill {
+  return {
+    id: row.id,
+    label: row.pill_label,
+    icon: row.icon || 'sparkles',
+    surface: row.surface,
+    starterText: row.starter_text || '',
+  };
+}
+
+const seedById = new Map<string, PromptTemplateRecord>(
+  CURATED_SEED_TEMPLATES.map((t) => [t.id, t])
+);
+
+export async function getSuggestionsBySurface(
+  surface: PromptSurface,
+  limit = 6
+): Promise<DynamicSuggestionPill[]> {
+  const safeLimit = Math.max(1, Math.min(8, limit));
+
+  if (serverConfig.supabaseEnabled) {
+    try {
+      const url =
+        `${serverConfig.supabaseUrl}/rest/v1/prompt_templates` +
+        `?surface=eq.${encodeURIComponent(surface)}` +
+        `&is_featured=eq.true` +
+        `&order=is_custom.desc,updated_at.desc` +
+        `&limit=${safeLimit}` +
+        `&select=id,slug,act_title,pill_label,surface,category,prompt_body,starter_text,icon,is_featured,is_custom`;
+      const res = await fetch(url, { headers: supabaseHeaders() });
+      if (res.ok) {
+        const rows = (await res.json()) as PromptTemplateRecord[];
+        if (Array.isArray(rows) && rows.length > 0) {
+          return rows.map(toPill);
+        }
+      }
+    } catch {
+      // Fall back cleanly to curated local seeds if table is not yet migrated or unreachable
+    }
+  }
+
+  return CURATED_SEED_TEMPLATES.filter((t) => t.surface === surface)
+    .slice(0, safeLimit)
+    .map(toPill);
+}
+
+export async function getPromptTemplateById(id: string): Promise<PromptTemplateRecord | null> {
+  const cleanId = id.trim();
+  if (!cleanId) return null;
+
+  const seedHit = seedById.get(cleanId);
+  if (seedHit) return seedHit;
+
+  if (serverConfig.supabaseEnabled) {
+    try {
+      const url =
+        `${serverConfig.supabaseUrl}/rest/v1/prompt_templates` +
+        `?id=eq.${encodeURIComponent(cleanId)}` +
+        `&limit=1` +
+        `&select=id,slug,act_title,pill_label,surface,category,prompt_body,starter_text,icon,is_featured,is_custom`;
+      const res = await fetch(url, { headers: supabaseHeaders() });
+      if (res.ok) {
+        const rows = (await res.json()) as PromptTemplateRecord[];
+        if (Array.isArray(rows) && rows[0]) {
+          return rows[0];
+        }
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+export async function searchPromptTemplates(
+  query: string,
+  surface?: PromptSurface,
+  limit = 5
+): Promise<PromptTemplateRecord[]> {
+  const q = query.trim().toLowerCase();
+  const safeLimit = Math.max(1, Math.min(12, limit));
+
+  if (serverConfig.supabaseEnabled && q.length >= 2) {
+    try {
+      const surfaceFilter = surface ? `&surface=eq.${encodeURIComponent(surface)}` : '';
+      const encoded = encodeURIComponent(`*${q.replace(/[,()*]/g, '')}*`);
+      const url =
+        `${serverConfig.supabaseUrl}/rest/v1/prompt_templates` +
+        `?or=(act_title.ilike.${encoded},pill_label.ilike.${encoded},category.ilike.${encoded},prompt_body.ilike.${encoded})` +
+        `${surfaceFilter}&order=is_featured.desc,updated_at.desc&limit=${safeLimit}` +
+        `&select=id,slug,act_title,pill_label,surface,category,prompt_body,starter_text,icon,is_featured,is_custom`;
+      const res = await fetch(url, { headers: supabaseHeaders() });
+      if (res.ok) {
+        const rows = (await res.json()) as PromptTemplateRecord[];
+        if (Array.isArray(rows) && rows.length > 0) {
+          return rows;
+        }
+      }
+    } catch {
+      // Fall back to local search
+    }
+  }
+
+  return CURATED_SEED_TEMPLATES.filter((t) => {
+    if (surface && t.surface !== surface) return false;
+    if (!q) return true;
+    return (
+      t.act_title.toLowerCase().includes(q) ||
+      t.pill_label.toLowerCase().includes(q) ||
+      t.category.toLowerCase().includes(q) ||
+      t.prompt_body.toLowerCase().includes(q)
+    );
+  }).slice(0, safeLimit);
+}
+
+export async function enrichSystemInstructionWithSuggestion(params: {
+  suggestionId?: unknown;
+  systemInstruction?: string;
+}): Promise<{ systemInstruction: string; appliedTemplateSlug: string | null }> {
+  const base = (params.systemInstruction ?? '').trim();
+  const rawId = typeof params.suggestionId === 'string' ? params.suggestionId.trim() : '';
+  if (!rawId) {
+    return { systemInstruction: base, appliedTemplateSlug: null };
+  }
+
+  const tpl = await getPromptTemplateById(rawId);
+  if (!tpl) {
+    return { systemInstruction: base, appliedTemplateSlug: null };
+  }
+
+  const merged = base
+    ? `${base}\n\n[Panduan tugas tambahan]:\n${tpl.prompt_body}`
+    : tpl.prompt_body;
+  return { systemInstruction: merged, appliedTemplateSlug: tpl.slug };
+}
