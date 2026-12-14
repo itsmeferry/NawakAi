@@ -8,15 +8,24 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
 
 ## Arsitektur Workflow & Rules Pengerjaan
 
-### 1. Alur Eksekusi Dual-Mode (`Client → BFF → OmniRoute`)
+### 1. Poin 1 — Arsitektur Sistem (`App → BFF → OmniRoute → Storage → SSE`)
 
-- **NawakAi App (`prototype/phase-1-web/src/services/intentRouter.ts`)**: Klasifikasi lokal tanpa panggilan LLM menentukan `executionMode`:
-  - **`fast_agent`**: Chat harian, NawakVoice, atau maksimal 1 *tool* tunggal (`maxAgentLoops: 1`, `preferLowLatency: true`).
-  - **`agentic_full`**: Proyek NawakStudio, Riset Mendalam, atau aksi berisiko tinggi (`Orchestrator → Planner → Specialist → QA Reviewer`, `maxAgentLoops: 5`).
-- **NawakAi BFF (Control Plane)**: Menangani Auth/Sesi, Database CRUD, Object Storage (*presigned URL*), Rate Limit/Quota, dan Job Queue persisten.
-- **OmniRoute (`agent-itsmefsw` — Execution Plane)**: Menjalankan Auto-Combo model, rotasi API key, `/a2a`, dan 25 MCP Tools via SSE streaming.
+- **NawakAi App (`prototype/phase-1-web/`)**: Mengirim prompt, suara, dan lampiran (*presigned URL*) tanpa menyimpan API key apa pun di sisi *client*.
+- **NawakAi BFF (Control Plane)**: Menangani Auth/Sesi, Database CRUD (Postgres), Object Storage (S3/R2), Rate Limit/Quota, dan Job Queue persisten (`queued → running → validating → completed`).
+- **OmniRoute (`agent-itsmefsw` — Execution Plane)**: Menerima request dari BFF lewat `/a2a`, menjalankan Auto-Combo model, rotasi API key, **25 MCP Tools**, dan mengirim tugas *build* ke **Sandbox**.
+- **DB & Storage → SSE & Artefak**: Output file (PDF, DOCX, XLSX, gambar, APK) disimpan permanen di Object Storage, lalu respons di-*stream* via SSE ke Web Worker (`nawakWorker.ts`) agar UI tetap 120Hz.
 
-### 2. Rules Pengerjaan per Phase
+### 2. Poin 2 — Alur Dual-Mode 9 Agen (`intentRouter.ts`)
+
+- **`Intent Analyst`** di `prototype/phase-1-web/src/services/intentRouter.ts` menentukan `executionMode` secara lokal (tanpa memanggil LLM):
+- **Jalur Cepat (`fast_agent`)**: Dipakai untuk chat harian, suara *NawakVoice* (target TTFA `<800 ms`), atau maksimal 1 *tool* tunggal (*Buat Gambar* / ekspor dokumen).
+  - Alur agen: `Intent Analyst` (atau `Voice Interface Agent` → `Intent Analyst`) → `Ngobrol Specialist` (+ 1 MCP *tool* bila perlu).
+  - Melewati `Orchestrator` dan `Planner` (`maxAgentLoops: 1`, `preferLowLatency: true`).
+- **Jalur Penuh (`agentic_full`)**: Dipakai untuk proyek *NawakStudio*, mode *Riset Mendalam*, atau aksi berisiko tinggi (`requiresApproval: true`).
+  - Alur agen: `Intent Analyst` → `Orchestrator` → `Planner` → Spesialis (`Studio Engineer` / `Research Agent`) → `QA Reviewer` (validasi & *retry* otomatis bila gagal, `maxAgentLoops: 5`).
+- **Agen Pendukung**: `Memory & Context Agent` aktif di kedua jalur hanya jika fitur *memory opt-in* diaktifkan oleh pengguna.
+
+### 3. Rules Pengerjaan per Phase
 
 - **Keamanan & Batas Klien**: *Zero* API key/credential di `prototype/phase-1-web/`. Semua request AI, storage, dan repo wajib melewati BFF dengan validasi token serta *approval gate* untuk aksi berisiko tinggi.
 - **Performa & UI**: Jaga rendering 120Hz (hindari `backdrop-filter` per kartu scroll, gunakan *debounce* storage, jaga `Capacitor.isNativePlatform()`). Istilah teknis internal (OmniRoute, `/a2a`, `agent-itsmefsw`) tidak ditampilkan di UI utama pengguna.
