@@ -8,6 +8,22 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.11-beta] - 2026-12-13
+
+### Added
+- **Nawak Clone 11-Stage Autonomous Suite (`SkillsView.tsx`, `AppContext.tsx`, `demoData.ts`):** Menyatukan 11 tahap workflow dari `replica-skill` (`replica-recon` → `replica-deploy`) ke dalam satu skill unggulan **Nawak Clone** yang disorot di bagian paling atas halaman Skills, lengkap dengan sakelar `Auto-Pipeline`, sheet detail 11 tahap, serta eksekusi latar belakang non-blocking terhubung ke **Tasks**.
+- **10 Bahasa Aplikasi & Bahasa Pintar (`i18n.ts`, `OnboardingFlow.tsx`, seluruh komponen UI):** Memperluas pilihan bahasa menjadi 10 opsi (`Bahasa Pintar` / *Smart Language*, `Indonesia`, `English`, `Melayu`, `Basa Jawa`, `日本語`, `한국어`, `中文`, `العربية`, dan `Español`) beserta pelokalan `SPEECH_LOCALES` untuk pengenalan suara dan text-to-speech.
+- **Material You 14 Seed & Auto-Hide Tema (`tokens.ts`, `SettingsViews.tsx`):** Menambahkan lebih banyak opsi warna seed Material You menjadi 14 palet kurasi plus Kustom Seed; ketika **Dynamic Color** aktif hanya menampilkan seed Material You, dan saat nonaktif otomatis menyembunyikan seed untuk menampilkan **Palet Tema Resmi NawakAi** saja.
+- **Menu `FEEDBACK`, `Fitur Unggulan NawakAi` & Info Rilis (`SettingsViews.tsx`):** Menyusun kartu **Tentang NawakAi** yang bersih, daftar **Fitur Unggulan NawakAi**, serta grup aksi `FEEDBACK` interaktif (`Laporkan Masalah`, `Kirim Masukan & Ide`, `Tentang & Lisensi`).
+
+### Changed
+- **Pemilih Ikon Horizontal & Rapi (`SettingsViews.tsx`):** Mengubah pemilih ikon aplikasi menjadi pill kategori horizontal yang dapat digeser sejajar dengan deretan strip ikon horizontal.
+- **Blur Penuh & Hapus Multi-Pilih di Riwayat (`HistoryLibraryView.tsx`):** Memindahkan modal konfirmasi hapus via `createPortal(..., document.body)` sehingga efek `backdrop-blur-md` menutup 100% layar penuh dengan pratinjau item target yang terfokus, serta menambahkan mode pilih manual (`Pilih`, `Pilih semua`, hapus sebagian atau keseluruhan riwayat).
+- **Kebersihan Copy & Terminologi (`src/`):** Menghapus seluruh teks penanda sementara/simulasi di antarmuka pengguna.
+
+### Fixed
+- **Pencegahan Render Berulang NawakVoice (`VoiceView.tsx`, `useSpeechDictation.ts`):** Menyelesaikan error `Maximum update depth exceeded` melalui callback stabil dan pembaruan state yang terkontrol.
+
 ## [0.10.10-beta] - 2026-12-13
 
 ### Fixed

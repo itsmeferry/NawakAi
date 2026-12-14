@@ -71,7 +71,7 @@ export const MCP_TOOLS_CATALOG: McpToolDefinition[] = [
     id: 'mcp-08-studio-build',
     name: 'verify_studio_workspace',
     category: 'workspace',
-    description: 'Menjalankan simulasi verifikasi struktur dan pratinjau komponen.',
+    description: 'Menjalankan verifikasi struktur dan pratinjau komponen di workspace.',
     androidAppFunction: 'com.nawakai.fsw.appfunctions.VerifyStudioProject',
     enabled: true,
   },

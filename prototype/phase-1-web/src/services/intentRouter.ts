@@ -30,7 +30,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
 
   const requiresApproval = HIGH_IMPACT_PATTERNS.some((re) => re.test(lower));
   const approvalReason = requiresApproval
-    ? 'Permintaan menyebut aksi berdampak tinggi (publikasi/hapus/eksternal). Di Phase 1, konfirmasi eksplisit wajib sebelum simulasi dijalankan.'
+    ? 'Permintaan menyebut aksi berdampak tinggi (publikasi/hapus/eksternal). Konfirmasi eksplisit diperlukan sebelum dijalankan.'
     : undefined;
 
   if (input.forcedMode) {
@@ -49,8 +49,8 @@ export function routeIntent(input: RoutingInput): RoutingResult {
       taskPlan: isStudio
         ? [
             'Analisis tujuan & arsitektur project',
-            'Siapkan struktur file & template lokal',
-            'Tampilkan pratinjau & simulasi log build',
+            'Siapkan struktur file & template workspace',
+            'Tampilkan pratinjau & verifikasi log build',
           ]
         : [
             'Pahami konteks & lampiran pengguna',
@@ -86,13 +86,13 @@ export function routeIntent(input: RoutingInput): RoutingResult {
 
   let destination: RoutingDestination = 'NGOBROL';
   let reason =
-    'Permintaan cocok untuk respons cepat, penulisan, atau analisis ringan di NawakNgobrol (aturan lokal preview).';
+    'Permintaan cocok untuk respons cepat, penulisan, atau analisis ringan di NawakNgobrol.';
   let confidence = 0.78;
   let suggestedSkills = ['skill-copywriter', 'skill-research'];
   let taskPlan = [
     'Intent Analyst memetakan permintaan ke NawakNgobrol',
-    'Ngobrol Specialist menyusun respons bebas-alur & artifact lokal',
-    'QA Reviewer menandai output sebagai Preview mode',
+    'Ngobrol Specialist menyusun respons terstruktur & artifact siap pakai',
+    'QA Reviewer memverifikasi kejelasan keluaran',
   ];
 
   if (matchesStudio && !matchesNgobrol) {
@@ -100,11 +100,11 @@ export function routeIntent(input: RoutingInput): RoutingResult {
     reason =
       'Permintaan membutuhkan pembuatan atau perbaikan project terstruktur (kode, file tree, dan pratinjau) di NawakStudio.';
     confidence = 0.91;
-    suggestedSkills = ['skill-android-scaffold', 'skill-web-builder', 'skill-code-debug'];
+    suggestedSkills = ['skill-nawak-clone', 'skill-android-scaffold', 'skill-web-builder', 'skill-code-debug'];
     taskPlan = [
       'Intent Analyst mengklasifikasikan tugas pembangunan project',
-      'Planner menyusun daftar file demo & arsitektur',
-      'Studio Engineer menyiapkan workspace & simulasi preview',
+      'Planner menyusun daftar file & arsitektur',
+      'Studio Engineer menyiapkan workspace & pratinjau interaktif',
     ];
   } else if (matchesStudio && matchesNgobrol) {
     // Example: "buat gambar poster untuk website toko online" vs "bangun website toko online dengan ringkasan"
@@ -153,8 +153,8 @@ export function routeIntent(input: RoutingInput): RoutingResult {
   };
 }
 
-export const APP_CURRENT_VERSION = '0.10.10-beta';
-export const APP_VERSION_CODE = 27;
+export const APP_CURRENT_VERSION = '0.10.11-beta';
+export const APP_VERSION_CODE = 28;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {
@@ -320,7 +320,7 @@ export function generateLocalAssistantPayload(params: {
 
   const attachmentNote =
     atts.length > 0
-      ? `\n\nLampiran yang terbaca (lokal): ${atts.map((a) => `\`${a.name}\` (${a.sizeLabel})`).join(', ')}.`
+      ? `\n\nLampiran yang terbaca: ${atts.map((a) => `\`${a.name}\` (${a.sizeLabel})`).join(', ')}.`
       : '';
 
   let content = `Berikut rangkuman terstruktur untuk: **${clean}**${attachmentNote}\n\n• **Inti Permintaan**: Menyusun langkah konkret yang ringkas, terarah, dan langsung siap dipakai.\n• **Langkah Eksekusi**: Gunakan hasil di bawah untuk langsung diterapkan, atau ketuk **Salin** / **Bacakan** sesuai kebutuhan.\n• **Tindak Lanjut**: Bila butuh pengembangan multi-file atau prototipe UI, lanjutkan percakapan ini ke **NawakStudio**.`;
@@ -355,7 +355,7 @@ export function generateLocalAssistantPayload(params: {
     };
   } else if (params.toolMode === 'image' || lower.includes('poster') || lower.includes('gambar') || lower.includes('image')) {
     content = `Konsep visual telah dirancang sesuai palet **${params.themeName || 'Material You'}**:${attachmentNote}\n\n• **Komposisi**: Headline kontras tinggi di sepertiga atas, objek fokus simetris di tengah, dan CTA ringkas di bagian bawah.\n• **Nuansa Warna**: Latar bersih dengan aksen dinamis mengikuti tema aktif perangkat.`;
-    imagePreviewLabel = 'Pratinjau Konsep Visual Lokal (Material 3 Expressive Layout)';
+    imagePreviewLabel = 'Pratinjau Konsep Visual (Material 3 Expressive Layout)';
   } else if (lower.includes('caption') || lower.includes('instagram')) {
     content = `Berikut 3 variasi caption siap pakai untuk permintaan Anda:${attachmentNote}\n\n1. **Ringkas & Hangat**\n"Mulai hari dengan langkah kecil yang konsisten. Cerita baru selalu berawal dari kebiasaan sederhana."\n\n2. **Informatif**\n"Dirancang untuk alur kerja yang lebih tenang—satu tempat untuk ide, catatan, dan eksekusi."\n\n3. **Ajakan Interaksi**\n"Bagian mana yang paling sering Anda kerjakan lebih dulu pagi ini? Tulis di kolom komentar."`;
     artifact = {

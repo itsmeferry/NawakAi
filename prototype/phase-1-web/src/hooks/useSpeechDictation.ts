@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ResolvedLanguageCode } from '../types/nawakai';
+import { SPEECH_LOCALES } from '../utils/i18n';
 import {
   isNativeApp,
   startNativeSpeechDictation,
@@ -37,7 +39,7 @@ interface SpeechRecognitionLike {
 }
 
 export interface UseSpeechDictationOptions {
-  language: 'id' | 'en';
+  language: ResolvedLanguageCode;
   reducedMotion: boolean;
   onStopCommit: (transcript: string) => void;
   onSendCommit: (transcript: string) => void;
@@ -55,6 +57,8 @@ function buildInitialBars(): number[] {
   return Array.from({ length: BAR_COUNT }, (_, idx) => Math.max(0.14, ENVELOPE_WEIGHTS[idx] * 0.25));
 }
 
+const INITIAL_BARS = buildInitialBars();
+
 export function useSpeechDictation({
   language,
   reducedMotion,
@@ -67,7 +71,16 @@ export function useSpeechDictation({
   const [isDictating, setIsDictating] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [statusHint, setStatusHint] = useState('');
-  const [barLevels, setBarLevels] = useState<number[]>(buildInitialBars);
+  const [barLevels, setBarLevels] = useState<number[]>(INITIAL_BARS);
+
+  const onStopCommitRef = useRef(onStopCommit);
+  onStopCommitRef.current = onStopCommit;
+  const onSendCommitRef = useRef(onSendCommit);
+  onSendCommitRef.current = onSendCommit;
+  const onInfoToastRef = useRef(onInfoToast);
+  onInfoToastRef.current = onInfoToast;
+  const onErrorStateRef = useRef(onErrorState);
+  onErrorStateRef.current = onErrorState;
 
   const isDictatingRef = useRef(false);
   const transcriptRef = useRef('');
@@ -211,28 +224,38 @@ export function useSpeechDictation({
 
   const stopAndCommit = useCallback(
     (mode: 'edit' | 'send' | 'cancel') => {
+      const wasActive =
+        isDictatingRef.current ||
+        transcriptRef.current.length > 0 ||
+        finalSegmentsRef.current.length > 0;
       const text = transcriptRef.current.trim();
       isDictatingRef.current = false;
-      setIsDictating(false);
       cleanupResources();
-      setBarLevels(buildInitialBars());
-      setStatusHint('');
 
       if (mode === 'cancel') {
         transcriptRef.current = '';
         finalSegmentsRef.current = '';
-        setLiveTranscript('');
+        if (wasActive) {
+          setIsDictating(false);
+          setBarLevels(INITIAL_BARS);
+          setStatusHint('');
+          setLiveTranscript('');
+        }
         return;
       }
+
+      setIsDictating(false);
+      setBarLevels(INITIAL_BARS);
+      setStatusHint('');
 
       if (mode === 'send') {
         transcriptRef.current = '';
         finalSegmentsRef.current = '';
         setLiveTranscript('');
         if (text) {
-          onSendCommit(text);
+          onSendCommitRef.current(text);
         } else {
-          onInfoToast?.(
+          onInfoToastRef.current?.(
             language === 'en'
               ? 'No speech captured yet. Please speak or type your message.'
               : 'Belum ada suara yang tertangkap. Silakan bicara atau ketik pesan.'
@@ -246,10 +269,10 @@ export function useSpeechDictation({
       finalSegmentsRef.current = '';
       setLiveTranscript('');
       if (text) {
-        onStopCommit(text);
+        onStopCommitRef.current(text);
       }
     },
-    [cleanupResources, language, onInfoToast, onSendCommit, onStopCommit]
+    [cleanupResources, language]
   );
 
   const startDictation = useCallback(async () => {
@@ -266,7 +289,7 @@ export function useSpeechDictation({
     setIsDictating(true);
     startWaveformLoop();
 
-    const locale = language === 'en' ? 'en-US' : 'id-ID';
+    const locale = SPEECH_LOCALES[language] || 'id-ID';
 
     if (isNativeApp()) {
       isNativeSessionRef.current = true;
@@ -296,12 +319,12 @@ export function useSpeechDictation({
             isDictatingRef.current = false;
             setIsDictating(false);
             cleanupResources();
-            setBarLevels(buildInitialBars());
+            setBarLevels(INITIAL_BARS);
             setStatusHint('');
-            if (onErrorState) {
-              onErrorState(errMsg);
+            if (onErrorStateRef.current) {
+              onErrorStateRef.current(errMsg);
             } else {
-              onInfoToast?.(errMsg);
+              onInfoToastRef.current?.(errMsg);
             }
           } else if (evt.state === 'stopped' && isDictatingRef.current) {
             stopAndCommit('edit');
@@ -317,7 +340,7 @@ export function useSpeechDictation({
       isDictatingRef.current = false;
       setIsDictating(false);
       cleanupResources();
-      setBarLevels(buildInitialBars());
+      setBarLevels(INITIAL_BARS);
       setStatusHint('');
       if (!nativeErrorHandled) {
         const fallbackMsg =
@@ -328,10 +351,10 @@ export function useSpeechDictation({
             : language === 'en'
               ? 'Speech recognition unavailable on this device — use keyboard input.'
               : 'Layanan pengenalan suara Google belum tersedia — gunakan input teks.';
-        if (onErrorState) {
-          onErrorState(fallbackMsg);
+        if (onErrorStateRef.current) {
+          onErrorStateRef.current(fallbackMsg);
         } else {
-          onInfoToast?.(fallbackMsg);
+          onInfoToastRef.current?.(fallbackMsg);
         }
       }
       return;
@@ -418,7 +441,11 @@ export function useSpeechDictation({
           : 'Gagal memulai pengenalan suara'
       );
     }
-  }, [cleanupResources, language, onErrorState, onInfoToast, startWaveformLoop, stopAndCommit]);
+  }, [autoCommitSilenceMs, cleanupResources, language, startWaveformLoop, stopAndCommit]);
+
+  const stopToEdit = useCallback(() => stopAndCommit('edit'), [stopAndCommit]);
+  const stopAndSend = useCallback(() => stopAndCommit('send'), [stopAndCommit]);
+  const cancelDictation = useCallback(() => stopAndCommit('cancel'), [stopAndCommit]);
 
   return {
     isDictating,
@@ -426,8 +453,8 @@ export function useSpeechDictation({
     statusHint,
     barLevels,
     startDictation,
-    stopToEdit: () => stopAndCommit('edit'),
-    stopAndSend: () => stopAndCommit('send'),
-    cancelDictation: () => stopAndCommit('cancel'),
+    stopToEdit,
+    stopAndSend,
+    cancelDictation,
   };
 }

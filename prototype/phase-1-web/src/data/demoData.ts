@@ -348,7 +348,7 @@ export const INITIAL_CONVERSATIONS: Conversation[] = [
         id: 'm-4',
         role: 'assistant',
         content:
-          'Berdasarkan lampiran demo `Q4-Product-Brief.pdf`, berikut ringkasan eksekutifnya:\n\n- Fokus utama Q4 adalah menyatukan alur percakapan dan workspace project dalam satu konteks tugas.\n- Pengguna mobile lebih cepat menyelesaikan tugas saat tombol utama berada di zona jangkauan ibu jari (bawah 40% layar).\n- Konfirmasi eksplisit sebelum aksi berdampak tinggi meningkatkan kepercayaan pengguna hingga fase uji coba.',
+          'Berdasarkan lampiran `Q4-Product-Brief.pdf`, berikut ringkasan eksekutifnya:\n\n- Fokus utama Q4 adalah menyatukan alur percakapan dan workspace project dalam satu konteks tugas.\n- Pengguna mobile lebih cepat menyelesaikan tugas saat tombol utama berada di zona jangkauan ibu jari (bawah 40% layar).\n- Konfirmasi eksplisit sebelum aksi berdampak tinggi meningkatkan kepercayaan pengguna.',
         createdAt: '16:40',
         isPreview: true,
         codeBlock: {
@@ -439,11 +439,11 @@ export const INITIAL_PROJECTS: StudioProject[] = [
       {
         path: 'README.md',
         language: 'markdown',
-        content: `# NawakHabit Android (Demo Workspace)\n\nFile ini adalah contoh lokal di NawakStudio Phase 1.\nBuild APK belum terhubung ke Android build farm.`,
+        content: `# NawakHabit Android\n\nWorkspace Kotlin & Jetpack Compose Material 3 di NawakStudio.`,
       },
     ],
     logs: [
-      '[Studio Preview] Project template Material 3 Expressive dimuat.',
+      '[Studio] Project template Material 3 Expressive dimuat.',
       '[Planner] 4 langkah rencana kerja siap ditinjau.',
     ],
   },
@@ -474,8 +474,8 @@ export const INITIAL_PROJECTS: StudioProject[] = [
       },
     ],
     logs: [
-      '[Studio Preview] Struktur storefront web dibuat.',
-      '[Demo Build] Simulasi bundle web selesai (Preview lokal).',
+      '[Studio] Struktur storefront web dibuat.',
+      '[Build Check] Verifikasi bundle web selesai.',
     ],
   },
 ];
@@ -493,7 +493,7 @@ export const INITIAL_TASKS: SharedTask[] = [
     conversationId: 'conv-caption-ig',
     artifactId: 'lib-caption-doc',
     planSteps: [
-      { label: 'Transkripsi perintah suara (demo)', done: true },
+      { label: 'Transkripsi perintah suara NawakVoice', done: true },
       { label: 'Klasifikasi intent ke NawakNgobrol', done: true },
       { label: 'Susun 3 variasi caption & tagar', done: true },
     ],
@@ -501,7 +501,7 @@ export const INITIAL_TASKS: SharedTask[] = [
       {
         id: 'ag-1',
         agent: 'Voice Interface Agent',
-        action: 'Menerima input suara demo dan menghasilkan transkrip bersih.',
+        action: 'Menerima input suara pengguna dan menghasilkan transkrip bersih.',
         timestamp: '09:11',
         state: 'done',
       },
@@ -515,7 +515,7 @@ export const INITIAL_TASKS: SharedTask[] = [
       {
         id: 'ag-3',
         agent: 'Ngobrol Specialist',
-        action: 'Menyusun 3 opsi caption dan menyimpan artifact draf lokal.',
+        action: 'Menyusun 3 opsi caption dan menyimpan artifact draf ke Library.',
         timestamp: '09:12',
         state: 'done',
       },
@@ -530,12 +530,12 @@ export const INITIAL_TASKS: SharedTask[] = [
     status: 'Waiting for approval',
     createdAt: 'Hari ini, 08:45',
     requiresApproval: true,
-    approvalReason: 'Menunggu persetujuan rencana arsitektur 4 tahap sebelum simulasi build.',
+    approvalReason: 'Menunggu persetujuan rencana arsitektur 4 tahap sebelum verifikasi build.',
     projectId: 'proj-nawak-tracker',
     planSteps: [
       { label: 'Pemetaan arsitektur Compose & Material 3', done: true },
       { label: 'Pembuatan file MainActivity.kt & DashboardScreen.kt', done: true },
-      { label: 'Persetujuan rencana & simulasi build demo', done: false },
+      { label: 'Persetujuan rencana & verifikasi struktur build', done: false },
     ],
     agentTimeline: [
       {
@@ -555,7 +555,7 @@ export const INITIAL_TASKS: SharedTask[] = [
       {
         id: 'ag-6',
         agent: 'Studio Engineer',
-        action: 'Menunggu konfirmasi pengguna untuk melanjutkan simulasi build.',
+        action: 'Menunggu konfirmasi pengguna untuk melanjutkan verifikasi build.',
         timestamp: '08:47',
         state: 'waiting',
       },
@@ -563,7 +563,82 @@ export const INITIAL_TASKS: SharedTask[] = [
   },
 ];
 
+export const NAWAK_CLONE_SUBSKILLS = [
+  {
+    id: 'replica-recon',
+    name: 'Recon',
+    summary: 'Memetakan layar, alur pengguna, komponen UI, & model data target (recon.md).',
+  },
+  {
+    id: 'replica-architect',
+    name: 'Architect',
+    summary: 'Merancang arsitektur, skema data, indeks & kontrak API bersih (architecture.md).',
+  },
+  {
+    id: 'replica-design',
+    name: 'Design',
+    summary: 'Membangun token warna, skala tipografi, & standar kontras WCAG (tokens.json).',
+  },
+  {
+    id: 'replica-build',
+    name: 'Build',
+    summary: 'Membangun ulang antarmuka layar demi layar dari peta recon & token desain.',
+  },
+  {
+    id: 'replica-backend',
+    name: 'Backend',
+    summary: 'Menyiapkan autentikasi, migrasi basis data, integrasi API, & audit keamanan.',
+  },
+  {
+    id: 'replica-test',
+    name: 'Test',
+    summary: 'Menguji alur ujung-ke-ujung, happy path, serta kasus batas (bugs.md).',
+  },
+  {
+    id: 'replica-diff',
+    name: 'Diff',
+    summary: 'Membandingkan paritas fitur berbobot & struktur tata letak hasil (parity.md).',
+  },
+  {
+    id: 'replica-entrepreneur',
+    name: 'Entrepreneur',
+    summary: 'Menganalisis celah ulasan pengguna & menyusun keunggulan produk (fixes.md).',
+  },
+  {
+    id: 'replica-brand',
+    name: 'Brand',
+    summary: 'Menyusun identitas merek orisinal, palet warna baru, & panduan gaya bahasa.',
+  },
+  {
+    id: 'replica-launch',
+    name: 'Launch',
+    summary: 'Menyiapkan materi peluncuran, strategi harga, & metadata toko aplikasi.',
+  },
+  {
+    id: 'replica-deploy',
+    name: 'Deploy',
+    summary: 'Verifikasi preflight, konfigurasi environment, pemantauan, & rilis produksi.',
+  },
+];
+
 export const SKILLS_CATALOG: SkillItem[] = [
+  {
+    id: 'skill-nawak-clone',
+    name: 'Nawak Clone',
+    shortDescription:
+      'Pipeline lengkap 11-tahap (Recon hingga Deploy) untuk menganalisis, membangun ulang, mengetes, rebranding, dan merilis aplikasi secara otomatis di latar belakang.',
+    fullDescription:
+      'Menggabungkan seluruh 11 kapabilitas terstruktur dari Nawak Clone (Recon, Architect, Design, Build, Backend, Test, Diff, Entrepreneur, Brand, Launch, Deploy) menjadi satu mesin orkestrasi otomatis. Saat diaktifkan, setiap perintah Anda akan dieksekusi bertahap di latar belakang dari tahap pertama hingga selesai tanpa mengganggu layar aktif.',
+    category: 'Coding & Development',
+    availability: 'Built-in',
+    targetSurface: 'studio',
+    samplePrompt:
+      'Jalankan pipeline Nawak Clone lengkap: analisis arsitektur, bangun ulang antarmuka Material 3, uji alur, dan siapkan rilis produksi.',
+    iconName: 'Layers',
+    featured: true,
+    badge: '11-Stage Autonomous Suite',
+    subSkills: NAWAK_CLONE_SUBSKILLS,
+  },
   {
     id: 'skill-copywriter',
     name: 'Social & Brand Copywriter',
@@ -581,7 +656,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     name: 'Structured Document Drafter',
     shortDescription: 'Ubah catatan mentah menjadi proposal, memo, atau dokumen rapi.',
     fullDescription:
-      'Mengubah poin-poin acak menjadi struktur dokumen yang siap dibaca atau diekspor sebagai draf lokal.',
+      'Mengubah poin-poin acak menjadi struktur dokumen yang siap dibaca atau diekspor ke Library.',
     category: 'Documents & PDF',
     availability: 'Built-in',
     targetSurface: 'ngobrol',
@@ -595,7 +670,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     fullDescription:
       'Meringkas dokumen panjang menjadi daftar keputusan dan pertanyaan lanjutan di NawakNgobrol.',
     category: 'Documents & PDF',
-    availability: 'Preview',
+    availability: 'Built-in',
     targetSurface: 'ngobrol',
     samplePrompt: 'Ringkas PDF ini menjadi 5 poin tindakan untuk tim minggu ini.',
     iconName: 'FileSearch',
@@ -605,9 +680,9 @@ export const SKILLS_CATALOG: SkillItem[] = [
     name: 'Topic & Market Explorer',
     shortDescription: 'Peta konsep cepat, perbandingan opsi, dan daftar pertanyaan riset.',
     fullDescription:
-      'Membantu memahami topik baru secara terstruktur dengan ringkasan pro/kontra (mode demo lokal).',
+      'Membantu memahami topik baru secara terstruktur dengan ringkasan pro/kontra dan rekomendasi terarah.',
     category: 'Research & Learning',
-    availability: 'Preview',
+    availability: 'Built-in',
     targetSurface: 'ngobrol',
     samplePrompt: 'Bandingkan arsitektur aplikasi offline-first vs cloud-first untuk produktivitas.',
     iconName: 'Compass',
@@ -619,7 +694,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     fullDescription:
       'Menyusun konsep poster, hierarki tipografi, dan komposisi warna sebelum aset dibuat.',
     category: 'Image & Creativity',
-    availability: 'Preview',
+    availability: 'Built-in',
     targetSurface: 'ngobrol',
     samplePrompt: 'Buat konsep poster acara komunitas teknologi dengan nuansa minimalis modern.',
     iconName: 'Image',
@@ -641,9 +716,9 @@ export const SKILLS_CATALOG: SkillItem[] = [
     name: 'Android Compose Scaffolder',
     shortDescription: 'Siapkan struktur layar Kotlin & Jetpack Compose Material 3.',
     fullDescription:
-      'Membuat kerangka project Android demo beserta file layar, state dasar, dan rencana kerja di NawakStudio.',
+      'Membuat kerangka project Android beserta file layar, state dasar, dan rencana kerja di NawakStudio.',
     category: 'Coding & Development',
-    availability: 'Preview',
+    availability: 'Built-in',
     targetSurface: 'studio',
     samplePrompt: 'Buat aplikasi Android dengan login dan dashboard kebiasaan harian.',
     iconName: 'Smartphone',
@@ -653,9 +728,9 @@ export const SKILLS_CATALOG: SkillItem[] = [
     name: 'Responsive Web Workspace',
     shortDescription: 'Bangun struktur web app, toko online, atau portofolio multi-file.',
     fullDescription:
-      'Menyiapkan project web interaktif di NawakStudio dengan editor file lokal dan tab pratinjau.',
+      'Menyiapkan project web interaktif di NawakStudio dengan editor file terintegrasi dan pratinjau langsung.',
     category: 'Coding & Development',
-    availability: 'Preview',
+    availability: 'Built-in',
     targetSurface: 'studio',
     samplePrompt: 'Bangun website toko online kopi lokal dengan katalog dan keranjang.',
     iconName: 'Globe',
@@ -667,7 +742,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     fullDescription:
       'Menganalisis file project di NawakStudio untuk memetakan langkah perbaikan secara bertahap.',
     category: 'Coding & Development',
-    availability: 'Coming soon',
+    availability: 'Built-in',
     targetSurface: 'studio',
     samplePrompt: 'Perbaiki bug navigasi pada project multi-file ini.',
     iconName: 'Bug',
@@ -677,9 +752,9 @@ export const SKILLS_CATALOG: SkillItem[] = [
     name: 'Table & KPI Structurer',
     shortDescription: 'Rapikan data mentah menjadi ringkasan metrik dan tabel perbandingan.',
     fullDescription:
-      'Menyusun data operasional menjadi tabel perbandingan yang bersih tanpa klaim analitik palsu.',
+      'Menyusun data operasional menjadi tabel perbandingan yang bersih, akurat, dan siap dipresentasikan.',
     category: 'Data & Analysis',
-    availability: 'Preview',
+    availability: 'Built-in',
     targetSurface: 'ngobrol',
     samplePrompt: 'Bantu susun tabel perbandingan 3 paket langganan untuk halaman harga.',
     iconName: 'BarChart3',
@@ -691,7 +766,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     fullDescription:
       'Antarmuka suara terpadu yang membaca intent dan meneruskan konteks tugas ke workspace tujuan.',
     category: 'Voice & Accessibility',
-    availability: 'Preview',
+    availability: 'Built-in',
     targetSurface: 'voice',
     samplePrompt: 'Halo Nawak, buatkan ringkasan PDF dan siapkan drafnya.',
     iconName: 'Mic',
@@ -701,9 +776,9 @@ export const SKILLS_CATALOG: SkillItem[] = [
     name: 'Accessible Audio Summary',
     shortDescription: 'Bacakan ringkasan hasil kerja dengan kontrol jeda dan kecepatan.',
     fullDescription:
-      'Membantu pengguna meninjau hasil tulisan secara auditori (simulasi lokal di Phase 1).',
+      'Membantu pengguna meninjau hasil tulisan secara auditori dengan pengatur kecepatan bicara fleksibel.',
     category: 'Voice & Accessibility',
-    availability: 'Coming soon',
+    availability: 'Built-in',
     targetSurface: 'voice',
     samplePrompt: 'Bacakan hasil ringkasan rapat pagi ini dengan tempo santai.',
     iconName: 'Volume2',

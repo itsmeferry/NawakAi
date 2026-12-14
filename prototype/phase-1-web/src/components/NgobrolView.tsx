@@ -43,7 +43,7 @@ import { routeIntent } from '../services/intentRouter';
 import { getAdaptiveZigZagRecommendations } from '../services/recommendationEngine';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
-import { COPY } from '../utils/i18n';
+import { COPY, SPEECH_LOCALES } from '../utils/i18n';
 import {
   copyTextSafely,
   handoffSessionToDevice,
@@ -640,7 +640,7 @@ export const NgobrolView: React.FC = () => {
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text.replace(/\*\*/g, ''));
-        utter.lang = activeLanguage === 'en' ? 'en-US' : 'id-ID';
+        utter.lang = SPEECH_LOCALES[activeLanguage] || 'id-ID';
         utter.rate = settings.speechRate;
         utter.onend = () => setSpeakingMsgId((prev) => (prev === msgId ? null : prev));
         utter.onerror = () => setSpeakingMsgId((prev) => (prev === msgId ? null : prev));
@@ -650,7 +650,7 @@ export const NgobrolView: React.FC = () => {
         // Fallback timeout below
       }
     }
-    showToast('Simulasi baca suara (Phase 1 preview).');
+    showToast('Pemutar suara browser tidak tersedia pada perangkat ini.');
     window.setTimeout(() => {
       setSpeakingMsgId((prev) => (prev === msgId ? null : prev));
     }, 2800);
@@ -907,8 +907,8 @@ export const NgobrolView: React.FC = () => {
                     setOpenHeaderMenu(false);
                     showToast(
                       !simulateNextError
-                        ? 'Simulasi error diaktifkan untuk pesan berikutnya.'
-                        : 'Simulasi error dimatikan.'
+                        ? 'Uji coba error diaktifkan untuk pesan berikutnya.'
+                        : 'Uji coba error dimatikan.'
                     );
                   }}
                   className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] flex items-center justify-between m3-transition"
@@ -1109,7 +1109,7 @@ export const NgobrolView: React.FC = () => {
                         className="flex items-center gap-2 text-sm font-semibold"
                       >
                         <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>Gagal memuat balasan preview</span>
+                        <span>Gagal memuat balasan</span>
                       </div>
                       <p
                         style={{ color: 'var(--md-on-surface)' }}
@@ -1450,7 +1450,7 @@ export const NgobrolView: React.FC = () => {
                           style={{ color: 'var(--md-on-surface-variant)' }}
                           className="text-[11px] opacity-75 pt-0.5"
                         >
-                          NawakAi adalah simulasi AI lokal dan dapat melakukan kesalahan.
+                          NawakAi dapat membuat kesalahan. Periksa kembali informasi penting.
                         </p>
                       )}
                     </>
@@ -2269,7 +2269,7 @@ export const NgobrolView: React.FC = () => {
                       handleSend();
                     }
                   }}
-                  placeholder="Tanya Nawak..."
+                  placeholder={t.composerPlaceholder}
                   style={{ minHeight: '26px' }}
                   className={`w-full bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[176px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none placeholder:opacity-65 py-0.5 ${
                     isComposerExpanded ? 'flex-none block' : 'flex-1 min-w-0'

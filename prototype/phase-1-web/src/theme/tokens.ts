@@ -1060,8 +1060,14 @@ export const MATERIAL_YOU_WALLPAPER_SEEDS: { label: string; hex: string }[] = [
   { label: 'Aqua Turquoise', hex: '#4ADEDE' },
   { label: 'Vibrant Azure', hex: '#1AA7EC' },
   { label: 'Mint Seafoam', hex: '#86E3CE' },
-  { label: 'Warm Butter', hex: '#FFDD95' },
+  { label: 'Emerald Sage', hex: '#10B981' },
+  { label: 'Teal Lagoon', hex: '#0D9488' },
+  { label: 'Lavender Orchid', hex: '#A855F7' },
+  { label: 'Rosewood Berry', hex: '#E11D48' },
   { label: 'Coral Salmon', hex: '#FC887B' },
+  { label: 'Amber Sunset', hex: '#F59E0B' },
+  { label: 'Warm Butter', hex: '#FFDD95' },
+  { label: 'Cobalt Royal', hex: '#4338CA' },
 ];
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {

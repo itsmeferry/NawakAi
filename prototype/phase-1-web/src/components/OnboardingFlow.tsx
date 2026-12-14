@@ -16,9 +16,10 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { APP_COLOR_THEMES } from '../data/demoData';
+import { LANGUAGE_OPTIONS } from '../utils/i18n';
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
-import type { FocusArea, LanguageCode, ThemeMode } from '../types/nawakai';
+import type { FocusArea, ThemeMode } from '../types/nawakai';
 import { NawakAppIcon } from './MascotAvatar';
 
 export const OnboardingFlow: React.FC = () => {
@@ -78,23 +79,8 @@ export const OnboardingFlow: React.FC = () => {
     }
   };
 
-  const languageOptions: { value: LanguageCode; title: string; subtitle: string }[] = [
-    {
-      value: 'auto',
-      title: 'Otomatis (Ikuti Perangkat)',
-      subtitle: 'Menyesuaikan bahasa sistem perangkat atau browser Anda.',
-    },
-    {
-      value: 'id',
-      title: 'Bahasa Indonesia',
-      subtitle: 'Antarmuka utama dan contoh prompt dalam Bahasa Indonesia.',
-    },
-    {
-      value: 'en',
-      title: 'English',
-      subtitle: 'Primary navigation labels and preview prompts in English.',
-    },
-  ];
+  const smartOpt = LANGUAGE_OPTIONS.find((opt) => opt.code === 'auto')!;
+  const otherLangOptions = LANGUAGE_OPTIONS.filter((opt) => opt.code !== 'auto');
 
   const themeOptions: { value: ThemeMode; label: string; icon: React.ReactNode }[] = [
     { value: 'system', label: 'System', icon: <Monitor className="w-4 h-4" /> },
@@ -212,7 +198,7 @@ export const OnboardingFlow: React.FC = () => {
               <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={68} />
               <div>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-                  NawakAi · Phase 1 Prototype
+                  NawakAi · Workspace AI Terpadu
                 </p>
                 <p style={{ color: 'var(--md-primary)' }} className="text-sm font-semibold">
                   Personal AI Work Operating System
@@ -306,24 +292,72 @@ export const OnboardingFlow: React.FC = () => {
         )}
 
         {step === 1 && (
-          <section className="space-y-6 py-4">
+          <section className="space-y-5 py-4">
             <div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
                 Pilih bahasa utama
               </h1>
               <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
-                Pengaturan ini disimpan secara lokal dan dapat diubah kapan saja di Settings.
+                Pilih Bahasa Pintar untuk deteksi otomatis atau salah satu dari 9 bahasa tersedia.
               </p>
             </div>
 
-            <div className="space-y-3">
-              {languageOptions.map((opt) => {
-                const selected = onboarding.language === opt.value;
+            <button
+              type="button"
+              onClick={() => updateOnboarding({ language: 'auto' })}
+              style={{
+                backgroundColor:
+                  onboarding.language === 'auto'
+                    ? 'var(--md-primary-container)'
+                    : 'var(--md-surface-container-low)',
+                borderColor:
+                  onboarding.language === 'auto'
+                    ? 'var(--md-primary)'
+                    : 'var(--md-outline-variant)',
+                color:
+                  onboarding.language === 'auto'
+                    ? 'var(--md-on-primary-container)'
+                    : 'var(--md-on-surface)',
+              }}
+              className="w-full text-left p-4 rounded-2xl border-2 m3-transition m3-pressable flex items-center justify-between gap-4"
+            >
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-display font-bold text-sm">{smartOpt.name}</span>
+                  <span
+                    style={{
+                      backgroundColor: 'var(--md-primary)',
+                      color: 'var(--md-on-primary)',
+                    }}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider"
+                  >
+                    SMART
+                  </span>
+                </div>
+                <div className="text-xs opacity-80 mt-0.5">{smartOpt.regionHint}</div>
+              </div>
+              <div
+                style={{
+                  backgroundColor:
+                    onboarding.language === 'auto' ? 'var(--md-primary)' : 'transparent',
+                  borderColor:
+                    onboarding.language === 'auto' ? 'var(--md-primary)' : 'var(--md-outline)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="w-5 h-5 rounded-full flex items-center justify-center border shrink-0"
+              >
+                {onboarding.language === 'auto' && <Check className="w-3.5 h-3.5" />}
+              </div>
+            </button>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {otherLangOptions.map((opt) => {
+                const selected = onboarding.language === opt.code;
                 return (
                   <button
-                    key={opt.value}
+                    key={opt.code}
                     type="button"
-                    onClick={() => updateOnboarding({ language: opt.value })}
+                    onClick={() => updateOnboarding({ language: opt.code })}
                     style={{
                       backgroundColor: selected
                         ? 'var(--md-primary-container)'
@@ -331,11 +365,11 @@ export const OnboardingFlow: React.FC = () => {
                       borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
                       color: selected ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
                     }}
-                    className="w-full text-left p-4 rounded-2xl border m3-transition m3-pressable flex items-center justify-between gap-4 min-h-[64px]"
+                    className="w-full text-left p-3.5 rounded-2xl border m3-transition m3-pressable flex items-center justify-between gap-3"
                   >
-                    <div>
-                      <div className="font-medium text-sm">{opt.title}</div>
-                      <div className="text-xs opacity-80 mt-0.5">{opt.subtitle}</div>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm truncate">{opt.name}</div>
+                      <div className="text-[11px] opacity-80 truncate">{opt.nativeName}</div>
                     </div>
                     <div
                       style={{
@@ -666,7 +700,7 @@ export const OnboardingFlow: React.FC = () => {
               }}
               className="w-full min-h-[48px] px-4 py-3 rounded-2xl border flex items-center justify-between text-sm m3-transition m3-pressable"
             >
-              <span>Saya memahami cara izin digunakan (Simulasi Phase 1)</span>
+              <span>Saya memahami dan menyetujui cara izin digunakan</span>
               <div
                 style={{
                   backgroundColor: onboarding.permissionExplainerAck
@@ -694,7 +728,7 @@ export const OnboardingFlow: React.FC = () => {
                   Siap digunakan{onboarding.nickname ? `, ${onboarding.nickname}` : ''}
                 </h1>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
-                  Ringkasan preferensi lokal Anda untuk preview Phase 1.
+                  Ringkasan preferensi personalisasi Anda di NawakAi.
                 </p>
               </div>
             </div>
@@ -709,11 +743,8 @@ export const OnboardingFlow: React.FC = () => {
               <div className="p-4 flex items-center justify-between text-sm">
                 <span style={{ color: 'var(--md-on-surface-variant)' }}>Bahasa</span>
                 <span className="font-medium">
-                  {onboarding.language === 'auto'
-                    ? 'Otomatis'
-                    : onboarding.language === 'id'
-                      ? 'Bahasa Indonesia'
-                      : 'English'}
+                  {LANGUAGE_OPTIONS.find((opt) => opt.code === onboarding.language)?.name ||
+                    'Bahasa Pintar'}
                 </span>
               </div>
               <div className="p-4 flex items-center justify-between text-sm">
@@ -729,9 +760,9 @@ export const OnboardingFlow: React.FC = () => {
                 </span>
               </div>
               <div className="p-4 flex items-center justify-between text-sm">
-                <span style={{ color: 'var(--md-on-surface-variant)' }}>Mode runtime</span>
+                <span style={{ color: 'var(--md-on-surface-variant)' }}>Status aplikasi</span>
                 <span style={{ color: 'var(--md-primary)' }} className="font-medium">
-                  Preview Lokal (Demo UI/UX)
+                  Siap digunakan
                 </span>
               </div>
             </div>

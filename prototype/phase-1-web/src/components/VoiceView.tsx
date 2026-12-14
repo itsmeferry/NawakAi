@@ -23,7 +23,7 @@ import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { generateLocalAssistantPayload, routeIntent } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
 import type { RoutingResult, VoiceState } from '../types/nawakai';
-import { COPY } from '../utils/i18n';
+import { COPY, SPEECH_LOCALES } from '../utils/i18n';
 import {
   configureAssistantAudioRouting,
   speakAssistantText,
@@ -158,9 +158,7 @@ export const VoiceView: React.FC = () => {
     setTranscript('');
     setKeyboardOpen(false);
     setVoiceState('LISTENING');
-    setAssistantSpeech(
-      activeLanguage === 'en' ? 'Listening — speak naturally…' : 'Mendengarkan — silakan berbicara…'
-    );
+    setAssistantSpeech(t.voiceListening);
     if (settings.assistantAudioFocus) {
       void configureAssistantAudioRouting({
         enabled: true,
@@ -169,11 +167,11 @@ export const VoiceView: React.FC = () => {
     }
     await startDictation();
   }, [
-    activeLanguage,
     clearTimers,
     settings.assistantAudioFocus,
     settings.bluetoothAutoRoute,
     startDictation,
+    t.voiceListening,
     updateSettings,
   ]);
 
@@ -185,9 +183,7 @@ export const VoiceView: React.FC = () => {
       setRoutedResult(null);
       setTranscript(clean);
       setVoiceState('THINKING');
-      setAssistantSpeech(
-        activeLanguage === 'en' ? 'Thinking…' : 'Memahami permintaan Anda…'
-      );
+      setAssistantSpeech(t.voiceThinking);
 
       const thinkTimer = window.setTimeout(() => {
         if (!mountedRef.current) return;
@@ -234,7 +230,7 @@ export const VoiceView: React.FC = () => {
 
         if (speakerOnRef.current) {
           setVoiceState('SPEAKING');
-          void speakAssistantText(spokenReply, activeLanguage === 'en' ? 'en-US' : 'id-ID').then(
+          void speakAssistantText(spokenReply, SPEECH_LOCALES[activeLanguage] || 'id-ID').then(
             (res) => {
               if (!res.speaking && mountedRef.current && voiceStateRef.current === 'SPEAKING') {
                 setVoiceState('IDLE');
@@ -254,10 +250,16 @@ export const VoiceView: React.FC = () => {
       clearTimers,
       createRoutedTask,
       onboarding.nickname,
+      t.voiceThinking,
     ]
   );
 
   processVoiceQueryRef.current = processVoiceQuery;
+
+  const startListeningSessionRef = useRef(startListeningSession);
+  startListeningSessionRef.current = startListeningSession;
+  const cancelDictationRef = useRef(cancelDictation);
+  cancelDictationRef.current = cancelDictation;
 
   // Listen to native Android & Web TTS completion events
   useEffect(() => {
@@ -271,7 +273,7 @@ export const VoiceView: React.FC = () => {
         if (handsFreeRef.current) {
           const resumeTimer = window.setTimeout(() => {
             if (mountedRef.current && voiceStateRef.current === 'IDLE') {
-              void startListeningSession();
+              void startListeningSessionRef.current();
             }
           }, 260);
           timersRef.current.push(resumeTimer);
@@ -282,9 +284,9 @@ export const VoiceView: React.FC = () => {
       }
     });
     return unsub;
-  }, [startListeningSession]);
+  }, []);
 
-  // Keep orb sizing responsive on orientation / viewport resize
+  // Keep orb sizing responsive on orientation / viewport resize & clean up strictly on unmount
   useEffect(() => {
     mountedRef.current = true;
     const updateSize = () => {
@@ -299,10 +301,10 @@ export const VoiceView: React.FC = () => {
       mountedRef.current = false;
       window.removeEventListener('resize', updateSize);
       clearTimers();
-      cancelDictation();
+      cancelDictationRef.current();
       void stopAssistantSpeech();
     };
-  }, [cancelDictation, clearTimers]);
+  }, [clearTimers]);
 
   // Accept handoff draft text from other views
   useEffect(() => {

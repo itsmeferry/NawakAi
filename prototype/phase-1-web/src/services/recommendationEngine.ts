@@ -1,4 +1,4 @@
-import type { FocusArea } from '../types/nawakai';
+import type { FocusArea, ResolvedLanguageCode } from '../types/nawakai';
 
 export type HabitCategory =
   | 'writing'
@@ -267,7 +267,7 @@ export function getAdaptiveZigZagRecommendations(params: {
   conversationSnippets: string[];
   projectNames: string[];
   shuffleSeed: number;
-  language: 'id' | 'en';
+  language: ResolvedLanguageCode;
 }): { rows: AdaptiveZigZagRow[]; habitSummary: string } {
   const profile = loadHabitProfile();
   const slot = currentTimeSlot();

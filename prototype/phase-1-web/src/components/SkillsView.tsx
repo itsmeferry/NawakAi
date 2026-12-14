@@ -1,14 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   BarChart3,
   Bug,
+  CheckCircle2,
   CheckSquare,
   Compass,
   FileSearch,
   FileText,
   Globe,
   Image as ImageIcon,
+  Layers,
   Mic,
   PenLine,
   Search,
@@ -16,10 +19,12 @@ import {
   Sparkles,
   Volume2,
   X,
+  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { SkillCategory, SkillItem } from '../types/nawakai';
+import { COPY } from '../utils/i18n';
 
 const CATEGORIES: ('All' | SkillCategory)[] = [
   'All',
@@ -36,6 +41,8 @@ const CATEGORIES: ('All' | SkillCategory)[] = [
 function renderSkillIcon(name: string) {
   const cls = 'w-5 h-5';
   switch (name) {
+    case 'Layers':
+      return <Layers className={cls} />;
     case 'PenLine':
       return <PenLine className={cls} />;
     case 'FileText':
@@ -66,7 +73,19 @@ function renderSkillIcon(name: string) {
 }
 
 export const SkillsView: React.FC = () => {
-  const { skills, useSkill, reducedMotion } = useApp();
+  const {
+    skills,
+    useSkill,
+    settings,
+    toggleNawakClone,
+    tasks,
+    activeLanguage,
+    reducedMotion,
+    navigate,
+    setActiveTaskId,
+  } = useApp();
+
+  const t = COPY[activeLanguage];
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'All' | SkillCategory>('All');
   const [selectedSkill, setSelectedSkill] = useState<SkillItem | null>(null);
@@ -80,6 +99,21 @@ export const SkillsView: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedSkill]);
 
+  const featuredSkill = useMemo(
+    () => skills.find((s) => s.featured || s.id === 'skill-nawak-clone') ?? null,
+    [skills]
+  );
+
+  const activeCloneTask = useMemo(
+    () =>
+      tasks.find(
+        (tk) =>
+          (tk.title.includes('Nawak Clone') || tk.id.startsWith('task-clone-')) &&
+          tk.status === 'Running'
+      ) ?? null,
+    [tasks]
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return skills.filter((s) => {
@@ -88,19 +122,199 @@ export const SkillsView: React.FC = () => {
         !q ||
         s.name.toLowerCase().includes(q) ||
         s.shortDescription.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q);
+        s.category.toLowerCase().includes(q) ||
+        (s.subSkills?.some((sub) => sub.name.toLowerCase().includes(q)) ?? false);
       return catOk && qOk;
     });
   }, [skills, query, selectedCategory]);
 
+  const showFeaturedBanner = useMemo(() => {
+    if (!featuredSkill) return false;
+    return filtered.some((s) => s.id === featuredSkill.id);
+  }, [featuredSkill, filtered]);
+
+  const regularSkills = useMemo(
+    () => filtered.filter((s) => s.id !== featuredSkill?.id),
+    [filtered, featuredSkill]
+  );
+
+  const skillDetailModal =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <AnimatePresence>
+            {selectedSkill && (
+              <motion.div
+                key="skill-detail-backdrop"
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0 }}
+                transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setSelectedSkill(null);
+                }}
+                style={{ backgroundColor: 'rgba(6, 10, 18, 0.62)' }}
+                className="fixed inset-0 z-[120] backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
+              >
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
+                  transition={
+                    reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
+                  }
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="w-full sm:max-w-xl max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl border p-5 sm:p-6 space-y-4 shadow-2xl"
+                >
+                  <div className="flex items-start justify-between gap-4 shrink-0">
+                    <div className="flex items-center gap-3">
+                      <div
+                        style={{
+                          backgroundColor: 'var(--md-primary-container)',
+                          color: 'var(--md-on-primary-container)',
+                        }}
+                        className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
+                      >
+                        {renderSkillIcon(selectedSkill.iconName)}
+                      </div>
+                      <div>
+                        <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                          {selectedSkill.category} · {selectedSkill.availability}
+                        </div>
+                        <h2 className="font-display font-bold text-lg">{selectedSkill.name}</h2>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSkill(null)}
+                      aria-label="Tutup detail skill"
+                      className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
+                    <p
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="text-sm leading-relaxed"
+                    >
+                      {selectedSkill.fullDescription}
+                    </p>
+
+                    {selectedSkill.subSkills && selectedSkill.subSkills.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span
+                            style={{ color: 'var(--md-primary)' }}
+                            className="text-xs font-bold uppercase tracking-wider"
+                          >
+                            11 Tahap Pipeline Otomatis Nawak Clone
+                          </span>
+                          <span
+                            style={{ color: 'var(--md-on-surface-variant)' }}
+                            className="text-[11px] font-medium"
+                          >
+                            {selectedSkill.subSkills.length} modul terintegrasi
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {selectedSkill.subSkills.map((sub, idx) => (
+                            <div
+                              key={sub.id}
+                              style={{
+                                backgroundColor: 'var(--md-surface-container)',
+                                borderColor: 'var(--md-outline-variant)',
+                              }}
+                              className="p-2.5 rounded-xl border space-y-0.5"
+                            >
+                              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                                <span
+                                  style={{ color: 'var(--md-primary)' }}
+                                  className="font-mono text-[11px]"
+                                >
+                                  {String(idx + 1).padStart(2, '0')}
+                                </span>
+                                <span>{sub.name}</span>
+                              </div>
+                              <p
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-[11px] leading-snug"
+                              >
+                                {sub.summary}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div
+                      style={{ backgroundColor: 'var(--md-surface-container)' }}
+                      className="p-4 rounded-2xl space-y-1"
+                    >
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="text-xs font-medium"
+                      >
+                        Contoh prompt yang akan dijalankan:
+                      </div>
+                      <div className="text-sm font-medium">“{selectedSkill.samplePrompt}”</div>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2.5 pt-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSkill(null)}
+                      style={{
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
+                    >
+                      Tutup
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = selectedSkill;
+                        setSelectedSkill(null);
+                        useSkill(target);
+                      }}
+                      style={{
+                        backgroundColor: 'var(--md-primary)',
+                        color: 'var(--md-on-primary)',
+                      }}
+                      className="min-h-[44px] px-5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 m3-transition m3-pressable"
+                    >
+                      <span>
+                        {selectedSkill.id === 'skill-nawak-clone'
+                          ? 'Jalankan Nawak Clone'
+                          : 'Gunakan Skill'}
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
+
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-5">
       <div className="space-y-1">
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-          Katalog Kemampuan NawakAi · Status Phase 1 ditandai transparan
+          Katalog kapabilitas NawakAi · Terhubung ke Ngobrol, Studio, &amp; Task Background
         </p>
         <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
-          Skills
+          {t.navSkills}
         </h1>
       </div>
 
@@ -115,7 +329,7 @@ export const SkillsView: React.FC = () => {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari skill berdasarkan nama atau kategori..."
+            placeholder="Cari skill, modul Nawak Clone, atau kategori..."
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
@@ -155,6 +369,192 @@ export const SkillsView: React.FC = () => {
         </div>
       </div>
 
+      {/* Highlighted Top Featured Card: Nawak Clone (11-Stage Autonomous Suite) */}
+      {showFeaturedBanner && featuredSkill && (
+        <section
+          aria-label="Skill Unggulan Nawak Clone"
+          style={{
+            background:
+              'linear-gradient(135deg, color-mix(in srgb, var(--md-primary-container) 62%, var(--md-surface-container-low)), color-mix(in srgb, var(--md-tertiary-container) 34%, var(--md-surface-container-low)))',
+            borderColor: 'var(--md-primary)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="rounded-3xl border-2 p-4 sm:p-6 space-y-4 shadow-sm"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
+              >
+                <Layers className="w-6 h-6" />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    style={{
+                      backgroundColor: 'var(--md-primary)',
+                      color: 'var(--md-on-primary)',
+                    }}
+                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase"
+                  >
+                    NAWAK CLONE · {featuredSkill.badge || '11-Stage Suite'}
+                  </span>
+                  <span
+                    style={{
+                      color: settings.nawakCloneEnabled
+                        ? 'var(--md-success)'
+                        : 'var(--md-on-surface-variant)',
+                    }}
+                    className="text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    {settings.nawakCloneEnabled ? 'Mode Otomatis Aktif' : 'Siap Dijalankan'}
+                  </span>
+                </div>
+                <h2 className="font-display font-bold text-xl tracking-tight">
+                  {featuredSkill.name}
+                </h2>
+                <p
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs sm:text-sm leading-relaxed"
+                >
+                  {featuredSkill.shortDescription}
+                </p>
+              </div>
+            </div>
+
+            {/* Active Mode Toggle */}
+            <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+              <span
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-xs font-medium"
+              >
+                Auto-Pipeline
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.nawakCloneEnabled}
+                aria-label="Aktifkan pipeline otomatis Nawak Clone"
+                onClick={() => toggleNawakClone()}
+                style={{
+                  backgroundColor: settings.nawakCloneEnabled
+                    ? 'var(--md-primary)'
+                    : 'var(--md-surface-container-highest)',
+                }}
+                className="w-12 h-7 rounded-full p-1 m3-transition shrink-0"
+              >
+                <div
+                  style={{
+                    backgroundColor: settings.nawakCloneEnabled
+                      ? 'var(--md-on-primary)'
+                      : 'var(--md-on-surface-variant)',
+                  }}
+                  className={`w-5 h-5 rounded-full m3-transition ${
+                    settings.nawakCloneEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* Compact 11 Sub-Skill Pipeline Strip */}
+          {featuredSkill.subSkills && (
+            <div className="flex flex-wrap gap-1.5">
+              {featuredSkill.subSkills.map((sub, idx) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setSelectedSkill(featuredSkill)}
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--md-surface-container-low) 84%, transparent)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="px-2.5 py-1 rounded-xl border text-[11px] font-medium inline-flex items-center gap-1 hover:border-[var(--md-primary)] m3-transition"
+                >
+                  <span style={{ color: 'var(--md-primary)' }} className="font-mono font-semibold">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span>{sub.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Live Background Pipeline Banner when Running */}
+          {activeCloneTask && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTaskId(activeCloneTask.id);
+                navigate('tasks');
+              }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-primary)',
+              }}
+              className="w-full p-3 rounded-2xl border flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <CheckCircle2
+                  style={{ color: 'var(--md-primary)' }}
+                  className={`w-4 h-4 shrink-0 ${reducedMotion ? '' : 'animate-pulse'}`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold truncate">
+                    Latar belakang berjalan: {activeCloneTask.title}
+                  </div>
+                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px]">
+                    Tahap {activeCloneTask.planSteps.filter((s) => s.done).length} /{' '}
+                    {activeCloneTask.planSteps.length} selesai · Layar tetap bebas digunakan
+                  </div>
+                </div>
+              </div>
+              <span
+                style={{ color: 'var(--md-primary)' }}
+                className="text-xs font-semibold shrink-0 inline-flex items-center gap-1"
+              >
+                Pantau
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setSelectedSkill(featuredSkill)}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="min-h-[42px] px-4 rounded-xl border text-xs font-semibold hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+            >
+              Detail 11 Tahap
+            </button>
+            <button
+              type="button"
+              onClick={() => useSkill(featuredSkill)}
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="min-h-[42px] px-5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 shadow-xs m3-transition m3-pressable hover:opacity-95"
+            >
+              <span>Jalankan Nawak Clone</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Skills Grid */}
       {filtered.length === 0 ? (
         <div
@@ -182,7 +582,7 @@ export const SkillsView: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((sk) => (
+          {regularSkills.map((sk) => (
             <button
               key={sk.id}
               type="button"
@@ -210,9 +610,7 @@ export const SkillsView: React.FC = () => {
                       color:
                         sk.availability === 'Built-in'
                           ? 'var(--md-success)'
-                          : sk.availability === 'Preview'
-                            ? 'var(--md-primary)'
-                            : 'var(--md-on-surface-variant)',
+                          : 'var(--md-primary)',
                     }}
                     className="text-xs font-semibold"
                   >
@@ -243,118 +641,7 @@ export const SkillsView: React.FC = () => {
         </div>
       )}
 
-      {/* Skill Detail Sheet */}
-      <AnimatePresence>
-        {selectedSkill && (
-          <motion.div
-            key="skill-detail-backdrop"
-            initial={reducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSelectedSkill(null);
-            }}
-            style={{ backgroundColor: 'var(--md-scrim)' }}
-            className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-          >
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 space-y-5 shadow-2xl"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-primary-container)',
-                      color: 'var(--md-on-primary-container)',
-                    }}
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center"
-                  >
-                    {renderSkillIcon(selectedSkill.iconName)}
-                  </div>
-                  <div>
-                    <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                      {selectedSkill.category} · {selectedSkill.availability}
-                    </div>
-                    <h2 className="font-display font-bold text-lg">{selectedSkill.name}</h2>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedSkill(null)}
-                  aria-label="Tutup detail skill"
-                  className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
-                {selectedSkill.fullDescription}
-              </p>
-
-              <div
-                style={{ backgroundColor: 'var(--md-surface-container)' }}
-                className="p-4 rounded-2xl space-y-1"
-              >
-                <div
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-xs font-medium"
-                >
-                  Contoh prompt yang akan diisikan:
-                </div>
-                <div className="text-sm font-medium">“{selectedSkill.samplePrompt}”</div>
-              </div>
-
-              {selectedSkill.availability === 'Coming soon' && (
-                <p style={{ color: 'var(--md-warning)' }} className="text-xs font-medium">
-                  Skill ini masih berstatus Coming soon dan belum aktif di Phase 1.
-                </p>
-              )}
-
-              <div className="flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedSkill(null)}
-                  style={{
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
-                >
-                  Tutup
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedSkill.availability === 'Coming soon'}
-                  onClick={() => {
-                    const target = selectedSkill;
-                    setSelectedSkill(null);
-                    useSkill(target);
-                  }}
-                  style={{
-                    backgroundColor: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)',
-                  }}
-                  className="min-h-[44px] px-5 rounded-xl disabled:opacity-40 text-sm font-medium inline-flex items-center gap-2 m3-transition m3-pressable"
-                >
-                  <span>Gunakan Skill</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {skillDetailModal}
     </div>
   );
 };

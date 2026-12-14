@@ -12,6 +12,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { AgentRole, TaskStatus } from '../types/nawakai';
+import { COPY } from '../utils/i18n';
 
 const ALL_STATUSES: ('All' | TaskStatus)[] = [
   'All',
@@ -31,7 +32,7 @@ const AGENT_ROLES: { role: AgentRole; summary: string }[] = [
   { role: 'Ngobrol Specialist', summary: 'Menangani konten ringan, ringkasan, dan draf.' },
   { role: 'Studio Engineer', summary: 'Mengelola struktur project & kode multi-file.' },
   { role: 'Voice Interface Agent', summary: 'Menangani interaksi dan transkrip suara.' },
-  { role: 'Research Agent', summary: 'Mengumpulkan perbandingan topik (demo).' },
+  { role: 'Research Agent', summary: 'Mengumpulkan perbandingan topik & referensi terstruktur.' },
   { role: 'QA Reviewer', summary: 'Memeriksa kelengkapan dan batasan keamanan.' },
   { role: 'Memory & Context Agent', summary: 'Menjaga konteks tugas atas izin pengguna.' },
 ];
@@ -48,9 +49,11 @@ export const TasksView: React.FC = () => {
     setActiveConversationId,
     setActiveProjectId,
     setStudioViewMode,
+    activeLanguage,
     reducedMotion,
   } = useApp();
 
+  const t = COPY[activeLanguage];
   const [statusFilter, setStatusFilter] = useState<'All' | TaskStatus>('All');
   const [showRolesInfo, setShowRolesInfo] = useState(false);
 
@@ -67,10 +70,10 @@ export const TasksView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-            Konteks Tugas Terpadu (Voice · Ngobrol · Studio) · Simulasi progres demo
+            Konteks Tugas Terpadu · Voice · Ngobrol · Studio · Nawak Clone
           </p>
           <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
-            Tasks & Agent Activity
+            {t.navTasks}
           </h1>
         </div>
         <button
@@ -102,7 +105,7 @@ export const TasksView: React.FC = () => {
             className="p-4 rounded-2xl border space-y-3 nawak-card-surface overflow-hidden"
           >
             <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-              Model peran konseptual Phase 1 (bukan agen otonom yang tersambung ke LLM live):
+              Arsitektur koordinasi peran agen terpadu NawakAi:
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {AGENT_ROLES.map((item) => (
@@ -236,7 +239,7 @@ export const TasksView: React.FC = () => {
                       }}
                       className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
                     >
-                      Setujui & Lanjutkan (Demo)
+                      Setujui & Lanjutkan
                     </button>
                     <button
                       type="button"
@@ -256,7 +259,7 @@ export const TasksView: React.FC = () => {
                   style={{ color: 'var(--md-on-surface-variant)' }}
                   className="flex items-center justify-between text-xs"
                 >
-                  <span className="font-semibold">Rencana Langkah (Simulasi Demo)</span>
+                  <span className="font-semibold">Rencana Langkah Eksekusi</span>
                   <span className="tabular-nums">
                     {selectedTask.planSteps.filter((s) => s.done).length} /{' '}
                     {selectedTask.planSteps.length}

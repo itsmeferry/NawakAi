@@ -399,18 +399,18 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const drawerMainItems: { id: RouteId; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'home', label: t.navHome, icon: <Home className="w-[18px] h-[18px]" /> },
-    { id: 'ngobrol', label: 'NawakNgobrol', icon: <MessageSquare className="w-[18px] h-[18px]" /> },
-    { id: 'studio', label: 'NawakStudio', icon: <FolderKanban className="w-[18px] h-[18px]" /> },
-    { id: 'voice', label: 'NawakVoice', icon: <AudioLines className="w-[18px] h-[18px]" /> },
-    { id: 'library', label: 'Pustaka', icon: <Library className="w-[18px] h-[18px]" /> },
-    { id: 'skills', label: 'Jelajahi Skills', icon: <LayoutGrid className="w-[18px] h-[18px]" /> },
+    { id: 'ngobrol', label: t.navNgobrol, icon: <MessageSquare className="w-[18px] h-[18px]" /> },
+    { id: 'studio', label: t.navStudio, icon: <FolderKanban className="w-[18px] h-[18px]" /> },
+    { id: 'voice', label: t.navVoice, icon: <AudioLines className="w-[18px] h-[18px]" /> },
+    { id: 'library', label: t.navLibrary, icon: <Library className="w-[18px] h-[18px]" /> },
+    { id: 'skills', label: t.navSkills, icon: <LayoutGrid className="w-[18px] h-[18px]" /> },
     {
       id: 'tasks',
-      label: 'Tugas & Aktivitas',
+      label: t.navTasks,
       icon: <Activity className="w-[18px] h-[18px]" />,
       badge: pendingApprovals > 0 ? String(pendingApprovals) : undefined,
     },
-    { id: 'history', label: 'Riwayat', icon: <History className="w-[18px] h-[18px]" /> },
+    { id: 'history', label: t.navHistory, icon: <History className="w-[18px] h-[18px]" /> },
   ];
 
   const routeTitles: Record<RouteId, string> = {
@@ -418,25 +418,25 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     ngobrol: 'NawakNgobrol',
     studio: 'NawakStudio',
     voice: 'NawakVoice',
-    skills: 'Skills Catalog',
-    tasks: 'Tasks & Activity',
-    library: 'Library & Files',
-    history: 'History',
-    settings: 'Pengaturan',
-    profile: 'Profile',
-    about: 'Help & About',
+    skills: t.navSkills,
+    tasks: t.navTasks,
+    library: t.navLibrary,
+    history: t.navHistory,
+    settings: t.navSettings,
+    profile: 'Profil',
+    about: t.navAbout,
   };
 
   const settingsSectionLabels: Record<string, string> = {
-    personalization: 'Personalization',
-    account: 'Account & Profile',
-    language: 'App Language',
-    voice: 'Voice Preferences',
-    notifications: 'Notifications',
-    data: 'Data Controls',
-    privacy: 'Privacy & Permissions',
-    connected: 'Connected Services',
-    about: 'About NawakAi',
+    personalization: 'Personalisasi',
+    account: 'Akun & Profil',
+    language: t.languageTitle,
+    voice: 'Preferensi Suara',
+    notifications: 'Notifikasi',
+    data: 'Kontrol Data',
+    privacy: 'Privasi & Izin',
+    connected: 'Layanan Terhubung',
+    about: t.navAbout,
   };
 
   const activeStudioProject =
@@ -1038,7 +1038,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 className="min-h-[38px] px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 m3-transition m3-pressable hover:opacity-95"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span className="sm:hidden">Baru</span>
+                <span className="sm:hidden">{t.newButton}</span>
                 <span className="hidden sm:inline">{t.newChat}</span>
               </button>
               </div>

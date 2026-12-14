@@ -1,5 +1,16 @@
 export type ThemeMode = 'system' | 'light' | 'dark';
-export type LanguageCode = 'auto' | 'id' | 'en';
+export type LanguageCode =
+  | 'auto'
+  | 'id'
+  | 'en'
+  | 'ms'
+  | 'jv'
+  | 'ja'
+  | 'ko'
+  | 'zh'
+  | 'ar'
+  | 'es';
+export type ResolvedLanguageCode = Exclude<LanguageCode, 'auto'>;
 export type FocusArea = 'ngobrol' | 'studio' | 'voice';
 
 export type AppColorThemeId =
@@ -327,6 +338,12 @@ export type SkillCategory =
 
 export type SkillAvailability = 'Built-in' | 'Preview' | 'Coming soon';
 
+export interface SkillSubItem {
+  id: string;
+  name: string;
+  summary: string;
+}
+
 export interface SkillItem {
   id: string;
   name: string;
@@ -337,6 +354,9 @@ export interface SkillItem {
   targetSurface: 'ngobrol' | 'studio' | 'voice';
   samplePrompt: string;
   iconName: string;
+  featured?: boolean;
+  badge?: string;
+  subSkills?: SkillSubItem[];
 }
 
 export interface LibraryItem {
@@ -416,5 +436,13 @@ export interface SettingsState {
   assistantAudioFocus: boolean;
   companionSplitEnabled: boolean;
   enterToSend: boolean;
+  nawakCloneEnabled: boolean;
   feedbackDrafts: { id: string; message: string; createdAt: string }[];
+  bugReports: {
+    id: string;
+    category: string;
+    message: string;
+    version: string;
+    createdAt: string;
+  }[];
 }

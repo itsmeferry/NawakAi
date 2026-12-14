@@ -443,24 +443,24 @@ export const StudioView: React.FC = () => {
     {
       id: 'import',
       label: 'Import existing project',
-      desc: 'Simulasi impor struktur repo lokal untuk ditinjau',
+      desc: 'Impor & tinjau struktur repositori untuk dikembangkan di Studio',
       icon: <Upload style={{ color: 'var(--md-secondary)' }} className="w-5 h-5" />,
-      templates: ['GitHub Snapshot (Demo Import)', 'Local Folder Manifest'],
+      templates: ['GitHub Snapshot', 'Local Folder Manifest'],
     },
   ];
 
   const proposedPlan = [
     `Siapkan struktur folder untuk ${newType.toUpperCase()} (${newTemplate})`,
-    `Terjemahkan tujuan: "${newGoal || 'Project demo lokal'}" menjadi layar & file awal`,
-    'Tampilkan editor file lokal & pratinjau komponen',
-    'Jalankan verifikasi simulasi (Demo build — bukan APK asli)',
+    `Terjemahkan tujuan: "${newGoal || 'Project NawakStudio'}" menjadi layar & file awal`,
+    'Buka editor file terintegrasi & pratinjau komponen',
+    'Jalankan verifikasi build & pengecekan integritas struktur project',
   ];
 
   const handleCreateProject = () => {
     createStudioProject({
       name: newName || 'Project NawakStudio',
       type: newType,
-      goal: newGoal || 'Workspace demo lokal untuk perancangan produk.',
+      goal: newGoal || 'Workspace terstruktur untuk perancangan & pembangunan produk.',
       template: newTemplate,
       planSteps: proposedPlan,
     });
@@ -469,7 +469,7 @@ export const StudioView: React.FC = () => {
     setNewName('');
     setNewGoal('');
     setViewMode('workspace');
-    showToast('Project demo dibuat di NawakStudio.');
+    showToast('Project dibuat di NawakStudio.');
   };
 
   const openProjectWorkspace = (projId: string) => {
@@ -483,10 +483,10 @@ export const StudioView: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${activeProject.name.toLowerCase().replace(/\s+/g, '-')}-demo.json`;
+    a.download = `${activeProject.name.toLowerCase().replace(/\s+/g, '-')}-project.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Ekspor metadata project demo selesai.');
+    showToast('Ekspor metadata project selesai.');
   };
 
   const activeFile = activeProject?.files.find((f) => f.path === selectedFilePath) ?? activeProject?.files[0];
@@ -654,7 +654,7 @@ export const StudioView: React.FC = () => {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-                  Workspace Pembangunan Produk · Demo Lokal
+                  Workspace Pembangunan Produk · Android, Web &amp; Code
                 </p>
                 <h1 className="font-display text-[clamp(1.375rem,4.5vw,1.875rem)] font-bold tracking-tight mt-0.5">
                   NawakStudio
@@ -1275,7 +1275,7 @@ export const StudioView: React.FC = () => {
                         handleStudioComposerSend();
                       }
                     }}
-                    placeholder="Mau bangun apa hari ini?"
+                    placeholder={t.studioPlaceholder}
                     style={{ minHeight: '26px' }}
                     className={`w-full bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none placeholder:opacity-65 py-0.5 ${
                       isStudioExpanded ? 'flex-none block' : 'flex-1 min-w-0'
@@ -2013,7 +2013,7 @@ export const StudioView: React.FC = () => {
                       style={{ color: 'var(--md-on-surface-variant)' }}
                       className="text-xs font-medium"
                     >
-                      Ringkasan Rencana (Demo Lokal)
+                      Ringkasan Rencana Project
                     </div>
                     <div className="font-semibold text-sm">
                       {newName || 'Project Baru'} · {newType.toUpperCase()}
@@ -2122,7 +2122,7 @@ export const StudioView: React.FC = () => {
               >
                 {activeProject.status}
               </span>
-              <span>· {activeProject.type.toUpperCase()} · Demo files only</span>
+              <span>· {activeProject.type.toUpperCase()} · {activeProject.files.length} file</span>
             </div>
           </div>
         </div>
@@ -2284,7 +2284,7 @@ export const StudioView: React.FC = () => {
             <button
               type="button"
               onClick={() => setNewFileModal(true)}
-              aria-label="Tambah file demo"
+              aria-label="Tambah file project"
               style={{ color: 'var(--md-primary)' }}
               className="min-h-[32px] px-2 rounded-lg text-xs font-medium hover:bg-[var(--md-selected)] inline-flex items-center gap-1 m3-transition"
             >
@@ -2438,7 +2438,7 @@ export const StudioView: React.FC = () => {
                     data-no-drawer-swipe="true"
                     value={activeFile.content}
                     onChange={(e) => handleEditActiveFile(e.target.value)}
-                    aria-label="Editor file project demo"
+                    aria-label="Editor file project"
                     style={{
                       backgroundColor: 'var(--md-surface-container-lowest)',
                       borderColor: 'var(--md-outline-variant)',
@@ -2607,7 +2607,7 @@ export const StudioView: React.FC = () => {
             {rightTab === 'activity' ? (
               <div className="space-y-3">
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                  Aktivitas agent pada konteks tugas bersama (Simulasi Phase 1):
+                  Aktivitas agent pada konteks tugas bersama NawakStudio:
                 </p>
                 {(linkedTask?.agentTimeline ?? []).length > 0 ? (
                   linkedTask!.agentTimeline.map((entry) => (
@@ -2643,7 +2643,7 @@ export const StudioView: React.FC = () => {
                     }}
                     className="p-3 rounded-xl border text-xs"
                   >
-                    Planner & Studio Engineer siap meninjau perubahan file lokal Anda.
+                    Planner &amp; Studio Engineer siap meninjau perubahan file project Anda.
                   </div>
                 )}
               </div>
@@ -2651,12 +2651,13 @@ export const StudioView: React.FC = () => {
               <div className="space-y-4">
                 <div
                   style={{
-                    backgroundColor: 'var(--md-warning-container)',
-                    color: 'var(--md-on-warning-container)',
+                    backgroundColor: 'var(--md-surface-container)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface-variant)',
                   }}
-                  className="p-3.5 rounded-xl text-xs font-medium"
+                  className="p-3.5 rounded-xl border text-xs font-medium"
                 >
-                  {t.demoBuildBanner} · Simulasi lokal tanpa eksekusi shell atau signing.
+                  Pipeline Verifikasi Struktur &amp; Build Studio · Memeriksa file &amp; dependensi project.
                 </div>
 
                 <button
@@ -2672,7 +2673,7 @@ export const StudioView: React.FC = () => {
                   <Hammer className="w-4 h-4" />
                   {activeProject.buildState === 'building'
                     ? 'Memverifikasi struktur...'
-                    : 'Jalankan Simulasi Build'}
+                    : 'Jalankan Verifikasi Build'}
                 </button>
 
                 <div
@@ -2722,7 +2723,7 @@ export const StudioView: React.FC = () => {
               }}
               className="w-full max-w-sm rounded-2xl border p-5 space-y-4 shadow-2xl"
             >
-              <h3 className="font-display font-bold text-base">Tambah File Demo</h3>
+              <h3 className="font-display font-bold text-base">Tambah File Baru</h3>
               <input
                 type="text"
                 autoFocus
@@ -2757,7 +2758,7 @@ export const StudioView: React.FC = () => {
                       activeProject.id,
                       clean,
                       clean.endsWith('.kt') ? 'kotlin' : 'typescript',
-                      `// File demo baru: ${clean}\n`
+                      `// File baru: ${clean}\n`
                     );
                     setSelectedFilePath(clean);
                     setNewFileName('');

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
+import { COPY } from '../utils/i18n';
 import { NawakAppIcon } from './MascotAvatar';
 
 export const HomeView: React.FC = () => {
@@ -32,14 +33,21 @@ export const HomeView: React.FC = () => {
     setStudioViewMode,
   } = useApp();
 
+  const t = COPY[activeLanguage];
   const greetingName = onboarding.nickname || 'Nawak';
   const isEn = activeLanguage === 'en';
+  const timeGreeting = useMemo(() => {
+    const h = new Date().getHours();
+    if (h < 11) return t.greetingMorning;
+    if (h < 18) return t.greetingAfternoon;
+    return t.greetingEvening;
+  }, [t.greetingAfternoon, t.greetingEvening, t.greetingMorning]);
 
   const headlineText = useMemo(() => {
     return isEn
-      ? 'How may I help\nyou today?'
-      : 'Bagaimana Nawak bisa\nmembantu hari ini?';
-  }, [isEn]);
+      ? `${timeGreeting}, ${greetingName}.\nHow may I help today?`
+      : `${timeGreeting}, ${greetingName}.\nAda yang bisa dibantu?`;
+  }, [greetingName, isEn, timeGreeting]);
 
   const historyItems = useMemo(() => {
     type HistoryEntry = {
@@ -164,8 +172,8 @@ export const HomeView: React.FC = () => {
           </h1>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs sm:text-sm">
             {isEn
-              ? 'Unified AI workspace for NawakVoice, NawakNgobrol & NawakStudio · Local preview'
-              : 'Satu asisten terpadu untuk NawakVoice, NawakNgobrol, dan NawakStudio · Preview lokal'}
+              ? 'Unified AI workspace for NawakVoice, NawakNgobrol & NawakStudio'
+              : 'Satu asisten terpadu untuk NawakVoice, NawakNgobrol, dan NawakStudio'}
           </p>
         </motion.section>
 
@@ -280,7 +288,7 @@ export const HomeView: React.FC = () => {
           >
             <span className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
               <Sparkles style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-              <span className="truncate">Skills Catalog</span>
+              <span className="truncate">{t.navSkills}</span>
             </span>
             <ArrowUpRight
               style={{ color: 'var(--md-on-surface-variant)' }}
@@ -300,7 +308,7 @@ export const HomeView: React.FC = () => {
           >
             <span className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
               <CheckCircle2 style={{ color: 'var(--md-success)' }} className="w-4 h-4 shrink-0" />
-              <span className="truncate">Tasks & Agents</span>
+              <span className="truncate">{t.navTasks}</span>
             </span>
             <ArrowUpRight
               style={{ color: 'var(--md-on-surface-variant)' }}
@@ -335,8 +343,8 @@ export const HomeView: React.FC = () => {
             >
               <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                 {isEn
-                  ? 'No local chats or projects yet.'
-                  : 'Belum ada riwayat percakapan atau project lokal.'}
+                  ? 'No chats or workspace projects yet.'
+                  : 'Belum ada riwayat percakapan atau project.'}
               </p>
               <button
                 type="button"
@@ -348,7 +356,7 @@ export const HomeView: React.FC = () => {
                 className="min-h-[40px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
               >
                 <Plus className="w-3.5 h-3.5" />
-                {isEn ? 'Start new chat' : 'Mulai obrolan baru'}
+                {t.newChat}
               </button>
             </div>
           ) : (

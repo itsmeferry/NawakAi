@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.10-beta` / Build `27`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.11-beta` / Build `28`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -352,6 +352,13 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.11-beta (Build 28)
+
+- **Nawak Clone (11-Stage Autonomous Suite)**: Menggabungkan 11 tahapan *end-to-end* `replica-skill` (Recon, Plan, Contracts, Scaffold, Data, Auth, UI, Security, QA, Perf, Deploy) menjadi satu skill unggulan **Nawak Clone** yang tampil di posisi teratas **Skills** dengan toggle `Auto-Pipeline` dan eksekusi latar belakang non-blocking di **Tasks**.
+- **Personalization Material You & Ikon Horizontal**: Memperbarui pemilih ikon aplikasi menjadi pill kategori horizontal + strip ikon horizontal, menambah koleksi seed Material You menjadi 14 warna + Kustom Seed dengan logika *auto-hide* sesuai sakelar **Material You Dynamic Color**, serta memperluas pilihan **10 Bahasa Aplikasi** dengan mode **Bahasa Pintar** (*Smart Language*).
+- **Riwayat Multi-Select & Modal Blur Layar Penuh**: Memperbaiki overlay konfirmasi hapus di **Riwayat** dan **Library** agar memakai `backdrop-blur-md` 100% layar penuh yang fokus pada item target, sekaligus mendukung penandaan manual sebagian atau seluruh riwayat untuk dihapus sekaligus.
+- **Tentang NawakAi, Feedback & Stabilitas NawakVoice**: Menyajikan kartu **Fitur Unggulan NawakAi** dan menu `FEEDBACK` bergaya bersih, menyempurnakan copy aplikasi secara menyeluruh, serta menyertakan perbaikan stabilitas `Maximum update depth exceeded` pada NawakVoice.
 
 ## Pembaruan Terbaru v0.10.10-beta (Build 27)
 - **NawakVoice Anti-Freeze & 120Hz Stabil (`public/nawakvoice-orb.png`, `VoiceOrb.tsx`, `useSpeechDictation.ts`, `VoiceView.tsx`)**: Mengompresi aset orb ke `1024x1024` (~257 KB) dengan `decoding="async"`, membatasi update state audio React di `~65ms` (transisi GPU CSS tetap 120Hz), dan menonaktifkan `getUserMedia` paralel di Android native agar tidak bentrok dengan `SpeechRecognizer`.

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   Bell,
   Bluetooth,
   Check,
@@ -14,8 +16,10 @@ import {
   HelpCircle,
   Info,
   Keyboard,
+  Layers,
   Link2,
   MessageSquare,
+  MessageSquarePlus,
   Mic,
   Palette,
   Pipette,
@@ -28,13 +32,15 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
 import { APP_CURRENT_VERSION, APP_VERSION_CODE } from '../services/intentRouter';
 import { useApp } from '../state/AppContext';
-import { MATERIAL_YOU_WALLPAPER_SEEDS, buildMaterialYouTheme } from '../theme/tokens';
-import type { LanguageCode, SettingsSection, ThemeMode } from '../types/nawakai';
+import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
+import type { AppIconGroup, SettingsSection, ThemeMode } from '../types/nawakai';
+import { COPY, LANGUAGE_OPTIONS } from '../utils/i18n';
 import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { PWAInstallButton } from './PWAInstallBanner';
@@ -126,10 +132,18 @@ export const SettingsView: React.FC = () => {
     projects,
     tasks,
     submitFeedback,
+    submitBugReport,
   } = useApp();
 
   const [confirmClearModal, setConfirmClearModal] = useState(false);
+  const [feedbackModalKind, setFeedbackModalKind] = useState<'bug' | 'feedback' | null>(null);
+  const [bugCategory, setBugCategory] = useState('UI / Tampilan');
   const [feedbackText, setFeedbackText] = useState('');
+  const [iconGroupFilter, setIconGroupFilter] = useState<
+    'all' | 'signature' | Extract<AppIconGroup, 'sky' | 'slate' | 'twilight' | 'elan'>
+  >('all');
+
+  const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
 
   const userInitials = useMemo(() => {
@@ -143,33 +157,80 @@ export const SettingsView: React.FC = () => {
   }, [onboarding.nickname]);
 
   useEffect(() => {
-    if (!confirmClearModal) return;
+    if (!confirmClearModal && !feedbackModalKind) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setConfirmClearModal(false);
+      if (e.key === 'Escape') {
+        setConfirmClearModal(false);
+        setFeedbackModalKind(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmClearModal]);
+  }, [confirmClearModal, feedbackModalKind]);
 
-  const groupedIcons = useMemo(() => {
-    const featured = APP_ICON_STYLES.filter(
-      (i) => i.group === 'master' || i.group === 'gradient' || i.group === 'unique'
-    );
-    const groups: { title: string; items: typeof APP_ICON_STYLES }[] = [
-      { title: 'Utama & Gradien Signature', items: featured },
-      { title: 'Sky Collection', items: APP_ICON_STYLES.filter((i) => i.group === 'sky') },
-      { title: 'Slate Collection', items: APP_ICON_STYLES.filter((i) => i.group === 'slate') },
-      { title: 'Twilight Collection', items: APP_ICON_STYLES.filter((i) => i.group === 'twilight') },
-      { title: 'Elan Collection', items: APP_ICON_STYLES.filter((i) => i.group === 'elan') },
-    ];
-    return groups.filter((g) => g.items.length > 0);
-  }, []);
+  const iconFilterPills: {
+    id: typeof iconGroupFilter;
+    label: string;
+    count: number;
+  }[] = useMemo(
+    () => [
+      { id: 'all', label: isEn ? 'All' : 'Semua', count: APP_ICON_STYLES.length },
+      {
+        id: 'signature',
+        label: 'Signature',
+        count: APP_ICON_STYLES.filter(
+          (i) => i.group === 'master' || i.group === 'gradient' || i.group === 'unique'
+        ).length,
+      },
+      {
+        id: 'sky',
+        label: 'Sky',
+        count: APP_ICON_STYLES.filter((i) => i.group === 'sky').length,
+      },
+      {
+        id: 'slate',
+        label: 'Slate',
+        count: APP_ICON_STYLES.filter((i) => i.group === 'slate').length,
+      },
+      {
+        id: 'twilight',
+        label: 'Twilight',
+        count: APP_ICON_STYLES.filter((i) => i.group === 'twilight').length,
+      },
+      {
+        id: 'elan',
+        label: 'Elan',
+        count: APP_ICON_STYLES.filter((i) => i.group === 'elan').length,
+      },
+    ],
+    [isEn]
+  );
+
+  const filteredIcons = useMemo(() => {
+    if (iconGroupFilter === 'all') return APP_ICON_STYLES;
+    if (iconGroupFilter === 'signature') {
+      return APP_ICON_STYLES.filter(
+        (i) => i.group === 'master' || i.group === 'gradient' || i.group === 'unique'
+      );
+    }
+    return APP_ICON_STYLES.filter((i) => i.group === iconGroupFilter);
+  }, [iconGroupFilter]);
+
+  const selectedLanguageOption = useMemo(
+    () => LANGUAGE_OPTIONS.find((opt) => opt.code === onboarding.language) ?? LANGUAGE_OPTIONS[0],
+    [onboarding.language]
+  );
+
+  const resolvedLanguageOption = useMemo(
+    () => LANGUAGE_OPTIONS.find((opt) => opt.code === activeLanguage) ?? LANGUAGE_OPTIONS[1],
+    [activeLanguage]
+  );
 
   const categories: { id: SettingsSection; label: string; subtitle: string; icon: React.ReactNode }[] = [
     {
       id: 'account',
       label: isEn ? 'Account & Profile' : 'Akun & Profil',
-      subtitle: onboarding.nickname || 'Pengguna Lokal',
+      subtitle: onboarding.nickname || (isEn ? 'NawakAi Member' : 'Profil NawakAi'),
       icon: (
         <span
           style={{
@@ -190,18 +251,16 @@ export const SettingsView: React.FC = () => {
     },
     {
       id: 'language',
-      label: isEn ? 'App Language' : 'Bahasa Aplikasi',
+      label: copy.languageTitle,
       subtitle:
         onboarding.language === 'auto'
-          ? 'Otomatis'
-          : onboarding.language === 'id'
-            ? 'Bahasa Indonesia'
-            : 'English',
+          ? `${copy.smartLanguageTitle} · ${resolvedLanguageOption.name}`
+          : selectedLanguageOption.name,
       icon: <Globe className="w-4 h-4" />,
     },
     {
       id: 'voice',
-      label: isEn ? 'Voice Preferences' : 'Suara',
+      label: isEn ? 'Voice Preferences' : 'Suara & Audio',
       subtitle: `${settings.preferredVoice} (${settings.speechRate.toFixed(1)}x)`,
       icon: <Mic className="w-4 h-4" />,
     },
@@ -220,13 +279,13 @@ export const SettingsView: React.FC = () => {
     {
       id: 'data',
       label: isEn ? 'Workspace & Data' : 'Riwayat & Data',
-      subtitle: isEn ? 'Export, walkthrough & local reset' : 'Ekspor, panduan & reset data lokal',
+      subtitle: isEn ? 'Export, walkthrough & workspace reset' : 'Ekspor, panduan & reset ruang kerja',
       icon: <Database className="w-4 h-4" />,
     },
     {
       id: 'privacy',
       label: isEn ? 'Security & Privacy' : 'Keamanan & Privasi',
-      subtitle: isEn ? 'Microphone, files & local history' : 'Mikrofon, berkas & riwayat lokal',
+      subtitle: isEn ? 'Microphone, files & private workspace' : 'Mikrofon, berkas & privasi perangkat',
       icon: <Shield className="w-4 h-4" />,
     },
     {
@@ -237,8 +296,8 @@ export const SettingsView: React.FC = () => {
     },
     {
       id: 'about',
-      label: isEn ? 'Help, Feedback & About' : 'Bantuan, Masukan & Tentang',
-      subtitle: `v${APP_CURRENT_VERSION} · Android 17 (SDK 37)`,
+      label: copy.navAbout,
+      subtitle: `v${APP_CURRENT_VERSION} · Build ${APP_VERSION_CODE}`,
       icon: <HelpCircle className="w-4 h-4" />,
     },
   ];
@@ -259,10 +318,10 @@ export const SettingsView: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'nawakai-phase1-demo-data.json';
+    a.download = `nawakai-workspace-v${APP_CURRENT_VERSION}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(isEn ? 'Local demo data exported.' : 'Data demo lokal berhasil diekspor.');
+    showToast(isEn ? 'Workspace data exported.' : 'Data ruang kerja berhasil diekspor.');
   };
 
   const isCustomSeed = !MATERIAL_YOU_WALLPAPER_SEEDS.some(
@@ -619,117 +678,211 @@ export const SettingsView: React.FC = () => {
               />
             </div>
 
-            {/* NawakAi Seed Palette 2-Column Grid (Matches Reference Screenshot) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs sm:text-sm font-semibold">
-                  NawakAi Seed Palette (Overrides Dynamic Wallpaper)
-                </span>
-              </div>
+            {/* Color Theme Mode Selector (Auto-hide between Material You Dynamic Seeds vs Fixed Official Palettes) */}
+            <AnimatePresence mode="wait" initial={false}>
+              {settings.dynamicColorPreview ? (
+                <motion.div
+                  key="dynamic-seeds-panel"
+                  initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className="space-y-2.5 pt-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-semibold">
+                      {isEn
+                        ? 'Material You Seed Colors (Dynamic Active)'
+                        : 'Pilihan Warna Material You Dinamis'}
+                    </span>
+                    <span
+                      style={{ color: 'var(--md-primary)' }}
+                      className="text-[11px] font-mono font-semibold shrink-0"
+                    >
+                      {settings.dynamicSeedHex.toUpperCase()}
+                    </span>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                {MATERIAL_YOU_WALLPAPER_SEEDS.map((seed) => {
-                  const activeSeed =
-                    settings.dynamicColorPreview &&
-                    settings.dynamicSeedHex.toUpperCase() === seed.hex.toUpperCase();
-                  return (
-                    <motion.button
-                      key={seed.hex}
-                      type="button"
-                      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
-                      onClick={() => {
-                        void triggerHapticLight(reducedMotion);
-                        updateSettings({
-                          dynamicColorPreview: true,
-                          dynamicSeedHex: seed.hex,
-                        });
-                      }}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {MATERIAL_YOU_WALLPAPER_SEEDS.map((seed) => {
+                      const activeSeed =
+                        settings.dynamicColorPreview &&
+                        settings.dynamicSeedHex.toUpperCase() === seed.hex.toUpperCase();
+                      return (
+                        <motion.button
+                          key={seed.hex}
+                          type="button"
+                          whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            updateSettings({
+                              dynamicColorPreview: true,
+                              dynamicSeedHex: seed.hex,
+                            });
+                          }}
+                          style={{
+                            backgroundColor: activeSeed
+                              ? 'var(--md-surface-container-highest)'
+                              : 'var(--md-surface-container)',
+                            borderColor: activeSeed
+                              ? 'var(--md-primary)'
+                              : 'var(--md-outline-variant)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="min-h-[58px] px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 text-left m3-transition hover:bg-[var(--md-selected)] touch-manipulation"
+                        >
+                          <span
+                            style={{ backgroundColor: seed.hex }}
+                            className="w-9 h-9 rounded-xl shrink-0 inline-flex items-center justify-center shadow-xs overflow-hidden"
+                          >
+                            {activeSeed && (
+                              <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={26} />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-semibold truncate">{seed.label}</div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[11px] font-mono truncate mt-0.5"
+                            >
+                              {seed.hex}
+                            </div>
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+
+                    {/* Custom Seed Picker Card */}
+                    <label
                       style={{
-                        backgroundColor: activeSeed
+                        backgroundColor: isCustomSeed
                           ? 'var(--md-surface-container-highest)'
                           : 'var(--md-surface-container)',
-                        borderColor: activeSeed
+                        borderColor: isCustomSeed
                           ? 'var(--md-primary)'
                           : 'var(--md-outline-variant)',
                         color: 'var(--md-on-surface)',
                       }}
-                      className="min-h-[60px] px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 text-left m3-transition hover:bg-[var(--md-selected)] touch-manipulation"
+                      className="min-h-[58px] px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 text-left m3-transition hover:bg-[var(--md-selected)] cursor-pointer touch-manipulation"
                     >
                       <span
-                        style={{ backgroundColor: seed.hex }}
-                        className="w-9 h-9 rounded-xl shrink-0 inline-flex items-center justify-center shadow-xs overflow-hidden"
+                        style={{ backgroundColor: settings.dynamicSeedHex }}
+                        className="relative w-9 h-9 rounded-xl shrink-0 inline-flex items-center justify-center shadow-xs overflow-hidden"
                       >
-                        {activeSeed && (
+                        {isCustomSeed ? (
                           <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={26} />
+                        ) : (
+                          <Pipette className="w-4 h-4 text-white drop-shadow" />
                         )}
+                        <input
+                          type="color"
+                          aria-label="Pilih warna seed kustom Material You"
+                          value={settings.dynamicSeedHex}
+                          onChange={(e) =>
+                            updateSettings({
+                              dynamicColorPreview: true,
+                              dynamicSeedHex: e.target.value.toUpperCase(),
+                            })
+                          }
+                          className="sr-only"
+                        />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold truncate">{seed.label}</div>
+                        <div className="text-xs font-semibold truncate">
+                          {isEn ? 'Custom Seed' : 'Kustom Seed'}
+                        </div>
                         <div
                           style={{ color: 'var(--md-on-surface-variant)' }}
                           className="text-[11px] font-mono truncate mt-0.5"
                         >
-                          {seed.hex}
+                          {settings.dynamicSeedHex.toUpperCase()}
                         </div>
                       </div>
-                    </motion.button>
-                  );
-                })}
-
-                {/* Custom Seed Picker Card completing balanced 2-column grid */}
-                <label
-                  style={{
-                    backgroundColor:
-                      settings.dynamicColorPreview && isCustomSeed
-                        ? 'var(--md-surface-container-highest)'
-                        : 'var(--md-surface-container)',
-                    borderColor:
-                      settings.dynamicColorPreview && isCustomSeed
-                        ? 'var(--md-primary)'
-                        : 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="min-h-[60px] px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 text-left m3-transition hover:bg-[var(--md-selected)] cursor-pointer touch-manipulation"
-                >
-                  <span
-                    style={{ backgroundColor: settings.dynamicSeedHex }}
-                    className="relative w-9 h-9 rounded-xl shrink-0 inline-flex items-center justify-center shadow-xs overflow-hidden"
-                  >
-                    {settings.dynamicColorPreview && isCustomSeed ? (
-                      <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={26} />
-                    ) : (
-                      <Pipette className="w-4 h-4 text-white drop-shadow" />
-                    )}
-                    <input
-                      type="color"
-                      aria-label="Pilih warna seed kustom Material You"
-                      value={settings.dynamicSeedHex}
-                      onChange={(e) =>
-                        updateSettings({
-                          dynamicColorPreview: true,
-                          dynamicSeedHex: e.target.value.toUpperCase(),
-                        })
-                      }
-                      className="sr-only"
-                    />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold truncate">
-                      {isEn ? 'Custom Seed' : 'Kustom Seed'}
-                    </div>
-                    <div
-                      style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="text-[11px] font-mono truncate mt-0.5"
-                    >
-                      {settings.dynamicSeedHex.toUpperCase()}
-                    </div>
+                    </label>
                   </div>
-                </label>
-              </div>
-            </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="static-palettes-panel"
+                  initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className="space-y-3 pt-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3
+                        style={{ color: 'var(--md-primary)' }}
+                        className="font-display font-semibold text-xs sm:text-sm"
+                      >
+                        {isEn ? 'NawakAi Official Palettes' : 'Palet Tema Resmi NawakAi'}
+                      </h3>
+                      <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                        {isEn
+                          ? 'Fixed curated themes when Dynamic Color is off.'
+                          : 'Palet kurasi tetap saat Material You Dynamic Color dinonaktifkan.'}
+                      </p>
+                    </div>
+                    <span
+                      style={{ color: 'var(--md-primary)' }}
+                      className="text-xs font-semibold shrink-0"
+                    >
+                      {activeColorTheme.name}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{ backgroundColor: 'var(--md-surface-container)' }}
+                    className="p-3 rounded-2xl grid grid-cols-3 sm:grid-cols-4 gap-2.5"
+                  >
+                    {APP_COLOR_THEMES.filter((ct) => ct.id !== 'material_you').map((ct) => {
+                      const selected = activeColorTheme.id === ct.id;
+                      return (
+                        <button
+                          key={ct.id}
+                          type="button"
+                          onClick={() => setAppColorTheme(ct.id)}
+                          className="flex flex-col items-center gap-2 focus:outline-none m3-pressable touch-manipulation py-1"
+                        >
+                          <span
+                            className={`p-1 rounded-2xl m3-transition ${
+                              selected ? 'scale-105' : 'hover:scale-105 opacity-85'
+                            }`}
+                            style={
+                              selected
+                                ? {
+                                    boxShadow: '0 0 0 2px var(--md-primary)',
+                                    backgroundColor: 'var(--md-surface-container-lowest)',
+                                  }
+                                : undefined
+                            }
+                          >
+                            <span
+                              className="block w-10 h-10 rounded-full shadow-inner"
+                              style={{ background: ct.swatchGradient }}
+                            />
+                          </span>
+                          <span
+                            style={{
+                              color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
+                            }}
+                            className={`text-[11px] text-center truncate w-full ${
+                              selected ? 'font-semibold' : ''
+                            }`}
+                          >
+                            {ct.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </section>
 
-          {/* Card 2: Official NawakAi Palettes, Surface Finish & Live Component Preview */}
+          {/* Card 2: Live Component Preview, Surface Finish & Interaction Toggles */}
           <section
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
@@ -738,77 +891,6 @@ export const SettingsView: React.FC = () => {
             }}
             className="rounded-[28px] border p-4 sm:p-6 space-y-5 nawak-card-surface"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3
-                  style={{ color: 'var(--md-primary)' }}
-                  className="font-display font-semibold text-xs sm:text-sm"
-                >
-                  {isEn ? 'NawakAi Signature Palettes' : 'Palet Tema Resmi NawakAi'}
-                </h3>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  {isEn
-                    ? 'Switch between fixed signature themes or Material You dynamic color.'
-                    : 'Pilih tema Signature tetap atau kembali ke Material You dinamis.'}
-                </p>
-              </div>
-              <span
-                style={{ color: 'var(--md-primary)' }}
-                className="text-xs font-semibold shrink-0"
-              >
-                {activeColorTheme.name}
-              </span>
-            </div>
-
-            <div
-              style={{ backgroundColor: 'var(--md-surface-container)' }}
-              className="p-3 rounded-2xl grid grid-cols-3 sm:grid-cols-5 gap-2.5"
-            >
-              {APP_COLOR_THEMES.map((ct) => {
-                const resolvedOption =
-                  ct.id === 'material_you'
-                    ? buildMaterialYouTheme(settings.dynamicSeedHex)
-                    : ct;
-                const selected = activeColorTheme.id === ct.id;
-                return (
-                  <button
-                    key={ct.id}
-                    type="button"
-                    onClick={() => setAppColorTheme(ct.id)}
-                    className="flex flex-col items-center gap-2 focus:outline-none m3-pressable touch-manipulation"
-                  >
-                    <span
-                      className={`p-1 rounded-2xl m3-transition ${
-                        selected ? 'scale-105' : 'hover:scale-105 opacity-85'
-                      }`}
-                      style={
-                        selected
-                          ? {
-                              boxShadow: '0 0 0 2px var(--md-primary)',
-                              backgroundColor: 'var(--md-surface-container-lowest)',
-                            }
-                          : undefined
-                      }
-                    >
-                      <span
-                        className="block w-10 h-10 rounded-full shadow-inner"
-                        style={{ background: resolvedOption.swatchGradient }}
-                      />
-                    </span>
-                    <span
-                      style={{
-                        color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
-                      }}
-                      className={`text-[11px] text-center truncate w-full ${
-                        selected ? 'font-semibold' : ''
-                      }`}
-                    >
-                      {resolvedOption.name}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
 
             {/* Real-Component Live Theme Preview */}
             <div
@@ -1042,95 +1124,135 @@ export const SettingsView: React.FC = () => {
             </div>
           </section>
 
-          {/* Card 3: 34 Official App Icons */}
+          {/* Card 3: 34 App Icons with Horizontal Category Pills & Horizontal Scroll Strip */}
           <section
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="rounded-[28px] border p-4 sm:p-6 space-y-5 nawak-card-surface"
+            className="rounded-[28px] border p-4 sm:p-6 space-y-4 nawak-card-surface"
           >
             <div className="flex items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h2 className="font-display font-bold text-base sm:text-lg">
                   App Icon ({APP_ICON_STYLES.length} {isEn ? 'Styles' : 'Gaya'})
                 </h2>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5 truncate">
                   {isEn
-                    ? 'Choose official NawakAi launcher icon (600DPI Drive Collection).'
-                    : 'Pilih ikon peluncur resmi NawakAi (600DPI Drive Collection).'}
+                    ? 'Choose NawakAi launcher icon by collection'
+                    : 'Pilih ikon peluncur NawakAi berdasarkan kategori'}
                 </p>
               </div>
               <span
-                style={{ color: 'var(--md-primary)' }}
-                className="text-xs font-semibold shrink-0"
+                style={{
+                  backgroundColor: 'var(--md-primary-container)',
+                  color: 'var(--md-on-primary-container)',
+                }}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
               >
                 {activeIconStyle.name}
               </span>
             </div>
 
-            <div className="space-y-5">
-              {groupedIcons.map((grp) => (
-                <div key={grp.title} className="space-y-2.5">
-                  <div
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-xs font-semibold uppercase tracking-wider"
+            {/* Horizontal Category Pills */}
+            <div
+              data-no-drawer-swipe="true"
+              className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+            >
+              {iconFilterPills.map((pill) => {
+                const active = iconGroupFilter === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      setIconGroupFilter(pill.id);
+                    }}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
+                            borderColor: 'var(--md-primary)',
+                          }
+                        : {
+                            backgroundColor: 'var(--md-surface-container)',
+                            color: 'var(--md-on-surface-variant)',
+                            borderColor: 'var(--md-outline-variant)',
+                          }
+                    }
+                    className="min-h-[34px] px-3.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 m3-transition m3-pressable touch-manipulation"
                   >
-                    {grp.title}
-                  </div>
-                  <div className="grid grid-cols-4 gap-x-3 gap-y-4">
-                    {grp.items.map((iconOpt) => {
-                      const selected = onboarding.appIconStyle === iconOpt.id;
-                      return (
-                        <button
-                          key={iconOpt.id}
-                          type="button"
-                          onClick={() => {
-                            void triggerHapticLight(reducedMotion);
-                            setAppIconStyle(iconOpt.id);
-                            showToast(`App icon diubah ke ${iconOpt.name}.`);
+                    <span>{pill.label}</span>
+                    <span className="text-[10px] opacity-75">{pill.count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tidy Horizontal Icon Strip */}
+            <div
+              data-no-drawer-swipe="true"
+              style={{ backgroundColor: 'var(--md-surface-container)' }}
+              className="p-3 rounded-[22px] flex items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory"
+            >
+              {filteredIcons.map((iconOpt) => {
+                const selected = onboarding.appIconStyle === iconOpt.id;
+                return (
+                  <button
+                    key={iconOpt.id}
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      setAppIconStyle(iconOpt.id);
+                      showToast(`App icon diubah ke ${iconOpt.name}.`);
+                    }}
+                    style={
+                      selected
+                        ? {
+                            backgroundColor: 'var(--md-surface-container-highest)',
+                            borderColor: 'var(--md-primary)',
+                          }
+                        : {
+                            backgroundColor: 'var(--md-surface-container-low)',
+                            borderColor: 'var(--md-outline-variant)',
+                          }
+                    }
+                    className="w-[82px] shrink-0 snap-start rounded-2xl border p-2.5 flex flex-col items-center justify-between gap-2 group focus:outline-none m3-transition m3-pressable touch-manipulation"
+                  >
+                    <div
+                      className={`relative m3-transition ${
+                        selected ? 'scale-105' : 'group-hover:scale-105'
+                      }`}
+                    >
+                      <NawakAppIcon iconStyleId={iconOpt.id} size={50} />
+                      {selected && (
+                        <span
+                          style={{
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
                           }}
-                          className="flex flex-col items-center gap-1.5 group focus:outline-none m3-pressable touch-manipulation"
+                          className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full inline-flex items-center justify-center shadow"
                         >
-                          <div
-                            className={`m3-transition ${
-                              selected ? 'scale-105' : 'group-hover:scale-105'
-                            }`}
-                          >
-                            <NawakAppIcon iconStyleId={iconOpt.id} size={56} />
-                          </div>
-                          <span
-                            style={{
-                              color: selected
-                                ? 'var(--md-on-surface)'
-                                : 'var(--md-on-surface-variant)',
-                            }}
-                            className={`text-[11px] truncate max-w-full ${
-                              selected ? 'font-semibold' : ''
-                            }`}
-                          >
-                            {iconOpt.name}
-                          </span>
-                          <div className="h-4 flex items-center justify-center">
-                            {selected && (
-                              <span
-                                style={{
-                                  backgroundColor: 'var(--md-primary)',
-                                  color: 'var(--md-on-primary)',
-                                }}
-                                className="w-4 h-4 rounded-full inline-flex items-center justify-center"
-                              >
-                                <Check className="w-2.5 h-2.5 stroke-[3]" />
-                              </span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      style={{
+                        color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
+                      }}
+                      className={`text-[11px] leading-tight text-center truncate w-full ${
+                        selected ? 'font-semibold' : ''
+                      }`}
+                    >
+                      {iconOpt.name}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </section>
         </div>
@@ -1248,55 +1370,163 @@ export const SettingsView: React.FC = () => {
     }
 
     if (activeSection === 'language') {
+      const smartOption = LANGUAGE_OPTIONS[0];
+      const smartActive = onboarding.language === 'auto';
+      const selectableLanguages = LANGUAGE_OPTIONS.slice(1);
       return (
-        <div
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            borderColor: 'var(--md-outline-variant)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
-        >
-          <h2
-            style={{ color: 'var(--md-primary)' }}
-            className="font-display font-semibold text-sm"
+        <div className="space-y-4">
+          <div
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
           >
-            App Language
-          </h2>
-          {(['auto', 'id', 'en'] as LanguageCode[]).map((code) => {
-            const active = onboarding.language === code;
-            return (
-              <button
-                key={code}
-                type="button"
-                onClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  setLanguage(code);
-                }}
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  style={{ color: 'var(--md-primary)' }}
+                  className="font-display font-bold text-sm sm:text-base"
+                >
+                  {copy.languageTitle}
+                </h2>
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
+                  {copy.languageSubtitle}
+                </p>
+              </div>
+              <span
                 style={{
-                  backgroundColor: active
-                    ? 'var(--md-primary-container)'
-                    : 'var(--md-surface-container)',
-                  borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                  color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface)',
                 }}
-                className="w-full min-h-[52px] px-4 rounded-2xl border text-left flex items-center justify-between text-sm font-medium m3-transition m3-pressable"
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
               >
-                <span>
-                  {code === 'auto'
-                    ? 'Otomatis (Ikuti perangkat)'
-                    : code === 'id'
-                      ? 'Bahasa Indonesia'
-                      : 'English'}
+                10 Bahasa
+              </span>
+            </div>
+
+            {/* Featured Smart Language Card */}
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setLanguage('auto');
+                showToast(`${copy.smartLanguageTitle} diaktifkan.`);
+              }}
+              style={{
+                backgroundColor: smartActive
+                  ? 'var(--md-primary-container)'
+                  : 'var(--md-surface-container)',
+                borderColor: smartActive ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                color: smartActive ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
+              }}
+              className="w-full p-4 rounded-2xl border text-left flex items-center justify-between gap-3 m3-transition m3-pressable touch-manipulation"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  style={{
+                    backgroundColor: smartActive
+                      ? 'var(--md-primary)'
+                      : 'var(--md-surface-container-high)',
+                    color: smartActive ? 'var(--md-on-primary)' : 'var(--md-primary)',
+                  }}
+                  className="w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0"
+                >
+                  <Sparkles className="w-5 h-5" />
                 </span>
-                {active && (
-                  <span style={{ color: 'var(--md-primary)' }} className="font-semibold">
-                    Aktif
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display font-bold text-sm truncate">
+                      {smartOption.name}
+                    </span>
+                    <span
+                      style={{
+                        backgroundColor: 'var(--md-surface-container-lowest)',
+                        color: 'var(--md-primary)',
+                      }}
+                      className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    >
+                      {smartOption.nativeName}
+                    </span>
+                  </div>
+                  <p className="text-xs opacity-80 mt-0.5 line-clamp-2">{copy.smartLanguageDesc}</p>
+                </div>
+              </div>
+              {smartActive && (
+                <span
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0"
+                >
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                </span>
+              )}
+            </button>
+
+            <div className="space-y-2.5 pt-1">
+              <div
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-[11px] font-semibold uppercase tracking-wider"
+              >
+                {copy.availableLanguagesLabel} ({selectableLanguages.length})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {selectableLanguages.map((lang) => {
+                  const active = onboarding.language === lang.code;
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        setLanguage(lang.code);
+                        showToast(`Bahasa diubah ke ${lang.name}.`);
+                      }}
+                      style={{
+                        backgroundColor: active
+                          ? 'var(--md-primary-container)'
+                          : 'var(--md-surface-container)',
+                        borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                        color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[58px] px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2.5 m3-transition m3-pressable touch-manipulation"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          style={{
+                            backgroundColor: active
+                              ? 'var(--md-primary)'
+                              : 'var(--md-surface-container-high)',
+                            color: active
+                              ? 'var(--md-on-primary)'
+                              : 'var(--md-on-surface-variant)',
+                          }}
+                          className="w-8 h-8 rounded-xl text-[11px] font-bold inline-flex items-center justify-center shrink-0"
+                        >
+                          {lang.badge}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-semibold truncate">{lang.name}</div>
+                          <div className="text-[11px] opacity-75 truncate">{lang.nativeName}</div>
+                        </div>
+                      </div>
+                      {active && (
+                        <span
+                          style={{ color: 'var(--md-primary)' }}
+                          className="w-5 h-5 rounded-full inline-flex items-center justify-center shrink-0"
+                        >
+                          <Check className="w-4 h-4 stroke-[2.6]" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
       );
     }
@@ -1319,13 +1549,12 @@ export const SettingsView: React.FC = () => {
               Voice Preferences
             </h2>
             <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
-              Pengaturan ini untuk NawakVoice Phase 1. Always-on listening dinonaktifkan secara
-              default demi privasi.
+              Pengaturan karakter suara, kecepatan bicara, dan routing Bluetooth untuk NawakVoice.
             </p>
           </div>
 
           <div className="space-y-2">
-            <span className="text-sm font-medium block">Karakter Suara (Demo)</span>
+            <span className="text-sm font-medium block">Karakter Suara</span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(['Nawak Warm', 'Nawak Clear', 'Nawak Calm'] as const).map((v) => {
                 const active = settings.preferredVoice === v;
@@ -1355,7 +1584,7 @@ export const SettingsView: React.FC = () => {
 
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="font-medium">Kecepatan bicara (Demo)</span>
+              <span className="font-medium">Kecepatan bicara</span>
               <span className="font-mono tabular-nums">{settings.speechRate.toFixed(1)}x</span>
             </div>
             <input
@@ -1423,11 +1652,11 @@ export const SettingsView: React.FC = () => {
             <div>
               <div className="text-sm font-medium">Always-on Wake Word</div>
               <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                Dinonaktifkan permanen di Phase 1 untuk privasi &amp; efisiensi baterai.
+                Dinonaktifkan secara default demi privasi &amp; efisiensi daya baterai.
               </div>
             </div>
             <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-              Disabled
+              Nonaktif
             </span>
           </div>
         </div>
@@ -1596,9 +1825,9 @@ export const SettingsView: React.FC = () => {
             <div className="flex items-center gap-3 min-w-0">
               <Trash2 style={{ color: 'var(--md-error)' }} className="w-4 h-4 shrink-0" />
               <div className="min-w-0">
-                <div className="text-sm font-semibold">Reset Local Workspace Data</div>
+                <div className="text-sm font-semibold">Reset Workspace Data</div>
                 <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  Kembalikan seluruh obrolan, tugas &amp; project contoh ke awal
+                  Kembalikan seluruh obrolan, tugas &amp; project ruang kerja ke awal
                 </div>
               </div>
             </div>
@@ -1836,8 +2065,32 @@ export const SettingsView: React.FC = () => {
       );
     }
 
+    const featuredHighlights = [
+      {
+        title: 'NawakNgobrol & Smart Agent',
+        desc: 'Asisten percakapan responsif dengan Thinking Steps, lampiran berkas, & draf artifact instan.',
+      },
+      {
+        title: 'NawakStudio Multi-File',
+        desc: 'Workspace pembuatan aplikasi Android Kotlin, Web App, dan editor kode interaktif.',
+      },
+      {
+        title: 'NawakVoice 120Hz',
+        desc: 'Komunikasi suara real-time dengan SpeechRecognizer & respons audio natural.',
+      },
+      {
+        title: 'Nawak Clone (11-Stage Pipeline)',
+        desc: 'Otomatisasi 11 tahap berurutan dari Recon, Architect, Build, Test hingga Deploy di latar belakang.',
+      },
+      {
+        title: 'Material You & 34 Gaya Ikon',
+        desc: 'Tema warna dinamis adaptif Android 17 (API 37) lengkap dengan 10 pilihan Bahasa Pintar.',
+      },
+    ];
+
     return (
       <div className="space-y-4">
+        {/* Card 1: Tentang NawakAi */}
         <div
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
@@ -1846,7 +2099,7 @@ export const SettingsView: React.FC = () => {
           }}
           className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <Info style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
             <h2
               style={{ color: 'var(--md-primary)' }}
@@ -1856,9 +2109,10 @@ export const SettingsView: React.FC = () => {
             </h2>
           </div>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
-            Phase 1 Foundation Prototype — dirancang untuk Android 17 (API 37) dengan Material You
-            &amp; Material 3 Expressive serta antarmuka Web Preview responsif &amp; pembaruan APK OTA
-            via GitHub Releases.
+            NawakAi adalah asisten produktivitas &amp; studio pengembangan aplikasi terpadu berbasis
+            AI. Dirancang khusus dengan bahasa desain Material You &amp; Material 3 Expressive agar
+            mulus dan identik di Web, PWA, maupun Android 17 (API 37) beserta dukungan OTA APK via
+            GitHub Releases.
           </p>
           <div
             style={{ color: 'var(--md-on-surface-variant)' }}
@@ -1904,90 +2158,187 @@ export const SettingsView: React.FC = () => {
           </div>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!feedbackText.trim()) return;
-            submitFeedback(feedbackText);
-            setFeedbackText('');
-          }}
+        {/* Card 2: Fitur Unggulan NawakAi */}
+        <div
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-[28px] border p-5 sm:p-6 space-y-4 nawak-card-surface"
+          className="rounded-[28px] border p-5 sm:p-6 space-y-3.5 nawak-card-surface"
         >
-          <div className="flex items-center gap-2">
-            <HelpCircle style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-            <h3 className="font-display font-bold text-sm sm:text-base">
-              Bantuan &amp; Masukan (Lokal)
+          <div className="flex items-center gap-2.5">
+            <Layers style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
+            <h3
+              style={{ color: 'var(--md-primary)' }}
+              className="font-display font-semibold text-sm"
+            >
+              {isEn ? 'Featured Capabilities' : 'Fitur Unggulan NawakAi'}
             </h3>
           </div>
-          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs leading-relaxed">
-            Kirim catatan review UI/UX langsung dari perangkat atau putar ulang panduan Onboarding 6
-            langkah kapan saja.
-          </p>
-          <textarea
-            rows={3}
-            value={feedbackText}
-            onChange={(e) => setFeedbackText(e.target.value)}
-            placeholder="Tulis catatan review UI/UX atau masukan..."
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {featuredHighlights.map((feat) => (
+              <div
+                key={feat.title}
+                style={{
+                  backgroundColor: 'var(--md-surface-container)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+                className="p-3.5 rounded-2xl border space-y-1"
+              >
+                <div className="text-xs font-semibold">{feat.title}</div>
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px] leading-relaxed">
+                  {feat.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Card 3: Clean FEEDBACK Menu (Report a bug & Send feedback rows) */}
+        <div className="space-y-2 pt-1">
+          <div
+            style={{ color: 'var(--md-on-surface-variant)' }}
+            className="px-2 text-[11px] font-bold tracking-wider uppercase"
+          >
+            {copy.feedbackSectionTitle}
+          </div>
+          <div
             style={{
-              backgroundColor: 'var(--md-surface-container)',
+              backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="w-full p-3.5 rounded-2xl border text-sm focus:outline-none"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="submit"
-              disabled={!feedbackText.trim()}
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-              }}
-              className="min-h-[40px] px-4 rounded-full disabled:opacity-40 text-xs font-semibold m3-transition m3-pressable"
-            >
-              Simpan Masukan
-            </button>
+            className="rounded-[26px] border overflow-hidden nawak-card-surface"
+          >
             <button
               type="button"
-              onClick={replayOnboarding}
-              style={{
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setFeedbackText('');
+                setBugCategory('UI / Tampilan');
+                setFeedbackModalKind('bug');
               }}
-              className="min-h-[40px] px-4 rounded-full border text-xs font-medium hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+              className="w-full min-h-[58px] px-4 py-3 text-left flex items-center justify-between gap-3 hover:bg-[var(--md-selected)] m3-transition m3-pressable touch-manipulation"
             >
-              Putar Ulang Onboarding
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    color: 'var(--md-error)',
+                  }}
+                  className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-medium truncate">{copy.reportBugTitle}</div>
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-[11px] truncate"
+                  >
+                    {copy.reportBugSubtitle}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {(settings.bugReports?.length ?? 0) > 0 && (
+                  <span
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-xs font-mono"
+                  >
+                    {settings.bugReports?.length}
+                  </span>
+                )}
+                <ChevronRight
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="w-4 h-4 shrink-0"
+                />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setFeedbackText('');
+                setFeedbackModalKind('feedback');
+              }}
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="w-full min-h-[58px] px-4 py-3 text-left flex items-center justify-between gap-3 border-t hover:bg-[var(--md-selected)] m3-transition m3-pressable touch-manipulation"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    color: 'var(--md-primary)',
+                  }}
+                  className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                >
+                  <MessageSquarePlus className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-medium truncate">{copy.sendFeedbackTitle}</div>
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-[11px] truncate"
+                  >
+                    {copy.sendFeedbackSubtitle}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {(settings.feedbackDrafts?.length ?? 0) > 0 && (
+                  <span
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-xs font-mono"
+                  >
+                    {settings.feedbackDrafts.length}
+                  </span>
+                )}
+                <ChevronRight
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="w-4 h-4 shrink-0"
+                />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                replayOnboarding();
+              }}
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="w-full min-h-[58px] px-4 py-3 text-left flex items-center justify-between gap-3 border-t hover:bg-[var(--md-selected)] m3-transition m3-pressable touch-manipulation"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    color: 'var(--md-success)',
+                  }}
+                  className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-medium truncate">{copy.onboardingReplayTitle}</div>
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-[11px] truncate"
+                  >
+                    {copy.onboardingReplaySubtitle}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="w-4 h-4 shrink-0"
+              />
             </button>
           </div>
-
-          {settings.feedbackDrafts.length > 0 && (
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="pt-3 border-t space-y-2"
-            >
-              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-                Catatan tersimpan ({settings.feedbackDrafts.length}):
-              </div>
-              {settings.feedbackDrafts.map((fb) => (
-                <div
-                  key={fb.id}
-                  style={{ backgroundColor: 'var(--md-surface-container)' }}
-                  className="p-3 rounded-xl text-xs flex justify-between gap-3"
-                >
-                  <span>{fb.message}</span>
-                  <span style={{ color: 'var(--md-on-surface-variant)' }} className="shrink-0">
-                    {fb.createdAt}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </form>
+        </div>
       </div>
     );
   };
@@ -2004,7 +2355,9 @@ export const SettingsView: React.FC = () => {
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Android 17 Material You · Material 3 Expressive
         </p>
-        <h1 className="font-display text-[clamp(1.375rem,3vw,1.625rem)] font-bold tracking-tight">Pengaturan</h1>
+        <h1 className="font-display text-[clamp(1.375rem,3vw,1.625rem)] font-bold tracking-tight">
+          {copy.settingsTitle}
+        </h1>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
@@ -2225,66 +2578,228 @@ export const SettingsView: React.FC = () => {
         </div>
       </div>
 
-      <AnimatePresence>
-        {confirmClearModal && (
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.16 }}
-            onClick={() => setConfirmClearModal(false)}
-            style={{ backgroundColor: 'var(--md-scrim)' }}
-            className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 10 }}
-              transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="w-full max-w-sm rounded-[28px] border p-6 space-y-4 shadow-2xl"
-            >
-              <h3 className="font-display font-bold text-lg">Reset semua data demo?</h3>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">
-                Seluruh percakapan baru, project editor lokal, dan riwayat tugas akan direset ke
-                data contoh awal.
-              </p>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearModal(false)}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {confirmClearModal && (
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                onClick={() => setConfirmClearModal(false)}
+                style={{ backgroundColor: 'var(--md-scrim)' }}
+                className="fixed inset-0 z-[120] backdrop-blur-md flex items-center justify-center p-4"
+              >
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 10 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={(e) => e.stopPropagation()}
                   style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
+                  className="w-full max-w-sm rounded-[28px] border p-6 space-y-4 shadow-2xl"
                 >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearAllDemoData();
-                    setConfirmClearModal(false);
+                  <h3 className="font-display font-bold text-lg">Reset semua data ruang kerja?</h3>
+                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">
+                    Seluruh percakapan baru, project NawakStudio, dan riwayat tugas akan dikembalikan
+                    ke kondisi awal.
+                  </p>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearModal(false)}
+                      style={{
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
+                    >
+                      {copy.cancel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearAllDemoData();
+                        setConfirmClearModal(false);
+                      }}
+                      style={{
+                        backgroundColor: 'var(--md-error)',
+                        color: 'var(--md-on-error)',
+                      }}
+                      className="min-h-[44px] px-4 rounded-xl text-sm font-medium"
+                    >
+                      Ya, Reset Data
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+
+            {feedbackModalKind && (
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                onClick={() => setFeedbackModalKind(null)}
+                style={{ backgroundColor: 'var(--md-scrim)' }}
+                className="fixed inset-0 z-[120] backdrop-blur-md flex items-center justify-center p-4"
+              >
+                <motion.form
+                  initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 12 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={(e) => e.stopPropagation()}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!feedbackText.trim()) return;
+                    if (feedbackModalKind === 'bug') {
+                      submitBugReport(bugCategory, feedbackText);
+                    } else {
+                      submitFeedback(feedbackText);
+                    }
+                    setFeedbackText('');
+                    setFeedbackModalKind(null);
                   }}
                   style={{
-                    backgroundColor: 'var(--md-error)',
-                    color: 'var(--md-on-error)',
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[44px] px-4 rounded-xl text-sm font-medium"
+                  className="w-full max-w-md rounded-[28px] border p-5 sm:p-6 space-y-4 shadow-2xl"
                 >
-                  Ya, Reset Data
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span
+                        style={{
+                          backgroundColor:
+                            feedbackModalKind === 'bug'
+                              ? 'var(--md-error-container)'
+                              : 'var(--md-primary-container)',
+                          color:
+                            feedbackModalKind === 'bug'
+                              ? 'var(--md-on-error-container)'
+                              : 'var(--md-on-primary-container)',
+                        }}
+                        className="w-10 h-10 rounded-2xl inline-flex items-center justify-center shrink-0"
+                      >
+                        {feedbackModalKind === 'bug' ? (
+                          <AlertTriangle className="w-5 h-5" />
+                        ) : (
+                          <MessageSquarePlus className="w-5 h-5" />
+                        )}
+                      </span>
+                      <div>
+                        <h3 className="font-display font-bold text-base">
+                          {feedbackModalKind === 'bug'
+                            ? copy.reportBugTitle
+                            : copy.sendFeedbackTitle}
+                        </h3>
+                        <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                          NawakAi v{APP_CURRENT_VERSION} · Build {APP_VERSION_CODE}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFeedbackModalKind(null)}
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {feedbackModalKind === 'bug' && (
+                    <div className="space-y-1.5">
+                      <span className="text-xs font-semibold block">Kategori Masalah</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['UI / Tampilan', 'NawakVoice', 'NawakStudio', 'Performa', 'Lainnya'].map(
+                          (cat) => {
+                            const selected = bugCategory === cat;
+                            return (
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setBugCategory(cat)}
+                                style={
+                                  selected
+                                    ? {
+                                        backgroundColor: 'var(--md-primary)',
+                                        color: 'var(--md-on-primary)',
+                                      }
+                                    : {
+                                        backgroundColor: 'var(--md-surface-container)',
+                                        color: 'var(--md-on-surface-variant)',
+                                        borderColor: 'var(--md-outline-variant)',
+                                      }
+                                }
+                                className="min-h-[32px] px-3 rounded-full border border-transparent text-xs font-medium m3-transition"
+                              >
+                                {cat}
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <textarea
+                    rows={4}
+                    autoFocus
+                    value={feedbackText}
+                    onChange={(e) => setFeedbackText(e.target.value)}
+                    placeholder={
+                      feedbackModalKind === 'bug'
+                        ? 'Jelaskan kronologi bug atau bagian layar yang bermasalah...'
+                        : 'Bagikan ide fitur baru atau masukan pengalaman Anda...'
+                    }
+                    style={{
+                      backgroundColor: 'var(--md-surface-container)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                    className="w-full p-3.5 rounded-2xl border text-sm focus:outline-none"
+                  />
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setFeedbackModalKind(null)}
+                      style={{
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[42px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
+                    >
+                      {copy.cancel}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={!feedbackText.trim()}
+                      style={{
+                        backgroundColor: 'var(--md-primary)',
+                        color: 'var(--md-on-primary)',
+                      }}
+                      className="min-h-[42px] px-5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 m3-pressable"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Kirim</span>
+                    </button>
+                  </div>
+                </motion.form>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </div>
   );
 };
@@ -2301,7 +2816,10 @@ export const ProfileView: React.FC = () => {
     tasks,
     navigate,
     reducedMotion,
+    activeLanguage,
   } = useApp();
+
+  const copy = COPY[activeLanguage];
 
   return (
     <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
@@ -2318,10 +2836,10 @@ export const ProfileView: React.FC = () => {
           <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-xl sm:text-2xl font-bold truncate">
-              {onboarding.nickname || 'Pengguna Lokal'}
+              {onboarding.nickname || 'Pengguna NawakAi'}
             </h1>
             <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5 truncate">
-              Palet {activeColorTheme.name} · Ikon {activeIconStyle.name} · Profil Lokal
+              Palet {activeColorTheme.name} · Ikon {activeIconStyle.name}
             </p>
           </div>
         </div>
@@ -2359,7 +2877,7 @@ export const ProfileView: React.FC = () => {
             className="min-h-[42px] px-4 rounded-2xl border text-xs font-medium inline-flex items-center gap-2 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
           >
             <RotateCcw style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5" />
-            Ulangi Onboarding
+            {copy.onboardingReplayTitle}
           </button>
         </div>
       </div>
@@ -2416,7 +2934,7 @@ export const ProfileView: React.FC = () => {
           </span>
           <div className="min-w-0">
             <div className="font-display font-semibold text-sm sm:text-base truncate">
-              Pengaturan
+              {copy.settingsTitle}
             </div>
             <div
               style={{ color: 'var(--md-on-surface-variant)' }}
@@ -2436,17 +2954,19 @@ export const ProfileView: React.FC = () => {
 };
 
 export const AboutHelpView: React.FC = () => {
-  const { settings, submitFeedback, replayOnboarding } = useApp();
+  const { settings, submitFeedback, submitBugReport, replayOnboarding, activeLanguage } = useApp();
   const [feedbackText, setFeedbackText] = useState('');
+  const [mode, setMode] = useState<'feedback' | 'bug'>('feedback');
+  const copy = COPY[activeLanguage];
 
   return (
     <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <div className="hidden lg:block">
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-          Help &amp; Feedback
+          {copy.navAbout}
         </h1>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
-          Panduan singkat penggunaan NawakAi v{APP_CURRENT_VERSION} (Android 17 Material You).
+          NawakAi v{APP_CURRENT_VERSION} · Android 17 Material You &amp; Material 3 Expressive.
         </p>
       </div>
 
@@ -2458,17 +2978,14 @@ export const AboutHelpView: React.FC = () => {
         }}
         className="p-6 rounded-[28px] border space-y-4 nawak-card-surface"
       >
-        <h2 className="font-display font-bold text-base">Apa yang bisa diuji di Phase 1?</h2>
+        <h2 className="font-display font-bold text-base">Fitur Unggulan NawakAi</h2>
         <ul
           style={{ color: 'var(--md-on-surface-variant)' }}
           className="space-y-2 text-sm list-disc pl-5"
         >
-          <li>
-            Alur Onboarding 6 langkah beserta pilihan 13 palet (termasuk Material You) &amp; 34 ikon
-            peluncur.
-          </li>
-          <li>Router deterministik di Beranda &amp; NawakVoice ke Ngobrol atau Studio.</li>
-          <li>Editor file lokal dan simulasi build di NawakStudio (ditandai Demo build).</li>
+          <li>NawakNgobrol, NawakStudio multi-file, dan NawakVoice 120Hz terintegrasi.</li>
+          <li>Nawak Clone dengan pipeline 11-tahap otomatis dari Recon hingga Deploy.</li>
+          <li>Material You Dynamic Color Android 17 (API 37), 34 gaya ikon &amp; 10 Bahasa Pintar.</li>
         </ul>
         <button
           type="button"
@@ -2479,7 +2996,7 @@ export const AboutHelpView: React.FC = () => {
           }}
           className="min-h-[42px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)] m3-transition m3-pressable"
         >
-          Putar ulang Onboarding
+          {copy.onboardingReplayTitle}
         </button>
       </div>
 
@@ -2487,7 +3004,11 @@ export const AboutHelpView: React.FC = () => {
         onSubmit={(e) => {
           e.preventDefault();
           if (!feedbackText.trim()) return;
-          submitFeedback(feedbackText);
+          if (mode === 'bug') {
+            submitBugReport('Umum', feedbackText);
+          } else {
+            submitFeedback(feedbackText);
+          }
           setFeedbackText('');
         }}
         style={{
@@ -2497,12 +3018,46 @@ export const AboutHelpView: React.FC = () => {
         }}
         className="p-6 rounded-[28px] border space-y-4 nawak-card-surface"
       >
-        <h2 className="font-display font-bold text-base">Kirim Catatan / Feedback (Lokal)</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display font-bold text-base">
+            {mode === 'bug' ? copy.reportBugTitle : copy.sendFeedbackTitle}
+          </h2>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMode('feedback')}
+              style={
+                mode === 'feedback'
+                  ? { backgroundColor: 'var(--md-primary)', color: 'var(--md-on-primary)' }
+                  : { backgroundColor: 'var(--md-surface-container)', color: 'var(--md-on-surface-variant)' }
+              }
+              className="px-3 py-1 rounded-full text-xs font-medium"
+            >
+              Masukan
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('bug')}
+              style={
+                mode === 'bug'
+                  ? { backgroundColor: 'var(--md-error)', color: 'var(--md-on-error)' }
+                  : { backgroundColor: 'var(--md-surface-container)', color: 'var(--md-on-surface-variant)' }
+              }
+              className="px-3 py-1 rounded-full text-xs font-medium"
+            >
+              Bug
+            </button>
+          </div>
+        </div>
         <textarea
           rows={3}
           value={feedbackText}
           onChange={(e) => setFeedbackText(e.target.value)}
-          placeholder="Tulis catatan review UI/UX untuk milestone Phase 1..."
+          placeholder={
+            mode === 'bug'
+              ? 'Jelaskan detail kendala atau bug yang Anda temui...'
+              : 'Tulis masukan, saran fitur, atau catatan pengalaman...'
+          }
           style={{
             backgroundColor: 'var(--md-surface-container)',
             borderColor: 'var(--md-outline-variant)',
@@ -2519,7 +3074,7 @@ export const AboutHelpView: React.FC = () => {
           }}
           className="min-h-[44px] px-5 rounded-2xl disabled:opacity-40 text-sm font-medium m3-transition m3-pressable"
         >
-          Simpan Feedback Lokal
+          {mode === 'bug' ? copy.reportBugTitle : copy.sendFeedbackTitle}
         </button>
 
         {settings.feedbackDrafts.length > 0 && (
@@ -2528,7 +3083,7 @@ export const AboutHelpView: React.FC = () => {
             className="pt-3 border-t space-y-2"
           >
             <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-              Catatan tersimpan ({settings.feedbackDrafts.length}):
+              Masukan terkirim ({settings.feedbackDrafts.length}):
             </div>
             {settings.feedbackDrafts.map((fb) => (
               <div

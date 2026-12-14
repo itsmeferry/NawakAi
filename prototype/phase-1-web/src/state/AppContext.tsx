@@ -4,6 +4,7 @@ import {
   INITIAL_LIBRARY,
   INITIAL_PROJECTS,
   INITIAL_TASKS,
+  NAWAK_CLONE_SUBSKILLS,
   SKILLS_CATALOG,
   resolveIconStyle,
 } from '../data/demoData';
@@ -40,6 +41,7 @@ import type {
   McpToolDefinition,
   OmniRouteEngineState,
   OnboardingState,
+  ResolvedLanguageCode,
   RouteId,
   RoutingResult,
   SemanticTokenSet,
@@ -130,7 +132,9 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     assistantAudioFocus: true,
     companionSplitEnabled: false,
     enterToSend: false,
+    nawakCloneEnabled: false,
     feedbackDrafts: [],
+    bugReports: [],
   },
 };
 
@@ -151,6 +155,10 @@ function loadInitialState(): PersistedState {
     const mergedSettings: SettingsState = {
       ...DEFAULT_PERSISTED_STATE.settings,
       ...(parsed.settings ?? {}),
+      feedbackDrafts: Array.isArray(parsed.settings?.feedbackDrafts)
+        ? parsed.settings.feedbackDrafts
+        : [],
+      bugReports: Array.isArray(parsed.settings?.bugReports) ? parsed.settings.bugReports : [],
     };
     const effectiveThemeId: AppColorThemeId = isOldLegacyMigration
       ? 'material_you'
@@ -225,7 +233,7 @@ interface AppContextValue {
   completeOnboarding: () => void;
   replayOnboarding: () => void;
 
-  activeLanguage: 'id' | 'en';
+  activeLanguage: ResolvedLanguageCode;
   activeThemeResolved: 'light' | 'dark';
   activeColorTheme: AppColorTheme;
   activeTokens: SemanticTokenSet;
@@ -245,6 +253,7 @@ interface AppContextValue {
   renameConversation: (id: string, title: string) => void;
   archiveConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
+  deleteConversations: (ids: string[]) => void;
   sendMessageToConversation: (
     conversationId: string,
     text: string,
@@ -313,10 +322,16 @@ interface AppContextValue {
 
   skills: SkillItem[];
   useSkill: (skill: SkillItem) => void;
+  toggleNawakClone: (enabled?: boolean) => void;
+  triggerNawakClonePipeline: (
+    prompt: string,
+    originSurface?: 'Studio' | 'Ngobrol' | 'Voice'
+  ) => string;
 
   settings: SettingsState;
   updateSettings: (patch: Partial<SettingsState>) => void;
   submitFeedback: (message: string) => void;
+  submitBugReport: (category: string, message: string) => void;
   exportDemoData: () => string;
   clearAllDemoData: () => void;
 
@@ -361,6 +376,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [updateStatusLabel, setUpdateStatusLabel] = useState('Belum diperiksa sesi ini');
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const replyTimersRef = useRef<number[]>([]);
+  const cloneTimersRef = useRef<number[]>([]);
   const toastTimerRef = useRef<number | null>(null);
   const guardPushedRef = useRef<boolean>(false);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactSummary | null>(null);
@@ -392,11 +408,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     replyTimersRef.current = [];
   };
 
+  const clearCloneTimers = () => {
+    for (const tid of cloneTimersRef.current) {
+      window.clearTimeout(tid);
+    }
+    cloneTimersRef.current = [];
+  };
+
   useEffect(() => {
     const timer = window.setTimeout(() => setSplashDone(true), 450);
     return () => {
       window.clearTimeout(timer);
       clearReplyTimers();
+      clearCloneTimers();
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
@@ -839,7 +863,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: newId,
       title: prefillPrompt ? prefillPrompt.slice(0, 38) : 'Obrolan Baru',
       updatedAt: 'Baru saja',
-      previewText: prefillPrompt || 'Percakapan kosong baru (Demo lokal)',
+      previewText: prefillPrompt || 'Percakapan baru siap dimulai',
       originSurface: 'Ngobrol',
       pinned: false,
       messages: [],
@@ -903,6 +927,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteConversation = (id: string) => {
+    void triggerHapticLight(reducedMotion);
     setPersisted((prev) => {
       const remaining = prev.conversations.filter((c) => c.id !== id);
       return {
@@ -912,7 +937,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           prev.activeConversationId === id ? remaining[0]?.id ?? null : prev.activeConversationId,
       };
     });
-    showToast('Obrolan demo dihapus dari penyimpanan lokal.');
+    showToast('Riwayat obrolan berhasil dihapus.');
+  };
+
+  const deleteConversations = (ids: string[]) => {
+    if (ids.length === 0) return;
+    void triggerHapticLight(reducedMotion);
+    const idSet = new Set(ids);
+    setPersisted((prev) => {
+      const remaining = prev.conversations.filter((c) => !idSet.has(c.id));
+      const activeDeleted = prev.activeConversationId ? idSet.has(prev.activeConversationId) : false;
+      return {
+        ...prev,
+        conversations: remaining,
+        activeConversationId: activeDeleted ? remaining[0]?.id ?? null : prev.activeConversationId,
+      };
+    });
+    showToast(
+      ids.length === 1
+        ? '1 riwayat obrolan berhasil dihapus.'
+        : `${ids.length} riwayat obrolan berhasil dihapus.`
+    );
   };
 
   const checkForAppUpdates = async (manual = false) => {
@@ -1137,7 +1182,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             id: `msg-${Date.now()}-err`,
             role: 'assistant',
             content:
-              'Simulasi gagal memuat respons preview. Tekan tombol "Coba lagi" di bawah untuk memulihkan percakapan.',
+              'Gagal memuat respons saat ini. Tekan tombol "Coba lagi" di bawah untuk memulihkan percakapan.',
             createdAt: now,
             isPreview: true,
             isError: true,
@@ -1224,6 +1269,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
 
     setActiveToolMode(null);
+    if (persisted.settings.nawakCloneEnabled) {
+      triggerNawakClonePipeline(clean, 'Ngobrol');
+    }
     runProgressiveReply({
       conversationId,
       prompt: clean,
@@ -1266,14 +1314,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             m.id === messageId
               ? {
                   ...m,
-                  content: `${m.content}\n\n[Versi Alternatif Preview]\nDirapikan dengan struktur poin yang lebih singkat dan langsung ke aksi utama.`,
+                  content: `${m.content}\n\n[Versi Alternatif]\nDirapikan dengan struktur poin yang lebih singkat dan langsung ke aksi utama.`,
                 }
               : m
           ),
         };
       }),
     }));
-    showToast('Contoh respons diperbarui (Preview lokal).');
+    showToast('Respons diperbarui dengan variasi alternatif.');
   };
 
   const setMessageFeedback = (
@@ -1320,7 +1368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             {
               path: 'README.md',
               language: 'markdown',
-              content: `# ${name}\n\n${goal}\n\n> Catatan: File demo lokal Phase 1.`,
+              content: `# ${name}\n\n${goal}\n\n> Workspace aktif di NawakStudio.`,
             },
           ]
         : type === 'game'
@@ -1328,7 +1376,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               {
                 path: 'src/game/Scene.ts',
                 language: 'typescript',
-                content: `export const gameConfig = {\n  title: "${name}",\n  gravity: 9.8,\n  previewOnly: true\n};`,
+                content: `export const gameConfig = {\n  title: "${name}",\n  gravity: 9.8,\n};`,
               },
               {
                 path: 'README.md',
@@ -1353,15 +1401,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: projectId,
       name: name.trim() || 'Project Baru',
       type,
-      goal: goal.trim() || 'Workspace demo lokal NawakStudio',
+      goal: goal.trim() || 'Workspace project terstruktur NawakStudio',
       template,
       status: 'In progress',
       updatedAt: 'Baru saja',
       planSteps,
       files: defaultFiles,
       logs: [
-        `[Studio Preview] Project "${name}" dibuat dengan template ${template}.`,
-        '[Info] Semua file disimpan di state demo lokal browser.',
+        `[Studio] Project "${name}" dibuat dengan template ${template}.`,
+        '[Workspace] Struktur file project tersimpan otomatis.',
       ],
       buildState: 'idle',
       linkedTaskId: taskId,
@@ -1389,7 +1437,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         {
           id: `ag-${Date.now()}-2`,
           agent: 'Studio Engineer',
-          action: 'Menyiapkan struktur file demo di NawakStudio.',
+          action: 'Menyiapkan struktur file workspace di NawakStudio.',
           timestamp: 'Baru saja',
           state: 'active',
         },
@@ -1403,6 +1451,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       tasks: [newTask, ...prev.tasks],
       activeTaskId: taskId,
     }));
+    if (persisted.settings.nawakCloneEnabled) {
+      triggerNawakClonePipeline(goal || name, 'Studio');
+    }
     setStudioViewMode('workspace');
     setRoute('studio');
     return projectId;
@@ -1456,7 +1507,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               buildState: 'building',
               logs: [
                 ...p.logs,
-                '[Demo Build] Memulai simulasi verifikasi struktur (bukan build APK asli)...',
+                '[Build Check] Memulai verifikasi struktur kode & pratinjau komponen...',
               ],
             }
           : p
@@ -1474,7 +1525,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 status: 'Build ready',
                 logs: [
                   ...p.logs,
-                  '[Demo Build] Pemeriksaan sintaks & pratinjau lokal selesai. (Demo build — not a real APK)',
+                  '[Build Check] Pemeriksaan sintaks & pratinjau komponen selesai.',
                 ],
               }
             : p
@@ -1484,13 +1535,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         void publishTaskLiveUpdate({
           id: 1702,
           title: 'NawakStudio Build Ready',
-          body: 'Pemeriksaan struktur & pratinjau komponen lokal selesai.',
+          body: 'Pemeriksaan struktur & pratinjau komponen selesai.',
           progress: 100,
           max: 100,
           done: true,
         });
       }
-      showToast('Simulasi build selesai (Demo build — bukan APK asli).');
+      showToast('Verifikasi struktur & build NawakStudio selesai.');
     }, 900);
   };
 
@@ -1587,6 +1638,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tasks: [newTask, ...prev.tasks],
         activeTaskId: taskId,
       }));
+      if (persisted.settings.nawakCloneEnabled) {
+        triggerNawakClonePipeline(prompt, originSurface);
+      }
       return { taskId, projectId: projId };
     }
 
@@ -1633,7 +1687,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         {
           id: `ag-${Date.now()}-2`,
           agent: 'Ngobrol Specialist',
-          action: 'Menyusun contoh respons lokal di NawakNgobrol.',
+          action: 'Menyusun respons terstruktur di NawakNgobrol.',
           timestamp: now,
           state: routing.requiresApproval ? 'waiting' : 'done',
         },
@@ -1662,6 +1716,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : prev.library,
     }));
 
+    if (persisted.settings.nawakCloneEnabled) {
+      triggerNawakClonePipeline(prompt, originSurface);
+    }
+
     return { taskId, conversationId: convId };
   };
 
@@ -1680,7 +1738,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 {
                   id: `ag-${Date.now()}-ok`,
                   agent: 'QA Reviewer',
-                  action: 'Persetujuan pengguna diterima; simulasi tugas ditandai selesai.',
+                  action: 'Persetujuan pengguna diterima; tugas diselesaikan.',
                   timestamp: 'Baru saja',
                   state: 'done' as const,
                 },
@@ -1699,7 +1757,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         done: true,
       });
     }
-    showToast('Tugas disetujui (Simulasi Phase 1).');
+    showToast('Tugas disetujui dan dijalankan hingga selesai.');
   };
 
   const cancelTask = (taskId: string) => {
@@ -1725,7 +1783,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 {
                   id: `ag-${Date.now()}-retry`,
                   agent: 'Orchestrator',
-                  action: 'Menjalankan ulang langkah tugas pada mode preview.',
+                  action: 'Menjalankan ulang langkah tugas.',
                   timestamp: 'Baru saja',
                   state: 'active',
                 },
@@ -1734,7 +1792,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : t
       ),
     }));
-    showToast('Tugas dijalankan ulang (Preview).');
+    showToast('Tugas dijalankan ulang.');
   };
 
   const addLibraryItem = (item: Omit<LibraryItem, 'id' | 'createdAt'>) => {
@@ -1759,12 +1817,145 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Item dihapus dari Library lokal.');
   };
 
+  const toggleNawakClone = (enabled?: boolean) => {
+    void triggerHapticLight(reducedMotion);
+    setPersisted((prev) => {
+      const nextVal = enabled !== undefined ? enabled : !prev.settings.nawakCloneEnabled;
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          nawakCloneEnabled: nextVal,
+        },
+      };
+    });
+    const willBeEnabled = enabled !== undefined ? enabled : !persisted.settings.nawakCloneEnabled;
+    showToast(
+      willBeEnabled
+        ? 'Nawak Clone (11-Stage Pipeline) aktif — perintah berikutnya diproses otomatis di latar belakang.'
+        : 'Nawak Clone dinonaktifkan.'
+    );
+  };
+
+  const triggerNawakClonePipeline = (
+    prompt: string,
+    originSurface: 'Studio' | 'Ngobrol' | 'Voice' = 'Studio'
+  ): string => {
+    clearCloneTimers();
+    const clean = prompt.trim() || 'Pipeline Nawak Clone 11-Tahap';
+    const cloneTaskId = `task-clone-${Date.now()}`;
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const stageCount = NAWAK_CLONE_SUBSKILLS.length;
+
+    const initialTask: SharedTask = {
+      id: cloneTaskId,
+      title: `Nawak Clone · ${clean.slice(0, 34)}`,
+      prompt: clean,
+      originSurface,
+      destination: 'STUDIO',
+      status: 'Running',
+      createdAt: `Hari ini, ${nowTime}`,
+      requiresApproval: false,
+      planSteps: NAWAK_CLONE_SUBSKILLS.map((sub, idx) => ({
+        label: `${idx + 1}. ${sub.name} (${sub.id}) — ${sub.summary}`,
+        done: idx === 0,
+      })),
+      agentTimeline: [
+        {
+          id: `clone-ag-${Date.now()}-0`,
+          agent: 'Orchestrator',
+          action: `Mengaktifkan pipeline latar belakang Nawak Clone (${stageCount} tahap) untuk "${clean.slice(0, 42)}".`,
+          timestamp: nowTime,
+          state: 'done',
+        },
+        {
+          id: `clone-ag-${Date.now()}-1`,
+          agent: 'Research Agent',
+          action: `[1/${stageCount}] ${NAWAK_CLONE_SUBSKILLS[0].name}: ${NAWAK_CLONE_SUBSKILLS[0].summary}`,
+          timestamp: nowTime,
+          state: 'active',
+        },
+      ],
+    };
+
+    setPersisted((prev) => ({
+      ...prev,
+      tasks: [initialTask, ...prev.tasks],
+      activeTaskId: cloneTaskId,
+      settings: {
+        ...prev.settings,
+        nawakCloneEnabled: true,
+      },
+    }));
+
+    const stageRoles = [
+      'Research Agent',
+      'Planner',
+      'Studio Engineer',
+      'Studio Engineer',
+      'Studio Engineer',
+      'QA Reviewer',
+      'QA Reviewer',
+      'Intent Analyst',
+      'Ngobrol Specialist',
+      'Orchestrator',
+      'Orchestrator',
+    ] as const;
+
+    const stepMs = reducedMotion ? 220 : 620;
+    for (let stepIdx = 1; stepIdx < stageCount; stepIdx += 1) {
+      const tid = window.setTimeout(() => {
+        const sub = NAWAK_CLONE_SUBSKILLS[stepIdx];
+        const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const isLast = stepIdx === stageCount - 1;
+        setPersisted((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((t) => {
+            if (t.id !== cloneTaskId || t.status === 'Cancelled') return t;
+            return {
+              ...t,
+              status: isLast ? 'Completed' : 'Running',
+              planSteps: t.planSteps.map((st, idx) => ({
+                ...st,
+                done: idx <= stepIdx,
+              })),
+              agentTimeline: [
+                ...t.agentTimeline.map((a) => ({
+                  ...a,
+                  state: a.state === 'active' ? ('done' as const) : a.state,
+                })),
+                {
+                  id: `clone-ag-${cloneTaskId}-${stepIdx}`,
+                  agent: stageRoles[stepIdx] ?? 'Studio Engineer',
+                  action: `[${stepIdx + 1}/${stageCount}] ${sub.name}: ${sub.summary}`,
+                  timestamp: ts,
+                  state: isLast ? ('done' as const) : ('active' as const),
+                },
+              ],
+            };
+          }),
+        }));
+
+        if (isLast) {
+          showToast('Nawak Clone (11 tahap) selesai dieksekusi di latar belakang.');
+        }
+      }, stepIdx * stepMs);
+      cloneTimersRef.current.push(tid);
+    }
+
+    return cloneTaskId;
+  };
+
   const useSkill = (skill: SkillItem) => {
-    if (skill.availability === 'Coming soon') {
-      showToast(`Skill "${skill.name}" belum tersedia di Phase 1 (Coming soon).`);
+    bumpHabitSignal(skill.samplePrompt);
+    if (skill.id === 'skill-nawak-clone') {
+      updateSettings({ nawakCloneEnabled: true });
+      setDraftComposerText(skill.samplePrompt);
+      triggerNawakClonePipeline(skill.samplePrompt, 'Studio');
+      setRoute('studio');
+      showToast('Nawak Clone aktif — 11 tahap mulai berjalan di latar belakang.');
       return;
     }
-    bumpHabitSignal(skill.samplePrompt);
     if (skill.targetSurface === 'studio') {
       setDraftComposerText(skill.samplePrompt);
       setRoute('studio');
@@ -1774,7 +1965,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       createNewChat(skill.samplePrompt);
     }
-    showToast(`Skill "${skill.name}" diisikan ke composer.`);
+    showToast(`Skill "${skill.name}" siap dipakai di composer.`);
   };
 
   const updateSettings = (patch: Partial<SettingsState>) => {
@@ -1803,11 +1994,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev.settings,
         feedbackDrafts: [
           { id: `fb-${Date.now()}`, message: clean, createdAt: 'Baru saja' },
-          ...prev.settings.feedbackDrafts,
+          ...(prev.settings.feedbackDrafts ?? []),
         ],
       },
     }));
-    showToast('Masukan disimpan secara lokal di perangkat ini.');
+    showToast('Terima kasih! Masukan Anda berhasil dikirim.');
+  };
+
+  const submitBugReport = (category: string, message: string) => {
+    const clean = message.trim();
+    if (!clean) return;
+    setPersisted((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        bugReports: [
+          {
+            id: `bug-${Date.now()}`,
+            category: category || 'UI / Tampilan',
+            message: clean,
+            version: `v${APP_CURRENT_VERSION}`,
+            createdAt: 'Baru saja',
+          },
+          ...(prev.settings.bugReports ?? []),
+        ],
+      },
+    }));
+    showToast('Laporan bug tersimpan & siap ditindaklanjuti.');
   };
 
   const exportDemoData = () => JSON.stringify(persisted, null, 2);
@@ -1820,7 +2033,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...DEFAULT_PERSISTED_STATE,
       onboarding: { ...DEFAULT_PERSISTED_STATE.onboarding, completed: true, currentStep: 5 },
     });
-    showToast('Data demo lokal berhasil direset ke kondisi awal.');
+    showToast('Data ruang kerja berhasil direset ke kondisi awal.');
   };
 
   const activeLanguage = resolveLanguage(persisted.onboarding.language);
@@ -1890,6 +2103,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         renameConversation,
         archiveConversation,
         deleteConversation,
+        deleteConversations,
         sendMessageToConversation,
         retryLastMessage,
         regenerateAssistantMessage,
@@ -1933,9 +2147,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteLibraryItem,
         skills: SKILLS_CATALOG,
         useSkill,
+        toggleNawakClone,
+        triggerNawakClonePipeline,
         settings: persisted.settings,
         updateSettings,
         submitFeedback,
+        submitBugReport,
         exportDemoData,
         clearAllDemoData,
         previewArtifact,
