@@ -11,6 +11,21 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.0-beta] - 2026-12-14
+
+### Added
+- **BFF Control Plane & Supabase Produksi (Gelombang 1 / Task #1–#4):** Menambahkan server Backend-for-Frontend (`server/`) dengan skema database produksi (`server/db/migrations/001_init.sql`), autentikasi sesi JWT/refresh token + tamu, *rate limit* & kuota harian, *job queue* persisten, serta penyimpanan objek privat `nawakai-artifacts` di Supabase.
+- **Pipeline Dokumen, Gambar & Riset Mendalam (Gelombang 2 / Task #5–#7):** Menambahkan generator dokumen biner (PDF, DOCX, XLSX, CSV), pipeline gambar terkelola, serta riset web dengan sitasi sumber terverifikasi.
+- **NawakStudio Remote Build Sandbox & Kalibrasi Suara (Gelombang 3–4 / Task #8–#10, #12):** Menambahkan sandbox build terisolasi dengan SSE log, tombol *cancel*, dan *rollback* (`StudioRemoteBuildPanel.tsx`), serta drawer kalibrasi suara (`VoiceCalibrationDrawer.tsx`).
+- **Dual-Mode 9-Agent Orchestrator, Memori Opt-In & Eval Suite (Gelombang 5 / Task #13–#15):** Menambahkan orkestrator dual-mode (`fast_agent` & `agentic_full`) dengan QA Reviewer independen (`server/orchestrator.ts`), memori jangka panjang *opt-in* (`server/memoryStore.ts`), serta suite evaluasi otomatis (`server/evalSuite.ts`).
+- **GitHub Approval Gate, Push FCM & Audit Keamanan (Gelombang 6 / Task #16–#17, persiapan #18):** Menambahkan *approval gate* operasi tulis GitHub (`server/githubApproval.ts`), layanan notifikasi push FCM (`server/pushService.ts`), endpoint audit keamanan, ekspor data akun (GDPR), hapus akun (`server/securityAudit.ts`), dan kartu pengaturan akun/privasi (`AgentPrivacyToolsCard.tsx`).
+
+### Fixed
+- **Vite Middleware HMR WebSocket (`server.ts`):** Menonaktifkan HMR WebSocket (`hmr: false`) pada mode Express middleware agar preview tidak memunculkan error `WebSocket closed without opened`.
+
+### Security
+- **Hardening `.gitignore`:** Menambahkan aturan `.env`, `.env.*`, dan `!.env.example` agar kredensial lokal tidak pernah ikut ter-commit ke repositori.
+
 ## [0.10.15-beta] - 2026-12-14
 
 ### Fixed

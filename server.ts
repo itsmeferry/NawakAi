@@ -247,7 +247,7 @@ async function startServer() {
     const vite = await createViteServer({
       root: __dirname,
       configFile: path.resolve(__dirname, 'vite.config.ts'),
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
