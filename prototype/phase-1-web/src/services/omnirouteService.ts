@@ -371,7 +371,7 @@ export async function testOmniRouteConnection(
   const geminiHealthPromise = (async (): Promise<boolean> => {
     const timed = composeTimedSignal(4000);
     try {
-      const res = await fetch('/api/gemini/health', { signal: timed.signal });
+      const res = await fetch(`${bffClient.resolveServerRootUrl()}/api/gemini/health`, { signal: timed.signal });
       if (!res.ok) return false;
       const json = (await res.json()) as { configured?: boolean };
       return Boolean(json.configured);
@@ -688,7 +688,7 @@ export async function sendChatViaOmniRoute(params: {
   }
   const geminiTimed = composeTimedSignal(15000, params.signal);
   try {
-    const res = await fetch('/api/gemini/generate', {
+    const res = await fetch(`${bffClient.resolveServerRootUrl()}/api/gemini/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: geminiTimed.signal,

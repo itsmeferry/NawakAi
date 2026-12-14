@@ -76,19 +76,50 @@ export interface BffQuotaSummary {
 }
 
 const SESSION_STORAGE_KEY = 'nawakai_bff_session_v1';
+const BFF_SERVER_URL_KEY = 'nawakai_bff_base_url_override_v1';
 
-export function getBffBaseUrl(): string {
+export function getBffServerRootOverride(): string {
+  try {
+    return (localStorage.getItem(BFF_SERVER_URL_KEY) || '').trim().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export function setBffServerRootOverride(url: string): string {
+  const cleaned = url.trim().replace(/\/+$/, '').replace(/\/api\/bff\/v1$/i, '');
+  try {
+    if (!cleaned) {
+      localStorage.removeItem(BFF_SERVER_URL_KEY);
+    } else {
+      localStorage.setItem(BFF_SERVER_URL_KEY, cleaned);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  return cleaned;
+}
+
+export function getBffServerRoot(): string {
+  const override = getBffServerRootOverride();
+  if (override && /^https?:\/\/.+/i.test(override)) {
+    return override;
+  }
   const configured =
     typeof import.meta !== 'undefined' &&
     import.meta.env &&
     typeof import.meta.env.VITE_BFF_BASE_URL === 'string'
-      ? import.meta.env.VITE_BFF_BASE_URL.trim().replace(/\/+$/, '')
+      ? import.meta.env.VITE_BFF_BASE_URL.trim().replace(/\/+$/, '').replace(/\/api\/bff\/v1$/i, '')
       : '';
-  if (configured) return `${configured}/api/bff/v1`;
-  // Safe fallback for native Capacitor builds when no remote BFF URL is configured
-  if (Capacitor.isNativePlatform()) {
-    return '/api/bff/v1';
+  if (configured && /^https?:\/\/.+/i.test(configured)) {
+    return configured;
   }
+  return '';
+}
+
+export function getBffBaseUrl(): string {
+  const root = getBffServerRoot();
+  if (root) return `${root}/api/bff/v1`;
   return '/api/bff/v1';
 }
 
@@ -185,15 +216,13 @@ async function bffRequest<T>(path: string, init: RequestInit = {}, requireToken 
 }
 
 export const bffClient = {
+  resolveServerRootUrl(): string {
+    return getBffServerRoot();
+  },
+
   resolveDownloadUrl(relativeOrAbs: string): string {
     if (/^https?:\/\//i.test(relativeOrAbs)) return relativeOrAbs;
-    const configured =
-      typeof import.meta !== 'undefined' &&
-      import.meta.env &&
-      typeof import.meta.env.VITE_BFF_BASE_URL === 'string'
-        ? import.meta.env.VITE_BFF_BASE_URL.trim().replace(/\/+$/, '')
-        : '';
-    return `${configured}${relativeOrAbs}`;
+    return `${getBffServerRoot()}${relativeOrAbs}`;
   },
 
   async checkHealth(): Promise<{ ok: boolean; storeMode?: string; omniRouteConfigured?: boolean; geminiFallbackConfigured?: boolean }> {

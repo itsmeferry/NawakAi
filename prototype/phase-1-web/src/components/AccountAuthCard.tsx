@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { LogOut, ShieldCheck, UserCheck, UserPlus } from 'lucide-react';
 import {
   bffClient,
+  getBffServerRoot,
   loadStoredBffSession,
+  setBffServerRootOverride,
   type BffUser,
 } from '../services/bffClient';
 
@@ -15,6 +17,30 @@ export const AccountAuthCard: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [serverUrl, setServerUrl] = useState(() => getBffServerRoot());
+  const [checkingServer, setCheckingServer] = useState(false);
+
+  const handleSaveServerUrl = async () => {
+    setError(null);
+    setNotice(null);
+    const saved = setBffServerRootOverride(serverUrl);
+    setServerUrl(saved);
+    setCheckingServer(true);
+    try {
+      const health = await bffClient.checkHealth();
+      if (health.ok) {
+        setNotice(
+          saved
+            ? 'Server NawakAi terhubung dan siap digunakan.'
+            : 'Menggunakan alamat server bawaan aplikasi.'
+        );
+      } else {
+        setError('Server belum terjangkau. Pastikan alamat diawali https:// dan server aktif.');
+      }
+    } finally {
+      setCheckingServer(false);
+    }
+  };
 
   useEffect(() => {
     const existing = loadStoredBffSession();
@@ -260,6 +286,44 @@ export const AccountAuthCard: React.FC = () => {
           {notice}
         </p>
       )}
+
+      <div
+        style={{ borderColor: 'var(--md-outline-variant)' }}
+        className="pt-3 border-t space-y-2"
+      >
+        <div
+          style={{ color: 'var(--md-on-surface-variant)' }}
+          className="text-[11px] font-semibold"
+        >
+          Alamat Server NawakAi (opsional untuk APK)
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="url"
+            value={serverUrl}
+            onChange={(e) => setServerUrl(e.target.value)}
+            placeholder="https://server-nawakai-anda.com"
+            style={{
+              backgroundColor: 'var(--md-surface-container)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="flex-1 min-h-[40px] px-3.5 rounded-2xl border text-xs focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={checkingServer}
+            onClick={() => void handleSaveServerUrl()}
+            style={{
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="min-h-[40px] px-4 rounded-2xl border text-xs font-semibold whitespace-nowrap nawak-row-interactive m3-pressable disabled:opacity-60"
+          >
+            {checkingServer ? 'Mengecek...' : 'Simpan & Cek'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 };
