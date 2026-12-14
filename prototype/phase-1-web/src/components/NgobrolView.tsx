@@ -1138,11 +1138,11 @@ export const NgobrolView: React.FC = () => {
           if (openMoreMsgId) setOpenMoreMsgId(null);
         }}
         style={{ paddingBottom: `${Math.max(132, composerOverlayHeight + 18)}px` }}
-        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 nawak-scroll-160hz"
+        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 nawak-scroll-160hz nawak-scroll-region"
       >
         {!hasMessages ? (
           /* Clean Empty Home: Centered Greeting + 2x2 Bento Grid of Recent Chats + '+ Obrolan Baru' */
-          <div className="w-full max-w-2xl mx-auto pt-4 sm:pt-8 pb-6 space-y-6">
+          <div className="nawak-chat-column pt-4 sm:pt-8 pb-6 space-y-6">
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -1152,13 +1152,16 @@ export const NgobrolView: React.FC = () => {
               <h1 className="font-display text-[clamp(1.5rem,5.4vw,2rem)] font-bold tracking-tight leading-[1.2]">
                 {t.greetingMorning}, {greetingName}
               </h1>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
+              <p
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-sm leading-relaxed nawak-hide-in-pip"
+              >
                 {t.greetingAsk}
               </p>
             </motion.div>
 
             {/* 2x2 Bento Grid: Recent Chats + '+ Obrolan Baru' */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 nawak-bento-grid">
               {recentConversationsForBento.map((conv, idx) => {
                 const tone = bentoChatTones[idx % bentoChatTones.length];
                 return (
@@ -1246,7 +1249,7 @@ export const NgobrolView: React.FC = () => {
                   exit={reducedMotion ? undefined : { opacity: 0, y: 4 }}
                   transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
                   data-no-drawer-swipe="true"
-                  className="pt-1 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+                  className="pt-1 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-1 no-scrollbar nawak-hide-in-pip"
                 >
                   {lightTaskChips.map((chip) => (
                     <button
@@ -1254,11 +1257,9 @@ export const NgobrolView: React.FC = () => {
                       type="button"
                       onClick={() => handleSelectLightTaskChip(chip.starter)}
                       style={{
-                        backgroundColor: 'var(--md-surface-container-low)',
-                        borderColor: 'var(--md-outline-variant)',
                         color: 'var(--md-on-surface)',
                       }}
-                      className="min-h-[34px] px-3 py-1.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 nawak-row-interactive m3-transition m3-pressable touch-manipulation"
+                      className="min-h-[34px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 nawak-quick-chip nawak-row-interactive touch-manipulation"
                     >
                       <span style={{ color: 'var(--md-primary)' }}>{chip.icon}</span>
                       <span>{chip.label}</span>
@@ -1270,7 +1271,7 @@ export const NgobrolView: React.FC = () => {
           </div>
         ) : (
           /* Gemini-Style Virtualized Chat Stream: 120fps User bubble + Background-Free Thinking + Unboxed Cardless Bot Prose */
-          <div className="w-full max-w-2xl mx-auto pt-3 space-y-6 min-w-0">
+          <div className="nawak-chat-column pt-3 space-y-6 min-w-0">
             <div
               style={{ height: `${messageVirtualizer.getTotalSize()}px` }}
               className="relative w-full min-w-0"
@@ -2296,18 +2297,10 @@ export const NgobrolView: React.FC = () => {
       {/* Bottom Floating Gemini-Exact Dynamic Chatbox (Sejajar persis dengan posisi bawah StudioView) */}
       <div
         ref={composerOverlayRef}
-        style={{
-          paddingBottom: isDocked
-            ? keyboardInset > 0
-              ? `${keyboardInset + 8}px`
-              : '0.5rem'
-            : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.72rem)',
-        }}
-        className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 pt-6 nawak-bottom-fade ${
-          isDocked ? 'px-2.5 sm:px-6' : 'px-3.5 sm:px-6'
-        }`}
+        data-docked={isDocked ? 'true' : 'false'}
+        className="pointer-events-none absolute inset-x-0 bottom-0 pt-6 nawak-composer-dock nawak-bottom-fade"
       >
-        <div className="max-w-2xl mx-auto relative pointer-events-auto">
+        <div className="nawak-chat-column relative pointer-events-auto">
           {/* Hidden File / Gallery / Camera Inputs */}
           <input
             ref={fileInputRef}
@@ -2396,8 +2389,9 @@ export const NgobrolView: React.FC = () => {
               role="tablist"
               aria-label="Ngobrol / Studio"
               data-no-drawer-swipe="true"
+              data-hidden={!showModePill ? 'true' : 'false'}
               onPanEnd={handlePillPanEnd}
-              className="nawak-gemini-pill-track inline-flex items-center gap-0.5 p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
+              className="nawak-gemini-pill-track nawak-pill-switcher inline-flex items-center gap-0.5 p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
             >
               {(
                 [
@@ -2481,7 +2475,7 @@ export const NgobrolView: React.FC = () => {
                       color: 'var(--md-on-surface)',
                     }
               }
-              className={`w-[56px] h-[56px] rounded-full border inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation ${
+              className={`nawak-plus-fab border shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation ${
                 attachSheetOpen ? '' : 'nawak-gemini-glass'
               }`}
             >

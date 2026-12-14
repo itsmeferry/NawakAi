@@ -15,10 +15,47 @@ import { SplashBoot } from './components/SplashBoot';
 import { StudioView } from './components/StudioView';
 import { TasksView } from './components/TasksView';
 import { VoiceView } from './components/VoiceView';
+import { useAndroid17System } from './hooks/useAndroid17System';
 import { AppProvider, useApp } from './state/AppContext';
 
 const NawakRoot: React.FC = () => {
-  const { splashDone, onboarding, route, reducedMotion, settings } = useApp();
+  const {
+    splashDone,
+    onboarding,
+    route,
+    navigate,
+    goBack,
+    createNewChat,
+    previewArtifact,
+    setPreviewArtifact,
+    accountSheetOpen,
+    setAccountSheetOpen,
+    drawerOpen,
+    setDrawerOpen,
+    settingsDetailOpen,
+    setSettingsDetailOpen,
+    reducedMotion,
+    settings,
+  } = useApp();
+
+  useAndroid17System({
+    onBackNavigate: () => goBack(),
+    onShortcutNewChat: () => {
+      if (splashDone && onboarding.completed) {
+        createNewChat();
+      }
+    },
+    onShortcutToggleMode: () => {
+      if (!splashDone || !onboarding.completed) return;
+      navigate(route === 'studio' ? 'ngobrol' : 'studio');
+    },
+    onShortcutEscape: () => {
+      if (previewArtifact) setPreviewArtifact(null);
+      else if (accountSheetOpen) setAccountSheetOpen(false);
+      else if (drawerOpen) setDrawerOpen(false);
+      else if (route === 'settings' && settingsDetailOpen) setSettingsDetailOpen(false);
+    },
+  });
 
   if (!splashDone) {
     return <SplashBoot />;

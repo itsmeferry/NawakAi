@@ -69,7 +69,6 @@ import {
   isNativeApp,
   publishTaskLiveUpdate,
   queryAvailableAudioDevices,
-  registerNativeBackButton,
   selectAudioOutputDevice,
   downloadAndInstallUpdateApk,
   OtaDownloadProgressEvent,
@@ -130,6 +129,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     saveLocalHistory: true,
     dynamicColorPreview: true,
     dynamicSeedHex: '#2563EB',
+    mascotPalette: 'auto',
     personalIntelligence: true,
     autoCheckUpdates: true,
     micPermissionSimulated: false,
@@ -653,12 +653,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     root.dataset.surface = persisted.onboarding.surfaceStyle;
     root.dataset.reducedMotion = String(reducedMotion);
+    if (persisted.settings.mascotPalette && persisted.settings.mascotPalette !== 'auto') {
+      root.dataset.nawakPalette = persisted.settings.mascotPalette;
+    } else {
+      delete root.dataset.nawakPalette;
+    }
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
       themeMeta.setAttribute('content', activeTokens.background);
     }
     void syncNativeStatusBar(activeThemeResolved === 'dark', activeTokens.background);
-  }, [activeThemeResolved, activeTokens, persisted.onboarding.surfaceStyle, reducedMotion]);
+  }, [
+    activeThemeResolved,
+    activeTokens,
+    persisted.onboarding.surfaceStyle,
+    persisted.settings.mascotPalette,
+    reducedMotion,
+  ]);
 
   useEffect(() => {
     const tid = window.setTimeout(() => {
@@ -780,22 +791,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [isAtRoot]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (isNativeApp()) {
-      let cleanup: (() => void) | undefined;
-      let active = true;
-      void registerNativeBackButton(() => goBackRef.current()).then((fn) => {
-        if (active) {
-          cleanup = fn;
-        } else {
-          fn();
-        }
-      });
-      return () => {
-        active = false;
-        cleanup?.();
-      };
-    }
+    if (typeof window === 'undefined' || isNativeApp()) return;
 
     const handlePopState = () => {
       const snap = navSnapshotRef.current;

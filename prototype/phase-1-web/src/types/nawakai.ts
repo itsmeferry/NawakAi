@@ -476,6 +476,14 @@ export interface DynamicSystemColors {
   neutralSurface: string;
 }
 
+export type MascotPalettePreset =
+  | 'auto'
+  | 'ocean'
+  | 'sakura'
+  | 'emerald'
+  | 'amber'
+  | 'plasma';
+
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
   voicePersona: VoicePersonaId;
@@ -486,6 +494,7 @@ export interface SettingsState {
   saveLocalHistory: boolean;
   dynamicColorPreview: boolean;
   dynamicSeedHex: string;
+  mascotPalette: MascotPalettePreset;
   personalIntelligence: boolean;
   autoCheckUpdates: boolean;
   micPermissionSimulated: boolean;

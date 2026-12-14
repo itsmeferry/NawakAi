@@ -192,7 +192,7 @@ export const HomeView: React.FC = () => {
           </h1>
           <p
             style={{ color: 'var(--md-on-surface-variant)' }}
-            className="text-xs sm:text-sm leading-relaxed"
+            className="text-xs sm:text-sm leading-relaxed nawak-hide-in-pip"
           >
             {t.homeSubtitle}
           </p>
@@ -420,7 +420,7 @@ export const HomeView: React.FC = () => {
                       borderColor: 'var(--md-outline-variant)',
                       color: 'var(--md-on-surface)',
                     }}
-                    className="w-full text-left p-3 rounded-2xl border m3-transition m3-pressable nawak-row-interactive flex items-center justify-between gap-3 nawak-card-surface"
+                    className="w-full text-left p-3 rounded-2xl border m3-transition m3-pressable nawak-row-interactive flex items-center justify-between gap-3 nawak-card-surface nawak-activity-item"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span

@@ -48,6 +48,7 @@ import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
 import type {
   AppIconGroup,
+  MascotPalettePreset,
   RoutingStrategy,
   SettingsSection,
   ThemeMode,
@@ -97,12 +98,25 @@ const M3Switch: React.FC<M3SwitchProps> = ({
           ? 'none'
           : 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms cubic-bezier(0.16, 1, 0.3, 1)',
       }}
-      className="w-6 h-6 rounded-full inline-flex items-center justify-center shadow-xs will-change-transform"
+      className="w-6 h-6 rounded-full inline-flex items-center justify-center shadow-xs nawak-m3-switch-thumb"
     >
       {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
     </span>
   </button>
 );
+
+const MASCOT_PALETTE_OPTIONS: {
+  id: MascotPalettePreset;
+  label: string;
+  gradient: string;
+}[] = [
+  { id: 'auto', label: 'Auto System', gradient: 'linear-gradient(135deg, #4f6df5, #9d50bb)' },
+  { id: 'ocean', label: 'ocean', gradient: 'linear-gradient(135deg, #3b82f6, #06b6d4)' },
+  { id: 'sakura', label: 'sakura', gradient: 'linear-gradient(135deg, #ec4899, #a855f7)' },
+  { id: 'emerald', label: 'emerald', gradient: 'linear-gradient(135deg, #10b981, #14b8a6)' },
+  { id: 'amber', label: 'amber', gradient: 'linear-gradient(135deg, #f59e0b, #f97316)' },
+  { id: 'plasma', label: 'plasma', gradient: 'linear-gradient(135deg, #7c3aed, #ec4899)' },
+];
 
 export const SettingsView: React.FC = () => {
   const {
@@ -956,6 +970,64 @@ export const SettingsView: React.FC = () => {
                 </motion.div>
               )}
             </AnimatePresence>
+
+            {/* Mascot Dynamic Palette Selector (sets data-nawak-palette on <html>) */}
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="pt-4 border-t space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold">
+                    {isEn ? 'Mascot Palette Preset' : 'Palet Maskot Android 17'}
+                  </div>
+                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px]">
+                    {isEn
+                      ? 'Applies instant expressive accent overrides across NawakAi.'
+                      : 'Mengatur palet aksen maskot ekspresif secara instan di seluruh layar.'}
+                  </div>
+                </div>
+                <span
+                  style={{ color: 'var(--md-primary)' }}
+                  className="text-[11px] font-mono font-semibold shrink-0"
+                >
+                  {settings.mascotPalette === 'auto' ? 'Auto System' : settings.mascotPalette}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {MASCOT_PALETTE_OPTIONS.map((preset) => {
+                  const selected = (settings.mascotPalette ?? 'auto') === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        updateSettings({ mascotPalette: preset.id });
+                        showToast(`Palet Maskot: ${preset.label}`);
+                      }}
+                      style={{
+                        backgroundColor: selected
+                          ? 'var(--md-surface-container-highest)'
+                          : 'var(--md-surface-container)',
+                        borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[54px] px-2 py-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 text-center m3-transition m3-pressable touch-manipulation"
+                    >
+                      <span
+                        className="w-5 h-5 rounded-full shadow-xs shrink-0"
+                        style={{ background: preset.gradient }}
+                      />
+                      <span className="text-[11px] font-medium truncate max-w-full">
+                        {preset.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </section>
 
           {/* Card 2: Live Component Preview, Surface Finish & Interaction Toggles */}
@@ -3158,6 +3230,9 @@ export const ProfileView: React.FC = () => {
     replayOnboarding,
     activeColorTheme,
     activeIconStyle,
+    settings,
+    updateSettings,
+    showToast,
     conversations,
     projects,
     tasks,
@@ -3253,6 +3328,64 @@ export const ProfileView: React.FC = () => {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Palet Maskot Android 17 (ProfileView -> Pengaturan) */}
+      <div
+        style={{
+          backgroundColor: 'var(--md-surface-container-low)',
+          borderColor: 'var(--md-outline-variant)',
+          color: 'var(--md-on-surface)',
+        }}
+        className="p-4 sm:p-5 rounded-[26px] border space-y-3 nawak-card-surface"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Palette style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+            <span className="font-display font-semibold text-sm truncate">
+              Palet Maskot &amp; Dynamic Color
+            </span>
+          </div>
+          <span
+            style={{ color: 'var(--md-primary)' }}
+            className="text-[11px] font-mono font-semibold shrink-0"
+          >
+            {settings.mascotPalette === 'auto' ? 'Auto System' : settings.mascotPalette}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          {MASCOT_PALETTE_OPTIONS.map((preset) => {
+            const selected = (settings.mascotPalette ?? 'auto') === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  updateSettings({ mascotPalette: preset.id });
+                  showToast(`Palet Maskot: ${preset.label}`);
+                }}
+                style={{
+                  backgroundColor: selected
+                    ? 'var(--md-surface-container-highest)'
+                    : 'var(--md-surface-container)',
+                  borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="min-h-[50px] px-2 py-1.5 rounded-2xl border flex flex-col items-center justify-center gap-1 text-center m3-transition m3-pressable touch-manipulation"
+              >
+                <span
+                  className="w-4 h-4 rounded-full shadow-xs shrink-0"
+                  style={{ background: preset.gradient }}
+                />
+                <span className="text-[11px] font-medium truncate max-w-full">
+                  {preset.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Menu Pengaturan (Settings) di dalam Menu Profile */}

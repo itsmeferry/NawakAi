@@ -195,43 +195,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const pendingApprovals = tasks.filter((tk) => tk.status === 'Waiting for approval').length;
 
   useEffect(() => {
-    const onGlobalKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setDrawerOpen(true);
-        setDrawerSearchOpen(true);
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        const next = !settings.companionSplitEnabled;
-        updateSettings({ companionSplitEnabled: next });
-        showToast(next ? 'Mode Companion Split diaktifkan (Ngobrol | Studio).' : 'Mode Companion Split dimatikan.');
-        return;
-      }
+    if (!renameModal && !convMenu) return;
+    const onLocalEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (renameModal) setRenameModal(null);
         else if (convMenu) setConvMenu(null);
-        else if (previewArtifact) setPreviewArtifact(null);
-        else if (accountSheetOpen) setAccountSheetOpen(false);
-        else if (drawerOpen) setDrawerOpen(false);
       }
     };
-    window.addEventListener('keydown', onGlobalKey);
-    return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [
-    drawerOpen,
-    previewArtifact,
-    accountSheetOpen,
-    renameModal,
-    convMenu,
-    setDrawerOpen,
-    setPreviewArtifact,
-    setAccountSheetOpen,
-    settings.companionSplitEnabled,
-    updateSettings,
-    showToast,
-  ]);
+    window.addEventListener('keydown', onLocalEscape);
+    return () => window.removeEventListener('keydown', onLocalEscape);
+  }, [renameModal, convMenu]);
 
   useEffect(() => {
     if (!drawerOpen) {

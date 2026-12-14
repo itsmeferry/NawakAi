@@ -13,8 +13,8 @@ android {
         applicationId = "com.nawakai.fsw"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30
-        versionName = "0.10.13-beta"
+        versionCode = 31
+        versionName = "0.10.14-beta"
     }
 
     androidResources {
@@ -39,7 +39,8 @@ android {
             isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                "proguard-nawakai-a17.pro"
             )
             val hasReleaseKeystore = !System.getenv("RELEASE_STORE_FILE").isNullOrBlank()
             if (hasReleaseKeystore) {

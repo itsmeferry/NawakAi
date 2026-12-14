@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import App from './App.tsx';
+import './styles/nawakai-android17-m3-expressive.css';
 import './index.css';
 import './pwa/usePWAInstall';
 import { initSilentAutoUpdateSW } from './pwa/swRegister';

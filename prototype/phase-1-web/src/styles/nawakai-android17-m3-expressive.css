@@ -1,0 +1,354 @@
+/* ==========================================================================
+ * NawakAi — Full Android 17 (API 37) Material 3 Expressive & 120Hz CSS
+ * Target: src/styles/nawakai-android17-m3-expressive.css
+ * ========================================================================== */
+
+:root {
+  /* Safe Area & IME Insets (diperbarui dinamis oleh useAndroid17System) */
+  --nawak-inset-top: env(safe-area-inset-top, 0px);
+  --nawak-inset-bottom: env(safe-area-inset-bottom, 0px);
+  --nawak-inset-left: env(safe-area-inset-left, 0px);
+  --nawak-inset-right: env(safe-area-inset-right, 0px);
+  --nawak-keyboard-height: 0px;
+
+  /* Material 3 Expressive Spring-Physics Curves (GPU transform/opacity only) */
+  --md-sys-motion-spring-expressive-spatial: cubic-bezier(0.38, 1.21, 0.22, 1);
+  --md-sys-motion-spring-expressive-effects: cubic-bezier(0.34, 0.80, 0.34, 1);
+  --md-sys-motion-spring-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-duration-fast: 180ms;
+  --md-sys-motion-duration-medium: 320ms;
+
+  /* Dynamic Color Tokens (Fallback Web / Overridden by Android 17 Bridge & Mascot Palettes) */
+  --nawak-dynamic-primary: var(--md-primary, #4f6df5);
+  --nawak-dynamic-on-primary: var(--md-on-primary, #ffffff);
+  --nawak-dynamic-primary-container: var(--md-primary-container, #dfe5ff);
+  --nawak-dynamic-on-primary-container: var(--md-on-primary-container, #0c1b4d);
+  --nawak-dynamic-tertiary: var(--md-tertiary, #9d50bb);
+
+  /* Light Surface Hierarchy */
+  --md-sys-color-surface: var(--md-surface, #f8f9fc);
+  --md-sys-color-surface-container-lowest: var(--md-surface-container-lowest, #ffffff);
+  --md-sys-color-surface-container-low: var(--md-surface-container-low, #f2f4f8);
+  --md-sys-color-surface-container: var(--md-surface-container, #eceff5);
+  --md-sys-color-surface-container-high: var(--md-surface-container-high, #e5e9f0);
+  --md-sys-color-on-surface: var(--md-on-surface, #14171f);
+  --md-sys-color-on-surface-variant: var(--md-on-surface-variant, #4a5162);
+  --md-sys-color-outline-variant: var(--md-outline-variant, rgba(20, 23, 31, 0.10));
+
+  /* Glass Tokens (DILARANG dipakai di dalam scroll list) */
+  --nawak-glass-bg: color-mix(in srgb, var(--md-composer-surface, #ffffff) 78%, transparent);
+  --nawak-glass-border: color-mix(in srgb, var(--md-on-surface, #14171f) 11%, transparent);
+  --nawak-glass-shadow: 0 10px 30px -10px rgba(18, 24, 40, 0.14);
+}
+
+/* Layered Dark Mode */
+.dark,
+[data-theme="dark"] {
+  --md-sys-color-surface: var(--md-surface, #0b0d12);
+  --md-sys-color-surface-container-lowest: var(--md-surface-container-lowest, #06070a);
+  --md-sys-color-surface-container-low: var(--md-surface-container-low, #11141c);
+  --md-sys-color-surface-container: var(--md-surface-container, #171b26);
+  --md-sys-color-surface-container-high: var(--md-surface-container-high, #1e2330);
+  --md-sys-color-on-surface: var(--md-on-surface, #f1f4f9);
+  --md-sys-color-on-surface-variant: var(--md-on-surface-variant, #a6b0c3);
+  --md-sys-color-outline-variant: var(--md-outline-variant, rgba(241, 244, 249, 0.10));
+  --nawak-dynamic-primary: var(--md-primary, #8aa2ff);
+  --nawak-dynamic-on-primary: var(--md-on-primary, #091747);
+  --nawak-dynamic-primary-container: var(--md-primary-container, #1f3378);
+  --nawak-dynamic-on-primary-container: var(--md-on-primary-container, #e3e8ff);
+  --nawak-glass-bg: color-mix(in srgb, var(--md-composer-surface, #171b26) 80%, transparent);
+  --nawak-glass-border: rgba(255, 255, 255, 0.12);
+  --nawak-glass-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* Mascot Palette Presets (data-nawak-palette on <html>) */
+[data-nawak-palette="ocean"] {
+  --nawak-dynamic-primary: #3b82f6;
+  --nawak-dynamic-tertiary: #06b6d4;
+  --md-primary: #2563eb;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #dbeafe;
+  --md-on-primary-container: #0b2459;
+  --md-tertiary: #0891b2;
+  --md-chat-user-bubble: #2563eb;
+  --md-on-chat-user-bubble: #ffffff;
+  --md-navigation-selected: #dbeafe;
+  --md-voice-orb-base: #3b82f6;
+  --md-voice-orb-highlight: #67e8f9;
+  --md-voice-orb-glow: rgba(59, 130, 246, 0.44);
+  --nawak-accent: #2563eb;
+}
+
+.dark[data-nawak-palette="ocean"] {
+  --md-primary: #7cb3ff;
+  --md-on-primary: #06214f;
+  --md-primary-container: #183b75;
+  --md-on-primary-container: #dbeafe;
+  --md-chat-user-bubble: #1d4ed8;
+  --md-navigation-selected: #183b75;
+  --nawak-accent: #7cb3ff;
+}
+
+[data-nawak-palette="sakura"] {
+  --nawak-dynamic-primary: #ec4899;
+  --nawak-dynamic-tertiary: #a855f7;
+  --md-primary: #db2777;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #fce7f3;
+  --md-on-primary-container: #500724;
+  --md-tertiary: #9333ea;
+  --md-chat-user-bubble: #db2777;
+  --md-on-chat-user-bubble: #ffffff;
+  --md-navigation-selected: #fce7f3;
+  --md-voice-orb-base: #ec4899;
+  --md-voice-orb-highlight: #f5d0fe;
+  --md-voice-orb-glow: rgba(236, 72, 153, 0.42);
+  --nawak-accent: #db2777;
+}
+
+.dark[data-nawak-palette="sakura"] {
+  --md-primary: #f472b6;
+  --md-on-primary: #4a0624;
+  --md-primary-container: #701a45;
+  --md-on-primary-container: #fce7f3;
+  --md-chat-user-bubble: #be185d;
+  --md-navigation-selected: #701a45;
+  --nawak-accent: #f472b6;
+}
+
+[data-nawak-palette="emerald"] {
+  --nawak-dynamic-primary: #10b981;
+  --nawak-dynamic-tertiary: #14b8a6;
+  --md-primary: #059669;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #d1fae5;
+  --md-on-primary-container: #022c22;
+  --md-tertiary: #0d9488;
+  --md-chat-user-bubble: #059669;
+  --md-on-chat-user-bubble: #ffffff;
+  --md-navigation-selected: #d1fae5;
+  --md-voice-orb-base: #10b981;
+  --md-voice-orb-highlight: #99f6e4;
+  --md-voice-orb-glow: rgba(16, 185, 129, 0.42);
+  --nawak-accent: #059669;
+}
+
+.dark[data-nawak-palette="emerald"] {
+  --md-primary: #5eead4;
+  --md-on-primary: #042f26;
+  --md-primary-container: #115e4b;
+  --md-on-primary-container: #d1fae5;
+  --md-chat-user-bubble: #047857;
+  --md-navigation-selected: #115e4b;
+  --nawak-accent: #5eead4;
+}
+
+[data-nawak-palette="amber"] {
+  --nawak-dynamic-primary: #f59e0b;
+  --nawak-dynamic-tertiary: #f97316;
+  --md-primary: #d97706;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #fef3c7;
+  --md-on-primary-container: #451a03;
+  --md-tertiary: #ea580c;
+  --md-chat-user-bubble: #d97706;
+  --md-on-chat-user-bubble: #ffffff;
+  --md-navigation-selected: #fef3c7;
+  --md-voice-orb-base: #f59e0b;
+  --md-voice-orb-highlight: #fed7aa;
+  --md-voice-orb-glow: rgba(245, 158, 11, 0.42);
+  --nawak-accent: #d97706;
+}
+
+.dark[data-nawak-palette="amber"] {
+  --md-primary: #fbbf24;
+  --md-on-primary: #3b1903;
+  --md-primary-container: #6b3808;
+  --md-on-primary-container: #fef3c7;
+  --md-chat-user-bubble: #b45309;
+  --md-navigation-selected: #6b3808;
+  --nawak-accent: #fbbf24;
+}
+
+[data-nawak-palette="plasma"] {
+  --nawak-dynamic-primary: #7c3aed;
+  --nawak-dynamic-tertiary: #ec4899;
+  --md-primary: #7c3aed;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #ede9fe;
+  --md-on-primary-container: #2e1065;
+  --md-tertiary: #db2777;
+  --md-chat-user-bubble: #7c3aed;
+  --md-on-chat-user-bubble: #ffffff;
+  --md-navigation-selected: #ede9fe;
+  --md-voice-orb-base: #7c3aed;
+  --md-voice-orb-highlight: #f472b6;
+  --md-voice-orb-glow: rgba(124, 58, 237, 0.44);
+  --nawak-accent: #7c3aed;
+}
+
+.dark[data-nawak-palette="plasma"] {
+  --md-primary: #c4b5fd;
+  --md-on-primary: #270f59;
+  --md-primary-container: #4c1d95;
+  --md-on-primary-container: #ede9fe;
+  --md-chat-user-bubble: #6d28d9;
+  --md-navigation-selected: #4c1d95;
+  --nawak-accent: #c4b5fd;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overscroll-behavior-y: none;
+  background-color: var(--md-background, var(--md-sys-color-surface));
+  color: var(--md-on-background, var(--md-sys-color-on-surface));
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nawak-scroll-region {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  contain: layout style;
+}
+
+/* Zero-Lag Card Surfaces (contain: layout style paint, NO backdrop-filter) */
+.nawak-card-surface,
+.nawak-chat-bubble,
+.nawak-activity-item {
+  background-color: var(--md-surface-container-low, var(--md-sys-color-surface-container-low));
+  border-color: var(--md-outline-variant, var(--md-sys-color-outline-variant));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  contain: layout style paint;
+  transition:
+    transform var(--md-sys-motion-duration-fast) var(--md-sys-motion-spring-expressive-spatial),
+    background-color var(--md-sys-motion-duration-fast) ease;
+}
+
+button.nawak-card-surface:active,
+a.nawak-card-surface:active {
+  transform: scale(0.982) translateZ(0);
+}
+
+/* Frosted Glass (Hanya untuk Composer, Pill Switcher, Header, Modal/Drawer) */
+.nawak-gemini-glass {
+  background: var(--nawak-glass-bg);
+  border-color: var(--nawak-glass-border);
+  box-shadow: var(--nawak-glass-shadow);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+/* Composer Dock aman di atas IME Keyboard & Edge-to-Edge Nav Bar */
+.nawak-composer-dock {
+  z-index: 30;
+  padding-bottom: calc(
+    12px + max(var(--nawak-inset-bottom), var(--native-nav-bottom, 0px), var(--nawak-keyboard-height))
+  );
+  padding-left: calc(12px + var(--nawak-inset-left));
+  padding-right: calc(12px + var(--nawak-inset-right));
+  transition: padding-bottom var(--md-sys-motion-duration-fast) var(--md-sys-motion-spring-standard);
+}
+
+.nawak-composer-dock[data-docked="true"] {
+  padding-bottom: calc(8px + var(--nawak-keyboard-height));
+  padding-left: calc(10px + var(--nawak-inset-left));
+  padding-right: calc(10px + var(--nawak-inset-right));
+}
+
+.nawak-plus-fab {
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--md-sys-motion-duration-fast) var(--md-sys-motion-spring-expressive-spatial);
+  will-change: transform;
+}
+
+.nawak-plus-fab:active {
+  transform: scale(0.92) translateZ(0);
+}
+
+/* Expressive Spring Animations (GPU transform & opacity only) */
+.nawak-pill-switcher {
+  transition:
+    transform var(--md-sys-motion-duration-medium) var(--md-sys-motion-spring-expressive-spatial),
+    opacity var(--md-sys-motion-duration-fast) var(--md-sys-motion-spring-expressive-effects);
+  will-change: transform, opacity;
+}
+
+.nawak-pill-switcher[data-hidden="true"] {
+  opacity: 0;
+  transform: translateY(10px) scale(0.94) translateZ(0);
+  pointer-events: none;
+}
+
+.nawak-m3-switch-thumb {
+  transition:
+    transform var(--md-sys-motion-duration-fast) var(--md-sys-motion-spring-expressive-spatial),
+    background-color var(--md-sys-motion-duration-fast) ease;
+  will-change: transform;
+}
+
+.nawak-quick-chip {
+  contain: layout style paint;
+  background-color: var(--md-surface-container, var(--md-sys-color-surface-container));
+  border: 1px solid var(--md-outline-variant, var(--md-sys-color-outline-variant));
+  border-radius: 9999px;
+  transition:
+    transform var(--md-sys-motion-duration-fast) var(--md-sys-motion-spring-expressive-spatial),
+    background-color var(--md-sys-motion-duration-fast) ease;
+  will-change: transform;
+}
+
+.nawak-quick-chip:hover {
+  background-color: var(--md-surface-container-high, var(--md-sys-color-surface-container-high));
+}
+
+.nawak-quick-chip:active {
+  transform: scale(0.95) translateZ(0);
+}
+
+/* Adaptive Large-Screen, Freeform Window & Desktop Interactive PiP */
+.nawak-chat-column {
+  width: 100%;
+  margin-inline: auto;
+}
+
+@media (min-width: 840px) {
+  .nawak-chat-column {
+    max-width: 768px;
+  }
+
+  .nawak-bento-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 480px) and (max-width: 520px) {
+  .nawak-hide-in-pip {
+    display: none !important;
+  }
+
+  .nawak-plus-fab {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

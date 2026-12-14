@@ -9,7 +9,18 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ## [Unreleased]
 
 ### Changed
-- **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.13-beta` (`Build 30`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+- **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.14-beta` (`Build 31`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+
+## [0.10.14-beta] - 2026-12-14
+
+### Added
+- **Android 17 (API 37) Material 3 Expressive & 120Hz CSS Layer (`src/styles/nawakai-android17-m3-expressive.css`, `main.tsx`):** Menambahkan token safe-area & IME insets dinamis, kurva pegas GPU-only, surface scroll bebas `backdrop-filter` (`.nawak-card-surface` dengan `contain: layout style paint`), dock composer adaptif IME (`.nawak-composer-dock`, `.nawak-plus-fab`), layout kolom lebar (`.nawak-chat-column`), bento 4-kolom layar besar (`.nawak-bento-grid`), serta penyembunyian chrome non-esensial di mode Freeform/PiP (`.nawak-hide-in-pip`).
+- **Hook Sistem Android 17 & Periferal (`src/hooks/useAndroid17System.ts`, `App.tsx`, `AppShell.tsx`, `AppContext.tsx`):** Mengintegrasikan manajemen back gestur/tombol ter-guard `Capacitor.isNativePlatform()` (*Predictive Back*), pintasan papan ketik (`Ctrl/Cmd+K`, `Ctrl/Cmd+Shift+S`, `Esc`), pelacakan tinggi keyboard IME (`--nawak-keyboard-height`), serta deteksi rute audio real-time.
+- **Lencana Output Audio/Bluetooth & 6 Preset Palet Maskot (`VoiceView.tsx`, `SettingsViews.tsx`, `types/nawakai.ts`, `AppContext.tsx`):** Menampilkan status rute audio aktif (`Bluetooth`, `Wired`, atau `Speaker`) di dekat NawakVoice Orb serta menambahkan pemilih **Palet Maskot Android 17** (`Auto System`, `ocean`, `sakura`, `emerald`, `amber`, `plasma`) melalui atribut `data-nawak-palette` pada `<html>`.
+- **Aturan ProGuard/R8 Android 17 (`app/proguard-nawakai-a17.pro`, `app/build.gradle.kts`):** Menambahkan keep-rules khusus Android 17 (`appfunctions`, `androidx.startup.Initializer`, `WorkManager`, dan plugin Capacitor `com.nawakai.fsw.*`) untuk build release yang aman.
+
+### Changed
+- **Harmonisasi Composer Dock, Pill Switcher & M3 Switch (`NgobrolView.tsx`, `StudioView.tsx`, `HomeView.tsx`, `SettingsViews.tsx`):** Menyelaraskan kelas `.nawak-pill-switcher`, `.nawak-m3-switch-thumb`, `.nawak-quick-chip`, `.nawak-scroll-region`, dan `.nawak-activity-item` tanpa dorongan IME ganda maupun `backdrop-filter` pada daftar gulir.
 
 ## [0.10.13-beta] - 2026-12-14
 

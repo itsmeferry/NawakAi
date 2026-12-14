@@ -880,9 +880,9 @@ export const StudioView: React.FC = () => {
           onClick={() => {
             if (openStudioMenu) setOpenStudioMenu(false);
           }}
-          className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz"
+          className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz nawak-scroll-region"
         >
-          <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 sm:pt-8 pb-[240px] space-y-6">
+          <div className="nawak-chat-column px-4 sm:px-6 pt-4 sm:pt-8 pb-[240px] space-y-6">
             {/* Clean Greeting Subtitle */}
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -893,14 +893,17 @@ export const StudioView: React.FC = () => {
               <h1 className="font-display text-[clamp(1.5rem,5.4vw,2rem)] font-bold tracking-tight leading-[1.2]">
                 {t.studioPlaceholder}
               </h1>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs sm:text-sm">
+              <p
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-xs sm:text-sm nawak-hide-in-pip"
+              >
                 {t.studioSubtitle}
               </p>
             </motion.div>
 
             {/* 2x2 Bento Grid: Recent Projects + '+ Project Baru' */}
             <section>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 nawak-bento-grid">
                 {projects.slice(0, 3).map((proj, idx) => {
                   const tone = bentoProjectTones[idx % bentoProjectTones.length];
                   return (
@@ -987,18 +990,10 @@ export const StudioView: React.FC = () => {
 
         {/* Bottom Floating Gemini-Style Chatbox (Sejajar persis dengan posisi bawah NgobrolView) */}
         <div
-          style={{
-            paddingBottom: isStudioDocked
-              ? keyboardInset > 0
-                ? `${keyboardInset + 8}px`
-                : '0.5rem'
-              : 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.72rem)',
-          }}
-          className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 pt-6 nawak-bottom-fade ${
-            isStudioDocked ? 'px-2.5 sm:px-6' : 'px-3.5 sm:px-6'
-          }`}
+          data-docked={isStudioDocked ? 'true' : 'false'}
+          className="pointer-events-none absolute inset-x-0 bottom-0 pt-6 nawak-composer-dock nawak-bottom-fade"
         >
-          <div className="max-w-2xl mx-auto relative pointer-events-auto">
+          <div className="nawak-chat-column relative pointer-events-auto">
             {/* Hidden Local Pickers for Studio '+' Sheet */}
             <input
               ref={fileInputRef}
@@ -1087,8 +1082,9 @@ export const StudioView: React.FC = () => {
                     role="tablist"
                     aria-label="Ngobrol / Studio"
                     data-no-drawer-swipe="true"
+                    data-hidden={!showStudioModePill ? 'true' : 'false'}
                     onPanEnd={handleStudioPillPanEnd}
-                    className="nawak-gemini-pill-track inline-flex items-center gap-0.5 p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
+                    className="nawak-gemini-pill-track nawak-pill-switcher inline-flex items-center gap-0.5 p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
                   >
                     {(
                       [
@@ -1175,7 +1171,7 @@ export const StudioView: React.FC = () => {
                       }
                     : { color: 'var(--md-on-surface)' }
                 }
-                className={`col-start-1 row-start-1 self-end w-[56px] h-[56px] rounded-full border inline-flex items-center justify-center shrink-0 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation ${
+                className={`col-start-1 row-start-1 self-end nawak-plus-fab border shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation ${
                   studioSheetOpen ? '' : 'nawak-gemini-glass'
                 }`}
               >

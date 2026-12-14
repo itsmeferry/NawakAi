@@ -25,6 +25,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useAndroid17System } from '../hooks/useAndroid17System';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import {
   VOICE_PERSONAS,
@@ -83,6 +84,27 @@ export const VoiceView: React.FC = () => {
     refreshAudioDevices,
     selectAudioDevice,
   } = useApp();
+
+  const { audioOutputDevice } = useAndroid17System();
+  const activeAudioRoute = useMemo(() => {
+    const selected = audioDevices.find((d) => d.id === selectedAudioDeviceId) ?? audioDevices[0];
+    if (selected?.type === 'bluetooth' || audioOutputDevice === 'bluetooth') {
+      return {
+        type: 'bluetooth' as const,
+        label: selected?.type === 'bluetooth' ? selected.label : 'Bluetooth',
+      };
+    }
+    if (selected?.type === 'wired' || audioOutputDevice === 'wired') {
+      return {
+        type: 'wired' as const,
+        label: selected?.type === 'wired' ? selected.label : 'Wired',
+      };
+    }
+    return {
+      type: 'speaker' as const,
+      label: 'Speaker',
+    };
+  }, [audioDevices, selectedAudioDeviceId, audioOutputDevice]);
 
   const t = COPY[activeLanguage];
   const activePersona = getVoicePersonaConfig(settings.voicePersona);
@@ -882,7 +904,7 @@ export const VoiceView: React.FC = () => {
         </header>
 
         {/* 3 Voice Persona Segmented Switcher */}
-        <div className="flex justify-center">
+        <div className="flex justify-center nawak-hide-in-pip">
           <div
             style={{
               backgroundColor: surfacePalette.pillBg,
@@ -1078,6 +1100,38 @@ export const VoiceView: React.FC = () => {
 
       {/* Center Pastel Plasma Orb, 8 Mascot Expressions, Action Card & Compact Live Transcript */}
       <main className="relative z-10 flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-center py-2.5 space-y-3.5 text-center">
+        {/* Android 17 Audio / Bluetooth Output Status Badge */}
+        <button
+          type="button"
+          onClick={() => {
+            void triggerHapticLight(reducedMotion);
+            void refreshAudioDevices();
+            setAudioSheetOpen((prev) => !prev);
+          }}
+          aria-label={`Output audio aktif: ${activeAudioRoute.label}`}
+          style={{
+            backgroundColor:
+              activeAudioRoute.type === 'bluetooth'
+                ? surfacePalette.pillActiveBg
+                : surfacePalette.pillBg,
+            borderColor: surfacePalette.cardBorder,
+            color:
+              activeAudioRoute.type === 'bluetooth'
+                ? surfacePalette.pillActiveFg
+                : surfacePalette.muted,
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-semibold tracking-tight m3-transition m3-pressable touch-manipulation"
+        >
+          {activeAudioRoute.type === 'bluetooth' ? (
+            <Bluetooth className="w-3.5 h-3.5 shrink-0" />
+          ) : activeAudioRoute.type === 'wired' ? (
+            <Headphones className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <Speaker className="w-3.5 h-3.5 shrink-0" />
+          )}
+          <span className="truncate max-w-[180px]">{activeAudioRoute.label}</span>
+        </button>
+
         <VoiceOrb
           state={voiceState}
           personaId={settings.voicePersona}
@@ -1301,7 +1355,7 @@ export const VoiceView: React.FC = () => {
           {isNightPersona && (
             <p
               style={{ color: surfacePalette.muted }}
-              className="text-[11px] opacity-80"
+              className="text-[11px] opacity-80 nawak-hide-in-pip"
             >
               {t.voiceNightModeHint}
             </p>
