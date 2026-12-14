@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI (OmniRoute/Gemini SSE) & CI/CD** telah selesai dikerjakan pada rilis **`v0.10.14-beta` (Build `31`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI (OmniRoute/Gemini SSE) & CI/CD** telah selesai dikerjakan pada rilis **`v0.10.15-beta` (Build `32`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.10.14-beta` / Build `31`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.10.15-beta` / Build `32`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,10 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.15-beta (Build 32)
+
+- **Perbaikan Stabilitas Keyboard Chatbox (`NgobrolView.tsx`, `StudioView.tsx`)**: Menghilangkan loop penutupan keyboard otomatis pada `visualViewport` resize/scroll di Android & WebView serta melindungi komposer dengan `data-no-drawer-swipe="true"` agar keyboard tetap terbuka stabil saat mengetik.
 
 ## Pembaruan Terbaru v0.10.14-beta (Build 31)
 

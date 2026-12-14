@@ -504,38 +504,13 @@ export const NgobrolView: React.FC = () => {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    let prevInset = 0;
-    let blurTimer: number | null = null;
-    const clearBlurTimer = () => {
-      if (blurTimer !== null) {
-        window.clearTimeout(blurTimer);
-        blurTimer = null;
-      }
-    };
     const updateInset = () => {
       const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      const next = diff > 40 ? diff : 0;
-      if (next > 0) {
-        clearBlurTimer();
-      } else if (prevInset > 0 && next === 0) {
-        clearBlurTimer();
-        blurTimer = window.setTimeout(() => {
-          blurTimer = null;
-          if (Date.now() - lastFocusAtRef.current < 350) return;
-          const currentDiff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-          if (currentDiff <= 40) {
-            textareaRef.current?.blur();
-            setIsComposerFocused(false);
-          }
-        }, 150);
-      }
-      prevInset = next;
-      setKeyboardInset(next);
+      setKeyboardInset(diff > 40 ? diff : 0);
     };
     vv.addEventListener('resize', updateInset);
     vv.addEventListener('scroll', updateInset);
     return () => {
-      clearBlurTimer();
       vv.removeEventListener('resize', updateInset);
       vv.removeEventListener('scroll', updateInset);
     };
@@ -2494,6 +2469,7 @@ export const NgobrolView: React.FC = () => {
 
             <div
               ref={composerBoxRef}
+              data-no-drawer-swipe="true"
               onClick={(e) => {
                 if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
                   lastFocusAtRef.current = Date.now();

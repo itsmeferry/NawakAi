@@ -9,7 +9,12 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ## [Unreleased]
 
 ### Changed
-- **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.14-beta` (`Build 31`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+- **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+
+## [0.10.15-beta] - 2026-12-14
+
+### Fixed
+- **Perbaikan Bug Keyboard Chatbox Mental/Menutup Otomatis (`NgobrolView.tsx`, `StudioView.tsx`):** Menghapus timer `.blur()` otomatis pada listener `window.visualViewport` yang sebelumnya memicu loop penutupan keyboard saat `window.innerHeight` menyesuaikan tinggi keyboard (Android `adjustResize` / Capacitor `SystemBars`), serta menambahkan `data-no-drawer-swipe="true"` pada area komposer agar ketukan input tetap fokus stabil.
 
 ## [0.10.14-beta] - 2026-12-14
 
