@@ -12,3 +12,8 @@ app/capacitor.build.gradle
 capacitor.settings.gradle
 capacitor-cordova-android-plugins/
 .DS_Store
+
+# Environment secrets
+.env
+.env.*
+!.env.example
