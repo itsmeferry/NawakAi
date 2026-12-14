@@ -3,7 +3,6 @@ import {
   Activity,
   Archive,
   AudioLines,
-  Columns2,
   Download,
   FolderKanban,
   FolderPlus,
@@ -47,9 +46,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     setAccountSheetOpen,
     settingsSection,
     settingsDetailOpen,
-    studioViewMode,
-    projects,
-    activeProjectId,
     onboarding,
     activeLanguage,
     activeThemeResolved,
@@ -415,39 +411,37 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const routeTitles: Record<RouteId, string> = {
     home: 'NawakAi',
-    ngobrol: 'NawakNgobrol',
-    studio: 'NawakStudio',
-    voice: 'NawakVoice',
+    ngobrol: t.navNgobrol,
+    studio: t.navStudio,
+    voice: t.navVoice,
     skills: t.navSkills,
     tasks: t.navTasks,
     library: t.navLibrary,
     history: t.navHistory,
-    settings: t.navSettings,
-    profile: 'Profil',
+    settings: t.settingsTitle,
+    profile: t.profileLabel,
     about: t.navAbout,
   };
 
   const settingsSectionLabels: Record<string, string> = {
-    personalization: 'Personalisasi',
-    account: 'Akun & Profil',
+    personalization: t.settingsPersonalization,
+    account: t.settingsAccount,
     language: t.languageTitle,
-    voice: 'Preferensi Suara',
-    notifications: 'Notifikasi',
-    data: 'Kontrol Data',
-    privacy: 'Privasi & Izin',
-    connected: 'Layanan Terhubung',
+    voice: t.settingsVoice,
+    notifications: t.settingsNotifications,
+    data: t.settingsData,
+    privacy: t.settingsPrivacy,
+    connected: t.settingsConnected,
     about: t.navAbout,
   };
 
-  const activeStudioProject =
-    projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
-
   const subHeader =
     route === 'settings' && settingsDetailOpen
-      ? { parent: 'Settings', title: settingsSectionLabels[settingsSection] || 'Personalization' }
-      : route === 'studio' && studioViewMode === 'workspace' && activeStudioProject
-        ? { parent: 'NawakStudio', title: activeStudioProject.name }
-        : null;
+      ? {
+          parent: t.settingsTitle,
+          title: settingsSectionLabels[settingsSection] || t.settingsPersonalization,
+        }
+      : null;
 
   const userInitials = useMemo(() => {
     const trimmed = onboarding.nickname.trim();
@@ -569,7 +563,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   onClick={() => setDrawerSearch('')}
                   aria-label="Bersihkan pencarian"
                   style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center nawak-row-interactive"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -598,7 +592,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     : { color: 'var(--md-on-surface)' }
                 }
                 className={`w-full min-h-[42px] px-3 rounded-xl text-[15px] flex items-center justify-between gap-2 m3-transition m3-pressable ${
-                  active ? 'font-semibold' : 'font-normal hover:bg-[var(--md-selected)]'
+                  active ? 'font-semibold' : 'font-normal nawak-row-interactive'
                 }`}
               >
                 <span className="flex items-center gap-3.5 min-w-0">
@@ -630,7 +624,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="px-3 text-xs font-semibold"
             >
-              Disematkan
+              {t.pinnedSection}
             </div>
             <div className="space-y-0.5">
               {pinnedConversations.map((conv) => {
@@ -664,7 +658,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className={`group flex items-center gap-1 rounded-xl px-1 m3-transition select-none hover:bg-[var(--md-selected)] ${
+                    className={`group flex items-center gap-1 rounded-xl px-1 m3-transition select-none nawak-row-interactive ${
                       longPressConvId === conv.id ? 'nawak-longpress-active' : ''
                     }`}
                   >
@@ -692,7 +686,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       aria-label={`Lepas sematkan ${conv.title}`}
                       title="Lepas sematkan"
                       style={{ color: 'var(--md-primary)' }}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 opacity-75 hover:opacity-100 hover:bg-[var(--md-selected)] m3-transition"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 opacity-75 hover:opacity-100 nawak-row-interactive m3-transition"
                     >
                       <PinOff className="w-3.5 h-3.5" />
                     </button>
@@ -709,16 +703,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             style={{ color: 'var(--md-on-surface-variant)' }}
             className="px-3 text-xs font-semibold"
           >
-            Obrolan
+            {t.chatsSection}
           </div>
           {recentConversations.length === 0 ? (
             <p
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="px-3 py-2 text-xs opacity-75"
             >
-              {drawerSearch.trim()
-                ? 'Tidak ada obrolan yang cocok.'
-                : 'Semua obrolan disematkan atau belum ada obrolan baru.'}
+              {drawerSearch.trim() ? t.drawerNoMatch : t.drawerAllPinned}
             </p>
           ) : (
             <div className="space-y-0.5">
@@ -753,7 +745,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className={`group flex items-center gap-1 rounded-xl px-1 m3-transition select-none hover:bg-[var(--md-selected)] ${
+                    className={`group flex items-center gap-1 rounded-xl px-1 m3-transition select-none nawak-row-interactive ${
                       longPressConvId === conv.id ? 'nawak-longpress-active' : ''
                     }`}
                   >
@@ -774,10 +766,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     <button
                       type="button"
                       onClick={() => togglePinConversation(conv.id)}
-                      aria-label={`Sematkan ${conv.title}`}
-                      title="Sematkan ke atas"
+                      aria-label={`${t.pinLabel} ${conv.title}`}
+                      title={t.pinLabel}
                       style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 opacity-45 group-hover:opacity-100 hover:bg-[var(--md-selected)] m3-transition"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 opacity-45 group-hover:opacity-100 nawak-row-interactive m3-transition"
                     >
                       <Pin className="w-3.5 h-3.5" />
                     </button>
@@ -808,7 +800,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             className="h-[44px] px-[18px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 shadow-sm m3-transition m3-pressable hover:opacity-95"
           >
             <SquarePen className="w-[17px] h-[17px]" />
-            <span className="whitespace-nowrap">Obrolan</span>
+            <span className="whitespace-nowrap">{t.chatsSection}</span>
           </button>
 
           <button
@@ -818,7 +810,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               setAccountSheetOpen(false);
               navigate('settings');
             }}
-            aria-label="Buka Pengaturan"
+            aria-label={t.settingsTitle}
             style={{
               backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 8%, transparent)',
               borderColor: 'color-mix(in srgb, var(--md-on-surface) 14%, transparent)',
@@ -840,8 +832,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     </div>
   );
 
-  const isImmersive = route === 'voice' || route === 'ngobrol';
-  const isViewportLocked = isImmersive || (route === 'studio' && studioViewMode === 'list');
+  const isImmersive = route === 'voice' || route === 'ngobrol' || route === 'studio';
+  const isViewportLocked = isImmersive;
 
   return (
     <div
@@ -954,8 +946,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   void triggerHapticLight(reducedMotion);
                   setDrawerOpen(true);
                 }}
-                aria-label="Buka menu navigasi"
-                className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+                aria-label={t.openNavMenu}
+                className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable nawak-row-interactive"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -985,9 +977,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
-                aria-label="Ubah tema terang/gelap"
+                aria-label={t.toggleTheme}
                 style={{ color: 'var(--md-on-surface-variant)' }}
-                className="min-h-[42px] min-w-[42px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+                className="min-h-[42px] min-w-[42px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
               >
                 {activeThemeResolved === 'dark' ? (
                   <Sun className="w-4 h-4" />
@@ -995,39 +987,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <Moon className="w-4 h-4" />
                 )}
               </button>
-              {route === 'studio' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !settings.companionSplitEnabled;
-                    updateSettings({ companionSplitEnabled: next });
-                    showToast(
-                      next
-                        ? 'Mode Companion Split aktif (Ngobrol | Studio).'
-                        : 'Mode Companion Split dimatikan.'
-                    );
-                  }}
-                  title="Mode Split Companion (Ctrl+Shift+S)"
-                  aria-label="Toggle Companion Split"
-                  style={
-                    settings.companionSplitEnabled
-                      ? {
-                          backgroundColor: 'var(--md-primary-container)',
-                          color: 'var(--md-on-primary-container)',
-                          borderColor: 'var(--md-primary)',
-                        }
-                      : {
-                          backgroundColor: 'var(--md-surface-container-high)',
-                          color: 'var(--md-on-surface)',
-                          borderColor: 'var(--md-outline-variant)',
-                        }
-                  }
-                  className="hidden lg:inline-flex min-h-[38px] px-3 rounded-full border text-xs font-medium items-center gap-1.5 m3-transition m3-pressable"
-                >
-                  <Columns2 className="w-3.5 h-3.5" />
-                  <span>Split</span>
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => createNewChat()}
@@ -1062,8 +1021,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <div className="min-w-0 flex-1">
                 <span className="text-xs font-medium truncate block">
                   {isDownloadingUpdate && otaProgress
-                    ? otaProgress.message || `Mengunduh v${updateInfo.latestVersion} (${otaProgress.progress}%)`
-                    : `NawakAi v${updateInfo.latestVersion} tersedia di GitHub Releases`}
+                    ? otaProgress.message || `${updateInfo.latestVersion} (${otaProgress.progress}%)`
+                    : `NawakAi v${updateInfo.latestVersion} ${t.updateAvailableOnGithub}`}
                 </span>
                 {isDownloadingUpdate && otaProgress && (
                   <div className="mt-1 h-1 w-full rounded-full bg-black/15 overflow-hidden">
@@ -1090,7 +1049,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }}
                   className="px-3 py-1 rounded-full text-[11px] font-semibold disabled:opacity-60"
                 >
-                  {isDownloadingUpdate ? `${otaProgress?.progress ?? 0}%` : 'Unduh & Pasang'}
+                  {isDownloadingUpdate ? `${otaProgress?.progress ?? 0}%` : t.downloadAndInstall}
                 </button>
               ) : (
                 <a
@@ -1109,13 +1068,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }}
                   className="px-3 py-1 rounded-full text-[11px] font-semibold"
                 >
-                  Unduh APK
+                  {t.downloadApk}
                 </a>
               )}
               <button
                 type="button"
                 onClick={dismissUpdateBanner}
-                aria-label="Tutup banner pembaruan"
+                aria-label={t.closeLabel}
                 className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/10"
               >
                 <X className="w-3.5 h-3.5" />
@@ -1176,8 +1135,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 <button
                   type="button"
                   onClick={() => setPreviewArtifact(null)}
-                  aria-label="Tutup pratinjau artifact"
-                  className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center m3-transition hover:bg-[var(--md-selected)]"
+                  aria-label={t.closeLabel}
+                  className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center m3-transition nawak-row-interactive"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1206,9 +1165,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium m3-transition m3-pressable nawak-row-interactive"
                 >
-                  Salin isi
+                  {t.copyContent}
                 </button>
                 <button
                   type="button"
@@ -1219,7 +1178,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }}
                   className="min-h-[44px] px-5 rounded-xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
                 >
-                  Tutup
+                  {t.closeLabel}
                 </button>
               </div>
             </motion.div>
@@ -1262,10 +1221,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   togglePinConversation(convMenu.id);
                   setConvMenu(null);
                 }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-selected)] m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
               >
                 {convMenu.pinned ? <PinOff className="w-4 h-4 shrink-0" /> : <Pin className="w-4 h-4 shrink-0" />}
-                <span>{convMenu.pinned ? 'Lepas sematkan' : 'Sematkan'}</span>
+                <span>{convMenu.pinned ? t.unpinLabel : t.pinLabel}</span>
               </button>
               <button
                 type="button"
@@ -1273,10 +1232,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   setRenameModal({ id: convMenu.id, title: convMenu.title });
                   setConvMenu(null);
                 }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-selected)] m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
               >
                 <Pencil className="w-4 h-4 shrink-0" />
-                <span>Ganti nama</span>
+                <span>{t.renameLabel}</span>
               </button>
               <button
                 type="button"
@@ -1284,12 +1243,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   setDraftComposerText(convMenu.title);
                   setConvMenu(null);
                   navigate('studio');
-                  showToast('Konteks diteruskan ke NawakStudio.');
                 }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-selected)] m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
               >
                 <FolderPlus className="w-4 h-4 shrink-0" />
-                <span>Tambahkan ke proyek</span>
+                <span>{t.addToProject}</span>
               </button>
               <button
                 type="button"
@@ -1297,10 +1255,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   archiveConversation(convMenu.id);
                   setConvMenu(null);
                 }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-selected)] m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
               >
                 <Archive className="w-4 h-4 shrink-0" />
-                <span>Arsipkan</span>
+                <span>{t.archiveLabel}</span>
               </button>
               <div style={{ borderColor: 'var(--md-divider)' }} className="my-1 border-t" />
               <button
@@ -1313,7 +1271,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-error-container)] m3-transition text-left"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Hapus</span>
+                <span>{t.deleteAction}</span>
               </button>
             </motion.div>
           </>
@@ -1351,7 +1309,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               }}
               className="w-full max-w-sm rounded-[28px] border p-5 space-y-4 shadow-2xl"
             >
-              <h3 className="font-display font-bold text-base">Ganti nama obrolan</h3>
+              <h3 className="font-display font-bold text-base">{t.renameChatTitle}</h3>
               <input
                 type="text"
                 autoFocus
@@ -1369,9 +1327,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   type="button"
                   onClick={() => setRenameModal(null)}
                   style={{ borderColor: 'var(--md-outline-variant)', color: 'var(--md-on-surface)' }}
-                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
+                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium nawak-row-interactive"
                 >
-                  Batal
+                  {t.cancel}
                 </button>
                 <button
                   type="submit"
@@ -1379,7 +1337,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   style={{ backgroundColor: 'var(--md-primary)', color: 'var(--md-on-primary)' }}
                   className="min-h-[40px] px-4 rounded-xl text-xs font-semibold disabled:opacity-50"
                 >
-                  Simpan
+                  {t.saveLabel}
                 </button>
               </div>
             </motion.form>

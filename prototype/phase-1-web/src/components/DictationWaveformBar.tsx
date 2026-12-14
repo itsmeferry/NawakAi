@@ -66,7 +66,7 @@ export const DictationWaveformBar: React.FC<DictationWaveformBarProps> = ({
           onClick={onPlusClick}
           aria-label="Tutup dikte dan buka lampiran"
           style={{ color: 'var(--md-on-surface)' }}
-          className="w-11 h-11 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 transition-colors touch-manipulation"
+          className="w-11 h-11 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 transition-colors touch-manipulation"
         >
           <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
         </motion.button>
@@ -103,7 +103,7 @@ export const DictationWaveformBar: React.FC<DictationWaveformBarProps> = ({
               backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 11%, transparent)',
               color: 'var(--md-on-surface)',
             }}
-            className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] transition-colors touch-manipulation"
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-colors touch-manipulation"
           >
             <Square className="w-4 h-4 stroke-[2]" />
           </motion.button>

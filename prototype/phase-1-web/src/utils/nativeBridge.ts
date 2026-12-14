@@ -42,6 +42,7 @@ interface NawakSystemBridgePlugin {
   stopSpeechDictation(): Promise<{ stopped: boolean }>;
   speakText(opts: { text: string; lang: string }): Promise<{ speaking: boolean }>;
   stopSpeaking(): Promise<{ stopped: boolean }>;
+  requestCameraPermission(): Promise<{ granted: boolean }>;
   addListener?(
     eventName:
       | 'dynamicColorChanged'
@@ -70,6 +71,18 @@ const NawakSystemBridge = registerPlugin<NawakSystemBridgePlugin>('NawakSystemBr
 export function isNativeApp(): boolean {
   try {
     return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
+export async function ensureCameraPermission(): Promise<boolean> {
+  if (!isNativeApp()) {
+    return true;
+  }
+  try {
+    const res = await NawakSystemBridge.requestCameraPermission();
+    return Boolean(res?.granted);
   } catch {
     return false;
   }

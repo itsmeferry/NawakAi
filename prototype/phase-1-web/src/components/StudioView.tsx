@@ -6,8 +6,8 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Code2,
+  Columns2,
   Download,
   Eye,
   FileCode2,
@@ -16,8 +16,11 @@ import {
   Gamepad2,
   Globe,
   Hammer,
+  Home,
   Image as ImageIcon,
   Layers,
+  Menu,
+  MoreHorizontal,
   Paperclip,
   Plus,
   Redo2,
@@ -36,13 +39,21 @@ import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { handoffSessionToDevice, triggerHapticLight } from '../utils/nativeBridge';
+import {
+  ensureCameraPermission,
+  handoffSessionToDevice,
+  isNativeApp,
+  triggerHapticLight,
+} from '../utils/nativeBridge';
+import { AttachmentPill } from './AttachmentPill';
+import { CameraCaptureModal } from './CameraCaptureModal';
 import { DictationWaveformBar } from './DictationWaveformBar';
 
 export const StudioView: React.FC = () => {
   const {
     activeLanguage,
     reducedMotion,
+    setDrawerOpen,
     projects,
     activeProjectId,
     setActiveProjectId,
@@ -67,6 +78,8 @@ export const StudioView: React.FC = () => {
   const t = COPY[activeLanguage];
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
+  const [openStudioMenu, setOpenStudioMenu] = useState(false);
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [newType, setNewType] = useState<StudioProjectType>('android');
   const [newName, setNewName] = useState('');
   const [newGoal, setNewGoal] = useState('');
@@ -158,10 +171,11 @@ export const StudioView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!wizardOpen && !newFileModal && !studioSheetOpen) return;
+    if (!wizardOpen && !newFileModal && !studioSheetOpen && !openStudioMenu) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (newFileModal) setNewFileModal(false);
+        if (openStudioMenu) setOpenStudioMenu(false);
+        else if (newFileModal) setNewFileModal(false);
         else if (studioSheetOpen) {
           setStudioSheetOpen(false);
           setStudioSheetSubPanel('none');
@@ -170,7 +184,7 @@ export const StudioView: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [wizardOpen, newFileModal, studioSheetOpen]);
+  }, [wizardOpen, newFileModal, studioSheetOpen, openStudioMenu]);
 
   useEffect(() => {
     if (draftComposerText) {
@@ -327,11 +341,7 @@ export const StudioView: React.FC = () => {
     studioSheetOpen ||
     isStudioDictating;
 
-  const handleStudioFilePick = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    forcedType?: AttachmentItem['type']
-  ) => {
-    const files = Array.from(e.target.files ?? []);
+  const processStudioFiles = (files: File[], forcedType?: AttachmentItem['type']) => {
     if (files.length === 0) return;
 
     files.forEach((file, idx) => {
@@ -356,7 +366,7 @@ export const StudioView: React.FC = () => {
         type,
         mimeType: file.type || undefined,
         sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-        previewSummary: `Berkas Studio (${file.type || ext || 'dokumen'}).`,
+        previewSummary: `${file.type || ext || 'dokumen'}`,
       };
 
       if (isImage) {
@@ -373,11 +383,32 @@ export const StudioView: React.FC = () => {
 
     setStudioSheetOpen(false);
     setStudioSheetSubPanel('none');
-    e.target.value = '';
     window.setTimeout(() => {
       studioLastFocusAtRef.current = Date.now();
       studioTextareaRef.current?.focus({ preventScroll: true });
     }, 80);
+  };
+
+  const handleStudioFilePick = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    forcedType?: AttachmentItem['type']
+  ) => {
+    const files = Array.from(e.target.files ?? []);
+    processStudioFiles(files, forcedType);
+    e.target.value = '';
+  };
+
+  const handleOpenStudioCamera = async () => {
+    setStudioSheetOpen(false);
+    setStudioSheetSubPanel('none');
+    if (isNativeApp()) {
+      const granted = await ensureCameraPermission();
+      if (!granted) {
+        showToast(t.cameraPermissionDenied);
+        return;
+      }
+    }
+    setCameraModalOpen(true);
   };
 
   const handleStudioSheetDragEnd = (
@@ -405,6 +436,19 @@ export const StudioView: React.FC = () => {
     }
   };
 
+  const localizeStatusLabel = (status: StudioProjectStatus) => {
+    switch (status) {
+      case 'Draft':
+        return t.studioStatusDraft;
+      case 'In progress':
+        return t.studioStatusInProgress;
+      case 'Needs review':
+        return t.studioStatusNeedsReview;
+      case 'Build ready':
+        return t.studioStatusBuildReady;
+    }
+  };
+
   const projectTypes: {
     id: StudioProjectType;
     label: string;
@@ -414,36 +458,36 @@ export const StudioView: React.FC = () => {
   }[] = [
     {
       id: 'android',
-      label: 'Android app',
+      label: t.studioTypeAndroid,
       desc: 'Kotlin + Jetpack Compose Material 3 Expressive',
       icon: <Smartphone style={{ color: 'var(--md-success)' }} className="w-5 h-5" />,
       templates: ['Material 3 Expressive Starter', 'Auth + Dashboard Compose', 'Blank Compose App'],
     },
     {
       id: 'web',
-      label: 'Website / Web app',
+      label: t.studioTypeWeb,
       desc: 'Responsive React + Tailwind interface',
       icon: <Globe style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />,
       templates: ['Modern Storefront Web', 'Portfolio Editorial', 'SaaS Dashboard Starter'],
     },
     {
       id: 'game',
-      label: 'Game',
+      label: t.studioTypeGame,
       desc: '2D interactive loop & scene structure',
       icon: <Gamepad2 style={{ color: 'var(--md-tertiary)' }} className="w-5 h-5" />,
       templates: ['2D Platformer Starter', 'Turn-Based Card Prototype'],
     },
     {
       id: 'code',
-      label: 'Code workspace',
+      label: t.studioTypeCode,
       desc: 'Multi-file utility, API mock, or script sandbox',
       icon: <Code2 style={{ color: 'var(--md-warning)' }} className="w-5 h-5" />,
       templates: ['TypeScript Module Kit', 'Algorithm & Router Sandbox'],
     },
     {
       id: 'import',
-      label: 'Import existing project',
-      desc: 'Impor & tinjau struktur repositori untuk dikembangkan di Studio',
+      label: t.studioTypeImport,
+      desc: t.studioFullWizardSub,
       icon: <Upload style={{ color: 'var(--md-secondary)' }} className="w-5 h-5" />,
       templates: ['GitHub Snapshot', 'Local Folder Manifest'],
     },
@@ -545,6 +589,200 @@ export const StudioView: React.FC = () => {
     updateProjectFile(activeProject.id, activeFile.path, next);
   };
 
+  const openBlankStudioWizard = () => {
+    setNewType('android');
+    setNewTemplate(projectTypes[0].templates[0]);
+    setNewName('');
+    setNewGoal('');
+    setStudioPrompt('');
+    setSelectedCapabilityId(null);
+    setStudioAttachments([]);
+    setStudioSheetOpen(false);
+    setStudioSheetSubPanel('none');
+    setViewMode('list');
+    setWizardStep(0);
+    setWizardOpen(true);
+  };
+
+  const renderStudioHeader = () => (
+    <header className="relative z-40 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
+      <div className="flex items-center justify-start">
+        <button
+          type="button"
+          onClick={() => {
+            void triggerHapticLight(reducedMotion);
+            setDrawerOpen(true);
+          }}
+          aria-label={t.openNavMenu}
+          style={{ color: 'var(--md-on-surface)' }}
+          className="lg:hidden w-11 h-11 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive touch-manipulation"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setOpenStudioMenu((o) => !o)}
+        style={{ color: 'var(--md-on-surface)' }}
+        className="justify-self-center min-h-[38px] max-w-full px-3.5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-1.5 truncate nawak-row-interactive m3-transition"
+      >
+        <span className="truncate">{t.navStudio}</span>
+      </button>
+
+      <div className="relative justify-self-end flex items-center">
+        <button
+          type="button"
+          onClick={() => setOpenStudioMenu((o) => !o)}
+          aria-label={t.moreOptions}
+          style={{ color: 'var(--md-on-surface)' }}
+          className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive touch-manipulation"
+        >
+          <MoreHorizontal className="w-5 h-5" />
+        </button>
+
+        <AnimatePresence>
+          {openStudioMenu && (
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: -6 }}
+              transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="absolute right-0 top-12 w-64 rounded-2xl border shadow-xl p-2 space-y-1 z-40 origin-top-right nawak-card-surface"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenStudioMenu(false);
+                  navigate('home');
+                }}
+                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+              >
+                <Home style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t.backToHome}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenStudioMenu(false);
+                  openBlankStudioWizard();
+                }}
+                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+              >
+                <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t.newWorkspace}</span>
+              </button>
+              {viewMode === 'workspace' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('list');
+                    setOpenStudioMenu(false);
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                >
+                  <FolderOpen style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{t.studioAllProjects}</span>
+                </button>
+              )}
+              {activeProject && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await handoffSessionToDevice({
+                      surface: 'studio',
+                      title: activeProject.name,
+                      data: {
+                        projectId: activeProject.id,
+                        filesCount: activeProject.files.length,
+                      },
+                    });
+                    setOpenStudioMenu(false);
+                    showToast(
+                      res.ok
+                        ? 'Sesi Studio siap dilanjutkan di perangkat lain (Handoff).'
+                        : 'Tautan sesi disalin untuk dilanjutkan.'
+                    );
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                >
+                  <Share2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{t.handoffDevice}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !settings.companionSplitEnabled;
+                  updateSettings({ companionSplitEnabled: next });
+                  setOpenStudioMenu(false);
+                  showToast(
+                    next
+                      ? 'Mode Companion Split diaktifkan (layar lebar).'
+                      : 'Mode Companion Split dimatikan.'
+                  );
+                }}
+                className="hidden lg:flex w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive items-center justify-between m3-transition"
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <Columns2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{t.companionSplit}</span>
+                </span>
+                <span
+                  style={{ color: 'var(--md-primary)' }}
+                  className="text-[11px] font-mono font-semibold shrink-0"
+                >
+                  {settings.companionSplitEnabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+              <div style={{ borderColor: 'var(--md-outline-variant)' }} className="pt-1 border-t">
+                <div
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="px-3 py-1 text-[11px]"
+                >
+                  {t.switchProject}
+                </div>
+                <div className="max-h-40 overflow-y-auto space-y-0.5">
+                  {projects.map((p) => {
+                    const isActive = activeProject?.id === p.id && viewMode === 'workspace';
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          openProjectWorkspace(p.id);
+                          setOpenStudioMenu(false);
+                        }}
+                        style={
+                          isActive
+                            ? {
+                                backgroundColor: 'var(--md-primary-container)',
+                                color: 'var(--md-on-primary-container)',
+                              }
+                            : undefined
+                        }
+                        className={`w-full text-left px-3 py-2 rounded-xl text-xs truncate m3-transition ${
+                          isActive ? 'font-semibold' : 'nawak-row-interactive'
+                        }`}
+                      >
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </header>
+  );
+
   if (viewMode === 'list' || !activeProject) {
     const studioCapabilities: {
       id: StudioProjectType;
@@ -556,40 +794,40 @@ export const StudioView: React.FC = () => {
     }[] = [
       {
         id: 'android',
-        label: 'Buat Android app',
-        desc: 'Aplikasi native Kotlin & Jetpack Compose Material 3 Expressive',
+        label: t.studioCapAndroid,
+        desc: 'Kotlin & Jetpack Compose Material 3 Expressive',
         prompt: 'Buatkan aplikasi Android Jetpack Compose Material 3 dengan ',
         iconColor: '#3DDC84',
         icon: <Smartphone className="w-4 h-4" style={{ color: '#3DDC84' }} />,
       },
       {
         id: 'web',
-        label: 'Bangun Web / PWA',
-        desc: 'Antarmuka web modern React + Tailwind v4 yang responsif',
+        label: t.studioCapWeb,
+        desc: 'React + Tailwind CSS v4',
         prompt: 'Buatkan Web App React + Tailwind responsif untuk ',
         iconColor: '#60A5FA',
         icon: <Globe className="w-4 h-4" style={{ color: '#60A5FA' }} />,
       },
       {
         id: 'game',
-        label: 'Game 2D interaktif',
-        desc: 'Prototype game 2D dengan loop, skor, dan kontrol sentuh',
+        label: t.studioCapGame,
+        desc: 'Scene & Interactive Loop 2D',
         prompt: 'Buatkan prototype game 2D interaktif dengan ',
         iconColor: '#C084FC',
         icon: <Gamepad2 className="w-4 h-4" style={{ color: '#C084FC' }} />,
       },
       {
         id: 'code',
-        label: 'Code sandbox',
-        desc: 'Workspace multi-file TypeScript, utility, atau mock API',
+        label: t.studioCapCode,
+        desc: 'TypeScript, utility & sandbox API',
         prompt: 'Buatkan code workspace TypeScript / API sandbox untuk ',
         iconColor: '#FBBF24',
         icon: <Code2 className="w-4 h-4" style={{ color: '#FBBF24' }} />,
       },
       {
         id: 'import',
-        label: 'Impor repo lokal',
-        desc: 'Impor & tinjau struktur repositori GitHub secara cepat',
+        label: t.studioCapImport,
+        desc: t.studioFullWizardSub,
         prompt: 'Impor dan analisis struktur repo GitHub untuk ',
         iconColor: '#38BDF8',
         icon: <Upload className="w-4 h-4" style={{ color: '#38BDF8' }} />,
@@ -597,38 +835,10 @@ export const StudioView: React.FC = () => {
     ];
     const selectedCapability = studioCapabilities.find((c) => c.id === selectedCapabilityId) ?? null;
 
-    const bentoCards: {
-      id: StudioProjectType;
-      title: string;
-      subtitle: string;
-      bg: string;
-      fg: string;
-      icon: React.ReactNode;
-    }[] = [
-      {
-        id: 'android',
-        title: 'Android App',
-        subtitle: 'Kotlin · Compose M3',
-        bg: 'var(--md-bento-voice-bg)',
-        fg: 'var(--md-bento-voice-fg)',
-        icon: <Smartphone className="w-5 h-5" />,
-      },
-      {
-        id: 'web',
-        title: 'Web & PWA',
-        subtitle: 'React · Tailwind v4',
-        bg: 'var(--md-secondary-container)',
-        fg: 'var(--md-on-secondary-container)',
-        icon: <Globe className="w-5 h-5" />,
-      },
-      {
-        id: 'game',
-        title: 'Game 2D',
-        subtitle: 'Scene · Interactive Loop',
-        bg: 'var(--md-tertiary-container)',
-        fg: 'var(--md-on-tertiary-container)',
-        icon: <Gamepad2 className="w-5 h-5" />,
-      },
+    const bentoProjectTones = [
+      { bg: 'var(--md-bento-voice-bg)', fg: 'var(--md-bento-voice-fg)' },
+      { bg: 'var(--md-secondary-container)', fg: 'var(--md-on-secondary-container)' },
+      { bg: 'var(--md-tertiary-container)', fg: 'var(--md-on-tertiary-container)' },
     ];
 
     const typeIcon = (type: StudioProjectType) => {
@@ -647,92 +857,115 @@ export const StudioView: React.FC = () => {
     };
 
     return (
-      <div className="relative flex-1 min-h-0 h-full overflow-hidden flex flex-col">
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz">
-          <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-[264px] space-y-6">
-            {/* Compact Header */}
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-                  Workspace Pembangunan Produk · Android, Web &amp; Code
-                </p>
-                <h1 className="font-display text-[clamp(1.375rem,4.5vw,1.875rem)] font-bold tracking-tight mt-0.5">
-                  NawakStudio
-                </h1>
-              </div>
-              <span
-                style={{
-                  backgroundColor: 'var(--md-surface-container)',
-                  color: 'var(--md-on-surface-variant)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium shrink-0"
-              >
-                <Sparkles style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5" />
-                Builder
-              </span>
-            </div>
+      <div
+        style={{
+          backgroundColor: 'var(--md-background)',
+          color: 'var(--md-on-background)',
+        }}
+        className="relative flex-1 min-h-0 h-full overflow-hidden flex flex-col"
+      >
+        {/* Subtle top ambient tint matching NgobrolView */}
+        <div
+          aria-hidden="true"
+          style={{
+            background:
+              'radial-gradient(ellipse 80% 45% at 50% 0%, var(--md-primary-container) 0%, transparent 72%)',
+          }}
+          className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-35"
+        />
 
-            {/* Bento Feature Cards (Gambar 3 Style) */}
-            <section className="space-y-3">
+        {renderStudioHeader()}
+
+        <div
+          onClick={() => {
+            if (openStudioMenu) setOpenStudioMenu(false);
+          }}
+          className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz"
+        >
+          <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 sm:pt-8 pb-[240px] space-y-6">
+            {/* Clean Greeting Subtitle */}
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              className="text-center space-y-1.5 px-2 select-none"
+            >
+              <h1 className="font-display text-[clamp(1.5rem,5.4vw,2rem)] font-bold tracking-tight leading-[1.2]">
+                {t.studioPlaceholder}
+              </h1>
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs sm:text-sm">
+                {t.studioSubtitle}
+              </p>
+            </motion.div>
+
+            {/* 2x2 Bento Grid: Recent Projects + '+ Project Baru' */}
+            <section>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                {bentoCards.map((card) => (
-                  <motion.button
-                    key={card.id}
-                    type="button"
-                    whileTap={reducedMotion ? undefined : { scale: 0.97 }}
-                    onClick={() => {
-                      void triggerHapticLight(reducedMotion);
-                      const pt = projectTypes.find((p) => p.id === card.id);
-                      setNewType(card.id);
-                      if (pt) setNewTemplate(pt.templates[0]);
-                      setWizardStep(1);
-                      setWizardOpen(true);
-                    }}
-                    style={{
-                      backgroundColor: card.bg,
-                      color: card.fg,
-                    }}
-                    className="text-left p-3.5 sm:p-4 rounded-[26px] min-h-[124px] sm:min-h-[138px] flex flex-col justify-between shadow-sm hover:opacity-95 m3-transition touch-manipulation"
-                  >
-                    <div
-                      style={{
-                        backgroundColor: 'rgba(12, 16, 24, 0.86)',
-                        color: '#FFFFFF',
+                {projects.slice(0, 3).map((proj, idx) => {
+                  const tone = bentoProjectTones[idx % bentoProjectTones.length];
+                  return (
+                    <motion.button
+                      key={proj.id}
+                      type="button"
+                      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        openProjectWorkspace(proj.id);
                       }}
-                      className="w-10 h-10 rounded-full inline-flex items-center justify-center shadow-xs"
+                      style={{
+                        backgroundColor: tone.bg,
+                        color: tone.fg,
+                      }}
+                      className="text-left p-3.5 sm:p-4 rounded-[26px] min-h-[128px] sm:min-h-[138px] flex flex-col justify-between shadow-sm hover:opacity-95 m3-transition touch-manipulation"
                     >
-                      {card.icon}
-                    </div>
-                    <div className="flex items-end justify-between gap-2 pt-3">
-                      <div className="min-w-0">
-                        <div className="font-display font-bold text-[clamp(0.95rem,3.6vw,1.0625rem)] leading-tight truncate">
-                          {card.title}
+                      <div className="flex items-start justify-between gap-2">
+                        <div
+                          style={{
+                            backgroundColor: 'rgba(12, 16, 24, 0.86)',
+                            color: '#FFFFFF',
+                          }}
+                          className="w-10 h-10 rounded-full inline-flex items-center justify-center shadow-xs shrink-0"
+                        >
+                          {typeIcon(proj.type)}
                         </div>
-                        <div className="text-[11.5px] opacity-80 mt-0.5 truncate">
-                          {card.subtitle}
-                        </div>
+                        <span
+                          style={{
+                            backgroundColor: 'rgba(12, 16, 24, 0.12)',
+                            color: tone.fg,
+                          }}
+                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold truncate max-w-[92px]"
+                        >
+                          {localizeStatusLabel(proj.status)}
+                        </span>
                       </div>
-                      <ChevronRight className="w-4 h-4 opacity-70 shrink-0 mb-0.5" />
-                    </div>
-                  </motion.button>
-                ))}
+                      <div className="flex items-end justify-between gap-2 pt-3">
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-[clamp(0.95rem,3.6vw,1.0625rem)] leading-tight truncate">
+                            {proj.name}
+                          </div>
+                          <div className="text-[11.5px] opacity-80 mt-0.5 truncate">
+                            {proj.type.toUpperCase()} · {proj.files.length} {t.studioFilesCountUnit}
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 opacity-70 shrink-0 mb-0.5" />
+                      </div>
+                    </motion.button>
+                  );
+                })}
 
-                {/* 4th Bento Tile: '+' New Project (Gambar 3 Bottom-Right Tile Style) */}
                 <motion.button
                   type="button"
                   whileTap={reducedMotion ? undefined : { scale: 0.97 }}
                   onClick={() => {
                     void triggerHapticLight(reducedMotion);
-                    setWizardStep(0);
-                    setWizardOpen(true);
+                    openBlankStudioWizard();
                   }}
                   style={{
                     backgroundColor: 'var(--md-surface-container-low)',
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="p-4 rounded-[26px] min-h-[138px] border flex flex-col items-center justify-center gap-2.5 nawak-card-surface hover:border-[var(--md-primary)] m3-transition touch-manipulation"
+                  className="p-4 rounded-[26px] min-h-[128px] sm:min-h-[138px] border flex flex-col items-center justify-center gap-2.5 nawak-card-surface hover:border-[var(--md-primary)] m3-transition touch-manipulation"
                 >
                   <span
                     style={{
@@ -743,164 +976,10 @@ export const StudioView: React.FC = () => {
                   >
                     <Plus className="w-5 h-5" />
                   </span>
-                  <span className="text-xs font-semibold opacity-85">Project Baru</span>
+                  <span className="text-xs font-semibold opacity-85 text-center">
+                    {t.newProject}
+                  </span>
                 </motion.button>
-              </div>
-
-              {/* Compact Secondary Capability Chips (Code & Import) */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-                {projectTypes
-                  .filter((pt) => pt.id === 'code' || pt.id === 'import')
-                  .map((pt) => (
-                    <button
-                      key={pt.id}
-                      type="button"
-                      onClick={() => {
-                        void triggerHapticLight(reducedMotion);
-                        setNewType(pt.id);
-                        setNewTemplate(pt.templates[0]);
-                        setWizardStep(1);
-                        setWizardOpen(true);
-                      }}
-                      style={{
-                        backgroundColor: 'var(--md-surface-container-low)',
-                        borderColor: 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="px-3.5 py-2 rounded-full border text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap hover:border-[var(--md-primary)] m3-transition m3-pressable shrink-0"
-                    >
-                      {pt.icon}
-                      <span>{pt.label}</span>
-                    </button>
-                  ))}
-              </div>
-            </section>
-
-            {/* Recent Projects: Activities List Style (Gambar 4) */}
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display font-semibold text-base">Activities · Project Terbaru</h2>
-                <span
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-xs font-medium tabular-nums"
-                >
-                  {projects.length} project
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                {projects.map((proj) => {
-                  const isActiveProgress = proj.status === 'In progress';
-                  const isReady = proj.status === 'Build ready';
-                  return (
-                    <motion.button
-                      key={proj.id}
-                      type="button"
-                      whileTap={reducedMotion ? undefined : { scale: 0.985 }}
-                      onClick={() => {
-                        void triggerHapticLight(reducedMotion);
-                        openProjectWorkspace(proj.id);
-                      }}
-                      className="w-full text-left flex items-center gap-2.5 group touch-manipulation"
-                    >
-                      {/* Outer Left Status Circle (Gambar 4 Style) */}
-                      <span
-                        style={
-                          isActiveProgress
-                            ? {
-                                backgroundColor: 'var(--md-primary-container)',
-                                color: 'var(--md-on-primary-container)',
-                              }
-                            : isReady
-                              ? {
-                                  backgroundColor: 'var(--md-surface-container-highest)',
-                                  color: 'var(--md-success)',
-                                }
-                              : {
-                                  backgroundColor: 'var(--md-surface-container)',
-                                  color: 'var(--md-on-surface-variant)',
-                                }
-                        }
-                        className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0"
-                      >
-                        {isReady ? (
-                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                        ) : isActiveProgress ? (
-                          <span
-                            style={{ backgroundColor: 'var(--md-primary)' }}
-                            className="w-2.5 h-2.5 rounded-full animate-pulse"
-                          />
-                        ) : (
-                          <Clock className="w-3.5 h-3.5" />
-                        )}
-                      </span>
-
-                      {/* Activity Pill Card */}
-                      <div
-                        style={
-                          isActiveProgress
-                            ? {
-                                backgroundColor: 'var(--md-primary-container)',
-                                color: 'var(--md-on-primary-container)',
-                                borderColor: 'transparent',
-                              }
-                            : {
-                                backgroundColor: 'var(--md-surface-container-low)',
-                                borderColor: 'var(--md-outline-variant)',
-                                color: 'var(--md-on-surface)',
-                              }
-                        }
-                        className="flex-1 min-w-0 rounded-[22px] border px-3.5 py-3 flex items-center gap-3 nawak-card-surface transition-transform duration-150 group-hover:translate-x-0.5"
-                      >
-                        <div
-                          style={
-                            isActiveProgress
-                              ? {
-                                  backgroundColor: 'rgba(12, 16, 24, 0.14)',
-                                  color: 'var(--md-on-primary-container)',
-                                }
-                              : {
-                                  backgroundColor: 'var(--md-surface-container)',
-                                  color: 'var(--md-primary)',
-                                }
-                          }
-                          className="w-11 h-11 rounded-2xl inline-flex items-center justify-center shrink-0"
-                        >
-                          {typeIcon(proj.type)}
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-display font-bold text-[15px] truncate">
-                              {proj.name}
-                            </span>
-                            {isActiveProgress && (
-                              <span
-                                style={{
-                                  backgroundColor: 'rgba(12, 16, 24, 0.14)',
-                                  color: 'var(--md-on-primary-container)',
-                                }}
-                                className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
-                              >
-                                Aktif
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs opacity-75 truncate mt-0.5">
-                            {proj.type.toUpperCase()} · {proj.updatedAt} · {proj.goal}
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0 pl-1">
-                          <div className="font-display font-bold text-sm tabular-nums leading-tight">
-                            {proj.files.length}
-                          </div>
-                          <div className="text-[10.5px] opacity-70">file</div>
-                        </div>
-                      </div>
-                    </motion.button>
-                  );
-                })}
               </div>
             </section>
           </div>
@@ -924,6 +1003,7 @@ export const StudioView: React.FC = () => {
             <input
               ref={fileInputRef}
               type="file"
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.json,.kt,.ts,.tsx,.js,.jsx,.py,.zip,application/*,text/*"
               multiple
               className="hidden"
               onChange={(e) => handleStudioFilePick(e)}
@@ -943,6 +1023,25 @@ export const StudioView: React.FC = () => {
               capture="environment"
               className="hidden"
               onChange={(e) => handleStudioFilePick(e, 'image')}
+            />
+
+            <CameraCaptureModal
+              open={cameraModalOpen}
+              reducedMotion={reducedMotion}
+              labels={{
+                title: t.cameraTitle,
+                capture: t.cameraCapture,
+                switchCamera: t.cameraSwitch,
+                chooseGallery: t.attachPhoto,
+                unavailable: t.cameraUnavailable,
+                close: t.closeLabel,
+              }}
+              onClose={() => setCameraModalOpen(false)}
+              onCaptureFile={(file) => {
+                setCameraModalOpen(false);
+                processStudioFiles([file], 'image');
+              }}
+              onFallbackInput={() => cameraInputRef.current?.click()}
             />
 
             {/* Off-screen mirror for flicker-free auto-grow */}
@@ -969,7 +1068,7 @@ export const StudioView: React.FC = () => {
               }}
               className="nawak-gpu-layer"
             >
-            {/* Floating Mode Switcher Pill: Ngobrol | Studio (Backgroundless track matching Screenshot 6) */}
+            {/* Floating Mode Switcher Pill: Ngobrol | Studio */}
             <AnimatePresence initial={false}>
               {showStudioModePill && (
                 <motion.div
@@ -986,15 +1085,15 @@ export const StudioView: React.FC = () => {
                 >
                   <motion.div
                     role="tablist"
-                    aria-label="Pilih mode Ngobrol atau Studio"
+                    aria-label="Ngobrol / Studio"
                     data-no-drawer-swipe="true"
                     onPanEnd={handleStudioPillPanEnd}
                     className="nawak-gemini-pill-track inline-flex items-center gap-0.5 p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
                   >
                     {(
                       [
-                        { id: 'ngobrol', label: 'Ngobrol' },
-                        { id: 'studio', label: 'Studio' },
+                        { id: 'ngobrol', label: t.navNgobrol },
+                        { id: 'studio', label: t.navStudio },
                       ] as const
                     ).map((tab) => {
                       const isActive = pillMode === tab.id;
@@ -1138,120 +1237,60 @@ export const StudioView: React.FC = () => {
                           : { duration: 0.12, ease: [0.16, 1, 0.3, 1] }
                       }
                       data-no-drawer-swipe="true"
-                      className="flex items-center gap-2 overflow-x-auto pt-0.5 pb-0.5"
+                      className="flex items-center gap-2 overflow-x-auto pt-0.5 pb-1"
                     >
                       {selectedCapability && (
                         <div
                           style={{
                             backgroundColor: 'var(--md-surface-container)',
                             borderColor: 'var(--md-outline-variant)',
+                            color: 'var(--md-on-surface)',
                           }}
-                          className="relative shrink-0 h-[46px] max-w-[230px] rounded-[14px] border pl-2 pr-8 flex items-center gap-2.5"
+                          className="relative shrink-0 rounded-full border pl-1.5 pr-1.5 py-1 flex items-center gap-2 max-w-[228px] shadow-xs"
                         >
                           <div
                             style={{ backgroundColor: 'var(--md-primary-container)' }}
-                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0"
+                            className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0"
                           >
                             {selectedCapability.icon}
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold truncate">
-                              {selectedCapability.label}
-                            </div>
-                            <div
-                              style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="text-[10px] truncate"
-                            >
-                              {selectedCapability.desc}
-                            </div>
-                          </div>
+                          <span className="text-xs font-medium truncate max-w-[132px]">
+                            {selectedCapability.label}
+                          </span>
                           <button
                             type="button"
-                            onClick={() => {
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
                               void triggerHapticLight(reducedMotion);
                               setSelectedCapabilityId(null);
                               if (studioPrompt === selectedCapability.prompt) {
                                 setStudioPrompt('');
                               }
                             }}
-                            aria-label="Hapus lampiran kemampuan"
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                            aria-label={`${t.removeAttachment} ${selectedCapability.label}`}
+                            style={{
+                              backgroundColor: 'var(--md-surface-container-highest)',
+                              color: 'var(--md-on-surface)',
+                            }}
+                            className="relative z-20 pointer-events-auto w-7 h-7 min-w-[28px] min-h-[28px] rounded-full inline-flex items-center justify-center shrink-0 hover:opacity-85 active:scale-90 m3-transition touch-manipulation"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-3.5 h-3.5 stroke-[2.2]" />
                           </button>
                         </div>
                       )}
 
-                      {studioAttachments.map((att) =>
-                        att.type === 'image' && att.previewDataUrl ? (
-                          <div key={att.id} className="relative shrink-0">
-                            <div
-                              style={{ borderColor: 'var(--md-outline-variant)' }}
-                              className="w-[46px] h-[46px] rounded-[14px] overflow-hidden border"
-                            >
-                              <img
-                                src={att.previewDataUrl}
-                                alt={att.name}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setStudioAttachments((prev) => prev.filter((a) => a.id !== att.id))
-                              }
-                              aria-label={`Hapus ${att.name}`}
-                              style={{
-                                backgroundColor: 'var(--md-inverse-surface)',
-                                color: 'var(--md-inverse-on-surface)',
-                              }}
-                              className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full inline-flex items-center justify-center shadow"
-                            >
-                              <X className="w-2.5 h-2.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div
-                            key={att.id}
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              borderColor: 'var(--md-outline-variant)',
-                            }}
-                            className="relative shrink-0 h-[46px] max-w-[170px] rounded-[14px] border pl-2 pr-7 flex items-center gap-2"
-                          >
-                            <span
-                              style={{
-                                backgroundColor: 'var(--md-primary-container)',
-                                color: 'var(--md-on-primary-container)',
-                              }}
-                              className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-[9px] font-bold uppercase shrink-0"
-                            >
-                              {att.type === 'code' ? 'CODE' : 'DOC'}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-medium truncate">{att.name}</div>
-                              <div
-                                style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-[9.5px]"
-                              >
-                                {att.sizeLabel}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setStudioAttachments((prev) => prev.filter((a) => a.id !== att.id))
-                              }
-                              aria-label={`Hapus ${att.name}`}
-                              style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        )
-                      )}
+                      {studioAttachments.map((att) => (
+                        <AttachmentPill
+                          key={att.id}
+                          attachment={att}
+                          removeLabel={`${t.removeAttachment} ${att.name}`}
+                          onRemove={() =>
+                            setStudioAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                          }
+                        />
+                      ))}
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -1263,24 +1302,34 @@ export const StudioView: React.FC = () => {
                       : 'flex items-center gap-1.5 w-full min-w-0'
                   }
                 >
-                  <textarea
-                    ref={studioTextareaRef}
-                    rows={1}
-                    enterKeyHint="send"
-                    value={studioPrompt}
-                    onChange={(e) => setStudioPrompt(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        handleStudioComposerSend();
-                      }
-                    }}
-                    placeholder={t.studioPlaceholder}
-                    style={{ minHeight: '26px' }}
-                    className={`w-full bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none placeholder:opacity-65 py-0.5 ${
-                      isStudioExpanded ? 'flex-none block' : 'flex-1 min-w-0'
-                    }`}
-                  />
+                  <div className={`relative min-w-0 ${isStudioExpanded ? 'w-full flex-none' : 'flex-1'}`}>
+                    {studioPrompt.length === 0 && (
+                      <span
+                        aria-hidden="true"
+                        style={{ color: 'var(--md-on-surface)' }}
+                        className="pointer-events-none absolute inset-0 flex items-center text-[15.5px] leading-[24px] opacity-60 overflow-hidden"
+                      >
+                        <span className="block w-full truncate">{t.studioPlaceholder}</span>
+                      </span>
+                    )}
+                    <textarea
+                      ref={studioTextareaRef}
+                      rows={1}
+                      enterKeyHint="send"
+                      value={studioPrompt}
+                      onChange={(e) => setStudioPrompt(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleStudioComposerSend();
+                        }
+                      }}
+                      placeholder=""
+                      aria-label={t.studioPlaceholder}
+                      style={{ minHeight: '26px' }}
+                      className="relative z-10 w-full block bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none py-0.5"
+                    />
+                  </div>
 
                   <div
                     className={`flex items-center gap-1.5 shrink-0 ${
@@ -1294,9 +1343,9 @@ export const StudioView: React.FC = () => {
                         void triggerHapticLight(reducedMotion);
                         void startStudioDictation();
                       }}
-                      aria-label="Dikte ide suara"
+                      aria-label={t.navVoice}
                       style={{ color: 'var(--md-on-surface)' }}
-                      className="w-10 h-10 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-all touch-manipulation"
+                      className="w-10 h-10 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-all touch-manipulation"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -1404,7 +1453,7 @@ export const StudioView: React.FC = () => {
                     }
                     aria-label="Geser kemampuan ke kiri"
                     style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
+                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive opacity-75 hover:opacity-100 touch-manipulation"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -1476,7 +1525,7 @@ export const StudioView: React.FC = () => {
                     }
                     aria-label="Geser kemampuan ke kanan"
                     style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-[var(--md-selected)] opacity-75 hover:opacity-100 touch-manipulation"
+                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive opacity-75 hover:opacity-100 touch-manipulation"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -1544,13 +1593,13 @@ export const StudioView: React.FC = () => {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-display font-semibold text-sm">
-                          Lampirkan dari Library &amp; Sampel
+                          {t.chooseFromLibrary}
                         </span>
                         <button
                           type="button"
                           onClick={() => setStudioSheetSubPanel('none')}
-                          aria-label="Tutup daftar library"
-                          className="w-8 h-8 rounded-full hover:bg-[var(--md-selected)] inline-flex items-center justify-center m3-pressable"
+                          aria-label={t.closeLabel}
+                          className="w-8 h-8 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-pressable"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -1583,7 +1632,7 @@ export const StudioView: React.FC = () => {
                               backgroundColor: 'var(--md-surface-container)',
                               color: 'var(--md-on-surface)',
                             }}
-                            className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+                            className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive m3-transition m3-pressable"
                           >
                             <div className="min-w-0">
                               <div className="text-xs font-semibold truncate">{lib.title}</div>
@@ -1612,7 +1661,7 @@ export const StudioView: React.FC = () => {
                               backgroundColor: 'var(--md-surface-container)',
                               color: 'var(--md-on-surface)',
                             }}
-                            className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+                            className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive m3-transition m3-pressable"
                           >
                             <div className="min-w-0">
                               <div className="text-xs font-semibold truncate">{att.name}</div>
@@ -1620,7 +1669,7 @@ export const StudioView: React.FC = () => {
                                 style={{ color: 'var(--md-on-surface-variant)' }}
                                 className="text-[11px] truncate"
                               >
-                                Sampel · {att.sizeLabel}
+                                {t.sampleLabel} · {att.sizeLabel}
                               </div>
                             </div>
                             <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
@@ -1636,26 +1685,28 @@ export const StudioView: React.FC = () => {
                       transition={{ duration: reducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
                       className="space-y-4"
                     >
-                      {/* Top 4 Quick Media & Input Tiles matching Screenshot 4 */}
+                      {/* Top 4 Quick Media & Input Tiles */}
                       <div className="grid grid-cols-4 gap-2.5">
                         {[
                           {
-                            label: 'Foto',
+                            label: t.attachPhoto,
                             icon: <ImageIcon className="w-5 h-5" />,
                             onClick: () => photoInputRef.current?.click(),
                           },
                           {
-                            label: 'Kamera',
+                            label: t.attachCamera,
                             icon: <Camera className="w-5 h-5" />,
-                            onClick: () => cameraInputRef.current?.click(),
+                            onClick: () => {
+                              void handleOpenStudioCamera();
+                            },
                           },
                           {
-                            label: 'File',
+                            label: t.attachFile,
                             icon: <Paperclip className="w-5 h-5" />,
                             onClick: () => fileInputRef.current?.click(),
                           },
                           {
-                            label: 'Library',
+                            label: t.attachLibrary,
                             icon: <FolderSearch className="w-5 h-5" />,
                             onClick: () => setStudioSheetSubPanel('library'),
                           },
@@ -1672,10 +1723,10 @@ export const StudioView: React.FC = () => {
                               backgroundColor: 'var(--md-surface-container)',
                               color: 'var(--md-on-surface)',
                             }}
-                            className="rounded-[22px] min-h-[76px] py-3 px-2 flex flex-col items-center justify-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition touch-manipulation"
+                            className="rounded-[22px] min-h-[76px] py-3 px-2 flex flex-col items-center justify-center gap-1.5 nawak-row-interactive m3-transition touch-manipulation"
                           >
                             <span style={{ color: 'var(--md-on-surface)' }}>{tile.icon}</span>
-                            <span className="text-xs font-medium">{tile.label}</span>
+                            <span className="text-xs font-medium truncate max-w-full">{tile.label}</span>
                           </motion.button>
                         ))}
                       </div>
@@ -1685,20 +1736,20 @@ export const StudioView: React.FC = () => {
                         {[
                           {
                             id: 'android' as StudioProjectType,
-                            title: 'Buat Android app',
+                            title: t.studioCapAndroid,
                             subtitle: 'Kotlin & Jetpack Compose Material 3',
                             icon: <Smartphone className="w-[18px] h-[18px]" />,
                           },
                           {
                             id: 'web' as StudioProjectType,
-                            title: 'Bangun Web / PWA',
-                            subtitle: 'Antarmuka web modern React + Tailwind v4',
+                            title: t.studioCapWeb,
+                            subtitle: 'React + Tailwind CSS v4',
                             icon: <Globe className="w-[18px] h-[18px]" />,
                           },
                           {
                             id: 'import' as StudioProjectType,
-                            title: 'Impor repo lokal',
-                            subtitle: 'Analisis & tinjau struktur repositori',
+                            title: t.studioCapImport,
+                            subtitle: t.studioFullWizardSub,
                             icon: <Upload className="w-[18px] h-[18px]" />,
                           },
                         ].map((item) => {
@@ -1732,7 +1783,7 @@ export const StudioView: React.FC = () => {
                                     }
                                   : { color: 'var(--md-on-surface)' }
                               }
-                              className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[var(--md-selected)] m3-transition touch-manipulation"
+                              className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left nawak-row-interactive m3-transition touch-manipulation"
                             >
                               <span
                                 style={{
@@ -1765,12 +1816,10 @@ export const StudioView: React.FC = () => {
                           whileTap={reducedMotion ? undefined : { scale: 0.98 }}
                           onClick={() => {
                             void triggerHapticLight(reducedMotion);
-                            setStudioSheetOpen(false);
-                            setWizardStep(0);
-                            setWizardOpen(true);
+                            openBlankStudioWizard();
                           }}
                           style={{ color: 'var(--md-on-surface)' }}
-                          className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[var(--md-selected)] m3-transition touch-manipulation"
+                          className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left nawak-row-interactive m3-transition touch-manipulation"
                         >
                           <span
                             style={{ color: 'var(--md-on-surface-variant)' }}
@@ -1780,13 +1829,13 @@ export const StudioView: React.FC = () => {
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium leading-tight">
-                              Wizard Project Lengkap
+                              {t.studioFullWizard}
                             </div>
                             <div
                               style={{ color: 'var(--md-on-surface-variant)' }}
                               className="text-xs truncate mt-0.5"
                             >
-                              Pilih Game 2D, Code Sandbox, template &amp; arsitektur
+                              {t.studioFullWizardSub}
                             </div>
                           </div>
                         </motion.button>
@@ -1887,13 +1936,13 @@ export const StudioView: React.FC = () => {
                   >
                     Wizard Project · Langkah {wizardStep + 1} dari 4
                   </p>
-                  <h2 className="font-display font-bold text-lg">Buat Project Baru</h2>
+                  <h2 className="font-display font-bold text-lg">{t.studioCreateTitle}</h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setWizardOpen(false)}
-                  aria-label="Tutup wizard"
-                  className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition"
+                  aria-label={t.closeLabel}
+                  className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center nawak-row-interactive m3-transition"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2043,9 +2092,9 @@ export const StudioView: React.FC = () => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium m3-transition m3-pressable nawak-row-interactive"
                 >
-                  {wizardStep > 0 ? 'Kembali' : 'Batal'}
+                  {wizardStep > 0 ? t.studioBack : t.cancel}
                 </button>
                 {wizardStep < 3 ? (
                   <button
@@ -2057,7 +2106,7 @@ export const StudioView: React.FC = () => {
                     }}
                     className="min-h-[44px] px-5 rounded-xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
                   >
-                    Lanjut
+                    {t.studioNext}
                   </button>
                 ) : (
                   <button
@@ -2069,7 +2118,7 @@ export const StudioView: React.FC = () => {
                     }}
                     className="min-h-[44px] px-5 rounded-xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
                   >
-                    Masuk ke Workspace
+                    {t.studioEnterWorkspace}
                   </button>
                 )}
               </div>
@@ -2083,33 +2132,44 @@ export const StudioView: React.FC = () => {
 
   /* Studio Multi-Panel Workspace */
   return (
-    <div className="flex-1 flex flex-col min-h-0">
-      {/* Studio Workspace Top Bar (Mobile uses AppShell single-back header) */}
+    <div
+      style={{
+        backgroundColor: 'var(--md-background)',
+        color: 'var(--md-on-background)',
+      }}
+      className="flex-1 flex flex-col min-h-0 h-full overflow-hidden"
+    >
+      {renderStudioHeader()}
+
+      {/* Studio Workspace Sub-Bar */}
       <div
+        onClick={() => {
+          if (openStudioMenu) setOpenStudioMenu(false);
+        }}
         style={{
           backgroundColor: 'var(--md-surface)',
           borderColor: 'var(--md-outline-variant)',
           color: 'var(--md-on-surface)',
         }}
-        className="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center justify-between gap-2"
+        className="px-4 sm:px-6 py-2.5 border-y flex flex-wrap items-center justify-between gap-2"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setViewMode('list')}
-            aria-label="Daftar project Studio"
+            aria-label={t.studioAllProjects}
             style={{
               backgroundColor: 'var(--md-surface-container-high)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[36px] px-3 rounded-full border inline-flex items-center gap-1.5 text-xs font-medium shrink-0 m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+            className="min-h-[36px] px-3 rounded-full border inline-flex items-center gap-1.5 text-xs font-medium shrink-0 m3-transition m3-pressable nawak-row-interactive"
           >
             <FolderOpen className="w-3.5 h-3.5" />
-            <span>Semua Project</span>
+            <span>{t.studioAllProjects}</span>
           </button>
           <div className="min-w-0">
-            <div className="hidden lg:block font-display font-semibold text-sm truncate">
+            <div className="font-display font-semibold text-sm truncate">
               {activeProject.name}
             </div>
             <div
@@ -2120,9 +2180,12 @@ export const StudioView: React.FC = () => {
                 style={{ color: statusColorToken(activeProject.status) }}
                 className="font-semibold"
               >
-                {activeProject.status}
+                {localizeStatusLabel(activeProject.status)}
               </span>
-              <span>· {activeProject.type.toUpperCase()} · {activeProject.files.length} file</span>
+              <span>
+                · {activeProject.type.toUpperCase()} · {activeProject.files.length}{' '}
+                {t.studioFilesCountUnit}
+              </span>
             </div>
           </div>
         </div>
@@ -2137,7 +2200,7 @@ export const StudioView: React.FC = () => {
             style={{ borderColor: 'var(--md-outline-variant)' }}
             className={`min-h-[38px] min-w-[38px] rounded-lg border inline-flex items-center justify-center m3-transition ${
               canUndo
-                ? 'hover:bg-[var(--md-selected)] m3-pressable'
+                ? 'nawak-row-interactive m3-pressable'
                 : 'opacity-40 cursor-not-allowed'
             }`}
           >
@@ -2152,7 +2215,7 @@ export const StudioView: React.FC = () => {
             style={{ borderColor: 'var(--md-outline-variant)' }}
             className={`min-h-[38px] min-w-[38px] rounded-lg border inline-flex items-center justify-center m3-transition ${
               canRedo
-                ? 'hover:bg-[var(--md-selected)] m3-pressable'
+                ? 'nawak-row-interactive m3-pressable'
                 : 'opacity-40 cursor-not-allowed'
             }`}
           >
@@ -2168,10 +2231,10 @@ export const StudioView: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[38px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+            className="min-h-[38px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>Preview</span>
+            <span>{t.studioPreview}</span>
           </button>
           <button
             type="button"
@@ -2187,15 +2250,15 @@ export const StudioView: React.FC = () => {
                   : 'Tautan sesi disalin untuk dilanjutkan.'
               );
             }}
-            aria-label="Lanjutkan di perangkat lain (Handoff)"
+            aria-label={t.handoffDevice}
             style={{
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[38px] px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+            className="min-h-[38px] px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Handoff</span>
+            <span className="hidden sm:inline">{t.studioHandoff}</span>
           </button>
           <button
             type="button"
@@ -2207,7 +2270,7 @@ export const StudioView: React.FC = () => {
             className="min-h-[38px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable hover:opacity-95"
           >
             <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Export JSON</span>
+            <span className="hidden sm:inline">{t.studioExportJson}</span>
           </button>
         </div>
       </div>
@@ -2223,11 +2286,11 @@ export const StudioView: React.FC = () => {
       >
         {(
           [
-            { id: 'files', label: 'Files' },
-            { id: 'editor', label: 'Code' },
-            { id: 'preview', label: 'Preview' },
-            { id: 'brief', label: 'Brief' },
-            { id: 'activity', label: 'Agents & Build' },
+            { id: 'files', label: t.studioFilesTab },
+            { id: 'editor', label: t.studioCodeTab },
+            { id: 'preview', label: t.studioPreview },
+            { id: 'brief', label: t.studioBriefTab },
+            { id: 'activity', label: t.studioAgentsBuildTab },
           ] as const
         ).map((tab) => {
           const active = mobilePanel === tab.id;
@@ -2286,7 +2349,7 @@ export const StudioView: React.FC = () => {
               onClick={() => setNewFileModal(true)}
               aria-label="Tambah file project"
               style={{ color: 'var(--md-primary)' }}
-              className="min-h-[32px] px-2 rounded-lg text-xs font-medium hover:bg-[var(--md-selected)] inline-flex items-center gap-1 m3-transition"
+              className="min-h-[32px] px-2 rounded-lg text-xs font-medium nawak-row-interactive inline-flex items-center gap-1 m3-transition"
             >
               <Plus className="w-3.5 h-3.5" />
               File
@@ -2322,7 +2385,7 @@ export const StudioView: React.FC = () => {
                         : { color: 'var(--md-on-surface-variant)' }),
                     }}
                     className={`absolute top-0 left-0 w-full text-left px-2.5 py-2 rounded-xl text-xs font-mono flex items-center gap-2 m3-transition ${
-                      selected ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
+                      selected ? 'font-semibold' : 'nawak-row-interactive'
                     }`}
                   >
                     <FileCode2 className="w-3.5 h-3.5 shrink-0" />
@@ -2353,7 +2416,7 @@ export const StudioView: React.FC = () => {
                         : { color: 'var(--md-on-surface-variant)' }
                     }
                     className={`w-full text-left px-2.5 py-2 rounded-xl text-xs font-mono flex items-center gap-2 m3-transition ${
-                      selected ? 'font-semibold' : 'hover:bg-[var(--md-selected)]'
+                      selected ? 'font-semibold' : 'nawak-row-interactive'
                     }`}
                   >
                     <FileCode2 className="w-3.5 h-3.5 shrink-0" />
@@ -2409,7 +2472,7 @@ export const StudioView: React.FC = () => {
                       : { color: 'var(--md-on-surface-variant)' }
                   }
                   className={`min-h-[34px] px-3 rounded-lg text-xs font-medium m3-transition ${
-                    active ? 'shadow-sm' : 'hover:bg-[var(--md-selected)]'
+                    active ? 'shadow-sm' : 'nawak-row-interactive'
                   }`}
                 >
                   {tb.label}
@@ -2577,7 +2640,7 @@ export const StudioView: React.FC = () => {
                   : { color: 'var(--md-on-surface-variant)' }
               }
               className={`min-h-[34px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 m3-transition ${
-                rightTab === 'activity' ? 'shadow-sm' : 'hover:bg-[var(--md-selected)]'
+                rightTab === 'activity' ? 'shadow-sm' : 'nawak-row-interactive'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -2595,11 +2658,11 @@ export const StudioView: React.FC = () => {
                   : { color: 'var(--md-on-surface-variant)' }
               }
               className={`min-h-[34px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 m3-transition ${
-                rightTab === 'build' ? 'shadow-sm' : 'hover:bg-[var(--md-selected)]'
+                rightTab === 'build' ? 'shadow-sm' : 'nawak-row-interactive'
               }`}
             >
               <Terminal className="w-3.5 h-3.5" />
-              Build & Logs
+              {t.studioBuildLogsTab}
             </button>
           </div>
 
@@ -2745,9 +2808,9 @@ export const StudioView: React.FC = () => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
+                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium nawak-row-interactive"
                 >
-                  Batal
+                  {t.cancel}
                 </button>
                 <button
                   type="button"

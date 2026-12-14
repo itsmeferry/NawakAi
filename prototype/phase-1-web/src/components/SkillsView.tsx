@@ -190,8 +190,8 @@ export const SkillsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedSkill(null)}
-                      aria-label="Tutup detail skill"
-                      className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center hover:bg-[var(--md-selected)] m3-transition"
+                      aria-label={t.closeLabel}
+                      className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center nawak-row-interactive m3-transition"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -274,9 +274,9 @@ export const SkillsView: React.FC = () => {
                         borderColor: 'var(--md-outline-variant)',
                         color: 'var(--md-on-surface)',
                       }}
-                      className="min-h-[44px] px-4 rounded-xl border text-sm font-medium hover:bg-[var(--md-selected)]"
+                      className="min-h-[44px] px-4 rounded-xl border text-sm font-medium nawak-row-interactive"
                     >
-                      Tutup
+                      {t.closeLabel}
                     </button>
                     <button
                       type="button"
@@ -499,7 +499,7 @@ export const SkillsView: React.FC = () => {
                 backgroundColor: 'var(--md-surface-container-low)',
                 borderColor: 'var(--md-primary)',
               }}
-              className="w-full p-3 rounded-2xl border flex items-center justify-between gap-3 text-left hover:bg-[var(--md-selected)] m3-transition"
+              className="w-full p-3 rounded-2xl border flex items-center justify-between gap-3 text-left nawak-row-interactive m3-transition"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <CheckCircle2
@@ -535,7 +535,7 @@ export const SkillsView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="min-h-[42px] px-4 rounded-xl border text-xs font-semibold hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+              className="min-h-[42px] px-4 rounded-xl border text-xs font-semibold nawak-row-interactive m3-transition m3-pressable"
             >
               Detail 11 Tahap
             </button>

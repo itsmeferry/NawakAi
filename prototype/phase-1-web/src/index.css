@@ -248,6 +248,37 @@
   background-color: var(--md-selected);
 }
 
+/* Touch-safe interactive row feedback: hover only on fine pointer devices, transient press everywhere */
+.nawak-row-interactive {
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 90ms cubic-bezier(0.16, 1, 0.3, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nawak-row-interactive:hover:not(:disabled) {
+    background-color: var(--md-selected);
+  }
+}
+
+.nawak-row-interactive:active:not(:disabled) {
+  background-color: var(--md-pressed);
+}
+
+/* Selected Settings row highlight only applies in desktop split-pane layout so mobile list stays clean */
+.nawak-settings-row {
+  color: var(--md-on-surface);
+}
+
+@media (min-width: 768px) {
+  .nawak-settings-row[data-selected="true"] {
+    background-color: var(--md-navigation-selected);
+    color: var(--md-on-primary-container);
+    font-weight: 600;
+  }
+}
+
 /* Voice Orb Animations */
 @keyframes orbFloat {
   0%, 100% {

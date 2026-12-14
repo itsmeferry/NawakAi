@@ -84,7 +84,7 @@ export const TasksView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="min-h-[42px] px-4 rounded-xl border text-xs font-medium self-start hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+          className="min-h-[42px] px-4 rounded-xl border text-xs font-medium self-start nawak-row-interactive m3-transition m3-pressable"
         >
           {showRolesInfo ? 'Tutup daftar peran agent' : 'Lihat 9 peran agent'}
         </button>
@@ -368,7 +368,7 @@ export const TasksView: React.FC = () => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+                  className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Jalankan ulang

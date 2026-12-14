@@ -138,7 +138,7 @@ export const OnboardingFlow: React.FC = () => {
               type="button"
               onClick={goBack}
               aria-label="Kembali"
-              className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+              className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -173,7 +173,7 @@ export const OnboardingFlow: React.FC = () => {
             type="button"
             onClick={skipStep}
             style={{ color: 'var(--md-on-surface-variant)' }}
-            className="min-h-[44px] px-3 text-sm font-medium whitespace-nowrap rounded-xl m3-transition hover:bg-[var(--md-selected)]"
+            className="min-h-[44px] px-3 text-sm font-medium whitespace-nowrap rounded-xl m3-transition nawak-row-interactive"
           >
             Lewati
           </button>
@@ -283,7 +283,7 @@ export const OnboardingFlow: React.FC = () => {
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="min-h-[48px] px-5 rounded-2xl border text-sm font-medium inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+                className="min-h-[48px] px-5 rounded-2xl border text-sm font-medium inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
               >
                 Lihat cara kerja
               </button>
@@ -783,7 +783,7 @@ export const OnboardingFlow: React.FC = () => {
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[48px] px-5 rounded-2xl border text-sm font-medium m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+            className="min-h-[48px] px-5 rounded-2xl border text-sm font-medium m3-transition m3-pressable nawak-row-interactive"
           >
             Kembali
           </button>
@@ -838,7 +838,7 @@ export const OnboardingFlow: React.FC = () => {
                   type="button"
                   onClick={() => setShowHowItWorks(false)}
                   aria-label="Tutup"
-                  className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition hover:bg-[var(--md-selected)]"
+                  className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition nawak-row-interactive"
                 >
                   <X className="w-5 h-5" />
                 </button>

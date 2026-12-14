@@ -8,6 +8,21 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.12-beta] - 2026-12-14
+
+### Added
+- **Menu Attachment `+` Aktif Penuh & Kamera Native/Web (`AttachmentPill.tsx`, `CameraCaptureModal.tsx`, `NgobrolView.tsx`, `StudioView.tsx`, `AndroidManifest.xml`, `MainActivity.kt`, `NawakSystemPlugin.kt`):** Mengaktifkan seluruh aksi lampiran (**Foto**, **Kamera**, **File** dokumen/PDF/DOCX/kode, dan **Library**), menambahkan izin `android.permission.CAMERA` serta dukungan `RESOURCE_VIDEO_CAPTURE` dan `CameraCaptureModal` real-time dengan fallback `capture`.
+- **Tampilan Pill Lampiran Modern (`AttachmentPill.tsx`):** Preview file terlampir kini berbentuk kapsul (`rounded-full`) dengan thumbnail foto atau badge ikon warna per ekstensi dokumen dan tombol tutup `×` yang responsif.
+
+### Changed
+- **Pemindahan APK Updater ke Tentang NawakAi (`SettingsViews.tsx`):** Memindahkan kartu versi, status Native APK/PWA, progres OTA, dan tombol **Periksa update** dari daftar utama Pengaturan ke dalam submenu **Tentang NawakAi**.
+- **Header Terpusat & Menu `⋯` Seragam (`NgobrolView.tsx`, `StudioView.tsx`, `AppShell.tsx`):** Menyeragamkan judul header menjadi **Ngobrol** dan **Studio** tepat di tengah antara tombol menu kiri (`≡`) dan menu titik tiga (`⋯`), lengkap dengan aksi buat obrolan/lembar kerja baru serta pindah riwayat percakapan/project aktif.
+- **Bento Grid 2×2 Recents & Pembersihan Beranda (`NgobrolView.tsx`, `StudioView.tsx`, `HomeView.tsx`):** Mengisi Bento Grid 2×2 di Ngobrol dan Studio dengan riwayat percakapan/project terbaru bersama kartu `+ Obrolan baru` / `+ Project baru`, menghapus daftar template bawaan dan section Activities duplikat, menghapus ikon kecil di sebelah `"Hi, Nawak"`, serta membatasi placeholder chatbox agar tampil 1 baris rapi (`truncate`).
+- **Konsistensi Bahasa Lintas Antarmuka (`i18n.ts`, seluruh komponen):** Melengkapi kamus 9 bahasa (`COPY`) untuk menu, modal, placeholder, filter, dan status.
+
+### Fixed
+- **Highlight Ungu Tersangkut & Tombol Tutup Lampiran (`index.css`, `AttachmentPill.tsx`, seluruh komponen):** Menghilangkan sorotan hover yang menempel setelah ketukan di perangkat sentuh melalui `.nawak-row-interactive` (`@media (hover: hover)`) serta memperbaiki area sentuh tombol `×` lampiran dengan `z-20`, `pointer-events-auto`, dan `stopPropagation()`.
+
 ## [0.10.11-beta] - 2026-12-13
 
 ### Added

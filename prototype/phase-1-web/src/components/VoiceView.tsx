@@ -474,13 +474,13 @@ export const VoiceView: React.FC = () => {
             void triggerHapticLight(reducedMotion);
             setDrawerOpen(true);
           }}
-          aria-label="Buka menu navigasi"
+          aria-label={t.openNavMenu}
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] shrink-0"
+          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive shrink-0"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -510,7 +510,7 @@ export const VoiceView: React.FC = () => {
               }}
               className="text-[11px] font-medium leading-none"
             >
-              {isLiveActive ? 'Live' : activeLanguage === 'en' ? 'Ready' : 'Siap'}
+              {isLiveActive ? 'Live' : t.voiceReady}
             </span>
           </div>
         </div>
@@ -539,7 +539,7 @@ export const VoiceView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: speakerOn ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
           }}
-          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] shrink-0"
+          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive shrink-0"
         >
           {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
         </button>
@@ -567,7 +567,7 @@ export const VoiceView: React.FC = () => {
                   type="button"
                   onClick={() => void refreshAudioDevices()}
                   aria-label="Segarkan perangkat audio"
-                  className="p-1.5 rounded-lg hover:bg-[var(--md-selected)]"
+                  className="p-1.5 rounded-lg nawak-row-interactive"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
@@ -575,7 +575,7 @@ export const VoiceView: React.FC = () => {
                   type="button"
                   onClick={() => setAudioSheetOpen(false)}
                   aria-label="Tutup pemilih audio"
-                  className="p-1.5 rounded-lg hover:bg-[var(--md-selected)]"
+                  className="p-1.5 rounded-lg nawak-row-interactive"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -849,28 +849,37 @@ export const VoiceView: React.FC = () => {
               }}
               className="flex items-center gap-2 p-2 rounded-2xl border shadow-md"
             >
-              <input
-                type="text"
-                autoFocus
-                value={keyboardInput}
-                onChange={(e) => setKeyboardInput(e.target.value)}
-                placeholder={
-                  activeLanguage === 'en'
-                    ? 'Type a message for NawakVoice…'
-                    : 'Ketik perintah untuk NawakVoice…'
-                }
-                style={{ color: 'var(--md-on-surface)' }}
-                className="flex-1 bg-transparent px-2.5 text-sm placeholder:opacity-60 focus:outline-none"
-              />
+              <div className="relative flex-1 min-w-0">
+                {!keyboardInput && (
+                  <span
+                    aria-hidden="true"
+                    style={{ color: 'var(--md-on-surface-variant)', opacity: 0.65 }}
+                    className="pointer-events-none absolute inset-y-0 left-2.5 right-2.5 flex items-center text-sm"
+                  >
+                    <span className="block w-full whitespace-nowrap overflow-hidden text-ellipsis">
+                      {t.voicePlaceholder}
+                    </span>
+                  </span>
+                )}
+                <input
+                  type="text"
+                  autoFocus
+                  value={keyboardInput}
+                  onChange={(e) => setKeyboardInput(e.target.value)}
+                  aria-label={t.voicePlaceholder}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="relative z-10 w-full bg-transparent px-2.5 py-1.5 text-sm focus:outline-none"
+                />
+              </div>
               <button
                 type="submit"
                 style={{
                   backgroundColor: 'var(--md-primary)',
                   color: 'var(--md-on-primary)',
                 }}
-                className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
+                className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable shrink-0"
               >
-                Kirim
+                {t.sendLabel}
               </button>
             </motion.form>
           )}
@@ -892,7 +901,7 @@ export const VoiceView: React.FC = () => {
               backgroundColor: 'var(--md-surface-container-high)',
               color: 'var(--md-on-surface)',
             }}
-            className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+            className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
           >
             <Keyboard className="w-5 h-5" />
           </button>
@@ -929,7 +938,7 @@ export const VoiceView: React.FC = () => {
               backgroundColor: 'var(--md-surface-container-high)',
               color: 'var(--md-on-surface)',
             }}
-            className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
+            className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
           >
             <X className="w-5 h-5" />
           </button>

@@ -13,8 +13,8 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
+import type { StudioProjectStatus } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { NawakAppIcon } from './MascotAvatar';
 
 export const HomeView: React.FC = () => {
   const {
@@ -35,7 +35,6 @@ export const HomeView: React.FC = () => {
 
   const t = COPY[activeLanguage];
   const greetingName = onboarding.nickname || 'Nawak';
-  const isEn = activeLanguage === 'en';
   const timeGreeting = useMemo(() => {
     const h = new Date().getHours();
     if (h < 11) return t.greetingMorning;
@@ -43,11 +42,25 @@ export const HomeView: React.FC = () => {
     return t.greetingEvening;
   }, [t.greetingAfternoon, t.greetingEvening, t.greetingMorning]);
 
-  const headlineText = useMemo(() => {
-    return isEn
-      ? `${timeGreeting}, ${greetingName}.\nHow may I help today?`
-      : `${timeGreeting}, ${greetingName}.\nAda yang bisa dibantu?`;
-  }, [greetingName, isEn, timeGreeting]);
+  const headlineText = useMemo(
+    () => `${timeGreeting}, ${greetingName}.\n${t.greetingAsk}`,
+    [greetingName, t.greetingAsk, timeGreeting]
+  );
+
+  const projectStatusLabel = useMemo<Record<StudioProjectStatus, string>>(
+    () => ({
+      Draft: t.studioStatusDraft,
+      'In progress': t.studioStatusInProgress,
+      'Needs review': t.studioStatusNeedsReview,
+      'Build ready': t.studioStatusBuildReady,
+    }),
+    [
+      t.studioStatusBuildReady,
+      t.studioStatusDraft,
+      t.studioStatusInProgress,
+      t.studioStatusNeedsReview,
+    ]
+  );
 
   const historyItems = useMemo(() => {
     type HistoryEntry = {
@@ -70,7 +83,7 @@ export const HomeView: React.FC = () => {
       kind: 'proj',
       id: proj.id,
       title: proj.name,
-      subtitle: `${proj.status} · ${proj.type.toUpperCase()}`,
+      subtitle: `${projectStatusLabel[proj.status] ?? proj.status} · ${proj.type.toUpperCase()}`,
       isVoice: false,
     }));
 
@@ -83,7 +96,7 @@ export const HomeView: React.FC = () => {
       picked.push(...convEntries.slice(maxConv, 5 - picked.length + maxConv));
     }
     return picked.slice(0, 5);
-  }, [conversations, projects]);
+  }, [conversations, projectStatusLabel, projects]);
 
   const hasHistory = historyItems.length > 0;
 
@@ -92,22 +105,25 @@ export const HomeView: React.FC = () => {
       style={{ backgroundColor: 'var(--md-background)' }}
       className="relative min-h-full overflow-x-clip"
     >
-      {/* Clean Sticky Header (Closes scroll behind status bar) */}
+      {/* Clean Sticky Header (Symmetrical 3-column grid for centered greeting) */}
       <header
         style={{ backgroundColor: 'var(--md-background)' }}
-        className="sticky top-0 z-40 shrink-0 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-2.5 pb-2 flex items-center justify-between gap-3"
+        className="sticky top-0 z-40 shrink-0 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-2.5 pb-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 justify-self-start">
           <button
             type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label={isEn ? 'Open navigation menu' : 'Buka menu navigasi'}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setDrawerOpen(true);
+            }}
+            aria-label={t.openNavMenu}
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="lg:hidden min-h-[42px] min-w-[42px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
+            className="lg:hidden min-h-[42px] min-w-[42px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-card-surface"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -115,25 +131,29 @@ export const HomeView: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigate('profile')}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            navigate('profile');
+          }}
           style={{ color: 'var(--md-on-surface)' }}
-          className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-full m3-transition m3-pressable hover:bg-[var(--md-selected)] min-w-0"
+          className="justify-self-center inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-full m3-transition m3-pressable nawak-row-interactive min-w-0 max-w-full"
         >
-          <span className="text-sm font-medium truncate">Hi, {greetingName}</span>
-          <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={24} />
+          <span className="text-sm font-semibold tracking-tight truncate">
+            Hi, {greetingName}
+          </span>
         </button>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 justify-self-end">
           <button
             type="button"
             onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
-            aria-label={isEn ? 'Toggle light or dark mode' : 'Ubah tema terang atau gelap'}
+            aria-label={t.toggleTheme}
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[40px] min-w-[40px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:scale-105 nawak-card-surface"
+            className="min-h-[40px] min-w-[40px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-card-surface"
           >
             {activeThemeResolved === 'dark' ? (
               <Sun className="w-4 h-4" />
@@ -144,7 +164,7 @@ export const HomeView: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('profile')}
-            aria-label={isEn ? 'Open profile' : 'Buka profil'}
+            aria-label={t.openProfile}
             style={{
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
@@ -156,24 +176,25 @@ export const HomeView: React.FC = () => {
         </div>
       </header>
 
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-2 pb-6 space-y-4">
+      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-3 pb-7 space-y-5">
         {/* Hero Headline */}
         <motion.section
           initial={reducedMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="space-y-1"
+          className="space-y-1.5"
         >
           <h1
             style={{ color: 'var(--md-on-background)' }}
-            className="font-display text-[clamp(1.375rem,5vw,2rem)] font-bold tracking-tight whitespace-pre-line leading-[1.14]"
+            className="font-display text-[clamp(1.425rem,5vw,2.05rem)] font-bold tracking-tight whitespace-pre-line leading-[1.18]"
           >
             {headlineText}
           </h1>
-          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs sm:text-sm">
-            {isEn
-              ? 'Unified AI workspace for NawakVoice, NawakNgobrol & NawakStudio'
-              : 'Satu asisten terpadu untuk NawakVoice, NawakNgobrol, dan NawakStudio'}
+          <p
+            style={{ color: 'var(--md-on-surface-variant)' }}
+            className="text-xs sm:text-sm leading-relaxed"
+          >
+            {t.homeSubtitle}
           </p>
         </motion.section>
 
@@ -209,12 +230,10 @@ export const HomeView: React.FC = () => {
             <div className="space-y-0.5 pt-4">
               <div className="text-xs font-medium opacity-75">NawakVoice</div>
               <h2 className="font-display text-lg sm:text-2xl font-bold leading-tight">
-                {isEn ? 'Talk with Nawak' : 'Bicara dengan Nawak'}
+                {t.homeVoiceTitle}
               </h2>
               <p className="text-xs opacity-80 hidden sm:block">
-                {isEn
-                  ? 'Interactive voice orb reactive to live microphone audio.'
-                  : 'Orb suara interaktif yang merespons audio mikrofon secara real-time.'}
+                {t.homeVoiceDesc}
               </p>
             </div>
           </button>
@@ -238,10 +257,10 @@ export const HomeView: React.FC = () => {
 
             <div className="pt-2">
               <div className="font-display text-sm sm:text-base font-bold leading-snug">
-                {isEn ? 'Chat with Nawak' : 'Ngobrol dengan Nawak'}
+                {t.homeNgobrolTitle}
               </div>
               <div className="text-[11px] sm:text-xs opacity-80">
-                {isEn ? 'Write, summarize & ask' : 'Tulis, ringkas & tanya jawab'}
+                {t.homeNgobrolDesc}
               </div>
             </div>
           </button>
@@ -265,10 +284,10 @@ export const HomeView: React.FC = () => {
 
             <div className="pt-2">
               <div className="font-display text-sm sm:text-base font-bold leading-snug">
-                {isEn ? 'Build in Studio' : 'Bangun di Studio'}
+                {t.homeStudioTitle}
               </div>
               <div className="text-[11px] sm:text-xs opacity-80">
-                {isEn ? 'Android, web & code projects' : 'Android, web & project kode'}
+                {t.homeStudioDesc}
               </div>
             </div>
           </button>
@@ -278,13 +297,16 @@ export const HomeView: React.FC = () => {
         <section className="grid grid-cols-2 gap-2.5 sm:gap-3">
           <button
             type="button"
-            onClick={() => navigate('skills')}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              navigate('skills');
+            }}
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable nawak-row-interactive nawak-card-surface"
           >
             <span className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
               <Sparkles style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
@@ -298,13 +320,16 @@ export const HomeView: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => navigate('tasks')}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              navigate('tasks');
+            }}
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
               borderColor: 'var(--md-outline-variant)',
               color: 'var(--md-on-surface)',
             }}
-            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable hover:bg-[var(--md-selected)] nawak-card-surface"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable nawak-row-interactive nawak-card-surface"
           >
             <span className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
               <CheckCircle2 style={{ color: 'var(--md-success)' }} className="w-4 h-4 shrink-0" />
@@ -321,15 +346,18 @@ export const HomeView: React.FC = () => {
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-semibold text-base">
-              {isEn ? 'Recent Activity' : 'Riwayat Terbaru'}
+              {t.recentActivity}
             </h2>
             <button
               type="button"
-              onClick={() => navigate('history')}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                navigate('history');
+              }}
               style={{ color: 'var(--md-primary)' }}
-              className="text-xs font-medium min-h-[34px] px-2 rounded-lg m3-transition hover:bg-[var(--md-selected)]"
+              className="text-xs font-medium min-h-[34px] px-2 rounded-lg m3-transition nawak-row-interactive"
             >
-              {isEn ? 'See all' : 'Lihat semua'}
+              {t.seeAll}
             </button>
           </div>
 
@@ -342,9 +370,7 @@ export const HomeView: React.FC = () => {
               className="rounded-2xl border p-4 text-center space-y-2"
             >
               <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                {isEn
-                  ? 'No chats or workspace projects yet.'
-                  : 'Belum ada riwayat percakapan atau project.'}
+                {t.noHistoryEmpty}
               </p>
               <button
                 type="button"
@@ -378,7 +404,8 @@ export const HomeView: React.FC = () => {
                   <button
                     key={`${item.kind}-${item.id}`}
                     type="button"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.currentTarget.blur();
                       if (item.kind === 'conv') {
                         setActiveConversationId(item.id);
                         navigate('ngobrol');
@@ -393,7 +420,7 @@ export const HomeView: React.FC = () => {
                       borderColor: 'var(--md-outline-variant)',
                       color: 'var(--md-on-surface)',
                     }}
-                    className="w-full text-left p-3 rounded-2xl border m3-transition m3-pressable hover:bg-[var(--md-selected)] flex items-center justify-between gap-3 nawak-card-surface"
+                    className="w-full text-left p-3 rounded-2xl border m3-transition m3-pressable nawak-row-interactive flex items-center justify-between gap-3 nawak-card-surface"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span

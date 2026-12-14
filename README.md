@@ -353,6 +353,13 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
     └── workflows/                # CI automation
 </pre>
 
+## Pembaruan Terbaru v0.10.12-beta (Build 29)
+
+- **Settings & Pemindahan APK Updater**: Memindahkan kartu versi, status Native APK/PWA, dan tombol **Periksa update** ke submenu **Tentang NawakAi**, serta memperbaiki sorotan ungu yang menempel di perangkat sentuh lewat `.nawak-row-interactive` (`@media (hover: hover)`).
+- **Header Tengah & Menu `⋯` Kembar (`Ngobrol` & `Studio`)**: Menyeragamkan top bar **Ngobrol** dan **Studio** tepat di tengah antara `≡` dan menu titik tiga (`⋯`) dengan aksi cepat obrolan/lembar kerja baru dan perpindahan riwayat percakapan/project.
+- **Attachment `+`, Pill Preview & Kamera Native/Web**: Mengaktifkan penuh opsi **Foto**, **Kamera**, **File**, dan **Library** (lengkap dengan `android.permission.CAMERA`, `RESOURCE_VIDEO_CAPTURE`, dan `CameraCaptureModal`), serta mendesain ulang preview lampiran menjadi kapsul `rounded-full` dengan tombol `×` yang mudah diklik.
+- **Bento Grid Recents 2×2 & Placeholder 1 Baris**: Menghapus daftar template bawaan dan section *Activities* duplikat untuk menggantinya dengan Bento Grid 2×2 riwayat terbaru + kartu tambah baru, menghapus ikon di sebelah `"Hi, Nawak"`, memotong placeholder chatbox menjadi 1 baris (`truncate`), serta menyelaraskan i18n secara menyeluruh.
+
 ## Pembaruan Terbaru v0.10.11-beta (Build 28)
 
 - **Nawak Clone (11-Stage Autonomous Suite)**: Menggabungkan 11 tahapan *end-to-end* `replica-skill` (Recon, Plan, Contracts, Scaffold, Data, Auth, UI, Security, QA, Perf, Deploy) menjadi satu skill unggulan **Nawak Clone** yang tampil di posisi teratas **Skills** dengan toggle `Auto-Pipeline` dan eksekusi latar belakang non-blocking di **Tasks**.

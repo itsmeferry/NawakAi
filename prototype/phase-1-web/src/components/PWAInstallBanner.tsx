@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Download, PlusSquare, RefreshCw, Share, Smartphone, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall, useServiceWorkerStatus } from '../pwa/usePWAInstall';
+import { useApp } from '../state/AppContext';
+import { COPY } from '../utils/i18n';
 import { isNativeApp } from '../utils/nativeBridge';
 
 interface PWAInstallButtonProps {
@@ -12,6 +14,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   variant = 'drawer',
   className = '',
 }) => {
+  const { activeLanguage } = useApp();
+  const copy = COPY[activeLanguage];
+  const isEn = activeLanguage === 'en';
   const nativeAndroid = isNativeApp();
   const { isInstallable, canTriggerNativePrompt, isInstalled, isIOS, promptInstall } =
     usePWAInstall();
@@ -40,7 +45,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             className={`w-full min-h-[42px] px-3 rounded-xl text-sm font-medium flex items-center gap-3 m3-transition m3-pressable hover:opacity-95 ${className}`}
           >
             <RefreshCw className="w-4 h-4 shrink-0" />
-            <span className="truncate">Perbarui aplikasi</span>
+            <span className="truncate">{copy.reloadNewVersion}</span>
           </button>
         );
       }
@@ -59,9 +64,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           className={`w-full min-h-[42px] px-3 rounded-xl text-sm font-medium flex items-center gap-3 m3-transition m3-pressable hover:opacity-95 ${className}`}
         >
           <Download className="w-4 h-4 shrink-0" />
-          <span className="truncate">Install NawakAi App</span>
+          <span className="truncate">{copy.installApp}</span>
         </button>
-        {showIOSGuide && <IOSInstallModal onClose={() => setShowIOSGuide(false)} />}
+        {showIOSGuide && <IOSInstallModal onClose={() => setShowIOSGuide(false)} isEn={isEn} />}
       </>
     );
   }
@@ -81,7 +86,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             className="w-4 h-4 shrink-0"
           />
           <span className="text-xs sm:text-sm font-semibold truncate">
-            {nativeAndroid ? 'Aplikasi Android (Capacitor)' : 'Aplikasi Web (PWA)'}
+            {nativeAndroid ? copy.nativeApkLabel : copy.pwaLabel}
           </span>
         </div>
         <span
@@ -113,14 +118,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           style={{ color: 'var(--md-on-surface-variant)' }}
           className="text-xs"
         >
-          Berjalan sebagai aplikasi Android native terpadu dengan dukungan offline penuh.
+          {copy.nativeApkDesc}
         </div>
       ) : isInstalled ? (
         <div
           style={{ color: 'var(--md-on-surface-variant)' }}
           className="text-xs flex items-center justify-between gap-2"
         >
-          <span>Terpasang di perangkat (Mode Standalone)</span>
+          <span>
+            {isEn
+              ? 'Installed on device (Standalone Mode)'
+              : 'Terpasang di perangkat (Mode Standalone)'}
+          </span>
           {needRefresh && (
             <button
               type="button"
@@ -132,7 +141,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               className="min-h-[34px] px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 shrink-0 m3-transition m3-pressable"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Muat Ulang Versi Baru</span>
+              <span>{copy.reloadNewVersion}</span>
             </button>
           )}
         </div>
@@ -140,10 +149,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs leading-relaxed">
             {canTriggerNativePrompt
-              ? 'Siap dipasang ke layar utama sebagai aplikasi Android/Desktop.'
+              ? isEn
+                ? 'Ready to install to your home screen as an Android/Desktop app.'
+                : 'Siap dipasang ke layar utama sebagai aplikasi Android/Desktop.'
               : isIOS
-                ? 'Pasang melalui menu Share Safari -> Add to Home Screen.'
-                : 'Manifest & Service Worker aktif. Di Android Chrome, buka menu ⋮ lalu pilih Install app.'}
+                ? isEn
+                  ? 'Install via Safari Share menu -> Add to Home Screen.'
+                  : 'Pasang melalui menu Share Safari -> Add to Home Screen.'
+                : isEn
+                  ? 'Manifest & Service Worker active. In Chrome, open ⋮ menu and select Install app.'
+                  : 'Manifest & Service Worker aktif. Di Android Chrome, buka menu ⋮ lalu pilih Install app.'}
           </span>
           {(canTriggerNativePrompt || isIOS) && (
             <button
@@ -156,18 +171,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               className="min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 shrink-0 m3-transition m3-pressable hover:opacity-95"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Install App</span>
+              <span>{copy.installApp}</span>
             </button>
           )}
         </div>
       )}
 
-      {showIOSGuide && <IOSInstallModal onClose={() => setShowIOSGuide(false)} />}
+      {showIOSGuide && <IOSInstallModal onClose={() => setShowIOSGuide(false)} isEn={isEn} />}
     </div>
   );
 };
 
-const IOSInstallModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
+const IOSInstallModal: React.FC<{ onClose: () => void; isEn: boolean }> = ({ onClose, isEn }) => (
   <div
     style={{ backgroundColor: 'var(--md-scrim)' }}
     className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
@@ -184,14 +199,16 @@ const IOSInstallModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
         <div>
           <h3 className="font-display font-bold text-base">Install NawakAi</h3>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-            Ikuti langkah berikut di browser Safari iOS:
+            {isEn
+              ? 'Follow these steps in Safari on iOS:'
+              : 'Ikuti langkah berikut di browser Safari iOS:'}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Tutup panduan instalasi"
-          className="min-h-[40px] min-w-[40px] rounded-xl inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+          aria-label={isEn ? 'Close install guide' : 'Tutup panduan instalasi'}
+          className="min-h-[40px] min-w-[40px] rounded-xl inline-flex items-center justify-center nawak-row-interactive"
         >
           <X className="w-4 h-4" />
         </button>
@@ -207,7 +224,11 @@ const IOSInstallModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
           >
             <Share className="w-4 h-4" />
           </span>
-          <span>Ketuk tombol Share di bilah menu Safari</span>
+          <span>
+            {isEn
+              ? 'Tap the Share button in Safari menu bar'
+              : 'Ketuk tombol Share di bilah menu Safari'}
+          </span>
         </li>
         <li className="flex items-center gap-3">
           <span
@@ -219,7 +240,11 @@ const IOSInstallModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
           >
             <PlusSquare className="w-4 h-4" />
           </span>
-          <span>Pilih Add to Home Screen lalu ketuk Add</span>
+          <span>
+            {isEn
+              ? 'Select Add to Home Screen then tap Add'
+              : 'Pilih Add to Home Screen lalu ketuk Add'}
+          </span>
         </li>
       </ol>
       <button
@@ -231,7 +256,7 @@ const IOSInstallModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
         }}
         className="w-full min-h-[44px] rounded-2xl text-sm font-medium m3-transition m3-pressable"
       >
-        Mengerti
+        {isEn ? 'Got it' : 'Mengerti'}
       </button>
     </div>
   </div>
@@ -239,6 +264,8 @@ const IOSInstallModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
 
 export const OfflineIndicator: React.FC = () => {
   const isOnline = useOnlineStatus();
+  const { activeLanguage } = useApp();
+  const copy = COPY[activeLanguage];
   if (isOnline) return null;
 
   return (
@@ -253,7 +280,7 @@ export const OfflineIndicator: React.FC = () => {
       className="w-full px-4 py-1.5 border-b flex items-center justify-center gap-2 text-xs font-medium"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span className="truncate">Mode offline aktif · Data lokal tetap tersedia</span>
+      <span className="truncate">{copy.offlineBanner}</span>
     </div>
   );
 };

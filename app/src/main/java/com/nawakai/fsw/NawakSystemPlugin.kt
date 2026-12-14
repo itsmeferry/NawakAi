@@ -32,10 +32,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
+import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -43,7 +46,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
-@CapacitorPlugin(name = "NawakSystemBridge")
+@CapacitorPlugin(
+    name = "NawakSystemBridge",
+    permissions = [
+        Permission(
+            alias = "camera",
+            strings = [Manifest.permission.CAMERA]
+        )
+    ]
+)
 class NawakSystemPlugin : Plugin() {
 
     private val otaExecutor = Executors.newSingleThreadExecutor()
@@ -1026,6 +1037,27 @@ class NawakSystemPlugin : Plugin() {
 
         manager.notify(id, builder.build())
         return true
+    }
+
+    @PluginMethod
+    fun requestCameraPermission(call: PluginCall) {
+        if (getPermissionState("camera") == PermissionState.GRANTED) {
+            val result = JSObject().apply {
+                put("granted", true)
+            }
+            call.resolve(result)
+            return
+        }
+        requestPermissionForAlias("camera", call, "cameraPermissionCallback")
+    }
+
+    @PermissionCallback
+    private fun cameraPermissionCallback(call: PluginCall) {
+        val granted = getPermissionState("camera") == PermissionState.GRANTED
+        val result = JSObject().apply {
+            put("granted", granted)
+        }
+        call.resolve(result)
     }
 
     companion object {

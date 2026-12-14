@@ -155,7 +155,7 @@ export const HistoryView: React.FC = () => {
                       onClick={() => setDeleteTarget(null)}
                       aria-label={t.cancel}
                       style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-selected)]"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -237,7 +237,7 @@ export const HistoryView: React.FC = () => {
                         borderColor: 'var(--md-outline-variant)',
                         color: 'var(--md-on-surface)',
                       }}
-                      className="min-h-[42px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)] m3-transition"
+                      className="min-h-[42px] px-4 rounded-xl border text-xs font-medium nawak-row-interactive m3-transition"
                     >
                       {t.cancel}
                     </button>
@@ -303,7 +303,7 @@ export const HistoryView: React.FC = () => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition"
+                  className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition"
                 >
                   {allFilteredSelected ? (
                     <>
@@ -354,7 +354,7 @@ export const HistoryView: React.FC = () => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface-variant)',
                   }}
-                  className="min-h-[40px] px-3 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)] m3-transition"
+                  className="min-h-[40px] px-3 rounded-xl border text-xs font-medium nawak-row-interactive m3-transition"
                 >
                   {t.cancel}
                 </button>
@@ -368,7 +368,7 @@ export const HistoryView: React.FC = () => {
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-selected)] m3-transition m3-pressable"
+                className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
               >
                 <CheckSquare className="w-3.5 h-3.5" />
                 <span>{t.selectItems}</span>
@@ -613,7 +613,7 @@ export const LibraryView: React.FC = () => {
                         borderColor: 'var(--md-outline-variant)',
                         color: 'var(--md-on-surface)',
                       }}
-                      className="min-h-[42px] px-4 rounded-xl border text-xs font-medium hover:bg-[var(--md-selected)]"
+                      className="min-h-[42px] px-4 rounded-xl border text-xs font-medium nawak-row-interactive"
                     >
                       {t.cancel}
                     </button>
@@ -675,7 +675,7 @@ export const LibraryView: React.FC = () => {
               }
               className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium capitalize m3-transition m3-pressable"
             >
-              {k === 'all' ? 'Semua' : k}
+              {k === 'all' ? t.allLabel : k}
             </button>
           );
         })}
@@ -744,7 +744,7 @@ export const LibraryView: React.FC = () => {
                     })
                   }
                   style={{ color: 'var(--md-primary)' }}
-                  className="min-h-[38px] px-3 rounded-xl text-xs font-medium hover:bg-[var(--md-selected)] inline-flex items-center gap-1 m3-transition"
+                  className="min-h-[38px] px-3 rounded-xl text-xs font-medium nawak-row-interactive inline-flex items-center gap-1 m3-transition"
                 >
                   <span>Buka pratinjau</span>
                   <ArrowRight className="w-3.5 h-3.5" />

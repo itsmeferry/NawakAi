@@ -61,16 +61,30 @@ class MainActivity : BridgeActivity() {
                 override fun onPermissionRequest(request: PermissionRequest?) {
                     if (request == null) return
                     val resources = request.resources ?: emptyArray()
-                    val wantsAudio = resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-                    if (wantsAudio &&
+                    val grantedResources = mutableListOf<String>()
+
+                    if (resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
                         ContextCompat.checkSelfPermission(
                             this@MainActivity,
                             Manifest.permission.RECORD_AUDIO
                         ) == PackageManager.PERMISSION_GRANTED
                     ) {
+                        grantedResources.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    }
+
+                    if (resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) &&
+                        ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.CAMERA
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        grantedResources.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    }
+
+                    if (grantedResources.isNotEmpty()) {
                         runOnUiThread {
                             try {
-                                request.grant(resources)
+                                request.grant(grantedResources.toTypedArray())
                             } catch (_: Exception) {
                                 super.onPermissionRequest(request)
                             }
