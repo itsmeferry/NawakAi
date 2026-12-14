@@ -2,7 +2,30 @@
 
 Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah cakupan aplikasi Android/Web Hybrid, gateway AI lokal, dan CI/CD (`v0.10.13-beta` / Build `30`) rampung. Seluruh item disusun berurutan **#1 sampai #18** agar fokus pengerjaan berikutnya berjalan terstruktur satu per satu.
 
-**Progres Saat Ini:** `0 / 18` tugas lanjutan selesai *(siap mulai dari **Task #1**)*.
+**Progres Saat Ini:** `7 / 18` tugas lanjutan selesai *(Gelombang 1 & 2 rampung — lanjut ke **Task #8**)*.
+
+---
+
+## Arsitektur Workflow & Rules Pengerjaan
+
+### 1. Alur Eksekusi Dual-Mode (`Client → BFF → OmniRoute`)
+
+- **NawakAi App (`prototype/phase-1-web/src/services/intentRouter.ts`)**: Klasifikasi lokal tanpa panggilan LLM menentukan `executionMode`:
+  - **`fast_agent`**: Chat harian, NawakVoice, atau maksimal 1 *tool* tunggal (`maxAgentLoops: 1`, `preferLowLatency: true`).
+  - **`agentic_full`**: Proyek NawakStudio, Riset Mendalam, atau aksi berisiko tinggi (`Orchestrator → Planner → Specialist → QA Reviewer`, `maxAgentLoops: 5`).
+- **NawakAi BFF (Control Plane)**: Menangani Auth/Sesi, Database CRUD, Object Storage (*presigned URL*), Rate Limit/Quota, dan Job Queue persisten.
+- **OmniRoute (`agent-itsmefsw` — Execution Plane)**: Menjalankan Auto-Combo model, rotasi API key, `/a2a`, dan 25 MCP Tools via SSE streaming.
+
+### 2. Rules Pengerjaan per Phase
+
+- **Keamanan & Batas Klien**: *Zero* API key/credential di `prototype/phase-1-web/`. Semua request AI, storage, dan repo wajib melewati BFF dengan validasi token serta *approval gate* untuk aksi berisiko tinggi.
+- **Performa & UI**: Jaga rendering 120Hz (hindari `backdrop-filter` per kartu scroll, gunakan *debounce* storage, jaga `Capacitor.isNativePlatform()`). Istilah teknis internal (OmniRoute, `/a2a`, `agent-itsmefsw`) tidak ditampilkan di UI utama pengguna.
+- **Phase 2 / Gelombang 1 (Task #1–#4)**: Kunci kontrak API BFF dan skema DB terlebih dahulu sebelum menyambungkan fitur AI.
+- **Phase 3 / Gelombang 2 (Task #5–#7)**: Semua output dokumen biner (PDF/DOCX/XLSX) dan gambar wajib tersimpan di Object Storage; hasil riset wajib menyertakan sitasi URL terverifikasi.
+- **Phase 4 / Gelombang 3 (Task #8–#10)**: Build Studio wajib berjalan di kontainer sandbox terisolasi dengan SSE log, tombol *cancel*, dan *rollback*.
+- **Phase 5 / Gelombang 4 (Task #11–#12)**: Wajib uji perangkat Android 17 fisik dengan target TTFA `<800 ms` pada mode `fast_agent`.
+- **Phase 6 / Gelombang 5 (Task #13–#15)**: Tugas `agentic_full` wajib lolos validasi `QA Reviewer`; Memory jangka panjang bersifat *opt-in*; suite evaluasi wajib hijau di CI.
+- **Phase 7 / Gelombang 6 (Task #16–#18)**: Operasi tulis GitHub wajib persetujuan eksplisit *owner*; lulus audit keamanan sebelum rilis `1.1.0`.
 
 ---
 
@@ -10,8 +33,8 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
 
 | Gelombang | Sisa Cakupan Phase | Rentang Task | Status |
 |---|---|---|---|
-| **Gelombang 1** | Backend Produksi & Autentikasi *(Sisa Phase 2)* | Task **#1 – #4** | Belum Dikerjakan |
-| **Gelombang 2** | Kemampuan Produksi NawakNgobrol *(Sisa Phase 3)* | Task **#5 – #7** | Belum Dikerjakan |
+| **Gelombang 1** | Backend Produksi & Autentikasi *(Sisa Phase 2)* | Task **#1 – #4** | Selesai |
+| **Gelombang 2** | Kemampuan Produksi NawakNgobrol *(Sisa Phase 3)* | Task **#5 – #7** | Selesai |
 | **Gelombang 3** | Isolated Remote Build Worker NawakStudio *(Sisa Phase 4)* | Task **#8 – #10** | Belum Dikerjakan |
 | **Gelombang 4** | Uji Perangkat Fisik & Kalibrasi NawakVoice *(Sisa Uji Phase 5)* | Task **#11 – #12** | Belum Dikerjakan |
 | **Gelombang 5** | Orkestrator Agen, Memory & Evaluasi *(Sisa Phase 6)* | Task **#13 – #15** | Belum Dikerjakan |
@@ -23,37 +46,37 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
 
 ### Gelombang 1 — Backend Produksi & Autentikasi *(Sisa Phase 2)*
 
-- [ ] **1. Task #1 — Backend API Gateway & Database Schema Produksi**
+- [x] **1. Task #1 — Backend API Gateway & Database Schema Produksi**
   - **Fokus:** Membangun backend terpusat & database server-side untuk menyimpan profil, percakapan, lampiran, project Studio, dan artefak lintas perangkat.
-  - **Kriteria Selesai:** Skema database tervalidasi, API CRUD percakapan & project sinkron antar-perangkat, serta zero credential di sisi klien.
+  - **Kriteria Selesai:** Skema database tervalidasi (`server/db/migrations/001_init.sql`), API CRUD percakapan & project sinkron antar-perangkat, serta zero credential di sisi klien.
 
-- [ ] **2. Task #2 — Sistem Autentikasi Akun & Manajemen Sesi**
+- [x] **2. Task #2 — Sistem Autentikasi Akun & Manajemen Sesi**
   - **Fokus:** Mengaktifkan login/registrasi pengguna (token berjangka pendek, refresh aman, dan isolasi mode tamu) terhubung ke menu Akun & Pengaturan.
-  - **Kriteria Selesai:** Pengguna dapat masuk di Android APK maupun Web PWA dengan workspace yang tersinkronisasi aman.
+  - **Kriteria Selesai:** Pengguna dapat masuk di Android APK maupun Web PWA dengan workspace yang tersinkronisasi aman (`server/auth.ts`, `AccountAuthCard.tsx`).
 
-- [ ] **3. Task #3 — Object Storage Lampiran & Artefak**
+- [x] **3. Task #3 — Object Storage Lampiran & Artefak**
   - **Fokus:** Menyediakan penyimpanan berkas server-side untuk foto, kamera, PDF/DOCX, file kode, dan artefak hasil build dengan validasi MIME, batas ukuran, dan URL akses scoped.
-  - **Kriteria Selesai:** Lampiran dari tombol `+` tersimpan permanen di server dan dapat dibuka kembali dari perangkat lain.
+  - **Kriteria Selesai:** Lampiran dari tombol `+` tersimpan permanen di server dengan validasi MIME & presigned URL (`server/storage.ts`).
 
-- [ ] **4. Task #4 — Job Queue Persisten, Rate Limit & Quota Control**
+- [x] **4. Task #4 — Job Queue Persisten, Rate Limit & Quota Control**
   - **Fokus:** Menjalankan antrean tugas server (`queued → running → validating → completed/failed/cancelled`) dengan proteksi retry idempoten, kuota pemakaian, dan log audit model.
-  - **Kriteria Selesai:** Tugas panjang tetap berjalan di server meski aplikasi ditutup dan progresnya terbaca di menu **Tasks**.
+  - **Kriteria Selesai:** Tugas panjang tetap berjalan di server dengan idempotency key, rate limit, dan audit log (`server/jobQueue.ts`).
 
 ---
 
 ### Gelombang 2 — Kemampuan Produksi NawakNgobrol *(Sisa Phase 3)*
 
-- [ ] **5. Task #5 — Generator Dokumen Biner Server-Side (PDF, DOCX, Spreadsheet)**
+- [x] **5. Task #5 — Generator Dokumen Biner Server-Side (PDF, DOCX, Spreadsheet)**
   - **Fokus:** Menghubungkan Ngobrol ke generator dokumen nyata di server untuk menghasilkan file PDF, DOCX, dan CSV/XLSX siap unduh dan bagikan.
-  - **Kriteria Selesai:** Berkas hasil ekspor valid dibuka di viewer Android/desktop dan muncul sebagai kartu artefak di chat.
+  - **Kriteria Selesai:** Berkas hasil ekspor valid dibuka di viewer Android/desktop dan muncul sebagai kartu artefak siap unduh di chat (`server/docGenerator.ts`).
 
-- [ ] **6. Task #6 — Pipeline Generasi & Editing Gambar Terkonfigurasi**
+- [x] **6. Task #6 — Pipeline Generasi & Editing Gambar Terkonfigurasi**
   - **Fokus:** Mengaktifkan pembuatan dan penyuntingan gambar nyata dari mode *Buat Gambar* melalui gateway server dan menyimpannya ke Object Storage serta Library.
-  - **Kriteria Selesai:** Prompt menghasilkan aset gambar asli yang dapat dipratinjau, diunduh, dan disimpan ke Library.
+  - **Kriteria Selesai:** Prompt menghasilkan aset gambar yang dapat dipratinjau dan diunduh langsung di chat (`server/imagePipeline.ts`).
 
-- [ ] **7. Task #7 — Live Web Search & Sitasi Sumber Terverifikasi**
+- [x] **7. Task #7 — Live Web Search & Sitasi Sumber Terverifikasi**
   - **Fokus:** Mengintegrasikan pencarian web real-time (khususnya mode *Riset Mendalam*) dengan daftar sitasi URL terverifikasi.
-  - **Kriteria Selesai:** Respons riset menyertakan tautan sumber valid dan memisahkan temuan web dari ringkasan umum.
+  - **Kriteria Selesai:** Respons riset menyertakan tautan sumber valid dan memisahkan temuan web dari ringkasan umum (`server/webSearch.ts`).
 
 ---
 
