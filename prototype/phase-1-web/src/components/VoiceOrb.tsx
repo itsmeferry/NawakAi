@@ -149,6 +149,8 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         <img
           src="/nawakvoice-orb.png"
           alt="NawakVoice HD Orb"
+          decoding="async"
+          loading="eager"
           draggable={false}
           className="w-full h-full object-contain select-none pointer-events-none"
         />

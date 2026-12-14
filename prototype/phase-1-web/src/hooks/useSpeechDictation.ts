@@ -42,6 +42,7 @@ export interface UseSpeechDictationOptions {
   onStopCommit: (transcript: string) => void;
   onSendCommit: (transcript: string) => void;
   onInfoToast?: (message: string) => void;
+  onErrorState?: (message: string) => void;
   autoCommitSilenceMs?: number;
 }
 
@@ -60,6 +61,7 @@ export function useSpeechDictation({
   onStopCommit,
   onSendCommit,
   onInfoToast,
+  onErrorState,
   autoCommitSilenceMs,
 }: UseSpeechDictationOptions) {
   const [isDictating, setIsDictating] = useState(false);
@@ -146,9 +148,9 @@ export function useSpeechDictation({
 
     const tick = (now: number) => {
       if (!isDictatingRef.current) return;
-      if (now - lastEmit >= 36) {
+      if (now - lastEmit >= 65) {
         lastEmit = now;
-        phase += 0.22;
+        phase += 0.28;
 
         let energy = nativeLevelRef.current;
         if (analyserRef.current) {
@@ -180,6 +182,8 @@ export function useSpeechDictation({
   }, [reducedMotion]);
 
   const startMicAnalyser = async () => {
+    // Never open WebView getUserMedia concurrently on native Android so SpeechRecognizer keeps exclusive mic access
+    if (isNativeApp()) return;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -266,6 +270,7 @@ export function useSpeechDictation({
 
     if (isNativeApp()) {
       isNativeSessionRef.current = true;
+      let nativeErrorHandled = false;
       nativeUnlistenRef.current = subscribeSpeechDictationEvents({
         onResult: (evt) => {
           if (!isDictatingRef.current) return;
@@ -282,12 +287,22 @@ export function useSpeechDictation({
         onState: (evt) => {
           if (!isDictatingRef.current) return;
           if (evt.state === 'error') {
-            setStatusHint(
+            nativeErrorHandled = true;
+            const errMsg =
               evt.message ||
-                (language === 'en'
-                  ? 'Speech service unavailable on this device'
-                  : 'Layanan suara belum tersedia, silakan ketik manual')
-            );
+              (language === 'en'
+                ? 'Speech service unavailable on this device'
+                : 'Layanan pengenalan suara belum tersedia');
+            isDictatingRef.current = false;
+            setIsDictating(false);
+            cleanupResources();
+            setBarLevels(buildInitialBars());
+            setStatusHint('');
+            if (onErrorState) {
+              onErrorState(errMsg);
+            } else {
+              onInfoToast?.(errMsg);
+            }
           } else if (evt.state === 'stopped' && isDictatingRef.current) {
             stopAndCommit('edit');
           }
@@ -299,10 +314,27 @@ export function useSpeechDictation({
         return;
       }
       isNativeSessionRef.current = false;
-      if (nativeUnlistenRef.current) {
-        nativeUnlistenRef.current();
-        nativeUnlistenRef.current = null;
+      isDictatingRef.current = false;
+      setIsDictating(false);
+      cleanupResources();
+      setBarLevels(buildInitialBars());
+      setStatusHint('');
+      if (!nativeErrorHandled) {
+        const fallbackMsg =
+          started.reason === 'permission_required'
+            ? language === 'en'
+              ? 'Microphone permission required — allow access and tap mic again.'
+              : 'Izin mikrofon diperlukan — izinkan lalu ketuk ikon mikrofon lagi.'
+            : language === 'en'
+              ? 'Speech recognition unavailable on this device — use keyboard input.'
+              : 'Layanan pengenalan suara Google belum tersedia — gunakan input teks.';
+        if (onErrorState) {
+          onErrorState(fallbackMsg);
+        } else {
+          onInfoToast?.(fallbackMsg);
+        }
       }
+      return;
     }
 
     const win = window as unknown as {
@@ -386,7 +418,7 @@ export function useSpeechDictation({
           : 'Gagal memulai pengenalan suara'
       );
     }
-  }, [language, startWaveformLoop, stopAndCommit]);
+  }, [cleanupResources, language, onErrorState, onInfoToast, startWaveformLoop, stopAndCommit]);
 
   return {
     isDictating,

@@ -1,6 +1,7 @@
 package com.nawakai.fsw
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,6 +15,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -22,7 +24,9 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import android.util.Rational
+import androidx.activity.result.ActivityResult
 import androidx.core.app.ActivityCompat
+import com.getcapacitor.annotation.ActivityCallback
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -46,6 +50,8 @@ class NawakSystemPlugin : Plugin() {
     private var speechRecognizer: SpeechRecognizer? = null
     @Volatile
     private var dictationActive = false
+    @Volatile
+    private var lastRmsEmitMs = 0L
     private var textToSpeech: TextToSpeech? = null
     @Volatile
     private var ttsReady = false
@@ -562,6 +568,23 @@ class NawakSystemPlugin : Plugin() {
         }
 
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            val fallbackIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Silakan berbicara ke NawakAi...")
+            }
+            if (context.packageManager.resolveActivity(fallbackIntent, 0) != null) {
+                try {
+                    startActivityForResult(call, fallbackIntent, "handleRecognizerIntentResult")
+                    return
+                } catch (_: Exception) {
+                    // Fall through to clean error state
+                }
+            }
+            notifyListeners("speechDictationState", JSObject().apply {
+                put("state", "error")
+                put("message", "Layanan pengenalan suara Google belum tersedia atau sedang offline.")
+            })
             call.resolve(JSObject().apply {
                 put("started", false)
                 put("reason", "unavailable")
@@ -597,6 +620,9 @@ class NawakSystemPlugin : Plugin() {
 
                     override fun onRmsChanged(rmsdB: Float) {
                         if (!dictationActive) return
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastRmsEmitMs < 60L) return
+                        lastRmsEmitMs = now
                         val normalized = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f).toDouble()
                         notifyListeners("speechDictationLevel", JSObject().apply {
                             put("level", normalized)
@@ -609,16 +635,22 @@ class NawakSystemPlugin : Plugin() {
 
                     override fun onError(error: Int) {
                         if (!dictationActive) return
+                        dictationActive = false
+                        releaseSpeechRecognizer()
                         val msg = when (error) {
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
                                 "Izin mikrofon diperlukan untuk dikte suara."
                             SpeechRecognizer.ERROR_NETWORK,
                             SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                                "Koneksi speech recognizer terganggu — periksa jaringan atau coba lagi."
+                                "Layanan pengenalan suara butuh koneksi internet atau paket offline Google belum aktif."
                             SpeechRecognizer.ERROR_NO_MATCH,
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                                "Belum ada suara yang tertangkap — silakan bicara lebih dekat."
-                            else -> "Layanan pengenalan suara belum siap (kode $error)."
+                                "Belum ada suara yang tertangkap — ketuk mikrofon dan bicara lebih dekat."
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                                "Mikrofon sedang digunakan — ketuk lagi untuk mencoba ulang."
+                            SpeechRecognizer.ERROR_AUDIO ->
+                                "Gagal membaca audio mikrofon perangkat."
+                            else -> "Layanan pengenalan suara Google belum tersedia/offline (kode $error)."
                         }
                         notifyListeners("speechDictationState", JSObject().apply {
                             put("state", "error")
@@ -692,6 +724,35 @@ class NawakSystemPlugin : Plugin() {
         } else {
             releaseSpeechRecognizer()
             call.resolve(JSObject().apply { put("stopped", true) })
+        }
+    }
+
+    @ActivityCallback
+    private fun handleRecognizerIntentResult(call: PluginCall?, result: ActivityResult) {
+        val matches = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+        } else {
+            null
+        }
+        val best = matches?.firstOrNull()?.trim().orEmpty()
+        if (best.isNotEmpty()) {
+            notifyListeners("speechDictationResult", JSObject().apply {
+                put("transcript", best)
+                put("isFinal", true)
+            })
+            notifyListeners("speechDictationState", JSObject().apply {
+                put("state", "stopped")
+            })
+            call?.resolve(JSObject().apply { put("started", true) })
+        } else {
+            notifyListeners("speechDictationState", JSObject().apply {
+                put("state", "error")
+                put("message", "Belum ada ucapan yang tertangkap — ketuk mikrofon untuk mencoba lagi.")
+            })
+            call?.resolve(JSObject().apply {
+                put("started", false)
+                put("reason", "cancelled")
+            })
         }
     }
 

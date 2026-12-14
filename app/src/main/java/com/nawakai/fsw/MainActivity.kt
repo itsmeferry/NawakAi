@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Display
 import android.view.View
+import android.webkit.PermissionRequest
 import android.webkit.WebSettings
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.getcapacitor.BridgeActivity
+import com.getcapacitor.BridgeWebChromeClient
 import kotlin.math.roundToInt
 
 class MainActivity : BridgeActivity() {
@@ -50,6 +52,32 @@ class MainActivity : BridgeActivity() {
                 displayZoomControls = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     isAlgorithmicDarkeningAllowed = false
+                }
+            }
+        }
+
+        bridge?.let { activeBridge ->
+            activeBridge.webView?.webChromeClient = object : BridgeWebChromeClient(activeBridge) {
+                override fun onPermissionRequest(request: PermissionRequest?) {
+                    if (request == null) return
+                    val resources = request.resources ?: emptyArray()
+                    val wantsAudio = resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    if (wantsAudio &&
+                        ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        runOnUiThread {
+                            try {
+                                request.grant(resources)
+                            } catch (_: Exception) {
+                                super.onPermissionRequest(request)
+                            }
+                        }
+                    } else {
+                        super.onPermissionRequest(request)
+                    }
                 }
             }
         }

@@ -320,7 +320,7 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 | Area | Status |
 |---|---|
 | Fondasi UI Android | Prototype tersedia; terus dikembangkan |
-| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.9-beta` / Build `26`) |
+| Versioning & Rilis | Permanen mengikuti [VERSIONING.md](VERSIONING.md) (saat ini `v0.10.10-beta` / Build `27`) |
 | Prototype web | Tersedia |
 | Web PWA | Manifest, ikon, dan service worker telah ditambahkan; instalasi web telah dikonfirmasi owner |
 | NawakNgobrol | Pengalaman UI/prototype; integrasi produksi perlu diverifikasi |
@@ -352,6 +352,11 @@ NawakAi masih dalam tahap pengembangan aktif. Repository saat ini memuat fondasi
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.10.10-beta (Build 27)
+- **NawakVoice Anti-Freeze & 120Hz Stabil (`public/nawakvoice-orb.png`, `VoiceOrb.tsx`, `useSpeechDictation.ts`, `VoiceView.tsx`)**: Mengompresi aset orb ke `1024x1024` (~257 KB) dengan `decoding="async"`, membatasi update state audio React di `~65ms` (transisi GPU CSS tetap 120Hz), dan menonaktifkan `getUserMedia` paralel di Android native agar tidak bentrok dengan `SpeechRecognizer`.
+- **Perbaikan Mic Android & Pemulihan Error (`NawakSystemPlugin.kt` & `MainActivity.kt`)**: Menambahkan throttle `60ms` `onRmsChanged`, pemulihan penuh saat `SpeechRecognizer.onError`, fallback `RecognizerIntent`, serta `BridgeWebChromeClient.onPermissionRequest` untuk `RESOURCE_AUDIO_CAPTURE`.
+- **Header NawakVoice Minimalis (`VoiceView.tsx`)**: Top bar kini hanya menampilkan tombol drawer, judul **NawakVoice** + indikator `Live` / `Siap`, dan toggle speaker.
 
 ## Pembaruan Terbaru v0.10.9-beta (Build 26)
 

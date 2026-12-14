@@ -11,7 +11,6 @@ import {
   MessageSquare,
   Mic,
   Pause,
-  PictureInPicture2,
   Play,
   RefreshCw,
   Speaker,
@@ -27,7 +26,6 @@ import type { RoutingResult, VoiceState } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import {
   configureAssistantAudioRouting,
-  enterInteractiveVoicePip,
   speakAssistantText,
   stopAssistantSpeech,
   subscribeTtsStateEvents,
@@ -139,6 +137,14 @@ export const VoiceView: React.FC = () => {
       if (clean) {
         processVoiceQueryRef.current(clean);
       }
+    },
+    onErrorState: (errMsg) => {
+      if (!mountedRef.current) return;
+      clearTimers();
+      setVoiceState('IDLE');
+      setTranscript('');
+      setAssistantSpeech(errMsg);
+      showToast(errMsg);
     },
     onInfoToast: showToast,
   });
@@ -324,9 +330,9 @@ export const VoiceView: React.FC = () => {
     let rafId = 0;
     let lastEmit = 0;
     const tick = (now: number) => {
-      if (now - lastEmit >= 36) {
+      if (now - lastEmit >= 65) {
         lastEmit = now;
-        phase += 0.24;
+        phase += 0.3;
         const lvl =
           0.26 + Math.abs(Math.sin(phase)) * 0.44 + Math.abs(Math.cos(phase * 1.6)) * 0.22;
         setSpeakingLevel(Math.min(1, lvl));
@@ -431,22 +437,13 @@ export const VoiceView: React.FC = () => {
     navigate('ngobrol');
   };
 
-  const statusBadgeText: Record<VoiceState, string> = {
-    IDLE: activeLanguage === 'en' ? 'Ready' : 'Siap',
-    PERMISSION_EXPLAINER: 'Mikrofon',
-    LISTENING: 'Listening',
-    TRANSCRIBING: 'Listening',
-    THINKING: 'Thinking',
-    ROUTING: 'Thinking',
-    WORKING: 'Thinking',
-    SPEAKING: 'Speaking',
-    PAUSED: activeLanguage === 'en' ? 'Paused' : 'Dijeda',
-    CANCELLED: activeLanguage === 'en' ? 'Ended' : 'Selesai',
-    ERROR: 'Error',
-  };
-
-  const activeAudioDevice =
-    audioDevices.find((d) => d.id === selectedAudioDeviceId) ?? audioDevices[0];
+  const isLiveActive =
+    voiceState === 'LISTENING' ||
+    voiceState === 'TRANSCRIBING' ||
+    voiceState === 'THINKING' ||
+    voiceState === 'ROUTING' ||
+    voiceState === 'WORKING' ||
+    voiceState === 'SPEAKING';
 
   const displayUserTranscript =
     voiceState === 'LISTENING' ? liveTranscript.trim() : transcript.trim();
@@ -467,7 +464,7 @@ export const VoiceView: React.FC = () => {
         className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[520px] h-[260px] rounded-full blur-3xl opacity-30"
       />
 
-      {/* Minimal Top Bar */}
+      {/* Clean Minimal Top Bar: Menu | NawakVoice + Live | Speaker */}
       <header className="relative z-10 w-full max-w-2xl mx-auto flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
@@ -486,110 +483,64 @@ export const VoiceView: React.FC = () => {
           <Menu className="w-5 h-5" />
         </button>
 
-        {/* Live Status + Compact Audio Output Picker */}
-        <div className="flex items-center gap-1.5 min-w-0">
-          <div
-            style={{
-              backgroundColor:
-                voiceState === 'LISTENING' || voiceState === 'SPEAKING' || voiceState === 'THINKING'
-                  ? 'var(--md-primary-container)'
-                  : 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color:
-                voiceState === 'LISTENING' || voiceState === 'SPEAKING' || voiceState === 'THINKING'
-                  ? 'var(--md-on-primary-container)'
-                  : 'var(--md-on-surface)',
-            }}
-            className="px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 shrink-0"
+        {/* Center Title + Live Sublabel */}
+        <div className="flex flex-col items-center justify-center text-center select-none">
+          <span
+            style={{ color: 'var(--md-on-surface)' }}
+            className="font-display font-bold text-base leading-tight tracking-tight"
           >
+            NawakVoice
+          </span>
+          <div className="flex items-center justify-center gap-1.5 mt-0.5">
             <span
               style={{
-                backgroundColor:
-                  voiceState === 'ERROR'
-                    ? 'var(--md-error)'
-                    : voiceState === 'LISTENING' ||
-                        voiceState === 'SPEAKING' ||
-                        voiceState === 'THINKING'
-                      ? 'var(--md-primary)'
-                      : 'var(--md-outline)',
+                backgroundColor: isLiveActive ? 'var(--md-primary)' : 'var(--md-outline)',
+                opacity: isLiveActive ? 1 : 0.45,
               }}
-              className={`w-2 h-2 rounded-full ${
-                voiceState === 'LISTENING' || voiceState === 'SPEAKING' ? 'animate-pulse' : ''
+              className={`w-1.5 h-1.5 rounded-full m3-transition ${
+                isLiveActive && !reducedMotion ? 'animate-pulse' : ''
               }`}
             />
-            <span>{statusBadgeText[voiceState]}</span>
+            <span
+              style={{
+                color: isLiveActive ? 'var(--md-primary)' : 'var(--md-on-surface-variant)',
+                opacity: isLiveActive ? 1 : 0.65,
+              }}
+              className="text-[11px] font-medium leading-none"
+            >
+              {isLiveActive ? 'Live' : activeLanguage === 'en' ? 'Ready' : 'Siap'}
+            </span>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              void refreshAudioDevices();
-              setAudioSheetOpen((prev) => !prev);
-            }}
-            aria-label="Pilih perangkat output audio"
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="h-9 px-3 rounded-full border text-xs font-medium flex items-center gap-1.5 m3-transition m3-pressable hover:bg-[var(--md-selected)] max-w-[160px] min-w-0"
-          >
-            {activeAudioDevice?.type === 'bluetooth' ? (
-              <Bluetooth className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--md-primary)' }} />
-            ) : activeAudioDevice?.type === 'wired' ? (
-              <Headphones className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--md-primary)' }} />
-            ) : (
-              <Speaker className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--md-primary)' }} />
-            )}
-            <span className="truncate">{activeAudioDevice?.label || 'Audio'}</span>
-          </button>
         </div>
 
-        {/* PiP & Speaker Output Toggle */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={async () => {
-              const res = await enterInteractiveVoicePip();
-              if (res.active) {
-                showToast('NawakVoice aktif di Interactive Picture-in-Picture.');
-              } else {
-                showToast('Mode Picture-in-Picture tersedia di Android atau browser desktop.');
-              }
-            }}
-            aria-label="Masuk Picture-in-Picture"
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="hidden sm:inline-flex w-11 h-11 rounded-full border items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-          >
-            <PictureInPicture2 className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              const next = !speakerOn;
-              setSpeakerOn(next);
-              if (!next && voiceState === 'SPEAKING') {
-                void stopAssistantSpeech();
-                setVoiceState('IDLE');
-              }
-              showToast(next ? 'Suara jawaban aktif' : 'Suara jawaban dimatikan');
-            }}
-            aria-label="Toggle suara jawaban"
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: speakerOn ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
-            }}
-            className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)]"
-          >
-            {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
-          </button>
-        </div>
+        {/* Speaker Toggle (long-press / context menu opens Audio Output & Hands-Free options) */}
+        <button
+          type="button"
+          onClick={() => {
+            void triggerHapticLight(reducedMotion);
+            const next = !speakerOn;
+            setSpeakerOn(next);
+            if (!next && voiceState === 'SPEAKING') {
+              void stopAssistantSpeech();
+              setVoiceState('IDLE');
+            }
+            showToast(next ? 'Suara jawaban aktif' : 'Suara jawaban dimatikan');
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            void refreshAudioDevices();
+            setAudioSheetOpen((prev) => !prev);
+          }}
+          aria-label="Toggle suara jawaban"
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+            color: speakerOn ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
+          }}
+          className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:bg-[var(--md-selected)] shrink-0"
+        >
+          {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+        </button>
       </header>
 
       {/* Audio Output / Hands-free Sheet */}

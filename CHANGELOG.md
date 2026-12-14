@@ -8,6 +8,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.10.10-beta] - 2026-12-13
+
+### Fixed
+- **Perbaikan Hang/Freeze & Memori GPU WebView NawakVoice (`public/nawakvoice-orb.png`, `VoiceOrb.tsx`, `useSpeechDictation.ts`, `VoiceView.tsx`):** Memperkecil ukuran runtime orb HD menjadi `1024x1024` px terkompresi (~257 KB PNG transparan) dengan `decoding="async"` & `loading="eager"`, menerapkan throttle `>= 65ms` pada pembaruan state React (`setBarLevels` & `setSpeakingLevel`) sambil menjaga transisi GPU 120Hz tetap halus, serta memblokir pemanggilan `getUserMedia` WebView pada Android native agar tidak berebut mikrofon dengan `SpeechRecognizer`.
+- **Pemulihan Error Mic, Throttle RMS & Izin Audio WebView (`NawakSystemPlugin.kt`, `MainActivity.kt`):** Menambahkan throttle `60ms` di `onRmsChanged`, mereset `dictationActive` & melepas `SpeechRecognizer` secara bersih saat `onError` sambil mengirim status error ke UI agar `VoiceView` kembali ke `IDLE` tanpa hang, menyediakan fallback `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` (`@ActivityCallback`), serta mengonfigurasi `BridgeWebChromeClient.onPermissionRequest` untuk `RESOURCE_AUDIO_CAPTURE`.
+
+### Changed
+- **Header NawakVoice Clean & Fokus (`VoiceView.tsx`):** Menyederhanakan top bar **NawakVoice** dengan tombol menu drawer di kiri, judul **NawakVoice** + sublabel status `Live` / `Siap` di tengah, dan toggle speaker di kanan (tekan-tahan/klik kanan tetap membuka opsi Output Audio & Hands-Free).
+
 ## [0.10.9-beta] - 2026-12-13
 
 ### Added
