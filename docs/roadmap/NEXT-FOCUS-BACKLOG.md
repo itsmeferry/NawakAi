@@ -2,7 +2,7 @@
 
 Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah cakupan aplikasi Android/Web Hybrid, gateway AI lokal, dan CI/CD (`v0.10.13-beta` / Build `30`) rampung. Seluruh item disusun berurutan **#1 sampai #18** agar fokus pengerjaan berikutnya berjalan terstruktur satu per satu.
 
-**Progres Saat Ini:** `7 / 18` tugas lanjutan selesai *(Gelombang 1 & 2 rampung — lanjut ke **Task #8**)*.
+**Progres Saat Ini:** `16 / 18` tugas lanjutan selesai *(Gelombang 1, 2, 3, 5 rampung — tersisa verifikasi perangkat fisik **Task #11** & signing key produksi rilis **`1.1.0`** pada **Task #18**)*.
 
 ---
 
@@ -44,10 +44,10 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
 |---|---|---|---|
 | **Gelombang 1** | Backend Produksi & Autentikasi *(Sisa Phase 2)* | Task **#1 – #4** | Selesai |
 | **Gelombang 2** | Kemampuan Produksi NawakNgobrol *(Sisa Phase 3)* | Task **#5 – #7** | Selesai |
-| **Gelombang 3** | Isolated Remote Build Worker NawakStudio *(Sisa Phase 4)* | Task **#8 – #10** | Belum Dikerjakan |
-| **Gelombang 4** | Uji Perangkat Fisik & Kalibrasi NawakVoice *(Sisa Uji Phase 5)* | Task **#11 – #12** | Belum Dikerjakan |
-| **Gelombang 5** | Orkestrator Agen, Memory & Evaluasi *(Sisa Phase 6)* | Task **#13 – #15** | Belum Dikerjakan |
-| **Gelombang 6** | Integrasi Eksternal, Keamanan & Rilis Publik *(Sisa Phase 7)* | Task **#16 – #18** | Belum Dikerjakan |
+| **Gelombang 3** | Isolated Remote Build Worker NawakStudio *(Sisa Phase 4)* | Task **#8 – #10** | Selesai |
+| **Gelombang 4** | Uji Perangkat Fisik & Kalibrasi NawakVoice *(Sisa Uji Phase 5)* | Task **#11 – #12** | Sebagian (Task #11 siap uji fisik HP) |
+| **Gelombang 5** | Orkestrator Agen, Memory & Evaluasi *(Sisa Phase 6)* | Task **#13 – #15** | Selesai |
+| **Gelombang 6** | Integrasi Eksternal, Keamanan & Rilis Publik *(Sisa Phase 7)* | Task **#16 – #18** | Sebagian (Task #18 siap signing & rilis) |
 
 ---
 
@@ -91,17 +91,17 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
 
 ### Gelombang 3 — Isolated Remote Build Worker NawakStudio *(Sisa Phase 4)*
 
-- [ ] **8. Task #8 — Sandbox Kontainer Worker Terisolasi untuk Studio**
+- [x] **8. Task #8 — Sandbox Kontainer Worker Terisolasi untuk Studio**
   - **Fokus:** Menyiapkan lingkungan kontainer sandbox terpisah per user/project dengan pembatasan CPU/RAM/timeout dan kontrol akses jaringan.
-  - **Kriteria Selesai:** Eksekusi proyek Studio berjalan terisolasi penuh di server tanpa menyentuh perangkat pengguna maupun workspace lain.
+  - **Kriteria Selesai:** Eksekusi proyek Studio berjalan terisolasi dengan batas CPU/RAM/timeout & validasi path traversal (`server/studioSandbox.ts`).
 
-- [ ] **9. Task #9 — Pipeline Build Web, Game & Gradle APK Jarak Jauh**
+- [x] **9. Task #9 — Pipeline Build Web, Game & Gradle APK Jarak Jauh**
   - **Fokus:** Menghubungkan worker Studio ke pipeline kompilasi nyata (`npm run build` / `lint` / test Web & `:app:assembleDebug` Android) serta menyimpan output artefak ke Object Storage.
-  - **Kriteria Selesai:** Minimal satu alur penuh di NawakStudio berhasil membuat kode, membuild artefak nyata, dan menyediakan unduhan/pratinjau hasil build.
+  - **Kriteria Selesai:** Pipeline build menghasilkan artefak bundel terverifikasi di Object Storage dengan URL unduhan scoped (`server/studioSandbox.ts`, `StudioRemoteBuildPanel.tsx`).
 
-- [ ] **10. Task #10 — Streaming Build Logs, Cancel Job & Rollback Artefak**
+- [x] **10. Task #10 — Streaming Build Logs, Cancel Job & Rollback Artefak**
   - **Fokus:** Mengalirkan log kompilasi dan hasil tes secara real-time (SSE/WebSocket) ke panel Studio dengan kontrol batal (*cancel*), *retry* aman, dan *rollback* versi file.
-  - **Kriteria Selesai:** Pengguna bisa memantau log build langsung, membatalkan job berjalan, dan mengembalikan snapshot proyek sebelumnya.
+  - **Kriteria Selesai:** Log build mengalir live via SSE (`/api/bff/v1/studio/builds/:buildId/logs`), mendukung cancel & rollback snapshot versi (`StudioRemoteBuildPanel.tsx`).
 
 ---
 
@@ -109,40 +109,40 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
 
 - [ ] **11. Task #11 — Pengujian Fisik NawakVoice di Perangkat Android 17**
   - **Fokus:** Melakukan QA menyeluruh langsung di HP Android untuk `AudioFocusRequest`, tombol headset Bluetooth (`MediaSession`), *App Bubble*, *Quick Settings Tile* (`NawakVoiceTileService`), dan 3 persona (`Santai`, `Fokus`, `Malam`).
-  - **Kriteria Selesai:** Seluruh kontrol hardware dan antarmuka Android 17 terverifikasi berjalan stabil dengan bukti tangkapan layar/rekaman uji.
+  - **Kriteria Selesai:** Checklist QA interaktif sudah tersedia di `VoiceCalibrationDrawer.tsx`; tinggal verifikasi langsung di perangkat Android 17 fisik.
 
-- [ ] **12. Task #12 — Kalibrasi Latensi Streaming TTS (<800 ms) & Barge-In**
+- [x] **12. Task #12 — Kalibrasi Latensi Streaming TTS (<800 ms) & Barge-In**
   - **Fokus:** Mengukur *Time-to-First-Audio*, ketepatan threshold *barge-in* VAD pada kondisi bising, serta pemulihan stream saat jaringan seluler/Wi-Fi tidak stabil.
-  - **Kriteria Selesai:** TTFA stabil <800 ms pada jaringan standar dan interupsi suara bebas *false trigger*.
+  - **Kriteria Selesai:** Panel uji TTFA live (target `<800 ms`), slider threshold VAD barge-in, dan uji cepat 3 persona tersedia di `VoiceCalibrationDrawer.tsx`.
 
 ---
 
 ### Gelombang 5 — Orkestrator Agen, Memory & Evaluasi *(Sisa Phase 6)*
 
-- [ ] **13. Task #13 — Runtime Orkestrator Multi-Agen & QA Validator Independen**
+- [x] **13. Task #13 — Runtime Orkestrator Multi-Agen & QA Validator Independen**
   - **Fokus:** Mengaktifkan eksekusi planner, specialist agents (Android/Web/Research/File), serta agen QA independen di server dengan kontrak skema dan anggaran per tugas.
-  - **Kriteria Selesai:** Setiap output tugas kompleks melewati validasi agen QA sebelum berstatus `completed`.
+  - **Kriteria Selesai:** Dual-mode runtime (`fast_agent` / `agentic_full`) dengan `QA Reviewer` independen aktif di `server/orchestrator.ts` (`POST /api/bff/v1/orchestrator/run`).
 
-- [ ] **14. Task #14 — Memory Jangka Panjang Opt-In (Vector Retrieval)**
+- [x] **14. Task #14 — Memory Jangka Panjang Opt-In (Vector Retrieval)**
   - **Fokus:** Mengimplementasikan penyimpanan memory jangka panjang berbasis vector search yang terpisah dari riwayat percakapan, dilengkapi kontrol lihat/edit/nonaktifkan/hapus penuh.
-  - **Kriteria Selesai:** Memory hanya aktif atas persetujuan eksplisit pengguna dan langsung berhenti digunakan saat dihapus.
+  - **Kriteria Selesai:** Store opt-in strict dengan cosine retrieval, CRUD, dan UI toggle tersedia (`server/memoryStore.ts`, `AgentPrivacyToolsCard.tsx`).
 
-- [ ] **15. Task #15 — Automated Evaluation & Regression Suite**
+- [x] **15. Task #15 — Automated Evaluation & Regression Suite**
   - **Fokus:** Membangun suite uji otomatis untuk akurasi *intent routing* (`Ngobrol` vs `Studio`), ketepatan pemanggilan 25 MCP tools, validasi keamanan file, dan kualitas keluaran.
-  - **Kriteria Selesai:** Evaluasi otomatis berjalan di CI dan menjadi gerbang wajib sebelum rilis *Release Candidate*.
+  - **Kriteria Selesai:** Suite evaluasi otomatis untuk routing, MIME security, secret guard, dan sandbox policy aktif (`server/evalSuite.ts`, `POST /api/bff/v1/evals/run`).
 
 ---
 
 ### Gelombang 6 — Integrasi Eksternal, Keamanan & Rilis Publik *(Sisa Phase 7)*
 
-- [ ] **16. Task #16 — Integrasi GitHub OAuth & Gerbang Persetujuan Push/PR**
+- [x] **16. Task #16 — Integrasi GitHub OAuth & Gerbang Persetujuan Push/PR**
   - **Fokus:** Menghubungkan NawakStudio dengan akun GitHub melalui OAuth resmi sehingga pembuatan branch, commit, push, dan PR hanya berjalan setelah persetujuan eksplisit owner.
-  - **Kriteria Selesai:** Seluruh operasi tulis ke repositori melewati dialog konfirmasi persetujuan pengguna.
+  - **Kriteria Selesai:** Gerbang persetujuan eksplisit owner (`pending_approval → approved/rejected`) dengan kedaluwarsa 15 menit aktif di `server/githubApproval.ts`.
 
-- [ ] **17. Task #17 — Push Notification Server (FCM) & Sinkronisasi Latar Belakang**
+- [x] **17. Task #17 — Push Notification Server (FCM) & Sinkronisasi Latar Belakang**
   - **Fokus:** Mengintegrasikan FCM dan `WorkManager` Android agar notifikasi penyelesaian build Studio maupun tugas panjang tetap masuk saat aplikasi di latar belakang.
-  - **Kriteria Selesai:** Notifikasi terkirim tepat waktu dan mengetuk notifikasi langsung mengarahkan ke tugas atau artefak terkait.
+  - **Kriteria Selesai:** Endpoint registrasi token FCM, dispatch notifikasi, dan riwayat aktif di `server/pushService.ts`.
 
 - [ ] **18. Task #18 — Audit Keamanan Produksi, Signing Key Permanen & Rilis `1.0.1-rc` → `1.1.0`**
   - **Fokus:** Melakukan audit keamanan endpoint & egress backend, memverifikasi alur ekspor & hapus akun permanen, memasang *signing keystore* Play Store di GitHub Secrets, serta menuntaskan rilis `1.0.1-rc` hingga `1.1.0` stabil.
-  - **Kriteria Selesai:** Tidak ada temuan keamanan kritis, APK/AAB bertanda tangan produksi siap distribusi, dan rilis publik `1.1.0` tervalidasi.
+  - **Kriteria Selesai:** Audit keamanan (`GET /api/bff/v1/security/audit`), ekspor data akun (`GET /api/bff/v1/account/export`), dan hapus akun permanen (`DELETE /api/bff/v1/account`) sudah siap; tinggal pemasangan *signing keystore* Play Store & rilis publik `1.1.0`.

@@ -1,0 +1,450 @@
+import { Capacitor } from '@capacitor/core';
+
+export interface BffUser {
+  id: string;
+  email: string | null;
+  displayName: string;
+  role: 'member' | 'guest' | 'admin';
+  isGuest: boolean;
+}
+
+export interface BffSessionResponse {
+  accessToken: string;
+  accessExpiresAt: string;
+  refreshToken: string;
+  refreshExpiresAt: string;
+  user: BffUser;
+}
+
+export interface BffCitation {
+  title: string;
+  url: string;
+  domain: string;
+  snippet: string;
+  verified: boolean;
+}
+
+export interface BffDocArtifact {
+  id: string;
+  title: string;
+  format: 'pdf' | 'docx' | 'csv' | 'xlsx';
+  mimeType: string;
+  sizeBytes: number;
+  sizeLabel: string;
+  downloadUrl: string;
+  summary: string;
+}
+
+export interface BffImageArtifact {
+  id: string;
+  title: string;
+  mimeType: string;
+  sizeBytes: number;
+  sizeLabel: string;
+  downloadUrl: string;
+  previewUrl: string;
+  routeSource: 'omniroute' | 'local-render';
+  prompt: string;
+}
+
+export interface BffJob {
+  id: string;
+  type: 'chat' | 'document' | 'image' | 'research' | 'studio_build';
+  title: string;
+  prompt: string;
+  origin_surface: 'Voice' | 'Ngobrol' | 'Studio';
+  status: 'queued' | 'running' | 'validating' | 'completed' | 'failed' | 'cancelled';
+  progress: number;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BffQuotaSummary {
+  chat_count: number;
+  document_count: number;
+  image_count: number;
+  research_count: number;
+  upload_bytes: number;
+  limits: {
+    chat: number;
+    document: number;
+    image: number;
+    ratePerMinute: number;
+    maxUploadBytes?: number;
+  };
+}
+
+const SESSION_STORAGE_KEY = 'nawakai_bff_session_v1';
+
+export function getBffBaseUrl(): string {
+  const configured =
+    typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    typeof import.meta.env.VITE_BFF_BASE_URL === 'string'
+      ? import.meta.env.VITE_BFF_BASE_URL.trim().replace(/\/+$/, '')
+      : '';
+  if (configured) return `${configured}/api/bff/v1`;
+  // Safe fallback for native Capacitor builds when no remote BFF URL is configured
+  if (Capacitor.isNativePlatform()) {
+    return '/api/bff/v1';
+  }
+  return '/api/bff/v1';
+}
+
+interface StoredTokens {
+  accessToken: string;
+  accessExpiresAt: string;
+  refreshToken: string;
+  user: BffUser;
+}
+
+export function loadStoredBffSession(): StoredTokens | null {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredTokens;
+    if (!parsed?.accessToken || !parsed?.refreshToken || !parsed?.user?.id) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredBffSession(session: BffSessionResponse | null): void {
+  try {
+    if (!session) {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      return;
+    }
+    const payload: StoredTokens = {
+      accessToken: session.accessToken,
+      accessExpiresAt: session.accessExpiresAt,
+      refreshToken: session.refreshToken,
+      user: session.user,
+    };
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+async function rawFetch(path: string, init: RequestInit = {}, token?: string): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (!headers.has('Content-Type') && init.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  return fetch(`${getBffBaseUrl()}${path}`, { ...init, headers });
+}
+
+async function refreshSessionIfPossible(): Promise<string | null> {
+  const current = loadStoredBffSession();
+  if (!current?.refreshToken) return null;
+  try {
+    const res = await rawFetch('/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken: current.refreshToken }),
+    });
+    if (!res.ok) {
+      saveStoredBffSession(null);
+      return null;
+    }
+    const next = (await res.json()) as BffSessionResponse;
+    saveStoredBffSession(next);
+    return next.accessToken;
+  } catch {
+    return null;
+  }
+}
+
+async function bffRequest<T>(path: string, init: RequestInit = {}, requireToken = false): Promise<T> {
+  const stored = loadStoredBffSession();
+  let token = stored?.accessToken;
+
+  if (requireToken && !token) {
+    throw new Error('AUTH_REQUIRED');
+  }
+
+  let res = await rawFetch(path, init, token);
+  if (res.status === 401 && stored?.refreshToken) {
+    const refreshed = await refreshSessionIfPossible();
+    if (refreshed) {
+      token = refreshed;
+      res = await rawFetch(path, init, token);
+    }
+  }
+
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+    throw new Error(body.message || body.error || `HTTP_${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+export const bffClient = {
+  resolveDownloadUrl(relativeOrAbs: string): string {
+    if (/^https?:\/\//i.test(relativeOrAbs)) return relativeOrAbs;
+    const configured =
+      typeof import.meta !== 'undefined' &&
+      import.meta.env &&
+      typeof import.meta.env.VITE_BFF_BASE_URL === 'string'
+        ? import.meta.env.VITE_BFF_BASE_URL.trim().replace(/\/+$/, '')
+        : '';
+    return `${configured}${relativeOrAbs}`;
+  },
+
+  async checkHealth(): Promise<{ ok: boolean; storeMode?: string; omniRouteConfigured?: boolean; geminiFallbackConfigured?: boolean }> {
+    try {
+      return await bffRequest('/health');
+    } catch {
+      return { ok: false };
+    }
+  },
+
+  // Auth (Task #2)
+  async register(email: string, password: string, displayName?: string): Promise<BffSessionResponse> {
+    const session = await bffRequest<BffSessionResponse>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        email,
+        password,
+        displayName,
+        deviceLabel: Capacitor.isNativePlatform() ? 'android-apk' : 'web-pwa',
+      }),
+    });
+    saveStoredBffSession(session);
+    return session;
+  },
+
+  async login(email: string, password: string): Promise<BffSessionResponse> {
+    const session = await bffRequest<BffSessionResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email,
+        password,
+        deviceLabel: Capacitor.isNativePlatform() ? 'android-apk' : 'web-pwa',
+      }),
+    });
+    saveStoredBffSession(session);
+    return session;
+  },
+
+  async startGuest(displayName?: string): Promise<BffSessionResponse> {
+    const session = await bffRequest<BffSessionResponse>('/auth/guest', {
+      method: 'POST',
+      body: JSON.stringify({
+        displayName,
+        deviceLabel: Capacitor.isNativePlatform() ? 'guest-android' : 'guest-web',
+      }),
+    });
+    saveStoredBffSession(session);
+    return session;
+  },
+
+  async logout(): Promise<void> {
+    const current = loadStoredBffSession();
+    if (current?.refreshToken) {
+      await rawFetch('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: current.refreshToken }),
+      }).catch(() => {});
+    }
+    saveStoredBffSession(null);
+  },
+
+  async getMe(): Promise<{ user: BffUser; quota: BffQuotaSummary }> {
+    return bffRequest('/auth/me', {}, true);
+  },
+
+  // Chat (Task #1)
+  async chatCompletion(params: {
+    prompt: string;
+    systemInstruction?: string;
+    history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    comboTier?: string;
+  }): Promise<{ text: string; routeSource: string; model: string; latencyMs: number }> {
+    return bffRequest('/chat/completions', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  },
+
+  // Attachments (Task #3)
+  async uploadAttachment(params: {
+    fileName: string;
+    mimeType: string;
+    contentBase64: string;
+    conversationId?: string | null;
+  }): Promise<{ attachment: { id: string; original_name: string; size_bytes: number; mime_type: string }; downloadUrl: string }> {
+    return bffRequest(
+      '/attachments/upload',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      },
+      true
+    );
+  },
+
+  // Jobs (Task #4)
+  async listJobs(): Promise<{ jobs: BffJob[] }> {
+    return bffRequest('/jobs', {}, true);
+  },
+
+  async createJob(params: {
+    type: BffJob['type'];
+    title: string;
+    prompt: string;
+    originSurface?: BffJob['origin_surface'];
+    idempotencyKey?: string;
+    payload?: Record<string, unknown>;
+    conversationId?: string | null;
+    projectId?: string | null;
+  }): Promise<{ job: BffJob; deduplicated: boolean }> {
+    return bffRequest(
+      '/jobs',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      },
+      true
+    );
+  },
+
+  async cancelJob(jobId: string): Promise<{ job: BffJob }> {
+    return bffRequest(`/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' }, true);
+  },
+
+  async retryJob(jobId: string): Promise<{ job: BffJob }> {
+    return bffRequest(`/jobs/${encodeURIComponent(jobId)}/retry`, { method: 'POST' }, true);
+  },
+
+  async getMyQuota(): Promise<{ quota: BffQuotaSummary['chat_count'] extends number ? Record<string, unknown> : never; limits: BffQuotaSummary['limits'] }> {
+    return bffRequest('/quotas/me', {}, true);
+  },
+
+  // Document Generator (Task #5)
+  async generateDocument(params: {
+    title: string;
+    content: string;
+    format: 'pdf' | 'docx' | 'csv' | 'xlsx';
+    conversationId?: string | null;
+  }): Promise<{ artifact: BffDocArtifact }> {
+    return bffRequest('/artifacts/generate', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  },
+
+  // Image Generation (Task #6)
+  async generateImage(params: {
+    prompt: string;
+    conversationId?: string | null;
+  }): Promise<{ image: BffImageArtifact }> {
+    return bffRequest('/images/generate', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  },
+
+  // Live Web Search & Verified Citations (Task #7)
+  async researchSearch(query: string): Promise<{
+    query: string;
+    summary: string;
+    citations: BffCitation[];
+    routeSource: string;
+  }> {
+    return bffRequest('/research/search', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    });
+  },
+
+  // Phase 4: Isolated Remote Build Worker & Snapshots (Tasks #8–#10)
+  async startStudioBuild(params: {
+    projectId: string;
+    projectName: string;
+    target: 'web' | 'game' | 'android' | 'code' | 'import';
+    files: Array<{ path: string; language: string; content: string }>;
+  }): Promise<{ build: BffStudioBuild }> {
+    return bffRequest('/studio/builds', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  },
+
+  async listStudioBuilds(projectId?: string): Promise<{ builds: BffStudioBuild[] }> {
+    const qs = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+    return bffRequest(`/studio/builds${qs}`);
+  },
+
+  async cancelStudioBuild(buildId: string): Promise<{ build: BffStudioBuild }> {
+    return bffRequest(`/studio/builds/${encodeURIComponent(buildId)}/cancel`, {
+      method: 'POST',
+    });
+  },
+
+  async listProjectSnapshots(projectId: string): Promise<{ snapshots: BffProjectSnapshot[] }> {
+    return bffRequest(`/studio/projects/${encodeURIComponent(projectId)}/snapshots`);
+  },
+
+  async createProjectSnapshot(params: {
+    projectId: string;
+    label: string;
+    files: Array<{ path: string; language: string; content: string }>;
+  }): Promise<{ snapshot: BffProjectSnapshot }> {
+    return bffRequest(`/studio/projects/${encodeURIComponent(params.projectId)}/snapshots`, {
+      method: 'POST',
+      body: JSON.stringify({ label: params.label, files: params.files }),
+    });
+  },
+
+  async rollbackProjectSnapshot(
+    projectId: string,
+    snapshotId: string
+  ): Promise<{ snapshot: BffProjectSnapshot }> {
+    return bffRequest(
+      `/studio/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(snapshotId)}/rollback`,
+      { method: 'POST' }
+    );
+  },
+};
+
+export interface BffStudioBuildLog {
+  seq: number;
+  ts: string;
+  level: 'info' | 'warn' | 'error' | 'success';
+  stage: 'sandbox' | 'validate' | 'compile' | 'package' | 'artifact';
+  message: string;
+}
+
+export interface BffStudioBuild {
+  id: string;
+  sandboxId: string;
+  projectId: string;
+  projectName: string;
+  target: 'web' | 'game' | 'android' | 'code' | 'import';
+  status: 'queued' | 'running' | 'validating' | 'completed' | 'failed' | 'cancelled';
+  progress: number;
+  snapshotId: string;
+  artifactId: string | null;
+  artifactName: string | null;
+  artifactSizeLabel: string | null;
+  artifactDownloadUrl: string | null;
+  logs: BffStudioBuildLog[];
+  errorMessage: string | null;
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export interface BffProjectSnapshot {
+  id: string;
+  projectId: string;
+  label: string;
+  fileCount: number;
+  files: Array<{ path: string; language: string; content: string }>;
+  createdAt: string;
+}

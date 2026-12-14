@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Gauge,
   Headphones,
   Keyboard,
   Layers,
@@ -57,6 +58,7 @@ import {
   subscribeVoiceHardwareEvents,
   triggerHapticLight,
 } from '../utils/nativeBridge';
+import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
 
 export const VoiceView: React.FC = () => {
@@ -119,6 +121,7 @@ export const VoiceView: React.FC = () => {
   const [speakerOn, setSpeakerOn] = useState(true);
   const [handsFreeMode, setHandsFreeMode] = useState(false);
   const [audioSheetOpen, setAudioSheetOpen] = useState(false);
+  const [calibrationOpen, setCalibrationOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [keyboardInput, setKeyboardInput] = useState('');
   const [speakingLevel, setSpeakingLevel] = useState(0);
@@ -1471,6 +1474,22 @@ export const VoiceView: React.FC = () => {
 
           <button
             type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              setCalibrationOpen(true);
+            }}
+            aria-label="Kalibrasi dan QA NawakVoice"
+            style={{
+              backgroundColor: surfacePalette.pillBg,
+              color: surfacePalette.fg,
+            }}
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
+          >
+            <Gauge className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={handleCloseOrReset}
             aria-label="Tutup atau reset sesi suara"
             style={{
@@ -1483,6 +1502,11 @@ export const VoiceView: React.FC = () => {
           </button>
         </div>
       </footer>
+
+      <VoiceCalibrationDrawer
+        open={calibrationOpen}
+        onClose={() => setCalibrationOpen(false)}
+      />
     </div>
   );
 };

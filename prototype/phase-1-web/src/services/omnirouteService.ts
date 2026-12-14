@@ -10,6 +10,7 @@ import type {
   ThinkingStep,
 } from '../types/nawakai';
 import { generateLocalAssistantPayload } from './intentRouter';
+import { bffClient, type BffCitation } from './bffClient';
 import { classifyWorkflow, type WorkflowRouteDecision } from './workflowRouter';
 
 export interface OmniRouteConfig {
@@ -45,6 +46,9 @@ export interface OmniRouteChatResult {
   codeBlock?: { language: string; code: string };
   artifact?: ArtifactSummary;
   imagePreviewLabel?: string;
+  generatedImageUrl?: string;
+  generatedImageDownloadUrl?: string;
+  citations?: BffCitation[];
 }
 
 const DEFAULT_SETTINGS_KEY = 'nawakai_vnext_phase1_v5';
@@ -481,11 +485,118 @@ export async function sendChatViaOmniRoute(params: {
   const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
 
   const safeHistory = (params.history ?? []).slice(-6);
+  const promptLower = params.prompt.toLowerCase();
+
+  // 0a. Wave 2 — Image Generation Mode via BFF
+  if (params.toolMode === 'image') {
+    try {
+      const { image } = await bffClient.generateImage({ prompt: params.prompt });
+      return {
+        content: `Gambar untuk **"${params.prompt.slice(0, 120)}"** berhasil dibuat dan disimpan.`,
+        workflow: decision.workflow,
+        comboTier: decision.comboTier,
+        routeSource: image.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
+        routeLabel: `Studio Gambar · ${image.sizeLabel}`,
+        lightTaskSubtype: decision.lightTaskSubtype,
+        thinkingSteps: buildRouteThinkingSteps(decision, 'omniroute', attachments),
+        thinkingSummary: `Gambar siap (${image.sizeLabel})`,
+        imagePreviewLabel: image.title,
+        generatedImageUrl: bffClient.resolveDownloadUrl(image.previewUrl),
+        generatedImageDownloadUrl: bffClient.resolveDownloadUrl(image.downloadUrl),
+      };
+    } catch {
+      // Fall through to standard flow
+    }
+  }
+
+  // 0b. Wave 2 — Live Web Search & Verified Citations via BFF
+  if (params.toolMode === 'research') {
+    try {
+      const research = await bffClient.researchSearch(params.prompt);
+      return {
+        content: research.summary,
+        workflow: decision.workflow,
+        comboTier: decision.comboTier,
+        routeSource: research.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
+        routeLabel:
+          research.citations.length > 0
+            ? `Riset Web · ${research.citations.length} sumber terverifikasi`
+            : 'Riset Mendalam',
+        lightTaskSubtype: decision.lightTaskSubtype,
+        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments),
+        thinkingSummary: `Riset selesai (${research.citations.length} sumber)`,
+        citations: research.citations,
+      };
+    } catch {
+      // Fall through to standard flow
+    }
+  }
+
+  // 0c. Wave 1/2 — Zero-Credential BFF Control Plane Chat
+  if (!params.signal?.aborted) {
+    try {
+      const bffRes = await bffClient.chatCompletion({
+        prompt: enrichedPrompt,
+        systemInstruction: decision.systemPrompt,
+        history: safeHistory,
+        comboTier: decision.comboTier,
+      });
+      if (bffRes.text && bffRes.routeSource !== 'local-safe') {
+        const codeBlock = extractFirstCodeBlock(bffRes.text);
+        let artifact: ArtifactSummary | undefined;
+
+        const docMatch = promptLower.match(/\b(pdf|docx|xlsx|csv)\b/);
+        if (docMatch && /(buat|ekspor|export|generate|unduh|download|jadikan|simpan)/.test(promptLower)) {
+          const fmt = docMatch[1] as 'pdf' | 'docx' | 'xlsx' | 'csv';
+          try {
+            const docRes = await bffClient.generateDocument({
+              title: params.prompt.slice(0, 48),
+              content: bffRes.text,
+              format: fmt,
+            });
+            artifact = {
+              id: docRes.artifact.id,
+              title: docRes.artifact.title,
+              kind: 'document',
+              summary: docRes.artifact.summary,
+              previewContent: bffRes.text,
+              format: fmt,
+              downloadUrl: bffClient.resolveDownloadUrl(docRes.artifact.downloadUrl),
+              sizeLabel: docRes.artifact.sizeLabel,
+              mimeType: docRes.artifact.mimeType,
+            };
+          } catch {
+            // Optional doc generation error must not block text reply
+          }
+        }
+
+        return {
+          content: bffRes.text,
+          workflow: decision.workflow,
+          comboTier: decision.comboTier,
+          routeSource: bffRes.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
+          routeLabel: `${decision.label} · ${bffRes.latencyMs} ms`,
+          lightTaskSubtype: decision.lightTaskSubtype,
+          thinkingSteps: buildRouteThinkingSteps(
+            decision,
+            bffRes.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
+            attachments
+          ),
+          thinkingSummary: `${decision.label} · Selesai (${bffRes.latencyMs} ms)`,
+          codeBlock,
+          artifact,
+        };
+      }
+    } catch {
+      // Fall through to legacy direct proxy / offline fallback
+    }
+  }
+
   const endpoints = normalizeOmniRouteEndpoints(baseUrl);
   const keys = parseApiKeys(apiKey);
 
-  // 1. Primary: OmniRoute OpenAI-Compatible Gateway (/v1/chat/completions)
-  if (omniRouteEnabled && endpoints.valid) {
+  // 1. Legacy OmniRoute Gateway (only when user manually overrides endpoint in dev settings)
+  if (omniRouteEnabled && endpoints.valid && keys.length > 0) {
     const startIdx = getNextKeyIndex(keys.length);
     const maxAttempts = Math.max(1, Math.min(keys.length || 1, 3));
     const model = resolveComboModelName(decision.comboTier);
@@ -554,7 +665,6 @@ export async function sendChatViaOmniRoute(params: {
           }
         }
 
-        // Rotate key on auth/rate-limit before falling back
         if ((res.status === 401 || res.status === 403 || res.status === 429) && attempt + 1 < maxAttempts) {
           continue;
         }

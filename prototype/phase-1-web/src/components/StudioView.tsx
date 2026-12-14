@@ -37,6 +37,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { useApp } from '../state/AppContext';
+import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
 import type { AttachmentItem, StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import {
@@ -2694,6 +2695,15 @@ export const StudioView: React.FC = () => {
                 >
                   Pipeline Verifikasi Struktur &amp; Build Studio · Memeriksa file &amp; dependensi project.
                 </div>
+
+                <StudioRemoteBuildPanel
+                  project={activeProject}
+                  onRestoreFiles={(restoredFiles) => {
+                    restoredFiles.forEach((rf) => {
+                      updateProjectFile(activeProject.id, rf.path, rf.content);
+                    });
+                  }}
+                />
 
                 <button
                   type="button"

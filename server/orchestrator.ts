@@ -1,0 +1,237 @@
+import crypto from 'node:crypto';
+import { retrieveOptInMemories } from './memoryStore.ts';
+import { generateChatCompletion } from './omnirouteClient.ts';
+import { dataStore } from './store.ts';
+import { runLiveWebResearch } from './webSearch.ts';
+
+export type ExecutionMode = 'fast_agent' | 'agentic_full';
+
+export interface OrchestratorStepTrace {
+  agent:
+    | 'Intent Analyst'
+    | 'Voice Interface Agent'
+    | 'Orchestrator'
+    | 'Planner'
+    | 'Ngobrol Specialist'
+    | 'Studio Engineer'
+    | 'Research Agent'
+    | 'Memory & Context Agent'
+    | 'QA Reviewer';
+  action: string;
+  status: 'done' | 'skipped' | 'retried' | 'failed';
+  durationMs: number;
+}
+
+export interface OrchestratorRunResult {
+  runId: string;
+  executionMode: ExecutionMode;
+  maxAgentLoops: number;
+  loopsUsed: number;
+  qaApproved: boolean;
+  qaNotes: string[];
+  output: string;
+  citations?: Array<{ title: string; url: string; domain: string; snippet: string; verified: boolean }>;
+  routeSource: string;
+  usedMemoryCount: number;
+  trace: OrchestratorStepTrace[];
+}
+
+const SECRET_LEAK_REGEX = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})/;
+
+function detectModeLocally(prompt: string, requestedMode?: string): {
+  mode: ExecutionMode;
+  intent: 'ngobrol' | 'studio' | 'research' | 'voice';
+} {
+  const lower = prompt.toLowerCase();
+  if (requestedMode === 'voice') return { mode: 'fast_agent', intent: 'voice' };
+  if (
+    requestedMode === 'research' ||
+    /(riset mendalam|cari di web|sumber terbaru|referensi valid|bandingkan berita)/.test(lower)
+  ) {
+    return { mode: 'agentic_full', intent: 'research' };
+  }
+  if (
+    requestedMode === 'studio' ||
+    /(bangun aplikasi|buatkan website|proyek studio|android apk|refactor|arsitektur)/.test(lower)
+  ) {
+    return { mode: 'agentic_full', intent: 'studio' };
+  }
+  return { mode: 'fast_agent', intent: 'ngobrol' };
+}
+
+function runIndependentQaReview(output: string, intent: string): { approved: boolean; notes: string[] } {
+  const notes: string[] = [];
+  if (!output.trim() || output.trim().length < 20) {
+    notes.push('Output terlalu pendek untuk lolos validasi QA.');
+    return { approved: false, notes };
+  }
+  if (SECRET_LEAK_REGEX.test(output)) {
+    notes.push('Terdeteksi pola kredensial sensitif — output diblokir demi keamanan.');
+    return { approved: false, notes };
+  }
+  if (intent === 'studio' && !/(langkah|file|struktur|build|komponen|```)/i.test(output)) {
+    notes.push('Output Studio perlu mencakup struktur file atau langkah teknis.');
+    return { approved: false, notes };
+  }
+  notes.push('Validasi keamanan & kelengkapan output lolos QA Reviewer.');
+  return { approved: true, notes };
+}
+
+export async function runMultiAgentOrchestrator(params: {
+  userId: string;
+  prompt: string;
+  requestedMode?: 'ngobrol' | 'studio' | 'research' | 'voice';
+}): Promise<OrchestratorRunResult> {
+  const runId = `run_${crypto.randomUUID().slice(0, 10)}`;
+  const trace: OrchestratorStepTrace[] = [];
+
+  const tIntent = Date.now();
+  const { mode, intent } = detectModeLocally(params.prompt, params.requestedMode);
+  trace.push({
+    agent: intent === 'voice' ? 'Voice Interface Agent' : 'Intent Analyst',
+    action: `Klasifikasi lokal → mode ${mode} (${intent}).`,
+    status: 'done',
+    durationMs: Math.max(1, Date.now() - tIntent),
+  });
+
+  // Opt-in Memory Agent (never reads unless user explicitly opted in)
+  const tMem = Date.now();
+  const memories = retrieveOptInMemories(params.userId, params.prompt, 3);
+  if (memories.length > 0) {
+    trace.push({
+      agent: 'Memory & Context Agent',
+      action: `Menyertakan ${memories.length} konteks memory opt-in.`,
+      status: 'done',
+      durationMs: Math.max(1, Date.now() - tMem),
+    });
+  }
+  const memoryBlock =
+    memories.length > 0
+      ? `\n\n[Konteks preferensi pengguna opt-in:\n${memories.map((m) => `- ${m.content}`).join('\n')}]`
+      : '';
+
+  if (mode === 'fast_agent') {
+    const tSpec = Date.now();
+    const res = await generateChatCompletion({
+      userId: params.userId,
+      prompt: `${params.prompt}${memoryBlock}`,
+      comboTier: 'combo-fast',
+    });
+    trace.push({
+      agent: 'Ngobrol Specialist',
+      action: 'Eksekusi jalur cepat (melewati Orchestrator & Planner).',
+      status: 'done',
+      durationMs: Math.max(1, Date.now() - tSpec),
+    });
+
+    return {
+      runId,
+      executionMode: 'fast_agent',
+      maxAgentLoops: 1,
+      loopsUsed: 1,
+      qaApproved: !SECRET_LEAK_REGEX.test(res.text),
+      qaNotes: ['Jalur cepat selesai tanpa loop tambahan.'],
+      output: SECRET_LEAK_REGEX.test(res.text) ? '[Output disensor oleh proteksi keamanan]' : res.text,
+      routeSource: res.routeSource,
+      usedMemoryCount: memories.length,
+      trace,
+    };
+  }
+
+  // agentic_full: Orchestrator -> Planner -> Specialist -> QA Reviewer (maxAgentLoops: 5)
+  const maxAgentLoops = 5;
+  const tOrch = Date.now();
+  trace.push({
+    agent: 'Orchestrator',
+    action: `Memulai koordinasi multi-agen untuk tugas ${intent}.`,
+    status: 'done',
+    durationMs: Math.max(1, Date.now() - tOrch),
+  });
+
+  const tPlan = Date.now();
+  trace.push({
+    agent: 'Planner',
+    action:
+      intent === 'studio'
+        ? 'Menyusun rencana struktur file, verifikasi keamanan, dan build.'
+        : 'Menyusun rencana pencarian web, sintesis temuan, dan sitasi.',
+    status: 'done',
+    durationMs: Math.max(1, Date.now() - tPlan),
+  });
+
+  let output = '';
+  let routeSource = 'local-safe';
+  let citations: OrchestratorRunResult['citations'];
+  let qaResult = { approved: false, notes: [] as string[] };
+  let loopsUsed = 0;
+
+  while (loopsUsed < maxAgentLoops && !qaResult.approved) {
+    loopsUsed += 1;
+    const tSpec = Date.now();
+
+    if (intent === 'research') {
+      const research = await runLiveWebResearch({ userId: params.userId, query: params.prompt });
+      output = research.summary;
+      citations = research.citations;
+      routeSource = research.routeSource;
+      trace.push({
+        agent: 'Research Agent',
+        action: `Riset web percobaan #${loopsUsed} (${research.citations.length} sitasi).`,
+        status: loopsUsed > 1 ? 'retried' : 'done',
+        durationMs: Math.max(1, Date.now() - tSpec),
+      });
+    } else {
+      const res = await generateChatCompletion({
+        userId: params.userId,
+        prompt: `${params.prompt}${memoryBlock}${
+          loopsUsed > 1 ? '\n\n[Perbaikan QA: Sertakan struktur file atau langkah teknis konkret.]' : ''
+        }`,
+        comboTier: 'combo-builder',
+      });
+      output = res.text;
+      routeSource = res.routeSource;
+      trace.push({
+        agent: 'Studio Engineer',
+        action: `Penyusunan solusi teknis percobaan #${loopsUsed}.`,
+        status: loopsUsed > 1 ? 'retried' : 'done',
+        durationMs: Math.max(1, Date.now() - tSpec),
+      });
+    }
+
+    const tQa = Date.now();
+    qaResult = runIndependentQaReview(output, intent);
+    trace.push({
+      agent: 'QA Reviewer',
+      action: qaResult.notes.join(' '),
+      status: qaResult.approved ? 'done' : 'retried',
+      durationMs: Math.max(1, Date.now() - tQa),
+    });
+
+    if (qaResult.approved || routeSource === 'local-safe') break;
+  }
+
+  await dataStore.addAuditLog({
+    user_id: params.userId,
+    job_id: null,
+    operation: `orchestrator.${mode}.${intent}`,
+    route_source: routeSource,
+    model_name: null,
+    latency_ms: trace.reduce((sum, s) => sum + s.durationMs, 0),
+    status: qaResult.approved ? 'ok' : 'fallback',
+    error_code: null,
+  });
+
+  return {
+    runId,
+    executionMode: 'agentic_full',
+    maxAgentLoops,
+    loopsUsed,
+    qaApproved: qaResult.approved,
+    qaNotes: qaResult.notes,
+    output: SECRET_LEAK_REGEX.test(output) ? '[Output disensor oleh QA Reviewer]' : output,
+    citations,
+    routeSource,
+    usedMemoryCount: memories.length,
+    trace,
+  };
+}

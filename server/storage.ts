@@ -1,0 +1,225 @@
+import crypto from 'node:crypto';
+import { serverConfig } from './config.ts';
+import { dataStore, type DbAttachment } from './store.ts';
+
+export const ALLOWED_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/svg+xml',
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/csv',
+  'text/plain',
+  'text/markdown',
+  'application/json',
+  'text/javascript',
+  'application/typescript',
+  'text/html',
+  'text/css',
+  'application/xml',
+]);
+
+export function sanitizeFileName(name: string): string {
+  const cleaned = name
+    .replace(/[/\\:*?"<>|]/g, '_')
+    .replace(/\s+/g, '_')
+    .replace(/\.{2,}/g, '.')
+    .slice(0, 120);
+  return cleaned || 'lampiran.bin';
+}
+
+export function inferAttachmentKind(mimeType: string, fileName: string): DbAttachment['kind'] {
+  const lower = fileName.toLowerCase();
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType === 'application/pdf' || lower.endsWith('.pdf')) return 'pdf';
+  if (mimeType.includes('wordprocessingml') || lower.endsWith('.docx')) return 'docx';
+  if (mimeType.includes('spreadsheetml') || lower.endsWith('.xlsx')) return 'xlsx';
+  if (mimeType === 'text/csv' || lower.endsWith('.csv')) return 'csv';
+  if (/\.(ts|tsx|js|jsx|kt|java|py|json|html|css|md|sql|sh)$/.test(lower)) return 'code';
+  return 'upload';
+}
+
+export function validateUploadMeta(mimeType: string, sizeBytes: number): { ok: boolean; error?: string } {
+  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+    return {
+      ok: false,
+      error: `Tipe file "${mimeType}" tidak diizinkan.`,
+    };
+  }
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
+    return { ok: false, error: 'Ukuran file tidak valid.' };
+  }
+  if (sizeBytes > serverConfig.maxUploadBytes) {
+    const mb = Math.round(serverConfig.maxUploadBytes / (1024 * 1024));
+    return { ok: false, error: `Ukuran file melebihi batas maksimal ${mb} MB.` };
+  }
+  return { ok: true };
+}
+
+// Local signed blob store (fallback when Supabase Storage / S3 is not configured)
+const localBlobStore = new Map<string, { buffer: Buffer; mimeType: string; fileName: string }>();
+
+export function signDownloadUrl(attachmentId: string, userId: string, ttlSeconds = 3600): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = crypto
+    .createHmac('sha256', serverConfig.signedUrlSecret)
+    .update(`${attachmentId}:${userId}:${exp}`)
+    .digest('hex')
+    .slice(0, 32);
+  return `/api/bff/v1/attachments/${encodeURIComponent(attachmentId)}/download?uid=${encodeURIComponent(userId)}&exp=${exp}&sig=${sig}`;
+}
+
+export function verifySignedDownloadParams(
+  attachmentId: string,
+  userId: string,
+  expStr: string,
+  sig: string
+): boolean {
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+  const expected = crypto
+    .createHmac('sha256', serverConfig.signedUrlSecret)
+    .update(`${attachmentId}:${userId}:${exp}`)
+    .digest('hex')
+    .slice(0, 32);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export function signUploadToken(storageKey: string, userId: string, mimeType: string, ttlSeconds = 600): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = crypto
+    .createHmac('sha256', serverConfig.signedUrlSecret)
+    .update(`up:${storageKey}:${userId}:${mimeType}:${exp}`)
+    .digest('hex')
+    .slice(0, 32);
+  return `${exp}.${sig}`;
+}
+
+export async function putObjectBuffer(params: {
+  userId: string;
+  originalName: string;
+  mimeType: string;
+  buffer: Buffer;
+  conversationId?: string | null;
+  kind?: DbAttachment['kind'];
+  metadata?: Record<string, unknown>;
+}): Promise<{ attachment: DbAttachment; downloadUrl: string }> {
+  const safeName = sanitizeFileName(params.originalName);
+  const uniqueId = crypto.randomUUID();
+  const storageKey = `${params.userId}/${uniqueId}-${safeName}`;
+  const sha256 = crypto.createHash('sha256').update(params.buffer).digest('hex');
+
+  let provider: DbAttachment['storage_provider'] = 'local';
+
+  if (serverConfig.supabaseEnabled) {
+    try {
+      const uploadRes = await fetch(
+        `${serverConfig.supabaseUrl}/storage/v1/object/${encodeURIComponent(serverConfig.supabaseStorageBucket)}/${storageKey}`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: serverConfig.supabaseServiceRoleKey,
+            Authorization: `Bearer ${serverConfig.supabaseServiceRoleKey}`,
+            'Content-Type': params.mimeType,
+            'x-upsert': 'true',
+          },
+          body: new Uint8Array(params.buffer),
+        }
+      );
+      if (uploadRes.ok) {
+        provider = 'supabase';
+      } else {
+        console.warn('[storage] Supabase upload status:', uploadRes.status, 'falling back to local');
+      }
+    } catch (err) {
+      console.warn('[storage] Supabase upload error:', (err as Error).message);
+    }
+  }
+
+  if (provider === 'local') {
+    localBlobStore.set(storageKey, {
+      buffer: params.buffer,
+      mimeType: params.mimeType,
+      fileName: safeName,
+    });
+  }
+
+  const attachment = await dataStore.createAttachment({
+    user_id: params.userId,
+    conversation_id: params.conversationId ?? null,
+    storage_provider: provider,
+    storage_key: storageKey,
+    original_name: safeName,
+    mime_type: params.mimeType,
+    size_bytes: params.buffer.length,
+    kind: params.kind || inferAttachmentKind(params.mimeType, safeName),
+    sha256_hash: sha256,
+    metadata: params.metadata || {},
+  });
+
+  await dataStore.incrementQuota(params.userId, { upload_bytes: params.buffer.length });
+
+  return {
+    attachment,
+    downloadUrl: signDownloadUrl(attachment.id, params.userId, 3600),
+  };
+}
+
+export async function getObjectBuffer(attachment: DbAttachment): Promise<Buffer | null> {
+  if (attachment.storage_provider === 'supabase' && serverConfig.supabaseEnabled) {
+    try {
+      const res = await fetch(
+        `${serverConfig.supabaseUrl}/storage/v1/object/authenticated/${encodeURIComponent(serverConfig.supabaseStorageBucket)}/${attachment.storage_key}`,
+        {
+          headers: {
+            apikey: serverConfig.supabaseServiceRoleKey,
+            Authorization: `Bearer ${serverConfig.supabaseServiceRoleKey}`,
+          },
+        }
+      );
+      if (res.ok) {
+        const ab = await res.arrayBuffer();
+        return Buffer.from(ab);
+      }
+    } catch (err) {
+      console.warn('[storage] Supabase download error:', (err as Error).message);
+    }
+  }
+  const local = localBlobStore.get(attachment.storage_key);
+  return local ? local.buffer : null;
+}
+
+export function createPresignedUploadInfo(params: {
+  userId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}): {
+  ok: boolean;
+  error?: string;
+  storageKey?: string;
+  uploadUrl?: string;
+  uploadToken?: string;
+  expiresInSeconds?: number;
+  provider?: string;
+} {
+  const validation = validateUploadMeta(params.mimeType, params.sizeBytes);
+  if (!validation.ok) return { ok: false, error: validation.error };
+
+  const safeName = sanitizeFileName(params.fileName);
+  const storageKey = `${params.userId}/${crypto.randomUUID()}-${safeName}`;
+  const uploadToken = signUploadToken(storageKey, params.userId, params.mimeType, 600);
+
+  return {
+    ok: true,
+    storageKey,
+    uploadUrl: `/api/bff/v1/attachments/upload`,
+    uploadToken,
+    expiresInSeconds: 600,
+    provider: serverConfig.supabaseEnabled ? 'supabase' : 'local',
+  };
+}

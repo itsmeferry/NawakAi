@@ -207,6 +207,18 @@ export interface ArtifactSummary {
   kind: 'document' | 'image' | 'code' | 'plan';
   summary: string;
   previewContent: string;
+  format?: 'pdf' | 'docx' | 'csv' | 'xlsx' | 'md' | 'png' | 'svg';
+  downloadUrl?: string;
+  sizeLabel?: string;
+  mimeType?: string;
+}
+
+export interface VerifiedWebCitation {
+  title: string;
+  url: string;
+  domain: string;
+  snippet: string;
+  verified: boolean;
 }
 
 export interface ChatMessage {
@@ -224,6 +236,9 @@ export interface ChatMessage {
   };
   artifact?: ArtifactSummary;
   imagePreviewLabel?: string;
+  generatedImageUrl?: string;
+  generatedImageDownloadUrl?: string;
+  citations?: VerifiedWebCitation[];
   feedback?: 'like' | 'dislike' | null;
   isPreview?: boolean;
   isError?: boolean;

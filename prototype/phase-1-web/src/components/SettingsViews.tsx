@@ -38,6 +38,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
+import { AccountAuthCard } from './AccountAuthCard';
+import { AgentPrivacyToolsCard } from './AgentPrivacyToolsCard';
 import { APP_CURRENT_VERSION, APP_VERSION_CODE } from '../services/intentRouter';
 import {
   getDefaultOmniRouteBaseUrl,
@@ -1410,6 +1412,8 @@ export const SettingsView: React.FC = () => {
     if (activeSection === 'account') {
       return (
         <div className="space-y-4">
+          <AccountAuthCard />
+          <AgentPrivacyToolsCard />
           <div
             style={{
               backgroundColor: 'var(--md-surface-container-low)',

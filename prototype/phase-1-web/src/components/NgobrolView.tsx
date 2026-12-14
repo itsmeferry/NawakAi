@@ -1486,7 +1486,44 @@ export const NgobrolView: React.FC = () => {
                         }
                       />
 
-                      {msg.imagePreviewLabel && (
+                      {msg.generatedImageUrl && (
+                        <div
+                          style={{
+                            borderColor: 'var(--md-outline-variant)',
+                            backgroundColor: 'var(--md-surface-container-low)',
+                          }}
+                          className="rounded-2xl overflow-hidden border max-w-md"
+                        >
+                          <img
+                            src={msg.generatedImageUrl}
+                            alt={msg.imagePreviewLabel || 'Gambar buatan NawakAi'}
+                            className="w-full h-auto object-cover"
+                            loading="lazy"
+                          />
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                            <span
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="truncate"
+                            >
+                              {msg.imagePreviewLabel || 'Gambar siap diunduh'}
+                            </span>
+                            {msg.generatedImageDownloadUrl && (
+                              <a
+                                href={msg.generatedImageDownloadUrl}
+                                download
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{ color: 'var(--md-primary)' }}
+                                className="font-semibold hover:underline shrink-0"
+                              >
+                                Unduh
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {!msg.generatedImageUrl && msg.imagePreviewLabel && (
                         <div className="py-1.5 flex items-center gap-2.5 bg-transparent">
                           <ImageIcon
                             style={{ color: 'var(--md-primary)' }}
@@ -1536,16 +1573,18 @@ export const NgobrolView: React.FC = () => {
                       )}
 
                       {msg.artifact && (
-                        <button
-                          type="button"
-                          onClick={() => setPreviewArtifact(msg.artifact!)}
+                        <div
                           style={{
                             borderColor: 'var(--md-outline-variant)',
                             color: 'var(--md-on-surface)',
                           }}
-                          className="w-full text-left px-3.5 py-3 rounded-2xl border hover:border-[var(--md-primary)] m3-transition m3-pressable flex items-center justify-between gap-3 bg-transparent"
+                          className="w-full px-3.5 py-3 rounded-2xl border hover:border-[var(--md-primary)] m3-transition flex items-center justify-between gap-3 bg-transparent"
                         >
-                          <div className="flex items-center gap-3 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewArtifact(msg.artifact!)}
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                          >
                             <FileText
                               style={{ color: 'var(--md-primary)' }}
                               className="w-5 h-5 shrink-0"
@@ -1561,12 +1600,68 @@ export const NgobrolView: React.FC = () => {
                                 {msg.artifact.summary}
                               </div>
                             </div>
-                          </div>
-                          <ArrowRight
+                          </button>
+                          {msg.artifact.downloadUrl ? (
+                            <a
+                              href={msg.artifact.downloadUrl}
+                              download={msg.artifact.title}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{
+                                backgroundColor: 'var(--md-primary)',
+                                color: 'var(--md-on-primary)',
+                              }}
+                              className="min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center shrink-0 m3-pressable"
+                            >
+                              Unduh
+                            </a>
+                          ) : (
+                            <ArrowRight
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="w-4 h-4 shrink-0"
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      {msg.citations && msg.citations.length > 0 && (
+                        <div
+                          style={{
+                            borderColor: 'var(--md-outline-variant)',
+                            backgroundColor: 'var(--md-surface-container-low)',
+                          }}
+                          className="rounded-2xl border p-3.5 space-y-2"
+                        >
+                          <div
                             style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="w-4 h-4 shrink-0"
-                          />
-                        </button>
+                            className="text-[11px] font-semibold uppercase tracking-wide"
+                          >
+                            Sumber Web Terverifikasi ({msg.citations.length})
+                          </div>
+                          <div className="space-y-1.5">
+                            {msg.citations.map((cit, cIdx) => (
+                              <a
+                                key={`${cit.url}-${cIdx}`}
+                                href={cit.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{
+                                  borderColor: 'var(--md-outline-variant)',
+                                  color: 'var(--md-on-surface)',
+                                }}
+                                className="block px-3 py-2 rounded-xl border hover:border-[var(--md-primary)] m3-transition text-xs"
+                              >
+                                <div className="font-semibold truncate">{cit.title}</div>
+                                <div
+                                  style={{ color: 'var(--md-primary)' }}
+                                  className="text-[11px] truncate"
+                                >
+                                  {cit.domain}
+                                </div>
+                              </a>
+                            ))}
+                          </div>
+                        </div>
                       )}
 
                       {msg.workflow === 'light_task' && (() => {

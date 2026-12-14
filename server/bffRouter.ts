@@ -1,0 +1,1057 @@
+import express from 'express';
+import { z } from 'zod';
+import {
+  hashPassword,
+  hashToken,
+  issueSessionTokens,
+  optionalAuth,
+  requireAuth,
+  verifyPassword,
+  type AuthedRequest,
+} from './auth.ts';
+import { serverConfig } from './config.ts';
+import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
+import { generateOrEditImage } from './imagePipeline.ts';
+import {
+  cancelJob,
+  checkDailyQuota,
+  checkRateLimit,
+  enqueueJob,
+  registerJobExecutor,
+  retryJob,
+} from './jobQueue.ts';
+import { generateChatCompletion } from './omnirouteClient.ts';
+import {
+  createPresignedUploadInfo,
+  getObjectBuffer,
+  putObjectBuffer,
+  signDownloadUrl,
+  validateUploadMeta,
+  verifySignedDownloadParams,
+} from './storage.ts';
+import { dataStore } from './store.ts';
+import {
+  cancelStudioBuild,
+  createProjectSnapshot,
+  getUserBuild,
+  listProjectSnapshots,
+  listUserBuilds,
+  rollbackToSnapshot,
+  startStudioBuild,
+  subscribeBuildLogs,
+  type StudioBuildTarget,
+} from './studioSandbox.ts';
+import { runAutomatedEvalSuite } from './evalSuite.ts';
+import {
+  createGitHubApprovalRequest,
+  decideGitHubApproval,
+  listGitHubApprovals,
+  type GitHubWriteAction,
+} from './githubApproval.ts';
+import {
+  addMemory,
+  clearAllMemories,
+  deleteMemory,
+  isMemoryEnabled,
+  listMemories,
+  retrieveOptInMemories,
+  setMemoryConsent,
+  updateMemory,
+} from './memoryStore.ts';
+import { runMultiAgentOrchestrator } from './orchestrator.ts';
+import {
+  listNotificationHistory,
+  registerPushDevice,
+  sendPushNotification,
+} from './pushService.ts';
+import { buildAccountExportPayload, runSecurityAudit } from './securityAudit.ts';
+import { runLiveWebResearch } from './webSearch.ts';
+
+// Register background job executors (Task #4 + Wave 2)
+registerJobExecutor('document', async (job, { setProgress }) => {
+  await setProgress(45);
+  const format = (String(job.payload.format || 'pdf') as ExportDocFormat);
+  const doc = await generateDocumentArtifact({
+    userId: job.user_id,
+    title: job.title,
+    content: String(job.payload.content || job.prompt),
+    format: ['pdf', 'docx', 'csv', 'xlsx'].includes(format) ? format : 'pdf',
+    conversationId: job.conversation_id,
+  });
+  return { result: doc as unknown as Record<string, unknown>, artifactId: doc.id };
+});
+
+registerJobExecutor('image', async (job, { setProgress }) => {
+  await setProgress(45);
+  const img = await generateOrEditImage({
+    userId: job.user_id,
+    prompt: job.prompt,
+    conversationId: job.conversation_id,
+    mode: job.payload.mode === 'edit' ? 'edit' : 'generate',
+  });
+  return { result: img as unknown as Record<string, unknown>, artifactId: img.id };
+});
+
+registerJobExecutor('research', async (job, { setProgress }) => {
+  await setProgress(50);
+  const res = await runLiveWebResearch({ userId: job.user_id, query: job.prompt });
+  return { result: res as unknown as Record<string, unknown> };
+});
+
+registerJobExecutor('chat', async (job, { setProgress }) => {
+  await setProgress(50);
+  const res = await generateChatCompletion({
+    userId: job.user_id,
+    jobId: job.id,
+    prompt: job.prompt,
+    systemInstruction:
+      typeof job.payload.systemInstruction === 'string' ? job.payload.systemInstruction : undefined,
+    comboTier: typeof job.payload.comboTier === 'string' ? job.payload.comboTier : 'combo-fast',
+  });
+  return { result: res as unknown as Record<string, unknown> };
+});
+
+export function createBffRouter(): express.Router {
+  const router = express.Router();
+
+  // -------------------------------------------------------------------------
+  // Health & Diagnostics
+  // -------------------------------------------------------------------------
+  router.get('/health', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'nawakai-bff',
+      version: '1.0.0',
+      storeMode: dataStore.mode(),
+      storageProvider: serverConfig.supabaseEnabled ? 'supabase' : 'local',
+      omniRouteConfigured: Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey),
+      geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Task #2: Authentication & Session Management
+  // -------------------------------------------------------------------------
+  const registerSchema = z.object({
+    email: z.string().email(),
+    password: z.string().min(8).max(128),
+    displayName: z.string().min(1).max(60).optional(),
+    deviceLabel: z.string().max(60).optional(),
+  });
+
+  router.post('/auth/register', async (req, res) => {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_INPUT', message: 'Email valid & password minimal 8 karakter diperlukan.' });
+      return;
+    }
+    const existing = await dataStore.findUserByEmail(parsed.data.email);
+    if (existing) {
+      res.status(409).json({ error: 'EMAIL_EXISTS', message: 'Email sudah terdaftar. Silakan masuk.' });
+      return;
+    }
+    const user = await dataStore.createUser({
+      email: parsed.data.email,
+      password_hash: hashPassword(parsed.data.password),
+      display_name: parsed.data.displayName || parsed.data.email.split('@')[0],
+      role: 'member',
+      is_guest: false,
+    });
+    const session = await issueSessionTokens(user, {
+      deviceLabel: parsed.data.deviceLabel || 'web',
+      userAgent: req.headers['user-agent'],
+      ipAddress: req.ip,
+    });
+    res.status(201).json(session);
+  });
+
+  const loginSchema = z.object({
+    email: z.string().email(),
+    password: z.string().min(1).max(128),
+    deviceLabel: z.string().max(60).optional(),
+  });
+
+  router.post('/auth/login', async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_INPUT', message: 'Email dan password wajib diisi.' });
+      return;
+    }
+    const user = await dataStore.findUserByEmail(parsed.data.email);
+    if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
+      res.status(401).json({ error: 'INVALID_CREDENTIALS', message: 'Email atau password tidak sesuai.' });
+      return;
+    }
+    const session = await issueSessionTokens(user, {
+      deviceLabel: parsed.data.deviceLabel || 'web',
+      userAgent: req.headers['user-agent'],
+      ipAddress: req.ip,
+    });
+    res.json(session);
+  });
+
+  router.post('/auth/guest', async (req, res) => {
+    const displayName =
+      typeof req.body?.displayName === 'string' && req.body.displayName.trim()
+        ? req.body.displayName.trim().slice(0, 40)
+        : 'Tamu NawakAi';
+    const guest = await dataStore.createUser({
+      email: null,
+      password_hash: null,
+      display_name: displayName,
+      role: 'guest',
+      is_guest: true,
+    });
+    const session = await issueSessionTokens(guest, {
+      deviceLabel: typeof req.body?.deviceLabel === 'string' ? req.body.deviceLabel : 'guest-web',
+      userAgent: req.headers['user-agent'],
+      ipAddress: req.ip,
+    });
+    res.status(201).json(session);
+  });
+
+  router.post('/auth/refresh', async (req, res) => {
+    const rawRefresh = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.trim() : '';
+    if (!rawRefresh) {
+      res.status(400).json({ error: 'MISSING_REFRESH_TOKEN', message: 'Refresh token diperlukan.' });
+      return;
+    }
+    const existing = await dataStore.findSessionByTokenHash(hashToken(rawRefresh));
+    if (!existing || existing.revoked_at || new Date(existing.expires_at).getTime() < Date.now()) {
+      res.status(401).json({ error: 'INVALID_REFRESH_TOKEN', message: 'Sesi sudah berakhir. Silakan masuk kembali.' });
+      return;
+    }
+    const user = await dataStore.findUserById(existing.user_id);
+    if (!user) {
+      res.status(401).json({ error: 'USER_NOT_FOUND', message: 'Akun tidak ditemukan.' });
+      return;
+    }
+    await dataStore.revokeSession(existing.id);
+    const nextSession = await issueSessionTokens(user, {
+      deviceLabel: existing.device_label,
+      userAgent: req.headers['user-agent'],
+      ipAddress: req.ip,
+    });
+    res.json(nextSession);
+  });
+
+  router.post('/auth/logout', async (req, res) => {
+    const rawRefresh = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.trim() : '';
+    if (rawRefresh) {
+      const existing = await dataStore.findSessionByTokenHash(hashToken(rawRefresh));
+      if (existing) await dataStore.revokeSession(existing.id);
+    }
+    res.json({ ok: true });
+  });
+
+  router.get('/auth/me', requireAuth, async (req: AuthedRequest, res) => {
+    const user = await dataStore.findUserById(req.auth!.sub);
+    if (!user) {
+      res.status(404).json({ error: 'USER_NOT_FOUND' });
+      return;
+    }
+    const quota = await dataStore.getQuota(user.id);
+    res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.display_name,
+        role: user.role,
+        isGuest: user.is_guest,
+      },
+      quota: {
+        ...quota,
+        limits: {
+          chat: serverConfig.dailyChatQuota,
+          document: serverConfig.dailyDocQuota,
+          image: serverConfig.dailyImageQuota,
+          ratePerMinute: serverConfig.rateLimitPerMinute,
+        },
+      },
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Task #1: Conversations & Messages CRUD + SSE Chat Streaming
+  // -------------------------------------------------------------------------
+  router.get('/conversations', requireAuth, async (req: AuthedRequest, res) => {
+    const items = await dataStore.listConversations(req.auth!.sub);
+    res.json({ conversations: items });
+  });
+
+  const convSchema = z.object({
+    id: z.string().min(1).max(120),
+    title: z.string().min(1).max(160),
+    previewText: z.string().max(500).optional(),
+    originSurface: z.enum(['Ngobrol', 'Voice', 'Home']).optional(),
+    pinned: z.boolean().optional(),
+    archived: z.boolean().optional(),
+    linkedTaskId: z.string().nullable().optional(),
+  });
+
+  router.post('/conversations', requireAuth, async (req: AuthedRequest, res) => {
+    const parsed = convSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_CONVERSATION' });
+      return;
+    }
+    const record = await dataStore.upsertConversation({
+      id: parsed.data.id,
+      user_id: req.auth!.sub,
+      title: parsed.data.title,
+      preview_text: parsed.data.previewText || '',
+      origin_surface: parsed.data.originSurface || 'Ngobrol',
+      pinned: parsed.data.pinned ?? false,
+      archived: parsed.data.archived ?? false,
+      linked_task_id: parsed.data.linkedTaskId ?? null,
+    });
+    res.status(201).json({ conversation: record });
+  });
+
+  router.patch('/conversations/:id', requireAuth, async (req: AuthedRequest, res) => {
+    const updated = await dataStore.patchConversation(req.auth!.sub, req.params.id, {
+      ...(typeof req.body?.title === 'string' ? { title: req.body.title.slice(0, 160) } : {}),
+      ...(typeof req.body?.previewText === 'string' ? { preview_text: req.body.previewText.slice(0, 500) } : {}),
+      ...(typeof req.body?.pinned === 'boolean' ? { pinned: req.body.pinned } : {}),
+      ...(typeof req.body?.archived === 'boolean' ? { archived: req.body.archived } : {}),
+    });
+    if (!updated) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+    res.json({ conversation: updated });
+  });
+
+  router.delete('/conversations/:id', requireAuth, async (req: AuthedRequest, res) => {
+    await dataStore.deleteConversation(req.auth!.sub, req.params.id);
+    res.json({ ok: true });
+  });
+
+  router.get('/conversations/:id/messages', requireAuth, async (req: AuthedRequest, res) => {
+    const messages = await dataStore.listMessages(req.auth!.sub, req.params.id);
+    res.json({ messages });
+  });
+
+  const msgSchema = z.object({
+    id: z.string().min(1).max(120),
+    role: z.enum(['user', 'assistant', 'system']),
+    content: z.string().max(24000),
+    toolMode: z.string().nullable().optional(),
+    workflow: z.string().nullable().optional(),
+    comboTier: z.string().nullable().optional(),
+    routeSource: z.string().nullable().optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+  });
+
+  router.post('/conversations/:id/messages', requireAuth, async (req: AuthedRequest, res) => {
+    const parsed = msgSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_MESSAGE' });
+      return;
+    }
+    const saved = await dataStore.upsertMessage({
+      id: parsed.data.id,
+      conversation_id: req.params.id,
+      user_id: req.auth!.sub,
+      role: parsed.data.role,
+      content: parsed.data.content,
+      tool_mode: parsed.data.toolMode ?? null,
+      workflow: parsed.data.workflow ?? null,
+      combo_tier: parsed.data.comboTier ?? null,
+      route_source: parsed.data.routeSource ?? null,
+      metadata: parsed.data.metadata ?? {},
+    });
+    res.status(201).json({ message: saved });
+  });
+
+  // Live Chat Completion (supports both authenticated & guest preview)
+  router.post('/chat/completions', optionalAuth, async (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const rl = checkRateLimit(userId);
+    if (!rl.allowed) {
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`,
+      });
+      return;
+    }
+    if (req.auth) {
+      const quota = await checkDailyQuota(req.auth.sub, 'chat');
+      if (!quota.allowed) {
+        res.status(429).json({
+          error: 'QUOTA_EXCEEDED',
+          message: `Kuota harian chat (${quota.limit}) telah tercapai.`,
+        });
+        return;
+      }
+      await dataStore.incrementQuota(req.auth.sub, { chat_count: 1 });
+    }
+
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt tidak boleh kosong.' });
+      return;
+    }
+
+    const result = await generateChatCompletion({
+      userId: req.auth?.sub,
+      prompt,
+      systemInstruction:
+        typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+      history: Array.isArray(req.body?.history) ? req.body.history : [],
+      comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
+    });
+
+    res.json(result);
+  });
+
+  // SSE Streaming Chat Endpoint
+  router.post('/chat/stream', optionalAuth, async (req: AuthedRequest, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt tidak boleh kosong.' });
+      return;
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    try {
+      const result = await generateChatCompletion({
+        userId: req.auth?.sub,
+        prompt,
+        systemInstruction:
+          typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+        history: Array.isArray(req.body?.history) ? req.body.history : [],
+        comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
+      });
+      const words = result.text.split(/(\s+)/);
+      for (let i = 0; i < words.length; i += 4) {
+        const delta = words.slice(i, i + 4).join('');
+        res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+      }
+      res.write(`data: ${JSON.stringify({ done: true, routeSource: result.routeSource, model: result.model })}\n\n`);
+      res.write('data: [DONE]\n\n');
+      res.end();
+    } catch (err) {
+      res.write(`data: ${JSON.stringify({ error: (err as Error).message || 'Stream failed' })}\n\n`);
+      res.end();
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Task #1: Studio Projects CRUD
+  // -------------------------------------------------------------------------
+  router.get('/projects', requireAuth, async (req: AuthedRequest, res) => {
+    const projects = await dataStore.listProjects(req.auth!.sub);
+    res.json({ projects });
+  });
+
+  router.post('/projects', requireAuth, async (req: AuthedRequest, res) => {
+    const body = req.body ?? {};
+    if (typeof body.id !== 'string' || typeof body.name !== 'string') {
+      res.status(400).json({ error: 'INVALID_PROJECT' });
+      return;
+    }
+    const saved = await dataStore.upsertProject({
+      id: body.id,
+      user_id: req.auth!.sub,
+      name: body.name.slice(0, 120),
+      type: ['android', 'web', 'game', 'code', 'import'].includes(body.type) ? body.type : 'web',
+      goal: typeof body.goal === 'string' ? body.goal.slice(0, 1000) : '',
+      template: typeof body.template === 'string' ? body.template : 'blank',
+      status: ['Draft', 'In progress', 'Needs review', 'Build ready'].includes(body.status)
+        ? body.status
+        : 'Draft',
+      plan_steps: Array.isArray(body.planSteps) ? body.planSteps : [],
+      files: Array.isArray(body.files) ? body.files : [],
+      logs: Array.isArray(body.logs) ? body.logs : [],
+      build_state: ['idle', 'building', 'ready'].includes(body.buildState) ? body.buildState : 'idle',
+      linked_task_id: typeof body.linkedTaskId === 'string' ? body.linkedTaskId : null,
+    });
+    res.status(201).json({ project: saved });
+  });
+
+  router.delete('/projects/:id', requireAuth, async (req: AuthedRequest, res) => {
+    await dataStore.deleteProject(req.auth!.sub, req.params.id);
+    res.json({ ok: true });
+  });
+
+  // -------------------------------------------------------------------------
+  // Task #3: Object Storage Attachments & Presigned URLs
+  // -------------------------------------------------------------------------
+  router.get('/attachments', requireAuth, async (req: AuthedRequest, res) => {
+    const items = await dataStore.listAttachments(req.auth!.sub);
+    res.json({
+      attachments: items.map((a) => ({
+        ...a,
+        downloadUrl: signDownloadUrl(a.id, req.auth!.sub, 3600),
+      })),
+    });
+  });
+
+  router.post('/attachments/presign', requireAuth, (req: AuthedRequest, res) => {
+    const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName : 'file.bin';
+    const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : 'application/octet-stream';
+    const sizeBytes = Number(req.body?.sizeBytes || 0);
+    const info = createPresignedUploadInfo({
+      userId: req.auth!.sub,
+      fileName,
+      mimeType,
+      sizeBytes,
+    });
+    if (!info.ok) {
+      res.status(400).json({ error: 'INVALID_UPLOAD', message: info.error });
+      return;
+    }
+    res.json(info);
+  });
+
+  router.post('/attachments/upload', requireAuth, async (req: AuthedRequest, res) => {
+    const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName : 'lampiran.bin';
+    const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : 'application/octet-stream';
+    const contentBase64 = typeof req.body?.contentBase64 === 'string' ? req.body.contentBase64 : '';
+    const conversationId = typeof req.body?.conversationId === 'string' ? req.body.conversationId : null;
+
+    if (!contentBase64) {
+      res.status(400).json({ error: 'EMPTY_FILE', message: 'Konten berkas tidak ditemukan.' });
+      return;
+    }
+    const cleanB64 = contentBase64.includes(',') ? contentBase64.split(',')[1] : contentBase64;
+    const buffer = Buffer.from(cleanB64, 'base64');
+    const check = validateUploadMeta(mimeType, buffer.length);
+    if (!check.ok) {
+      res.status(400).json({ error: 'UPLOAD_REJECTED', message: check.error });
+      return;
+    }
+
+    const stored = await putObjectBuffer({
+      userId: req.auth!.sub,
+      originalName: fileName,
+      mimeType,
+      buffer,
+      conversationId,
+    });
+    res.status(201).json(stored);
+  });
+
+  // Scoped signed URL download (works directly via <a href> or Capacitor Browser)
+  router.get('/attachments/:id/download', async (req, res) => {
+    const attachmentId = req.params.id;
+    const uid = String(req.query.uid || '');
+    const exp = String(req.query.exp || '');
+    const sig = String(req.query.sig || '');
+
+    if (!uid || !exp || !sig || !verifySignedDownloadParams(attachmentId, uid, exp, sig)) {
+      res.status(403).json({ error: 'INVALID_OR_EXPIRED_URL', message: 'Tautan unduhan tidak valid atau kedaluwarsa.' });
+      return;
+    }
+
+    const attachment = await dataStore.getAttachmentById(attachmentId);
+    if (!attachment || attachment.user_id !== uid) {
+      res.status(404).json({ error: 'FILE_NOT_FOUND' });
+      return;
+    }
+
+    const buffer = await getObjectBuffer(attachment);
+    if (!buffer) {
+      res.status(404).json({ error: 'BLOB_MISSING' });
+      return;
+    }
+
+    res.setHeader('Content-Type', attachment.mime_type);
+    res.setHeader('Content-Disposition', `inline; filename="${attachment.original_name}"`);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.send(buffer);
+  });
+
+  // -------------------------------------------------------------------------
+  // Task #4: Persistent Server Job Queue & Quotas
+  // -------------------------------------------------------------------------
+  router.get('/jobs', requireAuth, async (req: AuthedRequest, res) => {
+    const jobs = await dataStore.listJobs(req.auth!.sub);
+    res.json({ jobs });
+  });
+
+  router.post('/jobs', requireAuth, async (req: AuthedRequest, res) => {
+    const rl = checkRateLimit(req.auth!.sub);
+    if (!rl.allowed) {
+      res.status(429).json({ error: 'RATE_LIMITED', retryAfterSec: rl.retryAfterSec });
+      return;
+    }
+    const body = req.body ?? {};
+    const type = ['chat', 'document', 'image', 'research', 'studio_build'].includes(body.type)
+      ? body.type
+      : 'chat';
+    const out = await enqueueJob({
+      userId: req.auth!.sub,
+      type,
+      title: typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'Tugas NawakAi',
+      prompt: typeof body.prompt === 'string' ? body.prompt : '',
+      originSurface: ['Voice', 'Ngobrol', 'Studio'].includes(body.originSurface)
+        ? body.originSurface
+        : 'Ngobrol',
+      idempotencyKey: typeof body.idempotencyKey === 'string' ? body.idempotencyKey : undefined,
+      payload: typeof body.payload === 'object' && body.payload ? body.payload : {},
+      conversationId: typeof body.conversationId === 'string' ? body.conversationId : null,
+      projectId: typeof body.projectId === 'string' ? body.projectId : null,
+    });
+    res.status(out.deduplicated ? 200 : 202).json(out);
+  });
+
+  router.get('/jobs/:id', requireAuth, async (req: AuthedRequest, res) => {
+    const job = await dataStore.getJobById(req.auth!.sub, req.params.id);
+    if (!job) {
+      res.status(404).json({ error: 'JOB_NOT_FOUND' });
+      return;
+    }
+    res.json({ job });
+  });
+
+  router.post('/jobs/:id/cancel', requireAuth, async (req: AuthedRequest, res) => {
+    const job = await cancelJob(req.auth!.sub, req.params.id);
+    if (!job) {
+      res.status(404).json({ error: 'JOB_NOT_FOUND' });
+      return;
+    }
+    res.json({ job });
+  });
+
+  router.post('/jobs/:id/retry', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const job = await retryJob(req.auth!.sub, req.params.id);
+      if (!job) {
+        res.status(404).json({ error: 'JOB_NOT_FOUND' });
+        return;
+      }
+      res.json({ job });
+    } catch (err) {
+      res.status(400).json({ error: 'RETRY_LIMIT', message: (err as Error).message });
+    }
+  });
+
+  router.get('/quotas/me', requireAuth, async (req: AuthedRequest, res) => {
+    const quota = await dataStore.getQuota(req.auth!.sub);
+    res.json({
+      quota,
+      limits: {
+        chat: serverConfig.dailyChatQuota,
+        document: serverConfig.dailyDocQuota,
+        image: serverConfig.dailyImageQuota,
+        ratePerMinute: serverConfig.rateLimitPerMinute,
+        maxUploadBytes: serverConfig.maxUploadBytes,
+      },
+    });
+  });
+
+  router.get('/audit-logs', requireAuth, async (req: AuthedRequest, res) => {
+    const logs = await dataStore.listAuditLogs(req.auth!.sub, 40);
+    res.json({ logs });
+  });
+
+  // -------------------------------------------------------------------------
+  // Task #5: Server-Side Binary Document Generator (PDF, DOCX, CSV, XLSX)
+  // -------------------------------------------------------------------------
+  const docSchema = z.object({
+    title: z.string().min(1).max(120),
+    content: z.string().min(1).max(60000),
+    format: z.enum(['pdf', 'docx', 'csv', 'xlsx']),
+    conversationId: z.string().nullable().optional(),
+  });
+
+  router.post('/artifacts/generate', optionalAuth, async (req: AuthedRequest, res) => {
+    const parsed = docSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_DOCUMENT_REQUEST', message: 'Judul, konten, dan format (pdf/docx/csv/xlsx) wajib valid.' });
+      return;
+    }
+    const userId = req.auth?.sub || 'anon-preview';
+    if (req.auth) {
+      const quota = await checkDailyQuota(req.auth.sub, 'document');
+      if (!quota.allowed) {
+        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: `Kuota dokumen harian (${quota.limit}) tercapai.` });
+        return;
+      }
+    }
+    try {
+      const artifact = await generateDocumentArtifact({
+        userId,
+        title: parsed.data.title,
+        content: parsed.data.content,
+        format: parsed.data.format,
+        conversationId: parsed.data.conversationId ?? null,
+      });
+      res.status(201).json({ artifact });
+    } catch (err) {
+      res.status(500).json({ error: 'DOC_GEN_FAILED', message: (err as Error).message });
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Task #6: Image Generation & Editing Pipeline
+  // -------------------------------------------------------------------------
+  router.post('/images/generate', optionalAuth, async (req: AuthedRequest, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt gambar wajib diisi.' });
+      return;
+    }
+    const userId = req.auth?.sub || 'anon-preview';
+    if (req.auth) {
+      const quota = await checkDailyQuota(req.auth.sub, 'image');
+      if (!quota.allowed) {
+        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: `Kuota gambar harian (${quota.limit}) tercapai.` });
+        return;
+      }
+    }
+    const image = await generateOrEditImage({
+      userId,
+      prompt,
+      conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
+      mode: 'generate',
+    });
+    res.status(201).json({ image });
+  });
+
+  router.post('/images/edit', optionalAuth, async (req: AuthedRequest, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({ error: 'INVALID_PROMPT', message: 'Instruksi edit gambar wajib diisi.' });
+      return;
+    }
+    const userId = req.auth?.sub || 'anon-preview';
+    const image = await generateOrEditImage({
+      userId,
+      prompt,
+      conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
+      mode: 'edit',
+    });
+    res.status(201).json({ image });
+  });
+
+  // -------------------------------------------------------------------------
+  // Task #7: Live Web Search & Verified Citations
+  // -------------------------------------------------------------------------
+  router.post('/research/search', optionalAuth, async (req: AuthedRequest, res) => {
+    const query = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+    if (!query) {
+      res.status(400).json({ error: 'INVALID_QUERY', message: 'Pertanyaan riset wajib diisi.' });
+      return;
+    }
+    const result = await runLiveWebResearch({
+      userId: req.auth?.sub,
+      query,
+    });
+    res.json(result);
+  });
+
+  // -------------------------------------------------------------------------
+  // Phase 4 (Tasks #8–#10): Isolated Remote Build Worker, SSE Logs & Rollback
+  // -------------------------------------------------------------------------
+  router.get('/studio/builds', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
+    res.json({ builds: listUserBuilds(userId, projectId) });
+  });
+
+  router.post('/studio/builds', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const rl = checkRateLimit(userId);
+    if (!rl.allowed) {
+      res.status(429).json({ error: 'RATE_LIMITED', retryAfterSec: rl.retryAfterSec });
+      return;
+    }
+
+    const body = req.body ?? {};
+    const projectId = typeof body.projectId === 'string' && body.projectId.trim() ? body.projectId.trim() : '';
+    const projectName = typeof body.projectName === 'string' && body.projectName.trim() ? body.projectName.trim() : 'NawakStudio Project';
+    const target: StudioBuildTarget = ['web', 'game', 'android', 'code', 'import'].includes(body.target)
+      ? body.target
+      : 'web';
+    const files = Array.isArray(body.files)
+      ? body.files.filter(
+          (f: unknown): f is { path: string; language: string; content: string } =>
+            Boolean(f) &&
+            typeof f === 'object' &&
+            typeof (f as { path?: unknown }).path === 'string' &&
+            typeof (f as { content?: unknown }).content === 'string'
+        )
+      : [];
+
+    if (!projectId || files.length === 0) {
+      res.status(400).json({ error: 'INVALID_BUILD_REQUEST', message: 'Project ID dan minimal 1 file diperlukan.' });
+      return;
+    }
+
+    const out = startStudioBuild({ userId, projectId, projectName, target, files });
+    if (!out.ok || !out.build) {
+      res.status(400).json({ error: 'SANDBOX_REJECTED', message: out.error || 'Build ditolak oleh sandbox.' });
+      return;
+    }
+    res.status(202).json({ build: out.build });
+  });
+
+  router.get('/studio/builds/:buildId', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const build = getUserBuild(userId, req.params.buildId);
+    if (!build) {
+      res.status(404).json({ error: 'BUILD_NOT_FOUND' });
+      return;
+    }
+    res.json({ build });
+  });
+
+  router.get('/studio/builds/:buildId/logs', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const build = getUserBuild(userId, req.params.buildId);
+    if (!build) {
+      res.status(404).json({ error: 'BUILD_NOT_FOUND' });
+      return;
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    // Send existing buffered logs immediately
+    for (const log of build.logs) {
+      res.write(`data: ${JSON.stringify({ type: 'log', log })}\n\n`);
+    }
+    res.write(`data: ${JSON.stringify({ type: 'status', build })}\n\n`);
+
+    if (build.status === 'completed' || build.status === 'failed' || build.status === 'cancelled') {
+      res.write('data: [DONE]\n\n');
+      res.end();
+      return;
+    }
+
+    const unsub = subscribeBuildLogs(
+      build.id,
+      (log) => {
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ type: 'log', log })}\n\n`);
+        }
+      },
+      (updated) => {
+        if (res.writableEnded) return;
+        res.write(`data: ${JSON.stringify({ type: 'status', build: updated })}\n\n`);
+        if (updated.status === 'completed' || updated.status === 'failed' || updated.status === 'cancelled') {
+          res.write('data: [DONE]\n\n');
+          res.end();
+          unsub();
+        }
+      }
+    );
+
+    req.on('close', () => {
+      unsub();
+    });
+  });
+
+  router.post('/studio/builds/:buildId/cancel', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const build = cancelStudioBuild(userId, req.params.buildId);
+    if (!build) {
+      res.status(404).json({ error: 'BUILD_NOT_FOUND' });
+      return;
+    }
+    res.json({ build });
+  });
+
+  router.get('/studio/projects/:projectId/snapshots', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    res.json({ snapshots: listProjectSnapshots(userId, req.params.projectId) });
+  });
+
+  router.post('/studio/projects/:projectId/snapshots', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const files = Array.isArray(req.body?.files) ? req.body.files : [];
+    const label = typeof req.body?.label === 'string' && req.body.label.trim()
+      ? req.body.label.trim()
+      : 'Snapshot Manual';
+    const snapshot = createProjectSnapshot({
+      userId,
+      projectId: req.params.projectId,
+      label,
+      files,
+    });
+    res.status(201).json({ snapshot });
+  });
+
+  router.post('/studio/projects/:projectId/snapshots/:snapshotId/rollback', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const snap = rollbackToSnapshot(userId, req.params.projectId, req.params.snapshotId);
+    if (!snap) {
+      res.status(404).json({ error: 'SNAPSHOT_NOT_FOUND' });
+      return;
+    }
+    res.json({ snapshot: snap });
+  });
+
+  // -------------------------------------------------------------------------
+  // Phase 6 (Tasks #13–#15): Multi-Agent Orchestrator, Opt-In Memory & Evals
+  // -------------------------------------------------------------------------
+  router.post('/orchestrator/run', optionalAuth, async (req: AuthedRequest, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt wajib diisi.' });
+      return;
+    }
+    const requestedMode = ['ngobrol', 'studio', 'research', 'voice'].includes(req.body?.mode)
+      ? req.body.mode
+      : undefined;
+    const result = await runMultiAgentOrchestrator({
+      userId: req.auth?.sub || 'anon-preview',
+      prompt,
+      requestedMode,
+    });
+    res.json(result);
+  });
+
+  router.get('/memory', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    res.json({ enabled: isMemoryEnabled(userId), items: listMemories(userId) });
+  });
+
+  router.patch('/memory/consent', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const enabled = Boolean(req.body?.enabled);
+    res.json(setMemoryConsent(userId, enabled));
+  });
+
+  router.post('/memory', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const content = typeof req.body?.content === 'string' ? req.body.content : '';
+    const category = ['preference', 'project', 'fact', 'workflow'].includes(req.body?.category)
+      ? req.body.category
+      : 'preference';
+    const out = addMemory({ userId, content, category });
+    if (!out.ok) {
+      res.status(400).json({ error: 'MEMORY_REJECTED', message: out.error });
+      return;
+    }
+    res.status(201).json({ item: out.item });
+  });
+
+  router.patch('/memory/:id', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const content = typeof req.body?.content === 'string' ? req.body.content : '';
+    const updated = updateMemory(userId, req.params.id, content);
+    if (!updated) {
+      res.status(404).json({ error: 'MEMORY_NOT_FOUND' });
+      return;
+    }
+    res.json({ item: updated });
+  });
+
+  router.delete('/memory/:id', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    deleteMemory(userId, req.params.id);
+    res.json({ ok: true });
+  });
+
+  router.post('/memory/search', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const query = typeof req.body?.query === 'string' ? req.body.query : '';
+    res.json({ enabled: isMemoryEnabled(userId), items: retrieveOptInMemories(userId, query, 5) });
+  });
+
+  router.post('/evals/run', optionalAuth, (_req, res) => {
+    res.json(runAutomatedEvalSuite());
+  });
+
+  // -------------------------------------------------------------------------
+  // Phase 7 (Tasks #16–#18): GitHub Approval Gate, FCM Push & Security Audit
+  // -------------------------------------------------------------------------
+  router.get('/github/approvals', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    res.json({ approvals: listGitHubApprovals(userId) });
+  });
+
+  router.post('/github/approvals', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const repo = typeof req.body?.repo === 'string' ? req.body.repo.trim() : '';
+    const branch = typeof req.body?.branch === 'string' ? req.body.branch.trim() : 'main';
+    const summary = typeof req.body?.summary === 'string' ? req.body.summary.trim() : '';
+    const action: GitHubWriteAction = ['create_branch', 'commit', 'push', 'create_pr'].includes(req.body?.action)
+      ? req.body.action
+      : 'push';
+    if (!repo || !summary) {
+      res.status(400).json({ error: 'INVALID_APPROVAL_REQUEST', message: 'Repo dan ringkasan perubahan wajib diisi.' });
+      return;
+    }
+    const request = createGitHubApprovalRequest({ userId, repo, branch, summary, action });
+    res.status(201).json({ request });
+  });
+
+  router.post('/github/approvals/:id/approve', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const out = decideGitHubApproval(userId, req.params.id, 'approved');
+    if (!out.ok) {
+      res.status(400).json({ error: 'APPROVAL_FAILED', message: out.error });
+      return;
+    }
+    res.json({ request: out.request });
+  });
+
+  router.post('/github/approvals/:id/reject', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const out = decideGitHubApproval(userId, req.params.id, 'rejected');
+    if (!out.ok) {
+      res.status(400).json({ error: 'REJECT_FAILED', message: out.error });
+      return;
+    }
+    res.json({ request: out.request });
+  });
+
+  router.post('/notifications/register', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    const platform = req.body?.platform === 'android' ? 'android' : 'web';
+    if (!token) {
+      res.status(400).json({ error: 'INVALID_PUSH_TOKEN' });
+      return;
+    }
+    res.status(201).json({ device: registerPushDevice({ userId, token, platform }) });
+  });
+
+  router.post('/notifications/send', optionalAuth, async (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const title = typeof req.body?.title === 'string' ? req.body.title : 'NawakAi';
+    const body = typeof req.body?.body === 'string' ? req.body.body : '';
+    const targetRoute = typeof req.body?.targetRoute === 'string' ? req.body.targetRoute : 'tasks';
+    const entry = await sendPushNotification({ userId, title, body, targetRoute });
+    res.status(201).json({ notification: entry });
+  });
+
+  router.get('/notifications/history', optionalAuth, (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    res.json({ notifications: listNotificationHistory(userId) });
+  });
+
+  router.get('/security/audit', optionalAuth, (_req, res) => {
+    res.json(runSecurityAudit());
+  });
+
+  router.get('/account/export', requireAuth, async (req: AuthedRequest, res) => {
+    const payload = await buildAccountExportPayload(req.auth!.sub);
+    res.json(payload);
+  });
+
+  router.delete('/account', requireAuth, async (req: AuthedRequest, res) => {
+    if (req.body?.confirm !== 'HAPUS_AKUN') {
+      res.status(400).json({
+        error: 'CONFIRMATION_REQUIRED',
+        message: 'Kirim { confirm: "HAPUS_AKUN" } untuk menghapus data akun secara permanen.',
+      });
+      return;
+    }
+    clearAllMemories(req.auth!.sub);
+    res.json({ ok: true, deletedUserId: req.auth!.sub });
+  });
+
+  return router;
+}
