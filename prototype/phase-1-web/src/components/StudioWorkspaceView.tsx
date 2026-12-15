@@ -20,6 +20,7 @@ import { requestOmniRouteChatCompletions } from '../services/omnirouteService';
 import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
 import type { StudioProject } from '../types/nawakai';
 import { triggerHapticLight } from '../utils/nativeBridge';
+import { GeminiRichContent } from './GeminiRichContent';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
 
 interface ThinkingStep {
@@ -226,23 +227,29 @@ const WorkspaceMessageList = memo(
     messages,
     expandedProgressId,
     onToggleProgress,
+    onToast,
   }: {
     messages: WorkspaceMessage[];
     expandedProgressId: string | null;
     onToggleProgress: (id: string) => void;
+    onToast: (message: string) => void;
   }) => {
     return (
-      <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-4 pb-6 space-y-4">
+      <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-4 pb-6 space-y-5">
         {messages.map((msg) => {
           if (msg.role === 'user') {
+            const isMulti = msg.text.includes('\n') || msg.text.length > 42;
             return (
               <div key={msg.id} className="flex justify-end">
                 <div
                   style={{
-                    backgroundColor: 'var(--md-primary-container)',
-                    color: 'var(--md-on-primary-container)',
+                    backgroundColor:
+                      'color-mix(in srgb, var(--md-surface-container-high) 84%, var(--md-primary-container))',
+                    color: 'var(--md-on-surface)',
                   }}
-                  className="max-w-[85%] rounded-3xl rounded-br-lg px-4 py-3 text-[15px] leading-relaxed"
+                  className={`w-fit max-w-[85%] sm:max-w-[76%] min-w-0 text-sm sm:text-[15px] leading-[1.55] whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${
+                    isMulti ? 'rounded-[20px] px-4 py-3' : 'rounded-[22px] px-4 py-2.5'
+                  }`}
                 >
                   {msg.text}
                 </div>
@@ -254,7 +261,7 @@ const WorkspaceMessageList = memo(
           const isExpanded = expandedProgressId === msg.id;
 
           return (
-            <div key={msg.id} className="space-y-2.5">
+            <div key={msg.id} className="space-y-3">
               {hasSteps && (
                 <div
                   style={{
@@ -262,7 +269,7 @@ const WorkspaceMessageList = memo(
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="rounded-2xl border overflow-hidden"
+                  className="rounded-2xl border overflow-hidden nawak-card-surface"
                 >
                   <button
                     type="button"
@@ -311,14 +318,16 @@ const WorkspaceMessageList = memo(
                   )}
                 </div>
               )}
-              <div
-                style={{
-                  color: msg.isError ? 'var(--md-error)' : 'var(--md-on-surface)',
-                }}
-                className="text-[15px] leading-relaxed whitespace-pre-wrap px-0.5 break-words"
-              >
-                {msg.text}
-              </div>
+              {msg.isError ? (
+                <div
+                  style={{ color: 'var(--md-error)' }}
+                  className="text-[15px] leading-relaxed whitespace-pre-wrap px-0.5 break-words"
+                >
+                  {msg.text}
+                </div>
+              ) : (
+                <GeminiRichContent text={msg.text} onToast={onToast} />
+              )}
             </div>
           );
         })}
@@ -924,9 +933,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         {pane === 'chat' ? (
           <>
             <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-0 top-0 h-[60%] transition-opacity duration-500 ease-out nawak-stream-ambient-glow ${
+                isGenerating ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+            <div
               ref={scrollRef}
               style={{ scrollPaddingBottom: '176px' }}
-              className="flex-1 min-h-0 overflow-y-auto pb-44 nawak-scroll-160hz"
+              className="relative z-10 flex-1 min-h-0 overflow-y-auto pb-44 nawak-scroll-160hz"
             >
               <WorkspaceMessageList
                 messages={messages}
@@ -934,6 +949,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                 onToggleProgress={(id) =>
                   setExpandedProgressId((prev) => (prev === id ? null : id))
                 }
+                onToast={onToast}
               />
 
               {/* Real-Time Dynamic Thinking Loader */}

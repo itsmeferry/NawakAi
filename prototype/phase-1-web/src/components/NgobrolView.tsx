@@ -14,6 +14,7 @@ import {
   Columns2,
   Compass,
   Copy,
+  Download,
   FileText,
   FolderSearch,
   Home,
@@ -22,10 +23,13 @@ import {
   Layers,
   Lightbulb,
   ListTodo,
+  Maximize2,
   Menu,
   MessageCircle,
   Mic,
+  MonitorSmartphone,
   MoreHorizontal,
+  MoreVertical,
   Paperclip,
   PenLine,
   Plus,
@@ -58,44 +62,8 @@ import {
 import { AttachmentPill } from './AttachmentPill';
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { DictationWaveformBar } from './DictationWaveformBar';
+import { GeminiCodeBlock, GeminiRichContent } from './GeminiRichContent';
 import { SkillMentionPopover, type MentionSkillItem } from './SkillMentionPopover';
-
-const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-          return (
-            <strong key={i} className="font-semibold [overflow-wrap:anywhere]">
-              {part.slice(2, -2)}
-            </strong>
-          );
-        }
-        if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-          return (
-            <code
-              key={i}
-              style={{
-                color: 'var(--md-primary)',
-                borderColor: 'var(--md-outline-variant)',
-              }}
-              className="px-1.5 py-0.5 rounded-md border font-mono text-[0.88em] bg-transparent break-words [overflow-wrap:anywhere]"
-            >
-              {part.slice(1, -1)}
-            </code>
-          );
-        }
-        return <React.Fragment key={i}>{part}</React.Fragment>;
-      })}
-    </>
-  );
-};
-
-interface AssistantRichContentProps {
-  text: string;
-  onToggleChecklist?: (lineIndex: number) => void;
-}
 
 function getChecklistStats(text: string): { total: number; done: number } {
   const lines = text.split('\n');
@@ -110,91 +78,6 @@ function getChecklistStats(text: string): { total: number; done: number } {
   }
   return { total, done };
 }
-
-const AssistantRichContent: React.FC<AssistantRichContentProps> = ({
-  text,
-  onToggleChecklist,
-}) => {
-  const lines = text.split('\n');
-  const hasChecklist = lines.some((l) => /^\s*-\s*\[([ xX])\]\s+.+$/.test(l));
-
-  if (!hasChecklist) {
-    return (
-      <div
-        style={{ color: 'var(--md-on-background)' }}
-        className="w-full min-w-0 text-[15px] leading-[1.7] whitespace-pre-line break-words [overflow-wrap:anywhere] bg-transparent"
-      >
-        <FormattedInlineText text={text} />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      style={{ color: 'var(--md-on-background)' }}
-      className="w-full min-w-0 text-[15px] leading-[1.65] space-y-1.5 bg-transparent"
-    >
-      {lines.map((line, idx) => {
-        const match = line.match(/^\s*-\s*\[([ xX])\]\s+(.+)$/);
-        if (match) {
-          const checked = match[1].toLowerCase() === 'x';
-          const labelText = match[2];
-          return (
-            <button
-              key={`chk-${idx}`}
-              type="button"
-              role="checkbox"
-              aria-checked={checked}
-              onClick={() => onToggleChecklist?.(idx)}
-              style={{
-                backgroundColor: checked
-                  ? 'var(--md-surface-container)'
-                  : 'var(--md-surface-container-low)',
-                borderColor: checked ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-              }}
-              className="w-full text-left px-3 py-2.5 rounded-2xl border flex items-start gap-2.5 nawak-row-interactive m3-transition touch-manipulation"
-            >
-              <span
-                style={
-                  checked
-                    ? {
-                        backgroundColor: 'var(--md-primary)',
-                        borderColor: 'var(--md-primary)',
-                        color: 'var(--md-on-primary)',
-                      }
-                    : {
-                        borderColor: 'var(--md-outline)',
-                        backgroundColor: 'transparent',
-                      }
-                }
-                className="mt-0.5 w-[18px] h-[18px] rounded-[6px] border-2 inline-flex items-center justify-center shrink-0 m3-transition"
-              >
-                {checked && <Check className="w-3 h-3 stroke-[3]" />}
-              </span>
-              <span
-                className={`min-w-0 flex-1 break-words [overflow-wrap:anywhere] ${
-                  checked ? 'line-through opacity-60' : ''
-                }`}
-              >
-                <FormattedInlineText text={labelText} />
-              </span>
-            </button>
-          );
-        }
-
-        if (!line.trim()) {
-          return <div key={`sp-${idx}`} className="h-1.5" />;
-        }
-
-        return (
-          <div key={`ln-${idx}`} className="break-words [overflow-wrap:anywhere]">
-            <FormattedInlineText text={line} />
-          </div>
-        );
-      })}
-    </div>
-  );
-};
 
 interface UserMessageBubbleProps {
   content: string;
@@ -233,13 +116,14 @@ const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({ content, reducedM
   return (
     <div
       style={{
-        backgroundColor: 'var(--md-chat-user-bubble)',
-        color: 'var(--md-on-chat-user-bubble)',
+        backgroundColor:
+          'color-mix(in srgb, var(--md-surface-container-high) 84%, var(--md-primary-container))',
+        color: 'var(--md-on-surface)',
       }}
-      className={`w-fit max-w-[86%] sm:max-w-[78%] min-w-0 shadow-xs transition-[border-radius] duration-200 ${
+      className={`w-fit max-w-[85%] sm:max-w-[76%] min-w-0 transition-[border-radius] duration-200 ${
         isMultiLine || isCollapsible
-          ? 'rounded-[28px] px-5 pt-3.5 pb-3'
-          : 'rounded-full px-5 py-2.5'
+          ? 'rounded-[20px] px-4 pt-3 pb-2.5'
+          : 'rounded-[22px] px-4 py-2.5'
       }`}
     >
       <div
@@ -261,7 +145,7 @@ const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({ content, reducedM
       </div>
 
       {isCollapsible && (
-        <div className="flex justify-end pt-1.5 -mr-1 -mb-0.5">
+        <div className="flex justify-end pt-1 -mr-1 -mb-0.5">
           <button
             type="button"
             onClick={() => {
@@ -271,10 +155,10 @@ const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({ content, reducedM
             aria-expanded={expanded}
             aria-label={expanded ? 'Ciutkan teks pesan' : 'Lihat seluruh isi pesan'}
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--md-on-chat-user-bubble) 18%, transparent)',
-              color: 'var(--md-on-chat-user-bubble)',
+              backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 10%, transparent)',
+              color: 'var(--md-on-surface-variant)',
             }}
-            className="w-8 h-7 rounded-full inline-flex items-center justify-center hover:brightness-110 m3-transition m3-pressable touch-manipulation"
+            className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:brightness-95 m3-transition m3-pressable touch-manipulation"
           >
             <ChevronDown
               className={`w-4 h-4 transition-transform duration-200 ${
@@ -874,6 +758,14 @@ export const NgobrolView: React.FC = () => {
         className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-35"
       />
 
+      {/* Temporary Streaming Ambient Background Glow (fades smoothly when complete) */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 top-0 h-[64%] transition-opacity duration-500 ease-out nawak-stream-ambient-glow ${
+          isActiveConvGenerating ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+
       {/* Clean Borderless Centered Header: ≡ | Ngobrol | ⋯ */}
       <header className="relative z-40 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
         <div className="flex items-center justify-start">
@@ -1237,585 +1129,653 @@ export const NgobrolView: React.FC = () => {
                     className="absolute top-0 left-0 w-full min-w-0 pb-6"
                   >
                     {msg.role === 'user' ? (
-                <div className="flex flex-col items-end gap-2 w-full min-w-0">
-                  {msg.attachments && msg.attachments.length > 0 && (
-                    <div className="flex flex-wrap justify-end gap-2 max-w-[85%]">
-                      {msg.attachments.map((att) =>
-                        att.type === 'image' && att.previewDataUrl ? (
-                          <button
-                            key={att.id}
-                            type="button"
-                            onClick={() =>
-                              setPreviewImageModal({ name: att.name, url: att.previewDataUrl! })
-                            }
-                            style={{ borderColor: 'var(--md-outline-variant)' }}
-                            className="w-24 h-24 rounded-2xl overflow-hidden border shadow-xs m3-pressable"
-                          >
-                            <img
-                              src={att.previewDataUrl}
-                              alt={att.name}
-                              className="w-full h-full object-cover"
-                            />
-                          </button>
-                        ) : (
-                          <div
-                            key={att.id}
-                            style={{
-                              backgroundColor: 'var(--md-surface-container-low)',
-                              borderColor: 'var(--md-outline-variant)',
-                              color: 'var(--md-on-surface)',
-                            }}
-                            className="p-2.5 rounded-2xl border shadow-xs flex items-center gap-2.5 max-w-[230px]"
-                          >
-                            <div
-                              style={{
-                                backgroundColor: 'var(--md-primary-container)',
-                                color: 'var(--md-on-primary-container)',
-                              }}
-                              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                            >
-                              {att.type === 'image' ? (
-                                <ImageIcon className="w-4 h-4" />
-                              ) : att.type === 'code' ? (
-                                <Code2 className="w-4 h-4" />
-                              ) : (
-                                <Paperclip className="w-4 h-4" />
+                      <div className="flex flex-col items-end gap-2 w-full min-w-0">
+                        {msg.attachments && msg.attachments.length > 0 && (() => {
+                          const imageAtts = msg.attachments.filter(
+                            (att) => att.type === 'image' && Boolean(att.previewDataUrl)
+                          );
+                          const docAtts = msg.attachments.filter(
+                            (att) => !(att.type === 'image' && Boolean(att.previewDataUrl))
+                          );
+                          return (
+                            <div className="flex flex-col items-end gap-1.5 max-w-[86%] sm:max-w-[76%]">
+                              {imageAtts.length > 0 && (
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  {imageAtts.map((att) => (
+                                    <button
+                                      key={att.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setPreviewImageModal({
+                                          name: att.name,
+                                          url: att.previewDataUrl!,
+                                        })
+                                      }
+                                      style={{
+                                        borderColor:
+                                          'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+                                      }}
+                                      className="w-24 h-24 sm:w-28 sm:h-28 rounded-[18px] overflow-hidden border m3-pressable touch-manipulation"
+                                    >
+                                      <img
+                                        src={att.previewDataUrl}
+                                        alt={att.name}
+                                        className="w-full h-full object-cover"
+                                        loading="lazy"
+                                      />
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                              {docAtts.length > 0 && (
+                                <div className="flex flex-wrap justify-end gap-1.5">
+                                  {docAtts.map((att) => (
+                                    <div
+                                      key={att.id}
+                                      style={{
+                                        backgroundColor: 'var(--md-surface-container-high)',
+                                        color: 'var(--md-on-surface)',
+                                      }}
+                                      className="h-12 px-3 rounded-[16px] flex items-center gap-2.5 min-w-[144px] max-w-[224px] nawak-card-surface"
+                                    >
+                                      <div
+                                        style={{
+                                          backgroundColor: 'var(--md-primary-container)',
+                                          color: 'var(--md-on-primary-container)',
+                                        }}
+                                        className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+                                      >
+                                        {att.type === 'image' ? (
+                                          <ImageIcon className="w-3.5 h-3.5" />
+                                        ) : att.type === 'code' ? (
+                                          <Code2 className="w-3.5 h-3.5" />
+                                        ) : att.type === 'pdf' || att.type === 'doc' ? (
+                                          <FileText className="w-3.5 h-3.5" />
+                                        ) : (
+                                          <Paperclip className="w-3.5 h-3.5" />
+                                        )}
+                                      </div>
+                                      <div className="min-w-0 text-left">
+                                        <div className="text-xs font-medium truncate leading-tight">
+                                          {att.name}
+                                        </div>
+                                        <div
+                                          style={{ color: 'var(--md-on-surface-variant)' }}
+                                          className="text-[10.5px] uppercase tracking-wide truncate leading-tight mt-0.5"
+                                        >
+                                          {att.type} · {att.sizeLabel}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
                               )}
                             </div>
-                            <div className="min-w-0 text-left">
-                              <div className="text-xs font-medium truncate">{att.name}</div>
-                              <div
-                                style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-[11px]"
-                              >
-                                {att.sizeLabel}
-                              </div>
-                            </div>
-                          </div>
-                        )
-                      )}
-                    </div>
-                  )}
+                          );
+                        })()}
 
-                  {msg.toolMode && (
-                    <span
-                      style={{
-                        backgroundColor: 'var(--md-secondary-container)',
-                        color: 'var(--md-on-secondary-container)',
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
-                    >
-                      {toolModeMeta[msg.toolMode].label}
-                    </span>
-                  )}
-
-                  {/* Android 17 Full-Rounded Gemini User Bubble (Collapsible for Long Prompts) */}
-                  <UserMessageBubble content={msg.content} reducedMotion={reducedMotion} />
-                </div>
-              ) : (
-                /* Assistant Message: Pure Background-Free Canvas Prose + Gemini Action Row */
-                <div className="space-y-3 bg-transparent w-full min-w-0">
-                  {msg.isError ? (
-                    <div className="space-y-2.5 py-1 bg-transparent w-full min-w-0">
-                      <div
-                        style={{ color: 'var(--md-error)' }}
-                        className="flex items-center gap-2 text-sm font-semibold"
-                      >
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>Gagal memuat balasan</span>
-                      </div>
-                      <p
-                        style={{ color: 'var(--md-on-surface)' }}
-                        className="text-sm sm:text-[15px] leading-relaxed break-words [overflow-wrap:anywhere]"
-                      >
-                        {msg.content}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => retryLastMessage(activeConv!.id)}
-                        style={{
-                          backgroundColor: 'var(--md-error)',
-                          color: 'var(--md-on-error)',
-                        }}
-                        className="min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        Coba lagi
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      {/* Pure Background-Free Unboxed Prose + Interactive Checklists Directly on Canvas */}
-                      {false && settings.showRouteInfo && msg.routeLabel && (
-                        <div
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="flex items-center gap-1.5 text-[11px] font-medium opacity-85"
-                        >
+                        {msg.toolMode && (
                           <span
                             style={{
-                              backgroundColor:
-                                msg.routeSource === 'omniroute'
-                                  ? 'var(--md-success)'
-                                  : msg.routeSource === 'gemini-direct'
-                                    ? 'var(--md-primary)'
-                                    : 'var(--md-outline)',
+                              backgroundColor: 'var(--md-secondary-container)',
+                              color: 'var(--md-on-secondary-container)',
                             }}
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                          />
-                          <span className="truncate">{msg.routeLabel}</span>
-                        </div>
-                      )}
-
-                      <AssistantRichContent
-                        text={msg.content}
-                        onToggleChecklist={(lineIndex) =>
-                          toggleChecklistItemInMessage(activeConv!.id, msg.id, lineIndex)
-                        }
-                      />
-
-                      {msg.generatedImageUrl && (
-                        <div
-                          style={{
-                            borderColor: 'var(--md-outline-variant)',
-                            backgroundColor: 'var(--md-surface-container-low)',
-                          }}
-                          className="rounded-2xl overflow-hidden border max-w-md"
-                        >
-                          <img
-                            src={msg.generatedImageUrl}
-                            alt={msg.imagePreviewLabel || 'Gambar buatan NawakAi'}
-                            className="w-full h-auto object-cover"
-                            loading="lazy"
-                          />
-                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                            <span
-                              style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="truncate"
-                            >
-                              {msg.imagePreviewLabel || 'Gambar siap diunduh'}
-                            </span>
-                            {msg.generatedImageDownloadUrl && (
-                              <a
-                                href={msg.generatedImageDownloadUrl}
-                                download
-                                target="_blank"
-                                rel="noreferrer"
-                                style={{ color: 'var(--md-primary)' }}
-                                className="font-semibold hover:underline shrink-0"
-                              >
-                                Unduh
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {!msg.generatedImageUrl && msg.imagePreviewLabel && (
-                        <div className="py-1.5 flex items-center gap-2.5 bg-transparent">
-                          <ImageIcon
-                            style={{ color: 'var(--md-primary)' }}
-                            className="w-4 h-4 shrink-0"
-                          />
-                          <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                            {msg.imagePreviewLabel}
-                          </div>
-                        </div>
-                      )}
-
-                      {msg.codeBlock && (
-                        <div
-                          data-no-drawer-swipe="true"
-                          style={{
-                            borderColor: 'var(--md-outline-variant)',
-                            backgroundColor: 'var(--md-surface-container-lowest)',
-                          }}
-                          className="rounded-2xl overflow-hidden border"
-                        >
-                          <div
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              borderColor: 'var(--md-outline-variant)',
-                              color: 'var(--md-on-surface-variant)',
-                            }}
-                            className="px-3.5 py-2 border-b flex items-center justify-between text-xs"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
                           >
-                            <span className="font-mono">{msg.codeBlock.language}</span>
+                            {toolModeMeta[msg.toolMode].label}
+                          </span>
+                        )}
+
+                        {/* Gemini Soft Tonal Right-Aligned User Capsule */}
+                        <UserMessageBubble content={msg.content} reducedMotion={reducedMotion} />
+                      </div>
+                    ) : (
+                      /* Assistant Message: Pure Background-Free Canvas Prose + Gemini Action Row */
+                      <div className="space-y-3 bg-transparent w-full min-w-0">
+                        {msg.isError ? (
+                          <div className="space-y-2.5 py-1 bg-transparent w-full min-w-0">
+                            <div
+                              style={{ color: 'var(--md-error)' }}
+                              className="flex items-center gap-2 text-sm font-semibold"
+                            >
+                              <AlertCircle className="w-4 h-4 shrink-0" />
+                              <span>Gagal memuat balasan</span>
+                            </div>
+                            <p
+                              style={{ color: 'var(--md-on-surface)' }}
+                              className="text-sm sm:text-[15px] leading-relaxed break-words [overflow-wrap:anywhere]"
+                            >
+                              {msg.content}
+                            </p>
                             <button
                               type="button"
-                              onClick={() => handleCopy(`${msg.id}-code`, msg.codeBlock!.code)}
-                              style={{ color: 'var(--md-primary)' }}
-                              className="inline-flex items-center gap-1 font-medium hover:underline"
+                              onClick={() => retryLastMessage(activeConv!.id)}
+                              style={{
+                                backgroundColor: 'var(--md-error)',
+                                color: 'var(--md-on-error)',
+                              }}
+                              className="min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
                             >
-                              <Copy className="w-3.5 h-3.5" />
-                              Salin kode
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              Coba lagi
                             </button>
                           </div>
-                          <pre
-                            style={{ color: 'var(--md-on-surface)' }}
-                            className="p-3.5 text-xs font-mono overflow-x-auto leading-relaxed"
-                          >
-                            <code>{msg.codeBlock.code}</code>
-                          </pre>
-                        </div>
-                      )}
+                        ) : (
+                          <>
+                            {/* Compact Collapsible Thinking Row for Ngobrol */}
+                            {msg.thinkingSteps && msg.thinkingSteps.length > 0 && (() => {
+                              const isThinkingOpen = Boolean(expandedThinkingMap[msg.id]);
+                              return (
+                                <div className="bg-transparent">
+                                  <button
+                                    type="button"
+                                    aria-expanded={isThinkingOpen}
+                                    onClick={() => {
+                                      void triggerHapticLight(reducedMotion);
+                                      setExpandedThinkingMap((prev) => ({
+                                        ...prev,
+                                        [msg.id]: !prev[msg.id],
+                                      }));
+                                    }}
+                                    style={{ color: 'var(--md-on-surface-variant)' }}
+                                    className="inline-flex items-center gap-1.5 py-1 pr-2 rounded-lg text-xs font-medium hover:opacity-100 opacity-85 m3-transition touch-manipulation"
+                                  >
+                                    <Sparkles
+                                      style={{ color: 'var(--md-primary)' }}
+                                      className="w-3.5 h-3.5 shrink-0"
+                                    />
+                                    <span>
+                                      {isThinkingOpen
+                                        ? 'Sembunyikan proses berpikir'
+                                        : 'Tampilkan proses berpikir'}
+                                    </span>
+                                    <ChevronDown
+                                      className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                                        isThinkingOpen ? 'rotate-180' : 'rotate-0'
+                                      }`}
+                                    />
+                                  </button>
 
-                      {msg.artifact && (
-                        <div
-                          style={{
-                            borderColor: 'var(--md-outline-variant)',
-                            color: 'var(--md-on-surface)',
-                          }}
-                          className="w-full px-3.5 py-3 rounded-2xl border hover:border-[var(--md-primary)] m3-transition flex items-center justify-between gap-3 bg-transparent"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setPreviewArtifact(msg.artifact!)}
-                            className="flex items-center gap-3 min-w-0 flex-1 text-left"
-                          >
-                            <FileText
-                              style={{ color: 'var(--md-primary)' }}
-                              className="w-5 h-5 shrink-0"
+                                  {isThinkingOpen && (
+                                    <div
+                                      style={{
+                                        borderColor: 'var(--md-outline-variant)',
+                                        color: 'var(--md-on-surface-variant)',
+                                      }}
+                                      className="mt-1.5 mb-1 pl-3 border-l-2 space-y-2"
+                                    >
+                                      {msg.thinkingSteps.map((step) => (
+                                        <div key={step.id} className="text-xs leading-relaxed">
+                                          <div
+                                            style={{ color: 'var(--md-on-surface)' }}
+                                            className="font-medium"
+                                          >
+                                            {step.title}
+                                          </div>
+                                          <div className="opacity-85">{step.detail}</div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+
+                            {/* Pure Background-Free Unboxed Prose, Tables, Code Blocks & Checklists */}
+                            <GeminiRichContent
+                              text={msg.content}
+                              onToggleChecklist={(lineIndex) =>
+                                toggleChecklistItemInMessage(activeConv!.id, msg.id, lineIndex)
+                              }
+                              onToast={showToast}
                             />
-                            <div className="min-w-0">
-                              <div className="text-xs sm:text-sm font-semibold truncate">
-                                {msg.artifact.title}
+
+                            {/* Edge-to-Edge AI Image with Corner Enlarge & Download Controls */}
+                            {msg.generatedImageUrl && (
+                              <div className="space-y-1.5">
+                                <div className="relative w-full rounded-[20px] overflow-hidden">
+                                  <img
+                                    src={msg.generatedImageUrl}
+                                    alt={msg.imagePreviewLabel || 'Gambar buatan NawakAi'}
+                                    className="w-full h-auto block object-cover"
+                                    loading="lazy"
+                                  />
+                                  <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPreviewImageModal({
+                                          name: msg.imagePreviewLabel || 'Gambar buatan NawakAi',
+                                          url: msg.generatedImageUrl!,
+                                        })
+                                      }
+                                      aria-label="Perbesar gambar"
+                                      style={{
+                                        backgroundColor: 'rgba(12, 16, 24, 0.64)',
+                                        color: '#FFFFFF',
+                                      }}
+                                      className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
+                                    >
+                                      <Maximize2 className="w-4 h-4" />
+                                    </button>
+                                    <a
+                                      href={msg.generatedImageDownloadUrl || msg.generatedImageUrl}
+                                      download
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      aria-label="Unduh gambar"
+                                      style={{
+                                        backgroundColor: 'rgba(12, 16, 24, 0.64)',
+                                        color: '#FFFFFF',
+                                      }}
+                                      className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
+                                    >
+                                      <Download className="w-4 h-4" />
+                                    </a>
+                                  </div>
+                                </div>
+                                {msg.imagePreviewLabel && (
+                                  <p
+                                    style={{ color: 'var(--md-on-surface-variant)' }}
+                                    className="text-xs px-0.5 truncate"
+                                  >
+                                    {msg.imagePreviewLabel}
+                                  </p>
+                                )}
                               </div>
+                            )}
+
+                            {!msg.generatedImageUrl && msg.imagePreviewLabel && (
+                              <div className="py-1 flex items-center gap-2 bg-transparent">
+                                <ImageIcon
+                                  style={{ color: 'var(--md-primary)' }}
+                                  className="w-4 h-4 shrink-0"
+                                />
+                                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                                  {msg.imagePreviewLabel}
+                                </div>
+                              </div>
+                            )}
+
+                            {msg.codeBlock && (
+                              <GeminiCodeBlock
+                                language={msg.codeBlock.language}
+                                code={msg.codeBlock.code}
+                                onCopied={showToast}
+                              />
+                            )}
+
+                            {msg.artifact && (
                               <div
-                                style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-xs truncate"
-                              >
-                                {msg.artifact.summary}
-                              </div>
-                            </div>
-                          </button>
-                          {msg.artifact.downloadUrl ? (
-                            <a
-                              href={msg.artifact.downloadUrl}
-                              download={msg.artifact.title}
-                              target="_blank"
-                              rel="noreferrer"
-                              style={{
-                                backgroundColor: 'var(--md-primary)',
-                                color: 'var(--md-on-primary)',
-                              }}
-                              className="min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center shrink-0 m3-pressable"
-                            >
-                              Unduh
-                            </a>
-                          ) : (
-                            <ArrowRight
-                              style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="w-4 h-4 shrink-0"
-                            />
-                          )}
-                        </div>
-                      )}
-
-                      {msg.citations && msg.citations.length > 0 && (
-                        <div
-                          style={{
-                            borderColor: 'var(--md-outline-variant)',
-                            backgroundColor: 'var(--md-surface-container-low)',
-                          }}
-                          className="rounded-2xl border p-3.5 space-y-2"
-                        >
-                          <div
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-[11px] font-semibold uppercase tracking-wide"
-                          >
-                            Sumber Web Terverifikasi ({msg.citations.length})
-                          </div>
-                          <div className="space-y-1.5">
-                            {msg.citations.map((cit, cIdx) => (
-                              <a
-                                key={`${cit.url}-${cIdx}`}
-                                href={cit.url}
-                                target="_blank"
-                                rel="noreferrer"
                                 style={{
                                   borderColor: 'var(--md-outline-variant)',
                                   color: 'var(--md-on-surface)',
                                 }}
-                                className="block px-3 py-2 rounded-xl border hover:border-[var(--md-primary)] m3-transition text-xs"
+                                className="w-full px-3.5 py-3 rounded-2xl border hover:border-[var(--md-primary)] m3-transition flex items-center justify-between gap-3 bg-transparent"
                               >
-                                <div className="font-semibold truncate">{cit.title}</div>
-                                <div
-                                  style={{ color: 'var(--md-primary)' }}
-                                  className="text-[11px] truncate"
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewArtifact(msg.artifact!)}
+                                  className="flex items-center gap-3 min-w-0 flex-1 text-left"
                                 >
-                                  {cit.domain}
-                                </div>
-                              </a>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {msg.workflow === 'light_task' && (() => {
-                        const stats = getChecklistStats(msg.content);
-                        return (
-                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(`${msg.id}-light`, msg.content)}
-                              style={{
-                                backgroundColor: 'var(--md-surface-container-low)',
-                                borderColor: 'var(--md-outline-variant)',
-                                color:
-                                  copiedId === `${msg.id}-light`
-                                    ? 'var(--md-success)'
-                                    : 'var(--md-on-surface)',
-                              }}
-                              className="min-h-[32px] px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
-                            >
-                              {copiedId === `${msg.id}-light` ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                              <span>
-                                {copiedId === `${msg.id}-light` ? 'Tersalin' : 'Salin hasil'}
-                              </span>
-                            </button>
-                            {stats.total > 0 && (
-                              <span
-                                style={{
-                                  backgroundColor: 'var(--md-primary-container)',
-                                  color: 'var(--md-on-primary-container)',
-                                }}
-                                className="min-h-[28px] px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
-                              >
-                                <ListTodo className="w-3 h-3" />
-                                {stats.done}/{stats.total} selesai
-                              </span>
+                                  <FileText
+                                    style={{ color: 'var(--md-primary)' }}
+                                    className="w-5 h-5 shrink-0"
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="text-xs sm:text-sm font-semibold truncate">
+                                      {msg.artifact.title}
+                                    </div>
+                                    <div
+                                      style={{ color: 'var(--md-on-surface-variant)' }}
+                                      className="text-xs truncate"
+                                    >
+                                      {msg.artifact.summary}
+                                    </div>
+                                  </div>
+                                </button>
+                                {msg.artifact.downloadUrl ? (
+                                  <a
+                                    href={msg.artifact.downloadUrl}
+                                    download={msg.artifact.title}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                      backgroundColor: 'var(--md-primary)',
+                                      color: 'var(--md-on-primary)',
+                                    }}
+                                    className="min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center shrink-0 m3-pressable"
+                                  >
+                                    Unduh
+                                  </a>
+                                ) : (
+                                  <ArrowRight
+                                    style={{ color: 'var(--md-on-surface-variant)' }}
+                                    className="w-4 h-4 shrink-0"
+                                  />
+                                )}
+                              </div>
                             )}
-                          </div>
-                        );
-                      })()}
 
-                      {msg.workflow === 'studio_handoff' && (
-                        <div className="pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const promptForStudio =
-                                [...activeConv!.messages.slice(0, msgIdx)]
-                                  .reverse()
-                                  .find((m) => m.role === 'user')?.content || activeConv!.title;
-                              handleEscalateToStudio(promptForStudio);
-                            }}
-                            style={{
-                              backgroundColor: 'var(--md-primary-container)',
-                              color: 'var(--md-on-primary-container)',
-                              borderColor: 'var(--md-outline-variant)',
-                            }}
-                            className="min-h-[36px] px-4 rounded-full border text-xs font-semibold inline-flex items-center gap-2 hover:brightness-95 m3-transition m3-pressable touch-manipulation"
-                          >
-                            <Layers className="w-3.5 h-3.5" />
-                            <span>{t.openInStudio}</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Gemini Action Row (👍 👎 Share Copy ⋯ on left + 🔊 TTS on right) */}
-                      <div className="relative pt-0.5 flex items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setMessageFeedback(
-                              activeConv!.id,
-                              msg.id,
-                              msg.feedback === 'like' ? null : 'like'
-                            )
-                          }
-                          aria-label="Suka balasan ini"
-                          style={{
-                            color:
-                              msg.feedback === 'like'
-                                ? 'var(--md-primary)'
-                                : 'var(--md-on-surface-variant)',
-                          }}
-                          className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable"
-                        >
-                          <ThumbsUp className="w-4 h-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setMessageFeedback(
-                              activeConv!.id,
-                              msg.id,
-                              msg.feedback === 'dislike' ? null : 'dislike'
-                            )
-                          }
-                          aria-label="Kurang sesuai"
-                          style={{
-                            color:
-                              msg.feedback === 'dislike'
-                                ? 'var(--md-error)'
-                                : 'var(--md-on-surface-variant)',
-                          }}
-                          className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable"
-                        >
-                          <ThumbsDown className="w-4 h-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => void handleShare(msg.content)}
-                          aria-label="Bagikan balasan"
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable"
-                        >
-                          <Share2 className="w-4 h-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(msg.id, msg.content)}
-                          aria-label="Salin balasan"
-                          style={{
-                            color:
-                              copiedId === msg.id
-                                ? 'var(--md-success)'
-                                : 'var(--md-on-surface-variant)',
-                          }}
-                          className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable"
-                        >
-                          {copiedId === msg.id ? (
-                            <Check className="w-4 h-4" />
-                          ) : (
-                            <Copy className="w-4 h-4" />
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenMoreMsgId(openMoreMsgId === msg.id ? null : msg.id)
-                          }
-                          aria-label={t.moreOptions}
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable"
-                        >
-                          <MoreHorizontal className="w-4 h-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleReadAloud(msg.id, msg.content)}
-                          aria-label="Bacakan balasan"
-                          style={{
-                            color:
-                              speakingMsgId === msg.id
-                                ? 'var(--md-primary)'
-                                : 'var(--md-on-surface-variant)',
-                          }}
-                          className="ml-auto w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable"
-                        >
-                          <Volume2 className="w-4 h-4" />
-                        </button>
-
-                        <AnimatePresence>
-                          {openMoreMsgId === msg.id && (
-                            <motion.div
-                              initial={reducedMotion ? false : { opacity: 0, scale: 0.95, y: 6 }}
-                              animate={{ opacity: 1, scale: 1, y: 0 }}
-                              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.95, y: 6 }}
-                              transition={{ duration: reducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
-                              style={{
-                                backgroundColor: 'var(--md-surface-container-low)',
-                                borderColor: 'var(--md-outline-variant)',
-                                color: 'var(--md-on-surface)',
-                              }}
-                              className="absolute left-0 bottom-11 z-20 w-56 rounded-2xl border shadow-xl p-1.5 space-y-0.5 origin-bottom-left nawak-card-surface"
-                            >
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  regenerateAssistantMessage(activeConv!.id, msg.id);
-                                  setOpenMoreMsgId(null);
+                            {msg.citations && msg.citations.length > 0 && (
+                              <div
+                                style={{
+                                  borderColor: 'var(--md-outline-variant)',
+                                  backgroundColor: 'var(--md-surface-container-low)',
                                 }}
-                                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                                className="rounded-2xl border p-3.5 space-y-2"
                               >
-                                <RefreshCw
-                                  style={{ color: 'var(--md-primary)' }}
-                                  className="w-4 h-4"
-                                />
-                                Buat ulang respons
-                              </button>
+                                <div
+                                  style={{ color: 'var(--md-on-surface-variant)' }}
+                                  className="text-[11px] font-semibold uppercase tracking-wide"
+                                >
+                                  Sumber Web Terverifikasi ({msg.citations.length})
+                                </div>
+                                <div className="space-y-1.5">
+                                  {msg.citations.map((cit, cIdx) => (
+                                    <a
+                                      key={`${cit.url}-${cIdx}`}
+                                      href={cit.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      style={{
+                                        borderColor: 'var(--md-outline-variant)',
+                                        color: 'var(--md-on-surface)',
+                                      }}
+                                      className="block px-3 py-2 rounded-xl border hover:border-[var(--md-primary)] m3-transition text-xs"
+                                    >
+                                      <div className="font-semibold truncate">{cit.title}</div>
+                                      <div
+                                        style={{ color: 'var(--md-primary)' }}
+                                        className="text-[11px] truncate"
+                                      >
+                                        {cit.domain}
+                                      </div>
+                                    </a>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {msg.workflow === 'light_task' && (() => {
+                              const stats = getChecklistStats(msg.content);
+                              if (stats.total === 0) return null;
+                              return (
+                                <div
+                                  style={{ color: 'var(--md-on-surface-variant)' }}
+                                  className="inline-flex items-center gap-1.5 text-xs font-medium pt-0.5 tabular-nums"
+                                >
+                                  <ListTodo
+                                    style={{ color: 'var(--md-primary)' }}
+                                    className="w-3.5 h-3.5 shrink-0"
+                                  />
+                                  <span>
+                                    {stats.done}/{stats.total} selesai
+                                  </span>
+                                </div>
+                              );
+                            })()}
+
+                            {msg.workflow === 'studio_handoff' && (
+                              <div className="pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const promptForStudio =
+                                      [...activeConv!.messages.slice(0, msgIdx)]
+                                        .reverse()
+                                        .find((m) => m.role === 'user')?.content || activeConv!.title;
+                                    handleEscalateToStudio(promptForStudio);
+                                  }}
+                                  style={{
+                                    backgroundColor: 'var(--md-primary-container)',
+                                    color: 'var(--md-on-primary-container)',
+                                    borderColor: 'var(--md-outline-variant)',
+                                  }}
+                                  className="min-h-[36px] px-4 rounded-full border text-xs font-semibold inline-flex items-center gap-2 hover:brightness-95 m3-transition m3-pressable touch-manipulation"
+                                >
+                                  <Layers className="w-3.5 h-3.5" />
+                                  <span>{t.openInStudio}</span>
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
+
+                            {/* Gemini Single-Row Minimalist Action Bar: 👍 👎 🔄 📋 ⋮ on left + 🔊 Speaker on right */}
+                            <div className="relative pt-0.5 flex items-center gap-0.5">
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleEscalateToStudio(
-                                    activeConv!.messages.find((m) => m.role === 'user')?.content ||
-                                      activeConv!.title
+                                  setMessageFeedback(
+                                    activeConv!.id,
+                                    msg.id,
+                                    msg.feedback === 'like' ? null : 'like'
                                   )
                                 }
-                                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                                aria-label="Suka balasan ini"
+                                style={{
+                                  color:
+                                    msg.feedback === 'like'
+                                      ? 'var(--md-primary)'
+                                      : 'var(--md-on-surface-variant)',
+                                }}
+                                className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
                               >
-                                <Layers style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-                                {t.navStudio}
+                                <ThumbsUp className="w-4 h-4" />
                               </button>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
 
-                      {msgIdx === activeConv!.messages.length - 1 && !isActiveConvGenerating && (
-                        <p
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="text-[11px] opacity-75 pt-0.5"
-                        >
-                          NawakAi dapat membuat kesalahan. Periksa kembali informasi penting.
-                        </p>
-                      )}
-                    </>
-                  )}
-                </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setMessageFeedback(
+                                    activeConv!.id,
+                                    msg.id,
+                                    msg.feedback === 'dislike' ? null : 'dislike'
+                                  )
+                                }
+                                aria-label="Kurang sesuai"
+                                style={{
+                                  color:
+                                    msg.feedback === 'dislike'
+                                      ? 'var(--md-error)'
+                                      : 'var(--md-on-surface-variant)',
+                                }}
+                                className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+                              >
+                                <ThumbsDown className="w-4 h-4" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
+                                aria-label="Buat ulang respons"
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+                              >
+                                <RefreshCw className="w-4 h-4" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(msg.id, msg.content)}
+                                aria-label="Salin balasan"
+                                style={{
+                                  color:
+                                    copiedId === msg.id
+                                      ? 'var(--md-success)'
+                                      : 'var(--md-on-surface-variant)',
+                                }}
+                                className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+                              >
+                                {copiedId === msg.id ? (
+                                  <Check className="w-4 h-4" />
+                                ) : (
+                                  <Copy className="w-4 h-4" />
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenMoreMsgId(openMoreMsgId === msg.id ? null : msg.id)
+                                }
+                                aria-label={t.moreOptions}
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+                              >
+                                <MoreVertical className="w-4 h-4" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleReadAloud(msg.id, msg.content)}
+                                aria-label="Bacakan balasan"
+                                style={{
+                                  color:
+                                    speakingMsgId === msg.id
+                                      ? 'var(--md-primary)'
+                                      : 'var(--md-on-surface-variant)',
+                                }}
+                                className="ml-auto w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+                              >
+                                <Volume2 className="w-4 h-4" />
+                              </button>
+
+                              <AnimatePresence>
+                                {openMoreMsgId === msg.id && (
+                                  <motion.div
+                                    initial={reducedMotion ? false : { opacity: 0, scale: 0.95, y: 6 }}
+                                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                                    exit={reducedMotion ? undefined : { opacity: 0, scale: 0.95, y: 6 }}
+                                    transition={{ duration: reducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
+                                    style={{
+                                      backgroundColor: 'var(--md-surface-container-low)',
+                                      borderColor: 'var(--md-outline-variant)',
+                                      color: 'var(--md-on-surface)',
+                                    }}
+                                    className="absolute left-0 bottom-11 z-20 w-56 rounded-2xl border shadow-xl p-1.5 space-y-0.5 origin-bottom-left nawak-card-surface"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        setOpenMoreMsgId(null);
+                                        const res = await handoffSessionToDevice({
+                                          surface: 'ngobrol',
+                                          title: activeConv?.title || t.navNgobrol,
+                                          data: {
+                                            conversationId: activeConv?.id,
+                                            messageId: msg.id,
+                                          },
+                                        });
+                                        showToast(
+                                          res.ok
+                                            ? 'Sesi obrolan dikirim ke perangkat lain (Handoff PC).'
+                                            : 'Tautan Handoff disalin ke clipboard.'
+                                        );
+                                      }}
+                                      className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                                    >
+                                      <MonitorSmartphone
+                                        style={{ color: 'var(--md-primary)' }}
+                                        className="w-4 h-4 shrink-0"
+                                      />
+                                      <span className="truncate">Handoff ke PC / Perangkat</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMoreMsgId(null);
+                                        void handleShare(msg.content);
+                                      }}
+                                      className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                                    >
+                                      <Share2
+                                        style={{ color: 'var(--md-primary)' }}
+                                        className="w-4 h-4 shrink-0"
+                                      />
+                                      <span className="truncate">Bagikan balasan</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleEscalateToStudio(
+                                          activeConv!.messages.find((m) => m.role === 'user')?.content ||
+                                            activeConv!.title
+                                        )
+                                      }
+                                      className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                                    >
+                                      <Layers
+                                        style={{ color: 'var(--md-primary)' }}
+                                        className="w-4 h-4 shrink-0"
+                                      />
+                                      <span className="truncate">{t.navStudio}</span>
+                                    </button>
+                                  </motion.div>
+                                )}
+                              </AnimatePresence>
+                            </div>
+
+                            {msgIdx === activeConv!.messages.length - 1 && !isActiveConvGenerating && (
+                              <p
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-[11px] opacity-75 pt-0.5"
+                              >
+                                NawakAi dapat membuat kesalahan. Periksa kembali informasi penting.
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
               })}
             </div>
 
-            {/* Gemini Live Thinking Process Timeline (100% Background-Free on Canvas) */}
-            {isActiveConvGenerating && (
-              <div className="py-1 space-y-2.5 bg-transparent">
-                <div className="flex items-center gap-2">
-                  <span
-                    style={{ color: 'var(--md-primary)' }}
-                    className={`inline-flex items-center ${
-                      reducedMotion ? '' : 'animate-pulse'
-                    }`}
-                  >
-                    <Sparkles className="w-4 h-4" />
-                  </span>
-                  <span
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium"
-                  >
-                    <span>Menjawab</span>
-                    <span className="inline-flex items-center gap-1" aria-hidden="true">
-                      <span
-                        style={{ backgroundColor: 'var(--md-primary)' }}
-                        className="w-1.5 h-1.5 rounded-full animate-bounce"
-                      />
-                      <span
-                        style={{ backgroundColor: 'var(--md-primary)', animationDelay: '120ms' }}
-                        className="w-1.5 h-1.5 rounded-full animate-bounce"
-                      />
-                      <span
-                        style={{ backgroundColor: 'var(--md-primary)', animationDelay: '240ms' }}
-                        className="w-1.5 h-1.5 rounded-full animate-bounce"
-                      />
+            {/* Smooth Initial Status Indicator while AI Prepares/Streams Reply */}
+            <AnimatePresence initial={false}>
+              {isActiveConvGenerating && (
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: -2 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className="py-1 space-y-2 bg-transparent"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      style={{ color: 'var(--md-primary)' }}
+                      className={`inline-flex items-center ${
+                        reducedMotion ? '' : 'animate-pulse'
+                      }`}
+                    >
+                      <Sparkles className="w-4 h-4" />
                     </span>
-                  </span>
-                </div>
-              </div>
-            )}
+                    <span
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium"
+                    >
+                      <span>Menjawab</span>
+                      <span className="inline-flex items-center gap-1" aria-hidden="true">
+                        <span
+                          style={{ backgroundColor: 'var(--md-primary)' }}
+                          className="w-1.5 h-1.5 rounded-full animate-bounce"
+                        />
+                        <span
+                          style={{ backgroundColor: 'var(--md-primary)', animationDelay: '120ms' }}
+                          className="w-1.5 h-1.5 rounded-full animate-bounce"
+                        />
+                        <span
+                          style={{ backgroundColor: 'var(--md-primary)', animationDelay: '240ms' }}
+                          className="w-1.5 h-1.5 rounded-full animate-bounce"
+                        />
+                      </span>
+                    </span>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <div ref={messagesEndRef} />
           </div>

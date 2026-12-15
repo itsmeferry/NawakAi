@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.6-beta` (Build `39`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.7-beta` (Build `40`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.6-beta` / Build `39`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.7-beta` / Build `40`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.7-beta (Build 40)
+
+- **Gaya Bubble & Tipografi Ala Google Gemini AI (`NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `SettingsViews.tsx`)**: Bubble user diubah menjadi kapsul pill tonal lembut rata kanan (`rounded-[22px]` 1 baris, `rounded-[20px]` multi-baris) tanpa border mencolok dengan tombol lipat `▾` rapi di kanan bawah, sementara balasan AI tampil lega tanpa kotak dengan indikator awal `Menjawab` yang menyatu halus.
+- **Konten Non-Teks, Kode Header Gelap & Tabel Scroll Halus (`GeminiRichContent.tsx`, `NgobrolView.tsx`)**: Thumbnail foto pengguna tampil membulat bersih di atas bubble, lampiran dokumen/PDF menjadi *mini-card* tonal setinggi seragam, gambar AI tampil *edge-to-edge* dengan tombol perbesar & unduh di pojok, blok kode mendapat header tipis gelap berisi nama bahasa + 1 tombol `Salin`, tabel mendukung scroll horizontal halus, `NawakNgobrol` mendapat baris lipat ringkas `Tampilkan proses berpikir ▾`, dan `NawakStudio` mempertahankan kartu langkah multi-tahap.
+- **Action Bar 1 Baris & Ambient Glow Streaming (`NgobrolView.tsx`, `index.css`)**: Merapikan action bar balasan AI menjadi 1 baris ikon minimalis (`👍`, `👎`, `🔄 Regenerate`, `📋 Salin`, `⋮ / Handoff PC`, dan `🔊 Speaker` di kanan) tanpa pill `Salin hasil` ganda, serta menambahkan pendaran cahaya ambient sementara GPU-only yang meredup halus setelah streaming selesai.
 
 ## Pembaruan Terbaru v0.11.6-beta (Build 39)
 

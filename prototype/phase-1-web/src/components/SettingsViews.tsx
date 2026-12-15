@@ -1053,10 +1053,10 @@ export const SettingsView: React.FC = () => {
                 <div className="flex justify-end">
                   <span
                     style={{
-                      backgroundColor: activeTokens.chatUserBubble,
-                      color: activeTokens.onChatUserBubble,
+                      backgroundColor: `color-mix(in srgb, ${activeTokens.surfaceContainerHigh} 84%, ${activeTokens.primaryContainer})`,
+                      color: activeTokens.onSurface,
                     }}
-                    className="px-3.5 py-2 rounded-2xl rounded-br-sm text-xs font-medium"
+                    className="px-3.5 py-2 rounded-[22px] text-xs font-medium"
                   >
                     Ringkas rencana sprint hari ini
                   </span>

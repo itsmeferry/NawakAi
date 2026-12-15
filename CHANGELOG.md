@@ -18,6 +18,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.7-beta] - 2026-12-15
+
+### Changed
+
+- **Bubble Pesan & Tipografi Ala Gemini AI (`NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `SettingsViews.tsx`):** Mengubah bubble user menjadi kapsul tonal lembut rata kanan (`rounded-[22px]` 1 baris, `rounded-[20px]` multi-baris, lebar mengikuti teks) dengan tombol lipat `▾` rapi di kanan bawah, mempertahankan balasan AI tanpa kotak dengan spasi paragraf/list lega serta indikator awal `Menjawab` yang menyatu halus.
+- **Tampilan Konten Non-Teks, Blok Kode & Tabel (`GeminiRichContent.tsx`, `NgobrolView.tsx`, `StudioWorkspaceView.tsx`):** Merapikan thumbnail lampiran foto & *mini-card* file/PDF seragam tepat di atas bubble user, gambar hasil AI *edge-to-edge* dengan tombol perbesar & unduh di pojok, blok kode ber-header tipis gelap + nama bahasa + 1 tombol `Salin`, tabel dengan scroll horizontal halus, baris lipat ringkas `Tampilkan proses berpikir ▾` di **NawakNgobrol**, serta mempertahankan kartu langkah multi-tahap di **NawakStudio**.
+- **Action Bar Minimalis 1 Baris & Pendaran Ambient Streaming (`NgobrolView.tsx`, `index.css`):** Menyatukan action bar pesan AI menjadi 1 baris ikon sejajar (`👍`, `👎`, `🔄 Regenerate`, `📋 Salin`, `⋮ / Handoff PC`, dan `🔊` di kanan) sambil menghapus tombol pill `Salin hasil` ganda, serta menambahkan pendaran cahaya ambient sementara saat AI mengetik jawaban yang meredup halus ketika selesai (`v0.11.7-beta` / Build `40`).
+
 ## [0.11.6-beta] - 2026-12-14
 
 ### Changed
