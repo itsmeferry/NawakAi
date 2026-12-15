@@ -25,15 +25,15 @@
   --nawak-dynamic-on-primary-container: var(--md-on-primary-container, #0c1b4d);
   --nawak-dynamic-tertiary: var(--md-tertiary, #9d50bb);
 
-  /* Light Surface Hierarchy */
-  --md-sys-color-surface: var(--md-surface, #f8f9fc);
+  /* Soft Material You Light Surface Hierarchy */
+  --md-sys-color-surface: var(--md-surface, #f7f9fc);
   --md-sys-color-surface-container-lowest: var(--md-surface-container-lowest, #ffffff);
-  --md-sys-color-surface-container-low: var(--md-surface-container-low, #f2f4f8);
-  --md-sys-color-surface-container: var(--md-surface-container, #eceff5);
-  --md-sys-color-surface-container-high: var(--md-surface-container-high, #e5e9f0);
-  --md-sys-color-on-surface: var(--md-on-surface, #14171f);
-  --md-sys-color-on-surface-variant: var(--md-on-surface-variant, #4a5162);
-  --md-sys-color-outline-variant: var(--md-outline-variant, rgba(20, 23, 31, 0.10));
+  --md-sys-color-surface-container-low: var(--md-surface-container-low, #f0f3f8);
+  --md-sys-color-surface-container: var(--md-surface-container, #e8edf5);
+  --md-sys-color-surface-container-high: var(--md-surface-container-high, #e0e6f0);
+  --md-sys-color-on-surface: var(--md-on-surface, #1a1c22);
+  --md-sys-color-on-surface-variant: var(--md-on-surface-variant, #4b5262);
+  --md-sys-color-outline-variant: var(--md-outline-variant, rgba(26, 28, 34, 0.10));
 
   /* Glass Tokens (DILARANG dipakai di dalam scroll list) */
   --nawak-glass-bg: color-mix(in srgb, var(--md-composer-surface, #ffffff) 78%, transparent);
@@ -41,17 +41,17 @@
   --nawak-glass-shadow: 0 10px 30px -10px rgba(18, 24, 40, 0.14);
 }
 
-/* Layered Dark Mode */
+/* Soft Material You Dark Mode (Gemini-standard contrast) */
 .dark,
 [data-theme="dark"] {
-  --md-sys-color-surface: var(--md-surface, #0b0d12);
-  --md-sys-color-surface-container-lowest: var(--md-surface-container-lowest, #06070a);
-  --md-sys-color-surface-container-low: var(--md-surface-container-low, #11141c);
-  --md-sys-color-surface-container: var(--md-surface-container, #171b26);
-  --md-sys-color-surface-container-high: var(--md-surface-container-high, #1e2330);
-  --md-sys-color-on-surface: var(--md-on-surface, #f1f4f9);
-  --md-sys-color-on-surface-variant: var(--md-on-surface-variant, #a6b0c3);
-  --md-sys-color-outline-variant: var(--md-outline-variant, rgba(241, 244, 249, 0.10));
+  --md-sys-color-surface: var(--md-surface, #101318);
+  --md-sys-color-surface-container-lowest: var(--md-surface-container-lowest, #0b0d12);
+  --md-sys-color-surface-container-low: var(--md-surface-container-low, #171b22);
+  --md-sys-color-surface-container: var(--md-surface-container, #1d222b);
+  --md-sys-color-surface-container-high: var(--md-surface-container-high, #252b36);
+  --md-sys-color-on-surface: var(--md-on-surface, #e8ecf2);
+  --md-sys-color-on-surface-variant: var(--md-on-surface-variant, #a4aec0);
+  --md-sys-color-outline-variant: var(--md-outline-variant, rgba(232, 236, 242, 0.10));
   --nawak-dynamic-primary: var(--md-primary, #8aa2ff);
   --nawak-dynamic-on-primary: var(--md-on-primary, #091747);
   --nawak-dynamic-primary-container: var(--md-primary-container, #1f3378);

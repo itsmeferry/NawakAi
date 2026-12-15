@@ -55,6 +55,7 @@ import { COPY, LANGUAGE_OPTIONS } from '../utils/i18n';
 import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { PWAInstallButton } from './PWAInstallBanner';
+import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 
 interface M3SwitchProps {
   checked: boolean;
@@ -168,6 +169,7 @@ export const SettingsView: React.FC = () => {
   >('all');
   const [isTestingOmni, setIsTestingOmni] = useState(false);
   const [omniTestResult, setOmniTestResult] = useState<OmniRouteHealthResult | null>(null);
+  const [voiceCalibrationOpen, setVoiceCalibrationOpen] = useState(false);
 
   const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
@@ -1749,6 +1751,40 @@ export const SettingsView: React.FC = () => {
               className="w-full"
             />
           </div>
+
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="flex items-center justify-between gap-4 pt-3 border-t"
+          >
+            <div className="min-w-0">
+              <div className="text-sm font-medium">
+                {isEn ? 'Microphone & Orb Calibration' : 'Kalibrasi Mikrofon & Sensitivitas'}
+              </div>
+              <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                {isEn
+                  ? 'Tune mic sensitivity, barge-in detection, and voice readiness.'
+                  : 'Atur sensitivitas mikrofon, deteksi potong bicara, dan kesiapan suara.'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setVoiceCalibrationOpen(true);
+              }}
+              style={{
+                backgroundColor: 'var(--md-primary-container)',
+                color: 'var(--md-on-primary-container)',
+              }}
+              className="shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold m3-pressable"
+            >
+              {isEn ? 'Open' : 'Kalibrasi'}
+            </button>
+          </div>
+          <VoiceCalibrationDrawer
+            open={voiceCalibrationOpen}
+            onClose={() => setVoiceCalibrationOpen(false)}
+          />
 
           <div
             style={{ borderColor: 'var(--md-divider)' }}

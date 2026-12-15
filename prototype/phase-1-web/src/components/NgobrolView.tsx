@@ -58,6 +58,7 @@ import {
 import { AttachmentPill } from './AttachmentPill';
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { DictationWaveformBar } from './DictationWaveformBar';
+import { SkillMentionPopover, type MentionSkillItem } from './SkillMentionPopover';
 
 const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -2307,6 +2308,23 @@ export const NgobrolView: React.FC = () => {
                 </motion.div>
               </div>
             )}
+
+            {/* Gemini-Style @ Mention Skill Popover */}
+            {(() => {
+              const mentionMatch = !isDictating ? inputText.match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/) : null;
+              if (!mentionMatch) return null;
+              const handleSelectMention = (skill: MentionSkillItem) => {
+                void triggerHapticLight(reducedMotion);
+                setInputText((prev) => prev.replace(/@([a-zA-Z0-9_-]*)$/, `@${skill.tag} `));
+                if (skill.toolMode) {
+                  setActiveToolMode(skill.toolMode);
+                }
+                window.setTimeout(() => {
+                  textareaRef.current?.focus({ preventScroll: true });
+                }, 20);
+              };
+              return <SkillMentionPopover query={mentionMatch[1] ?? ''} onSelect={handleSelectMention} />;
+            })()}
 
             {/* Gemini Row: Detached '+' Circle on Left (items-center) + Expandable Solid Capsule on Right */}
             {isDictating ? (

@@ -861,99 +861,9 @@ export const VoiceView: React.FC = () => {
             </div>
           </div>
 
-          {/* Speaker Toggle (tap mute/unmute, right-click or audio button opens Audio Output sheet) */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                void triggerHapticLight(reducedMotion);
-                void refreshAudioDevices();
-                setAudioSheetOpen((prev) => !prev);
-              }}
-              aria-label="Pengaturan output audio & hands-free"
-              style={{
-                backgroundColor: audioSheetOpen ? surfacePalette.pillActiveBg : surfacePalette.cardBg,
-                borderColor: surfacePalette.cardBorder,
-                color: audioSheetOpen ? surfacePalette.pillActiveFg : surfacePalette.fg,
-              }}
-              className="w-10 h-10 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive shrink-0"
-            >
-              <Bluetooth className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                void triggerHapticLight(reducedMotion);
-                const next = !speakerOn;
-                setSpeakerOn(next);
-                if (!next && voiceState === 'SPEAKING') {
-                  void stopAllSpeechAndStreams();
-                  setVoiceState('IDLE');
-                }
-                showToast(next ? 'Suara jawaban aktif' : 'Suara jawaban dimatikan');
-              }}
-              aria-label="Toggle suara jawaban"
-              style={{
-                backgroundColor: surfacePalette.cardBg,
-                borderColor: surfacePalette.cardBorder,
-                color: speakerOn ? surfacePalette.fg : surfacePalette.muted,
-              }}
-              className="w-10 h-10 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive shrink-0"
-            >
-              {speakerOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-          </div>
+          {/* Minimal placeholder for symmetrical centering (settings moved to SettingsViews) */}
+          <div className="w-10 h-10 shrink-0" aria-hidden="true" />
         </header>
-
-        {/* 3 Voice Persona Segmented Switcher */}
-        <div className="flex justify-center nawak-hide-in-pip">
-          <div
-            style={{
-              backgroundColor: surfacePalette.pillBg,
-              borderColor: surfacePalette.cardBorder,
-            }}
-            className="inline-flex items-center p-1 rounded-full border gap-1"
-            role="radiogroup"
-            aria-label="Pilih Persona NawakVoice"
-          >
-            {(['santai', 'fokus', 'malam'] as VoicePersonaId[]).map((pid) => {
-              const p = VOICE_PERSONAS[pid];
-              const selected = settings.voicePersona === pid;
-              return (
-                <button
-                  key={pid}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    updateSettings({ voicePersona: pid });
-                    showToast(
-                      `${p.label}: ${activeLanguage === 'en' ? p.descriptionEn : p.descriptionId}`
-                    );
-                  }}
-                  style={
-                    selected
-                      ? {
-                          backgroundColor: surfacePalette.pillActiveBg,
-                          color: surfacePalette.pillActiveFg,
-                        }
-                      : { color: surfacePalette.muted }
-                  }
-                  className={`min-h-[32px] px-3 rounded-full text-xs inline-flex items-center gap-1.5 m3-transition m3-pressable ${
-                    selected ? 'font-semibold shadow-xs' : 'font-medium'
-                  }`}
-                >
-                  {pid === 'santai' && <Sparkles className="w-3 h-3" />}
-                  {pid === 'fokus' && <Zap className="w-3 h-3" />}
-                  {pid === 'malam' && <Moon className="w-3 h-3" />}
-                  <span>{p.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
 
       {/* Audio Output / Hands-free Sheet */}
@@ -1101,40 +1011,8 @@ export const VoiceView: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Center Pastel Plasma Orb, 8 Mascot Expressions, Action Card & Compact Live Transcript */}
-      <main className="relative z-10 flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-center py-2.5 space-y-3.5 text-center">
-        {/* Android 17 Audio / Bluetooth Output Status Badge */}
-        <button
-          type="button"
-          onClick={() => {
-            void triggerHapticLight(reducedMotion);
-            void refreshAudioDevices();
-            setAudioSheetOpen((prev) => !prev);
-          }}
-          aria-label={`Output audio aktif: ${activeAudioRoute.label}`}
-          style={{
-            backgroundColor:
-              activeAudioRoute.type === 'bluetooth'
-                ? surfacePalette.pillActiveBg
-                : surfacePalette.pillBg,
-            borderColor: surfacePalette.cardBorder,
-            color:
-              activeAudioRoute.type === 'bluetooth'
-                ? surfacePalette.pillActiveFg
-                : surfacePalette.muted,
-          }}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-semibold tracking-tight m3-transition m3-pressable touch-manipulation"
-        >
-          {activeAudioRoute.type === 'bluetooth' ? (
-            <Bluetooth className="w-3.5 h-3.5 shrink-0" />
-          ) : activeAudioRoute.type === 'wired' ? (
-            <Headphones className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <Speaker className="w-3.5 h-3.5 shrink-0" />
-          )}
-          <span className="truncate max-w-[180px]">{activeAudioRoute.label}</span>
-        </button>
-
+      {/* Center Minimal Gemini Live Orb & Subtle Transcript */}
+      <main className="relative z-10 flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-center py-2.5 space-y-5 text-center">
         <VoiceOrb
           state={voiceState}
           personaId={settings.voicePersona}
@@ -1427,79 +1305,74 @@ export const VoiceView: React.FC = () => {
           )}
         </AnimatePresence>
 
-        <div className="flex items-center justify-center gap-8">
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHapticLight(reducedMotion);
-              if (!keyboardOpen) {
-                cancelDictation();
-                void stopAllSpeechAndStreams();
-              }
-              setKeyboardOpen((k) => !k);
-            }}
-            aria-label="Input teks cepat"
+        {/* Gemini Live Minimal Compact Pill Dock: [ Mic/Mute ] [ Pause/Hold ] [ Tutup ] */}
+        <div className="flex justify-center">
+          <div
             style={{
               backgroundColor: surfacePalette.pillBg,
-              color: surfacePalette.fg,
+              borderColor: surfacePalette.cardBorder,
             }}
-            className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
+            className="inline-flex items-center gap-3 px-3 py-2 rounded-full border shadow-sm"
           >
-            <Keyboard className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                const next = !speakerOn;
+                setSpeakerOn(next);
+                if (!next && voiceState === 'SPEAKING') {
+                  void stopAllSpeechAndStreams();
+                  setVoiceState('IDLE');
+                }
+                showToast(next ? 'Suara aktif' : 'Suara dibisukan');
+              }}
+              aria-label={speakerOn ? 'Bisukan suara' : 'Aktifkan suara'}
+              style={{
+                backgroundColor: speakerOn ? 'transparent' : 'var(--md-error-container)',
+                color: speakerOn ? surfacePalette.fg : 'var(--md-on-error-container)',
+              }}
+              className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
+            >
+              {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+            </button>
 
-          <button
-            type="button"
-            onClick={handleCenterMicTap}
-            aria-label="Kontrol mikrofon utama"
-            style={{
-              backgroundColor:
-                voiceState === 'PAUSED' ? 'var(--md-warning)' : 'var(--md-primary)',
-              color: voiceState === 'PAUSED' ? 'var(--md-on-warning)' : 'var(--md-on-primary)',
-              boxShadow:
-                voiceState === 'LISTENING'
-                  ? '0 0 0 8px var(--md-primary-container)'
-                  : '0 8px 24px -6px var(--md-voice-orb-glow)',
-            }}
-            className="w-16 h-16 rounded-full inline-flex items-center justify-center m3-transition m3-pressable"
-          >
-            {voiceState === 'LISTENING' || voiceState === 'SPEAKING' ? (
-              <Pause className="w-7 h-7" />
-            ) : voiceState === 'PAUSED' ? (
-              <Play className="w-7 h-7" />
-            ) : (
-              <Mic className="w-7 h-7" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={handleCenterMicTap}
+              aria-label="Kontrol mikrofon utama"
+              style={{
+                backgroundColor:
+                  voiceState === 'PAUSED' ? 'var(--md-warning)' : 'var(--md-primary)',
+                color: voiceState === 'PAUSED' ? 'var(--md-on-warning)' : 'var(--md-on-primary)',
+                boxShadow:
+                  voiceState === 'LISTENING'
+                    ? '0 0 0 8px var(--md-primary-container)'
+                    : '0 8px 24px -6px var(--md-voice-orb-glow)',
+              }}
+              className="w-16 h-16 rounded-full inline-flex items-center justify-center m3-transition m3-pressable"
+            >
+              {voiceState === 'LISTENING' || voiceState === 'SPEAKING' ? (
+                <Pause className="w-7 h-7" />
+              ) : voiceState === 'PAUSED' ? (
+                <Play className="w-7 h-7" />
+              ) : (
+                <Mic className="w-7 h-7" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHapticLight(reducedMotion);
-              setCalibrationOpen(true);
-            }}
-            aria-label="Kalibrasi dan QA NawakVoice"
-            style={{
-              backgroundColor: surfacePalette.pillBg,
-              color: surfacePalette.fg,
-            }}
-            className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
-          >
-            <Gauge className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCloseOrReset}
-            aria-label="Tutup atau reset sesi suara"
-            style={{
-              backgroundColor: surfacePalette.pillBg,
-              color: surfacePalette.fg,
-            }}
-            className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
-          >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={handleCloseOrReset}
+              aria-label="Tutup sesi suara"
+              style={{
+                backgroundColor: 'var(--md-error)',
+                color: 'var(--md-on-error)',
+              }}
+              className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </footer>
 
