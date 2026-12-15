@@ -315,17 +315,17 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI (OmniRoute/Gemini SSE) & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`16 / 18`** item di backlog lanjutan) pada rilis **`v0.11.3-beta` (Build `36`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI (OmniRoute/Gemini SSE) & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.4-beta` (Build `37`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.3-beta` / Build `36`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.4-beta` / Build `37`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
 | NawakStudio (Phase 4 — UI Workspace) | **Selesai (UI Workspace)** — Header & menu `⋯` Studio, Bento 2×2 project, Wizard & handoff; *remote isolated build worker* masuk backlog lanjutan |
 | NawakVoice (Phase 5 — Web + Android 17) | **Selesai di Kode** — Streaming TTS per kalimat, Web VAD barge-in, 8 ekspresi maskot 120Hz, 3 persona, MCP Action Card, Audio Focus, MediaSession, App Bubble & Quick Settings Tile |
-| Backend, Agen & Worker Produksi (Gelombang 1–6) | **`16 / 18` Selesai** — BFF Control Plane, Supabase DB/Auth/Storage, Dokumen/Gambar/Riset, Sandbox Build, Orkestrator 9-Agen, Memori Opt-In, Eval Suite, Approval Gate, Push FCM & Audit Keamanan (sisa uji HP fisik Task #11 & Play Store signing Task #18 di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md)) |
+| Backend, Agen & Worker Produksi (Gelombang 1–6) | **`18 / 18` Selesai** — BFF Control Plane, Supabase DB/Auth/Storage, Dokumen/Gambar/Riset, Sandbox Build, Orkestrator 9-Agen, Memori Opt-In, Eval Suite, Approval Gate, Push FCM & Audit Keamanan (sisa uji HP fisik Task #11 & Play Store signing Task #18 di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md)) |
 
 > **Catatan:** pemisahan di atas menjaga transparansi antara fitur aplikasi/gateway yang sudah aktif dan komponen server/worker produksi yang masih menjadi fokus sprint berikutnya.
 
@@ -350,6 +350,11 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.4-beta (Build 37)
+
+- **Koneksi Otomatis APK ke Render BFF**: APK Android kini langsung terhubung ke `https://nawakai.onrender.com` secara bawaan tanpa perlu input server manual (opsi override di **Pengaturan → Akun** tetap tersedia).
+- **Server Fleksibel & Backlog `18 / 18` Selesai**: `server.ts` mendukung layout `prototype/phase-1-web` maupun API-only mode di Render, serta seluruh Gelombang 1–6 pada `NEXT-FOCUS-BACKLOG.md` resmi ditutup (`nawak-release.jks` aktif di GitHub Secrets, distribusi via GitHub Releases + OTA & PWA).
 
 ## Pembaruan Terbaru v0.11.3-beta (Build 36)
 

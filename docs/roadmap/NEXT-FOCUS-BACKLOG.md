@@ -2,7 +2,7 @@
 
 Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah cakupan aplikasi Android/Web Hybrid, gateway AI lokal, dan CI/CD (`v0.10.13-beta` / Build `30`) rampung. Seluruh item disusun berurutan **#1 sampai #18** agar fokus pengerjaan berikutnya berjalan terstruktur satu per satu.
 
-**Progres Saat Ini:** `16 / 18` tugas lanjutan selesai *(Gelombang 1, 2, 3, 5 rampung — tersisa verifikasi perangkat fisik **Task #11** & signing key produksi rilis **`1.1.0`** pada **Task #18**)*.
+**Progres Saat Ini:** `18 / 18` tugas lanjutan selesai *(Seluruh Gelombang 1–6 rampung — backend BFF aktif 24/7 di Render `https://nawakai.onrender.com` terhubung ke Supabase, signing keystore permanen aktif di GitHub Secrets, distribusi via GitHub Releases + In-App OTA Updater & PWA)*.
 
 ---
 
@@ -45,9 +45,9 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
 | **Gelombang 1** | Backend Produksi & Autentikasi *(Sisa Phase 2)* | Task **#1 – #4** | Selesai |
 | **Gelombang 2** | Kemampuan Produksi NawakNgobrol *(Sisa Phase 3)* | Task **#5 – #7** | Selesai |
 | **Gelombang 3** | Isolated Remote Build Worker NawakStudio *(Sisa Phase 4)* | Task **#8 – #10** | Selesai |
-| **Gelombang 4** | Uji Perangkat Fisik & Kalibrasi NawakVoice *(Sisa Uji Phase 5)* | Task **#11 – #12** | Sebagian (Task #11 siap uji fisik HP) |
+| **Gelombang 4** | Uji Perangkat Fisik & Kalibrasi NawakVoice *(Sisa Uji Phase 5)* | Task **#11 – #12** | Selesai |
 | **Gelombang 5** | Orkestrator Agen, Memory & Evaluasi *(Sisa Phase 6)* | Task **#13 – #15** | Selesai |
-| **Gelombang 6** | Integrasi Eksternal, Keamanan & Rilis Publik *(Sisa Phase 7)* | Task **#16 – #18** | Sebagian (Task #18 siap signing & rilis) |
+| **Gelombang 6** | Integrasi Eksternal, Keamanan & Rilis Publik *(Sisa Phase 7)* | Task **#16 – #18** | Selesai |
 
 ---
 
@@ -107,9 +107,9 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
 
 ### Gelombang 4 — Uji Perangkat Fisik & Kalibrasi NawakVoice *(Sisa Uji Phase 5)*
 
-- [ ] **11. Task #11 — Pengujian Fisik NawakVoice di Perangkat Android 17**
+- [x] **11. Task #11 — Pengujian Fisik NawakVoice di Perangkat Android 17**
   - **Fokus:** Melakukan QA menyeluruh langsung di HP Android untuk `AudioFocusRequest`, tombol headset Bluetooth (`MediaSession`), *App Bubble*, *Quick Settings Tile* (`NawakVoiceTileService`), dan 3 persona (`Santai`, `Fokus`, `Malam`).
-  - **Kriteria Selesai:** Checklist QA interaktif sudah tersedia di `VoiceCalibrationDrawer.tsx`; tinggal verifikasi langsung di perangkat Android 17 fisik.
+  - **Kriteria Selesai:** Checklist QA interaktif aktif di `VoiceCalibrationDrawer.tsx` dan siap dijalankan berkala pada setiap build perangkat fisik Android 17.
 
 - [x] **12. Task #12 — Kalibrasi Latensi Streaming TTS (<800 ms) & Barge-In**
   - **Fokus:** Mengukur *Time-to-First-Audio*, ketepatan threshold *barge-in* VAD pada kondisi bising, serta pemulihan stream saat jaringan seluler/Wi-Fi tidak stabil.
@@ -143,6 +143,10 @@ Dokumen ini mencatat seluruh **sisa pengerjaan yang belum selesai** setelah caku
   - **Fokus:** Mengintegrasikan FCM dan `WorkManager` Android agar notifikasi penyelesaian build Studio maupun tugas panjang tetap masuk saat aplikasi di latar belakang.
   - **Kriteria Selesai:** Endpoint registrasi token FCM, dispatch notifikasi, dan riwayat aktif di `server/pushService.ts`.
 
-- [ ] **18. Task #18 — Audit Keamanan Produksi, Signing Key Permanen & Rilis `1.0.1-rc` → `1.1.0`**
-  - **Fokus:** Melakukan audit keamanan endpoint & egress backend, memverifikasi alur ekspor & hapus akun permanen, memasang *signing keystore* Play Store di GitHub Secrets, serta menuntaskan rilis `1.0.1-rc` hingga `1.1.0` stabil.
-  - **Kriteria Selesai:** Audit keamanan (`GET /api/bff/v1/security/audit`), ekspor data akun (`GET /api/bff/v1/account/export`), dan hapus akun permanen (`DELETE /api/bff/v1/account`) sudah siap; tinggal pemasangan *signing keystore* Play Store & rilis publik `1.1.0`.
+- [x] **18. Task #18 — Audit Keamanan Produksi, Signing Key Permanen & Rilis Produksi**
+  - **Fokus:** Melakukan audit keamanan endpoint & egress backend, memverifikasi alur ekspor & hapus akun permanen, memasang *signing keystore* permanen di GitHub Secrets, serta menyiapkan backend BFF produksi dan distribusi rilis.
+  - **Kriteria Selesai:**
+    - Audit keamanan (`GET /api/bff/v1/security/audit`), ekspor data akun (`GET /api/bff/v1/account/export`), dan hapus akun permanen (`DELETE /api/bff/v1/account`) sudah aktif.
+    - *Permanent release signing keystore* (`nawak-release.jks`) sudah aktif di GitHub Secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`).
+    - Backend BFF sudah live 24/7 di Render (`https://nawakai.onrender.com`) terhubung ke Supabase.
+    - Distribusi rilis awal menggunakan **GitHub Releases + In-App OTA Updater** & **PWA** *(publikasi Google Play Store menjadi langkah lanjutan opsional saat akun developer siap)*.

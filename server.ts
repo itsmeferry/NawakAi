@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import express from 'express';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBffRouter } from './server/bffRouter.ts';
@@ -279,9 +280,15 @@ async function startServer() {
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
+    const nestedRoot = path.resolve(__dirname, 'prototype/phase-1-web');
+    const nestedConfig = path.resolve(nestedRoot, 'vite.config.ts');
+    const viteRoot = fs.existsSync(nestedConfig) ? nestedRoot : __dirname;
+    const viteConfigFile = fs.existsSync(nestedConfig)
+      ? nestedConfig
+      : path.resolve(__dirname, 'vite.config.ts');
     const vite = await createViteServer({
-      root: __dirname,
-      configFile: path.resolve(__dirname, 'vite.config.ts'),
+      root: viteRoot,
+      configFile: viteConfigFile,
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
@@ -335,15 +342,25 @@ export class ErrorOverlay extends HTMLElement {}
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api/')) {
-        next();
-        return;
-      }
-      res.sendFile(path.resolve(distDir, 'index.html'));
-    });
+    const nestedDist = path.resolve(__dirname, 'prototype/phase-1-web/dist');
+    const rootDist = path.resolve(__dirname, 'dist');
+    const distDir = fs.existsSync(nestedDist)
+      ? nestedDist
+      : fs.existsSync(rootDist)
+        ? rootDist
+        : null;
+    if (distDir) {
+      app.use(express.static(distDir));
+      app.get('*', (req, res, next) => {
+        if (req.path.startsWith('/api/')) {
+          next();
+          return;
+        }
+        res.sendFile(path.resolve(distDir, 'index.html'));
+      });
+    } else {
+      console.log('NawakAi running in API-only mode (no static dist folder found).');
+    }
   }
 
   app.listen(PORT, '0.0.0.0', () => {

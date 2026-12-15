@@ -77,6 +77,7 @@ export interface BffQuotaSummary {
 
 const SESSION_STORAGE_KEY = 'nawakai_bff_session_v1';
 const BFF_SERVER_URL_KEY = 'nawakai_bff_base_url_override_v1';
+export const DEFAULT_NATIVE_BFF_URL = 'https://nawakai.onrender.com';
 
 export function getBffServerRootOverride(): string {
   try {
@@ -113,6 +114,9 @@ export function getBffServerRoot(): string {
       : '';
   if (configured && /^https?:\/\/.+/i.test(configured)) {
     return configured;
+  }
+  if (Capacitor.isNativePlatform()) {
+    return DEFAULT_NATIVE_BFF_URL;
   }
   return '';
 }

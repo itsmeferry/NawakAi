@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LogOut, ShieldCheck, UserCheck, UserPlus } from 'lucide-react';
 import {
   bffClient,
+  DEFAULT_NATIVE_BFF_URL,
   getBffServerRoot,
   loadStoredBffSession,
   setBffServerRootOverride,
@@ -302,7 +303,7 @@ export const AccountAuthCard: React.FC = () => {
             type="url"
             value={serverUrl}
             onChange={(e) => setServerUrl(e.target.value)}
-            placeholder="https://server-nawakai-anda.com"
+            placeholder={DEFAULT_NATIVE_BFF_URL}
             style={{
               backgroundColor: 'var(--md-surface-container)',
               borderColor: 'var(--md-outline-variant)',

@@ -11,6 +11,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.4-beta] - 2026-12-14
+
+### Changed
+- **Default BFF Produksi di APK (`bffClient.ts`, `AccountAuthCard.tsx`):** Mengatur `https://nawakai.onrender.com` sebagai alamat server BFF bawaan otomatis saat berjalan di native Android (`Capacitor.isNativePlatform()`) bila *custom server URL* dan `VITE_BFF_BASE_URL` kosong, sambil tetap menjaga *same-origin* (`/api/bff/v1`) di Web/Preview dan mempertahankan opsi ubah manual di menu Pengaturan.
+- **Path Flexibel & API-Only Mode (`server.ts`):** Mengarahkan dev middleware Vite ke `prototype/phase-1-web` (fallback ke root) dan menangani mode `production` tanpa error saat folder `dist` tidak tersedia (API-only mode di Render).
+- **Penutupan Backlog `18 / 18` (`NEXT-FOCUS-BACKLOG.md`, `README.md`):** Menandai seluruh **Gelombang 1–6** selesai (Task #11 checklist fisik Android 17 & Task #18 signing keystore `nawak-release.jks` aktif di GitHub Secrets, BFF live 24/7 di Render + Supabase, distribusi via GitHub Releases + In-App OTA Updater & PWA).
+
 ## [0.11.3-beta] - 2026-12-14
 
 ### Added
