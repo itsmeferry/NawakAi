@@ -13,8 +13,8 @@ android {
         applicationId = "com.nawakai.fsw"
         minSdk = 26
         targetSdk = 37
-        versionCode = 37
-        versionName = "0.11.4-beta"
+        versionCode = 38
+        versionName = "0.11.5-beta"
     }
 
     androidResources {

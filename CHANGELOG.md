@@ -18,6 +18,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.5-beta] - 2026-12-14
+
+### Changed
+- **Respon Cepat & Tampilan Bersih NawakNgobrol (`omnirouteService.ts`, `AppContext.tsx`, `NgobrolView.tsx`):** Menghapus jeda buatan dan accordion langkah proses/fallback serta label teknis `OmniRoute` di **NawakNgobrol** (detail proses agen hanya ditampilkan di **NawakStudio**).
+- **Dynamic Floating Pills Terpadu & Bertema (`DynamicSuggestionPills.tsx`, `NgobrolView.tsx`, `StudioView.tsx`):** Menghapus duplikat baris *pill* dan menyatukannya menjadi 1 baris *carousel* di bawah grid 2×2 yang mengikuti tema aktif, termasuk menggabungkan *pill* kapabilitas Android/Web/Game 2D dengan *attachment chip* (`×`) di **NawakStudio**.
+- **Hapus Wizard Project di Studio & Komposer Solid (`StudioView.tsx`, `NgobrolView.tsx`):** Menghapus modal Project Wizard 4 langkah agar pengguna langsung mengetik → kirim, serta mengubah komposer dan tombol `+` menjadi permukaan solid bertema dengan `overflow-hidden`/`min-w-0` agar bebas *overflow*.
+
 ## [0.11.4-beta] - 2026-12-14
 
 ### Changed
