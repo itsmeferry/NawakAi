@@ -39,6 +39,7 @@ import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { useApp } from '../state/AppContext';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
+import { StudioWorkspaceView } from './StudioWorkspaceView';
 import type { AttachmentItem, StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import {
@@ -63,6 +64,8 @@ export const StudioView: React.FC = () => {
     updateProjectFile,
     addProjectFile,
     updateProjectGoal,
+    renameStudioProject,
+    deleteStudioProject,
     runSimulatedBuild,
     tasks,
     library,
@@ -166,11 +169,11 @@ export const StudioView: React.FC = () => {
 
   useEffect(() => {
     if (draftComposerText) {
-      setNewGoal(draftComposerText);
-      setNewName(draftComposerText.slice(0, 28));
-      setWizardOpen(true);
-      setWizardStep(1);
+      setStudioPrompt(draftComposerText);
       setDraftComposerText('');
+      window.setTimeout(() => {
+        studioTextareaRef.current?.focus({ preventScroll: true });
+      }, 40);
     }
   }, [draftComposerText, setDraftComposerText]);
 
@@ -272,17 +275,33 @@ export const StudioView: React.FC = () => {
               ? 'import'
               : 'web');
     const matchedType = projectTypes.find((pt) => pt.id === detectedType) ?? projectTypes[0];
-    setNewType(matchedType.id);
-    setNewTemplate(matchedType.templates[0]);
-    setNewName(trimmed.slice(0, 32));
-    setNewGoal(`${trimmed}${attachmentSummary}`);
+    const cleanTitle = trimmed.replace(/\s+/g, ' ').slice(0, 32);
+    const createdId = createStudioProject({
+      name: cleanTitle,
+      type: matchedType.id,
+      goal: `${trimmed}${attachmentSummary}`,
+      template: matchedType.templates[0],
+      planSteps: [
+        'Menyiapkan konsep & struktur',
+        'Merakit tampilan interaktif',
+        'Memeriksa kerapian & responsivitas',
+      ],
+      originSurface: 'Studio',
+    });
+    setActiveProjectId(createdId);
+    setViewMode('workspace');
     setStudioPrompt('');
+    setActiveStudioSuggestionId(null);
     setSelectedCapabilityId(null);
     setStudioAttachments([]);
     setStudioSheetOpen(false);
     setStudioSheetSubPanel('none');
-    setWizardStep(1);
-    setWizardOpen(true);
+    setWizardOpen(false);
+    showToast(
+      activeLanguage === 'en'
+        ? `Project "${cleanTitle}" ready.`
+        : `Proyek "${cleanTitle}" siap dikerjakan.`
+    );
   };
 
   const {
@@ -1017,7 +1036,8 @@ export const StudioView: React.FC = () => {
         {/* Bottom Floating Gemini-Style Chatbox (Sejajar persis dengan posisi bawah NgobrolView) */}
         <div
           data-docked={isStudioDocked ? 'true' : 'false'}
-          className="pointer-events-none absolute inset-x-0 bottom-0 pt-6 nawak-composer-dock nawak-bottom-fade"
+          style={{ backgroundColor: 'var(--md-background)' }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 pt-2 nawak-composer-dock"
         >
           <div className="nawak-chat-column relative pointer-events-auto">
             {/* Hidden Local Pickers for Studio '+' Sheet */}
@@ -1826,725 +1846,22 @@ export const StudioView: React.FC = () => {
     );
   }
 
-  /* Studio Multi-Panel Workspace */
+  /* Studio Workspace (Chat | Preview) */
   return (
-    <div
-      style={{
-        backgroundColor: 'var(--md-background)',
-        color: 'var(--md-on-background)',
-      }}
-      className="flex-1 flex flex-col min-h-0 h-full overflow-hidden"
-    >
-      {renderStudioHeader()}
-
-      {/* Studio Workspace Sub-Bar */}
-      <div
-        onClick={() => {
-          if (openStudioMenu) setOpenStudioMenu(false);
-        }}
-        style={{
-          backgroundColor: 'var(--md-surface)',
-          borderColor: 'var(--md-outline-variant)',
-          color: 'var(--md-on-surface)',
-        }}
-        className="px-4 sm:px-6 py-2.5 border-y flex flex-wrap items-center justify-between gap-2"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            aria-label={t.studioAllProjects}
-            style={{
-              backgroundColor: 'var(--md-surface-container-high)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="min-h-[36px] px-3 rounded-full border inline-flex items-center gap-1.5 text-xs font-medium shrink-0 m3-transition m3-pressable nawak-row-interactive"
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span>{t.studioAllProjects}</span>
-          </button>
-          <div className="min-w-0">
-            <div className="font-display font-semibold text-sm truncate">
-              {activeProject.name}
-            </div>
-            <div
-              style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-xs truncate flex items-center gap-1.5"
-            >
-              <span
-                style={{ color: statusColorToken(activeProject.status) }}
-                className="font-semibold"
-              >
-                {localizeStatusLabel(activeProject.status)}
-              </span>
-              <span>
-                · {activeProject.type.toUpperCase()} · {activeProject.files.length}{' '}
-                {t.studioFilesCountUnit}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={!canUndo}
-            onClick={handleUndo}
-            title={canUndo ? 'Urungkan perubahan terakhir' : 'Belum ada riwayat perubahan'}
-            aria-label="Undo perubahan file"
-            style={{ borderColor: 'var(--md-outline-variant)' }}
-            className={`min-h-[38px] min-w-[38px] rounded-lg border inline-flex items-center justify-center m3-transition ${
-              canUndo
-                ? 'nawak-row-interactive m3-pressable'
-                : 'opacity-40 cursor-not-allowed'
-            }`}
-          >
-            <Undo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            disabled={!canRedo}
-            onClick={handleRedo}
-            title={canRedo ? 'Ulangi perubahan' : 'Belum ada redo'}
-            aria-label="Redo perubahan file"
-            style={{ borderColor: 'var(--md-outline-variant)' }}
-            className={`min-h-[38px] min-w-[38px] rounded-lg border inline-flex items-center justify-center m3-transition ${
-              canRedo
-                ? 'nawak-row-interactive m3-pressable'
-                : 'opacity-40 cursor-not-allowed'
-            }`}
-          >
-            <Redo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCenterTab('preview');
-              setMobilePanel('preview');
-            }}
-            style={{
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="min-h-[38px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>{t.studioPreview}</span>
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              const res = await handoffSessionToDevice({
-                surface: 'studio',
-                title: activeProject.name,
-                data: { projectId: activeProject.id, filesCount: activeProject.files.length },
-              });
-              showToast(
-                res.ok
-                  ? 'Sesi Studio siap dilanjutkan di perangkat lain (Handoff).'
-                  : 'Tautan sesi disalin untuk dilanjutkan.'
-              );
-            }}
-            aria-label={t.handoffDevice}
-            style={{
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="min-h-[38px] px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{t.studioHandoff}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportProjectJson}
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
-            }}
-            className="min-h-[38px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable hover:opacity-95"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{t.studioExportJson}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Panel Switcher (Includes Brief & Plan cleanly!) */}
-      <div
-        data-no-drawer-swipe="true"
-        style={{
-          backgroundColor: 'var(--md-surface-container-low)',
-          borderColor: 'var(--md-outline-variant)',
-        }}
-        className="lg:hidden px-4 py-2 border-b flex gap-1.5 overflow-x-auto touch-pan-x"
-      >
-        {(
-          [
-            { id: 'files', label: t.studioFilesTab },
-            { id: 'editor', label: t.studioCodeTab },
-            { id: 'preview', label: t.studioPreview },
-            { id: 'brief', label: t.studioBriefTab },
-            { id: 'activity', label: t.studioAgentsBuildTab },
-          ] as const
-        ).map((tab) => {
-          const active = mobilePanel === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setMobilePanel(tab.id);
-                if (tab.id === 'editor' || tab.id === 'preview' || tab.id === 'brief') {
-                  setCenterTab(tab.id);
-                }
-              }}
-              style={
-                active
-                  ? {
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
-                    }
-                  : {
-                      backgroundColor: 'var(--md-surface-container)',
-                      color: 'var(--md-on-surface-variant)',
-                    }
-              }
-              className="min-h-[36px] px-3.5 rounded-lg text-xs font-medium whitespace-nowrap m3-transition"
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 3-Pane Workspace Grid */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        {/* Left: File Explorer (Virtualized for smooth 120fps scrolling) */}
-        <section
-          ref={fileExplorerScrollRef}
-          style={{
-            backgroundColor: 'var(--md-surface)',
-            borderColor: 'var(--md-outline-variant)',
-          }}
-          className={`${
-            mobilePanel === 'files' ? 'block' : 'hidden'
-          } lg:block lg:col-span-3 border-r p-3 space-y-3 min-h-0 overflow-y-auto nawak-scroll-160hz`}
-        >
-          <div className="flex items-center justify-between px-1">
-            <span
-              style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-xs font-semibold flex items-center gap-1.5"
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-              File Explorer
-            </span>
-            <button
-              type="button"
-              onClick={() => setNewFileModal(true)}
-              aria-label="Tambah file project"
-              style={{ color: 'var(--md-primary)' }}
-              className="min-h-[32px] px-2 rounded-lg text-xs font-medium nawak-row-interactive inline-flex items-center gap-1 m3-transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              File
-            </button>
-          </div>
-          {activeProject.files.length >= 12 ? (
-            <div
-              style={{ height: `${fileVirtualizer.getTotalSize()}px` }}
-              className="relative w-full"
-            >
-              {fileVirtualizer.getVirtualItems().map((vRow) => {
-                const f = activeProject.files[vRow.index];
-                if (!f) return null;
-                const selected = activeFile?.path === f.path;
-                return (
-                  <button
-                    key={f.path}
-                    ref={fileVirtualizer.measureElement}
-                    data-index={vRow.index}
-                    type="button"
-                    onClick={() => {
-                      setSelectedFilePath(f.path);
-                      setCenterTab('editor');
-                      setMobilePanel('editor');
-                    }}
-                    style={{
-                      transform: `translateY(${vRow.start}px)`,
-                      ...(selected
-                        ? {
-                            backgroundColor: 'var(--md-primary-container)',
-                            color: 'var(--md-on-primary-container)',
-                          }
-                        : { color: 'var(--md-on-surface-variant)' }),
-                    }}
-                    className={`absolute top-0 left-0 w-full text-left px-2.5 py-2 rounded-xl text-xs font-mono flex items-center gap-2 m3-transition ${
-                      selected ? 'font-semibold' : 'nawak-row-interactive'
-                    }`}
-                  >
-                    <FileCode2 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{f.path}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {activeProject.files.map((f) => {
-                const selected = activeFile?.path === f.path;
-                return (
-                  <button
-                    key={f.path}
-                    type="button"
-                    onClick={() => {
-                      setSelectedFilePath(f.path);
-                      setCenterTab('editor');
-                      setMobilePanel('editor');
-                    }}
-                    style={
-                      selected
-                        ? {
-                            backgroundColor: 'var(--md-primary-container)',
-                            color: 'var(--md-on-primary-container)',
-                          }
-                        : { color: 'var(--md-on-surface-variant)' }
-                    }
-                    className={`w-full text-left px-2.5 py-2 rounded-xl text-xs font-mono flex items-center gap-2 m3-transition ${
-                      selected ? 'font-semibold' : 'nawak-row-interactive'
-                    }`}
-                  >
-                    <FileCode2 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{f.path}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Center: Editor / Preview / Brief (Bugfixed desktop + mobile tab visibility) */}
-        <section
-          style={{
-            backgroundColor: 'var(--md-background)',
-            borderColor: 'var(--md-outline-variant)',
-          }}
-          className={`${
-            mobilePanel === 'editor' || mobilePanel === 'preview' || mobilePanel === 'brief'
-              ? 'flex'
-              : 'hidden'
-          } lg:flex lg:col-span-5 flex-col border-r min-h-[420px]`}
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-            }}
-            className="hidden lg:flex items-center gap-1 px-3 py-2 border-b"
-          >
-            {(
-              [
-                { id: 'editor', label: 'Code Editor' },
-                { id: 'preview', label: 'Live Preview (Sample)' },
-                { id: 'brief', label: 'Brief & Plan' },
-              ] as const
-            ).map((tb) => {
-              const active = centerTab === tb.id;
-              return (
-                <button
-                  key={tb.id}
-                  type="button"
-                  onClick={() => {
-                    setCenterTab(tb.id);
-                    setMobilePanel(tb.id);
-                  }}
-                  style={
-                    active
-                      ? {
-                          backgroundColor: 'var(--md-surface-container-lowest)',
-                          color: 'var(--md-on-surface)',
-                        }
-                      : { color: 'var(--md-on-surface-variant)' }
-                  }
-                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium m3-transition ${
-                    active ? 'shadow-sm' : 'nawak-row-interactive'
-                  }`}
-                >
-                  {tb.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex-1 min-h-0 p-4 overflow-y-auto nawak-scroll-160hz">
-            {/* Code Editor Pane */}
-            <div
-              className={`${mobilePanel === 'editor' ? 'flex' : 'hidden'} ${
-                centerTab === 'editor' ? 'lg:flex' : 'lg:hidden'
-              } h-full flex-col space-y-2`}
-            >
-              {activeFile && (
-                <>
-                  <div
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="flex items-center justify-between text-xs"
-                  >
-                    <span className="font-mono truncate">{activeFile.path}</span>
-                    <span>Edit lokal tersimpan</span>
-                  </div>
-                  <textarea
-                    data-no-drawer-swipe="true"
-                    value={activeFile.content}
-                    onChange={(e) => handleEditActiveFile(e.target.value)}
-                    aria-label="Editor file project"
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-lowest)',
-                      borderColor: 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                    }}
-                    className="flex-1 min-h-[320px] w-full p-4 rounded-2xl border font-mono text-xs leading-relaxed focus:outline-none"
-                  />
-                </>
-              )}
-            </div>
-
-            {/* Live Preview Pane */}
-            <div
-              className={`${mobilePanel === 'preview' ? 'block' : 'hidden'} ${
-                centerTab === 'preview' ? 'lg:block' : 'lg:hidden'
-              } space-y-4`}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--md-warning-container)',
-                  color: 'var(--md-on-warning-container)',
-                }}
-                className="p-3 rounded-xl text-xs"
-              >
-                Pratinjau komponen sampel lokal ({activeProject.type.toUpperCase()}). Bukan runtime
-                Android/APK asli.
-              </div>
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-lowest)',
-                  borderColor: 'var(--md-outline)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="mx-auto max-w-[320px] rounded-[28px] border-4 p-5 space-y-4 shadow-lg"
-              >
-                <div
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-xs font-mono"
-                >
-                  {activeProject.template}
-                </div>
-                <h3 className="font-display font-bold text-lg">{activeProject.name}</h3>
-                <p
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-xs leading-relaxed"
-                >
-                  {activeProject.goal}
-                </p>
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-primary-container)',
-                    color: 'var(--md-on-primary-container)',
-                  }}
-                  className="p-3 rounded-2xl text-xs font-semibold"
-                >
-                  Status: {activeProject.status}
-                </div>
-              </div>
-            </div>
-
-            {/* Brief & Plan Pane (Works reliably on Desktop & Mobile) */}
-            <div
-              className={`${mobilePanel === 'brief' ? 'block' : 'hidden'} ${
-                centerTab === 'brief' ? 'lg:block' : 'lg:hidden'
-              } space-y-4`}
-            >
-              <div>
-                <label htmlFor="studio-brief-edit" className="text-xs font-semibold block mb-1.5">
-                  Brief & Tujuan Project (Bisa diedit)
-                </label>
-                <textarea
-                  id="studio-brief-edit"
-                  rows={4}
-                  value={activeProject.goal}
-                  onChange={(e) => updateProjectGoal(activeProject.id, e.target.value)}
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-low)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="w-full p-3 rounded-xl border text-sm focus:outline-none"
-                />
-              </div>
-              <div className="space-y-2">
-                <h3
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-xs font-semibold"
-                >
-                  Rencana Langkah
-                </h3>
-                {activeProject.planSteps.map((s, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-low)',
-                      borderColor: 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                    }}
-                    className="p-3 rounded-xl border text-xs flex items-center gap-2"
-                  >
-                    <CheckCircle2
-                      style={{ color: 'var(--md-primary)' }}
-                      className="w-4 h-4 shrink-0"
-                    />
-                    <span>{s}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Right: Agent Activity & Simulated Build */}
-        <section
-          style={{ backgroundColor: 'var(--md-surface)' }}
-          className={`${
-            mobilePanel === 'activity' ? 'flex' : 'hidden'
-          } lg:flex lg:col-span-4 flex-col min-h-[380px]`}
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-            }}
-            className="flex items-center gap-1 px-3 py-2 border-b"
-          >
-            <button
-              type="button"
-              onClick={() => setRightTab('activity')}
-              style={
-                rightTab === 'activity'
-                  ? {
-                      backgroundColor: 'var(--md-surface-container-lowest)',
-                      color: 'var(--md-on-surface)',
-                    }
-                  : { color: 'var(--md-on-surface-variant)' }
-              }
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 m3-transition ${
-                rightTab === 'activity' ? 'shadow-sm' : 'nawak-row-interactive'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              Agent Activity
-            </button>
-            <button
-              type="button"
-              onClick={() => setRightTab('build')}
-              style={
-                rightTab === 'build'
-                  ? {
-                      backgroundColor: 'var(--md-surface-container-lowest)',
-                      color: 'var(--md-on-surface)',
-                    }
-                  : { color: 'var(--md-on-surface-variant)' }
-              }
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 m3-transition ${
-                rightTab === 'build' ? 'shadow-sm' : 'nawak-row-interactive'
-              }`}
-            >
-              <Terminal className="w-3.5 h-3.5" />
-              {t.studioBuildLogsTab}
-            </button>
-          </div>
-
-          <div className="flex-1 min-h-0 p-4 overflow-y-auto nawak-scroll-160hz space-y-4">
-            {rightTab === 'activity' ? (
-              <div className="space-y-3">
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                  Aktivitas agent pada konteks tugas bersama NawakStudio:
-                </p>
-                {(linkedTask?.agentTimeline ?? []).length > 0 ? (
-                  linkedTask!.agentTimeline.map((entry) => (
-                    <div
-                      key={entry.id}
-                      style={{
-                        backgroundColor: 'var(--md-surface-container-low)',
-                        borderColor: 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="p-3 rounded-xl border space-y-1"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold">{entry.agent}</span>
-                        <span
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="tabular-nums"
-                        >
-                          {entry.timestamp}
-                        </span>
-                      </div>
-                      <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                        {entry.action}
-                      </p>
-                    </div>
-                  ))
-                ) : (
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-low)',
-                      borderColor: 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface-variant)',
-                    }}
-                    className="p-3 rounded-xl border text-xs"
-                  >
-                    Planner &amp; Studio Engineer siap meninjau perubahan file project Anda.
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-surface-container)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface-variant)',
-                  }}
-                  className="p-3.5 rounded-xl border text-xs font-medium"
-                >
-                  Pipeline Verifikasi Struktur &amp; Build Studio · Memeriksa file &amp; dependensi project.
-                </div>
-
-                <StudioRemoteBuildPanel
-                  project={activeProject}
-                  onRestoreFiles={(restoredFiles) => {
-                    restoredFiles.forEach((rf) => {
-                      updateProjectFile(activeProject.id, rf.path, rf.content);
-                    });
-                  }}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => runSimulatedBuild(activeProject.id)}
-                  disabled={activeProject.buildState === 'building'}
-                  style={{
-                    backgroundColor: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)',
-                  }}
-                  className="w-full min-h-[44px] px-4 rounded-xl disabled:opacity-50 text-sm font-medium inline-flex items-center justify-center gap-2 m3-transition m3-pressable hover:opacity-95"
-                >
-                  <Hammer className="w-4 h-4" />
-                  {activeProject.buildState === 'building'
-                    ? 'Memverifikasi struktur...'
-                    : 'Jalankan Verifikasi Build'}
-                </button>
-
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-lowest)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="rounded-xl border p-3.5 font-mono text-xs space-y-1.5 max-h-60 overflow-y-auto"
-                >
-                  {activeProject.logs.map((log, i) => (
-                    <div key={i} className="leading-relaxed">
-                      {log}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* Add File Modal */}
-      <AnimatePresence>
-        {newFileModal && (
-          <motion.div
-            key="new-file-backdrop"
-            initial={reducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setNewFileModal(false);
-            }}
-            style={{ backgroundColor: 'var(--md-scrim)' }}
-            className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="w-full max-w-sm rounded-2xl border p-5 space-y-4 shadow-2xl"
-            >
-              <h3 className="font-display font-bold text-base">Tambah File Baru</h3>
-              <input
-                type="text"
-                autoFocus
-                value={newFileName}
-                onChange={(e) => setNewFileName(e.target.value)}
-                placeholder="Contoh: src/Notes.kt"
-                style={{
-                  backgroundColor: 'var(--md-surface-container)',
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm font-mono focus:outline-none"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNewFileModal(false)}
-                  style={{
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="min-h-[40px] px-4 rounded-xl border text-xs font-medium nawak-row-interactive"
-                >
-                  {t.cancel}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const clean = newFileName.trim();
-                    if (!clean) return;
-                    addProjectFile(
-                      activeProject.id,
-                      clean,
-                      clean.endsWith('.kt') ? 'kotlin' : 'typescript',
-                      `// File baru: ${clean}\n`
-                    );
-                    setSelectedFilePath(clean);
-                    setNewFileName('');
-                    setNewFileModal(false);
-                  }}
-                  style={{
-                    backgroundColor: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)',
-                  }}
-                  className="min-h-[40px] px-4 rounded-xl text-xs font-medium"
-                >
-                  Simpan File
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+    <StudioWorkspaceView
+      project={activeProject}
+      activeLanguage={activeLanguage}
+      reducedMotion={reducedMotion}
+      onBack={() => setViewMode('list')}
+      onUpdateFile={updateProjectFile}
+      onAddFile={addProjectFile}
+      onRenameProject={renameStudioProject}
+      onDeleteProject={deleteStudioProject}
+      onExportProject={handleExportProjectJson}
+      onRunBuild={runSimulatedBuild}
+      onOpenVoice={() => navigate('voice')}
+      onToast={showToast}
+      onRenderHeader={renderStudioHeader}
+    />
   );
 };

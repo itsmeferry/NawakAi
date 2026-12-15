@@ -2204,7 +2204,7 @@ export const SettingsView: React.FC = () => {
                 <Wifi style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
                 <div className="min-w-0">
                   <h2 className="font-display font-semibold text-sm sm:text-base truncate">
-                    OmniRoute &amp; Workflow
+                    Server &amp; Workflow AI
                   </h2>
                   <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
                     {isEn
@@ -2218,7 +2218,7 @@ export const SettingsView: React.FC = () => {
                 onChange={() =>
                   updateSettings({ omniRouteEnabled: !settings.omniRouteEnabled })
                 }
-                ariaLabel={isEn ? 'Enable OmniRoute' : 'Aktifkan OmniRoute'}
+                ariaLabel={isEn ? 'Enable AI Gateway' : 'Aktifkan Gateway AI'}
                 reducedMotion={reducedMotion}
               />
             </div>
@@ -2229,7 +2229,7 @@ export const SettingsView: React.FC = () => {
                   htmlFor="omniroute-base-url"
                   className="text-xs font-semibold block"
                 >
-                  {isEn ? 'OmniRoute Base URL' : 'OmniRoute Base URL'}
+                  {isEn ? 'Server Base URL' : 'Alamat Server AI'}
                 </label>
                 <input
                   id="omniroute-base-url"
@@ -2259,7 +2259,7 @@ export const SettingsView: React.FC = () => {
                     type={showOmniKey ? 'text' : 'password'}
                     value={omniKeyDraft}
                     onChange={(e) => setOmniKeyDraft(e.target.value)}
-                    placeholder={isEn ? 'Enter OmniRoute key(s)...' : 'Masukkan API Key OmniRoute...'}
+                    placeholder={isEn ? 'Enter server API key(s)...' : 'Masukkan API Key server...'}
                     autoComplete="off"
                     style={{
                       backgroundColor: 'var(--md-surface-container)',
@@ -2338,7 +2338,7 @@ export const SettingsView: React.FC = () => {
                 <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
                   {isEn
                     ? 'Displays active gateway, workflow, and combo tier badge on AI replies.'
-                    : 'Menampilkan badge jalur AI (OmniRoute/Fallback), workflow, dan combo tier di balasan.'}
+                    : 'Menampilkan badge jalur AI (Cloud/Fallback), workflow, dan mode respon.'}
                 </div>
               </div>
               <M3Switch
@@ -2399,7 +2399,7 @@ export const SettingsView: React.FC = () => {
                   <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                     {isEn
                       ? 'Test endpoint reachability & Gemini fallback readiness.'
-                      : 'Uji jangkauan endpoint OmniRoute dan kesiapan fallback Gemini.'}
+                      : 'Uji jangkauan endpoint server AI dan kesiapan cadangan lokal.'}
                   </span>
                 )}
               </div>
@@ -2441,10 +2441,10 @@ export const SettingsView: React.FC = () => {
                 <Cpu style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
                 <div>
                   <h2 className="font-display font-semibold text-sm sm:text-base">
-                    OmniRoute &amp; Background Engine
+                    Mesin AI &amp; Sinkronisasi Latar
                   </h2>
                   <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                    Agent: {omniRouteState.agentId} · Endpoint {omniRouteState.endpoint}
+                    Server aktif · {omniRouteState.endpoint}
                   </p>
                 </div>
               </div>
@@ -2467,7 +2467,7 @@ export const SettingsView: React.FC = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               {[
-                { label: 'MCP Tools', val: String(omniRouteState.mcpToolsCount) },
+                { label: 'Alat Aksi', val: String(omniRouteState.mcpToolsCount) },
                 { label: 'Palet Tema', val: `${omniRouteState.paletteCount} Resmi` },
                 { label: 'Model Aktif', val: omniRouteState.activeModel.split('/').pop() || 'auto' },
                 {
@@ -2506,10 +2506,10 @@ export const SettingsView: React.FC = () => {
                   style={{ color: 'var(--md-primary)' }}
                   className="font-display font-semibold text-sm"
                 >
-                  Katalog {mcpTools.length} MCP Tools &amp; Android 17 AppFunctions
+                  Katalog {mcpTools.length} Alat Aksi &amp; Android 17 AppFunctions
                 </h3>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  Tersedia untuk agen OmniRoute &amp; AppFunctions Android 17 (API 37).
+                  Tersedia untuk asisten NawakAi &amp; AppFunctions Android 17 (API 37).
                 </p>
               </div>
             </div>
@@ -3425,7 +3425,7 @@ export const ProfileView: React.FC = () => {
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="text-xs truncate mt-0.5"
             >
-              Tema Material You, OmniRoute, bahasa, suara, data &amp; pembaruan APK
+              Tema Material You, server AI, bahasa, suara, data &amp; pembaruan APK
             </div>
           </div>
         </div>

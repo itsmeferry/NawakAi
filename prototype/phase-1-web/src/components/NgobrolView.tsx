@@ -2253,7 +2253,8 @@ export const NgobrolView: React.FC = () => {
       <div
         ref={composerOverlayRef}
         data-docked={isDocked ? 'true' : 'false'}
-        className="pointer-events-none absolute inset-x-0 bottom-0 pt-6 nawak-composer-dock nawak-bottom-fade"
+        style={{ backgroundColor: 'var(--md-background)' }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 pt-2 nawak-composer-dock"
       >
         <div className="nawak-chat-column relative pointer-events-auto">
           {/* Hidden File / Gallery / Camera Inputs */}

@@ -310,7 +310,7 @@ export const VoiceView: React.FC = () => {
           summary: mcpMatch.summary,
           targetRoute: mcpMatch.targetRoute,
           actionLabel: mcpMatch.actionLabel,
-          a2aStage: 'agent-itsmefsw · MCP',
+          a2aStage: 'Menjalankan aksi',
         });
 
         try {
@@ -364,7 +364,7 @@ export const VoiceView: React.FC = () => {
             userText: clean,
             assistantText: confirmText,
             personaLabel: persona.label,
-            routeLabel: `Voice MCP · ${mcpMatch.tool.name}`,
+            routeLabel: `NawakVoice · ${mcpMatch.tool.name}`,
           });
 
           if (mcpMatch.shouldScaffoldStudio) {
