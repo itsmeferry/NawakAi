@@ -174,13 +174,19 @@ export const StudioView: React.FC = () => {
     };
   }, []);
 
+  const isStudioExpanded =
+    isStudioFocused ||
+    studioPrompt.length > 0 ||
+    studioAttachments.length > 0 ||
+    selectedCapabilityId !== null;
+
   useLayoutEffect(() => {
     const el = studioTextareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 120);
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 36), 120);
     el.style.height = `${nextHeight}px`;
-  }, [studioPrompt, selectedCapabilityId, studioAttachments.length]);
+  }, [studioPrompt, selectedCapabilityId, studioAttachments.length, isStudioExpanded]);
 
   const handleSelectStudioPillMode = (mode: 'ngobrol' | 'studio') => {
     if (mode === 'studio') {
@@ -285,8 +291,7 @@ export const StudioView: React.FC = () => {
     onInfoToast: showToast,
   });
 
-  const _studioFocusGuard = isStudioFocused;
-  void _studioFocusGuard;
+  // Auto-expanded state uses isStudioFocused directly
 
   const processStudioFiles = (files: File[], forcedType?: AttachmentItem['type']) => {
     if (files.length === 0) return;
@@ -1001,7 +1006,7 @@ export const StudioView: React.FC = () => {
           }}
           className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz nawak-scroll-region"
         >
-          <div className="nawak-chat-column px-4 sm:px-6 pt-4 sm:pt-8 pb-6 space-y-6">
+          <div className="nawak-chat-column px-4 sm:px-6 pt-4 sm:pt-8 pb-44 space-y-6">
             {/* Clean Greeting Subtitle */}
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -1151,12 +1156,12 @@ export const StudioView: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Solid Gemini-Style Chatbox (Sejajar persis dengan NgobrolView, '+' di dalam kapsul) */}
-        <div
-          style={{ backgroundColor: 'var(--md-background)' }}
-          className="shrink-0 pt-2 nawak-composer-dock"
-        >
-          <div className="nawak-chat-column relative">
+        {/* Transparent Bottom Gemini-Style Chatbox (Sejajar persis dengan NgobrolView, tanpa fade penghalang) */}
+        <div className="nawak-composer-dock">
+          <div
+            data-expanded={isStudioExpanded ? 'true' : 'false'}
+            className="nawak-composer-shell nawak-chat-column relative"
+          >
             {/* Hidden Local Pickers for Studio '+' Sheet */}
             <input
               ref={fileInputRef}
@@ -1210,7 +1215,7 @@ export const StudioView: React.FC = () => {
                   aria-label="Ngobrol / Studio"
                   data-no-drawer-swipe="true"
                   onPanEnd={handleStudioPillPanEnd}
-                  className="nawak-gemini-pill-track relative grid grid-cols-2 items-center p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
+                  className="pointer-events-auto nawak-gemini-pill-track relative grid grid-cols-2 items-center p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
                 >
                   <span
                     aria-hidden="true"
@@ -1251,159 +1256,166 @@ export const StudioView: React.FC = () => {
                 </motion.div>
               </div>
 
-              {/* Dictation Waveform Composer OR Unified Gemini Capsule with centered '+' inside */}
+              {/* Dictation Waveform Composer OR Detached '+' Circle + Expandable Gemini Capsule */}
               {isStudioDictating ? (
-                <DictationWaveformBar
-                  barLevels={studioDictationBars}
-                  liveTranscript={studioLiveTranscript}
-                  statusHint={studioDictationHint}
-                  reducedMotion={reducedMotion}
-                  onPlusClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    cancelStudioDictation();
-                    setStudioSheetOpen(true);
-                  }}
-                  onStop={() => {
-                    void triggerHapticLight(reducedMotion);
-                    stopStudioDictationToEdit();
-                  }}
-                  onSend={() => {
-                    void triggerHapticLight(reducedMotion);
-                    stopStudioDictationAndSend();
-                  }}
-                />
+                <div className="pointer-events-auto">
+                  <DictationWaveformBar
+                    barLevels={studioDictationBars}
+                    liveTranscript={studioLiveTranscript}
+                    statusHint={studioDictationHint}
+                    reducedMotion={reducedMotion}
+                    onPlusClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      cancelStudioDictation();
+                      setStudioSheetOpen(true);
+                    }}
+                    onStop={() => {
+                      void triggerHapticLight(reducedMotion);
+                      stopStudioDictationToEdit();
+                    }}
+                    onSend={() => {
+                      void triggerHapticLight(reducedMotion);
+                      stopStudioDictationAndSend();
+                    }}
+                  />
+                </div>
               ) : (
-                <div
-                  ref={studioBoxRef}
-                  data-no-drawer-swipe="true"
-                  onClick={(e) => {
-                    if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
-                      studioLastFocusAtRef.current = Date.now();
-                      studioTextareaRef.current?.focus({ preventScroll: true });
-                    }
-                  }}
-                  onFocus={() => {
-                    studioLastFocusAtRef.current = Date.now();
-                    setIsStudioFocused(true);
-                  }}
-                  onBlur={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                      setIsStudioFocused(false);
-                    }
-                  }}
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-high)',
-                    borderColor: isStudioFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                    boxShadow: isStudioFocused
-                      ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                      : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
-                  }}
-                  className="w-full min-w-0 rounded-[28px] min-h-[54px] px-2 py-1.5 border flex flex-col gap-1.5 overflow-hidden transition-[border-color,box-shadow] duration-150"
-                >
-                  {(selectedCapability || studioAttachments.length > 0) && (
-                    <div
-                      data-no-drawer-swipe="true"
-                      className="flex items-center gap-2 overflow-x-auto px-2 pt-1 pb-0.5"
-                    >
-                      {selectedCapability && (
-                        <div
-                          style={{
-                            backgroundColor: 'var(--md-surface-container)',
+                <div className="flex items-center gap-2.5 w-full min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      setStudioSheetOpen((prev) => {
+                        const next = !prev;
+                        if (!next) setStudioSheetSubPanel('none');
+                        return next;
+                      });
+                    }}
+                    aria-label={studioSheetOpen ? 'Tutup menu Studio' : 'Buka menu lampiran & mode Studio'}
+                    aria-expanded={studioSheetOpen}
+                    style={
+                      studioSheetOpen
+                        ? {
+                            backgroundColor: 'var(--md-primary-container)',
+                            borderColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary-container)',
+                            boxShadow: '0 6px 20px -6px rgba(0, 0, 0, 0.24)',
+                          }
+                        : {
+                            backgroundColor: 'var(--md-surface-container-high)',
                             borderColor: 'var(--md-outline-variant)',
                             color: 'var(--md-on-surface)',
-                          }}
-                          className="relative shrink-0 rounded-full border pl-1.5 pr-1.5 py-1 flex items-center gap-2 max-w-[228px] shadow-xs"
-                        >
-                          <div
-                            style={{ backgroundColor: 'var(--md-primary-container)' }}
-                            className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0"
-                          >
-                            {selectedCapability.icon}
-                          </div>
-                          <span className="text-xs font-medium truncate max-w-[132px]">
-                            {selectedCapability.label}
-                          </span>
-                          <button
-                            type="button"
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              void triggerHapticLight(reducedMotion);
-                              setSelectedCapabilityId(null);
-                              if (studioPrompt === selectedCapability.prompt) {
-                                setStudioPrompt('');
-                              }
-                            }}
-                            aria-label={`${t.removeAttachment} ${selectedCapability.label}`}
-                            style={{
-                              backgroundColor: 'var(--md-surface-container-highest)',
-                              color: 'var(--md-on-surface)',
-                            }}
-                            className="relative z-20 pointer-events-auto w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 hover:opacity-85 active:scale-90 m3-transition touch-manipulation"
-                          >
-                            <X className="w-3.5 h-3.5 stroke-[2.2]" />
-                          </button>
-                        </div>
-                      )}
-
-                      {studioAttachments.map((att) => (
-                        <AttachmentPill
-                          key={att.id}
-                          attachment={att}
-                          removeLabel={`${t.removeAttachment} ${att.name}`}
-                          onRemove={() =>
-                            setStudioAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                            boxShadow: '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
                           }
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Single Horizontal Flex Row: '+' left self-center | textarea center | Mic + Send/Voice right self-center */}
-                  <div className="flex items-center gap-1.5 w-full min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void triggerHapticLight(reducedMotion);
-                        setStudioSheetOpen((prev) => {
-                          const next = !prev;
-                          if (!next) setStudioSheetSubPanel('none');
-                          return next;
-                        });
+                    }
+                    className="pointer-events-auto self-center w-[52px] h-[52px] rounded-full border inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                  >
+                    <Plus
+                      style={{
+                        transform: studioSheetOpen ? 'rotate(45deg)' : 'rotate(0deg)',
+                        transition: reducedMotion
+                          ? 'none'
+                          : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
-                      aria-label={studioSheetOpen ? 'Tutup menu Studio' : 'Buka menu lampiran & mode Studio'}
-                      aria-expanded={studioSheetOpen}
-                      style={
-                        studioSheetOpen
-                          ? {
-                              backgroundColor: 'var(--md-primary-container)',
-                              color: 'var(--md-on-primary-container)',
-                            }
-                          : {
-                              color: 'var(--md-on-surface)',
-                            }
-                      }
-                      className="self-center w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
-                    >
-                      <Plus
-                        style={{
-                          transform: studioSheetOpen ? 'rotate(45deg)' : 'rotate(0deg)',
-                          transition: reducedMotion
-                            ? 'none'
-                            : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
-                        }}
-                        className="w-[21px] h-[21px] stroke-[2]"
-                      />
-                    </button>
+                      className="w-[22px] h-[22px] stroke-[2]"
+                    />
+                  </button>
 
-                    <div className="relative flex-1 min-w-0 self-center flex items-center">
+                  <div
+                    ref={studioBoxRef}
+                    data-no-drawer-swipe="true"
+                    data-expanded={isStudioExpanded ? 'true' : 'false'}
+                    onClick={(e) => {
+                      if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                        studioLastFocusAtRef.current = Date.now();
+                        studioTextareaRef.current?.focus({ preventScroll: true });
+                      }
+                    }}
+                    onFocus={() => {
+                      studioLastFocusAtRef.current = Date.now();
+                      setIsStudioFocused(true);
+                    }}
+                    onBlur={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                        setIsStudioFocused(false);
+                      }
+                    }}
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-high)',
+                      borderColor: isStudioFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                      boxShadow: isStudioFocused
+                        ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
+                        : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
+                    }}
+                    className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col gap-1.5 overflow-hidden"
+                  >
+                    {(selectedCapability || studioAttachments.length > 0) && (
+                      <div
+                        data-no-drawer-swipe="true"
+                        className="flex items-center gap-2 overflow-x-auto pb-0.5"
+                      >
+                        {selectedCapability && (
+                          <div
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              borderColor: 'var(--md-outline-variant)',
+                              color: 'var(--md-on-surface)',
+                            }}
+                            className="relative shrink-0 rounded-full border pl-1.5 pr-1.5 py-1 flex items-center gap-2 max-w-[228px] shadow-xs"
+                          >
+                            <div
+                              style={{ backgroundColor: 'var(--md-primary-container)' }}
+                              className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0"
+                            >
+                              {selectedCapability.icon}
+                            </div>
+                            <span className="text-xs font-medium truncate max-w-[132px]">
+                              {selectedCapability.label}
+                            </span>
+                            <button
+                              type="button"
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                void triggerHapticLight(reducedMotion);
+                                setSelectedCapabilityId(null);
+                                if (studioPrompt === selectedCapability.prompt) {
+                                  setStudioPrompt('');
+                                }
+                              }}
+                              aria-label={`${t.removeAttachment} ${selectedCapability.label}`}
+                              style={{
+                                backgroundColor: 'var(--md-surface-container-highest)',
+                                color: 'var(--md-on-surface)',
+                              }}
+                              className="relative z-20 pointer-events-auto w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 hover:opacity-85 active:scale-90 m3-transition touch-manipulation"
+                            >
+                              <X className="w-3.5 h-3.5 stroke-[2.2]" />
+                            </button>
+                          </div>
+                        )}
+
+                        {studioAttachments.map((att) => (
+                          <AttachmentPill
+                            key={att.id}
+                            attachment={att}
+                            removeLabel={`${t.removeAttachment} ${att.name}`}
+                            onRemove={() =>
+                              setStudioAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                            }
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="nawak-composer-input-wrap relative w-full min-w-0">
                       {studioPrompt.length === 0 && (
                         <span
                           aria-hidden="true"
                           style={{ color: 'var(--md-on-surface)' }}
-                          className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center text-[15.5px] leading-6 opacity-60 overflow-hidden"
+                          className="pointer-events-none absolute top-[6px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
                         >
                           <span className="block w-full truncate">{t.studioPlaceholder}</span>
                         </span>
@@ -1422,12 +1434,12 @@ export const StudioView: React.FC = () => {
                         }}
                         placeholder=""
                         aria-label={t.studioPlaceholder}
-                        style={{ height: '40px' }}
-                        className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-2 resize-none min-h-[40px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                        style={{ height: '36px' }}
+                        className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-1.5 resize-none min-h-[36px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                       />
                     </div>
 
-                    <div className="self-center flex items-center gap-1 shrink-0">
+                    <div className="nawak-composer-actions flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -1436,7 +1448,7 @@ export const StudioView: React.FC = () => {
                         }}
                         aria-label={t.navVoice}
                         style={{ color: 'var(--md-on-surface)' }}
-                        className="w-10 h-10 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                        className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
                       >
                         <svg
                           viewBox="0 0 24 24"
@@ -1445,7 +1457,7 @@ export const StudioView: React.FC = () => {
                           strokeWidth="1.9"
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          className="w-[21px] h-[21px]"
+                          className="w-[20px] h-[20px]"
                           aria-hidden="true"
                         >
                           <rect x="9" y="3" width="6" height="10" rx="3" />
@@ -1463,9 +1475,9 @@ export const StudioView: React.FC = () => {
                             backgroundColor: 'var(--md-primary)',
                             color: 'var(--md-on-primary)',
                           }}
-                          className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                         >
-                          <ArrowUp className="w-[20px] h-[20px] stroke-[2.4]" />
+                          <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
                         </button>
                       ) : (
                         <button
@@ -1479,12 +1491,12 @@ export const StudioView: React.FC = () => {
                             backgroundColor: 'var(--md-primary)',
                             color: 'var(--md-on-primary)',
                           }}
-                          className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                         >
                           <svg
                             viewBox="0 0 24 24"
                             fill="currentColor"
-                            className="w-[20px] h-[20px]"
+                            className="w-[19px] h-[19px]"
                             aria-hidden="true"
                           >
                             <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />

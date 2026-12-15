@@ -440,10 +440,6 @@ export const TasksView: React.FC = () => {
           ) : null}
         </div>
       </div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-14 nawak-bottom-fade lg:left-[280px]"
-      />
     </div>
   );
 };

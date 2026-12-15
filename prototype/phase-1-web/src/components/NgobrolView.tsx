@@ -446,14 +446,20 @@ export const NgobrolView: React.FC = () => {
     }
   }, [draftComposerText, setDraftComposerText]);
 
-  // Smooth auto-grow (rows=1, balanced 40px single-line height up to 120px max-height)
+  const isComposerExpanded =
+    isComposerFocused ||
+    inputText.length > 0 ||
+    attachments.length > 0 ||
+    activeToolMode !== null;
+
+  // Smooth auto-grow (rows=1, balanced 36px single-line height up to 120px max-height)
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 120);
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 36), 120);
     el.style.height = `${nextHeight}px`;
-  }, [inputText, attachments.length, activeToolMode]);
+  }, [inputText, attachments.length, activeToolMode, isComposerExpanded]);
 
   useEffect(() => {
     if (messageCount > 0) {
@@ -1075,7 +1081,8 @@ export const NgobrolView: React.FC = () => {
           if (openHeaderMenu) setOpenHeaderMenu(false);
           if (openMoreMsgId) setOpenMoreMsgId(null);
         }}
-        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-4 nawak-scroll-160hz nawak-scroll-region"
+        style={{ scrollPaddingBottom: '176px' }}
+        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-44 nawak-scroll-160hz nawak-scroll-region"
       >
         {!hasMessages ? (
           /* Clean Empty Home: Centered Greeting + 2x2 Bento Grid of Recent Chats + '+ Obrolan Baru' */
@@ -2160,34 +2167,34 @@ export const NgobrolView: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Bottom Solid Gemini-Style Dynamic Chatbox (Sejajar persis dengan StudioView, single resize source) */}
-      <div
-        style={{ backgroundColor: 'var(--md-background)' }}
-        className="relative shrink-0 pt-2 nawak-composer-dock"
-      >
-        {/* Floating Scroll-to-Bottom Button anchored smoothly above composer */}
-        {hasMessages && showScrollToBottom && !attachSheetOpen && (
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHapticLight(reducedMotion);
-              messagesEndRef.current?.scrollIntoView({
-                behavior: reducedMotion ? 'auto' : 'smooth',
-              });
-            }}
-            aria-label="Gulir ke pesan terbaru"
-            style={{
-              backgroundColor: 'var(--md-surface-container-high)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="absolute left-1/2 -translate-x-1/2 -top-12 z-30 w-10 h-10 rounded-full border shadow-md inline-flex items-center justify-center nawak-card-surface touch-manipulation transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90"
-          >
-            <ArrowDown className="w-[18px] h-[18px]" />
-          </button>
-        )}
+      {/* Transparent Bottom Gemini-Style Dynamic Chatbox (No bottom fade, single resize source) */}
+      <div className="nawak-composer-dock">
+        <div
+          data-expanded={isComposerExpanded ? 'true' : 'false'}
+          className="nawak-composer-shell nawak-chat-column relative"
+        >
+          {/* Floating Scroll-to-Bottom Button anchored smoothly above composer */}
+          {hasMessages && showScrollToBottom && !attachSheetOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                messagesEndRef.current?.scrollIntoView({
+                  behavior: reducedMotion ? 'auto' : 'smooth',
+                });
+              }}
+              aria-label="Gulir ke pesan terbaru"
+              style={{
+                backgroundColor: 'var(--md-surface-container-high)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="pointer-events-auto absolute left-1/2 -translate-x-1/2 -top-12 z-30 w-10 h-10 rounded-full border shadow-md inline-flex items-center justify-center nawak-card-surface touch-manipulation transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90"
+            >
+              <ArrowDown className="w-[18px] h-[18px]" />
+            </button>
+          )}
 
-        <div className="nawak-chat-column relative">
           {/* Hidden File / Gallery / Camera Inputs */}
           <input
             ref={fileInputRef}
@@ -2234,7 +2241,7 @@ export const NgobrolView: React.FC = () => {
           />
 
           <div className="nawak-gpu-layer">
-            {/* Stable Mode Switcher Pill: Ngobrol | Studio (Tidak unmount/mengubah tinggi saat input fokus) */}
+            {/* Stable Mode Switcher Pill: Ngobrol | Studio (Tidak unmount & transparan tanpa fade penghalang) */}
             {showModePill && (
               <div className="flex justify-center mb-2.5">
                 <motion.div
@@ -2242,7 +2249,7 @@ export const NgobrolView: React.FC = () => {
                   aria-label="Ngobrol / Studio"
                   data-no-drawer-swipe="true"
                   onPanEnd={handlePillPanEnd}
-                  className="nawak-gemini-pill-track relative grid grid-cols-2 items-center p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
+                  className="pointer-events-auto nawak-gemini-pill-track relative grid grid-cols-2 items-center p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
                 >
                   <span
                     aria-hidden="true"
@@ -2284,137 +2291,145 @@ export const NgobrolView: React.FC = () => {
               </div>
             )}
 
-            {/* Unified Gemini-Style Capsule: [ + (vertically centered left) | textarea (center) | Mic + Send/Voice (right) ] */}
+            {/* Gemini Row: Detached '+' Circle on Left (items-center) + Expandable Solid Capsule on Right */}
             {isDictating ? (
-              <DictationWaveformBar
-                barLevels={dictationBars}
-                liveTranscript={liveTranscript}
-                statusHint={dictationHint}
-                reducedMotion={reducedMotion}
-                onPlusClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  cancelDictation();
-                  setAttachSheetOpen(true);
-                }}
-                onStop={() => {
-                  void triggerHapticLight(reducedMotion);
-                  stopDictationToEdit();
-                }}
-                onSend={() => {
-                  void triggerHapticLight(reducedMotion);
-                  stopDictationAndSend();
-                }}
-              />
+              <div className="pointer-events-auto">
+                <DictationWaveformBar
+                  barLevels={dictationBars}
+                  liveTranscript={liveTranscript}
+                  statusHint={dictationHint}
+                  reducedMotion={reducedMotion}
+                  onPlusClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    cancelDictation();
+                    setAttachSheetOpen(true);
+                  }}
+                  onStop={() => {
+                    void triggerHapticLight(reducedMotion);
+                    stopDictationToEdit();
+                  }}
+                  onSend={() => {
+                    void triggerHapticLight(reducedMotion);
+                    stopDictationAndSend();
+                  }}
+                />
+              </div>
             ) : (
-              <div
-                ref={composerBoxRef}
-                data-no-drawer-swipe="true"
-                onClick={(e) => {
-                  if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
-                    lastFocusAtRef.current = Date.now();
-                    textareaRef.current?.focus({ preventScroll: true });
-                  }
-                }}
-                onFocus={() => {
-                  lastFocusAtRef.current = Date.now();
-                  setIsComposerFocused(true);
-                }}
-                onBlur={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                    setIsComposerFocused(false);
-                  }
-                }}
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  borderColor: isComposerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                  boxShadow: isComposerFocused
-                    ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                    : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
-                }}
-                className="w-full min-w-0 rounded-[28px] min-h-[54px] px-2 py-1.5 border flex flex-col gap-1.5 overflow-hidden transition-[border-color,box-shadow] duration-150"
-              >
-                {/* Compact Attachment & Active Tool Strip (only when non-empty) */}
-                {(attachments.length > 0 || activeToolMode !== null) && (
-                  <div
-                    data-no-drawer-swipe="true"
-                    className="flex items-center gap-2 overflow-x-auto px-2 pt-1 pb-0.5"
-                  >
-                    {activeToolMode && (
-                      <span
-                        style={{
+              <div className="flex items-center gap-2.5 w-full min-w-0">
+                <button
+                  type="button"
+                  onClick={handleToggleAttachSheet}
+                  aria-label={attachSheetOpen ? t.closeLabel : t.attachFile}
+                  aria-expanded={attachSheetOpen}
+                  style={
+                    attachSheetOpen
+                      ? {
                           backgroundColor: 'var(--md-primary-container)',
+                          borderColor: 'var(--md-primary)',
                           color: 'var(--md-on-primary-container)',
-                        }}
-                        className="shrink-0 inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full text-xs font-medium"
-                      >
-                        <span className="shrink-0">{toolModeMeta[activeToolMode].icon}</span>
-                        <span className="truncate max-w-[140px]">{toolModeMeta[activeToolMode].label}</span>
-                        <button
-                          type="button"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setActiveToolMode(null);
-                          }}
-                          aria-label={t.removeAttachment}
-                          className="w-5 h-5 rounded-full hover:bg-black/10 inline-flex items-center justify-center shrink-0"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </span>
-                    )}
-                    {attachments.map((att) => (
-                      <AttachmentPill
-                        key={att.id}
-                        attachment={att}
-                        removeLabel={`${t.removeAttachment} ${att.name}`}
-                        onRemove={() =>
-                          setAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                          boxShadow: '0 6px 20px -6px rgba(0, 0, 0, 0.24)',
                         }
-                        onPreviewImage={(name, url) => setPreviewImageModal({ name, url })}
-                      />
-                    ))}
-                  </div>
-                )}
+                      : {
+                          backgroundColor: 'var(--md-surface-container-high)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                          boxShadow: '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
+                        }
+                  }
+                  className="pointer-events-auto self-center w-[52px] h-[52px] rounded-full border inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                >
+                  <Plus
+                    style={{
+                      transform: attachSheetOpen ? 'rotate(45deg)' : 'rotate(0deg)',
+                      transition: reducedMotion
+                        ? 'none'
+                        : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                    className="w-[22px] h-[22px] stroke-[2]"
+                  />
+                </button>
 
-                {/* Single Horizontal Flex Row: '+' on left (always self-center) | textarea | Mic & Send/Voice on right */}
-                <div className="flex items-center gap-1.5 w-full min-w-0">
-                  <button
-                    type="button"
-                    onClick={handleToggleAttachSheet}
-                    aria-label={attachSheetOpen ? t.closeLabel : t.attachFile}
-                    aria-expanded={attachSheetOpen}
-                    style={
-                      attachSheetOpen
-                        ? {
+                <div
+                  ref={composerBoxRef}
+                  data-no-drawer-swipe="true"
+                  data-expanded={isComposerExpanded ? 'true' : 'false'}
+                  onClick={(e) => {
+                    if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                      lastFocusAtRef.current = Date.now();
+                      textareaRef.current?.focus({ preventScroll: true });
+                    }
+                  }}
+                  onFocus={() => {
+                    lastFocusAtRef.current = Date.now();
+                    setIsComposerFocused(true);
+                  }}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                      setIsComposerFocused(false);
+                    }
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    borderColor: isComposerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                    boxShadow: isComposerFocused
+                      ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
+                      : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
+                  }}
+                  className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col gap-1.5 overflow-hidden"
+                >
+                  {/* Compact Attachment & Active Tool Strip (only when non-empty) */}
+                  {(attachments.length > 0 || activeToolMode !== null) && (
+                    <div
+                      data-no-drawer-swipe="true"
+                      className="flex items-center gap-2 overflow-x-auto pb-0.5"
+                    >
+                      {activeToolMode && (
+                        <span
+                          style={{
                             backgroundColor: 'var(--md-primary-container)',
                             color: 'var(--md-on-primary-container)',
+                          }}
+                          className="shrink-0 inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full text-xs font-medium"
+                        >
+                          <span className="shrink-0">{toolModeMeta[activeToolMode].icon}</span>
+                          <span className="truncate max-w-[140px]">{toolModeMeta[activeToolMode].label}</span>
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setActiveToolMode(null);
+                            }}
+                            aria-label={t.removeAttachment}
+                            className="w-5 h-5 rounded-full hover:bg-black/10 inline-flex items-center justify-center shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </span>
+                      )}
+                      {attachments.map((att) => (
+                        <AttachmentPill
+                          key={att.id}
+                          attachment={att}
+                          removeLabel={`${t.removeAttachment} ${att.name}`}
+                          onRemove={() =>
+                            setAttachments((prev) => prev.filter((a) => a.id !== att.id))
                           }
-                        : {
-                            color: 'var(--md-on-surface)',
-                          }
-                    }
-                    className="self-center w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
-                  >
-                    <Plus
-                      style={{
-                        transform: attachSheetOpen ? 'rotate(45deg)' : 'rotate(0deg)',
-                        transition: reducedMotion
-                          ? 'none'
-                          : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
-                      }}
-                      className="w-[21px] h-[21px] stroke-[2]"
-                    />
-                  </button>
+                          onPreviewImage={(name, url) => setPreviewImageModal({ name, url })}
+                        />
+                      ))}
+                    </div>
+                  )}
 
-                  <div className="relative flex-1 min-w-0 self-center flex items-center">
+                  {/* Textarea with balanced vertical padding + unobtrusive single-line placeholder */}
+                  <div className="nawak-composer-input-wrap relative w-full min-w-0">
                     {inputText.length === 0 && (
                       <span
                         aria-hidden="true"
                         style={{ color: 'var(--md-on-surface)' }}
-                        className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center text-[15.5px] leading-6 opacity-60 overflow-hidden"
+                        className="pointer-events-none absolute top-[6px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
                       >
                         <span className="block w-full truncate">{t.composerPlaceholder}</span>
                       </span>
@@ -2436,18 +2451,19 @@ export const NgobrolView: React.FC = () => {
                       }}
                       placeholder=""
                       aria-label={t.composerPlaceholder}
-                      style={{ height: '40px' }}
-                      className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-2 resize-none min-h-[40px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                      style={{ height: '36px' }}
+                      className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-1.5 resize-none min-h-[36px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                     />
                   </div>
 
-                  <div className="self-center flex items-center gap-1 shrink-0">
+                  {/* Compact Bottom-Right Actions (Mic + Send/Voice) */}
+                  <div className="nawak-composer-actions flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={handleMicToggle}
                       aria-label={t.navVoice}
                       style={{ color: 'var(--md-on-surface)' }}
-                      className="w-10 h-10 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                      className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -2456,7 +2472,7 @@ export const NgobrolView: React.FC = () => {
                         strokeWidth="1.9"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        className="w-[21px] h-[21px]"
+                        className="w-[20px] h-[20px]"
                         aria-hidden="true"
                       >
                         <rect x="9" y="3" width="6" height="10" rx="3" />
@@ -2474,7 +2490,7 @@ export const NgobrolView: React.FC = () => {
                           backgroundColor: 'var(--md-surface-container-highest)',
                           color: 'var(--md-on-surface)',
                         }}
-                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
+                        className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
                       >
                         <Square className="w-3.5 h-3.5 fill-current" />
                       </button>
@@ -2487,9 +2503,9 @@ export const NgobrolView: React.FC = () => {
                           backgroundColor: 'var(--md-primary)',
                           color: 'var(--md-on-primary)',
                         }}
-                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                        className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                       >
-                        <ArrowUp className="w-[20px] h-[20px] stroke-[2.4]" />
+                        <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
                       </button>
                     ) : (
                       <button
@@ -2503,12 +2519,12 @@ export const NgobrolView: React.FC = () => {
                           backgroundColor: 'var(--md-primary)',
                           color: 'var(--md-on-primary)',
                         }}
-                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                        className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                       >
                         <svg
                           viewBox="0 0 24 24"
                           fill="currentColor"
-                          className="w-[20px] h-[20px]"
+                          className="w-[19px] h-[19px]"
                           aria-hidden="true"
                         >
                           <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />

@@ -375,13 +375,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const androidScreens = useMemo(() => extractAndroidScreens(project), [project]);
   const activeFile = project.files.find((f) => f.path === selectedFilePath) ?? project.files[0];
 
+  const isWorkspaceExpanded = composerFocused || composerText.length > 0;
+
   useLayoutEffect(() => {
     const el = composerTextareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 120);
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 36), 120);
     el.style.height = `${nextHeight}px`;
-  }, [composerText]);
+  }, [composerText, isWorkspaceExpanded]);
 
   useEffect(() => {
     setRenameDraft(project.name);
@@ -826,7 +828,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           backgroundColor: 'var(--md-surface-container-high)',
           borderColor: 'var(--md-outline-variant)',
         }}
-        className="inline-flex items-center p-1 rounded-full border gap-1 shadow-xs"
+        className="pointer-events-auto inline-flex items-center p-1 rounded-full border gap-1 shadow-xs"
       >
         <button
           type="button"
@@ -879,7 +881,11 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">
         {pane === 'chat' ? (
           <>
-            <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto nawak-scroll-160hz">
+            <div
+              ref={scrollRef}
+              style={{ scrollPaddingBottom: '176px' }}
+              className="flex-1 min-h-0 overflow-y-auto pb-44 nawak-scroll-160hz"
+            >
               <WorkspaceMessageList
                 messages={messages}
                 expandedProgressId={expandedProgressId}
@@ -969,30 +975,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               </div>
             )}
 
-            {/* Bottom Solid Composer Area (Sejajar persis dengan NawakNgobrol, '+' di dalam kapsul) */}
-            <div
-              style={{ backgroundColor: 'var(--md-background)' }}
-              className="shrink-0 pt-2 nawak-composer-dock"
-            >
-              <div className="nawak-chat-column space-y-2.5">
+            {/* Transparent Bottom Composer Area (Sejajar persis dengan NawakNgobrol, tanpa fade penghalang) */}
+            <div className="nawak-composer-dock">
+              <div
+                data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
+                className="nawak-composer-shell nawak-chat-column space-y-2.5"
+              >
                 {renderModeTogglePill()}
 
-                <div
-                  onClick={(e) => {
-                    if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
-                      composerTextareaRef.current?.focus({ preventScroll: true });
-                    }
-                  }}
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-high)',
-                    borderColor: composerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                    boxShadow: composerFocused
-                      ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                      : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
-                  }}
-                  className="w-full min-w-0 min-h-[54px] rounded-[28px] border px-2 py-1.5 flex items-center gap-1.5 overflow-hidden transition-[border-color,box-shadow] duration-150"
-                >
+                <div className="flex items-center gap-2.5 w-full min-w-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -1000,92 +991,115 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                       setFilesDrawerOpen(true);
                     }}
                     aria-label="Lihat berkas proyek"
-                    style={{ color: 'var(--md-on-surface)' }}
-                    className="self-center w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-high)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                      boxShadow: '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
+                    }}
+                    className="pointer-events-auto self-center w-[52px] h-[52px] rounded-full border inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
                   >
-                    <Plus className="w-[21px] h-[21px] stroke-[2]" />
+                    <Plus className="w-[22px] h-[22px] stroke-[2]" />
                   </button>
 
-                  <div className="relative flex-1 min-w-0 self-center flex items-center">
-                    {composerText.length === 0 && (
-                      <span
-                        aria-hidden="true"
-                        style={{ color: 'var(--md-on-surface)' }}
-                        className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center text-[15.5px] leading-6 opacity-60 overflow-hidden"
-                      >
-                        <span className="block w-full truncate">
-                          {activeLanguage === 'en'
-                            ? 'Describe a change or feature...'
-                            : 'Tulis revisi atau fitur baru...'}
-                        </span>
-                      </span>
-                    )}
-                    <textarea
-                      ref={composerTextareaRef}
-                      rows={1}
-                      value={composerText}
-                      onFocus={() => setComposerFocused(true)}
-                      onBlur={() => setComposerFocused(false)}
-                      onChange={(e) => setComposerText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSend();
-                        }
-                      }}
-                      placeholder=""
-                      aria-label={
-                        activeLanguage === 'en'
-                          ? 'Describe a change or feature...'
-                          : 'Tulis revisi atau fitur baru...'
+                  <div
+                    data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
+                    onClick={(e) => {
+                      if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                        composerTextareaRef.current?.focus({ preventScroll: true });
                       }
-                      style={{ height: '40px' }}
-                      className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-2 resize-none min-h-[40px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="self-center flex items-center gap-1 shrink-0">
-                    {composerText.trim().length > 0 ? (
-                      <button
-                        type="button"
-                        onClick={handleSend}
-                        disabled={isGenerating}
-                        aria-label="Kirim revisi"
-                        style={{
-                          backgroundColor: 'var(--md-primary)',
-                          color: 'var(--md-on-primary)',
-                        }}
-                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 disabled:opacity-50 touch-manipulation"
-                      >
-                        <ArrowUp className="w-[20px] h-[20px] stroke-[2.4]" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void triggerHapticLight(reducedMotion);
-                          onOpenVoice();
-                        }}
-                        aria-label="Buka NawakVoice"
-                        style={{
-                          backgroundColor: 'var(--md-primary)',
-                          color: 'var(--md-on-primary)',
-                        }}
-                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          className="w-[20px] h-[20px]"
+                    }}
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-high)',
+                      borderColor: composerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                      boxShadow: composerFocused
+                        ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
+                        : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
+                    }}
+                    className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col gap-1.5 overflow-hidden"
+                  >
+                    <div className="nawak-composer-input-wrap relative w-full min-w-0">
+                      {composerText.length === 0 && (
+                        <span
                           aria-hidden="true"
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className="pointer-events-none absolute top-[6px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
                         >
-                          <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
-                          <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
-                          <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
-                          <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
-                        </svg>
-                      </button>
-                    )}
+                          <span className="block w-full truncate">
+                            {activeLanguage === 'en'
+                              ? 'Describe a change or feature...'
+                              : 'Tulis revisi atau fitur baru...'}
+                          </span>
+                        </span>
+                      )}
+                      <textarea
+                        ref={composerTextareaRef}
+                        rows={1}
+                        value={composerText}
+                        onFocus={() => setComposerFocused(true)}
+                        onBlur={() => setComposerFocused(false)}
+                        onChange={(e) => setComposerText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSend();
+                          }
+                        }}
+                        placeholder=""
+                        aria-label={
+                          activeLanguage === 'en'
+                            ? 'Describe a change or feature...'
+                            : 'Tulis revisi atau fitur baru...'
+                        }
+                        style={{ height: '36px' }}
+                        className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-1.5 resize-none min-h-[36px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="nawak-composer-actions flex items-center gap-1 shrink-0">
+                      {composerText.trim().length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={handleSend}
+                          disabled={isGenerating}
+                          aria-label="Kirim revisi"
+                          style={{
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
+                          }}
+                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 disabled:opacity-50 touch-manipulation"
+                        >
+                          <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            onOpenVoice();
+                          }}
+                          aria-label="Buka NawakVoice"
+                          style={{
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
+                          }}
+                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            className="w-[19px] h-[19px]"
+                            aria-hidden="true"
+                          >
+                            <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
+                            <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
+                            <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
+                            <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1255,10 +1269,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               )}
             </div>
 
-            <div
-              style={{ backgroundColor: 'var(--md-background)' }}
-              className="shrink-0 px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
-            >
+            <div className="shrink-0 bg-transparent px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
               {renderModeTogglePill()}
             </div>
           </div>
