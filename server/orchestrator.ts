@@ -38,6 +38,50 @@ export interface OrchestratorRunResult {
 
 const SECRET_LEAK_REGEX = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})/;
 
+export function buildContextualStudioSteps(prompt: string): string[] {
+  const lower = prompt.toLowerCase();
+  if (/android|kotlin|compose|jetpack|apk|material 3/.test(lower)) {
+    return [
+      'Merancang arsitektur Jetpack Compose...',
+      'Menulis screen Material 3 & state...',
+      'Memeriksa struktur kode & kesiapan build...',
+    ];
+  }
+  if (/game|2d|canvas|arcade|platformer|puzzle|tetris|snake/.test(lower)) {
+    return [
+      'Merancang loop permainan & kontrol...',
+      'Menulis mekanik, fisika & tampilan kanvas...',
+      'Menguji skor & responsivitas layar...',
+    ];
+  }
+  if (/kasir|pos|toko|e-?commerce|keranjang|invoice|belanja/.test(lower)) {
+    return [
+      'Menyusun layout & state keranjang...',
+      'Membangun UI responsif & alur transaksi...',
+      'Validasi interaksi & tampilan mobile...',
+    ];
+  }
+  if (/dashboard|admin|grafik|analitik|tabel|laporan/.test(lower)) {
+    return [
+      'Merancang struktur metrik & navigasi...',
+      'Membangun komponen kartu & tabel data...',
+      'Memeriksa kontras tema & responsivitas...',
+    ];
+  }
+  if (/sql|database|schema|api|backend|server/.test(lower)) {
+    return [
+      'Menganalisis entitas & relasi data...',
+      'Menyusun skema, endpoint & validasi...',
+      'Meninjau keamanan & kesiapan integrasi...',
+    ];
+  }
+  return [
+    'Menganalisis kebutuhan & struktur proyek...',
+    'Membangun kode & tampilan interaktif...',
+    'Memeriksa kerapian & kesiapan pratinjau...',
+  ];
+}
+
 function detectModeLocally(prompt: string, requestedMode?: string): {
   mode: ExecutionMode;
   intent: 'ngobrol' | 'studio' | 'research' | 'voice';
@@ -181,9 +225,13 @@ export async function runMultiAgentOrchestrator(params: {
         durationMs: Math.max(1, Date.now() - tSpec),
       });
     } else {
+      const studioGuidance =
+        intent === 'studio'
+          ? '\n\n[Instruksi NawakStudio: Balas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok ```html yang utuh dan interaktif (HTML + CSS + JS). Untuk Android sertakan blok ```kotlin Jetpack Compose Material 3 dengan nama Composable dan layar nyata.]'
+          : '';
       const res = await generateChatCompletion({
         userId: params.userId,
-        prompt: `${params.prompt}${memoryBlock}${
+        prompt: `${params.prompt}${memoryBlock}${studioGuidance}${
           loopsUsed > 1 ? '\n\n[Perbaikan QA: Sertakan struktur file atau langkah teknis konkret.]' : ''
         }`,
         comboTier: 'combo-builder',

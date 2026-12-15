@@ -59,7 +59,7 @@ import {
   setMemoryConsent,
   updateMemory,
 } from './memoryStore.ts';
-import { runMultiAgentOrchestrator } from './orchestrator.ts';
+import { buildContextualStudioSteps, runMultiAgentOrchestrator } from './orchestrator.ts';
 import {
   listNotificationHistory,
   registerPushDevice,
@@ -914,7 +914,65 @@ export function createBffRouter(): express.Router {
       prompt,
       requestedMode,
     });
-    res.json(result);
+    res.json({
+      ...result,
+      steps: buildContextualStudioSteps(prompt),
+    });
+  });
+
+  router.post('/orchestrator/stream', optionalAuth, async (req: AuthedRequest, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt wajib diisi.' });
+      return;
+    }
+    const requestedMode = ['ngobrol', 'studio', 'research', 'voice'].includes(req.body?.mode)
+      ? req.body.mode
+      : 'studio';
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    const sendEvent = (event: string, payload: unknown) => {
+      res.write(`event: ${event}\n`);
+      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    const steps = buildContextualStudioSteps(prompt);
+    const startedAt = Date.now();
+    sendEvent('steps', { steps });
+    sendEvent('step', { index: 0, label: steps[0], status: 'active' });
+
+    const timer1 = setTimeout(() => {
+      sendEvent('step', { index: 0, label: steps[0], status: 'done' });
+      sendEvent('step', { index: 1, label: steps[1], status: 'active' });
+    }, 900);
+
+    try {
+      const result = await runMultiAgentOrchestrator({
+        userId: req.auth?.sub || 'anon-preview',
+        prompt,
+        requestedMode,
+      });
+      clearTimeout(timer1);
+      sendEvent('step', { index: 0, label: steps[0], status: 'done' });
+      sendEvent('step', { index: 1, label: steps[1], status: 'done' });
+      sendEvent('step', { index: 2, label: steps[2], status: 'active' });
+      sendEvent('done', {
+        ...result,
+        steps,
+        durationMs: Date.now() - startedAt,
+      });
+      sendEvent('step', { index: 2, label: steps[2], status: 'done' });
+    } catch (err) {
+      clearTimeout(timer1);
+      const message = err instanceof Error ? err.message : 'Gagal memproses di server Studio.';
+      sendEvent('error', { message });
+    } finally {
+      res.end();
+    }
   });
 
   router.get('/memory', optionalAuth, (req: AuthedRequest, res) => {

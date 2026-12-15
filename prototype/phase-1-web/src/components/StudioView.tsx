@@ -22,12 +22,14 @@ import {
   Menu,
   MoreHorizontal,
   Paperclip,
+  Pencil,
   Plus,
   Redo2,
   Share2,
   Smartphone,
   Sparkles,
   Terminal,
+  Trash2,
   Undo2,
   Upload,
   X,
@@ -39,7 +41,7 @@ import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { useApp } from '../state/AppContext';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
-import { StudioWorkspaceView } from './StudioWorkspaceView';
+import { StudioWorkspaceView, type StudioWorkspaceActions } from './StudioWorkspaceView';
 import type { AttachmentItem, StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import {
@@ -605,7 +607,7 @@ export const StudioView: React.FC = () => {
     }, 30);
   };
 
-  const renderStudioHeader = () => (
+  const renderStudioHeader = (workspaceActions?: StudioWorkspaceActions) => (
     <header className="relative z-40 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
       <div className="flex items-center justify-start">
         <button
@@ -678,6 +680,69 @@ export const StudioView: React.FC = () => {
                 <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
                 <span className="truncate">{t.newWorkspace}</span>
               </button>
+              {viewMode === 'workspace' && workspaceActions && (
+                <div
+                  style={{ borderColor: 'var(--md-outline-variant)' }}
+                  className="py-1 border-y space-y-0.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenStudioMenu(false);
+                      workspaceActions.openFiles();
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                  >
+                    <FolderOpen style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Lihat Berkas Proyek</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenStudioMenu(false);
+                      workspaceActions.openBuild();
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                  >
+                    <Hammer style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Build APK (Remote CI)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenStudioMenu(false);
+                      handleExportProjectJson();
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                  >
+                    <Download style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Ekspor / Unduh ZIP</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenStudioMenu(false);
+                      workspaceActions.openRename();
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                  >
+                    <Pencil style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Ganti Nama Proyek</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenStudioMenu(false);
+                      workspaceActions.openDelete();
+                    }}
+                    style={{ color: 'var(--md-error)' }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Hapus Proyek</span>
+                  </button>
+                </div>
+              )}
               {viewMode === 'workspace' && (
                 <button
                   type="button"
@@ -1857,11 +1922,10 @@ export const StudioView: React.FC = () => {
       onAddFile={addProjectFile}
       onRenameProject={renameStudioProject}
       onDeleteProject={deleteStudioProject}
-      onExportProject={handleExportProjectJson}
       onRunBuild={runSimulatedBuild}
       onOpenVoice={() => navigate('voice')}
       onToast={showToast}
-      onRenderHeader={renderStudioHeader}
+      onRenderHeader={(actions) => renderStudioHeader(actions)}
     />
   );
 };
