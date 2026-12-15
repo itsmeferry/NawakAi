@@ -248,7 +248,7 @@ a.nawak-card-surface:active {
   will-change: transform;
 }
 
-/* Transparent Composer Dock aman di atas Edge-to-Edge Nav Bar tanpa gradasi/penghalang */
+/* Transparent Composer Dock aman di atas Edge-to-Edge Nav Bar */
 .nawak-composer-dock {
   position: absolute;
   inset-inline: 0;
@@ -260,9 +260,9 @@ a.nawak-card-surface:active {
 }
 
 .nawak-composer-shell {
-  padding-left: calc(16px + var(--nawak-inset-left));
-  padding-right: calc(16px + var(--nawak-inset-right));
-  transition: padding 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  padding-left: calc(14px + var(--nawak-inset-left));
+  padding-right: calc(14px + var(--nawak-inset-right));
+  transition: padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nawak-composer-shell[data-expanded="true"] {
@@ -272,37 +272,24 @@ a.nawak-card-surface:active {
 
 .nawak-composer-capsule {
   position: relative;
-  min-height: 52px;
+  min-height: 54px;
   border-radius: 28px;
-  padding: 8px 10px 8px 16px;
-  transition: all 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  padding: 7px 9px 7px 16px;
+  transition:
+    border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .nawak-composer-capsule[data-expanded="true"] {
-  min-height: 92px;
+  min-height: 54px;
   border-radius: 24px;
-  padding: 12px 12px 46px 16px;
+  padding: 8px 9px 8px 16px;
 }
 
-.nawak-composer-input-wrap {
-  padding-right: 84px;
-  transition: padding-right 240ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.nawak-composer-capsule[data-expanded="true"] .nawak-composer-input-wrap {
-  padding-right: 0px;
-}
-
-.nawak-composer-actions {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  transition: all 240ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.nawak-composer-capsule[data-expanded="true"] .nawak-composer-actions {
-  right: 10px;
-  bottom: 8px;
+.nawak-composer-textarea {
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nawak-plus-fab {

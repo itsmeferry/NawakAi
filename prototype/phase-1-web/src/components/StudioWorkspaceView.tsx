@@ -14,7 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { Capacitor } from '@capacitor/core';
 import { DEFAULT_NATIVE_BFF_URL, getBffBaseUrl } from '../services/bffClient';
+import { requestOmniRouteChatCompletions } from '../services/omnirouteService';
 import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
 import type { StudioProject } from '../types/nawakai';
 import { triggerHapticLight } from '../utils/nativeBridge';
@@ -356,6 +358,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const [liveSteps, setLiveSteps] = useState<ThinkingStep[]>([]);
   const [composerText, setComposerText] = useState('');
   const [composerFocused, setComposerFocused] = useState(false);
+  const [isWorkspaceMultiline, setIsWorkspaceMultiline] = useState(false);
 
   const [messages, setMessages] = useState<WorkspaceMessage[]>(() => [
     {
@@ -375,15 +378,25 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const androidScreens = useMemo(() => extractAndroidScreens(project), [project]);
   const activeFile = project.files.find((f) => f.path === selectedFilePath) ?? project.files[0];
 
-  const isWorkspaceExpanded = composerFocused || composerText.length > 0;
+  const isWorkspaceExpanded = isWorkspaceMultiline;
 
   useLayoutEffect(() => {
     const el = composerTextareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 36), 120);
+    const prevHeight = el.style.height || '38px';
+    el.style.transition = 'none';
+    el.style.height = '38px';
+    const scrollH = el.scrollHeight;
+    const nextMultiline = composerText.includes('\n') || scrollH > 44;
+    setIsWorkspaceMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
+    const nextHeight = Math.min(Math.max(scrollH, 38), 132);
+    el.style.height = prevHeight;
+    void el.offsetHeight;
+    el.style.transition = reducedMotion
+      ? 'none'
+      : 'height 220ms cubic-bezier(0.22, 1, 0.36, 1)';
     el.style.height = `${nextHeight}px`;
-  }, [composerText, isWorkspaceExpanded]);
+  }, [composerText, reducedMotion]);
 
   useEffect(() => {
     setRenameDraft(project.name);
@@ -656,8 +669,37 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           }
         }
 
-        // Secondary fallback only if BFF completely unreachable or unconfigured (45s + 1x retry)
+        // Direct public Railway OmniRoute fallback (critical on Capacitor Android APK when BFF sleeps/unavailable)
         if (!finalOutput.trim()) {
+          setConnectionStatus('Menghubungkan ke Studio AI...');
+          const studioSystemInstruction =
+            'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.';
+          const studioPromptWithRules = `${promptText}\n\nBalas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html utuh dan interaktif. Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3.`;
+          try {
+            const directRes = await requestOmniRouteChatCompletions({
+              messages: [
+                { role: 'system', content: studioSystemInstruction },
+                { role: 'user', content: studioPromptWithRules },
+              ],
+              temperature: 0.35,
+              signal: ctrl.signal,
+            });
+            if (directRes?.replyText) {
+              finalOutput = directRes.replyText;
+            }
+          } catch (directErr) {
+            if ((directErr as Error).name === 'AbortError' && ctrl.signal.aborted) {
+              throw directErr;
+            }
+          }
+        }
+
+        // Secondary web fallback only when non-native and previous routes returned empty (45s + 1x retry)
+        const isNativePlatform =
+          typeof Capacitor !== 'undefined' &&
+          typeof Capacitor.isNativePlatform === 'function' &&
+          Capacitor.isNativePlatform();
+        if (!finalOutput.trim() && !isNativePlatform) {
           for (let attempt = 0; attempt < 2; attempt += 1) {
             const geminiCtrl = new AbortController();
             const onExternalAbort = () => geminiCtrl.abort(ctrl.signal.reason);
@@ -975,11 +1017,17 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               </div>
             )}
 
-            {/* Transparent Bottom Composer Area (Sejajar persis dengan NawakNgobrol, tanpa fade penghalang) */}
+            {/* Bottom Composer Area (fade rendered ONLY when messages exist) */}
             <div className="nawak-composer-dock">
+              {messages.length > 0 && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28 nawak-bottom-fade"
+                />
+              )}
               <div
                 data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
-                className="nawak-composer-shell nawak-chat-column space-y-2.5"
+                className="nawak-composer-shell nawak-chat-column relative space-y-2.5"
               >
                 {renderModeTogglePill()}
 
@@ -1017,88 +1065,112 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                         ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
                         : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
                     }}
-                    className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col gap-1.5 overflow-hidden"
+                    className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col justify-center overflow-hidden"
                   >
-                    <div className="nawak-composer-input-wrap relative w-full min-w-0">
-                      {composerText.length === 0 && (
-                        <span
-                          aria-hidden="true"
-                          style={{ color: 'var(--md-on-surface)' }}
-                          className="pointer-events-none absolute top-[6px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
-                        >
-                          <span className="block w-full truncate">
-                            {activeLanguage === 'en'
-                              ? 'Describe a change or feature...'
-                              : 'Tulis revisi atau fitur baru...'}
-                          </span>
-                        </span>
-                      )}
-                      <textarea
-                        ref={composerTextareaRef}
-                        rows={1}
-                        value={composerText}
-                        onFocus={() => setComposerFocused(true)}
-                        onBlur={() => setComposerFocused(false)}
-                        onChange={(e) => setComposerText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSend();
-                          }
-                        }}
-                        placeholder=""
-                        aria-label={
-                          activeLanguage === 'en'
-                            ? 'Describe a change or feature...'
-                            : 'Tulis revisi atau fitur baru...'
-                        }
-                        style={{ height: '36px' }}
-                        className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-1.5 resize-none min-h-[36px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
-                      />
-                    </div>
-
-                    <div className="nawak-composer-actions flex items-center gap-1 shrink-0">
-                      {composerText.trim().length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={handleSend}
-                          disabled={isGenerating}
-                          aria-label="Kirim revisi"
-                          style={{
-                            backgroundColor: 'var(--md-primary)',
-                            color: 'var(--md-on-primary)',
-                          }}
-                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 disabled:opacity-50 touch-manipulation"
-                        >
-                          <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void triggerHapticLight(reducedMotion);
-                            onOpenVoice();
-                          }}
-                          aria-label="Buka NawakVoice"
-                          style={{
-                            backgroundColor: 'var(--md-primary)',
-                            color: 'var(--md-on-primary)',
-                          }}
-                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                            className="w-[19px] h-[19px]"
+                    <div
+                      className={`flex gap-1.5 w-full min-w-0 ${
+                        isWorkspaceMultiline ? 'items-end' : 'items-center'
+                      }`}
+                    >
+                      <div className="relative flex-1 min-w-0">
+                        {composerText.length === 0 && (
+                          <span
                             aria-hidden="true"
+                            style={{ color: 'var(--md-on-surface)' }}
+                            className="pointer-events-none absolute top-[7px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
                           >
-                            <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
-                            <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
-                            <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
-                            <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
-                          </svg>
-                        </button>
-                      )}
+                            <span className="block w-full truncate">
+                              {activeLanguage === 'en'
+                                ? 'Describe a change or feature...'
+                                : 'Tulis revisi atau fitur baru...'}
+                            </span>
+                          </span>
+                        )}
+                        <textarea
+                          ref={composerTextareaRef}
+                          rows={1}
+                          value={composerText}
+                          onFocus={() => setComposerFocused(true)}
+                          onBlur={() => setComposerFocused(false)}
+                          onChange={(e) => setComposerText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSend();
+                            }
+                          }}
+                          placeholder=""
+                          aria-label={
+                            activeLanguage === 'en'
+                              ? 'Describe a change or feature...'
+                              : 'Tulis revisi atau fitur baru...'
+                          }
+                          style={{ height: '38px' }}
+                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-[7px] resize-none min-h-[38px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0 pb-[1px]">
+                        {isGenerating ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              abortRef.current?.abort();
+                              abortRef.current = null;
+                              setIsGenerating(false);
+                              setConnectionStatus('');
+                              setLiveSteps([]);
+                            }}
+                            aria-label="Hentikan Studio Agent"
+                            style={{
+                              backgroundColor: 'var(--md-surface-container-highest)',
+                              color: 'var(--md-on-surface)',
+                            }}
+                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
+                          >
+                            <span className="w-3.5 h-3.5 rounded-[2px] bg-current block" />
+                          </button>
+                        ) : composerText.trim().length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={handleSend}
+                            aria-label="Kirim revisi"
+                            style={{
+                              backgroundColor: 'var(--md-primary)',
+                              color: 'var(--md-on-primary)',
+                            }}
+                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          >
+                            <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void triggerHapticLight(reducedMotion);
+                              onOpenVoice();
+                            }}
+                            aria-label="Buka NawakVoice"
+                            style={{
+                              backgroundColor: 'var(--md-primary)',
+                              color: 'var(--md-on-primary)',
+                            }}
+                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              className="w-[19px] h-[19px]"
+                              aria-hidden="true"
+                            >
+                              <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
+                              <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
+                              <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
+                              <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

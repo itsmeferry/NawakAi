@@ -104,6 +104,7 @@ export const StudioView: React.FC = () => {
   const [studioPrompt, setStudioPrompt] = useState('');
   const [activeStudioSuggestionId, setActiveStudioSuggestionId] = useState<string | null>(null);
   const [isStudioFocused, setIsStudioFocused] = useState(false);
+  const [isStudioMultiline, setIsStudioMultiline] = useState(false);
   const [studioSheetOpen, setStudioSheetOpen] = useState(false);
   const [studioSheetSubPanel, setStudioSheetSubPanel] = useState<'none' | 'library'>('none');
   const [studioAttachments, setStudioAttachments] = useState<AttachmentItem[]>([]);
@@ -175,18 +176,27 @@ export const StudioView: React.FC = () => {
   }, []);
 
   const isStudioExpanded =
-    isStudioFocused ||
-    studioPrompt.length > 0 ||
+    isStudioMultiline ||
     studioAttachments.length > 0 ||
     selectedCapabilityId !== null;
 
   useLayoutEffect(() => {
     const el = studioTextareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 36), 120);
+    const prevHeight = el.style.height || '38px';
+    el.style.transition = 'none';
+    el.style.height = '38px';
+    const scrollH = el.scrollHeight;
+    const nextMultiline = studioPrompt.includes('\n') || scrollH > 44;
+    setIsStudioMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
+    const nextHeight = Math.min(Math.max(scrollH, 38), 132);
+    el.style.height = prevHeight;
+    void el.offsetHeight;
+    el.style.transition = reducedMotion
+      ? 'none'
+      : 'height 220ms cubic-bezier(0.22, 1, 0.36, 1)';
     el.style.height = `${nextHeight}px`;
-  }, [studioPrompt, selectedCapabilityId, studioAttachments.length, isStudioExpanded]);
+  }, [studioPrompt, selectedCapabilityId, studioAttachments.length, reducedMotion]);
 
   const handleSelectStudioPillMode = (mode: 'ngobrol' | 'studio') => {
     if (mode === 'studio') {
@@ -1348,12 +1358,12 @@ export const StudioView: React.FC = () => {
                         ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
                         : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
                     }}
-                    className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col gap-1.5 overflow-hidden"
+                    className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col justify-center overflow-hidden"
                   >
                     {(selectedCapability || studioAttachments.length > 0) && (
                       <div
                         data-no-drawer-swipe="true"
-                        className="flex items-center gap-2 overflow-x-auto pb-0.5"
+                        className="flex items-center gap-2 overflow-x-auto pb-1.5"
                       >
                         {selectedCapability && (
                           <div
@@ -1410,102 +1420,108 @@ export const StudioView: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="nawak-composer-input-wrap relative w-full min-w-0">
-                      {studioPrompt.length === 0 && (
-                        <span
-                          aria-hidden="true"
-                          style={{ color: 'var(--md-on-surface)' }}
-                          className="pointer-events-none absolute top-[6px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
-                        >
-                          <span className="block w-full truncate">{t.studioPlaceholder}</span>
-                        </span>
-                      )}
-                      <textarea
-                        ref={studioTextareaRef}
-                        rows={1}
-                        enterKeyHint="send"
-                        value={studioPrompt}
-                        onChange={(e) => setStudioPrompt(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleStudioComposerSend();
-                          }
-                        }}
-                        placeholder=""
-                        aria-label={t.studioPlaceholder}
-                        style={{ height: '36px' }}
-                        className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-1.5 resize-none min-h-[36px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
-                      />
-                    </div>
-
-                    <div className="nawak-composer-actions flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void triggerHapticLight(reducedMotion);
-                          void startStudioDictation();
-                        }}
-                        aria-label={t.navVoice}
-                        style={{ color: 'var(--md-on-surface)' }}
-                        className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.9"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="w-[20px] h-[20px]"
-                          aria-hidden="true"
-                        >
-                          <rect x="9" y="3" width="6" height="10" rx="3" />
-                          <path d="M5 10a7 7 0 0 0 14 0" />
-                          <line x1="12" y1="17" x2="12" y2="21" />
-                        </svg>
-                      </button>
-
-                      {studioPrompt.trim().length > 0 || studioAttachments.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => handleStudioComposerSend()}
-                          aria-label="Buat project dari ide"
-                          style={{
-                            backgroundColor: 'var(--md-primary)',
-                            color: 'var(--md-on-primary)',
+                    <div
+                      className={`flex gap-1.5 w-full min-w-0 ${
+                        isStudioMultiline ? 'items-end' : 'items-center'
+                      }`}
+                    >
+                      <div className="relative flex-1 min-w-0">
+                        {studioPrompt.length === 0 && (
+                          <span
+                            aria-hidden="true"
+                            style={{ color: 'var(--md-on-surface)' }}
+                            className="pointer-events-none absolute top-[7px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
+                          >
+                            <span className="block w-full truncate">{t.studioPlaceholder}</span>
+                          </span>
+                        )}
+                        <textarea
+                          ref={studioTextareaRef}
+                          rows={1}
+                          enterKeyHint="send"
+                          value={studioPrompt}
+                          onChange={(e) => setStudioPrompt(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              handleStudioComposerSend();
+                            }
                           }}
-                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
-                        >
-                          <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
-                        </button>
-                      ) : (
+                          placeholder=""
+                          aria-label={t.studioPlaceholder}
+                          style={{ height: '38px' }}
+                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-[7px] resize-none min-h-[38px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0 pb-[1px]">
                         <button
                           type="button"
                           onClick={() => {
                             void triggerHapticLight(reducedMotion);
-                            navigate('voice');
+                            void startStudioDictation();
                           }}
-                          aria-label="Buka NawakVoice"
-                          style={{
-                            backgroundColor: 'var(--md-primary)',
-                            color: 'var(--md-on-primary)',
-                          }}
-                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          aria-label={t.navVoice}
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
                         >
                           <svg
                             viewBox="0 0 24 24"
-                            fill="currentColor"
-                            className="w-[19px] h-[19px]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="w-[20px] h-[20px]"
                             aria-hidden="true"
                           >
-                            <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
-                            <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
-                            <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
-                            <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                            <rect x="9" y="3" width="6" height="10" rx="3" />
+                            <path d="M5 10a7 7 0 0 0 14 0" />
+                            <line x1="12" y1="17" x2="12" y2="21" />
                           </svg>
                         </button>
-                      )}
+
+                        {studioPrompt.trim().length > 0 || studioAttachments.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => handleStudioComposerSend()}
+                            aria-label="Buat project dari ide"
+                            style={{
+                              backgroundColor: 'var(--md-primary)',
+                              color: 'var(--md-on-primary)',
+                            }}
+                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          >
+                            <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void triggerHapticLight(reducedMotion);
+                              navigate('voice');
+                            }}
+                            aria-label="Buka NawakVoice"
+                            style={{
+                              backgroundColor: 'var(--md-primary)',
+                              color: 'var(--md-on-primary)',
+                            }}
+                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              className="w-[19px] h-[19px]"
+                              aria-hidden="true"
+                            >
+                              <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
+                              <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
+                              <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
+                              <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1883,6 +1899,7 @@ export const StudioView: React.FC = () => {
   /* Studio Workspace (Chat | Preview) */
   return (
     <StudioWorkspaceView
+      key={activeProject.id}
       project={activeProject}
       activeLanguage={activeLanguage}
       reducedMotion={reducedMotion}

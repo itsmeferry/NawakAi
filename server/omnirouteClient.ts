@@ -36,49 +36,77 @@ export async function generateChatCompletion(params: {
   }
   messages.push({ role: 'user', content: params.prompt.slice(0, 12000) });
 
-  // 1. Primary Execution Plane: OmniRoute (agent-itsmefsw)
+  // 1. Primary Execution Plane: OmniRoute Railway / configured gateway
   if (serverConfig.omniRouteBaseUrl) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'X-Nawak-Agent': serverConfig.omniRouteAgentId,
-      };
-      if (serverConfig.omniRouteApiKey) {
-        headers.Authorization = `Bearer ${serverConfig.omniRouteApiKey}`;
-      }
-      const res = await fetch(`${serverConfig.omniRouteBaseUrl}/chat/completions`, {
-        method: 'POST',
-        headers,
-        signal: controller.signal,
-        body: JSON.stringify({ model: comboTier, temperature, messages }),
-      });
-      clearTimeout(timer);
-
-      if (res.ok) {
-        const data = (await res.json()) as {
-          model?: string;
-          choices?: Array<{ message?: { content?: string }; text?: string }>;
-        };
-        const text = (data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '').trim();
-        if (text) {
-          const latencyMs = Date.now() - start;
-          await dataStore.addAuditLog({
-            user_id: params.userId ?? null,
-            job_id: params.jobId ?? null,
-            operation: 'chat.completion',
-            route_source: 'omniroute',
-            model_name: data.model || comboTier,
-            latency_ms: latencyMs,
-            status: 'ok',
-            error_code: null,
+    const modelCandidates = ['nawak-auto', 'gemini/gemini-2.5-flash'];
+    for (const model of modelCandidates) {
+      let shouldTryFallbackModel = false;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 45000);
+        try {
+          const headers: Record<string, string> = {
+            'Content-Type': 'application/json',
+            'X-Nawak-Agent': serverConfig.omniRouteAgentId,
+          };
+          if (serverConfig.omniRouteApiKey) {
+            headers.Authorization = `Bearer ${serverConfig.omniRouteApiKey}`;
+          }
+          const res = await fetch(`${serverConfig.omniRouteBaseUrl}/chat/completions`, {
+            method: 'POST',
+            headers,
+            signal: controller.signal,
+            body: JSON.stringify({ model, temperature, messages }),
           });
-          return { text, routeSource: 'omniroute', model: data.model || comboTier, latencyMs };
+
+          if (res.ok) {
+            const data = (await res.json()) as {
+              model?: string;
+              choices?: Array<{ message?: { content?: string }; text?: string }>;
+            };
+            const text = (data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '').trim();
+            if (text) {
+              const latencyMs = Date.now() - start;
+              await dataStore.addAuditLog({
+                user_id: params.userId ?? null,
+                job_id: params.jobId ?? null,
+                operation: 'chat.completion',
+                route_source: 'omniroute',
+                model_name: data.model || model,
+                latency_ms: latencyMs,
+                status: 'ok',
+                error_code: null,
+              });
+              return { text, routeSource: 'omniroute', model: data.model || model, latencyMs };
+            }
+          }
+
+          if (res.status === 400 || res.status === 404) {
+            shouldTryFallbackModel = true;
+            break;
+          }
+          if (res.status === 401 || res.status === 403) {
+            break;
+          }
+          if ((res.status === 408 || res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            continue;
+          }
+          shouldTryFallbackModel = true;
+          break;
+        } catch {
+          if (attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            continue;
+          }
+          shouldTryFallbackModel = true;
+        } finally {
+          clearTimeout(timer);
         }
       }
-    } catch {
-      // Proceed to server-side Gemini fallback
+      if (!shouldTryFallbackModel) {
+        break;
+      }
     }
   }
 

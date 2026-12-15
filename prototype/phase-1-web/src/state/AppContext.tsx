@@ -187,15 +187,18 @@ function loadInitialState(): PersistedState {
       parsed.settings?.preferredVoice,
       parsed.settings?.voicePersona
     );
+    const rawOmniUrl =
+      typeof parsed.settings?.omniRouteBaseUrl === 'string'
+        ? parsed.settings.omniRouteBaseUrl.trim()
+        : '';
+    const isStaleLocalOmni =
+      !rawOmniUrl || /^https?:\/\/(localhost|127\.0\.0\.1):20128(\/v1)?$/i.test(rawOmniUrl);
     const mergedSettings: SettingsState = {
       ...DEFAULT_PERSISTED_STATE.settings,
       ...(parsed.settings ?? {}),
       voicePersona: resolvedVoicePersona,
       preferredVoice: preferredVoiceFromPersona(resolvedVoicePersona),
-      omniRouteBaseUrl:
-        typeof parsed.settings?.omniRouteBaseUrl === 'string' && parsed.settings.omniRouteBaseUrl.trim()
-          ? parsed.settings.omniRouteBaseUrl
-          : getDefaultOmniRouteBaseUrl(),
+      omniRouteBaseUrl: isStaleLocalOmni ? getDefaultOmniRouteBaseUrl() : rawOmniUrl,
       feedbackDrafts: Array.isArray(parsed.settings?.feedbackDrafts)
         ? parsed.settings.feedbackDrafts
         : [],
@@ -315,10 +318,11 @@ interface AppContextValue {
   setDraftComposerText: (text: string) => void;
   activeToolMode: ComposerToolMode | null;
   setActiveToolMode: (mode: ComposerToolMode | null) => void;
+  generatingByConvId: Record<string, boolean>;
   isGeneratingReply: boolean;
   liveThinkingSteps: ThinkingStep[];
   activeThinkingStepIndex: number;
-  cancelReplyGeneration: () => void;
+  cancelReplyGeneration: (conversationId?: string) => void;
 
   updateInfo: AppUpdateInfo | null;
   isCheckingUpdate: boolean;
@@ -418,9 +422,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [splashDone, setSplashDone] = useState(false);
   const [draftComposerText, setDraftComposerText] = useState('');
   const [activeToolMode, setActiveToolMode] = useState<ComposerToolMode | null>(null);
-  const [isGeneratingReply, setIsGeneratingReply] = useState(false);
-  const [liveThinkingSteps, setLiveThinkingSteps] = useState<ThinkingStep[]>([]);
-  const [activeThinkingStepIndex, setActiveThinkingStepIndex] = useState(0);
+  const [generatingByConvId, setGeneratingByConvId] = useState<Record<string, boolean>>({});
+  const [thinkingStepsByConvId, setThinkingStepsByConvId] = useState<Record<string, ThinkingStep[]>>({});
+  const [activeStepIdxByConvId, setActiveStepIdxByConvId] = useState<Record<string, number>>({});
   const [habitVersion, setHabitVersion] = useState(0);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
@@ -429,8 +433,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const autoOtaStartedRef = useRef<string | null>(null);
   const [updateStatusLabel, setUpdateStatusLabel] = useState('Belum diperiksa sesi ini');
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
-  const replyTimersRef = useRef<number[]>([]);
-  const replyAbortRef = useRef<AbortController | null>(null);
+  const replyTimersByConvRef = useRef<Record<string, number[]>>({});
+  const replyAbortByConvRef = useRef<Record<string, AbortController>>({});
   const cloneTimersRef = useRef<number[]>([]);
   const toastTimerRef = useRef<number | null>(null);
   const guardPushedRef = useRef<boolean>(false);
@@ -456,11 +460,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
-  const clearReplyTimers = () => {
-    for (const tid of replyTimersRef.current) {
-      window.clearTimeout(tid);
+  const clearConvReplyTimers = (convId: string) => {
+    const timers = replyTimersByConvRef.current[convId];
+    if (timers && timers.length > 0) {
+      for (const tid of timers) {
+        window.clearTimeout(tid);
+      }
     }
-    replyTimersRef.current = [];
+    delete replyTimersByConvRef.current[convId];
+  };
+
+  const clearConvGenerationState = (convId: string) => {
+    clearConvReplyTimers(convId);
+    setGeneratingByConvId((prev) => {
+      if (!prev[convId]) return prev;
+      const next = { ...prev };
+      delete next[convId];
+      return next;
+    });
+    setThinkingStepsByConvId((prev) => {
+      if (!(convId in prev)) return prev;
+      const next = { ...prev };
+      delete next[convId];
+      return next;
+    });
+    setActiveStepIdxByConvId((prev) => {
+      if (!(convId in prev)) return prev;
+      const next = { ...prev };
+      delete next[convId];
+      return next;
+    });
   };
 
   const clearCloneTimers = () => {
@@ -474,8 +503,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timer = window.setTimeout(() => setSplashDone(true), 450);
     return () => {
       window.clearTimeout(timer);
-      clearReplyTimers();
-      replyAbortRef.current?.abort();
+      for (const convId of Object.keys(replyTimersByConvRef.current)) {
+        clearConvReplyTimers(convId);
+      }
+      for (const ctrl of Object.values(replyAbortByConvRef.current)) {
+        ctrl.abort();
+      }
+      replyAbortByConvRef.current = {};
       clearCloneTimers();
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
@@ -999,6 +1033,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteConversation = (id: string) => {
     void triggerHapticLight(reducedMotion);
+    replyAbortByConvRef.current[id]?.abort();
+    delete replyAbortByConvRef.current[id];
+    clearConvGenerationState(id);
     setPersisted((prev) => {
       const remaining = prev.conversations.filter((c) => c.id !== id);
       return {
@@ -1014,6 +1051,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteConversations = (ids: string[]) => {
     if (ids.length === 0) return;
     void triggerHapticLight(reducedMotion);
+    for (const id of ids) {
+      replyAbortByConvRef.current[id]?.abort();
+      delete replyAbortByConvRef.current[id];
+      clearConvGenerationState(id);
+    }
     const idSet = new Set(ids);
     setPersisted((prev) => {
       const remaining = prev.conversations.filter((c) => !idSet.has(c.id));
@@ -1224,10 +1266,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     historyOverride?: { role: 'user' | 'assistant'; content: string }[];
     suggestionId?: string;
   }) => {
-    clearReplyTimers();
-    replyAbortRef.current?.abort();
+    const convId = params.conversationId;
+    clearConvReplyTimers(convId);
+    replyAbortByConvRef.current[convId]?.abort();
     const abortController = new AbortController();
-    replyAbortRef.current = abortController;
+    replyAbortByConvRef.current[convId] = abortController;
+    replyTimersByConvRef.current[convId] = [];
 
     const decision = classifyWorkflow(params.prompt, {
       toolMode: params.toolMode,
@@ -1255,17 +1299,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...baseSteps.slice(1),
     ];
 
-    setLiveThinkingSteps(liveSteps);
-    setActiveThinkingStepIndex(0);
-    setIsGeneratingReply(true);
+    setThinkingStepsByConvId((prev) => ({ ...prev, [convId]: liveSteps }));
+    setActiveStepIdxByConvId((prev) => ({ ...prev, [convId]: 0 }));
+    setGeneratingByConvId((prev) => ({ ...prev, [convId]: true }));
 
     const stepDelay = reducedMotion ? 140 : 380;
     liveSteps.forEach((_, idx) => {
       if (idx > 0) {
         const stepTimer = window.setTimeout(() => {
-          setActiveThinkingStepIndex(idx);
+          setActiveStepIdxByConvId((prev) => ({ ...prev, [convId]: idx }));
         }, idx * stepDelay);
-        replyTimersRef.current.push(stepTimer);
+        replyTimersByConvRef.current[convId]?.push(stepTimer);
       }
     });
 
@@ -1273,7 +1317,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const totalDelay = Math.max(liveSteps.length, 1) * stepDelay + (reducedMotion ? 100 : 220);
       const finishTimer = window.setTimeout(() => {
         if (abortController.signal.aborted) return;
-        clearReplyTimers();
         const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const replyMsg: ChatMessage = {
           id: `msg-${Date.now()}-err`,
@@ -1287,7 +1330,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPersisted((prev) => ({
           ...prev,
           conversations: prev.conversations.map((c) =>
-            c.id === params.conversationId
+            c.id === convId
               ? {
                   ...c,
                   messages: [
@@ -1300,16 +1343,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : c
           ),
         }));
-        setIsGeneratingReply(false);
-        setLiveThinkingSteps([]);
-        setActiveThinkingStepIndex(0);
-        replyAbortRef.current = null;
+        if (replyAbortByConvRef.current[convId] === abortController) {
+          delete replyAbortByConvRef.current[convId];
+          clearConvGenerationState(convId);
+        }
       }, totalDelay);
-      replyTimersRef.current.push(finishTimer);
+      replyTimersByConvRef.current[convId]?.push(finishTimer);
       return;
     }
 
-    const existingConv = persisted.conversations.find((c) => c.id === params.conversationId);
+    const existingConv = persisted.conversations.find((c) => c.id === convId);
     const historyTurns =
       params.historyOverride ??
       (existingConv?.messages ?? [])
@@ -1333,7 +1376,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
 
         if (abortController.signal.aborted) return;
-        clearReplyTimers();
+        clearConvReplyTimers(convId);
 
         const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const replyMsg: ChatMessage = {
@@ -1378,7 +1421,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...prev,
             library: nextLibrary,
             conversations: prev.conversations.map((c) => {
-              if (c.id !== params.conversationId) return c;
+              if (c.id !== convId) return c;
               const baseMessages = params.filterOldErrors
                 ? c.messages.filter((m) => !m.isError)
                 : c.messages;
@@ -1397,7 +1440,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (err instanceof Error && err.name === 'AbortError') {
           return;
         }
-        clearReplyTimers();
+        clearConvReplyTimers(convId);
         const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const fallbackErrMsg: ChatMessage = {
           id: `msg-${Date.now()}-err`,
@@ -1411,17 +1454,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPersisted((prev) => ({
           ...prev,
           conversations: prev.conversations.map((c) =>
-            c.id === params.conversationId
+            c.id === convId
               ? { ...c, messages: [...c.messages, fallbackErrMsg] }
               : c
           ),
         }));
       } finally {
-        if (!abortController.signal.aborted) {
-          setIsGeneratingReply(false);
-          setLiveThinkingSteps([]);
-          setActiveThinkingStepIndex(0);
-          replyAbortRef.current = null;
+        if (replyAbortByConvRef.current[convId] === abortController) {
+          delete replyAbortByConvRef.current[convId];
+          clearConvGenerationState(convId);
         }
       }
     })();
@@ -1486,13 +1527,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const cancelReplyGeneration = () => {
-    replyAbortRef.current?.abort();
-    replyAbortRef.current = null;
-    clearReplyTimers();
-    setIsGeneratingReply(false);
-    setLiveThinkingSteps([]);
-    setActiveThinkingStepIndex(0);
+  const cancelReplyGeneration = (conversationId?: string) => {
+    const targetId = conversationId ?? persisted.activeConversationId;
+    if (!targetId) return;
+    replyAbortByConvRef.current[targetId]?.abort();
+    delete replyAbortByConvRef.current[targetId];
+    clearConvGenerationState(targetId);
   };
 
   const retryLastMessage = (conversationId: string) => {
@@ -2548,9 +2588,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setDraftComposerText,
         activeToolMode,
         setActiveToolMode,
-        isGeneratingReply,
-        liveThinkingSteps,
-        activeThinkingStepIndex,
+        generatingByConvId,
+        isGeneratingReply: Boolean(
+          persisted.activeConversationId && generatingByConvId[persisted.activeConversationId]
+        ),
+        liveThinkingSteps: persisted.activeConversationId
+          ? (thinkingStepsByConvId[persisted.activeConversationId] ?? [])
+          : [],
+        activeThinkingStepIndex: persisted.activeConversationId
+          ? (activeStepIdxByConvId[persisted.activeConversationId] ?? 0)
+          : 0,
         cancelReplyGeneration,
         updateInfo,
         isCheckingUpdate,

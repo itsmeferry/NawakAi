@@ -222,9 +222,15 @@
 }
 
 
-/* Clean transparent bottom edge (no obscuring fade over cards) */
+/* Soft bottom edge fade (rendered conditionally only when active messages exist) */
 .nawak-bottom-fade {
-  background: transparent;
+  background: linear-gradient(
+    to top,
+    var(--md-background) 0%,
+    color-mix(in srgb, var(--md-background) 84%, transparent) 46%,
+    color-mix(in srgb, var(--md-background) 34%, transparent) 78%,
+    transparent 100%
+  );
 }
 
 .nawak-drawer-bottom-fade {

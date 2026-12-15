@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type {
   ArtifactSummary,
   AttachmentItem,
@@ -12,6 +13,10 @@ import type {
 import { generateLocalAssistantPayload } from './intentRouter';
 import { bffClient, type BffCitation } from './bffClient';
 import { classifyWorkflow, type WorkflowRouteDecision } from './workflowRouter';
+
+export const PUBLIC_OMNIROUTE_RAILWAY_URL = 'https://omniroute-app-production-0845945b.up.railway.app/v1';
+export const DEFAULT_OMNIROUTE_MODEL = 'nawak-auto';
+export const FALLBACK_OMNIROUTE_MODEL = 'gemini/gemini-2.5-flash';
 
 export interface OmniRouteConfig {
   enabled: boolean;
@@ -54,6 +59,10 @@ export interface OmniRouteChatResult {
 const DEFAULT_SETTINGS_KEY = 'nawakai_vnext_phase1_v5';
 const OMNIROUTE_KEY_INDEX_STORAGE = 'nawakai_omniroute_key_idx_v1';
 
+function isLocalhostUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(url.trim());
+}
+
 export function getDefaultOmniRouteBaseUrl(): string {
   const envUrl =
     typeof import.meta !== 'undefined' &&
@@ -61,28 +70,44 @@ export function getDefaultOmniRouteBaseUrl(): string {
     typeof import.meta.env.VITE_OMNIROUTE_URL === 'string'
       ? import.meta.env.VITE_OMNIROUTE_URL.trim()
       : '';
-  return envUrl || 'http://localhost:20128/v1';
+  return envUrl || PUBLIC_OMNIROUTE_RAILWAY_URL;
+}
+
+export function getDefaultOmniRouteApiKey(): string {
+  const envKey =
+    typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    typeof import.meta.env.VITE_OMNIROUTE_API_KEY === 'string'
+      ? import.meta.env.VITE_OMNIROUTE_API_KEY.trim()
+      : '';
+  return envKey;
 }
 
 export function loadOmniRouteConfigFromStorage(): OmniRouteConfig {
   const fallbackBase = getDefaultOmniRouteBaseUrl();
+  const fallbackKey = getDefaultOmniRouteApiKey();
   try {
     const raw = localStorage.getItem(DEFAULT_SETTINGS_KEY);
     if (!raw) {
       return {
         enabled: true,
         baseUrl: fallbackBase,
-        apiKey: '',
+        apiKey: fallbackKey,
         routingStrategy: 'auto-combo',
         showRouteInfo: true,
       };
     }
     const parsed = JSON.parse(raw) as { settings?: Partial<SettingsState> };
     const s = parsed.settings ?? {};
+    const rawBase = (s.omniRouteBaseUrl ?? '').trim();
+    const cleanBase =
+      !rawBase || /^https?:\/\/(localhost|127\.0\.0\.1):20128(\/v1)?$/i.test(rawBase)
+        ? fallbackBase
+        : rawBase;
     return {
       enabled: s.omniRouteEnabled ?? true,
-      baseUrl: (s.omniRouteBaseUrl ?? fallbackBase).trim() || fallbackBase,
-      apiKey: s.omniRouteApiKey ?? '',
+      baseUrl: cleanBase,
+      apiKey: (s.omniRouteApiKey ?? '').trim() || fallbackKey,
       routingStrategy: s.routingStrategy ?? 'auto-combo',
       showRouteInfo: s.showRouteInfo ?? true,
     };
@@ -90,7 +115,7 @@ export function loadOmniRouteConfigFromStorage(): OmniRouteConfig {
     return {
       enabled: true,
       baseUrl: fallbackBase,
-      apiKey: '',
+      apiKey: fallbackKey,
       routingStrategy: 'auto-combo',
       showRouteInfo: true,
     };
@@ -447,6 +472,140 @@ export async function testOmniRouteConnection(
   };
 }
 
+export async function requestOmniRouteChatCompletions(params: {
+  baseUrl?: string;
+  apiKey?: string;
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+  temperature?: number;
+  models?: string[];
+  signal?: AbortSignal;
+}): Promise<{ replyText: string; modelUsed: string; endpointUsed: string } | null> {
+  const isNativePlatform =
+    typeof Capacitor !== 'undefined' &&
+    typeof Capacitor.isNativePlatform === 'function' &&
+    Capacitor.isNativePlatform();
+
+  const stored = loadOmniRouteConfigFromStorage();
+  const primaryBase = (params.baseUrl ?? stored.baseUrl).trim();
+  const rawKeys = parseApiKeys((params.apiKey ?? stored.apiKey).trim() || getDefaultOmniRouteApiKey());
+  const keys = rawKeys.length > 0 ? rawKeys : [''];
+
+  const candidateBases: string[] = [];
+  if (primaryBase && !(isNativePlatform && isLocalhostUrl(primaryBase))) {
+    candidateBases.push(primaryBase);
+  }
+  if (!candidateBases.some((b) => b.replace(/\/+$/, '') === PUBLIC_OMNIROUTE_RAILWAY_URL)) {
+    candidateBases.push(PUBLIC_OMNIROUTE_RAILWAY_URL);
+  }
+
+  const candidateModels =
+    params.models && params.models.length > 0
+      ? params.models
+      : [DEFAULT_OMNIROUTE_MODEL, FALLBACK_OMNIROUTE_MODEL];
+
+  for (const base of candidateBases) {
+    const endpoints = normalizeOmniRouteEndpoints(base);
+    if (!endpoints.valid) continue;
+
+    for (const model of candidateModels) {
+      const startIdx = getNextKeyIndex(keys.length);
+      const maxAttempts = Math.max(2, Math.min(keys.length, 3));
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (params.signal?.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        const keyIdx = (startIdx + attempt) % keys.length;
+        const activeKey = keys[keyIdx];
+        const timed = composeTimedSignal(45000, params.signal);
+
+        try {
+          const headers: Record<string, string> = {
+            'Content-Type': 'application/json',
+          };
+          if (activeKey) {
+            headers.Authorization = `Bearer ${activeKey}`;
+          }
+
+          const res = await fetch(endpoints.chatCompletionsUrl, {
+            method: 'POST',
+            headers,
+            signal: timed.signal,
+            body: JSON.stringify({
+              model,
+              temperature: params.temperature ?? 0.55,
+              messages: params.messages,
+            }),
+          });
+
+          if (res.ok) {
+            const data = (await res.json()) as {
+              model?: string;
+              choices?: Array<{ message?: { content?: string }; text?: string }>;
+            };
+            const replyText = (
+              data.choices?.[0]?.message?.content ??
+              data.choices?.[0]?.text ??
+              ''
+            ).trim();
+
+            if (replyText) {
+              if (keys.length > 1) advanceKeyIndex(keyIdx, keys.length);
+              return {
+                replyText,
+                modelUsed: data.model || model,
+                endpointUsed: endpoints.chatCompletionsUrl,
+              };
+            }
+          }
+
+          // Model not found / bad model payload -> skip retries and test fallback model immediately
+          if (res.status === 400 || res.status === 404) {
+            break;
+          }
+
+          // Unauthorized -> only retry if another key is available; otherwise try next endpoint
+          if (res.status === 401 || res.status === 403) {
+            if (keys.length > 1 && attempt + 1 < maxAttempts) {
+              await new Promise((resolve) => globalThis.setTimeout(resolve, 400));
+              continue;
+            }
+            break;
+          }
+
+          if (
+            (res.status === 408 ||
+              res.status === 429 ||
+              res.status === 502 ||
+              res.status === 503 ||
+              res.status === 504) &&
+            attempt + 1 < maxAttempts
+          ) {
+            await new Promise((resolve) => globalThis.setTimeout(resolve, 800));
+            continue;
+          }
+          break;
+        } catch (err) {
+          if (
+            timed.wasExternalAbort() ||
+            (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted)
+          ) {
+            throw err;
+          }
+          if (attempt + 1 < maxAttempts) {
+            await new Promise((resolve) => globalThis.setTimeout(resolve, 800));
+            continue;
+          }
+        } finally {
+          timed.cleanup();
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
 export async function sendChatViaOmniRoute(params: {
   prompt: string;
   history?: ChatTurnMessage[];
@@ -533,7 +692,54 @@ export async function sendChatViaOmniRoute(params: {
     }
   }
 
-  // 0c. Wave 1/2 — Zero-Credential BFF Control Plane Chat
+  const isNativePlatform =
+    typeof Capacitor !== 'undefined' &&
+    typeof Capacitor.isNativePlatform === 'function' &&
+    Capacitor.isNativePlatform();
+
+  // Helper: call OmniRoute Railway / configured endpoint with 'nawak-auto' -> 'gemini/gemini-2.5-flash' fallback,
+  // 45s timeout per request, and at least 1x automatic retry before giving up.
+  const tryDirectOmniRoute = async (): Promise<OmniRouteChatResult | null> => {
+    const directRes = await requestOmniRouteChatCompletions({
+      baseUrl,
+      apiKey,
+      messages: [
+        { role: 'system', content: decision.systemPrompt },
+        ...safeHistory.map((h) => ({ role: h.role, content: h.content })),
+        { role: 'user', content: enrichedPrompt },
+      ],
+      temperature:
+        decision.comboTier === 'combo-builder'
+          ? 0.35
+          : decision.comboTier === 'combo-structured'
+            ? 0.45
+            : 0.7,
+      signal: params.signal,
+    });
+    if (!directRes?.replyText) return null;
+    const codeBlock = extractFirstCodeBlock(directRes.replyText);
+    return {
+      content: directRes.replyText,
+      workflow: decision.workflow,
+      comboTier: decision.comboTier,
+      routeSource: 'omniroute',
+      routeLabel: `${decision.label} · ${directRes.modelUsed}`,
+      lightTaskSubtype: decision.lightTaskSubtype,
+      thinkingSteps: buildRouteThinkingSteps(decision, 'omniroute', attachments),
+      thinkingSummary: `${decision.label}`,
+      codeBlock,
+    };
+  };
+
+  // On Capacitor Android APK, prioritize direct public Railway OmniRoute first (no local /api proxy)
+  if (isNativePlatform && omniRouteEnabled && !params.signal?.aborted) {
+    const directNativeResult = await tryDirectOmniRoute();
+    if (directNativeResult) {
+      return directNativeResult;
+    }
+  }
+
+  // 0c. Wave 1/2 — BFF Control Plane Chat
   if (!params.signal?.aborted) {
     try {
       const bffRes = await bffClient.chatCompletion({
@@ -594,108 +800,15 @@ export async function sendChatViaOmniRoute(params: {
       if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
         throw err;
       }
-      // Fall through to legacy direct proxy / offline fallback
+      // Fall through to direct OmniRoute / Gemini proxy / offline fallback
     }
   }
 
-  const endpoints = normalizeOmniRouteEndpoints(baseUrl);
-  const keys = parseApiKeys(apiKey);
-
-  // 1. Legacy OmniRoute Gateway (only when user manually overrides endpoint in dev settings)
-  if (omniRouteEnabled && endpoints.valid && keys.length > 0) {
-    const startIdx = getNextKeyIndex(keys.length);
-    const maxAttempts = Math.max(2, Math.min(keys.length || 1, 3));
-    const model = resolveComboModelName(decision.comboTier);
-    const temperature =
-      decision.comboTier === 'combo-builder'
-        ? 0.35
-        : decision.comboTier === 'combo-structured'
-          ? 0.45
-          : 0.7;
-
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      if (params.signal?.aborted) {
-        throw new DOMException('Aborted', 'AbortError');
-      }
-      const keyIdx = keys.length > 0 ? (startIdx + attempt) % keys.length : 0;
-      const activeKey = keys[keyIdx];
-      const timed = composeTimedSignal(45000, params.signal);
-
-      try {
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-        };
-        if (activeKey) {
-          headers.Authorization = `Bearer ${activeKey}`;
-        }
-
-        const res = await fetch(endpoints.chatCompletionsUrl, {
-          method: 'POST',
-          headers,
-          signal: timed.signal,
-          body: JSON.stringify({
-            model,
-            temperature,
-            messages: [
-              { role: 'system', content: decision.systemPrompt },
-              ...safeHistory.map((h) => ({ role: h.role, content: h.content })),
-              { role: 'user', content: enrichedPrompt },
-            ],
-          }),
-        });
-
-        if (res.ok) {
-          const data = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string }; text?: string }>;
-          };
-          const replyText = (
-            data.choices?.[0]?.message?.content ??
-            data.choices?.[0]?.text ??
-            ''
-          ).trim();
-
-          if (replyText) {
-            if (keys.length > 1) advanceKeyIndex(keyIdx, keys.length);
-            const codeBlock = extractFirstCodeBlock(replyText);
-            return {
-              content: replyText,
-              workflow: decision.workflow,
-              comboTier: decision.comboTier,
-              routeSource: 'omniroute',
-              routeLabel: `${decision.label}`,
-              lightTaskSubtype: decision.lightTaskSubtype,
-              thinkingSteps: buildRouteThinkingSteps(decision, 'omniroute', attachments),
-              thinkingSummary: `${decision.label}`,
-              codeBlock,
-            };
-          }
-        }
-
-        if (
-          (res.status === 401 ||
-            res.status === 403 ||
-            res.status === 408 ||
-            res.status === 429 ||
-            res.status === 502 ||
-            res.status === 503 ||
-            res.status === 504) &&
-          attempt + 1 < maxAttempts
-        ) {
-          await new Promise((resolve) => globalThis.setTimeout(resolve, 750));
-          continue;
-        }
-        break;
-      } catch (err) {
-        if (timed.wasExternalAbort() || (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted)) {
-          throw err;
-        }
-        if (attempt + 1 < maxAttempts) {
-          await new Promise((resolve) => globalThis.setTimeout(resolve, 750));
-          continue;
-        }
-      } finally {
-        timed.cleanup();
-      }
+  // 1. Direct OmniRoute Gateway (Web fallback when local BFF returns local-safe or offline)
+  if (!isNativePlatform && omniRouteEnabled && !params.signal?.aborted) {
+    const directWebResult = await tryDirectOmniRoute();
+    if (directWebResult) {
+      return directWebResult;
     }
   }
 
@@ -704,9 +817,11 @@ export async function sendChatViaOmniRoute(params: {
     if (params.signal?.aborted) {
       throw new DOMException('Aborted', 'AbortError');
     }
+    const serverRoot = bffClient.resolveServerRootUrl();
+    if (isNativePlatform && !serverRoot) break;
     const geminiTimed = composeTimedSignal(45000, params.signal);
     try {
-      const res = await fetch(`${bffClient.resolveServerRootUrl()}/api/gemini/generate`, {
+      const res = await fetch(`${serverRoot}/api/gemini/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: geminiTimed.signal,

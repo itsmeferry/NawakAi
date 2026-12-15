@@ -306,7 +306,7 @@ export const NgobrolView: React.FC = () => {
     setDraftComposerText,
     activeToolMode,
     setActiveToolMode,
-    isGeneratingReply,
+    generatingByConvId,
     liveThinkingSteps,
     activeThinkingStepIndex,
     cancelReplyGeneration,
@@ -338,6 +338,7 @@ export const NgobrolView: React.FC = () => {
   const [openHeaderMenu, setOpenHeaderMenu] = useState(false);
   const [openMoreMsgId, setOpenMoreMsgId] = useState<string | null>(null);
   const [isComposerFocused, setIsComposerFocused] = useState(false);
+  const [isMultiline, setIsMultiline] = useState(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [pendingMode, setPendingMode] = useState<'ngobrol' | 'studio' | null>(null);
   const pillMode: 'ngobrol' | 'studio' = pendingMode ?? (route === 'studio' ? 'studio' : 'ngobrol');
@@ -393,6 +394,7 @@ export const NgobrolView: React.FC = () => {
   });
 
   const hasMessages = Boolean(activeConv && activeConv.messages.length > 0);
+  const isActiveConvGenerating = Boolean(activeConv && generatingByConvId[activeConv.id]);
   const greetingName = onboarding.nickname || 'Nawak';
   const hasDraftInput = Boolean(inputText.trim() || attachments.length > 0);
   const showModePill = !hasMessages;
@@ -447,19 +449,28 @@ export const NgobrolView: React.FC = () => {
   }, [draftComposerText, setDraftComposerText]);
 
   const isComposerExpanded =
-    isComposerFocused ||
-    inputText.length > 0 ||
+    isMultiline ||
     attachments.length > 0 ||
     activeToolMode !== null;
 
-  // Smooth auto-grow (rows=1, balanced 36px single-line height up to 120px max-height)
+  // Smooth auto-grow (rows=1, stays 1-line pill when empty even on focus, grows up to 132px on multiline)
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 36), 120);
+    const prevHeight = el.style.height || '38px';
+    el.style.transition = 'none';
+    el.style.height = '38px';
+    const scrollH = el.scrollHeight;
+    const nextMultiline = inputText.includes('\n') || scrollH > 44;
+    setIsMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
+    const nextHeight = Math.min(Math.max(scrollH, 38), 132);
+    el.style.height = prevHeight;
+    void el.offsetHeight;
+    el.style.transition = reducedMotion
+      ? 'none'
+      : 'height 220ms cubic-bezier(0.22, 1, 0.36, 1)';
     el.style.height = `${nextHeight}px`;
-  }, [inputText, attachments.length, activeToolMode, isComposerExpanded]);
+  }, [inputText, attachments.length, activeToolMode, reducedMotion]);
 
   useEffect(() => {
     if (messageCount > 0) {
@@ -471,7 +482,7 @@ export const NgobrolView: React.FC = () => {
     setShowScrollToBottom(false);
   }, [
     messageCount,
-    isGeneratingReply,
+    isActiveConvGenerating,
     activeThinkingStepIndex,
     reducedMotion,
     messageVirtualizer,
@@ -509,7 +520,7 @@ export const NgobrolView: React.FC = () => {
 
   const handleSend = (overrideText?: string) => {
     const text = (overrideText ?? inputText).trim();
-    if ((!text && attachments.length === 0) || isGeneratingReply) return;
+    if ((!text && attachments.length === 0) || isActiveConvGenerating) return;
     void triggerHapticLight(reducedMotion);
     const finalPrompt =
       text || `Periksa ${attachments.map((a) => a.name).join(', ')}`;
@@ -1752,7 +1763,7 @@ export const NgobrolView: React.FC = () => {
                         </AnimatePresence>
                       </div>
 
-                      {msgIdx === activeConv!.messages.length - 1 && !isGeneratingReply && (
+                      {msgIdx === activeConv!.messages.length - 1 && !isActiveConvGenerating && (
                         <p
                           style={{ color: 'var(--md-on-surface-variant)' }}
                           className="text-[11px] opacity-75 pt-0.5"
@@ -1770,7 +1781,7 @@ export const NgobrolView: React.FC = () => {
             </div>
 
             {/* Gemini Live Thinking Process Timeline (100% Background-Free on Canvas) */}
-            {isGeneratingReply && (
+            {isActiveConvGenerating && (
               <div className="py-1 space-y-2.5 bg-transparent">
                 <div className="flex items-center gap-2">
                   <span
@@ -2167,8 +2178,14 @@ export const NgobrolView: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Transparent Bottom Gemini-Style Dynamic Chatbox (No bottom fade, single resize source) */}
+      {/* Bottom Gemini-Style Dynamic Chatbox (fade rendered ONLY when messages exist) */}
       <div className="nawak-composer-dock">
+        {hasMessages && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 nawak-bottom-fade"
+          />
+        )}
         <div
           data-expanded={isComposerExpanded ? 'true' : 'false'}
           className="nawak-composer-shell nawak-chat-column relative"
@@ -2376,13 +2393,13 @@ export const NgobrolView: React.FC = () => {
                       ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
                       : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
                   }}
-                  className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col gap-1.5 overflow-hidden"
+                  className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col justify-center overflow-hidden"
                 >
                   {/* Compact Attachment & Active Tool Strip (only when non-empty) */}
                   {(attachments.length > 0 || activeToolMode !== null) && (
                     <div
                       data-no-drawer-swipe="true"
-                      className="flex items-center gap-2 overflow-x-auto pb-0.5"
+                      className="flex items-center gap-2 overflow-x-auto pb-1.5"
                     >
                       {activeToolMode && (
                         <span
@@ -2423,117 +2440,122 @@ export const NgobrolView: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Textarea with balanced vertical padding + unobtrusive single-line placeholder */}
-                  <div className="nawak-composer-input-wrap relative w-full min-w-0">
-                    {inputText.length === 0 && (
-                      <span
-                        aria-hidden="true"
+                  {/* Single Horizontal Inline Row: Auto-grow Textarea + [Mic] [Send/Voice/Stop] */}
+                  <div
+                    className={`flex gap-1.5 w-full min-w-0 ${
+                      isMultiline ? 'items-end' : 'items-center'
+                    }`}
+                  >
+                    <div className="relative flex-1 min-w-0">
+                      {inputText.length === 0 && (
+                        <span
+                          aria-hidden="true"
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className="pointer-events-none absolute top-[7px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
+                        >
+                          <span className="block w-full truncate">{t.composerPlaceholder}</span>
+                        </span>
+                      )}
+                      <textarea
+                        ref={textareaRef}
+                        rows={1}
+                        enterKeyHint={settings.enterToSend ? 'send' : 'enter'}
+                        value={inputText}
+                        onChange={(e) => setInputText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (settings.enterToSend && e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSend();
+                          } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSend();
+                          }
+                        }}
+                        placeholder=""
+                        aria-label={t.composerPlaceholder}
+                        style={{ height: '38px' }}
+                        className="nawak-composer-textarea relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-[7px] resize-none min-h-[38px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0 pb-[1px]">
+                      <button
+                        type="button"
+                        onClick={handleMicToggle}
+                        aria-label={t.navVoice}
                         style={{ color: 'var(--md-on-surface)' }}
-                        className="pointer-events-none absolute top-[6px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
-                      >
-                        <span className="block w-full truncate">{t.composerPlaceholder}</span>
-                      </span>
-                    )}
-                    <textarea
-                      ref={textareaRef}
-                      rows={1}
-                      enterKeyHint={settings.enterToSend ? 'send' : 'enter'}
-                      value={inputText}
-                      onChange={(e) => setInputText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (settings.enterToSend && e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSend();
-                        } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                          e.preventDefault();
-                          handleSend();
-                        }
-                      }}
-                      placeholder=""
-                      aria-label={t.composerPlaceholder}
-                      style={{ height: '36px' }}
-                      className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-1.5 resize-none min-h-[36px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
-                    />
-                  </div>
-
-                  {/* Compact Bottom-Right Actions (Mic + Send/Voice) */}
-                  <div className="nawak-composer-actions flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleMicToggle}
-                      aria-label={t.navVoice}
-                      style={{ color: 'var(--md-on-surface)' }}
-                      className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="w-[20px] h-[20px]"
-                        aria-hidden="true"
-                      >
-                        <rect x="9" y="3" width="6" height="10" rx="3" />
-                        <path d="M5 10a7 7 0 0 0 14 0" />
-                        <line x1="12" y1="17" x2="12" y2="21" />
-                      </svg>
-                    </button>
-
-                    {isGeneratingReply ? (
-                      <button
-                        type="button"
-                        onClick={cancelReplyGeneration}
-                        aria-label="Hentikan respons"
-                        style={{
-                          backgroundColor: 'var(--md-surface-container-highest)',
-                          color: 'var(--md-on-surface)',
-                        }}
-                        className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
-                      >
-                        <Square className="w-3.5 h-3.5 fill-current" />
-                      </button>
-                    ) : hasDraftInput ? (
-                      <button
-                        type="button"
-                        onClick={() => handleSend()}
-                        aria-label="Kirim pesan"
-                        style={{
-                          backgroundColor: 'var(--md-primary)',
-                          color: 'var(--md-on-primary)',
-                        }}
-                        className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
-                      >
-                        <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void triggerHapticLight(reducedMotion);
-                          navigate('voice');
-                        }}
-                        aria-label="Buka NawakVoice"
-                        style={{
-                          backgroundColor: 'var(--md-primary)',
-                          color: 'var(--md-on-primary)',
-                        }}
-                        className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                        className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
                       >
                         <svg
                           viewBox="0 0 24 24"
-                          fill="currentColor"
-                          className="w-[19px] h-[19px]"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="w-[20px] h-[20px]"
                           aria-hidden="true"
                         >
-                          <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
-                          <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
-                          <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
-                          <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                          <rect x="9" y="3" width="6" height="10" rx="3" />
+                          <path d="M5 10a7 7 0 0 0 14 0" />
+                          <line x1="12" y1="17" x2="12" y2="21" />
                         </svg>
                       </button>
-                    )}
+
+                      {isActiveConvGenerating ? (
+                        <button
+                          type="button"
+                          onClick={() => cancelReplyGeneration(activeConv?.id)}
+                          aria-label="Hentikan respons"
+                          style={{
+                            backgroundColor: 'var(--md-surface-container-highest)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
+                        >
+                          <Square className="w-3.5 h-3.5 fill-current" />
+                        </button>
+                      ) : hasDraftInput ? (
+                        <button
+                          type="button"
+                          onClick={() => handleSend()}
+                          aria-label="Kirim pesan"
+                          style={{
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
+                          }}
+                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                        >
+                          <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            navigate('voice');
+                          }}
+                          aria-label="Buka NawakVoice"
+                          style={{
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
+                          }}
+                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            className="w-[19px] h-[19px]"
+                            aria-hidden="true"
+                          >
+                            <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
+                            <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
+                            <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
+                            <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

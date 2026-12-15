@@ -29,8 +29,8 @@ export const serverConfig = {
   refreshTtlSeconds: Math.max(3600, Number(process.env.BFF_REFRESH_TTL_SECONDS) || 604800),
   signedUrlSecret: getEnv('BFF_SIGNED_URL_SECRET', ephemeralSignedUrlSecret),
 
-  omniRouteBaseUrl: getEnv('OMNIROUTE_BASE_URL', 'http://localhost:20128/v1').replace(/\/+$/, ''),
-  omniRouteA2aUrl: getEnv('OMNIROUTE_A2A_URL', 'http://localhost:20128/a2a').replace(/\/+$/, ''),
+  omniRouteBaseUrl: getEnv('OMNIROUTE_BASE_URL', 'https://omniroute-app-production-0845945b.up.railway.app/v1').replace(/\/+$/, ''),
+  omniRouteA2aUrl: getEnv('OMNIROUTE_A2A_URL', 'https://omniroute-app-production-0845945b.up.railway.app/a2a').replace(/\/+$/, ''),
   omniRouteApiKey: getEnv('OMNIROUTE_API_KEY', ''),
   omniRouteAgentId: getEnv('OMNIROUTE_AGENT_ID', 'agent-itsmefsw'),
 
