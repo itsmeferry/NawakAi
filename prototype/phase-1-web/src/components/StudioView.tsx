@@ -578,8 +578,12 @@ export const StudioView: React.FC = () => {
     setStudioSheetOpen(false);
     setStudioSheetSubPanel('none');
     setViewMode('list');
+    setWizardOpen(false);
     setWizardStep(0);
-    setWizardOpen(true);
+    window.setTimeout(() => {
+      studioLastFocusAtRef.current = Date.now();
+      studioTextareaRef.current?.focus({ preventScroll: true });
+    }, 30);
   };
 
   const renderStudioHeader = () => (
@@ -963,6 +967,50 @@ export const StudioView: React.FC = () => {
                 </motion.button>
               </div>
             </section>
+
+            {/* Single Unified Studio Pills Row (Capabilities + Dynamic Pills, Follows Active Theme) */}
+            <div data-no-drawer-swipe="true" className="pt-1 nawak-hide-in-pip">
+              <DynamicSuggestionPills
+                surface="STUDIO"
+                selectedId={activeStudioSuggestionId}
+                className="justify-start sm:justify-center"
+                leadingItems={studioCapabilities.map((cap) => ({
+                  id: cap.id,
+                  label: cap.label,
+                  icon: cap.icon,
+                  active: selectedCapabilityId === cap.id,
+                  onClick: () => {
+                    void triggerHapticLight(reducedMotion);
+                    if (selectedCapabilityId === cap.id) {
+                      setSelectedCapabilityId(null);
+                      if (studioPrompt === cap.prompt) {
+                        setStudioPrompt('');
+                      }
+                      return;
+                    }
+                    setActiveStudioSuggestionId(null);
+                    setSelectedCapabilityId(cap.id);
+                    setNewType(cap.id);
+                    const pt = projectTypes.find((p) => p.id === cap.id);
+                    if (pt) setNewTemplate(pt.templates[0]);
+                    setStudioPrompt(cap.prompt);
+                    window.setTimeout(() => {
+                      studioLastFocusAtRef.current = Date.now();
+                      studioTextareaRef.current?.focus({ preventScroll: true });
+                    }, 30);
+                  },
+                }))}
+                onSelect={(pill) => {
+                  void triggerHapticLight(reducedMotion);
+                  setActiveStudioSuggestionId(pill.id);
+                  setStudioPrompt(pill.starterText);
+                  window.setTimeout(() => {
+                    studioLastFocusAtRef.current = Date.now();
+                    studioTextareaRef.current?.focus({ preventScroll: true });
+                  }, 30);
+                }}
+              />
+            </div>
           </div>
         </div>
 
@@ -1126,22 +1174,7 @@ export const StudioView: React.FC = () => {
                 }}
               />
             ) : (
-            <>
-            {!studioPrompt.trim() && (
-              <DynamicSuggestionPills
-                surface="STUDIO"
-                selectedId={activeStudioSuggestionId}
-                className="mb-2 px-0.5"
-                onSelect={(pill) => {
-                  setActiveStudioSuggestionId(pill.id);
-                  setStudioPrompt(pill.starterText);
-                  window.setTimeout(() => {
-                    studioTextareaRef.current?.focus({ preventScroll: true });
-                  }, 0);
-                }}
-              />
-            )}
-            <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-2.5 items-end">
+            <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-2.5 items-end min-w-0">
               <motion.button
                 type="button"
                 whileTap={reducedMotion ? undefined : { scale: 0.88 }}
@@ -1162,11 +1195,13 @@ export const StudioView: React.FC = () => {
                         color: 'var(--md-on-primary-container)',
                         borderColor: 'var(--md-primary)',
                       }
-                    : { color: 'var(--md-on-surface)' }
+                    : {
+                        backgroundColor: 'var(--md-surface-container-high)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }
                 }
-                className={`col-start-1 row-start-1 self-end nawak-plus-fab border shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation ${
-                  studioSheetOpen ? '' : 'nawak-gemini-glass'
-                }`}
+                className="col-start-1 row-start-1 self-end nawak-plus-fab border shadow-[0_4px_18px_-4px_rgba(0,0,0,0.22)] transition-colors duration-150 touch-manipulation"
               >
                 <motion.span
                   animate={{ rotate: studioSheetOpen ? 45 : 0 }}
@@ -1200,14 +1235,14 @@ export const StudioView: React.FC = () => {
                   }
                 }}
                 style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  borderColor: isStudioFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                   boxShadow: isStudioFocused
                     ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                    : '0 4px 20px -4px rgba(0, 0, 0, 0.18)',
+                    : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
                 }}
-                className={`col-start-2 row-start-1 min-w-0 border transition-colors duration-150 ${
-                  isStudioDocked ? 'nawak-composer-active' : 'nawak-gemini-glass'
-                } ${
+                className={`col-start-2 row-start-1 min-w-0 overflow-hidden border transition-colors duration-150 ${
                   isStudioExpanded
                     ? 'rounded-[26px] pt-3 pb-2.5 px-4 flex flex-col gap-2'
                     : 'rounded-[30px] min-h-[56px] pl-5 pr-2 py-1.5 flex flex-col justify-center'
@@ -1419,112 +1454,7 @@ export const StudioView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Capability Pills: Tersembunyi saat idle (sejajar Ngobrol), muncul smooth saat fokus/keyboard/input */}
-              <AnimatePresence initial={false}>
-              {showStudioCapabilityBar && (
-              <motion.div
-                key="studio-capability-bar"
-                initial={reducedMotion ? false : { opacity: 0, y: 6, height: 0 }}
-                animate={{ opacity: 1, y: 0, height: 46 }}
-                exit={reducedMotion ? undefined : { opacity: 0, y: 4, height: 0 }}
-                transition={
-                  reducedMotion
-                    ? { duration: 0 }
-                    : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
-                }
-                data-no-drawer-swipe="true"
-                className="col-span-2 row-start-2 min-w-0 pt-2 flex items-center justify-center overflow-hidden"
-              >
-                <div className="w-full min-w-0 px-0.5 flex items-center justify-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      capabilityScrollRef.current?.scrollBy({ left: -170, behavior: 'smooth' })
-                    }
-                    aria-label="Geser kemampuan ke kiri"
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive opacity-75 hover:opacity-100 touch-manipulation"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-
-                  <div
-                    ref={capabilityScrollRef}
-                    style={{
-                      WebkitMaskImage:
-                        'linear-gradient(to right, transparent 0%, #000 14px, #000 calc(100% - 14px), transparent 100%)',
-                      maskImage:
-                        'linear-gradient(to right, transparent 0%, #000 14px, #000 calc(100% - 14px), transparent 100%)',
-                    }}
-                    className="flex-1 min-w-0 rounded-full flex items-center gap-1.5 overflow-x-auto scroll-smooth px-1"
-                  >
-                    {studioCapabilities.map((cap) => {
-                      const isCapActive = selectedCapabilityId === cap.id;
-                      return (
-                        <motion.button
-                          key={cap.id}
-                          type="button"
-                          whileTap={reducedMotion ? undefined : { scale: 0.95 }}
-                          onClick={() => {
-                            void triggerHapticLight(reducedMotion);
-                            if (isCapActive) {
-                              setSelectedCapabilityId(null);
-                              if (studioPrompt === cap.prompt) {
-                                setStudioPrompt('');
-                              }
-                              return;
-                            }
-                            setSelectedCapabilityId(cap.id);
-                            setNewType(cap.id);
-                            const pt = projectTypes.find((p) => p.id === cap.id);
-                            if (pt) setNewTemplate(pt.templates[0]);
-                            setStudioPrompt(cap.prompt);
-                            window.setTimeout(() => {
-                              studioLastFocusAtRef.current = Date.now();
-                              studioTextareaRef.current?.focus({ preventScroll: true });
-                            }, 30);
-                          }}
-                          style={{
-                            backgroundColor: isCapActive
-                              ? 'var(--md-primary-container)'
-                              : 'color-mix(in srgb, var(--md-surface-container-high) 72%, transparent)',
-                            color: isCapActive
-                              ? 'var(--md-on-primary-container)'
-                              : 'var(--md-on-surface)',
-                            borderColor: isCapActive
-                              ? 'var(--md-primary)'
-                              : 'color-mix(in srgb, var(--md-on-surface) 10%, transparent)',
-                          }}
-                          className="border rounded-full px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:opacity-95 transition-all touch-manipulation"
-                        >
-                          {isCapActive ? (
-                            <Check style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5 stroke-[2.5]" />
-                          ) : (
-                            cap.icon
-                          )}
-                          <span>{cap.label}</span>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      capabilityScrollRef.current?.scrollBy({ left: 170, behavior: 'smooth' })
-                    }
-                    aria-label="Geser kemampuan ke kanan"
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive opacity-75 hover:opacity-100 touch-manipulation"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </motion.div>
-              )}
-              </AnimatePresence>
             </div>
-            </>
             )}
             </div>
           </div>
@@ -1892,231 +1822,6 @@ export const StudioView: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {/* Project Wizard Modal */}
-        <AnimatePresence>
-          {wizardOpen && (
-            <motion.div
-              key="studio-wizard-backdrop"
-              initial={reducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={reducedMotion ? undefined : { opacity: 0 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setWizardOpen(false);
-              }}
-              style={{ backgroundColor: 'var(--md-scrim)' }}
-              className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-            >
-              <motion.div
-                initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
-                transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl border p-6 space-y-5 max-h-[90vh] overflow-y-auto shadow-2xl"
-              >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-xs tabular-nums"
-                  >
-                    Wizard Project · Langkah {wizardStep + 1} dari 4
-                  </p>
-                  <h2 className="font-display font-bold text-lg">{t.studioCreateTitle}</h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setWizardOpen(false)}
-                  aria-label={t.closeLabel}
-                  className="min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center nawak-row-interactive m3-transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {wizardStep === 0 && (
-                <div className="space-y-2.5">
-                  <p className="text-sm font-medium">Pilih tipe project</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {projectTypes.map((pt) => {
-                      const selected = newType === pt.id;
-                      return (
-                        <button
-                          key={pt.id}
-                          type="button"
-                          onClick={() => {
-                            setNewType(pt.id);
-                            setNewTemplate(pt.templates[0]);
-                          }}
-                          style={{
-                            backgroundColor: selected
-                              ? 'var(--md-primary-container)'
-                              : 'var(--md-surface-container)',
-                            borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                            color: selected ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
-                          }}
-                          className="text-left p-3.5 rounded-2xl border flex items-center gap-3 m3-transition m3-pressable"
-                        >
-                          {pt.icon}
-                          <span className="text-sm font-medium">{pt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {wizardStep === 1 && (
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <label htmlFor="studio-proj-name" className="text-sm font-medium block">
-                      Nama project
-                    </label>
-                    <input
-                      id="studio-proj-name"
-                      type="text"
-                      value={newName}
-                      onChange={(e) => setNewName(e.target.value)}
-                      placeholder="Misalnya: NawakNote Android"
-                      style={{
-                        backgroundColor: 'var(--md-surface-container)',
-                        borderColor: 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="w-full min-h-[44px] px-3.5 rounded-xl border text-sm focus:outline-none"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="studio-proj-goal" className="text-sm font-medium block">
-                      Jelaskan tujuan & fitur utama
-                    </label>
-                    <textarea
-                      id="studio-proj-goal"
-                      rows={3}
-                      value={newGoal}
-                      onChange={(e) => setNewGoal(e.target.value)}
-                      placeholder="Contoh: Aplikasi catatan harian dengan login dan daftar tugas."
-                      style={{
-                        backgroundColor: 'var(--md-surface-container)',
-                        borderColor: 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="w-full p-3.5 rounded-xl border text-sm focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {wizardStep === 2 && (
-                <div className="space-y-3">
-                  <p className="text-sm font-medium">Pilih template awal (opsional)</p>
-                  <div className="space-y-2">
-                    {(projectTypes.find((p) => p.id === newType)?.templates ?? []).map((tpl) => {
-                      const selected = newTemplate === tpl;
-                      return (
-                        <button
-                          key={tpl}
-                          type="button"
-                          onClick={() => setNewTemplate(tpl)}
-                          style={{
-                            backgroundColor: selected
-                              ? 'var(--md-primary-container)'
-                              : 'var(--md-surface-container)',
-                            borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                            color: selected ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
-                          }}
-                          className="w-full text-left p-3.5 rounded-xl border text-sm font-medium m3-transition m3-pressable"
-                        >
-                          {tpl}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {wizardStep === 3 && (
-                <div className="space-y-4">
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-surface-container)',
-                      borderColor: 'var(--md-outline-variant)',
-                    }}
-                    className="p-4 rounded-2xl border space-y-2"
-                  >
-                    <div
-                      style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="text-xs font-medium"
-                    >
-                      Ringkasan Rencana Project
-                    </div>
-                    <div className="font-semibold text-sm">
-                      {newName || 'Project Baru'} · {newType.toUpperCase()}
-                    </div>
-                    <ul className="space-y-1.5 pt-1">
-                      {proposedPlan.map((step, i) => (
-                        <li key={i} className="text-xs flex items-center gap-2">
-                          <CheckCircle2
-                            style={{ color: 'var(--md-primary)' }}
-                            className="w-3.5 h-3.5 shrink-0"
-                          />
-                          <span>{step}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    wizardStep > 0 ? setWizardStep(wizardStep - 1) : setWizardOpen(false)
-                  }
-                  style={{
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium m3-transition m3-pressable nawak-row-interactive"
-                >
-                  {wizardStep > 0 ? t.studioBack : t.cancel}
-                </button>
-                {wizardStep < 3 ? (
-                  <button
-                    type="button"
-                    onClick={() => setWizardStep(wizardStep + 1)}
-                    style={{
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
-                    }}
-                    className="min-h-[44px] px-5 rounded-xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
-                  >
-                    {t.studioNext}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleCreateProject}
-                    style={{
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
-                    }}
-                    className="min-h-[44px] px-5 rounded-xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
-                  >
-                    {t.studioEnterWorkspace}
-                  </button>
-                )}
-              </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     );
   }

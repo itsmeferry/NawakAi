@@ -1219,7 +1219,7 @@ export const NgobrolView: React.FC = () => {
               </motion.button>
             </div>
 
-            {/* Compact Quick Light-Task Chips Row (Empty Home Only, Auto-Hides Once Chatting/Typing) */}
+            {/* Single Unified Dynamic Suggestion Pills Row (Empty Home Only, Follows Active Theme) */}
             <AnimatePresence initial={false}>
               {showLightTaskChips && (
                 <motion.div
@@ -1228,22 +1228,20 @@ export const NgobrolView: React.FC = () => {
                   exit={reducedMotion ? undefined : { opacity: 0, y: 4 }}
                   transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
                   data-no-drawer-swipe="true"
-                  className="pt-1 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-1 no-scrollbar nawak-hide-in-pip"
+                  className="pt-1 nawak-hide-in-pip"
                 >
-                  {lightTaskChips.map((chip) => (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      onClick={() => handleSelectLightTaskChip(chip.starter)}
-                      style={{
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="min-h-[34px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 nawak-quick-chip nawak-row-interactive touch-manipulation"
-                    >
-                      <span style={{ color: 'var(--md-primary)' }}>{chip.icon}</span>
-                      <span>{chip.label}</span>
-                    </button>
-                  ))}
+                  <DynamicSuggestionPills
+                    surface="NGOBROL"
+                    selectedId={activeSuggestionId}
+                    className="justify-start sm:justify-center"
+                    onSelect={(pill) => {
+                      setActiveSuggestionId(pill.id);
+                      setInputText(pill.starterText);
+                      window.setTimeout(() => {
+                        textareaRef.current?.focus({ preventScroll: true });
+                      }, 0);
+                    }}
+                  />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1386,84 +1384,8 @@ export const NgobrolView: React.FC = () => {
                     </div>
                   ) : (
                     <>
-                      {/* Collapsible Gemini Thinking Process Row (100% Transparent / No Card Background) */}
-                      {msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
-                        <div className="space-y-2 bg-transparent">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedThinkingMap((prev) => ({
-                                ...prev,
-                                [msg.id]: !prev[msg.id],
-                              }))
-                            }
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="inline-flex items-center gap-2 py-1 text-xs font-medium hover:text-[var(--md-on-surface)] m3-transition"
-                          >
-                            <span
-                              style={{ color: 'var(--md-primary)' }}
-                              className="inline-flex items-center justify-center"
-                            >
-                              <Sparkles className="w-3.5 h-3.5" />
-                            </span>
-                            <span>
-                              {msg.thinkingSummary ||
-                                `Menampilkan proses berpikir · ${msg.thinkingSteps.length} langkah`}
-                            </span>
-                            <ChevronRight
-                              className={`w-3.5 h-3.5 m3-transition ${
-                                expandedThinkingMap[msg.id] ? 'rotate-90' : ''
-                              }`}
-                            />
-                          </button>
-
-                          <AnimatePresence initial={false}>
-                            {expandedThinkingMap[msg.id] && (
-                              <motion.div
-                                initial={reducedMotion ? false : { opacity: 0, y: -4 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
-                                transition={{ duration: reducedMotion ? 0 : 0.16 }}
-                                className="pl-1.5 py-1 space-y-2.5 bg-transparent"
-                              >
-                                {msg.thinkingSteps.map((step, sIdx) => (
-                                  <div key={step.id} className="flex gap-2.5">
-                                    <div className="flex flex-col items-center pt-1.5">
-                                      <span
-                                        style={{ backgroundColor: 'var(--md-primary)' }}
-                                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                                      />
-                                      {sIdx < msg.thinkingSteps!.length - 1 && (
-                                        <span
-                                          style={{ backgroundColor: 'var(--md-outline-variant)' }}
-                                          className="w-px flex-1 mt-1"
-                                        />
-                                      )}
-                                    </div>
-                                    <div className="min-w-0 pb-0.5">
-                                      <div
-                                        style={{ color: 'var(--md-on-surface)' }}
-                                        className="text-xs font-semibold break-words [overflow-wrap:anywhere]"
-                                      >
-                                        {step.title}
-                                      </div>
-                                      <div
-                                        style={{ color: 'var(--md-on-surface-variant)' }}
-                                        className="text-[11px] leading-relaxed mt-0.5 break-words [overflow-wrap:anywhere]"
-                                      >
-                                        {step.detail}
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
-                      )}
-
                       {/* Pure Background-Free Unboxed Prose + Interactive Checklists Directly on Canvas */}
-                      {settings.showRouteInfo && msg.routeLabel && (
+                      {false && settings.showRouteInfo && msg.routeLabel && (
                         <div
                           style={{ color: 'var(--md-on-surface-variant)' }}
                           className="flex items-center gap-1.5 text-[11px] font-medium opacity-85"
@@ -1911,67 +1833,26 @@ export const NgobrolView: React.FC = () => {
                     <Sparkles className="w-4 h-4" />
                   </span>
                   <span
-                    style={{ color: 'var(--md-on-surface)' }}
-                    className="text-xs sm:text-sm font-medium"
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium"
                   >
-                    Sedang berpikir
+                    <span>Menjawab</span>
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span
+                        style={{ backgroundColor: 'var(--md-primary)' }}
+                        className="w-1.5 h-1.5 rounded-full animate-bounce"
+                      />
+                      <span
+                        style={{ backgroundColor: 'var(--md-primary)', animationDelay: '120ms' }}
+                        className="w-1.5 h-1.5 rounded-full animate-bounce"
+                      />
+                      <span
+                        style={{ backgroundColor: 'var(--md-primary)', animationDelay: '240ms' }}
+                        className="w-1.5 h-1.5 rounded-full animate-bounce"
+                      />
+                    </span>
                   </span>
                 </div>
-
-                {liveThinkingSteps.length > 0 && (
-                  <div className="space-y-2.5 pl-1.5">
-                    {liveThinkingSteps.map((step, sIdx) => {
-                      const isDone = sIdx < activeThinkingStepIndex;
-                      const isCurrent = sIdx === activeThinkingStepIndex;
-                      if (sIdx > activeThinkingStepIndex) return null;
-                      return (
-                        <div key={step.id} className="flex gap-2.5">
-                          <div className="flex flex-col items-center pt-1.5">
-                            <span
-                              style={{
-                                backgroundColor: isCurrent
-                                  ? 'var(--md-primary)'
-                                  : 'var(--md-outline)',
-                              }}
-                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                isCurrent && !reducedMotion ? 'animate-ping' : ''
-                              }`}
-                            />
-                            {sIdx < activeThinkingStepIndex && (
-                              <span
-                                style={{ backgroundColor: 'var(--md-outline-variant)' }}
-                                className="w-px flex-1 mt-1"
-                              />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div
-                              style={{
-                                color: isCurrent
-                                  ? 'var(--md-on-surface)'
-                                  : 'var(--md-on-surface-variant)',
-                              }}
-                              className={`text-xs break-words [overflow-wrap:anywhere] ${
-                                isCurrent ? 'font-semibold' : 'font-medium opacity-75'
-                              }`}
-                            >
-                              {step.title}
-                            </div>
-                            {isCurrent && (
-                              <div
-                                style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-[11px] leading-relaxed mt-0.5 break-words [overflow-wrap:anywhere]"
-                              >
-                                {step.detail}
-                              </div>
-                            )}
-                            {isDone && <span className="sr-only">Selesai</span>}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             )}
 
@@ -2531,22 +2412,7 @@ export const NgobrolView: React.FC = () => {
               }}
             />
           ) : (
-          <>
-          {!inputText.trim() && (
-            <DynamicSuggestionPills
-              surface="NGOBROL"
-              selectedId={activeSuggestionId}
-              className="mb-2 px-0.5"
-              onSelect={(pill) => {
-                setActiveSuggestionId(pill.id);
-                setInputText(pill.starterText);
-                window.setTimeout(() => {
-                  textareaRef.current?.focus({ preventScroll: true });
-                }, 0);
-              }}
-            />
-          )}
-          <div className="flex items-end gap-2.5">
+          <div className="flex items-end gap-2.5 min-w-0">
             <motion.button
               type="button"
               whileTap={reducedMotion ? undefined : { scale: 0.88 }}
@@ -2561,12 +2427,12 @@ export const NgobrolView: React.FC = () => {
                       borderColor: 'var(--md-primary)',
                     }
                   : {
+                      backgroundColor: 'var(--md-surface-container-high)',
+                      borderColor: 'var(--md-outline-variant)',
                       color: 'var(--md-on-surface)',
                     }
               }
-              className={`nawak-plus-fab border shadow-[0_4px_20px_-4px_rgba(0,0,0,0.2)] transition-colors duration-150 touch-manipulation ${
-                attachSheetOpen ? '' : 'nawak-gemini-glass'
-              }`}
+              className="nawak-plus-fab border shadow-[0_4px_18px_-4px_rgba(0,0,0,0.22)] transition-colors duration-150 touch-manipulation shrink-0"
             >
               <motion.span
                 animate={{ rotate: attachSheetOpen ? 45 : 0 }}
@@ -2600,14 +2466,14 @@ export const NgobrolView: React.FC = () => {
                 }
               }}
               style={{
+                backgroundColor: 'var(--md-surface-container-high)',
+                borderColor: isComposerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
                 boxShadow: isComposerFocused
                   ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                  : '0 4px 20px -4px rgba(0, 0, 0, 0.18)',
+                  : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
               }}
-              className={`flex-1 min-w-0 border transition-colors duration-150 ${
-                isDocked ? 'nawak-composer-active' : 'nawak-gemini-glass'
-              } ${
+              className={`flex-1 min-w-0 overflow-hidden border transition-colors duration-150 ${
                 isComposerExpanded
                   ? 'rounded-[26px] pt-3 pb-2.5 px-4 flex flex-col gap-2'
                   : 'rounded-[30px] min-h-[56px] pl-5 pr-2 py-1.5 flex flex-col justify-center'
@@ -2828,7 +2694,6 @@ export const NgobrolView: React.FC = () => {
               </div>
             </div>
           </div>
-          </>
           )}
           </div>
         </div>

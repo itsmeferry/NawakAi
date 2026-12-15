@@ -9,6 +9,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ## [Unreleased]
 
 ### Changed
+- **Perbaikan UX NawakNgobrol & NawakStudio (Hasil Uji APK):**
+  - Mempercepat respon *fast_agent* di **NawakNgobrol** dengan menghapus jeda buatan dan menyembunyikan accordion langkah proses/fallback serta label teknis `OmniRoute` (tampilan proses detail hanya untuk **NawakStudio**).
+  - Menyatukan *suggestion pills* menjadi 1 baris *themed carousel* di bawah grid 2×2 baik di **NawakNgobrol** maupun **NawakStudio** (menggabungkan *pill* kapabilitas Android/Web/Game 2D bersama *dynamic pills* dan mempertahankan *attachment chip* `×` di dalam *chatbox*).
+  - Menghapus modal **Project Wizard** 4 langkah di **NawakStudio** agar pengguna langsung mengetik → kirim.
+  - Mengubah komposer dan tombol `+` menjadi permukaan solid bertema dengan `overflow-hidden`/`min-w-0` agar chip & teks multiline tidak mendorong tombol `+` keluar layar.
+
+### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 ## [0.11.4-beta] - 2026-12-14

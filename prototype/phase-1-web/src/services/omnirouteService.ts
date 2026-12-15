@@ -212,17 +212,17 @@ function buildRouteThinkingSteps(
 ): ThinkingStep[] {
   const sourceTitle =
     routeSource === 'omniroute'
-      ? `Menghubungi OmniRoute (${decision.comboTier})`
+      ? `Menyusun jawaban (${decision.comboTier})`
       : routeSource === 'gemini-direct'
-        ? 'Menjalankan Fallback Gemini Direct'
+        ? 'Menyusun jawaban cerdas'
         : 'Menyusun respons lewat Mode Lokal';
 
   const sourceDetail =
     routeSource === 'omniroute'
-      ? `Gateway OpenAI-compatible memproses jalur ${decision.workflow}.`
+      ? `Memproses alur ${decision.workflow} secara terstruktur.`
       : routeSource === 'gemini-direct'
-        ? 'OmniRoute tidak terjangkau di preview; dialihkan aman ke proxy server Gemini.'
-        : 'Server gateway tidak aktif; menyusun hasil terstruktur secara lokal.';
+        ? 'Memproses permintaan langsung melalui layanan server aktif.'
+        : 'Koneksi server belum tersedia; menyusun hasil terstruktur secara lokal.';
 
   const steps: ThinkingStep[] = [
     {
@@ -316,7 +316,7 @@ function buildWorkflowLocalFallback(params: {
     }
 
     if (decision.lightTaskSubtype === 'translate_polish') {
-      const content = `Berikut hasil perapian & terjemahan cepat untuk teks Anda:${attNote}\n\n• **Versi Rapi & Natural**: "${clean.replace(/^(terjemahkan|translate|rapikan|perbaiki)\s*/i, '').trim() || clean}"\n• **Catatan Gaya**: Struktur kalimat dibuat lebih lugas, konsisten, dan siap dipakai untuk komunikasi formal maupun santai.\n\n*Tips: Aktifkan OmniRoute atau Gemini server proxy di Pengaturan untuk hasil terjemahan kontekstual penuh.*`;
+      const content = `Berikut hasil perapian & terjemahan cepat untuk teks Anda:${attNote}\n\n• **Versi Rapi & Natural**: "${clean.replace(/^(terjemahkan|translate|rapikan|perbaiki)\s*/i, '').trim() || clean}"\n• **Catatan Gaya**: Struktur kalimat dibuat lebih lugas, konsisten, dan siap dipakai untuk komunikasi formal maupun santai.`;
       return { content };
     }
 
@@ -658,10 +658,10 @@ export async function sendChatViaOmniRoute(params: {
               workflow: decision.workflow,
               comboTier: decision.comboTier,
               routeSource: 'omniroute',
-              routeLabel: `OmniRoute • ${decision.workflow} (${decision.comboTier})`,
+              routeLabel: `${decision.label}`,
               lightTaskSubtype: decision.lightTaskSubtype,
               thinkingSteps: buildRouteThinkingSteps(decision, 'omniroute', attachments),
-              thinkingSummary: `OmniRoute (${decision.comboTier}) · ${decision.label}`,
+              thinkingSummary: `${decision.label}`,
               codeBlock,
             };
           }

@@ -1305,28 +1305,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .slice(-6)
         .map((m) => ({ role: m.role, content: m.content }));
 
-    const minUiPause = new Promise<void>((resolve) => {
-      const tid = window.setTimeout(resolve, reducedMotion ? 140 : 480);
-      replyTimersRef.current.push(tid);
-    });
-
     void (async () => {
       try {
-        const [result] = await Promise.all([
-          sendChatViaOmniRoute({
-            prompt: params.prompt,
-            history: historyTurns,
-            attachments: params.attachments,
-            toolMode: params.toolMode,
-            settings: persisted.settings,
-            language: resolveLanguage(persisted.onboarding.language),
-            nickname: persisted.onboarding.nickname,
-            themeName: activeColorTheme.name,
-            signal: abortController.signal,
-            suggestionId: params.suggestionId,
-          }),
-          minUiPause,
-        ]);
+        const result = await sendChatViaOmniRoute({
+          prompt: params.prompt,
+          history: historyTurns,
+          attachments: params.attachments,
+          toolMode: params.toolMode,
+          settings: persisted.settings,
+          language: resolveLanguage(persisted.onboarding.language),
+          nickname: persisted.onboarding.nickname,
+          themeName: activeColorTheme.name,
+          signal: abortController.signal,
+          suggestionId: params.suggestionId,
+        });
 
         if (abortController.signal.aborted) return;
         clearReplyTimers();
