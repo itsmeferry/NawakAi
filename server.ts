@@ -64,6 +64,14 @@ async function startServer() {
     res.json({ surface, pills });
   });
 
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'nawakai',
+      ts: Date.now(),
+    });
+  });
+
   app.get('/api/gemini/health', (_req, res) => {
     const key = getConfiguredGeminiKey();
     res.json({

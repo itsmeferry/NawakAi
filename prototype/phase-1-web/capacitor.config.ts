@@ -10,6 +10,12 @@ const config: CapacitorConfig = {
   android: {
     path: '../..',
   },
+  plugins: {
+    Keyboard: {
+      resize: 'native',
+      resizeOnFullScreen: true,
+    },
+  },
 };
 
 export default config;

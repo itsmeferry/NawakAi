@@ -128,7 +128,7 @@ export const OnboardingFlow: React.FC = () => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="min-h-[100dvh] flex flex-col pt-safe pb-safe"
+      className="min-h-full flex flex-col pt-safe pb-safe"
     >
       {/* Top Progress Bar */}
       <header className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex items-center justify-between gap-4">

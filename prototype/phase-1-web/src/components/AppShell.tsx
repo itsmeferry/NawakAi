@@ -828,13 +828,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="flex h-[100dvh] overflow-hidden overflow-x-clip"
+      className="flex h-full overflow-hidden overflow-x-clip"
     >
       {/* Desktop Persistent Sidebar */}
       {route !== 'voice' && (
         <aside
           style={{ borderColor: 'var(--md-outline-variant)' }}
-          className="hidden lg:block w-[280px] shrink-0 border-r h-[100dvh] sticky top-0"
+          className="hidden lg:block w-[280px] shrink-0 border-r h-full sticky top-0"
         >
           {renderDrawerContent()}
         </aside>
@@ -913,7 +913,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             endSwipe();
           }
         }}
-        className="flex-1 flex flex-col min-w-0 h-[100dvh] min-h-0 overflow-hidden overflow-x-clip"
+        className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden overflow-x-clip"
       >
         {!isImmersive && route !== 'home' && (
           <header

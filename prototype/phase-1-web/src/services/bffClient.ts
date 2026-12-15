@@ -164,7 +164,58 @@ export function saveStoredBffSession(session: BffSessionResponse | null): void {
   }
 }
 
-async function rawFetch(path: string, init: RequestInit = {}, token?: string): Promise<Response> {
+export const AI_REQUEST_TIMEOUT_MS = 45_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
+const HEALTH_PING_TIMEOUT_MS = 12_000;
+const WARMUP_COOLDOWN_MS = 15_000;
+let lastWarmupAt = 0;
+let warmupInFlight: Promise<void> | null = null;
+
+interface RawFetchOptions {
+  timeoutMs?: number;
+}
+
+interface BffRequestOptions {
+  requireToken?: boolean;
+  timeoutMs?: number;
+  retries?: number;
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 502 || status === 503 || status === 504;
+}
+
+function isRetryableError(err: unknown, externalSignal?: AbortSignal): boolean {
+  if (externalSignal?.aborted) return false;
+  if (err instanceof Error) {
+    if (err.name === 'TimeoutError') return true;
+    if (err.name === 'AbortError') return !externalSignal?.aborted;
+    if (err.name === 'TypeError') return true;
+  }
+  return true;
+}
+
+function waitMs(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const tid = globalThis.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      globalThis.clearTimeout(tid);
+      resolve();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function rawFetch(
+  path: string,
+  init: RequestInit = {},
+  token?: string,
+  options: RawFetchOptions = {}
+): Promise<Response> {
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
@@ -172,7 +223,89 @@ async function rawFetch(path: string, init: RequestInit = {}, token?: string): P
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  return fetch(`${getBffBaseUrl()}${path}`, { ...init, headers });
+
+  const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timedOut = false;
+  const externalSignal = init.signal ?? undefined;
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timerId = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(`${getBffBaseUrl()}${path}`, {
+      ...init,
+      headers,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (timedOut && !externalSignal?.aborted) {
+      const timeoutErr = new Error(`Request timeout after ${timeoutMs}ms`);
+      timeoutErr.name = 'TimeoutError';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timerId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+async function silentPingUrl(url: string): Promise<void> {
+  const controller = new AbortController();
+  const tid = globalThis.setTimeout(() => controller.abort(), HEALTH_PING_TIMEOUT_MS);
+  try {
+    await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+  } catch {
+    // Silent warm-up: ignore offline or wake-up errors
+  } finally {
+    globalThis.clearTimeout(tid);
+  }
+}
+
+export async function warmUpServer(force = false): Promise<void> {
+  if (warmupInFlight) {
+    return warmupInFlight;
+  }
+  const now = Date.now();
+  if (!force && now - lastWarmupAt < WARMUP_COOLDOWN_MS) {
+    return;
+  }
+  lastWarmupAt = now;
+
+  warmupInFlight = (async () => {
+    const bffRoot = getBffServerRoot();
+    const targets = new Set<string>([`${getBffBaseUrl()}/health`]);
+
+    if (bffRoot) {
+      targets.add(`${bffRoot}/api/health`);
+    } else {
+      targets.add('/api/health');
+      // Also quietly wake Render Studio backend when running on web
+      targets.add(`${DEFAULT_NATIVE_BFF_URL}/api/bff/v1/health`);
+    }
+
+    await Promise.allSettled(Array.from(targets).map((url) => silentPingUrl(url)));
+  })().finally(() => {
+    warmupInFlight = null;
+  });
+
+  return warmupInFlight;
 }
 
 async function refreshSessionIfPossible(): Promise<string | null> {
@@ -195,7 +328,20 @@ async function refreshSessionIfPossible(): Promise<string | null> {
   }
 }
 
-async function bffRequest<T>(path: string, init: RequestInit = {}, requireToken = false): Promise<T> {
+async function bffRequest<T>(
+  path: string,
+  init: RequestInit = {},
+  requireTokenOrOptions: boolean | BffRequestOptions = false
+): Promise<T> {
+  const opts: BffRequestOptions =
+    typeof requireTokenOrOptions === 'boolean'
+      ? { requireToken: requireTokenOrOptions }
+      : requireTokenOrOptions;
+  const requireToken = Boolean(opts.requireToken);
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  const maxRetries = opts.retries ?? 0;
+  const externalSignal = init.signal ?? undefined;
+
   const stored = loadStoredBffSession();
   let token = stored?.accessToken;
 
@@ -203,20 +349,48 @@ async function bffRequest<T>(path: string, init: RequestInit = {}, requireToken 
     throw new Error('AUTH_REQUIRED');
   }
 
-  let res = await rawFetch(path, init, token);
-  if (res.status === 401 && stored?.refreshToken) {
-    const refreshed = await refreshSessionIfPossible();
-    if (refreshed) {
-      token = refreshed;
-      res = await rawFetch(path, init, token);
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (externalSignal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+
+    try {
+      let res = await rawFetch(path, init, token, { timeoutMs });
+      if (res.status === 401 && stored?.refreshToken) {
+        const refreshed = await refreshSessionIfPossible();
+        if (refreshed) {
+          token = refreshed;
+          res = await rawFetch(path, init, token, { timeoutMs });
+        }
+      }
+
+      if (res.ok) {
+        return (await res.json()) as T;
+      }
+
+      if (isRetryableStatus(res.status) && attempt < maxRetries) {
+        await waitMs(800, externalSignal);
+        continue;
+      }
+
+      const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      throw new Error(body.message || body.error || `HTTP_${res.status}`);
+    } catch (err) {
+      lastError = err;
+      if (externalSignal?.aborted) {
+        throw err;
+      }
+      if (attempt < maxRetries && isRetryableError(err, externalSignal)) {
+        await waitMs(800, externalSignal);
+        continue;
+      }
+      throw err;
     }
   }
 
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-    throw new Error(body.message || body.error || `HTTP_${res.status}`);
-  }
-  return (await res.json()) as T;
+  throw lastError instanceof Error ? lastError : new Error('BFF_REQUEST_FAILED');
 }
 
 export const bffClient = {
@@ -299,11 +473,18 @@ export const bffClient = {
     history?: Array<{ role: 'user' | 'assistant'; content: string }>;
     comboTier?: string;
     suggestionId?: string;
+    signal?: AbortSignal;
   }): Promise<{ text: string; routeSource: string; model: string; latencyMs: number }> {
-    return bffRequest('/chat/completions', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    });
+    const { signal, ...payload } = params;
+    return bffRequest(
+      '/chat/completions',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+      },
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
   },
 
   // Attachments (Task #3)
@@ -367,10 +548,14 @@ export const bffClient = {
     format: 'pdf' | 'docx' | 'csv' | 'xlsx';
     conversationId?: string | null;
   }): Promise<{ artifact: BffDocArtifact }> {
-    return bffRequest('/artifacts/generate', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    });
+    return bffRequest(
+      '/artifacts/generate',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      },
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
   },
 
   // Image Generation (Task #6)
@@ -378,10 +563,14 @@ export const bffClient = {
     prompt: string;
     conversationId?: string | null;
   }): Promise<{ image: BffImageArtifact }> {
-    return bffRequest('/images/generate', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    });
+    return bffRequest(
+      '/images/generate',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      },
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
   },
 
   // Live Web Search & Verified Citations (Task #7)
@@ -391,10 +580,14 @@ export const bffClient = {
     citations: BffCitation[];
     routeSource: string;
   }> {
-    return bffRequest('/research/search', {
-      method: 'POST',
-      body: JSON.stringify({ query }),
-    });
+    return bffRequest(
+      '/research/search',
+      {
+        method: 'POST',
+        body: JSON.stringify({ query }),
+      },
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
   },
 
   // Phase 4: Isolated Remote Build Worker & Snapshots (Tasks #8–#10)

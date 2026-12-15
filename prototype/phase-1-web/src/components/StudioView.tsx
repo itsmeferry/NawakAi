@@ -104,8 +104,6 @@ export const StudioView: React.FC = () => {
   const [studioPrompt, setStudioPrompt] = useState('');
   const [activeStudioSuggestionId, setActiveStudioSuggestionId] = useState<string | null>(null);
   const [isStudioFocused, setIsStudioFocused] = useState(false);
-  const [studioMultiline, setStudioMultiline] = useState(false);
-  const [keyboardInset, setKeyboardInset] = useState(0);
   const [studioSheetOpen, setStudioSheetOpen] = useState(false);
   const [studioSheetSubPanel, setStudioSheetSubPanel] = useState<'none' | 'library'>('none');
   const [studioAttachments, setStudioAttachments] = useState<AttachmentItem[]>([]);
@@ -114,20 +112,12 @@ export const StudioView: React.FC = () => {
   const [selectedCapabilityId, setSelectedCapabilityId] = useState<StudioProjectType | null>(null);
   const studioTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const studioLastFocusAtRef = useRef<number>(0);
-  const studioMirrorRef = useRef<HTMLSpanElement | null>(null);
   const studioBoxRef = useRef<HTMLDivElement | null>(null);
   const capabilityScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const ngobrolNavTimerRef = useRef<number | null>(null);
-  const isStudioDocked = isStudioFocused || keyboardInset > 0;
-  const showStudioModePill =
-    !isStudioDocked && studioPrompt.length === 0 && selectedCapabilityId === null && studioAttachments.length === 0;
-  const isStudioExpanded =
-    studioMultiline || selectedCapabilityId !== null || studioAttachments.length > 0;
-  const showStudioCapabilityBar =
-    isStudioDocked || studioPrompt.length > 0 || selectedCapabilityId !== null || studioAttachments.length > 0;
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
 
@@ -137,21 +127,6 @@ export const StudioView: React.FC = () => {
     estimateSize: () => 38,
     overscan: 8,
   });
-
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const updateInset = () => {
-      const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      setKeyboardInset(diff > 40 ? diff : 0);
-    };
-    vv.addEventListener('resize', updateInset);
-    vv.addEventListener('scroll', updateInset);
-    return () => {
-      vv.removeEventListener('resize', updateInset);
-      vv.removeEventListener('scroll', updateInset);
-    };
-  }, []);
 
   useEffect(() => {
     if (!wizardOpen && !newFileModal && !studioSheetOpen && !openStudioMenu) return;
@@ -201,33 +176,11 @@ export const StudioView: React.FC = () => {
 
   useLayoutEffect(() => {
     const el = studioTextareaRef.current;
-    const box = studioBoxRef.current;
-    const mirror = studioMirrorRef.current;
     if (!el) return;
-
-    el.style.height = '0px';
-    const measuredScroll = el.scrollHeight;
-    const nextHeight = Math.min(Math.max(measuredScroll, 26), 148);
+    el.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 120);
     el.style.height = `${nextHeight}px`;
-
-    if (studioPrompt.length === 0) {
-      if (studioMultiline) setStudioMultiline(false);
-      return;
-    }
-
-    const hasNewline = studioPrompt.includes('\n');
-    const boxWidth = box?.clientWidth ?? el.clientWidth;
-    const compactAvailableWidth = Math.max(110, boxWidth - 134);
-    const mirrorWidth = mirror?.offsetWidth ?? 0;
-
-    if (!studioMultiline) {
-      if (hasNewline || measuredScroll > 36 || (mirrorWidth > 0 && mirrorWidth > compactAvailableWidth - 8)) {
-        setStudioMultiline(true);
-      }
-    } else if (!hasNewline && mirrorWidth > 0 && mirrorWidth < compactAvailableWidth - 28) {
-      setStudioMultiline(false);
-    }
-  }, [studioPrompt, studioMultiline]);
+  }, [studioPrompt, selectedCapabilityId, studioAttachments.length]);
 
   const handleSelectStudioPillMode = (mode: 'ngobrol' | 'studio') => {
     if (mode === 'studio') {
@@ -332,13 +285,8 @@ export const StudioView: React.FC = () => {
     onInfoToast: showToast,
   });
 
-  const isStudioPackageActive =
-    isStudioFocused ||
-    studioPrompt.length > 0 ||
-    studioAttachments.length > 0 ||
-    selectedCapabilityId !== null ||
-    studioSheetOpen ||
-    isStudioDictating;
+  const _studioFocusGuard = isStudioFocused;
+  void _studioFocusGuard;
 
   const processStudioFiles = (files: File[], forcedType?: AttachmentItem['type']) => {
     if (files.length === 0) return;
@@ -1053,7 +1001,7 @@ export const StudioView: React.FC = () => {
           }}
           className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz nawak-scroll-region"
         >
-          <div className="nawak-chat-column px-4 sm:px-6 pt-4 sm:pt-8 pb-[240px] space-y-6">
+          <div className="nawak-chat-column px-4 sm:px-6 pt-4 sm:pt-8 pb-6 space-y-6">
             {/* Clean Greeting Subtitle */}
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -1203,13 +1151,12 @@ export const StudioView: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Floating Gemini-Style Chatbox (Sejajar persis dengan posisi bawah NgobrolView) */}
+        {/* Bottom Solid Gemini-Style Chatbox (Sejajar persis dengan NgobrolView, '+' di dalam kapsul) */}
         <div
-          data-docked={isStudioDocked ? 'true' : 'false'}
           style={{ backgroundColor: 'var(--md-background)' }}
-          className="pointer-events-none absolute inset-x-0 bottom-0 pt-2 nawak-composer-dock"
+          className="shrink-0 pt-2 nawak-composer-dock"
         >
-          <div className="nawak-chat-column relative pointer-events-auto">
+          <div className="nawak-chat-column relative">
             {/* Hidden Local Pickers for Studio '+' Sheet */}
             <input
               ref={fileInputRef}
@@ -1255,204 +1202,109 @@ export const StudioView: React.FC = () => {
               onFallbackInput={() => cameraInputRef.current?.click()}
             />
 
-            {/* Off-screen mirror for flicker-free auto-grow */}
-            <span
-              ref={studioMirrorRef}
-              aria-hidden="true"
-              className="invisible fixed -z-10 whitespace-pre pointer-events-none text-[15.5px] font-sans"
-            >
-              {studioPrompt}
-            </span>
-
-            {/* Dynamic Idle-vs-Active Package Wrapper (Ngobrol|Studio Pill + '+' + Chatbox + Capability Pills) */}
-            <div
-              style={{
-                transform: reducedMotion
-                  ? 'scale(1) translate3d(0,0,0)'
-                  : isStudioPackageActive
-                    ? 'scale(1) translate3d(0,0,0)'
-                    : 'scale(0.93) translate3d(0,0,0)',
-                transformOrigin: 'bottom center',
-                transition: reducedMotion
-                  ? 'none'
-                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
-              }}
-              className="nawak-gpu-layer"
-            >
-            {/* Floating Mode Switcher Pill: Ngobrol | Studio */}
-            <AnimatePresence initial={false}>
-              {showStudioModePill && (
+            <div className="nawak-gpu-layer">
+              {/* Stable Mode Switcher Pill: Ngobrol | Studio (Tidak unmount saat input fokus) */}
+              <div className="flex justify-center mb-2.5">
                 <motion.div
-                  key="studio-ngobrol-mode-pill"
-                  initial={reducedMotion ? false : { opacity: 0, y: 6, height: 0, marginBottom: 0 }}
-                  animate={{ opacity: 1, y: 0, height: 'auto', marginBottom: 10 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: 6, height: 0, marginBottom: 0 }}
-                  transition={
-                    reducedMotion
-                      ? { duration: 0 }
-                      : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
-                  }
-                  className="flex justify-center overflow-hidden"
+                  role="tablist"
+                  aria-label="Ngobrol / Studio"
+                  data-no-drawer-swipe="true"
+                  onPanEnd={handleStudioPillPanEnd}
+                  className="nawak-gemini-pill-track relative grid grid-cols-2 items-center p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
                 >
-                  <motion.div
-                    role="tablist"
-                    aria-label="Ngobrol / Studio"
-                    data-no-drawer-swipe="true"
-                    data-hidden={!showStudioModePill ? 'true' : 'false'}
-                    onPanEnd={handleStudioPillPanEnd}
-                    className="nawak-gemini-pill-track nawak-pill-switcher inline-flex items-center gap-0.5 p-0.5 rounded-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
-                  >
-                    {(
-                      [
-                        { id: 'ngobrol', label: t.navNgobrol },
-                        { id: 'studio', label: t.navStudio },
-                      ] as const
-                    ).map((tab) => {
-                      const isActive = pillMode === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={isActive}
-                          onClick={() => handleSelectStudioPillMode(tab.id)}
-                          style={{ color: 'var(--md-on-surface)' }}
-                          className={`relative px-3.5 py-1 rounded-full text-[12.5px] font-medium tracking-[0.01em] transition-opacity duration-150 touch-manipulation ${
-                            isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100'
-                          }`}
-                        >
-                          {isActive && (
-                            <motion.span
-                              layoutId="studio-view-pill-indicator"
-                              transition={
-                                reducedMotion
-                                  ? { duration: 0 }
-                                  : { type: 'spring', stiffness: 560, damping: 36, mass: 0.65 }
-                              }
-                              className="nawak-gemini-pill-active absolute inset-0 rounded-full border"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span className="relative z-10">{tab.label}</span>
-                        </button>
-                      );
-                    })}
-                  </motion.div>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      transform:
+                        pillMode === 'studio'
+                          ? 'translate3d(100%, 0, 0)'
+                          : 'translate3d(0%, 0, 0)',
+                      transition: reducedMotion
+                        ? 'none'
+                        : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                    className="nawak-gemini-pill-active pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full border"
+                  />
+                  {(
+                    [
+                      { id: 'ngobrol', label: t.navNgobrol },
+                      { id: 'studio', label: t.navStudio },
+                    ] as const
+                  ).map((tab) => {
+                    const isActive = pillMode === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => handleSelectStudioPillMode(tab.id)}
+                        style={{ color: 'var(--md-on-surface)' }}
+                        className={`relative z-10 px-3.5 py-1 rounded-full text-[12.5px] font-medium tracking-[0.01em] text-center transition-opacity duration-150 touch-manipulation ${
+                          isActive ? 'opacity-100' : 'opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
                 </motion.div>
-              )}
-            </AnimatePresence>
+              </div>
 
-            {/* Dictation Waveform Composer (Screenshot 6) OR '+' Button + Chatbox + Rounded Capability Capsule */}
-            {isStudioDictating ? (
-              <DictationWaveformBar
-                barLevels={studioDictationBars}
-                liveTranscript={studioLiveTranscript}
-                statusHint={studioDictationHint}
-                reducedMotion={reducedMotion}
-                onPlusClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  cancelStudioDictation();
-                  setStudioSheetOpen(true);
-                }}
-                onStop={() => {
-                  void triggerHapticLight(reducedMotion);
-                  stopStudioDictationToEdit();
-                }}
-                onSend={() => {
-                  void triggerHapticLight(reducedMotion);
-                  stopStudioDictationAndSend();
-                }}
-              />
-            ) : (
-            <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-2.5 items-end min-w-0">
-              <motion.button
-                type="button"
-                whileTap={reducedMotion ? undefined : { scale: 0.88 }}
-                onClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  setStudioSheetOpen((prev) => {
-                    const next = !prev;
-                    if (!next) setStudioSheetSubPanel('none');
-                    return next;
-                  });
-                }}
-                aria-label={studioSheetOpen ? 'Tutup menu Studio' : 'Buka menu lampiran & mode Studio'}
-                aria-expanded={studioSheetOpen}
-                style={
-                  studioSheetOpen
-                    ? {
-                        backgroundColor: 'var(--md-primary-container)',
-                        color: 'var(--md-on-primary-container)',
-                        borderColor: 'var(--md-primary)',
-                      }
-                    : {
-                        backgroundColor: 'var(--md-surface-container-high)',
-                        borderColor: 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }
-                }
-                className="col-start-1 row-start-1 self-end nawak-plus-fab border shadow-[0_4px_18px_-4px_rgba(0,0,0,0.22)] transition-colors duration-150 touch-manipulation"
-              >
-                <motion.span
-                  animate={{ rotate: studioSheetOpen ? 45 : 0 }}
-                  transition={
-                    reducedMotion
-                      ? { duration: 0 }
-                      : { type: 'spring', stiffness: 540, damping: 28, mass: 0.65 }
-                  }
-                  className="inline-flex items-center justify-center"
-                >
-                  <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
-                </motion.span>
-              </motion.button>
-
-              <div
-                ref={studioBoxRef}
-                data-no-drawer-swipe="true"
-                onClick={(e) => {
-                  if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+              {/* Dictation Waveform Composer OR Unified Gemini Capsule with centered '+' inside */}
+              {isStudioDictating ? (
+                <DictationWaveformBar
+                  barLevels={studioDictationBars}
+                  liveTranscript={studioLiveTranscript}
+                  statusHint={studioDictationHint}
+                  reducedMotion={reducedMotion}
+                  onPlusClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    cancelStudioDictation();
+                    setStudioSheetOpen(true);
+                  }}
+                  onStop={() => {
+                    void triggerHapticLight(reducedMotion);
+                    stopStudioDictationToEdit();
+                  }}
+                  onSend={() => {
+                    void triggerHapticLight(reducedMotion);
+                    stopStudioDictationAndSend();
+                  }}
+                />
+              ) : (
+                <div
+                  ref={studioBoxRef}
+                  data-no-drawer-swipe="true"
+                  onClick={(e) => {
+                    if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                      studioLastFocusAtRef.current = Date.now();
+                      studioTextareaRef.current?.focus({ preventScroll: true });
+                    }
+                  }}
+                  onFocus={() => {
                     studioLastFocusAtRef.current = Date.now();
-                    studioTextareaRef.current?.focus({ preventScroll: true });
-                  }
-                }}
-                onFocus={() => {
-                  studioLastFocusAtRef.current = Date.now();
-                  setIsStudioFocused(true);
-                }}
-                onBlur={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                    setIsStudioFocused(false);
-                  }
-                }}
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  borderColor: isStudioFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                  boxShadow: isStudioFocused
-                    ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                    : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
-                }}
-                className={`col-start-2 row-start-1 min-w-0 overflow-hidden border transition-colors duration-150 ${
-                  isStudioExpanded
-                    ? 'rounded-[26px] pt-3 pb-2.5 px-4 flex flex-col gap-2'
-                    : 'rounded-[30px] min-h-[56px] pl-5 pr-2 py-1.5 flex flex-col justify-center'
-                }`}
-              >
-                {/* Selected Task Capability & File Attachments Inside Chatbox */}
-                <AnimatePresence initial={false}>
+                    setIsStudioFocused(true);
+                  }}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                      setIsStudioFocused(false);
+                    }
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    borderColor: isStudioFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                    boxShadow: isStudioFocused
+                      ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
+                      : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
+                  }}
+                  className="w-full min-w-0 rounded-[28px] min-h-[54px] px-2 py-1.5 border flex flex-col gap-1.5 overflow-hidden transition-[border-color,box-shadow] duration-150"
+                >
                   {(selectedCapability || studioAttachments.length > 0) && (
-                    <motion.div
-                      key="studio-att-strip"
-                      initial={reducedMotion ? false : { opacity: 0, y: 4, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={reducedMotion ? undefined : { opacity: 0, y: 4, scale: 0.98 }}
-                      transition={
-                        reducedMotion
-                          ? { duration: 0 }
-                          : { duration: 0.12, ease: [0.16, 1, 0.3, 1] }
-                      }
+                    <div
                       data-no-drawer-swipe="true"
-                      className="flex items-center gap-2 overflow-x-auto pt-0.5 pb-1"
+                      className="flex items-center gap-2 overflow-x-auto px-2 pt-1 pb-0.5"
                     >
                       {selectedCapability && (
                         <div
@@ -1465,7 +1317,7 @@ export const StudioView: React.FC = () => {
                         >
                           <div
                             style={{ backgroundColor: 'var(--md-primary-container)' }}
-                            className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0"
+                            className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0"
                           >
                             {selectedCapability.icon}
                           </div>
@@ -1489,7 +1341,7 @@ export const StudioView: React.FC = () => {
                               backgroundColor: 'var(--md-surface-container-highest)',
                               color: 'var(--md-on-surface)',
                             }}
-                            className="relative z-20 pointer-events-auto w-7 h-7 min-w-[28px] min-h-[28px] rounded-full inline-flex items-center justify-center shrink-0 hover:opacity-85 active:scale-90 m3-transition touch-manipulation"
+                            className="relative z-20 pointer-events-auto w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 hover:opacity-85 active:scale-90 m3-transition touch-manipulation"
                           >
                             <X className="w-3.5 h-3.5 stroke-[2.2]" />
                           </button>
@@ -1506,115 +1358,118 @@ export const StudioView: React.FC = () => {
                           }
                         />
                       ))}
-                    </motion.div>
+                    </div>
                   )}
-                </AnimatePresence>
 
-                <div
-                  className={
-                    isStudioExpanded
-                      ? 'flex flex-col gap-2.5 w-full min-w-0'
-                      : 'flex items-center gap-1.5 w-full min-w-0'
-                  }
-                >
-                  <div className={`relative min-w-0 ${isStudioExpanded ? 'w-full flex-none' : 'flex-1'}`}>
-                    {studioPrompt.length === 0 && (
-                      <span
-                        aria-hidden="true"
-                        style={{ color: 'var(--md-on-surface)' }}
-                        className="pointer-events-none absolute inset-0 flex items-center text-[15.5px] leading-[24px] opacity-60 overflow-hidden"
-                      >
-                        <span className="block w-full truncate">{t.studioPlaceholder}</span>
-                      </span>
-                    )}
-                    <textarea
-                      ref={studioTextareaRef}
-                      rows={1}
-                      enterKeyHint="send"
-                      value={studioPrompt}
-                      onChange={(e) => setStudioPrompt(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          handleStudioComposerSend();
-                        }
-                      }}
-                      placeholder=""
-                      aria-label={t.studioPlaceholder}
-                      style={{ minHeight: '26px' }}
-                      className="relative z-10 w-full block bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none py-0.5"
-                    />
-                  </div>
-
-                  <div
-                    className={`flex items-center gap-1.5 shrink-0 ${
-                      isStudioExpanded ? 'w-full justify-end' : ''
-                    }`}
-                  >
-                    <motion.button
+                  {/* Single Horizontal Flex Row: '+' left self-center | textarea center | Mic + Send/Voice right self-center */}
+                  <div className="flex items-center gap-1.5 w-full min-w-0">
+                    <button
                       type="button"
-                      whileTap={reducedMotion ? undefined : { scale: 0.88 }}
                       onClick={() => {
                         void triggerHapticLight(reducedMotion);
-                        void startStudioDictation();
+                        setStudioSheetOpen((prev) => {
+                          const next = !prev;
+                          if (!next) setStudioSheetSubPanel('none');
+                          return next;
+                        });
                       }}
-                      aria-label={t.navVoice}
-                      style={{ color: 'var(--md-on-surface)' }}
-                      className="w-10 h-10 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-all touch-manipulation"
+                      aria-label={studioSheetOpen ? 'Tutup menu Studio' : 'Buka menu lampiran & mode Studio'}
+                      aria-expanded={studioSheetOpen}
+                      style={
+                        studioSheetOpen
+                          ? {
+                              backgroundColor: 'var(--md-primary-container)',
+                              color: 'var(--md-on-primary-container)',
+                            }
+                          : {
+                              color: 'var(--md-on-surface)',
+                            }
+                      }
+                      className="self-center w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
                     >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="w-[21px] h-[21px]"
-                        aria-hidden="true"
-                      >
-                        <rect x="9" y="3" width="6" height="10" rx="3" />
-                        <path d="M5 10a7 7 0 0 0 14 0" />
-                        <line x1="12" y1="17" x2="12" y2="21" />
-                      </svg>
-                    </motion.button>
+                      <Plus
+                        style={{
+                          transform: studioSheetOpen ? 'rotate(45deg)' : 'rotate(0deg)',
+                          transition: reducedMotion
+                            ? 'none'
+                            : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        }}
+                        className="w-[21px] h-[21px] stroke-[2]"
+                      />
+                    </button>
 
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      {studioPrompt.trim().length > 0 || studioAttachments.length > 0 ? (
-                        <motion.button
-                          key="studio-send-btn"
-                          type="button"
-                          initial={reducedMotion ? false : { scale: 0.8, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          exit={reducedMotion ? undefined : { scale: 0.8, opacity: 0 }}
-                          whileTap={reducedMotion ? undefined : { scale: 0.88 }}
-                          transition={
-                            reducedMotion
-                              ? { duration: 0 }
-                              : { type: 'spring', stiffness: 560, damping: 32 }
+                    <div className="relative flex-1 min-w-0 self-center flex items-center">
+                      {studioPrompt.length === 0 && (
+                        <span
+                          aria-hidden="true"
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center text-[15.5px] leading-6 opacity-60 overflow-hidden"
+                        >
+                          <span className="block w-full truncate">{t.studioPlaceholder}</span>
+                        </span>
+                      )}
+                      <textarea
+                        ref={studioTextareaRef}
+                        rows={1}
+                        enterKeyHint="send"
+                        value={studioPrompt}
+                        onChange={(e) => setStudioPrompt(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleStudioComposerSend();
                           }
+                        }}
+                        placeholder=""
+                        aria-label={t.studioPlaceholder}
+                        style={{ height: '40px' }}
+                        className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-2 resize-none min-h-[40px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="self-center flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void triggerHapticLight(reducedMotion);
+                          void startStudioDictation();
+                        }}
+                        aria-label={t.navVoice}
+                        style={{ color: 'var(--md-on-surface)' }}
+                        className="w-10 h-10 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="w-[21px] h-[21px]"
+                          aria-hidden="true"
+                        >
+                          <rect x="9" y="3" width="6" height="10" rx="3" />
+                          <path d="M5 10a7 7 0 0 0 14 0" />
+                          <line x1="12" y1="17" x2="12" y2="21" />
+                        </svg>
+                      </button>
+
+                      {studioPrompt.trim().length > 0 || studioAttachments.length > 0 ? (
+                        <button
+                          type="button"
                           onClick={() => handleStudioComposerSend()}
                           aria-label="Buat project dari ide"
                           style={{
                             backgroundColor: 'var(--md-primary)',
                             color: 'var(--md-on-primary)',
                           }}
-                          className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm hover:opacity-95 touch-manipulation"
+                          className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                         >
                           <ArrowUp className="w-[20px] h-[20px] stroke-[2.4]" />
-                        </motion.button>
+                        </button>
                       ) : (
-                        <motion.button
-                          key="studio-voice-btn"
+                        <button
                           type="button"
-                          initial={reducedMotion ? false : { scale: 0.8, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          exit={reducedMotion ? undefined : { scale: 0.8, opacity: 0 }}
-                          whileTap={reducedMotion ? undefined : { scale: 0.88 }}
-                          transition={
-                            reducedMotion
-                              ? { duration: 0 }
-                              : { type: 'spring', stiffness: 560, damping: 32 }
-                          }
                           onClick={() => {
                             void triggerHapticLight(reducedMotion);
                             navigate('voice');
@@ -1624,12 +1479,12 @@ export const StudioView: React.FC = () => {
                             backgroundColor: 'var(--md-primary)',
                             color: 'var(--md-on-primary)',
                           }}
-                          className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm hover:opacity-95 touch-manipulation"
+                          className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                         >
                           <svg
                             viewBox="0 0 24 24"
                             fill="currentColor"
-                            className="w-[21px] h-[21px]"
+                            className="w-[20px] h-[20px]"
                             aria-hidden="true"
                           >
                             <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
@@ -1637,15 +1492,12 @@ export const StudioView: React.FC = () => {
                             <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
                             <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
                           </svg>
-                        </motion.button>
+                        </button>
                       )}
-                    </AnimatePresence>
+                    </div>
                   </div>
                 </div>
-              </div>
-
-            </div>
-            )}
+              )}
             </div>
           </div>
         </div>

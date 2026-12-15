@@ -911,6 +911,49 @@ export async function registerNativeBackButton(
   }
 }
 
+export function subscribeAppResume(onResume: () => void): () => void {
+  const cleanups: Array<() => void> = [];
+
+  if (typeof document !== 'undefined') {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        onResume();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    cleanups.push(() => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    const handleFocus = () => {
+      onResume();
+    };
+    window.addEventListener('focus', handleFocus);
+    cleanups.push(() => {
+      window.removeEventListener('focus', handleFocus);
+    });
+  }
+
+  if (isNativeApp()) {
+    const appStatePromise = App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        onResume();
+      }
+    });
+    cleanups.push(() => {
+      void appStatePromise.then((h) => h.remove()).catch(() => {});
+    });
+  }
+
+  return () => {
+    for (const cleanup of cleanups) {
+      cleanup();
+    }
+  };
+}
+
 export async function copyTextSafely(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {

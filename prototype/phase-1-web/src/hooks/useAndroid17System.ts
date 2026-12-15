@@ -28,26 +28,16 @@ export function useAndroid17System(options: UseAndroid17Options = {}): Android17
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  // 1. IME Keyboard Inset & Freeform Window Listener
+  // 1. Freeform Window Listener (Keyboard resize handled natively via single adjustResize source)
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    document.documentElement.style.setProperty('--nawak-keyboard-height', '0px');
     const updateViewport = () => {
-      const vv = window.visualViewport;
-      if (vv) {
-        const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-        const normalizedKb = kb > 80 ? Math.round(kb) : 0;
-        setKeyboardHeight(normalizedKb);
-        document.documentElement.style.setProperty('--nawak-keyboard-height', `${normalizedKb}px`);
-      }
       setIsFreeformOrDesktop(window.innerWidth >= 840);
     };
     updateViewport();
-    window.visualViewport?.addEventListener('resize', updateViewport);
-    window.visualViewport?.addEventListener('scroll', updateViewport);
     window.addEventListener('resize', updateViewport);
     return () => {
-      window.visualViewport?.removeEventListener('resize', updateViewport);
-      window.visualViewport?.removeEventListener('scroll', updateViewport);
       window.removeEventListener('resize', updateViewport);
     };
   }, []);

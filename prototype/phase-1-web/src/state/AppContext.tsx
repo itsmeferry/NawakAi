@@ -21,6 +21,7 @@ import {
   loadCachedOmniRouteState,
   syncOmniRouteCatalogInBackground,
 } from '../services/omniRouteMcp';
+import { warmUpServer } from '../services/bffClient';
 import {
   getDefaultOmniRouteBaseUrl,
   sendChatViaOmniRoute,
@@ -73,6 +74,7 @@ import {
   downloadAndInstallUpdateApk,
   OtaDownloadProgressEvent,
   setHapticFeedbackEnabled,
+  subscribeAppResume,
   subscribeNativeSystemEvents,
   subscribeVoiceHardwareEvents,
   syncNativeStatusBar,
@@ -578,6 +580,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
     });
 
+    // Silent warm-up immediately on app open & every foreground resume
+    void warmUpServer(true);
+    const unsubscribeAppResume = subscribeAppResume(() => {
+      void warmUpServer();
+    });
+
     const win =
       typeof window !== 'undefined'
         ? (window as Window & {
@@ -592,6 +600,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         cancelled = true;
         unsubscribeNative();
         unsubscribeVoiceShortcut();
+        unsubscribeAppResume();
         win.cancelIdleCallback?.(idleId);
       };
     }
@@ -601,6 +610,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cancelled = true;
       unsubscribeNative();
       unsubscribeVoiceShortcut();
+      unsubscribeAppResume();
       globalThis.clearTimeout(tid);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

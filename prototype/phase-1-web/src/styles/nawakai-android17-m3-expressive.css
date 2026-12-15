@@ -12,11 +12,11 @@
   --nawak-keyboard-height: 0px;
 
   /* Material 3 Expressive Spring-Physics Curves (GPU transform/opacity only) */
-  --md-sys-motion-spring-expressive-spatial: cubic-bezier(0.38, 1.21, 0.22, 1);
-  --md-sys-motion-spring-expressive-effects: cubic-bezier(0.34, 0.80, 0.34, 1);
-  --md-sys-motion-spring-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-spring-expressive-spatial: cubic-bezier(0.22, 1, 0.36, 1);
+  --md-sys-motion-spring-expressive-effects: cubic-bezier(0.22, 1, 0.36, 1);
+  --md-sys-motion-spring-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --md-sys-motion-duration-fast: 180ms;
-  --md-sys-motion-duration-medium: 320ms;
+  --md-sys-motion-duration-medium: 260ms;
 
   /* Dynamic Color Tokens (Fallback Web / Overridden by Android 17 Bridge & Mascot Palettes) */
   --nawak-dynamic-primary: var(--md-primary, #4f6df5);
@@ -211,7 +211,11 @@ body,
   overflow-y: auto;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-  contain: layout style;
+  contain: layout style paint;
+}
+
+.nawak-message-list {
+  contain: layout style paint;
 }
 
 /* Zero-Lag Card Surfaces (contain: layout style paint, NO backdrop-filter) */
@@ -244,21 +248,12 @@ a.nawak-card-surface:active {
   will-change: transform;
 }
 
-/* Composer Dock aman di atas IME Keyboard & Edge-to-Edge Nav Bar */
+/* Composer Dock aman di atas Edge-to-Edge Nav Bar tanpa double-jump padding */
 .nawak-composer-dock {
   z-index: 30;
-  padding-bottom: calc(
-    12px + max(var(--nawak-inset-bottom), var(--native-nav-bottom, 0px), var(--nawak-keyboard-height))
-  );
+  padding-bottom: calc(10px + max(var(--nawak-inset-bottom), var(--native-nav-bottom, 0px)));
   padding-left: calc(12px + var(--nawak-inset-left));
   padding-right: calc(12px + var(--nawak-inset-right));
-  transition: padding-bottom var(--md-sys-motion-duration-fast) var(--md-sys-motion-spring-standard);
-}
-
-.nawak-composer-dock[data-docked="true"] {
-  padding-bottom: calc(8px + var(--nawak-keyboard-height));
-  padding-left: calc(10px + var(--nawak-inset-left));
-  padding-right: calc(10px + var(--nawak-inset-right));
 }
 
 .nawak-plus-fab {
@@ -280,14 +275,14 @@ a.nawak-card-surface:active {
 /* Expressive Spring Animations (GPU transform & opacity only) */
 .nawak-pill-switcher {
   transition:
-    transform var(--md-sys-motion-duration-medium) var(--md-sys-motion-spring-expressive-spatial),
-    opacity var(--md-sys-motion-duration-fast) var(--md-sys-motion-spring-expressive-effects);
+    transform var(--md-sys-motion-duration-medium) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity var(--md-sys-motion-duration-fast) cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
 }
 
 .nawak-pill-switcher[data-hidden="true"] {
   opacity: 0;
-  transform: translateY(10px) scale(0.94) translateZ(0);
+  transform: translate3d(0, 8px, 0) scale(0.96);
   pointer-events: none;
 }
 

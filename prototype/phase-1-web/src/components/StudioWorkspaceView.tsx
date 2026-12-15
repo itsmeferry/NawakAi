@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   Check,
@@ -230,7 +230,7 @@ const WorkspaceMessageList = memo(
     onToggleProgress: (id: string) => void;
   }) => {
     return (
-      <div className="max-w-3xl mx-auto px-4 pt-4 pb-6 space-y-4">
+      <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-4 pb-6 space-y-4">
         {messages.map((msg) => {
           if (msg.role === 'user') {
             return (
@@ -367,12 +367,21 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   ]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const autoStartedRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const previewHtml = useMemo(() => buildPreviewHtml(project), [project]);
   const androidScreens = useMemo(() => extractAndroidScreens(project), [project]);
   const activeFile = project.files.find((f) => f.path === selectedFilePath) ?? project.files[0];
+
+  useLayoutEffect(() => {
+    const el = composerTextareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 120);
+    el.style.height = `${nextHeight}px`;
+  }, [composerText]);
 
   useEffect(() => {
     setRenameDraft(project.name);
@@ -463,20 +472,60 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       ): Promise<{ output: string; routeSource: string }> => {
         let output = '';
         let routeSource = '';
-        const streamRes = await fetch(`${baseUrl}/orchestrator/stream`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prompt: dispatchPayload.prompt,
-            mode: 'studio',
-            executionMode: 'agentic_full',
-            activeAgents: dispatchPayload.activeAgents,
-            options: dispatchPayload.options,
-          }),
-          signal: ctrl.signal,
+
+        const doFetchWithTimeout = async (url: string, body: string) => {
+          const reqCtrl = new AbortController();
+          const onExternalAbort = () => reqCtrl.abort(ctrl.signal.reason);
+          if (ctrl.signal.aborted) {
+            throw new DOMException('Aborted', 'AbortError');
+          }
+          ctrl.signal.addEventListener('abort', onExternalAbort, { once: true });
+          const perReqTimer = window.setTimeout(() => {
+            reqCtrl.abort(new Error('TIMEOUT_45S'));
+          }, 45000);
+          try {
+            return await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body,
+              signal: reqCtrl.signal,
+            });
+          } finally {
+            window.clearTimeout(perReqTimer);
+            ctrl.signal.removeEventListener('abort', onExternalAbort);
+          }
+        };
+
+        const streamBody = JSON.stringify({
+          prompt: dispatchPayload.prompt,
+          mode: 'studio',
+          executionMode: 'agentic_full',
+          activeAgents: dispatchPayload.activeAgents,
+          options: dispatchPayload.options,
         });
 
-        if (streamRes.ok && streamRes.body) {
+        let streamRes: Response | null = null;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const candidateRes = await doFetchWithTimeout(`${baseUrl}/orchestrator/stream`, streamBody);
+            if ((candidateRes.status === 502 || candidateRes.status === 503 || candidateRes.status === 504) && attempt === 0) {
+              setConnectionStatus('Membangunkan server Studio (mencoba ulang)...');
+              await new Promise((r) => window.setTimeout(r, 900));
+              continue;
+            }
+            streamRes = candidateRes;
+            break;
+          } catch (err) {
+            if (ctrl.signal.aborted) throw err;
+            if (attempt === 0) {
+              setConnectionStatus('Membangunkan server Studio (mencoba ulang)...');
+              await new Promise((r) => window.setTimeout(r, 900));
+              continue;
+            }
+          }
+        }
+
+        if (streamRes && streamRes.ok && streamRes.body) {
           const reader = streamRes.body.getReader();
           const decoder = new TextDecoder();
           let buffer = '';
@@ -540,28 +589,39 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           return { output, routeSource };
         }
 
-        // Fallback to standard POST /orchestrator/run on the same BFF host
+        // Fallback to standard POST /orchestrator/run on the same BFF host (45s + 1x retry)
         setConnectionStatus('Menjalankan Studio Agent...');
-        const runRes = await fetch(`${baseUrl}/orchestrator/run`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prompt: dispatchPayload.prompt,
-            mode: 'studio',
-            executionMode: 'agentic_full',
-          }),
-          signal: ctrl.signal,
+        const runBody = JSON.stringify({
+          prompt: dispatchPayload.prompt,
+          mode: 'studio',
+          executionMode: 'agentic_full',
         });
-        if (runRes.ok) {
-          const runData = await runRes.json();
-          if (Array.isArray(runData.steps)) {
-            currentSteps = runData.steps.map((lbl: string) => ({ label: lbl, status: 'done' }));
-          }
-          if (typeof runData.output === 'string') {
-            output = runData.output;
-          }
-          if (typeof runData.routeSource === 'string') {
-            routeSource = runData.routeSource;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const runRes = await doFetchWithTimeout(`${baseUrl}/orchestrator/run`, runBody);
+            if ((runRes.status === 502 || runRes.status === 503 || runRes.status === 504) && attempt === 0) {
+              await new Promise((r) => window.setTimeout(r, 900));
+              continue;
+            }
+            if (runRes.ok) {
+              const runData = await runRes.json();
+              if (Array.isArray(runData.steps)) {
+                currentSteps = runData.steps.map((lbl: string) => ({ label: lbl, status: 'done' }));
+              }
+              if (typeof runData.output === 'string') {
+                output = runData.output;
+              }
+              if (typeof runData.routeSource === 'string') {
+                routeSource = runData.routeSource;
+              }
+            }
+            break;
+          } catch (err) {
+            if (ctrl.signal.aborted) throw err;
+            if (attempt === 0) {
+              await new Promise((r) => window.setTimeout(r, 900));
+              continue;
+            }
           }
         }
         return { output, routeSource };
@@ -594,40 +654,65 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           }
         }
 
-        // Secondary fallback only if BFF completely unreachable or unconfigured
+        // Secondary fallback only if BFF completely unreachable or unconfigured (45s + 1x retry)
         if (!finalOutput.trim()) {
-          const proxyRes = await fetch('/api/gemini/stream', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              prompt: `${promptText}\n\nBalas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html utuh dan interaktif. Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3.`,
-              systemInstruction:
-                'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.',
-            }),
-            signal: ctrl.signal,
-          });
-          if (proxyRes.ok && proxyRes.body) {
-            const reader = proxyRes.body.getReader();
-            const decoder = new TextDecoder();
-            let acc = '';
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              const chunk = decoder.decode(value, { stream: true });
-              for (const line of chunk.split('\n')) {
-                if (line.startsWith('data:')) {
-                  const raw = line.slice(5).trim();
-                  if (raw === '[DONE]') continue;
-                  try {
-                    const parsed = JSON.parse(raw);
-                    acc += parsed.text || parsed.delta || '';
-                  } catch {
-                    acc += raw;
+          for (let attempt = 0; attempt < 2; attempt += 1) {
+            const geminiCtrl = new AbortController();
+            const onExternalAbort = () => geminiCtrl.abort(ctrl.signal.reason);
+            if (ctrl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            ctrl.signal.addEventListener('abort', onExternalAbort, { once: true });
+            const geminiTimer = window.setTimeout(() => {
+              geminiCtrl.abort(new Error('TIMEOUT_45S'));
+            }, 45000);
+            try {
+              const proxyRes = await fetch('/api/gemini/stream', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  prompt: `${promptText}\n\nBalas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html utuh dan interaktif. Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3.`,
+                  systemInstruction:
+                    'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.',
+                }),
+                signal: geminiCtrl.signal,
+              });
+              if ((proxyRes.status === 502 || proxyRes.status === 503 || proxyRes.status === 504) && attempt === 0) {
+                await new Promise((r) => window.setTimeout(r, 900));
+                continue;
+              }
+              if (proxyRes.ok && proxyRes.body) {
+                const reader = proxyRes.body.getReader();
+                const decoder = new TextDecoder();
+                let acc = '';
+                while (true) {
+                  const { value, done } = await reader.read();
+                  if (done) break;
+                  const chunk = decoder.decode(value, { stream: true });
+                  for (const line of chunk.split('\n')) {
+                    if (line.startsWith('data:')) {
+                      const raw = line.slice(5).trim();
+                      if (raw === '[DONE]') continue;
+                      try {
+                        const parsed = JSON.parse(raw);
+                        acc += parsed.text || parsed.delta || '';
+                      } catch {
+                        acc += raw;
+                      }
+                    }
                   }
                 }
+                finalOutput = acc.trim();
               }
+              break;
+            } catch (err) {
+              if (ctrl.signal.aborted) throw err;
+              if (attempt === 0) {
+                await new Promise((r) => window.setTimeout(r, 900));
+                continue;
+              }
+            } finally {
+              window.clearTimeout(geminiTimer);
+              ctrl.signal.removeEventListener('abort', onExternalAbort);
             }
-            finalOutput = acc.trim();
           }
         }
 
@@ -863,44 +948,51 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             </div>
 
             {/* 1-Tap Preview Ready Chip */}
-            <AnimatePresence>
-              {previewReadyToast && (
-                <motion.div
-                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: 8 }}
-                  className="px-4 pb-2 flex justify-center shrink-0"
+            {previewReadyToast && (
+              <div className="px-4 pb-2 flex justify-center shrink-0 transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setPreviewReadyToast(false);
+                    setPane('preview');
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="px-4 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm m3-pressable"
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void triggerHapticLight(reducedMotion);
-                      setPreviewReadyToast(false);
-                      setPane('preview');
-                    }}
-                    style={{
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
-                    }}
-                    className="px-4 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm m3-pressable"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Siap dicoba · Ketuk Preview</span>
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Siap dicoba · Ketuk Preview</span>
+                </button>
+              </div>
+            )}
 
-            {/* Bottom Solid Composer Area (Sejajar persis dengan NawakNgobrol) */}
+            {/* Bottom Solid Composer Area (Sejajar persis dengan NawakNgobrol, '+' di dalam kapsul) */}
             <div
-              data-docked={composerFocused ? 'true' : 'false'}
               style={{ backgroundColor: 'var(--md-background)' }}
               className="shrink-0 pt-2 nawak-composer-dock"
             >
               <div className="nawak-chat-column space-y-2.5">
                 {renderModeTogglePill()}
 
-                <div className="flex items-end gap-2.5 min-w-0">
+                <div
+                  onClick={(e) => {
+                    if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                      composerTextareaRef.current?.focus({ preventScroll: true });
+                    }
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    borderColor: composerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                    boxShadow: composerFocused
+                      ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
+                      : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
+                  }}
+                  className="w-full min-w-0 min-h-[54px] rounded-[28px] border px-2 py-1.5 flex items-center gap-1.5 overflow-hidden transition-[border-color,box-shadow] duration-150"
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -908,28 +1000,28 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                       setFilesDrawerOpen(true);
                     }}
                     aria-label="Lihat berkas proyek"
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-high)',
-                      borderColor: 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                    }}
-                    className="nawak-plus-fab border shadow-[0_4px_18px_-4px_rgba(0,0,0,0.22)] transition-colors duration-150 touch-manipulation shrink-0"
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="self-center w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
                   >
-                    <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
+                    <Plus className="w-[21px] h-[21px] stroke-[2]" />
                   </button>
 
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-high)',
-                      borderColor: composerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                      boxShadow: composerFocused
-                        ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                        : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
-                    }}
-                    className="flex-1 min-w-0 min-h-[56px] rounded-[30px] border pl-5 pr-2 py-1.5 flex items-center gap-1.5 overflow-hidden transition-colors duration-150"
-                  >
+                  <div className="relative flex-1 min-w-0 self-center flex items-center">
+                    {composerText.length === 0 && (
+                      <span
+                        aria-hidden="true"
+                        style={{ color: 'var(--md-on-surface)' }}
+                        className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center text-[15.5px] leading-6 opacity-60 overflow-hidden"
+                      >
+                        <span className="block w-full truncate">
+                          {activeLanguage === 'en'
+                            ? 'Describe a change or feature...'
+                            : 'Tulis revisi atau fitur baru...'}
+                        </span>
+                      </span>
+                    )}
                     <textarea
+                      ref={composerTextareaRef}
                       rows={1}
                       value={composerText}
                       onFocus={() => setComposerFocused(true)}
@@ -941,15 +1033,18 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                           handleSend();
                         }
                       }}
-                      placeholder={
+                      placeholder=""
+                      aria-label={
                         activeLanguage === 'en'
                           ? 'Describe a change or feature...'
                           : 'Tulis revisi atau fitur baru...'
                       }
-                      style={{ minHeight: '26px' }}
-                      className="flex-1 min-w-0 bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[148px] py-0.5 focus:outline-none"
+                      style={{ height: '40px' }}
+                      className="relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-2 resize-none min-h-[40px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                     />
+                  </div>
 
+                  <div className="self-center flex items-center gap-1 shrink-0">
                     {composerText.trim().length > 0 ? (
                       <button
                         type="button"
@@ -960,7 +1055,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                           backgroundColor: 'var(--md-primary)',
                           color: 'var(--md-on-primary)',
                         }}
-                        className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm hover:opacity-95 m3-pressable disabled:opacity-50 touch-manipulation"
+                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 disabled:opacity-50 touch-manipulation"
                       >
                         <ArrowUp className="w-[20px] h-[20px] stroke-[2.4]" />
                       </button>
@@ -976,12 +1071,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                           backgroundColor: 'var(--md-primary)',
                           color: 'var(--md-on-primary)',
                         }}
-                        className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm hover:opacity-95 m3-pressable touch-manipulation"
+                        className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                       >
                         <svg
                           viewBox="0 0 24 24"
                           fill="currentColor"
-                          className="w-[21px] h-[21px]"
+                          className="w-[20px] h-[20px]"
                           aria-hidden="true"
                         >
                           <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />

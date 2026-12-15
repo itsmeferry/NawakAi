@@ -542,6 +542,7 @@ export async function sendChatViaOmniRoute(params: {
         history: safeHistory,
         comboTier: decision.comboTier,
         suggestionId: params.suggestionId,
+        signal: params.signal,
       });
       if (bffRes.text && bffRes.routeSource !== 'local-safe') {
         const codeBlock = extractFirstCodeBlock(bffRes.text);
@@ -589,7 +590,10 @@ export async function sendChatViaOmniRoute(params: {
           artifact,
         };
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
+        throw err;
+      }
       // Fall through to legacy direct proxy / offline fallback
     }
   }
@@ -600,7 +604,7 @@ export async function sendChatViaOmniRoute(params: {
   // 1. Legacy OmniRoute Gateway (only when user manually overrides endpoint in dev settings)
   if (omniRouteEnabled && endpoints.valid && keys.length > 0) {
     const startIdx = getNextKeyIndex(keys.length);
-    const maxAttempts = Math.max(1, Math.min(keys.length || 1, 3));
+    const maxAttempts = Math.max(2, Math.min(keys.length || 1, 3));
     const model = resolveComboModelName(decision.comboTier);
     const temperature =
       decision.comboTier === 'combo-builder'
@@ -615,7 +619,7 @@ export async function sendChatViaOmniRoute(params: {
       }
       const keyIdx = keys.length > 0 ? (startIdx + attempt) % keys.length : 0;
       const activeKey = keys[keyIdx];
-      const timed = composeTimedSignal(12000, params.signal);
+      const timed = composeTimedSignal(45000, params.signal);
 
       try {
         const headers: Record<string, string> = {
@@ -667,7 +671,17 @@ export async function sendChatViaOmniRoute(params: {
           }
         }
 
-        if ((res.status === 401 || res.status === 403 || res.status === 429) && attempt + 1 < maxAttempts) {
+        if (
+          (res.status === 401 ||
+            res.status === 403 ||
+            res.status === 408 ||
+            res.status === 429 ||
+            res.status === 502 ||
+            res.status === 503 ||
+            res.status === 504) &&
+          attempt + 1 < maxAttempts
+        ) {
+          await new Promise((resolve) => globalThis.setTimeout(resolve, 750));
           continue;
         }
         break;
@@ -676,6 +690,7 @@ export async function sendChatViaOmniRoute(params: {
           throw err;
         }
         if (attempt + 1 < maxAttempts) {
+          await new Promise((resolve) => globalThis.setTimeout(resolve, 750));
           continue;
         }
       } finally {
@@ -684,49 +699,67 @@ export async function sendChatViaOmniRoute(params: {
     }
   }
 
-  // 2. Secondary Fallback: Server-Side Gemini Proxy (/api/gemini/generate)
-  if (params.signal?.aborted) {
-    throw new DOMException('Aborted', 'AbortError');
-  }
-  const geminiTimed = composeTimedSignal(15000, params.signal);
-  try {
-    const res = await fetch(`${bffClient.resolveServerRootUrl()}/api/gemini/generate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: geminiTimed.signal,
-      body: JSON.stringify({
-        prompt: enrichedPrompt,
-        systemInstruction: decision.systemPrompt,
-        history: safeHistory,
-        comboTier: decision.comboTier,
-        suggestionId: params.suggestionId,
-      }),
-    });
-
-    if (res.ok) {
-      const data = (await res.json()) as { text?: string; model?: string };
-      const replyText = (data.text ?? '').trim();
-      if (replyText) {
-        const codeBlock = extractFirstCodeBlock(replyText);
-        return {
-          content: replyText,
-          workflow: decision.workflow,
+  // 2. Secondary Fallback: Server-Side Gemini Proxy (/api/gemini/generate) — 45s timeout + 1x retry
+  for (let geminiAttempt = 0; geminiAttempt < 2; geminiAttempt++) {
+    if (params.signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    const geminiTimed = composeTimedSignal(45000, params.signal);
+    try {
+      const res = await fetch(`${bffClient.resolveServerRootUrl()}/api/gemini/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: geminiTimed.signal,
+        body: JSON.stringify({
+          prompt: enrichedPrompt,
+          systemInstruction: decision.systemPrompt,
+          history: safeHistory,
           comboTier: decision.comboTier,
-          routeSource: 'gemini-direct',
-          routeLabel: `Jalur Cadangan · (${decision.workflow})`,
-          lightTaskSubtype: decision.lightTaskSubtype,
-          thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments),
-          thinkingSummary: `Jalur Cadangan · ${decision.label}`,
-          codeBlock,
-        };
+          suggestionId: params.suggestionId,
+        }),
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as { text?: string; model?: string };
+        const replyText = (data.text ?? '').trim();
+        if (replyText) {
+          const codeBlock = extractFirstCodeBlock(replyText);
+          return {
+            content: replyText,
+            workflow: decision.workflow,
+            comboTier: decision.comboTier,
+            routeSource: 'gemini-direct',
+            routeLabel: `Jalur Cadangan · (${decision.workflow})`,
+            lightTaskSubtype: decision.lightTaskSubtype,
+            thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments),
+            thinkingSummary: `Jalur Cadangan · ${decision.label}`,
+            codeBlock,
+          };
+        }
       }
+
+      const retryableGeminiStatus =
+        res.status === 408 ||
+        res.status === 429 ||
+        res.status === 502 ||
+        res.status === 503 ||
+        res.status === 504;
+      if (retryableGeminiStatus && geminiAttempt === 0) {
+        await new Promise((resolve) => globalThis.setTimeout(resolve, 800));
+        continue;
+      }
+      break;
+    } catch (err) {
+      if (geminiTimed.wasExternalAbort() || (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted)) {
+        throw err;
+      }
+      if (geminiAttempt === 0) {
+        await new Promise((resolve) => globalThis.setTimeout(resolve, 800));
+        continue;
+      }
+    } finally {
+      geminiTimed.cleanup();
     }
-  } catch (err) {
-    if (geminiTimed.wasExternalAbort() || (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted)) {
-      throw err;
-    }
-  } finally {
-    geminiTimed.cleanup();
   }
 
   // 3. Tertiary Safe Offline / Local Fallback (Capacitor APK or Preview without keys)
