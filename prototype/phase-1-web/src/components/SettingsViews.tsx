@@ -12,8 +12,6 @@ import {
   Database,
   Download,
   ExternalLink,
-  Eye,
-  EyeOff,
   Globe,
   HelpCircle,
   Keyboard,
@@ -33,13 +31,10 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  Wifi,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
-import { AccountAuthCard } from './AccountAuthCard';
-import { AgentPrivacyToolsCard } from './AgentPrivacyToolsCard';
 import { APP_CURRENT_VERSION, APP_VERSION_CODE } from '../services/intentRouter';
 import {
   getDefaultOmniRouteBaseUrl,
@@ -112,12 +107,12 @@ const MASCOT_PALETTE_OPTIONS: {
   label: string;
   gradient: string;
 }[] = [
-  { id: 'auto', label: 'Auto System', gradient: 'linear-gradient(135deg, #4f6df5, #9d50bb)' },
-  { id: 'ocean', label: 'ocean', gradient: 'linear-gradient(135deg, #3b82f6, #06b6d4)' },
-  { id: 'sakura', label: 'sakura', gradient: 'linear-gradient(135deg, #ec4899, #a855f7)' },
-  { id: 'emerald', label: 'emerald', gradient: 'linear-gradient(135deg, #10b981, #14b8a6)' },
-  { id: 'amber', label: 'amber', gradient: 'linear-gradient(135deg, #f59e0b, #f97316)' },
-  { id: 'plasma', label: 'plasma', gradient: 'linear-gradient(135deg, #7c3aed, #ec4899)' },
+  { id: 'auto', label: 'Otomatis Sistem', gradient: 'linear-gradient(135deg, #4f6df5, #9d50bb)' },
+  { id: 'ocean', label: 'Samudra', gradient: 'linear-gradient(135deg, #3b82f6, #06b6d4)' },
+  { id: 'sakura', label: 'Sakura', gradient: 'linear-gradient(135deg, #ec4899, #a855f7)' },
+  { id: 'emerald', label: 'Zamrud', gradient: 'linear-gradient(135deg, #10b981, #14b8a6)' },
+  { id: 'amber', label: 'Amber', gradient: 'linear-gradient(135deg, #f59e0b, #f97316)' },
+  { id: 'plasma', label: 'Plasma', gradient: 'linear-gradient(135deg, #7c3aed, #ec4899)' },
 ];
 
 export const SettingsView: React.FC = () => {
@@ -171,41 +166,11 @@ export const SettingsView: React.FC = () => {
   const [iconGroupFilter, setIconGroupFilter] = useState<
     'all' | 'signature' | Extract<AppIconGroup, 'sky' | 'slate' | 'twilight' | 'elan'>
   >('all');
-  const [omniUrlDraft, setOmniUrlDraft] = useState(
-    () => settings.omniRouteBaseUrl || getDefaultOmniRouteBaseUrl()
-  );
-  const [omniKeyDraft, setOmniKeyDraft] = useState(() => settings.omniRouteApiKey || '');
-  const [showOmniKey, setShowOmniKey] = useState(false);
   const [isTestingOmni, setIsTestingOmni] = useState(false);
   const [omniTestResult, setOmniTestResult] = useState<OmniRouteHealthResult | null>(null);
 
   const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
-
-  useEffect(() => {
-    setOmniUrlDraft(settings.omniRouteBaseUrl || getDefaultOmniRouteBaseUrl());
-  }, [settings.omniRouteBaseUrl]);
-
-  useEffect(() => {
-    setOmniKeyDraft(settings.omniRouteApiKey || '');
-  }, [settings.omniRouteApiKey]);
-
-  useEffect(() => {
-    const tid = window.setTimeout(() => {
-      const normalizedDraft = omniUrlDraft.trim();
-      if (
-        normalizedDraft !== (settings.omniRouteBaseUrl || '').trim() ||
-        omniKeyDraft !== (settings.omniRouteApiKey || '')
-      ) {
-        updateSettings({
-          omniRouteBaseUrl: normalizedDraft || getDefaultOmniRouteBaseUrl(),
-          omniRouteApiKey: omniKeyDraft,
-        });
-      }
-    }, 350);
-    return () => window.clearTimeout(tid);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [omniUrlDraft, omniKeyDraft]);
 
   const userInitials = useMemo(() => {
     const trimmed = onboarding.nickname.trim();
@@ -238,29 +203,29 @@ export const SettingsView: React.FC = () => {
       { id: 'all', label: copy.allLabel, count: APP_ICON_STYLES.length },
       {
         id: 'signature',
-        label: 'Signature',
+        label: 'Khas',
         count: APP_ICON_STYLES.filter(
           (i) => i.group === 'master' || i.group === 'gradient' || i.group === 'unique'
         ).length,
       },
       {
         id: 'sky',
-        label: 'Sky',
+        label: 'Langit',
         count: APP_ICON_STYLES.filter((i) => i.group === 'sky').length,
       },
       {
         id: 'slate',
-        label: 'Slate',
+        label: 'Batu',
         count: APP_ICON_STYLES.filter((i) => i.group === 'slate').length,
       },
       {
         id: 'twilight',
-        label: 'Twilight',
+        label: 'Senja',
         count: APP_ICON_STYLES.filter((i) => i.group === 'twilight').length,
       },
       {
         id: 'elan',
-        label: 'Elan',
+        label: 'Elegan',
         count: APP_ICON_STYLES.filter((i) => i.group === 'elan').length,
       },
     ],
@@ -307,7 +272,7 @@ export const SettingsView: React.FC = () => {
     {
       id: 'personalization',
       label: copy.settingsPersonalization,
-      subtitle: `${onboarding.themeMode} · ${activeColorTheme.name} · ${activeIconStyle.name}`,
+      subtitle: `${onboarding.themeMode === 'system' ? 'Sistem' : onboarding.themeMode === 'light' ? 'Terang' : 'Gelap'} · ${activeColorTheme.name} · ${activeIconStyle.name}`,
       icon: <Palette className="w-4 h-4" />,
     },
     {
@@ -354,7 +319,13 @@ export const SettingsView: React.FC = () => {
     {
       id: 'connected',
       label: copy.settingsConnected,
-      subtitle: `${settings.omniRouteEnabled ? (isEn ? 'Gateway ON' : 'Gateway Aktif') : 'Fallback'} · ${settings.routingStrategy}`,
+      subtitle: settings.omniRouteEnabled
+        ? isEn
+          ? 'Smart Routing On'
+          : 'Routing Otomatis · Siap'
+        : isEn
+          ? 'Fallback Mode'
+          : 'Mode Cadangan',
       icon: <Link2 className="w-4 h-4" />,
     },
     {
@@ -557,16 +528,22 @@ export const SettingsView: React.FC = () => {
 
   const themeModeDisplayLabel =
     onboarding.themeMode === 'system'
-      ? 'System'
+      ? isEn
+        ? 'System'
+        : 'Sistem'
       : onboarding.themeMode === 'light'
-        ? 'Light'
-        : 'Dark';
+        ? isEn
+          ? 'Light'
+          : 'Terang'
+        : isEn
+          ? 'Dark'
+          : 'Gelap';
 
   const renderDetailContent = () => {
     if (activeSection === 'personalization') {
       return (
         <div className="space-y-4">
-          {/* Card 1: Appearance & Material You (Styled to match reference layout for NawakAi) */}
+          {/* Card 1: Tampilan & Material You */}
           <section
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
@@ -580,7 +557,7 @@ export const SettingsView: React.FC = () => {
               <div className="flex items-center gap-2.5 min-w-0">
                 <Palette style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
                 <h2 className="font-display font-bold text-base sm:text-lg truncate">
-                  Appearance &amp; Material You
+                  {isEn ? 'Appearance & Material You' : 'Tampilan & Material You'}
                 </h2>
               </div>
               <span
@@ -598,9 +575,9 @@ export const SettingsView: React.FC = () => {
             >
               {(
                 [
-                  { id: 'system', label: 'System' },
-                  { id: 'light', label: 'Light' },
-                  { id: 'dark', label: 'Dark' },
+                  { id: 'system', label: isEn ? 'System' : 'Sistem' },
+                  { id: 'light', label: isEn ? 'Light' : 'Terang' },
+                  { id: 'dark', label: isEn ? 'Dark' : 'Gelap' },
                 ] as { id: ThemeMode; label: string }[]
               ).map((item) => {
                 const selected = onboarding.themeMode === item.id;
@@ -748,7 +725,7 @@ export const SettingsView: React.FC = () => {
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm sm:text-[15px] font-semibold leading-snug">
-                    Material You Dynamic Color
+                    {isEn ? 'Material You Dynamic Color' : 'Warna Dinamis Material You'}
                   </div>
                   <div
                     style={{ color: 'var(--md-on-surface-variant)' }}
@@ -765,7 +742,7 @@ export const SettingsView: React.FC = () => {
                 onChange={() =>
                   updateSettings({ dynamicColorPreview: !settings.dynamicColorPreview })
                 }
-                ariaLabel="Toggle Material You Dynamic Color"
+                ariaLabel="Aktifkan Warna Dinamis Material You"
                 reducedMotion={reducedMotion}
               />
             </div>
@@ -991,9 +968,9 @@ export const SettingsView: React.FC = () => {
                 </div>
                 <span
                   style={{ color: 'var(--md-primary)' }}
-                  className="text-[11px] font-mono font-semibold shrink-0"
+                  className="text-[11px] font-semibold shrink-0"
                 >
-                  {settings.mascotPalette === 'auto' ? 'Auto System' : settings.mascotPalette}
+                  {MASCOT_PALETTE_OPTIONS.find((p) => p.id === (settings.mascotPalette ?? 'auto'))?.label ?? 'Otomatis Sistem'}
                 </span>
               </div>
 
@@ -1286,7 +1263,7 @@ export const SettingsView: React.FC = () => {
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="font-display font-bold text-base sm:text-lg">
-                  App Icon ({APP_ICON_STYLES.length} {isEn ? 'Styles' : 'Gaya'})
+                  {isEn ? `App Icon (${APP_ICON_STYLES.length} Styles)` : `Ikon Aplikasi (${APP_ICON_STYLES.length} Gaya)`}
                 </h2>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5 truncate">
                   {isEn
@@ -1357,7 +1334,7 @@ export const SettingsView: React.FC = () => {
                     onClick={() => {
                       void triggerHapticLight(reducedMotion);
                       setAppIconStyle(iconOpt.id);
-                      showToast(`App icon diubah ke ${iconOpt.name}.`);
+                      showToast(`Ikon aplikasi diubah ke ${iconOpt.name}.`);
                     }}
                     style={
                       selected
@@ -1412,8 +1389,6 @@ export const SettingsView: React.FC = () => {
     if (activeSection === 'account') {
       return (
         <div className="space-y-4">
-          <AccountAuthCard />
-          <AgentPrivacyToolsCard />
           <div
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
@@ -2154,24 +2129,24 @@ export const SettingsView: React.FC = () => {
       }[] = [
         {
           id: 'auto-combo',
-          title: 'Auto-Combo',
+          title: isEn ? 'Smart Auto' : 'Routing Otomatis',
           desc: isEn
-            ? 'Automatically chooses combo-fast, combo-structured, or combo-builder per intent.'
-            : 'Otomatis memilih combo-fast, combo-structured, atau combo-builder sesuai task.',
+            ? 'Automatically picks the best speed or depth for each request.'
+            : 'Otomatis menyesuaikan kecepatan & kedalaman sesuai jenis tugas.',
         },
         {
           id: 'fast',
-          title: isEn ? 'Fast / Economy' : 'Hemat / Fast',
+          title: isEn ? 'Fast & Light' : 'Cepat & Hemat',
           desc: isEn
-            ? 'Prioritizes low-latency fast tier for casual chat and quick tasks.'
-            : 'Prioritas latensi cepat (combo-fast) untuk obrolan dan tugas ringan.',
+            ? 'Prioritizes instant replies for daily chat and quick summaries.'
+            : 'Prioritas respons cepat untuk obrolan harian dan ringkasan ringan.',
         },
         {
           id: 'quality',
           title: isEn ? 'Quality First' : 'Prioritas Kualitas',
           desc: isEn
-            ? 'Upgrades routing tier for deeper structured reasoning & drafts.'
-            : 'Meningkatkan tier routing untuk hasil terstruktur dan analisis lebih detail.',
+            ? 'Uses deeper reasoning and structured multi-step drafting.'
+            : 'Mengutamakan kedalaman analisis serta draf kode yang lebih detail.',
         },
       ];
 
@@ -2180,7 +2155,7 @@ export const SettingsView: React.FC = () => {
         void triggerHapticLight(reducedMotion);
         setIsTestingOmni(true);
         try {
-          const res = await testOmniRouteConnection(omniUrlDraft, omniKeyDraft);
+          const res = await testOmniRouteConnection(getDefaultOmniRouteBaseUrl(), '');
           setOmniTestResult(res);
           showToast(res.message);
         } finally {
@@ -2188,9 +2163,30 @@ export const SettingsView: React.FC = () => {
         }
       };
 
+      const categoryLabel = (cat: string) => {
+        switch (cat) {
+          case 'omniroute':
+            return 'routing';
+          case 'files':
+            return 'berkas';
+          case 'voice':
+            return 'suara';
+          case 'system':
+            return 'sistem';
+          default:
+            return cat;
+        }
+      };
+
+      const formatActionName = (name: string) =>
+        name
+          .replace(/omniroute/gi, 'smart')
+          .replace(/_?a2a/gi, '_stream')
+          .replace(/_/g, ' ');
+
       return (
         <div className="space-y-4">
-          {/* Card 1: OmniRoute & Workflow Configuration */}
+          {/* Card 1: Smart Routing & Workflow Configuration */}
           <section
             style={{
               backgroundColor: 'var(--md-surface-container-low)',
@@ -2201,15 +2197,15 @@ export const SettingsView: React.FC = () => {
           >
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Wifi style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
+                <Sparkles style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
                 <div className="min-w-0">
                   <h2 className="font-display font-semibold text-sm sm:text-base truncate">
-                    Server &amp; Workflow AI
+                    Smart Routing &amp; Workflow
                   </h2>
                   <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
                     {isEn
-                      ? 'OpenAI-compatible AI gateway with automatic Gemini & local fallback.'
-                      : 'Gateway AI OpenAI-compatible dengan fallback otomatis Gemini & mode lokal.'}
+                      ? 'Automatic AI workflow routing with seamless online and local backup.'
+                      : 'Pengaturan jalur AI otomatis dengan cadangan lokal yang selalu siap.'}
                   </p>
                 </div>
               </div>
@@ -2218,67 +2214,9 @@ export const SettingsView: React.FC = () => {
                 onChange={() =>
                   updateSettings({ omniRouteEnabled: !settings.omniRouteEnabled })
                 }
-                ariaLabel={isEn ? 'Enable AI Gateway' : 'Aktifkan Gateway AI'}
+                ariaLabel={isEn ? 'Enable Smart Routing' : 'Aktifkan Smart Routing'}
                 reducedMotion={reducedMotion}
               />
-            </div>
-
-            <div className="space-y-3.5 pt-1">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="omniroute-base-url"
-                  className="text-xs font-semibold block"
-                >
-                  {isEn ? 'Server Base URL' : 'Alamat Server AI'}
-                </label>
-                <input
-                  id="omniroute-base-url"
-                  type="url"
-                  value={omniUrlDraft}
-                  onChange={(e) => setOmniUrlDraft(e.target.value)}
-                  placeholder="http://localhost:20128/v1"
-                  style={{
-                    backgroundColor: 'var(--md-surface-container)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="w-full min-h-[44px] px-3.5 rounded-2xl border text-xs sm:text-sm font-mono focus:outline-none focus:border-[var(--md-primary)]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="omniroute-api-key"
-                  className="text-xs font-semibold block"
-                >
-                  {isEn ? 'API Key (Optional · Supports comma/newline rotation)' : 'API Key (Opsional · Mendukung rotasi pisah koma)'}
-                </label>
-                <div className="relative flex items-center">
-                  <input
-                    id="omniroute-api-key"
-                    type={showOmniKey ? 'text' : 'password'}
-                    value={omniKeyDraft}
-                    onChange={(e) => setOmniKeyDraft(e.target.value)}
-                    placeholder={isEn ? 'Enter server API key(s)...' : 'Masukkan API Key server...'}
-                    autoComplete="off"
-                    style={{
-                      backgroundColor: 'var(--md-surface-container)',
-                      borderColor: 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                    }}
-                    className="w-full min-h-[44px] pl-3.5 pr-11 rounded-2xl border text-xs sm:text-sm font-mono focus:outline-none focus:border-[var(--md-primary)]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowOmniKey((prev) => !prev)}
-                    aria-label={showOmniKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="absolute right-1.5 w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive"
-                  >
-                    {showOmniKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
             </div>
 
             {/* Routing Strategy Selector */}
@@ -2333,18 +2271,18 @@ export const SettingsView: React.FC = () => {
             >
               <div>
                 <div className="text-sm font-semibold">
-                  {isEn ? 'Show Route Info (Test Mode)' : 'Tampilkan Info Route (Mode Uji Coba)'}
+                  {isEn ? 'Show AI Path Info' : 'Tampilkan Info Jalur AI'}
                 </div>
                 <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
                   {isEn
-                    ? 'Displays active gateway, workflow, and combo tier badge on AI replies.'
-                    : 'Menampilkan badge jalur AI (Cloud/Fallback), workflow, dan mode respon.'}
+                    ? 'Displays active workflow label and response mode on AI replies.'
+                    : 'Menampilkan label workflow dan mode respons ringkas di balasan AI.'}
                 </div>
               </div>
               <M3Switch
                 checked={settings.showRouteInfo}
                 onChange={() => updateSettings({ showRouteInfo: !settings.showRouteInfo })}
-                ariaLabel="Tampilkan Info Route"
+                ariaLabel="Tampilkan Info Jalur AI"
                 reducedMotion={reducedMotion}
               />
             </div>
@@ -2382,11 +2320,11 @@ export const SettingsView: React.FC = () => {
                           : 'Terhubung'
                         : omniTestResult.status === 'fallback'
                           ? isEn
-                            ? 'Fallback Active'
-                            : 'Fallback Aktif'
+                            ? 'Backup Ready'
+                            : 'Cadangan Aktif'
                           : isEn
-                            ? 'Failed'
-                            : 'Gagal'}
+                            ? 'Local Mode'
+                            : 'Mode Lokal'}
                     </span>
                     <span
                       style={{ color: 'var(--md-on-surface-variant)' }}
@@ -2398,8 +2336,8 @@ export const SettingsView: React.FC = () => {
                 ) : (
                   <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                     {isEn
-                      ? 'Test endpoint reachability & Gemini fallback readiness.'
-                      : 'Uji jangkauan endpoint server AI dan kesiapan cadangan lokal.'}
+                      ? 'Check server reachability and backup readiness.'
+                      : 'Uji kesiapan koneksi layanan AI dan jalur cadangan otomatis.'}
                   </span>
                 )}
               </div>
@@ -2438,13 +2376,13 @@ export const SettingsView: React.FC = () => {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Cpu style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
+                <Sparkles style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
                 <div>
                   <h2 className="font-display font-semibold text-sm sm:text-base">
-                    Mesin AI &amp; Sinkronisasi Latar
+                    Status Layanan &amp; Sinkronisasi
                   </h2>
                   <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                    Server aktif · {omniRouteState.endpoint}
+                    Sinkronisasi pintar berjalan otomatis di latar belakang
                   </p>
                 </div>
               </div>
@@ -2452,7 +2390,7 @@ export const SettingsView: React.FC = () => {
                 type="button"
                 onClick={() => {
                   void refreshOmniRouteBackgroundSync('workmanager');
-                  showToast('Sinkronisasi WorkManager & Web Worker dijalankan.');
+                  showToast('Sinkronisasi latar belakang selesai diperbarui.');
                 }}
                 style={{
                   backgroundColor: 'var(--md-primary)',
@@ -2469,9 +2407,9 @@ export const SettingsView: React.FC = () => {
               {[
                 { label: 'Alat Aksi', val: String(omniRouteState.mcpToolsCount) },
                 { label: 'Palet Tema', val: `${omniRouteState.paletteCount} Resmi` },
-                { label: 'Model Aktif', val: omniRouteState.activeModel.split('/').pop() || 'auto' },
+                { label: 'Mode Cerdas', val: 'Otomatis' },
                 {
-                  label: 'Monet Seed',
+                  label: 'Warna Aksen',
                   val: nativeDynamicSeedHex || settings.dynamicSeedHex,
                 },
               ].map((stat) => (
@@ -2506,10 +2444,10 @@ export const SettingsView: React.FC = () => {
                   style={{ color: 'var(--md-primary)' }}
                   className="font-display font-semibold text-sm"
                 >
-                  Katalog {mcpTools.length} Alat Aksi &amp; Android 17 AppFunctions
+                  Katalog {mcpTools.length} Alat Aksi NawakAi
                 </h3>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                  Tersedia untuk asisten NawakAi &amp; AppFunctions Android 17 (API 37).
+                  Tersedia untuk asisten NawakAi dan integrasi perangkat Android 17.
                 </p>
               </div>
             </div>
@@ -2526,7 +2464,9 @@ export const SettingsView: React.FC = () => {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-semibold truncate">{tool.name}</span>
+                      <span className="text-xs font-semibold capitalize truncate">
+                        {formatActionName(tool.name)}
+                      </span>
                       <span
                         style={{
                           backgroundColor: 'var(--md-primary-container)',
@@ -2534,7 +2474,7 @@ export const SettingsView: React.FC = () => {
                         }}
                         className="px-2 py-0.5 rounded-full text-[10px] font-medium uppercase shrink-0"
                       >
-                        {tool.category}
+                        {categoryLabel(tool.category)}
                       </span>
                     </div>
                     <p
@@ -2547,7 +2487,7 @@ export const SettingsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void executeMcpTool(tool.id)}
-                    aria-label={`Uji ${tool.name}`}
+                    aria-label={`Uji ${formatActionName(tool.name)}`}
                     style={{
                       backgroundColor: 'var(--md-surface-container-high)',
                       color: 'var(--md-on-surface)',
@@ -2579,7 +2519,7 @@ export const SettingsView: React.FC = () => {
         desc: 'Komunikasi suara real-time dengan SpeechRecognizer & respons audio natural.',
       },
       {
-        title: 'Nawak Clone (11-Stage Pipeline)',
+        title: 'Nawak Clone (11 Tahap Otomatis)',
         desc: 'Otomatisasi 11 tahap berurutan dari Recon, Architect, Build, Test hingga Deploy di latar belakang.',
       },
       {
@@ -3352,9 +3292,9 @@ export const ProfileView: React.FC = () => {
           </div>
           <span
             style={{ color: 'var(--md-primary)' }}
-            className="text-[11px] font-mono font-semibold shrink-0"
+            className="text-[11px] font-semibold shrink-0"
           >
-            {settings.mascotPalette === 'auto' ? 'Auto System' : settings.mascotPalette}
+            {MASCOT_PALETTE_OPTIONS.find((p) => p.id === (settings.mascotPalette ?? 'auto'))?.label ?? 'Otomatis Sistem'}
           </span>
         </div>
 

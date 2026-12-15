@@ -83,9 +83,9 @@ export const OnboardingFlow: React.FC = () => {
   const otherLangOptions = LANGUAGE_OPTIONS.filter((opt) => opt.code !== 'auto');
 
   const themeOptions: { value: ThemeMode; label: string; icon: React.ReactNode }[] = [
-    { value: 'system', label: 'System', icon: <Monitor className="w-4 h-4" /> },
-    { value: 'light', label: 'Light', icon: <Sun className="w-4 h-4" /> },
-    { value: 'dark', label: 'Dark', icon: <Moon className="w-4 h-4" /> },
+    { value: 'system', label: 'Sistem', icon: <Monitor className="w-4 h-4" /> },
+    { value: 'light', label: 'Terang', icon: <Sun className="w-4 h-4" /> },
+    { value: 'dark', label: 'Gelap', icon: <Moon className="w-4 h-4" /> },
   ];
 
   const focusOptions: {
@@ -201,7 +201,7 @@ export const OnboardingFlow: React.FC = () => {
                   NawakAi · Workspace AI Terpadu
                 </p>
                 <p style={{ color: 'var(--md-primary)' }} className="text-sm font-semibold">
-                  Personal AI Work Operating System
+                  Ruang Kerja AI Pribadi Terpadu
                 </p>
               </div>
             </div>

@@ -636,7 +636,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
       'Jalankan pipeline Nawak Clone lengkap: analisis arsitektur, bangun ulang antarmuka Material 3, uji alur, dan siapkan rilis produksi.',
     iconName: 'Layers',
     featured: true,
-    badge: '11-Stage Autonomous Suite',
+    badge: '11 Tahap Otonom',
     subSkills: NAWAK_CLONE_SUBSKILLS,
   },
   {

@@ -342,6 +342,8 @@ interface AppContextValue {
   updateProjectFile: (projectId: string, filePath: string, content: string) => void;
   addProjectFile: (projectId: string, filePath: string, language: string, content: string) => void;
   updateProjectGoal: (projectId: string, goal: string) => void;
+  renameStudioProject: (projectId: string, name: string) => void;
+  deleteStudioProject: (projectId: string) => void;
   runSimulatedBuild: (projectId: string) => void;
 
   tasks: SharedTask[];
@@ -1725,6 +1727,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
+  const renameStudioProject = (projectId: string, name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setPersisted((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === projectId ? { ...p, name: clean, updatedAt: 'Baru saja' } : p
+      ),
+    }));
+  };
+
+  const deleteStudioProject = (projectId: string) => {
+    setPersisted((prev) => {
+      const remaining = prev.projects.filter((p) => p.id !== projectId);
+      const nextActive =
+        prev.activeProjectId === projectId ? (remaining[0]?.id ?? null) : prev.activeProjectId;
+      return {
+        ...prev,
+        projects: remaining,
+        activeProjectId: nextActive,
+      };
+    });
+    setStudioViewMode('list');
+  };
+
   const runSimulatedBuild = (projectId: string) => {
     setPersisted((prev) => ({
       ...prev,
@@ -2226,12 +2253,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       };
     });
-    const willBeEnabled = enabled !== undefined ? enabled : !persisted.settings.nawakCloneEnabled;
-    showToast(
-      willBeEnabled
-        ? 'Nawak Clone (11-Stage Pipeline) aktif — perintah berikutnya diproses otomatis di latar belakang.'
-        : 'Nawak Clone dinonaktifkan.'
-    );
   };
 
   const triggerNawakClonePipeline = (
@@ -2332,10 +2353,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             };
           }),
         }));
-
-        if (isLast) {
-          showToast('Nawak Clone (11 tahap) selesai dieksekusi di latar belakang.');
-        }
       }, stepIdx * stepMs);
       cloneTimersRef.current.push(tid);
     }
@@ -2347,10 +2364,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     bumpHabitSignal(skill.samplePrompt);
     if (skill.id === 'skill-nawak-clone') {
       updateSettings({ nawakCloneEnabled: true });
-      setDraftComposerText(skill.samplePrompt);
-      triggerNawakClonePipeline(skill.samplePrompt, 'Studio');
-      setRoute('studio');
-      showToast('Nawak Clone aktif — 11 tahap mulai berjalan di latar belakang.');
+      createStudioProject({
+        name: 'Nawak Clone · 11 Tahap',
+        type: 'web',
+        goal: `Gunakan skill Nawak Clone (11 tahap) untuk: ${skill.samplePrompt}`,
+        template: 'Modern Storefront Web',
+        planSteps: NAWAK_CLONE_SUBSKILLS.map((sub, idx) => `${String(idx + 1).padStart(2, '0')} ${sub.name} — ${sub.summary}`),
+        originSurface: 'Studio',
+      });
       return;
     }
     if (skill.targetSurface === 'studio') {
@@ -2445,7 +2466,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     args?: Record<string, unknown>
   ): Promise<string> => {
     const tool = MCP_TOOLS_CATALOG.find((t) => t.id === toolId);
-    if (!tool) return 'Tool MCP tidak ditemukan.';
+    if (!tool) return 'Alat aksi tidak ditemukan.';
     if (tool.id === 'mcp-25-workmanager-sync') {
       await refreshOmniRouteBackgroundSync('workmanager');
     } else if (tool.id === 'mcp-24-ota-check') {
@@ -2537,6 +2558,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateProjectFile,
         addProjectFile,
         updateProjectGoal,
+        renameStudioProject,
+        deleteStudioProject,
         runSimulatedBuild,
         tasks: persisted.tasks,
         activeTaskId: persisted.activeTaskId,

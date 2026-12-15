@@ -168,20 +168,20 @@ export function detectVoiceMcpAction(
     };
   }
 
-  // 2. Sync OmniRoute / 25 MCP tools / A2A
-  if (/\b(sinkron|sync|segarkan)\b.*\b(omniroute|mcp|a2a|agent|engine)\b/i.test(lower)) {
+  // 2. Sync Smart Routing & katalog aksi
+  if (/\b(sinkron|sync|segarkan)\b.*\b(omniroute|routing|mcp|a2a|agent|engine)\b/i.test(lower)) {
     const tool = byId('mcp-25-workmanager-sync');
     return {
       tool,
-      title: 'OmniRoute · 25 MCP Sync',
+      title: 'Sinkronisasi Smart Routing',
       summary:
         language === 'en'
-          ? 'Synchronized agent-itsmefsw catalog, models, and 25 MCP tools.'
-          : 'Menyinkronkan katalog agent-itsmefsw, model, dan 25 tool MCP.',
+          ? 'Synchronized smart routing catalog, models, and quick actions.'
+          : 'Menyinkronkan katalog smart routing, model, dan alat aksi.',
       targetRoute: 'settings',
-      actionLabel: language === 'en' ? 'View OmniRoute' : 'Lihat OmniRoute',
-      spokenConfirmId: 'Katalog OmniRoute dan 25 MCP tools sudah saya sinkronkan.',
-      spokenConfirmEn: 'OmniRoute catalog and 25 MCP tools have been synchronized.',
+      actionLabel: language === 'en' ? 'View Smart Routing' : 'Lihat Smart Routing',
+      spokenConfirmId: 'Katalog Smart Routing dan alat aksi sudah saya sinkronkan.',
+      spokenConfirmEn: 'Smart Routing catalog and actions have been synchronized.',
     };
   }
 
@@ -495,7 +495,7 @@ export async function streamVoiceReply(params: {
             return {
               fullText: accumulated.trim(),
               routeSource: 'omniroute',
-              routeLabel: `OmniRoute Stream (${decision.comboTier})`,
+              routeLabel: `Smart Stream (${decision.comboTier})`,
             };
           }
         }

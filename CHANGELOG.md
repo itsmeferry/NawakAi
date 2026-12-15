@@ -18,6 +18,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.6-beta] - 2026-12-14
+
+### Changed
+- **Settings > Account & Profile & Smart Routing (`SettingsViews.tsx`, `i18n.ts`, `omniRouteMcp.ts`, `omnirouteService.ts`, `voiceStreamEngine.ts`):** Menyembunyikan kartu login email/password, form server manual (alamat default aktif otomatis di balik layar), dan panel memori/audit sementara sehingga **Akun & Profil Lokal** berada di paling atas; mengganti istilah teknis menjadi **Smart Routing & Workflow** yang ramah pengguna.
+- **Tata Letak NawakStudio Sejajar NawakNgobrol (`StudioView.tsx`, `StudioWorkspaceView.tsx`):** Menghapus bottom bar di seluruh halaman non-Studio dan menyelaraskan geometri komposer `NawakStudio` (`56px` dock) persis dengan `NawakNgobrol`, menempatkan pill `Chat | Preview` di atas komposer (dan mengambang di bawah saat mode `Preview`), memindahkan seluruh aksi workspace ke menu `⋯` atas, serta mengaktifkan ekspor arsip `.zip` nyata.
+- **Eksekusi Server BFF Asli & Thinking Loader Dinamis (`StudioWorkspaceView.tsx`, `server/orchestrator.ts`, `server/bffRouter.ts`):** Memastikan `NawakStudio` selalu memanggil `agentic_full` SSE secara nyata (termasuk toleransi cold-start dan fallback otomatis ke server utama), memvisualisasikan progres kontekstual secara real-time, dan merender preview HTML / Compose Material 3 interaktif.
+- **Eksekusi Nyata Nawak Clone 11 Tahap & Pill Saran Gulir (`AppContext.tsx`, `NgobrolView.tsx`, `intentRouter.ts`, `DynamicSuggestionPills.tsx`):** Menghapus popup toast yang menutupi chatbox, mengeksekusi perintah `Nawak Clone` / `replica` 11 tahap langsung di Studio, menambahkan tombol panah gulir `‹` `›` pada pill kapsul `rounded-full`, serta menyeragamkan bahasa Indonesia di seluruh antarmuka (`v0.11.6-beta` / Build `39`).
+
 ## [0.11.5-beta] - 2026-12-14
 
 ### Changed

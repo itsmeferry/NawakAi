@@ -139,7 +139,7 @@ export const HomeView: React.FC = () => {
           className="justify-self-center inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-full m3-transition m3-pressable nawak-row-interactive min-w-0 max-w-full"
         >
           <span className="text-sm font-semibold tracking-tight truncate">
-            Hi, {greetingName}
+            Hai, {greetingName}
           </span>
         </button>
 

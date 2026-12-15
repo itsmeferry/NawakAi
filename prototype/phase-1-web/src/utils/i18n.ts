@@ -112,7 +112,7 @@ export function resolveLanguage(code: LanguageCode): ResolvedLanguageCode {
   if (typeof navigator !== 'undefined' && navigator.language) {
     const lang = navigator.language.toLowerCase();
     const prefix = lang.split('-')[0] as ResolvedLanguageCode;
-    if (SUPPORTED_NON_AUTO.includes(prefix)) {
+    if (prefix === 'id' || prefix === 'ms' || prefix === 'jv') {
       return prefix;
     }
   }
@@ -450,7 +450,7 @@ const BASE_ID: LocalizedCopy = {
   settingsNotifications: 'Notifikasi',
   settingsData: 'Riwayat & Data',
   settingsPrivacy: 'Keamanan & Privasi',
-  settingsConnected: 'OmniRoute & Workflow',
+  settingsConnected: 'Smart Routing & Workflow',
   checkUpdate: 'Periksa update',
   checkingUpdate: 'Memeriksa...',
   upToDateLabel: 'Terbaru',
@@ -632,7 +632,7 @@ const BASE_EN: LocalizedCopy = {
   settingsNotifications: 'Notifications',
   settingsData: 'Workspace & Data',
   settingsPrivacy: 'Security & Privacy',
-  settingsConnected: 'OmniRoute & Workflow',
+  settingsConnected: 'Smart Routing & Workflow',
   checkUpdate: 'Check for updates',
   checkingUpdate: 'Checking...',
   upToDateLabel: 'Up to date',

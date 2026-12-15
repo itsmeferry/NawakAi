@@ -41,7 +41,7 @@ const HIGH_IMPACT_PATTERNS = [
 ];
 
 const STUDIO_PATTERNS = [
-  /\b(aplikasi android|android app|apk|jetpack compose|kotlin|website|web app|toko online|e-commerce|portofolio|portfolio|game|platformer|multi-?file|perbaiki bug|fix bug|debug|scaffold|dashboard app|kode project|code workspace)\b/i,
+  /\b(aplikasi android|android app|apk|jetpack compose|kotlin|website|web app|toko online|e-commerce|portofolio|portfolio|game|platformer|multi-?file|perbaiki bug|fix bug|debug|scaffold|dashboard app|kode project|code workspace|nawak\s*clone|replica|klon\s*aplikasi|duplikasi\s*ui|clone\s*ui)\b/i,
 ];
 
 const NGOBROL_PATTERNS = [
@@ -309,8 +309,8 @@ export function buildBffDispatchPayload(
   };
 }
 
-export const APP_CURRENT_VERSION = '0.11.5-beta';
-export const APP_VERSION_CODE = 38;
+export const APP_CURRENT_VERSION = '0.11.6-beta';
+export const APP_VERSION_CODE = 39;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {

@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { getBffBaseUrl } from '../services/bffClient';
+import { DEFAULT_NATIVE_BFF_URL, getBffBaseUrl } from '../services/bffClient';
 import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
 import type { StudioProject } from '../types/nawakai';
 import { triggerHapticLight } from '../utils/nativeBridge';
@@ -62,6 +62,21 @@ const formatNow = () =>
 
 function buildContextualSteps(prompt: string): string[] {
   const lower = prompt.toLowerCase();
+  if (/(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/.test(lower)) {
+    return [
+      '01 Recon · Memetakan struktur & komponen target...',
+      '02 Architect · Merancang arsitektur antarmuka & data...',
+      '03 Design System · Menentukan palet, tema & tipografi...',
+      '04 Layout · Menyusun kerangka grid & navigasi...',
+      '05 Components · Membangun elemen UI interaktif...',
+      '06 State & Flow · Menghubungkan interaksi pengguna...',
+      '07 Responsive · Menyelaraskan tampilan mobile & desktop...',
+      '08 Content · Mengisi data nyata & salinan lokal...',
+      '09 QA Check · Memeriksa konsistensi & aksesibilitas...',
+      '10 Polish · Menyempurnakan detail & transisi...',
+      '11 Deploy · Menyiapkan pratinjau siap coba...',
+    ];
+  }
   if (/android|kotlin|compose|jetpack|apk|material 3/.test(lower)) {
     return [
       'Merancang arsitektur Jetpack Compose...',
@@ -134,20 +149,63 @@ function extractCodeBlocks(
   return blocks;
 }
 
-function extractAndroidScreens(project: StudioProject): Array<{ title: string; snippet: string }> {
+interface AndroidScreenSpec {
+  title: string;
+  filePath: string;
+  texts: string[];
+  buttons: string[];
+  hasTextField: boolean;
+  navTabs: string[];
+}
+
+function extractAndroidScreens(project: StudioProject): AndroidScreenSpec[] {
   const ktFiles = project.files.filter((f) => /\.(kt|java)$/i.test(f.path));
-  const screens: Array<{ title: string; snippet: string }> = [];
+  const screens: AndroidScreenSpec[] = [];
   for (const f of ktFiles) {
-    const regex = /@Composable\s+fun\s+([A-Z][A-Za-z0-9_]*)/g;
+    const fnRegex = /@Composable\s+fun\s+([A-Z][A-Za-z0-9_]*)/g;
+    const matches: string[] = [];
     let m: RegExpExecArray | null;
-    while ((m = regex.exec(f.content)) !== null) {
-      screens.push({
-        title: m[1],
-        snippet: f.path,
-      });
+    while ((m = fnRegex.exec(f.content)) !== null) {
+      matches.push(m[1]);
     }
-    if (screens.length === 0) {
-      screens.push({ title: f.path.split('/').pop() || f.path, snippet: f.content.slice(0, 140) });
+    const textLiterals = Array.from(f.content.matchAll(/Text\(\s*(?:text\s*=\s*)?"([^"]{2,64})"/g))
+      .map((x) => x[1])
+      .filter((s, i, arr) => arr.indexOf(s) === i)
+      .slice(0, 6);
+    const buttonLabels = Array.from(
+      f.content.matchAll(/(?:Button|FilledTonalButton|FloatingActionButton|ElevatedButton)[\s\S]{0,140}?Text\(\s*(?:text\s*=\s*)?"([^"]{2,36})"/g)
+    )
+      .map((x) => x[1])
+      .filter((s, i, arr) => arr.indexOf(s) === i)
+      .slice(0, 3);
+    const navTabs = Array.from(
+      f.content.matchAll(/NavigationBarItem[\s\S]{0,160}?Text\(\s*(?:text\s*=\s*)?"([^"]{2,20})"/g)
+    )
+      .map((x) => x[1])
+      .filter((s, i, arr) => arr.indexOf(s) === i)
+      .slice(0, 4);
+    const hasTextField = /(?:Outlined)?TextField|SearchBar/i.test(f.content);
+
+    if (matches.length > 0) {
+      matches.slice(0, 4).forEach((name, idx) => {
+        screens.push({
+          title: name,
+          filePath: f.path,
+          texts: idx === 0 ? textLiterals : textLiterals.slice(0, 3),
+          buttons: idx === 0 ? buttonLabels : [],
+          hasTextField: idx === 0 && hasTextField,
+          navTabs: idx === 0 ? navTabs : [],
+        });
+      });
+    } else {
+      screens.push({
+        title: f.path.split('/').pop() || f.path,
+        filePath: f.path,
+        texts: textLiterals,
+        buttons: buttonLabels,
+        hasTextField,
+        navTabs,
+      });
     }
   }
   return screens;
@@ -373,27 +431,45 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       setLiveSteps(currentSteps);
 
       const startedAt = Date.now();
-      const bffBase = getBffBaseUrl();
-      let finalOutput = '';
+      const primaryBase = getBffBaseUrl();
+      const bffCandidates =
+        primaryBase === '/api/bff/v1'
+          ? [primaryBase, `${DEFAULT_NATIVE_BFF_URL}/api/bff/v1`]
+          : [primaryBase];
 
-      const stepTimer = window.setTimeout(() => {
+      let finalOutput = '';
+      let receivedRealSseSteps = false;
+
+      const wakeUpTimer = window.setTimeout(() => {
+        setConnectionStatus('Membangunkan server Studio (20–30 dtk)...');
+      }, 3500);
+
+      const fallbackStepTimer = window.setTimeout(() => {
+        if (receivedRealSseSteps) return;
         currentSteps = currentSteps.map((s, idx) => ({
           ...s,
           status: idx === 0 ? 'done' : idx === 1 ? 'active' : 'pending',
         }));
         setLiveSteps([...currentSteps]);
-        setConnectionStatus(contextualLabels[1]);
-      }, 2200);
+        setConnectionStatus(contextualLabels[1] || 'Memproses di Studio Agent...');
+      }, 2400);
 
-      try {
-        // 1. Primary: SSE real-time stream on BFF orchestrator (agentic_full)
-        const streamRes = await fetch(`${bffBase}/orchestrator/stream`, {
+      const timeoutId = window.setTimeout(() => {
+        ctrl.abort(new Error('Batas waktu koneksi server Studio terlampaui.'));
+      }, 65000);
+
+      const streamFromBff = async (
+        baseUrl: string
+      ): Promise<{ output: string; routeSource: string }> => {
+        let output = '';
+        let routeSource = '';
+        const streamRes = await fetch(`${baseUrl}/orchestrator/stream`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             prompt: dispatchPayload.prompt,
             mode: 'studio',
-            executionMode: dispatchPayload.executionMode,
+            executionMode: 'agentic_full',
             activeAgents: dispatchPayload.activeAgents,
             options: dispatchPayload.options,
           }),
@@ -423,6 +499,9 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                 try {
                   const data = JSON.parse(jsonStr);
                   if (eventName === 'steps' && Array.isArray(data.steps)) {
+                    receivedRealSseSteps = true;
+                    window.clearTimeout(wakeUpTimer);
+                    window.clearTimeout(fallbackStepTimer);
                     currentSteps = data.steps.map((lbl: string, idx: number) => ({
                       label: lbl,
                       status: idx === 0 ? 'active' : 'pending',
@@ -430,6 +509,9 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     setLiveSteps([...currentSteps]);
                     setConnectionStatus(data.steps[0] || '');
                   } else if (eventName === 'step' && typeof data.index === 'number') {
+                    receivedRealSseSteps = true;
+                    window.clearTimeout(wakeUpTimer);
+                    window.clearTimeout(fallbackStepTimer);
                     currentSteps = currentSteps.map((s, idx) =>
                       idx === data.index
                         ? { label: data.label || s.label, status: data.status }
@@ -442,7 +524,10 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                       setConnectionStatus(data.label);
                     }
                   } else if (eventName === 'done' && typeof data.output === 'string') {
-                    finalOutput = data.output;
+                    output = data.output;
+                    if (typeof data.routeSource === 'string') {
+                      routeSource = data.routeSource;
+                    }
                   } else if (eventName === 'error' && data.message) {
                     throw new Error(String(data.message));
                   }
@@ -452,38 +537,72 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               }
             }
           }
-        } else {
-          // 2. Fallback: standard POST /orchestrator/run (handles older BFF deploys cleanly)
-          setConnectionStatus('Menjalankan Studio Agent...');
-          const runRes = await fetch(`${bffBase}/orchestrator/run`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              prompt: dispatchPayload.prompt,
-              mode: 'studio',
-              executionMode: dispatchPayload.executionMode,
-            }),
-            signal: ctrl.signal,
-          });
-          if (runRes.ok) {
-            const runData = await runRes.json();
-            if (Array.isArray(runData.steps)) {
-              currentSteps = runData.steps.map((lbl: string) => ({ label: lbl, status: 'done' }));
+          return { output, routeSource };
+        }
+
+        // Fallback to standard POST /orchestrator/run on the same BFF host
+        setConnectionStatus('Menjalankan Studio Agent...');
+        const runRes = await fetch(`${baseUrl}/orchestrator/run`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: dispatchPayload.prompt,
+            mode: 'studio',
+            executionMode: 'agentic_full',
+          }),
+          signal: ctrl.signal,
+        });
+        if (runRes.ok) {
+          const runData = await runRes.json();
+          if (Array.isArray(runData.steps)) {
+            currentSteps = runData.steps.map((lbl: string) => ({ label: lbl, status: 'done' }));
+          }
+          if (typeof runData.output === 'string') {
+            output = runData.output;
+          }
+          if (typeof runData.routeSource === 'string') {
+            routeSource = runData.routeSource;
+          }
+        }
+        return { output, routeSource };
+      };
+
+      try {
+        for (let i = 0; i < bffCandidates.length; i += 1) {
+          const candidate = bffCandidates[i];
+          const isLastCandidate = i === bffCandidates.length - 1;
+          try {
+            if (i > 0) {
+              setConnectionStatus('Menghubungkan ke server Studio utama (20–30 dtk)...');
+              receivedRealSseSteps = false;
             }
-            if (typeof runData.output === 'string') {
-              finalOutput = runData.output;
+            const res = await streamFromBff(candidate);
+            const hasRealAiOutput =
+              res.output.trim().length > 0 &&
+              (res.routeSource !== 'local-safe' || isLastCandidate);
+            if (hasRealAiOutput && res.routeSource !== 'local-safe') {
+              finalOutput = res.output;
+              break;
+            }
+            if (isLastCandidate && res.output.trim()) {
+              finalOutput = res.output;
+            }
+          } catch (candidateErr) {
+            if ((candidateErr as Error).name === 'AbortError' || isLastCandidate) {
+              if ((candidateErr as Error).name === 'AbortError') throw candidateErr;
             }
           }
         }
 
-        // 3. Secondary: if BFF endpoint is unreachable or empty, try /api/gemini/stream proxy
+        // Secondary fallback only if BFF completely unreachable or unconfigured
         if (!finalOutput.trim()) {
           const proxyRes = await fetch('/api/gemini/stream', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               prompt: `${promptText}\n\nBalas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html utuh dan interaktif. Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3.`,
-              systemInstruction: 'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.',
+              systemInstruction:
+                'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.',
             }),
             signal: ctrl.signal,
           });
@@ -512,9 +631,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           }
         }
 
-        window.clearTimeout(stepTimer);
+        window.clearTimeout(wakeUpTimer);
+        window.clearTimeout(fallbackStepTimer);
+        window.clearTimeout(timeoutId);
+
         if (!finalOutput.trim()) {
-          throw new Error('Server Studio sedang bangun atau belum mengembalikan respons. Coba kirim ulang sebentar lagi.');
+          throw new Error(
+            'Server Studio sedang bangun atau belum mengembalikan respons. Coba kirim ulang sebentar lagi.'
+          );
         }
 
         const extractedCount = applyExtractedFiles(finalOutput);
@@ -540,8 +664,10 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         ]);
         setPreviewReadyToast(true);
       } catch (err) {
-        window.clearTimeout(stepTimer);
-        if ((err as Error).name === 'AbortError') return;
+        window.clearTimeout(wakeUpTimer);
+        window.clearTimeout(fallbackStepTimer);
+        window.clearTimeout(timeoutId);
+        if ((err as Error).name === 'AbortError' && !err?.toString().includes('Batas waktu')) return;
         const msg =
           err instanceof Error
             ? err.message
@@ -767,101 +893,105 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
             {/* Bottom Solid Composer Area (Sejajar persis dengan NawakNgobrol) */}
             <div
+              data-docked={composerFocused ? 'true' : 'false'}
               style={{ backgroundColor: 'var(--md-background)' }}
-              className="shrink-0 px-3 pt-1.5 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] space-y-2"
+              className="shrink-0 pt-2 nawak-composer-dock"
             >
-              {renderModeTogglePill()}
+              <div className="nawak-chat-column space-y-2.5">
+                {renderModeTogglePill()}
 
-              <div className="max-w-3xl mx-auto flex items-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    setFilesDrawerOpen(true);
-                  }}
-                  aria-label="Lihat berkas proyek"
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-high)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="w-[48px] h-[48px] rounded-full border inline-flex items-center justify-center shrink-0 m3-pressable"
-                >
-                  <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
-                </button>
-
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-high)',
-                    borderColor: composerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="flex-1 min-w-0 min-h-[48px] rounded-[26px] border pl-4 pr-1.5 py-1 flex items-center gap-1.5 overflow-hidden transition-colors"
-                >
-                  <textarea
-                    rows={1}
-                    value={composerText}
-                    onFocus={() => setComposerFocused(true)}
-                    onBlur={() => setComposerFocused(false)}
-                    onChange={(e) => setComposerText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSend();
-                      }
+                <div className="flex items-end gap-2.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      setFilesDrawerOpen(true);
                     }}
-                    placeholder={
-                      activeLanguage === 'en'
-                        ? 'Describe a change or feature...'
-                        : 'Tulis revisi atau fitur baru...'
-                    }
-                    className="flex-1 min-w-0 bg-transparent text-[15px] leading-6 resize-none max-h-[120px] py-1 focus:outline-none"
-                  />
+                    aria-label="Lihat berkas proyek"
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-high)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                    className="nawak-plus-fab border shadow-[0_4px_18px_-4px_rgba(0,0,0,0.22)] transition-colors duration-150 touch-manipulation shrink-0"
+                  >
+                    <Plus className="w-[22px] h-[22px] stroke-[1.9]" />
+                  </button>
 
-                  {composerText.trim().length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={handleSend}
-                      disabled={isGenerating}
-                      aria-label="Kirim revisi"
-                      style={{
-                        backgroundColor: 'var(--md-primary)',
-                        color: 'var(--md-on-primary)',
+                  <div
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-high)',
+                      borderColor: composerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                      boxShadow: composerFocused
+                        ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
+                        : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
+                    }}
+                    className="flex-1 min-w-0 min-h-[56px] rounded-[30px] border pl-5 pr-2 py-1.5 flex items-center gap-1.5 overflow-hidden transition-colors duration-150"
+                  >
+                    <textarea
+                      rows={1}
+                      value={composerText}
+                      onFocus={() => setComposerFocused(true)}
+                      onBlur={() => setComposerFocused(false)}
+                      onChange={(e) => setComposerText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSend();
+                        }
                       }}
-                      className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 m3-pressable disabled:opacity-50"
-                    >
-                      <ArrowUp className="w-[18px] h-[18px] stroke-[2.4]" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void triggerHapticLight(reducedMotion);
-                        onOpenVoice();
-                      }}
-                      aria-label="Buka NawakVoice"
-                      style={{
-                        backgroundColor: 'var(--md-primary)',
-                        color: 'var(--md-on-primary)',
-                      }}
-                      className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 m3-pressable"
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.1"
-                        strokeLinecap="round"
-                        className="w-4 h-4"
-                        aria-hidden="true"
+                      placeholder={
+                        activeLanguage === 'en'
+                          ? 'Describe a change or feature...'
+                          : 'Tulis revisi atau fitur baru...'
+                      }
+                      style={{ minHeight: '26px' }}
+                      className="flex-1 min-w-0 bg-transparent text-[15.5px] leading-[24px] resize-none max-h-[148px] py-0.5 focus:outline-none"
+                    />
+
+                    {composerText.trim().length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={handleSend}
+                        disabled={isGenerating}
+                        aria-label="Kirim revisi"
+                        style={{
+                          backgroundColor: 'var(--md-primary)',
+                          color: 'var(--md-on-primary)',
+                        }}
+                        className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm hover:opacity-95 m3-pressable disabled:opacity-50 touch-manipulation"
                       >
-                        <line x1="6" y1="10" x2="6" y2="14" />
-                        <line x1="10" y1="6" x2="10" y2="18" />
-                        <line x1="14" y1="8" x2="14" y2="16" />
-                        <line x1="18" y1="10" x2="18" y2="14" />
-                      </svg>
-                    </button>
-                  )}
+                        <ArrowUp className="w-[20px] h-[20px] stroke-[2.4]" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void triggerHapticLight(reducedMotion);
+                          onOpenVoice();
+                        }}
+                        aria-label="Buka NawakVoice"
+                        style={{
+                          backgroundColor: 'var(--md-primary)',
+                          color: 'var(--md-on-primary)',
+                        }}
+                        className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm hover:opacity-95 m3-pressable touch-manipulation"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                          className="w-[21px] h-[21px]"
+                          aria-hidden="true"
+                        >
+                          <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
+                          <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
+                          <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
+                          <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -886,17 +1016,26 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                       borderColor: 'var(--md-outline)',
                       color: 'var(--md-on-surface)',
                     }}
-                    className="w-full max-w-[340px] min-h-[520px] rounded-[36px] border-[6px] flex flex-col overflow-hidden shadow-md"
+                    className="w-full max-w-[348px] min-h-[540px] rounded-[36px] border-[6px] flex flex-col overflow-hidden shadow-md"
                   >
                     <div
                       style={{
                         backgroundColor: 'var(--md-surface-container-low)',
                         color: 'var(--md-on-surface)',
+                        borderColor: 'var(--md-outline-variant)',
                       }}
-                      className="px-5 py-3 text-xs font-semibold flex items-center justify-between"
+                      className="px-5 py-3.5 text-xs font-semibold border-b flex items-center justify-between"
                     >
-                      <span>Android Compose</span>
-                      <span className="truncate max-w-[160px]">{project.name}</span>
+                      <span className="truncate font-display text-sm">{project.name}</span>
+                      <span
+                        style={{
+                          backgroundColor: 'var(--md-primary-container)',
+                          color: 'var(--md-on-primary-container)',
+                        }}
+                        className="px-2 py-0.5 rounded-full text-[10px] shrink-0"
+                      >
+                        Material 3
+                      </span>
                     </div>
                     <div className="flex-1 p-4 space-y-3 overflow-y-auto">
                       {androidScreens.length > 0 ? (
@@ -907,15 +1046,61 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                               backgroundColor: 'var(--md-surface-container)',
                               borderColor: 'var(--md-outline-variant)',
                             }}
-                            className="p-3.5 rounded-2xl border space-y-1"
+                            className="p-3.5 rounded-2xl border space-y-2.5"
                           >
-                            <div className="font-display font-semibold text-sm">{sc.title}</div>
-                            <div
-                              style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="text-[11px] font-mono truncate"
-                            >
-                              {sc.snippet}
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="font-display font-semibold text-sm truncate">{sc.title}</div>
+                              <span
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-[10px] font-mono truncate max-w-[120px]"
+                              >
+                                {sc.filePath.split('/').pop()}
+                              </span>
                             </div>
+
+                            {sc.hasTextField && (
+                              <div
+                                style={{
+                                  backgroundColor: 'var(--md-surface-container-low)',
+                                  borderColor: 'var(--md-outline-variant)',
+                                  color: 'var(--md-on-surface-variant)',
+                                }}
+                                className="px-3 py-2 rounded-xl border text-xs"
+                              >
+                                Kolom input interaktif...
+                              </div>
+                            )}
+
+                            {sc.texts.length > 0 && (
+                              <div className="space-y-1">
+                                {sc.texts.map((txt, tIdx) => (
+                                  <div
+                                    key={tIdx}
+                                    style={{ color: 'var(--md-on-surface)' }}
+                                    className="text-xs leading-snug"
+                                  >
+                                    {txt}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {sc.buttons.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {sc.buttons.map((btnLbl, bIdx) => (
+                                  <span
+                                    key={bIdx}
+                                    style={{
+                                      backgroundColor: 'var(--md-primary)',
+                                      color: 'var(--md-on-primary)',
+                                    }}
+                                    className="px-3 py-1 rounded-full text-[11px] font-semibold"
+                                  >
+                                    {btnLbl}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         ))
                       ) : (
@@ -929,6 +1114,32 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                         </div>
                       )}
                     </div>
+                    {androidScreens[0]?.navTabs && androidScreens[0].navTabs.length > 0 && (
+                      <div
+                        style={{
+                          backgroundColor: 'var(--md-surface-container-low)',
+                          borderColor: 'var(--md-outline-variant)',
+                        }}
+                        className="px-3 py-2.5 border-t flex items-center justify-around gap-1"
+                      >
+                        {androidScreens[0].navTabs.map((tab, i) => (
+                          <span
+                            key={i}
+                            style={
+                              i === 0
+                                ? {
+                                    backgroundColor: 'var(--md-primary-container)',
+                                    color: 'var(--md-on-primary-container)',
+                                  }
+                                : { color: 'var(--md-on-surface-variant)' }
+                            }
+                            className="px-2.5 py-1 rounded-full text-[10px] font-semibold truncate"
+                          >
+                            {tab}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (

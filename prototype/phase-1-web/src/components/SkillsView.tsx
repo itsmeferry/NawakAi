@@ -38,6 +38,18 @@ const CATEGORIES: ('All' | SkillCategory)[] = [
   'Voice & Accessibility',
 ];
 
+const CATEGORY_LABELS: Record<'All' | SkillCategory, string> = {
+  All: 'Semua',
+  'Writing & Communication': 'Penulisan & Komunikasi',
+  'Documents & PDF': 'Dokumen & PDF',
+  'Research & Learning': 'Riset & Belajar',
+  'Image & Creativity': 'Gambar & Kreativitas',
+  Productivity: 'Produktivitas',
+  'Coding & Development': 'Coding & Aplikasi',
+  'Data & Analysis': 'Data & Analisis',
+  'Voice & Accessibility': 'Suara & Aksesibilitas',
+};
+
 function renderSkillIcon(name: string) {
   const cls = 'w-5 h-5';
   switch (name) {
@@ -182,7 +194,8 @@ export const SkillsView: React.FC = () => {
                       </div>
                       <div>
                         <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                          {selectedSkill.category} · {selectedSkill.availability}
+                          {CATEGORY_LABELS[selectedSkill.category] ?? selectedSkill.category} ·{' '}
+                          {selectedSkill.availability === 'Built-in' ? 'Bawaan' : selectedSkill.availability}
                         </div>
                         <h2 className="font-display font-bold text-lg">{selectedSkill.name}</h2>
                       </div>
@@ -311,7 +324,7 @@ export const SkillsView: React.FC = () => {
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-5">
       <div className="space-y-1">
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-          Katalog kapabilitas NawakAi · Terhubung ke Ngobrol, Studio, &amp; Task Background
+          Katalog kapabilitas NawakAi · Terhubung ke Ngobrol, Studio, &amp; Tugas Terpadu
         </p>
         <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
           {t.navSkills}
@@ -362,7 +375,7 @@ export const SkillsView: React.FC = () => {
                 }
                 className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap m3-transition m3-pressable"
               >
-                {cat}
+                {CATEGORY_LABELS[cat] ?? cat}
               </button>
             );
           })}
@@ -401,7 +414,7 @@ export const SkillsView: React.FC = () => {
                     }}
                     className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase"
                   >
-                    NAWAK CLONE · {featuredSkill.badge || '11-Stage Suite'}
+                    NAWAK CLONE · {featuredSkill.badge || '11 Tahap Otomatis'}
                   </span>
                   <span
                     style={{
@@ -433,7 +446,7 @@ export const SkillsView: React.FC = () => {
                 style={{ color: 'var(--md-on-surface-variant)' }}
                 className="text-xs font-medium"
               >
-                Auto-Pipeline
+                Otomatis
               </span>
               <button
                 type="button"
@@ -614,7 +627,7 @@ export const SkillsView: React.FC = () => {
                     }}
                     className="text-xs font-semibold"
                   >
-                    {sk.availability}
+                    {sk.availability === 'Built-in' ? 'Bawaan' : sk.availability}
                   </span>
                 </div>
                 <div>
@@ -631,7 +644,7 @@ export const SkillsView: React.FC = () => {
                 style={{ borderColor: 'var(--md-divider)', color: 'var(--md-on-surface-variant)' }}
                 className="text-xs pt-2 border-t flex items-center justify-between"
               >
-                <span className="truncate">{sk.category}</span>
+                <span className="truncate">{CATEGORY_LABELS[sk.category] ?? sk.category}</span>
                 <span style={{ color: 'var(--md-primary)' }} className="font-medium shrink-0 ml-2">
                   Detail
                 </span>

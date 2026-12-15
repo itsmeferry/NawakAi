@@ -1170,7 +1170,7 @@ export const VoiceView: React.FC = () => {
             ))}
         </div>
 
-        {/* Interactive Voice-to-Action MCP Card */}
+        {/* Interactive Voice-to-Action Card */}
         <AnimatePresence>
           {actionCard && (
             <motion.div
@@ -1203,8 +1203,8 @@ export const VoiceView: React.FC = () => {
                   )}
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-mono opacity-75 truncate">
-                    {actionCard.a2aStage} · {actionCard.toolName}
+                  <div className="text-[11px] font-medium opacity-75 truncate">
+                    NawakVoice · Aksi Cepat
                   </div>
                   <div className="text-xs font-semibold truncate">{actionCard.title}</div>
                   <div

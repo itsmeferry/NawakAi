@@ -310,7 +310,7 @@ export async function invokeNativeAppFunction(
   }
   return {
     ok: true,
-    result: `Dieksekusi via Web MCP runtime (${functionId})`,
+    result: `Dieksekusi via Web runtime (${functionId})`,
   };
 }
 

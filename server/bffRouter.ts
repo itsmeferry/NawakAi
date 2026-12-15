@@ -942,32 +942,46 @@ export function createBffRouter(): express.Router {
 
     const steps = buildContextualStudioSteps(prompt);
     const startedAt = Date.now();
+    let currentIndex = 0;
     sendEvent('steps', { steps });
     sendEvent('step', { index: 0, label: steps[0], status: 'active' });
 
-    const timer1 = setTimeout(() => {
-      sendEvent('step', { index: 0, label: steps[0], status: 'done' });
-      sendEvent('step', { index: 1, label: steps[1], status: 'active' });
-    }, 900);
+    const intervalMs = steps.length > 5 ? 700 : 1000;
+    const progressTimer = setInterval(() => {
+      if (currentIndex + 1 < steps.length - 1) {
+        sendEvent('step', { index: currentIndex, label: steps[currentIndex], status: 'done' });
+        currentIndex += 1;
+        sendEvent('step', { index: currentIndex, label: steps[currentIndex], status: 'active' });
+      }
+    }, intervalMs);
 
     try {
       const result = await runMultiAgentOrchestrator({
         userId: req.auth?.sub || 'anon-preview',
         prompt,
         requestedMode,
+        onPhase: (phase) => {
+          if (phase === 'qa' && steps.length >= 2) {
+            const qaIdx = steps.length - 1;
+            for (let i = currentIndex; i < qaIdx; i += 1) {
+              sendEvent('step', { index: i, label: steps[i], status: 'done' });
+            }
+            currentIndex = qaIdx;
+            sendEvent('step', { index: qaIdx, label: steps[qaIdx], status: 'active' });
+          }
+        },
       });
-      clearTimeout(timer1);
-      sendEvent('step', { index: 0, label: steps[0], status: 'done' });
-      sendEvent('step', { index: 1, label: steps[1], status: 'done' });
-      sendEvent('step', { index: 2, label: steps[2], status: 'active' });
+      clearInterval(progressTimer);
+      for (let i = currentIndex; i < steps.length; i += 1) {
+        sendEvent('step', { index: i, label: steps[i], status: 'done' });
+      }
       sendEvent('done', {
         ...result,
         steps,
         durationMs: Date.now() - startedAt,
       });
-      sendEvent('step', { index: 2, label: steps[2], status: 'done' });
     } catch (err) {
-      clearTimeout(timer1);
+      clearInterval(progressTimer);
       const message = err instanceof Error ? err.message : 'Gagal memproses di server Studio.';
       sendEvent('error', { message });
     } finally {

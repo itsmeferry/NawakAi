@@ -25,6 +25,17 @@ const ALL_STATUSES: ('All' | TaskStatus)[] = [
   'Cancelled',
 ];
 
+const TASK_STATUS_LABELS: Record<'All' | TaskStatus, string> = {
+  All: 'Semua',
+  Queued: 'Antre',
+  Planning: 'Merencana',
+  Running: 'Berjalan',
+  'Waiting for approval': 'Perlu Persetujuan',
+  Completed: 'Selesai',
+  Failed: 'Gagal',
+  Cancelled: 'Dibatalkan',
+};
+
 const AGENT_ROLES: { role: AgentRole; summary: string }[] = [
   { role: 'Orchestrator', summary: 'Mengkoordinasikan alur tugas antar permukaan.' },
   { role: 'Intent Analyst', summary: 'Mengklasifikasikan permintaan ke Ngobrol/Studio.' },
@@ -147,7 +158,7 @@ export const TasksView: React.FC = () => {
               }
               className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap m3-transition m3-pressable"
             >
-              {st}
+              {TASK_STATUS_LABELS[st] ?? st}
             </button>
           );
         })}
@@ -165,7 +176,7 @@ export const TasksView: React.FC = () => {
               }}
               className="p-5 rounded-2xl border text-sm"
             >
-              Tidak ada tugas dengan status {statusFilter}.
+              Tidak ada tugas dengan status {TASK_STATUS_LABELS[statusFilter] ?? statusFilter}.
             </div>
           ) : (
             filteredTasks.map((tk) => {
@@ -185,7 +196,7 @@ export const TasksView: React.FC = () => {
                   className="w-full text-left p-3.5 rounded-2xl border m3-transition m3-pressable space-y-1 nawak-card-surface"
                 >
                   <div className="text-xs opacity-80">
-                    {tk.originSurface} → {tk.destination} · {tk.status}
+                    {tk.originSurface} → {tk.destination} · {TASK_STATUS_LABELS[tk.status] ?? tk.status}
                   </div>
                   <div className="font-display font-semibold text-sm">{tk.title}</div>
                   <div className="text-xs opacity-70">{tk.createdAt}</div>
@@ -208,7 +219,7 @@ export const TasksView: React.FC = () => {
               <div className="space-y-1.5">
                 <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
                   Asal: {selectedTask.originSurface} · Tujuan: {selectedTask.destination} ·{' '}
-                  {selectedTask.status}
+                  {TASK_STATUS_LABELS[selectedTask.status] ?? selectedTask.status}
                 </div>
                 <h2 className="font-display text-xl font-bold">{selectedTask.title}</h2>
                 <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">

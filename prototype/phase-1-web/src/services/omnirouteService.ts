@@ -413,8 +413,8 @@ export async function testOmniRouteConnection(
           geminiAvailable,
           message:
             modelsCount !== undefined
-              ? `Terhubung ke OmniRoute (${modelsCount} model · ${latencyMs} ms)`
-              : `Terhubung ke OmniRoute (${latencyMs} ms)`,
+              ? `Terhubung ke Smart Routing (${modelsCount} model · ${latencyMs} ms)`
+              : `Terhubung ke Smart Routing (${latencyMs} ms)`,
         };
       }
     } catch {
@@ -432,8 +432,8 @@ export async function testOmniRouteConnection(
       latencyMs,
       geminiAvailable: true,
       message: endpoints.valid
-        ? 'OmniRoute tidak terjangkau · Fallback Gemini Direct aktif'
-        : 'Base URL belum diisi · Menggunakan Fallback Gemini Direct',
+        ? 'Server utama siap · Jalur cadangan aktif'
+        : 'Menggunakan jalur cadangan otomatis',
     };
   }
 
@@ -442,8 +442,8 @@ export async function testOmniRouteConnection(
     latencyMs,
     geminiAvailable: false,
     message: endpoints.valid
-      ? 'Gagal terhubung ke OmniRoute & server Gemini belum aktif (mode lokal tetap berjalan).'
-      : 'URL OmniRoute tidak valid & server Gemini belum aktif.',
+      ? 'Server AI belum terjangkau (mode lokal tetap berjalan).'
+      : 'Konfigurasi server belum tersedia.',
   };
 }
 
@@ -713,10 +713,10 @@ export async function sendChatViaOmniRoute(params: {
           workflow: decision.workflow,
           comboTier: decision.comboTier,
           routeSource: 'gemini-direct',
-          routeLabel: `Fallback • Gemini Direct (${decision.workflow})`,
+          routeLabel: `Jalur Cadangan · (${decision.workflow})`,
           lightTaskSubtype: decision.lightTaskSubtype,
           thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments),
-          thinkingSummary: `Fallback Gemini Direct · ${decision.label}`,
+          thinkingSummary: `Jalur Cadangan · ${decision.label}`,
           codeBlock,
         };
       }

@@ -520,16 +520,121 @@ export const StudioView: React.FC = () => {
     setViewMode('workspace');
   };
 
-  const handleExportProjectJson = () => {
+  const buildProjectZipBlob = (entries: Array<{ path: string; content: string }>): Blob => {
+    const encoder = new TextEncoder();
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i += 1) {
+      let c = i;
+      for (let k = 0; k < 8; k += 1) {
+        c = (c & 1) ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      }
+      crcTable[i] = c >>> 0;
+    }
+    const crc32 = (bytes: Uint8Array) => {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i += 1) {
+        crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    };
+
+    const localChunks: Uint8Array[] = [];
+    const centralChunks: Uint8Array[] = [];
+    let offset = 0;
+
+    for (const entry of entries) {
+      const nameBytes = encoder.encode(entry.path.replace(/^\/+/, ''));
+      const dataBytes = encoder.encode(entry.content);
+      const crc = crc32(dataBytes);
+
+      const localHeader = new Uint8Array(30 + nameBytes.length);
+      const ldv = new DataView(localHeader.buffer);
+      ldv.setUint32(0, 0x04034b50, true);
+      ldv.setUint16(4, 20, true);
+      ldv.setUint16(6, 0x0800, true);
+      ldv.setUint16(8, 0, true);
+      ldv.setUint16(10, 0, true);
+      ldv.setUint16(12, 0, true);
+      ldv.setUint32(14, crc, true);
+      ldv.setUint32(18, dataBytes.length, true);
+      ldv.setUint32(22, dataBytes.length, true);
+      ldv.setUint16(26, nameBytes.length, true);
+      ldv.setUint16(28, 0, true);
+      localHeader.set(nameBytes, 30);
+
+      localChunks.push(localHeader, dataBytes);
+
+      const centralHeader = new Uint8Array(46 + nameBytes.length);
+      const cdv = new DataView(centralHeader.buffer);
+      cdv.setUint32(0, 0x02014b50, true);
+      cdv.setUint16(4, 20, true);
+      cdv.setUint16(6, 20, true);
+      cdv.setUint16(8, 0x0800, true);
+      cdv.setUint16(10, 0, true);
+      cdv.setUint16(12, 0, true);
+      cdv.setUint16(14, 0, true);
+      cdv.setUint32(16, crc, true);
+      cdv.setUint32(20, dataBytes.length, true);
+      cdv.setUint32(24, dataBytes.length, true);
+      cdv.setUint16(28, nameBytes.length, true);
+      cdv.setUint16(30, 0, true);
+      cdv.setUint16(32, 0, true);
+      cdv.setUint16(34, 0, true);
+      cdv.setUint16(36, 0, true);
+      cdv.setUint32(38, 0, true);
+      cdv.setUint32(42, offset, true);
+      centralHeader.set(nameBytes, 46);
+
+      centralChunks.push(centralHeader);
+      offset += localHeader.length + dataBytes.length;
+    }
+
+    const centralSize = centralChunks.reduce((acc, c) => acc + c.length, 0);
+    const eocd = new Uint8Array(22);
+    const edv = new DataView(eocd.buffer);
+    edv.setUint32(0, 0x06054b50, true);
+    edv.setUint16(4, 0, true);
+    edv.setUint16(6, 0, true);
+    edv.setUint16(8, entries.length, true);
+    edv.setUint16(10, entries.length, true);
+    edv.setUint32(12, centralSize, true);
+    edv.setUint32(16, offset, true);
+    edv.setUint16(20, 0, true);
+
+    const parts: BlobPart[] = [...localChunks, ...centralChunks, eocd].map(
+      (u8) => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer
+    );
+    return new Blob(parts, { type: 'application/zip' });
+  };
+
+  const handleExportProjectZip = () => {
     if (!activeProject) return;
-    const blob = new Blob([JSON.stringify(activeProject, null, 2)], { type: 'application/json' });
+    const filesToZip = [
+      ...activeProject.files.map((f) => ({ path: f.path, content: f.content })),
+      {
+        path: 'nawakai-project.json',
+        content: JSON.stringify(
+          {
+            id: activeProject.id,
+            name: activeProject.name,
+            type: activeProject.type,
+            goal: activeProject.goal,
+            updatedAt: activeProject.updatedAt,
+          },
+          null,
+          2
+        ),
+      },
+    ];
+    const blob = buildProjectZipBlob(filesToZip);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${activeProject.name.toLowerCase().replace(/\s+/g, '-')}-project.json`;
+    const slug = activeProject.name.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'nawakai-studio';
+    a.download = `${slug}.zip`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Ekspor metadata project selesai.');
+    showToast(`Proyek diekspor ke ${slug}.zip`);
   };
 
   const activeFile = activeProject?.files.find((f) => f.path === selectedFilePath) ?? activeProject?.files[0];
@@ -709,10 +814,10 @@ export const StudioView: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setOpenStudioMenu(false);
-                      handleExportProjectJson();
-                    }}
+                      onClick={() => {
+                        setOpenStudioMenu(false);
+                        handleExportProjectZip();
+                      }}
                     className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
                   >
                     <Download style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />

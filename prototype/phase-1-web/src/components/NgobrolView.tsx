@@ -312,6 +312,7 @@ export const NgobrolView: React.FC = () => {
     cancelReplyGeneration,
     setPreviewArtifact,
     createRoutedTask,
+    createStudioProject,
     library,
     settings,
     updateSettings,
@@ -570,6 +571,36 @@ export const NgobrolView: React.FC = () => {
     void triggerHapticLight(reducedMotion);
     const finalPrompt =
       text || `Periksa ${attachments.map((a) => a.name).join(', ')}`;
+
+    const isCloneRequest =
+      /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(finalPrompt) ||
+      (settings.nawakCloneEnabled && /\b(buat|bangun|tirukan|mirip|aplikasi|web)\b/i.test(finalPrompt));
+
+    if (isCloneRequest) {
+      createStudioProject({
+        name: finalPrompt.replace(/\s+/g, ' ').slice(0, 32),
+        type: /android|apk|kotlin|compose/i.test(finalPrompt) ? 'android' : 'web',
+        goal: finalPrompt.includes('Nawak Clone')
+          ? finalPrompt
+          : `Nawak Clone (11 tahap): ${finalPrompt}`,
+        template: 'Modern Storefront Web',
+        planSteps: [
+          '01 Recon & Architect',
+          '02 Design System & Layout',
+          '03 Components, QA & Deploy',
+        ],
+        originSurface: 'Ngobrol',
+      });
+      setInputText('');
+      setActiveSuggestionId(null);
+      setIsMultiline(false);
+      setAttachments([]);
+      setAttachSheetOpen(false);
+      setAttachSubPanel('none');
+      setSimulateNextError(false);
+      return;
+    }
+
     let targetConvId = activeConv?.id;
     if (!targetConvId) {
       targetConvId = createNewChat();

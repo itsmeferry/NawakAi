@@ -40,6 +40,21 @@ const SECRET_LEAK_REGEX = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Z
 
 export function buildContextualStudioSteps(prompt: string): string[] {
   const lower = prompt.toLowerCase();
+  if (/(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/.test(lower)) {
+    return [
+      '01 Recon · Memetakan struktur & komponen target...',
+      '02 Architect · Merancang arsitektur antarmuka & data...',
+      '03 Design System · Menentukan palet, tema & tipografi...',
+      '04 Layout · Menyusun kerangka grid & navigasi...',
+      '05 Components · Membangun elemen UI interaktif...',
+      '06 State & Flow · Menghubungkan interaksi pengguna...',
+      '07 Responsive · Menyelaraskan tampilan mobile & desktop...',
+      '08 Content · Mengisi data nyata & salinan lokal...',
+      '09 QA Check · Memeriksa konsistensi & aksesibilitas...',
+      '10 Polish · Menyempurnakan detail & transisi...',
+      '11 Deploy · Menyiapkan pratinjau siap coba...',
+    ];
+  }
   if (/android|kotlin|compose|jetpack|apk|material 3/.test(lower)) {
     return [
       'Merancang arsitektur Jetpack Compose...',
@@ -96,7 +111,7 @@ function detectModeLocally(prompt: string, requestedMode?: string): {
   }
   if (
     requestedMode === 'studio' ||
-    /(bangun aplikasi|buatkan website|proyek studio|android apk|refactor|arsitektur)/.test(lower)
+    /(bangun aplikasi|buatkan website|proyek studio|android apk|refactor|arsitektur|\bnawak\s*clone\b|\breplica\b|\bklon\b|clone\s*ui)/.test(lower)
   ) {
     return { mode: 'agentic_full', intent: 'studio' };
   }
@@ -125,6 +140,7 @@ export async function runMultiAgentOrchestrator(params: {
   userId: string;
   prompt: string;
   requestedMode?: 'ngobrol' | 'studio' | 'research' | 'voice';
+  onPhase?: (phase: 'orchestrator' | 'planner' | 'specialist' | 'qa') => void;
 }): Promise<OrchestratorRunResult> {
   const runId = `run_${crypto.randomUUID().slice(0, 10)}`;
   const trace: OrchestratorStepTrace[] = [];
@@ -183,6 +199,7 @@ export async function runMultiAgentOrchestrator(params: {
   }
 
   // agentic_full: Orchestrator -> Planner -> Specialist -> QA Reviewer (maxAgentLoops: 5)
+  params.onPhase?.('orchestrator');
   const maxAgentLoops = 5;
   const tOrch = Date.now();
   trace.push({
@@ -192,6 +209,7 @@ export async function runMultiAgentOrchestrator(params: {
     durationMs: Math.max(1, Date.now() - tOrch),
   });
 
+  params.onPhase?.('planner');
   const tPlan = Date.now();
   trace.push({
     agent: 'Planner',
@@ -208,10 +226,14 @@ export async function runMultiAgentOrchestrator(params: {
   let citations: OrchestratorRunResult['citations'];
   let qaResult = { approved: false, notes: [] as string[] };
   let loopsUsed = 0;
+  const isNawakClone = /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(
+    params.prompt
+  );
 
   while (loopsUsed < maxAgentLoops && !qaResult.approved) {
     loopsUsed += 1;
     const tSpec = Date.now();
+    params.onPhase?.('specialist');
 
     if (intent === 'research') {
       const research = await runLiveWebResearch({ userId: params.userId, query: params.prompt });
@@ -225,9 +247,12 @@ export async function runMultiAgentOrchestrator(params: {
         durationMs: Math.max(1, Date.now() - tSpec),
       });
     } else {
+      const cloneGuidance = isNawakClone
+        ? '\n\n[Mode Nawak Clone 11 Tahap: Rangkum hasil 11 tahap (01 Recon, 02 Architect, 03 Design System, 04 Layout, 05 Components, 06 State & Flow, 07 Responsive, 08 Content, 09 QA Check, 10 Polish, 11 Deploy) lalu berikan implementasi aplikasi web lengkap dan interaktif dalam satu blok ```html (HTML + CSS + JS) agar langsung bisa dicoba di Preview.]'
+        : '';
       const studioGuidance =
         intent === 'studio'
-          ? '\n\n[Instruksi NawakStudio: Balas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok ```html yang utuh dan interaktif (HTML + CSS + JS). Untuk Android sertakan blok ```kotlin Jetpack Compose Material 3 dengan nama Composable dan layar nyata.]'
+          ? `\n\n[Instruksi NawakStudio: Balas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html yang utuh dan interaktif (HTML + CSS + JS). Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3 dengan nama Composable dan layar nyata.]${cloneGuidance}`
           : '';
       const res = await generateChatCompletion({
         userId: params.userId,
@@ -246,6 +271,7 @@ export async function runMultiAgentOrchestrator(params: {
       });
     }
 
+    params.onPhase?.('qa');
     const tQa = Date.now();
     qaResult = runIndependentQaReview(output, intent);
     trace.push({
