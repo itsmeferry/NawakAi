@@ -338,17 +338,17 @@ export const NgobrolView: React.FC = () => {
     attachments.length > 0 ||
     activeToolMode !== null;
 
-  // Smooth auto-grow (rows=1, stays 1-line pill when empty even on focus, grows up to 132px on multiline)
+  // Smooth auto-grow (rows=1, stays 1-line pill when empty even on focus, grows up to 140px on multiline)
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    const prevHeight = el.style.height || '38px';
+    const prevHeight = el.style.height || '40px';
     el.style.transition = 'none';
-    el.style.height = '38px';
+    el.style.height = '40px';
     const scrollH = el.scrollHeight;
-    const nextMultiline = inputText.includes('\n') || scrollH > 44;
+    const nextMultiline = inputText.includes('\n') || scrollH > 46;
     setIsMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
-    const nextHeight = Math.min(Math.max(scrollH, 38), 132);
+    const nextHeight = Math.min(Math.max(scrollH, 40), 140);
     el.style.height = prevHeight;
     void el.offsetHeight;
     el.style.transition = reducedMotion
@@ -483,9 +483,6 @@ export const NgobrolView: React.FC = () => {
     },
     onInfoToast: showToast,
   });
-
-  const _unusedFocusHelper = isComposerFocused;
-  void _unusedFocusHelper;
 
   const handleMicToggle = () => {
     void triggerHapticLight(reducedMotion);
@@ -1719,9 +1716,11 @@ export const NgobrolView: React.FC = () => {
                             {msgIdx === activeConv!.messages.length - 1 && !isActiveConvGenerating && (
                               <p
                                 style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-[11px] opacity-75 pt-0.5"
+                                className="text-[12px] opacity-80 pt-0.5 pb-1"
                               >
-                                NawakAi dapat membuat kesalahan. Periksa kembali informasi penting.
+                                {activeLanguage === 'en'
+                                  ? 'NawakAi can make mistakes.'
+                                  : 'NawakAi dapat membuat kesalahan.'}
                               </p>
                             )}
                           </>
@@ -2144,7 +2143,7 @@ export const NgobrolView: React.FC = () => {
         {hasMessages && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 nawak-bottom-fade"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 nawak-bottom-fade"
           />
         )}
         <div
@@ -2314,24 +2313,20 @@ export const NgobrolView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleToggleAttachSheet}
+                  data-focused={isComposerFocused ? 'true' : 'false'}
                   aria-label={attachSheetOpen ? t.closeLabel : t.attachFile}
                   aria-expanded={attachSheetOpen}
                   style={
                     attachSheetOpen
                       ? {
                           backgroundColor: 'var(--md-primary-container)',
-                          borderColor: 'var(--md-primary)',
                           color: 'var(--md-on-primary-container)',
-                          boxShadow: '0 6px 20px -6px rgba(0, 0, 0, 0.24)',
                         }
                       : {
-                          backgroundColor: 'var(--md-surface-container-high)',
-                          borderColor: 'var(--md-outline-variant)',
                           color: 'var(--md-on-surface)',
-                          boxShadow: '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
                         }
                   }
-                  className="pointer-events-auto self-center w-[52px] h-[52px] rounded-full border inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                  className="pointer-events-auto self-center nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
                 >
                   <Plus
                     style={{
@@ -2340,13 +2335,14 @@ export const NgobrolView: React.FC = () => {
                         ? 'none'
                         : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
-                    className="w-[22px] h-[22px] stroke-[2]"
+                    className="w-6 h-6 stroke-[1.9]"
                   />
                 </button>
 
                 <div
                   ref={composerBoxRef}
                   data-no-drawer-swipe="true"
+                  data-focused={isComposerFocused ? 'true' : 'false'}
                   data-expanded={isComposerExpanded ? 'true' : 'false'}
                   onClick={(e) => {
                     if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
@@ -2363,15 +2359,8 @@ export const NgobrolView: React.FC = () => {
                       setIsComposerFocused(false);
                     }
                   }}
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-high)',
-                    borderColor: isComposerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                    boxShadow: isComposerFocused
-                      ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                      : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
-                  }}
-                  className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col justify-center overflow-hidden"
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 flex flex-col justify-center overflow-hidden"
                 >
                   {/* Compact Attachment & Active Tool Strip (only when non-empty) */}
                   {(attachments.length > 0 || activeToolMode !== null) && (
@@ -2428,8 +2417,7 @@ export const NgobrolView: React.FC = () => {
                       {inputText.length === 0 && (
                         <span
                           aria-hidden="true"
-                          style={{ color: 'var(--md-on-surface)' }}
-                          className="pointer-events-none absolute top-[7px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
+                          className="nawak-composer-placeholder pointer-events-none absolute overflow-hidden"
                         >
                           <span className="block w-full truncate">{t.composerPlaceholder}</span>
                         </span>
@@ -2451,18 +2439,18 @@ export const NgobrolView: React.FC = () => {
                         }}
                         placeholder=""
                         aria-label={t.composerPlaceholder}
-                        style={{ height: '38px' }}
-                        className="nawak-composer-textarea relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-[7px] resize-none min-h-[38px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                        style={{ height: '40px' }}
+                        className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[40px] max-h-[140px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                       />
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0 pb-[1px]">
+                    <div className="flex items-center gap-1.5 shrink-0 pb-[1px]">
                       <button
                         type="button"
                         onClick={handleMicToggle}
                         aria-label={t.navVoice}
                         style={{ color: 'var(--md-on-surface)' }}
-                        className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                        className="w-10 h-10 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
                       >
                         <svg
                           viewBox="0 0 24 24"
@@ -2489,7 +2477,7 @@ export const NgobrolView: React.FC = () => {
                             backgroundColor: 'var(--md-surface-container-highest)',
                             color: 'var(--md-on-surface)',
                           }}
-                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
+                          className="w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
                         >
                           <Square className="w-3.5 h-3.5 fill-current" />
                         </button>
@@ -2502,9 +2490,9 @@ export const NgobrolView: React.FC = () => {
                             backgroundColor: 'var(--md-primary)',
                             color: 'var(--md-on-primary)',
                           }}
-                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          className="w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                         >
-                          <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
+                          <ArrowUp className="w-5 h-5 stroke-[2.25]" />
                         </button>
                       ) : (
                         <button
@@ -2514,22 +2502,21 @@ export const NgobrolView: React.FC = () => {
                             navigate('voice');
                           }}
                           aria-label="Buka NawakVoice"
-                          style={{
-                            backgroundColor: 'var(--md-primary)',
-                            color: 'var(--md-on-primary)',
-                          }}
-                          className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                          className="nawak-voice-orb-idle w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                         >
                           <svg
                             viewBox="0 0 24 24"
-                            fill="currentColor"
-                            className="w-[19px] h-[19px]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                            className="w-[21px] h-[21px]"
                             aria-hidden="true"
                           >
-                            <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
-                            <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
-                            <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
-                            <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                            <line x1="6" y1="10" x2="6" y2="14" />
+                            <line x1="10" y1="6.5" x2="10" y2="17.5" />
+                            <line x1="14" y1="8.5" x2="14" y2="15.5" />
+                            <line x1="18" y1="10.5" x2="18" y2="13.5" />
                           </svg>
                         </button>
                       )}

@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.8-beta` (Build `41`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.9-beta` (Build `42`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.8-beta` / Build `41`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.9-beta` / Build `42`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,11 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.9-beta (Build 42)
+
+- **Chatbox Composer v4 & Glass Surface Tanpa Border (`nawakai-android17-m3-expressive.css`, `index.css`, `NgobrolView.tsx`, `StudioWorkspaceView.tsx`)**: Meningkatkan kapsul komposer mengambang menjadi *frosted glass* tanpa border (`56px` idle `rounded-[28px]` → `64px` fokus `rounded-[32px]` / multiline `rounded-[26px]`) dengan lebar horizontal konstan bebas pergeseran, tombol `+` terpisah konstan `54×54px` di sisi kiri, tipografi `16px → 16.5px` rata tengah vertikal, tombol Voice/Send/Stop `44px` (orb `#232244` / `#c4d7ff` di mode gelap dengan bar suara `1.6px`), Mic `40px`, serta *radial halo* halus di dock bawah.
+- **Penempatan Disclaimer Ringkas Ala Gemini (`NgobrolView.tsx`)**: Memendekkan teks disclaimer menjadi `"NawakAi dapat membuat kesalahan."` dan menempelkannya tepat di bawah baris aksi pesan AI terbaru di dalam area scroll percakapan sehingga ikut bergulir alami dan tidak menutupi chatbox.
 
 ## Pembaruan Terbaru v0.11.8-beta (Build 41)
 

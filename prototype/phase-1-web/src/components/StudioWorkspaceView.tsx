@@ -605,13 +605,13 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   useLayoutEffect(() => {
     const el = composerTextareaRef.current;
     if (!el) return;
-    const prevHeight = el.style.height || '38px';
+    const prevHeight = el.style.height || '40px';
     el.style.transition = 'none';
-    el.style.height = '38px';
+    el.style.height = '40px';
     const scrollH = el.scrollHeight;
-    const nextMultiline = composerText.includes('\n') || scrollH > 44;
+    const nextMultiline = composerText.includes('\n') || scrollH > 46;
     setIsWorkspaceMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
-    const nextHeight = Math.min(Math.max(scrollH, 38), 132);
+    const nextHeight = Math.min(Math.max(scrollH, 40), 140);
     el.style.height = prevHeight;
     void el.offsetHeight;
     el.style.transition = reducedMotion
@@ -1233,7 +1233,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               {messages.length > 0 && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28 nawak-bottom-fade"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-32 nawak-bottom-fade"
                 />
               )}
               <div
@@ -1245,38 +1245,28 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                 <div className="flex items-center gap-2.5 w-full min-w-0">
                   <button
                     type="button"
+                    data-focused={composerFocused ? 'true' : 'false'}
                     onClick={() => {
                       void triggerHapticLight(reducedMotion);
                       setFilesDrawerOpen(true);
                     }}
                     aria-label="Lihat berkas proyek"
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-high)',
-                      borderColor: 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                      boxShadow: '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
-                    }}
-                    className="pointer-events-auto self-center w-[52px] h-[52px] rounded-full border inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="pointer-events-auto self-center nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
                   >
-                    <Plus className="w-[22px] h-[22px] stroke-[2]" />
+                    <Plus className="w-6 h-6 stroke-[1.9]" />
                   </button>
 
                   <div
+                    data-focused={composerFocused ? 'true' : 'false'}
                     data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
                     onClick={(e) => {
                       if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
                         composerTextareaRef.current?.focus({ preventScroll: true });
                       }
                     }}
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-high)',
-                      borderColor: composerFocused ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                      boxShadow: composerFocused
-                        ? '0 8px 28px -6px rgba(0, 0, 0, 0.28)'
-                        : '0 4px 18px -4px rgba(0, 0, 0, 0.2)',
-                    }}
-                    className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 border flex flex-col justify-center overflow-hidden"
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 flex flex-col justify-center overflow-hidden"
                   >
                     <div
                       className={`flex gap-1.5 w-full min-w-0 ${
@@ -1287,8 +1277,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                         {composerText.length === 0 && (
                           <span
                             aria-hidden="true"
-                            style={{ color: 'var(--md-on-surface)' }}
-                            className="pointer-events-none absolute top-[7px] left-0 right-0 text-[15.5px] leading-6 opacity-60 overflow-hidden"
+                            className="nawak-composer-placeholder pointer-events-none absolute overflow-hidden"
                           >
                             <span className="block w-full truncate">
                               {activeLanguage === 'en'
@@ -1316,12 +1305,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                               ? 'Describe a change or feature...'
                               : 'Tulis revisi atau fitur baru...'
                           }
-                          style={{ height: '38px' }}
-                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent text-[15.5px] leading-6 py-[7px] resize-none min-h-[38px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                          style={{ height: '40px' }}
+                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[40px] max-h-[140px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                         />
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0 pb-[1px]">
+                      <div className="flex items-center gap-1.5 shrink-0 pb-[1px]">
                         {isGenerating ? (
                           <button
                             type="button"
@@ -1337,7 +1326,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                               backgroundColor: 'var(--md-surface-container-highest)',
                               color: 'var(--md-on-surface)',
                             }}
-                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
+                            className="w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
                           >
                             <span className="w-3.5 h-3.5 rounded-[2px] bg-current block" />
                           </button>
@@ -1350,9 +1339,9 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                               backgroundColor: 'var(--md-primary)',
                               color: 'var(--md-on-primary)',
                             }}
-                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                            className="w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                           >
-                            <ArrowUp className="w-[19px] h-[19px] stroke-[2.4]" />
+                            <ArrowUp className="w-5 h-5 stroke-[2.25]" />
                           </button>
                         ) : (
                           <button
@@ -1362,22 +1351,21 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                               onOpenVoice();
                             }}
                             aria-label="Buka NawakVoice"
-                            style={{
-                              backgroundColor: 'var(--md-primary)',
-                              color: 'var(--md-on-primary)',
-                            }}
-                            className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                            className="nawak-voice-orb-idle w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                           >
                             <svg
                               viewBox="0 0 24 24"
-                              fill="currentColor"
-                              className="w-[19px] h-[19px]"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                              className="w-[21px] h-[21px]"
                               aria-hidden="true"
                             >
-                              <rect x="4.5" y="9" width="2.2" height="6" rx="1.1" />
-                              <rect x="9.1" y="4.5" width="2.2" height="15" rx="1.1" />
-                              <rect x="13.7" y="7.5" width="2.2" height="9" rx="1.1" />
-                              <rect x="18.3" y="10.5" width="2.2" height="3" rx="1.1" />
+                              <line x1="6" y1="10" x2="6" y2="14" />
+                              <line x1="10" y1="6.5" x2="10" y2="17.5" />
+                              <line x1="14" y1="8.5" x2="14" y2="15.5" />
+                              <line x1="18" y1="10.5" x2="18" y2="13.5" />
                             </svg>
                           </button>
                         )}

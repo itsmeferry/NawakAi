@@ -222,15 +222,30 @@
 }
 
 
-/* Soft bottom edge fade (rendered conditionally only when active messages exist) */
+/* Soft radial halo + bottom edge fade behind floating prompt pill */
 .nawak-bottom-fade {
-  background: linear-gradient(
-    to top,
-    var(--md-background) 0%,
-    color-mix(in srgb, var(--md-background) 84%, transparent) 46%,
-    color-mix(in srgb, var(--md-background) 34%, transparent) 78%,
-    transparent 100%
-  );
+  background: radial-gradient(
+      ellipse 68% 58% at 50% 82%,
+      color-mix(in srgb, var(--md-primary) 12%, transparent) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      to top,
+      var(--md-background) 58%,
+      color-mix(in srgb, var(--md-background) 78%, transparent) 84%,
+      transparent 100%
+    );
+}
+
+.nawak-voice-orb-idle {
+  background-color: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.dark .nawak-voice-orb-idle,
+[data-theme="dark"] .nawak-voice-orb-idle {
+  background-color: #232244;
+  color: #c4d7ff;
 }
 
 .nawak-drawer-bottom-fade {
