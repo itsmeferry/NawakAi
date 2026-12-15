@@ -1,16 +1,20 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
-  Check,
   ChevronDown,
   ChevronUp,
   Code2,
+  Copy,
   Eye,
   FileCode2,
   Loader2,
   MessageSquare,
+  Monitor,
   Plus,
+  RotateCcw,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -21,6 +25,7 @@ import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
 import type { StudioProject } from '../types/nawakai';
 import { triggerHapticLight } from '../utils/nativeBridge';
 import { GeminiRichContent } from './GeminiRichContent';
+import { StudioPreviewStage } from './StudioPreviewStage';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
 
 interface ThinkingStep {
@@ -222,23 +227,182 @@ function buildPreviewHtml(project: StudioProject): string | null {
   return null;
 }
 
+async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+const TOOL_STEP_PATTERN =
+  /menulis|membuat|memvalidasi|memeriksa|file|screen|build|komponen|write|create|check/i;
+
+const ThinkingTimeline: React.FC<{
+  isGenerating?: boolean;
+  headerLabel: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  steps: ThinkingStep[];
+  filesCount: number;
+  onOpenFiles: () => void;
+}> = ({
+  isGenerating = false,
+  headerLabel,
+  isOpen,
+  onToggle,
+  steps,
+  filesCount,
+  onOpenFiles,
+}) => (
+  <div className="space-y-2">
+    <button
+      type="button"
+      onClick={onToggle}
+      style={{ color: 'var(--md-on-surface)' }}
+      className="inline-flex items-center gap-2 py-1 text-left text-xs font-semibold transition-[opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-85 touch-manipulation"
+    >
+      <Sparkles
+        style={{ color: 'var(--md-primary)' }}
+        className={`w-4 h-4 shrink-0 ${isGenerating ? 'animate-pulse' : ''}`}
+      />
+      <span className="truncate">{headerLabel}</span>
+      {isOpen ? (
+        <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-70" />
+      ) : (
+        <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+      )}
+    </button>
+
+    {isOpen && (
+      <div className="relative pl-7 pt-1 pb-0.5 space-y-2.5 before:content-[''] before:absolute before:left-[10px] before:top-2 before:bottom-2 before:w-[1.5px] before:bg-[var(--md-outline-variant)]">
+        {steps.map((step, idx) => {
+          const isToolStep = TOOL_STEP_PATTERN.test(step.label);
+          return (
+            <div
+              key={idx}
+              style={{
+                color:
+                  step.status === 'active'
+                    ? 'var(--md-on-surface)'
+                    : 'var(--md-on-surface-variant)',
+              }}
+              className="relative text-xs leading-relaxed"
+            >
+              <span
+                style={{ backgroundColor: 'var(--md-background)' }}
+                className="absolute -left-[27px] top-[1px] w-5 h-5 rounded-full flex items-center justify-center"
+              >
+                {step.status === 'active' ? (
+                  <Loader2
+                    style={{ color: 'var(--md-primary)' }}
+                    className="w-3.5 h-3.5 animate-spin"
+                  />
+                ) : isToolStep ? (
+                  <Monitor
+                    style={{
+                      color:
+                        step.status === 'done'
+                          ? 'var(--md-primary)'
+                          : 'var(--md-on-surface-variant)',
+                    }}
+                    className="w-3.5 h-3.5"
+                  />
+                ) : (
+                  <span
+                    style={{
+                      backgroundColor:
+                        step.status === 'done'
+                          ? 'var(--md-primary)'
+                          : 'var(--md-outline-variant)',
+                    }}
+                    className="w-1.5 h-1.5 rounded-full"
+                  />
+                )}
+              </span>
+              <span className={step.status === 'active' ? 'font-medium' : ''}>
+                {step.label}
+              </span>
+            </div>
+          );
+        })}
+
+        {filesCount > 0 && (
+          <button
+            type="button"
+            onClick={onOpenFiles}
+            className="relative flex items-center text-left group pt-0.5 touch-manipulation"
+          >
+            <span
+              style={{ backgroundColor: 'var(--md-background)' }}
+              className="absolute -left-[27px] top-[1px] w-5 h-5 rounded-full flex items-center justify-center"
+            >
+              <FileCode2
+                style={{ color: 'var(--md-primary)' }}
+                className="w-3.5 h-3.5"
+              />
+            </span>
+            <span
+              style={{ color: 'var(--md-primary)' }}
+              className="text-xs font-medium group-hover:underline"
+            >
+              Files ({filesCount})
+            </span>
+          </button>
+        )}
+      </div>
+    )}
+  </div>
+);
+
 const WorkspaceMessageList = memo(
   ({
     messages,
     expandedProgressId,
+    filesCount,
+    isGenerating,
     onToggleProgress,
+    onOpenFiles,
+    onRegenerate,
     onToast,
   }: {
     messages: WorkspaceMessage[];
     expandedProgressId: string | null;
+    filesCount: number;
+    isGenerating: boolean;
     onToggleProgress: (id: string) => void;
+    onOpenFiles: () => void;
+    onRegenerate: (id: string) => void;
     onToast: (message: string) => void;
   }) => {
+    const [expandedUserIds, setExpandedUserIds] = useState<Record<string, boolean>>({});
+    const [feedbackById, setFeedbackById] = useState<Record<string, 'up' | 'down' | undefined>>({});
+
     return (
       <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-4 pb-6 space-y-5">
         {messages.map((msg) => {
           if (msg.role === 'user') {
             const isMulti = msg.text.includes('\n') || msg.text.length > 42;
+            const isCollapsible = msg.text.length > 110 || msg.text.split('\n').length > 3;
+            const isUserExpanded = Boolean(expandedUserIds[msg.id]);
+
             return (
               <div key={msg.id} className="flex justify-end">
                 <div
@@ -247,11 +411,37 @@ const WorkspaceMessageList = memo(
                       'color-mix(in srgb, var(--md-surface-container-high) 84%, var(--md-primary-container))',
                     color: 'var(--md-on-surface)',
                   }}
-                  className={`w-fit max-w-[85%] sm:max-w-[76%] min-w-0 text-sm sm:text-[15px] leading-[1.55] whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${
+                  className={`relative w-fit max-w-[85%] sm:max-w-[76%] min-w-0 text-sm sm:text-[15px] leading-[1.55] ${
                     isMulti ? 'rounded-[20px] px-4 py-3' : 'rounded-[22px] px-4 py-2.5'
                   }`}
                 >
-                  {msg.text}
+                  <div
+                    className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${
+                      isCollapsible ? (isUserExpanded ? 'pr-7' : 'line-clamp-3 pr-7') : ''
+                    }`}
+                  >
+                    {msg.text}
+                  </div>
+                  {isCollapsible && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedUserIds((prev) => ({
+                          ...prev,
+                          [msg.id]: !prev[msg.id],
+                        }))
+                      }
+                      aria-label={isUserExpanded ? 'Lipat pesan' : 'Tampilkan seluruh pesan'}
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="absolute bottom-2 right-2.5 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                    >
+                      {isUserExpanded ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -259,64 +449,24 @@ const WorkspaceMessageList = memo(
 
           const hasSteps = Boolean(msg.steps && msg.steps.length > 0);
           const isExpanded = expandedProgressId === msg.id;
+          const feedback = feedbackById[msg.id];
 
           return (
             <div key={msg.id} className="space-y-3">
               {hasSteps && (
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-low)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="rounded-2xl border overflow-hidden nawak-card-surface"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onToggleProgress(msg.id)}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left"
-                  >
-                    <span className="inline-flex items-center gap-2 text-xs font-semibold min-w-0">
-                      <Sparkles
-                        style={{ color: 'var(--md-primary)' }}
-                        className="w-3.5 h-3.5 shrink-0"
-                      />
-                      <span className="truncate">
-                        {msg.durationSec
-                          ? `Selesai dalam ${msg.durationSec.toFixed(1)} dtk`
-                          : 'Ringkasan proses'}
-                      </span>
-                    </span>
-                    {isExpanded ? (
-                      <ChevronUp className="w-4 h-4 shrink-0 opacity-70" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4 shrink-0 opacity-70" />
-                    )}
-                  </button>
-                  {isExpanded && (
-                    <div
-                      style={{ borderColor: 'var(--md-outline-variant)' }}
-                      className="px-3.5 pb-3 pt-2 border-t space-y-1.5"
-                    >
-                      {msg.steps!.map((step, idx) => (
-                        <div
-                          key={idx}
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="flex items-center gap-2 text-xs"
-                        >
-                          <Check
-                            style={{
-                              color:
-                                step.status === 'done' ? 'var(--md-primary)' : 'var(--md-outline)',
-                            }}
-                            className="w-3.5 h-3.5 shrink-0"
-                          />
-                          <span>{step.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <ThinkingTimeline
+                  isGenerating={false}
+                  headerLabel={
+                    msg.durationSec
+                      ? `Selesai dalam ${msg.durationSec.toFixed(1)} dtk`
+                      : 'Ringkasan proses'
+                  }
+                  isOpen={isExpanded}
+                  onToggle={() => onToggleProgress(msg.id)}
+                  steps={msg.steps!}
+                  filesCount={filesCount}
+                  onOpenFiles={onOpenFiles}
+                />
               )}
               {msg.isError ? (
                 <div
@@ -326,7 +476,69 @@ const WorkspaceMessageList = memo(
                   {msg.text}
                 </div>
               ) : (
-                <GeminiRichContent text={msg.text} onToast={onToast} />
+                <>
+                  <GeminiRichContent text={msg.text} onToast={onToast} />
+                  <div
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="flex items-center gap-1 pt-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void copyTextSafe(msg.text).then((ok) => {
+                          if (ok) onToast('Tersalin ke papan klip');
+                        });
+                      }}
+                      aria-label="Salin jawaban"
+                      title="Salin"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFeedbackById((prev) => ({
+                          ...prev,
+                          [msg.id]: prev[msg.id] === 'up' ? undefined : 'up',
+                        }))
+                      }
+                      aria-label="Suka jawaban ini"
+                      aria-pressed={feedback === 'up'}
+                      title="Membantu"
+                      style={feedback === 'up' ? { color: 'var(--md-primary)' } : undefined}
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFeedbackById((prev) => ({
+                          ...prev,
+                          [msg.id]: prev[msg.id] === 'down' ? undefined : 'down',
+                        }))
+                      }
+                      aria-label="Kurang sesuai"
+                      aria-pressed={feedback === 'down'}
+                      title="Kurang sesuai"
+                      style={feedback === 'down' ? { color: 'var(--md-primary)' } : undefined}
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                    >
+                      <ThumbsDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isGenerating}
+                      onClick={() => onRegenerate(msg.id)}
+                      aria-label="Buat ulang jawaban"
+                      title="Buat ulang"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 disabled:opacity-40 disabled:pointer-events-none touch-manipulation"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           );
@@ -361,6 +573,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const [newFileModal, setNewFileModal] = useState(false);
   const [newFileName, setNewFileName] = useState('');
   const [expandedProgressId, setExpandedProgressId] = useState<string | null>(null);
+  const [liveTimelineOpen, setLiveTimelineOpen] = useState(true);
   const [previewReadyToast, setPreviewReadyToast] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState('');
@@ -459,6 +672,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       }));
 
       setIsGenerating(true);
+      setLiveTimelineOpen(true);
       setPreviewReadyToast(false);
       setConnectionStatus('Menghubungkan ke Studio Agent...');
       setLiveSteps(currentSteps);
@@ -856,6 +1070,26 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     void runStudioAgent(text);
   };
 
+  const handleRegenerate = useCallback(
+    (assistantMessageId: string) => {
+      if (isGenerating) return;
+      void triggerHapticLight(reducedMotion);
+      const targetIndex = messages.findIndex((m) => m.id === assistantMessageId);
+      let promptToRun = project.goal;
+      if (targetIndex > 0) {
+        for (let i = targetIndex - 1; i >= 0; i -= 1) {
+          if (messages[i].role === 'user') {
+            promptToRun = messages[i].text;
+            break;
+          }
+        }
+      }
+      setMessages((prev) => prev.filter((m) => m.id !== assistantMessageId));
+      void runStudioAgent(promptToRun);
+    },
+    [isGenerating, messages, project.goal, reducedMotion, runStudioAgent]
+  );
+
   const workspaceActions = useMemo<StudioWorkspaceActions>(
     () => ({
       openFiles: () => setFilesDrawerOpen(true),
@@ -946,67 +1180,28 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               <WorkspaceMessageList
                 messages={messages}
                 expandedProgressId={expandedProgressId}
+                filesCount={project.files.length}
+                isGenerating={isGenerating}
                 onToggleProgress={(id) =>
                   setExpandedProgressId((prev) => (prev === id ? null : id))
                 }
+                onOpenFiles={() => setFilesDrawerOpen(true)}
+                onRegenerate={handleRegenerate}
                 onToast={onToast}
               />
 
-              {/* Real-Time Dynamic Thinking Loader */}
+              {/* Real-Time Gemini Borderless Vertical Thinking Timeline */}
               {isGenerating && (
                 <div className="max-w-3xl mx-auto px-4 pb-6">
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-low)',
-                      borderColor: 'var(--md-outline-variant)',
-                      color: 'var(--md-on-surface)',
-                    }}
-                    className="rounded-2xl border p-3.5 space-y-2.5"
-                  >
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <Loader2
-                        style={{ color: 'var(--md-primary)' }}
-                        className="w-4 h-4 animate-spin shrink-0"
-                      />
-                      <span className="truncate">
-                        {connectionStatus || 'Menghubungkan ke Studio Agent...'}
-                      </span>
-                    </div>
-                    <div className="space-y-1.5 pl-1">
-                      {liveSteps.map((step, idx) => (
-                        <div
-                          key={idx}
-                          style={{
-                            color:
-                              step.status === 'active'
-                                ? 'var(--md-on-surface)'
-                                : 'var(--md-on-surface-variant)',
-                          }}
-                          className="flex items-center gap-2 text-xs"
-                        >
-                          {step.status === 'done' ? (
-                            <Check
-                              style={{ color: 'var(--md-primary)' }}
-                              className="w-3.5 h-3.5 shrink-0"
-                            />
-                          ) : step.status === 'active' ? (
-                            <Loader2
-                              style={{ color: 'var(--md-primary)' }}
-                              className="w-3.5 h-3.5 animate-spin shrink-0"
-                            />
-                          ) : (
-                            <span
-                              style={{ backgroundColor: 'var(--md-outline-variant)' }}
-                              className="w-2 h-2 rounded-full mx-[3px] shrink-0"
-                            />
-                          )}
-                          <span className={step.status === 'active' ? 'font-medium' : ''}>
-                            {step.label}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <ThinkingTimeline
+                    isGenerating
+                    headerLabel={connectionStatus || 'Sedang berpikir'}
+                    isOpen={liveTimelineOpen}
+                    onToggle={() => setLiveTimelineOpen((prev) => !prev)}
+                    steps={liveSteps}
+                    filesCount={project.files.length}
+                    onOpenFiles={() => setFilesDrawerOpen(true)}
+                  />
                 </div>
               )}
             </div>
@@ -1194,168 +1389,16 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             </div>
           </>
         ) : (
-          /* Full-Screen Preview Mode + Pinned Chat | Preview Pill */
+          /* Studio Preview v2: Multi-Device Stage + Floating Left Device Dock + Pinned Chat | Preview Pill */
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            <div className="flex-1 min-h-0 flex flex-col p-3 overflow-hidden">
-              {previewHtml ? (
-                <iframe
-                  title={`Preview ${project.name}`}
-                  sandbox="allow-scripts"
-                  srcDoc={previewHtml}
-                  className="w-full flex-1 min-h-0 rounded-2xl border bg-white"
-                  style={{ borderColor: 'var(--md-outline-variant)' }}
-                />
-              ) : project.type === 'android' ? (
-                <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto py-2">
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-surface-container-lowest)',
-                      borderColor: 'var(--md-outline)',
-                      color: 'var(--md-on-surface)',
-                    }}
-                    className="w-full max-w-[348px] min-h-[540px] rounded-[36px] border-[6px] flex flex-col overflow-hidden shadow-md"
-                  >
-                    <div
-                      style={{
-                        backgroundColor: 'var(--md-surface-container-low)',
-                        color: 'var(--md-on-surface)',
-                        borderColor: 'var(--md-outline-variant)',
-                      }}
-                      className="px-5 py-3.5 text-xs font-semibold border-b flex items-center justify-between"
-                    >
-                      <span className="truncate font-display text-sm">{project.name}</span>
-                      <span
-                        style={{
-                          backgroundColor: 'var(--md-primary-container)',
-                          color: 'var(--md-on-primary-container)',
-                        }}
-                        className="px-2 py-0.5 rounded-full text-[10px] shrink-0"
-                      >
-                        Material 3
-                      </span>
-                    </div>
-                    <div className="flex-1 p-4 space-y-3 overflow-y-auto">
-                      {androidScreens.length > 0 ? (
-                        androidScreens.map((sc, idx) => (
-                          <div
-                            key={idx}
-                            style={{
-                              backgroundColor: 'var(--md-surface-container)',
-                              borderColor: 'var(--md-outline-variant)',
-                            }}
-                            className="p-3.5 rounded-2xl border space-y-2.5"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="font-display font-semibold text-sm truncate">{sc.title}</div>
-                              <span
-                                style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-[10px] font-mono truncate max-w-[120px]"
-                              >
-                                {sc.filePath.split('/').pop()}
-                              </span>
-                            </div>
-
-                            {sc.hasTextField && (
-                              <div
-                                style={{
-                                  backgroundColor: 'var(--md-surface-container-low)',
-                                  borderColor: 'var(--md-outline-variant)',
-                                  color: 'var(--md-on-surface-variant)',
-                                }}
-                                className="px-3 py-2 rounded-xl border text-xs"
-                              >
-                                Kolom input interaktif...
-                              </div>
-                            )}
-
-                            {sc.texts.length > 0 && (
-                              <div className="space-y-1">
-                                {sc.texts.map((txt, tIdx) => (
-                                  <div
-                                    key={tIdx}
-                                    style={{ color: 'var(--md-on-surface)' }}
-                                    className="text-xs leading-snug"
-                                  >
-                                    {txt}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-
-                            {sc.buttons.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5 pt-1">
-                                {sc.buttons.map((btnLbl, bIdx) => (
-                                  <span
-                                    key={bIdx}
-                                    style={{
-                                      backgroundColor: 'var(--md-primary)',
-                                      color: 'var(--md-on-primary)',
-                                    }}
-                                    className="px-3 py-1 rounded-full text-[11px] font-semibold"
-                                  >
-                                    {btnLbl}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))
-                      ) : (
-                        <div
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="text-xs leading-relaxed p-3"
-                        >
-                          {isGenerating
-                            ? 'Sedang menunggu kode layar Android dari Studio Agent...'
-                            : 'Belum ada kode layar Compose yang dihasilkan. Kirim perintah di tab Chat atau cek menu ⋯ → Lihat Berkas Proyek.'}
-                        </div>
-                      )}
-                    </div>
-                    {androidScreens[0]?.navTabs && androidScreens[0].navTabs.length > 0 && (
-                      <div
-                        style={{
-                          backgroundColor: 'var(--md-surface-container-low)',
-                          borderColor: 'var(--md-outline-variant)',
-                        }}
-                        className="px-3 py-2.5 border-t flex items-center justify-around gap-1"
-                      >
-                        {androidScreens[0].navTabs.map((tab, i) => (
-                          <span
-                            key={i}
-                            style={
-                              i === 0
-                                ? {
-                                    backgroundColor: 'var(--md-primary-container)',
-                                    color: 'var(--md-on-primary-container)',
-                                  }
-                                : { color: 'var(--md-on-surface-variant)' }
-                            }
-                            className="px-2.5 py-1 rounded-full text-[10px] font-semibold truncate"
-                          >
-                            {tab}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div className="flex-1 min-h-0 flex items-center justify-center p-6 text-center">
-                  <div
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="max-w-sm space-y-2 text-xs leading-relaxed"
-                  >
-                    <div className="font-display font-semibold text-sm text-[var(--md-on-surface)]">
-                      {isGenerating ? 'Merakit hasil pratinjau...' : 'Belum ada HTML pratinjau'}
-                    </div>
-                    <p>
-                      Minta Studio Agent menghasilkan berkas HTML interaktif di tab Chat, atau buka
-                      menu ⋯ → Lihat Berkas Proyek untuk meninjau kode.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
+            <StudioPreviewStage
+              project={project}
+              previewHtml={previewHtml}
+              androidScreens={androidScreens}
+              isGenerating={isGenerating}
+              reducedMotion={reducedMotion}
+              onOpenFiles={() => setFilesDrawerOpen(true)}
+            />
 
             <div className="shrink-0 bg-transparent px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
               {renderModeTogglePill()}

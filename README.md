@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.7-beta` (Build `40`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.8-beta` (Build `41`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.7-beta` / Build `40`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.8-beta` / Build `41`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.8-beta (Build 41)
+
+- **Studio Preview v2 Multi-Device Stage & Floating Dock (`StudioPreviewStage.tsx`, `StudioWorkspaceView.tsx`)**: Menambahkan dock kapsul vertikal melayang di sisi kiri layar `Preview` (`56px`, frosted glass) berisi 4 pilihan perangkat (**HP** `390×844`, **Fold** 2-Pane dengan ikon SVG ponsel lipat dua panel + garis engsel tipis, **iPad** `4:3`, dan **Laptop** landscape wajib `16:10` lengkap dengan bar browser 3 titik & URL bar), tombol cepat `Kode`, serta tombol `Sembunyikan/Tampilkan Dock` untuk pratinjau penuh di HP.
+- **Render Pratinjau Proyek Langsung Tanpa Kotak Kosong (`StudioPreviewStage.tsx`)**: Menggantikan placeholder nama file statis dengan panggung `iframe` responsif yang merender proyek HTML maupun menyintesis antarmuka Material 3 / 2-Pane interaktif langsung dari berkas proyek Studio sesuai proporsi perangkat aktif.
+- **Studio Chat Bergaya Timeline Gemini & Bubble Lipat (`StudioWorkspaceView.tsx`)**: Mengubah panel proses berpikir di `Chat` Studio (baik saat *streaming* maupun selesai) menjadi timeline vertikal tanpa kotak pembatas dengan garis rel `1.5px`, ikon langkah aktif/tool/file yang menyatu rapi, baris klik `Files (N)`, bubble user panjang yang terlipat otomatis (`line-clamp-3`) dengan tombol `▾/▴`, serta bar aksi AI 1 baris (`Salin`, `👍`, `👎`, dan `Regenerate`).
 
 ## Pembaruan Terbaru v0.11.7-beta (Build 40)
 

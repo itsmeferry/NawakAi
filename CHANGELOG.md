@@ -18,6 +18,18 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.8-beta] - 2026-12-15
+
+### Changed
+- **Studio Preview v2 Multi-Device Stage & Floating Left Dock (`StudioPreviewStage.tsx`, `StudioWorkspaceView.tsx`):**
+  - Menambahkan dock kapsul vertikal melayang (`rounded-[28px]`, frosted glass `~56px`) di sisi kiri tab `Preview` berisi 4 mode perangkat (**HP** `390×844`, **Fold** 2-Pane dengan ikon SVG ponsel lipat dua panel + engsel tengah tipis bukan ikon buku, **iPad** `4:3`, dan **Laptop** landscape penuh `aspect-ratio: 16/10` lengkap dengan header bar browser 3 titik & URL bar).
+  - Menyertakan tombol `Kode` untuk membuka berkas proyek serta tombol `Sembunyikan/Tampilkan Dock` agar pratinjau di layar ponsel tetap lega tanpa halangan.
+  - Menghilangkan kotak kosong statis (`MainActivity.kt` / placeholder HTML kosong) dan menggantinya dengan panggung pratinjau responsif multi-perangkat yang merender HTML proyek maupun mensintesis pratinjau Material 3 / 2-Pane interaktif secara langsung di dalam `iframe`.
+- **Refactor Pane Chat Studio Ala Timeline Vertikal Gemini (`StudioWorkspaceView.tsx`):**
+  - Menambahkan lipat otomatis (`line-clamp-3`) dengan tombol `ChevronDown/ChevronUp` di pojok kanan bawah bubble user panjang (`> 110` karakter atau `> 3` baris) sambil mempertahankan gaya kapsul tonal lembut rata kanan.
+  - Mengganti kartu kotak proses berpikir (baik *live streaming* maupun riwayat selesai) menjadi timeline vertikal tanpa kotak langsung di atas `var(--md-background)` dengan rel kiri `1.5px`, indikator `Sparkles`, `Loader2`, `Monitor`, titik naratif, dan baris klik `Files (N)` di akhir rel.
+  - Menambahkan bar aksi AI 1 baris yang ringkas di bawah respons (`Copy`, `ThumbsUp`, `ThumbsDown`, dan `RotateCcw` *Regenerate*) (`v0.11.8-beta` / Build `41`).
+
 ## [0.11.7-beta] - 2026-12-15
 
 ### Changed
