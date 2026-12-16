@@ -8,6 +8,8 @@ import type {
   ThemeMode,
   VoicePersonaConfig,
   VoicePersonaId,
+  VoicePresetConfig,
+  VoicePresetId,
 } from '../types/nawakai';
 import { generateLocalAssistantPayload } from './intentRouter';
 import { MCP_TOOLS_CATALOG } from './omniRouteMcp';
@@ -64,6 +66,40 @@ export function getVoicePersonaConfig(personaId?: VoicePersonaId): VoicePersonaC
     return VOICE_PERSONAS[personaId];
   }
   return VOICE_PERSONAS.santai;
+}
+
+export const VOICE_PRESETS: Record<VoicePresetId, VoicePresetConfig> = {
+  nadia: {
+    id: 'nadia',
+    label: 'Nadia',
+    descId: 'Ramah & Natural',
+    descEn: 'Warm & Natural',
+    ttsPitch: 1.06,
+    ttsRateMultiplier: 1.0,
+  },
+  arga: {
+    id: 'arga',
+    label: 'Arga',
+    descId: 'Tegas & Jelas',
+    descEn: 'Crisp & Clear',
+    ttsPitch: 0.92,
+    ttsRateMultiplier: 1.04,
+  },
+  sena: {
+    id: 'sena',
+    label: 'Sena',
+    descId: 'Tenang & Hangat',
+    descEn: 'Calm & Soothing',
+    ttsPitch: 0.98,
+    ttsRateMultiplier: 0.96,
+  },
+};
+
+export function getVoicePresetConfig(presetId?: VoicePresetId): VoicePresetConfig {
+  if (presetId && presetId in VOICE_PRESETS) {
+    return VOICE_PRESETS[presetId];
+  }
+  return VOICE_PRESETS.nadia;
 }
 
 export function cleanSpeechChunk(raw: string): string {
@@ -761,7 +797,19 @@ export class VoiceBargeInMonitor {
           return;
         }
 
-        const threshold = Math.max(0.052, Math.min(0.11, baselineRms * 2.8 + 0.028));
+        let vadSetting = 0.35;
+        try {
+          const rawVad = Number(localStorage.getItem('nawakai_voice_vad_threshold_v1'));
+          if (Number.isFinite(rawVad) && rawVad >= 0.1 && rawVad <= 0.9) {
+            vadSetting = rawVad;
+          }
+        } catch {
+          // Ignore storage error
+        }
+        const threshold = Math.max(
+          0.045,
+          Math.min(0.16, baselineRms * (2.1 + vadSetting * 2.0) + vadSetting * 0.055)
+        );
         if (rms >= threshold) {
           lastAboveAt = now;
           if (voiceStartedAt === null) {

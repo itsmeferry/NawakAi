@@ -29,7 +29,6 @@ import {
   Mic,
   MonitorSmartphone,
   MoreHorizontal,
-  MoreVertical,
   Paperclip,
   PenLine,
   Plus,
@@ -230,6 +229,7 @@ export const NgobrolView: React.FC = () => {
   const studioNavTimerRef = useRef<number | null>(null);
 
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
+  const userScrolledUpRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerBoxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -358,6 +358,12 @@ export const NgobrolView: React.FC = () => {
   }, [inputText, attachments.length, activeToolMode, reducedMotion]);
 
   useEffect(() => {
+    userScrolledUpRef.current = false;
+    setShowScrollToBottom(false);
+  }, [activeConv?.id]);
+
+  useEffect(() => {
+    if (userScrolledUpRef.current) return;
     if (messageCount > 0) {
       messageVirtualizer.scrollToIndex(messageCount - 1, { align: 'end' });
     }
@@ -377,7 +383,9 @@ export const NgobrolView: React.FC = () => {
     const el = scrollViewportRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setShowScrollToBottom(distanceFromBottom > 140);
+    const scrolledUp = distanceFromBottom > 120;
+    userScrolledUpRef.current = scrolledUp;
+    setShowScrollToBottom(scrolledUp);
   };
 
   useEffect(() => {
@@ -407,6 +415,8 @@ export const NgobrolView: React.FC = () => {
     const text = (overrideText ?? inputText).trim();
     if ((!text && attachments.length === 0) || isActiveConvGenerating) return;
     void triggerHapticLight(reducedMotion);
+    userScrolledUpRef.current = false;
+    setShowScrollToBottom(false);
     const finalPrompt =
       text || `Periksa ${attachments.map((a) => a.name).join(', ')}`;
 
@@ -1538,7 +1548,7 @@ export const NgobrolView: React.FC = () => {
                               </div>
                             )}
 
-                            {/* Gemini Single-Row Minimalist Action Bar: 👍 👎 🔄 📋 ⋮ on left + 🔊 Speaker on right */}
+                            {/* Gemini Single-Row Minimalist Action Bar: 👍 👎 ↗ 📋 ⋯ on left + 🔊 Speaker on right */}
                             <div className="relative pt-0.5 flex items-center gap-0.5">
                               <button
                                 type="button"
@@ -1584,12 +1594,12 @@ export const NgobrolView: React.FC = () => {
 
                               <button
                                 type="button"
-                                onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
-                                aria-label="Buat ulang respons"
+                                onClick={() => void handleShare(msg.content)}
+                                aria-label="Bagikan balasan"
                                 style={{ color: 'var(--md-on-surface-variant)' }}
                                 className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
                               >
-                                <RefreshCw className="w-4 h-4" />
+                                <Share2 className="w-4 h-4" />
                               </button>
 
                               <button
@@ -1620,7 +1630,7 @@ export const NgobrolView: React.FC = () => {
                                 style={{ color: 'var(--md-on-surface-variant)' }}
                                 className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
                               >
-                                <MoreVertical className="w-4 h-4" />
+                                <MoreHorizontal className="w-4 h-4" />
                               </button>
 
                               <button
@@ -1682,15 +1692,15 @@ export const NgobrolView: React.FC = () => {
                                       type="button"
                                       onClick={() => {
                                         setOpenMoreMsgId(null);
-                                        void handleShare(msg.content);
+                                        regenerateAssistantMessage(activeConv!.id, msg.id);
                                       }}
                                       className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
                                     >
-                                      <Share2
+                                      <RefreshCw
                                         style={{ color: 'var(--md-primary)' }}
                                         className="w-4 h-4 shrink-0"
                                       />
-                                      <span className="truncate">Bagikan balasan</span>
+                                      <span className="truncate">Buat ulang respons</span>
                                     </button>
                                     <button
                                       type="button"
@@ -2151,24 +2161,40 @@ export const NgobrolView: React.FC = () => {
           className="nawak-composer-shell nawak-chat-column relative"
         >
           {/* Floating Scroll-to-Bottom Button anchored smoothly above composer */}
-          {hasMessages && showScrollToBottom && !attachSheetOpen && (
+          {hasMessages && (
             <button
               type="button"
               onClick={() => {
                 void triggerHapticLight(reducedMotion);
+                userScrolledUpRef.current = false;
+                setShowScrollToBottom(false);
                 messagesEndRef.current?.scrollIntoView({
                   behavior: reducedMotion ? 'auto' : 'smooth',
                 });
               }}
               aria-label="Gulir ke pesan terbaru"
+              aria-hidden={!showScrollToBottom || attachSheetOpen}
+              tabIndex={showScrollToBottom && !attachSheetOpen ? 0 : -1}
               style={{
-                backgroundColor: 'var(--md-surface-container-high)',
-                borderColor: 'var(--md-outline-variant)',
+                backgroundColor:
+                  'color-mix(in srgb, var(--md-surface-container-high) 88%, transparent)',
                 color: 'var(--md-on-surface)',
+                backdropFilter: 'blur(22px) saturate(155%)',
+                WebkitBackdropFilter: 'blur(22px) saturate(155%)',
+                boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.34)',
+                transform:
+                  showScrollToBottom && !attachSheetOpen
+                    ? 'translate3d(-50%, 0, 0) scale(1)'
+                    : 'translate3d(-50%, 10px, 0) scale(0.86)',
+                opacity: showScrollToBottom && !attachSheetOpen ? 1 : 0,
               }}
-              className="pointer-events-auto absolute left-1/2 -translate-x-1/2 -top-12 z-30 w-10 h-10 rounded-full border shadow-md inline-flex items-center justify-center nawak-card-surface touch-manipulation transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90"
+              className={`absolute left-1/2 -top-12 z-30 w-[38px] h-[38px] rounded-full border-0 inline-flex items-center justify-center touch-manipulation transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
+                showScrollToBottom && !attachSheetOpen
+                  ? 'pointer-events-auto'
+                  : 'pointer-events-none'
+              }`}
             >
-              <ArrowDown className="w-[18px] h-[18px]" />
+              <ArrowDown className="w-[18px] h-[18px] stroke-[1.9]" />
             </button>
           )}
 

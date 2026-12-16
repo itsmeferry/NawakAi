@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.9-beta` (Build `42`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.10-beta` (Build `43`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.9-beta` / Build `42`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.10-beta` / Build `43`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.10-beta (Build 43)
+
+- **Redesign UI/UX Settings, Profil, Notifikasi, App Drawer & Header (`SettingsViews.tsx`, `AppShell.tsx`, `HomeView.tsx`)**: Mengelompokkan **Pengaturan** menjadi 4 bagian kartu `rounded-[24px]` dengan header kembali melingkar, merapikan **Profil** dengan Hero Card 56px + *inline rename* + 3 grup menu, menghadirkan kartu **Notifikasi Sistem HP** beserta *bottom-sheet* konfirmasi `"Pengaturan Diperbarui!"`, serta membersihkan tombol `X` di Drawer dan *toggle* tema duplikat di Beranda.
+- **NawakVoice Settings Sheet & Preset Suara (`VoiceSettingsSheet.tsx`, `VoiceView.tsx`, `voiceStreamEngine.ts`)**: Menambahkan panel pengaturan suara lengkap (Gaya Bicara, Preset `Nadia`/`Arga`/`Sena`, Aktivasi Suara `Default`/`Isolation`/`Push-to-Talk`, Slider Kecepatan `0.8x–1.4x`, dan `Buka Aplikasi di Mode Suara`) di NawakVoice & Pengaturan.
+- **Smart Auto-Scroll, Tombol Gulir Frosted Glass & Action Bar Gemini (`NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `StudioView.tsx`)**: Menambahkan pengunci *auto-scroll* saat membaca pesan lama, tombol gulir ke bawah *frosted glass* tanpa border `38×38px`, unifikasi Chatbox v4 di **Studio Home**, serta menyamakan bar aksi respons AI (`👍`, `👎`, `↗`, `📋`, `⋯`, `🔊`) di Ngobrol dan Studio Workspace.
 
 ## Pembaruan Terbaru v0.11.9-beta (Build 42)
 

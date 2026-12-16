@@ -299,6 +299,17 @@ export type VoiceState =
   | 'ERROR';
 
 export type VoicePersonaId = 'santai' | 'fokus' | 'malam';
+export type VoicePresetId = 'nadia' | 'arga' | 'sena';
+export type VoiceActivationMode = 'default' | 'isolation' | 'push_to_talk';
+
+export interface VoicePresetConfig {
+  id: VoicePresetId;
+  label: string;
+  descId: string;
+  descEn: string;
+  ttsPitch: number;
+  ttsRateMultiplier: number;
+}
 
 export type NawakMascotExpression =
   | 'idle_calm'
@@ -512,10 +523,14 @@ export type MascotPalettePreset =
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
   voicePersona: VoicePersonaId;
+  voicePreset?: VoicePresetId;
+  voiceActivationMode?: VoiceActivationMode;
+  openAppInVoiceMode?: boolean;
   speechRate: number;
   voiceAlwaysOn: boolean;
   notificationsEnabled: boolean;
   taskAlertsEnabled: boolean;
+  voiceScheduleRemindersEnabled?: boolean;
   saveLocalHistory: boolean;
   dynamicColorPreview: boolean;
   dynamicSeedHex: string;

@@ -20,6 +20,7 @@ import {
   PinOff,
   Plus,
   Search,
+  Settings,
   SquarePen,
   Sun,
   Trash2,
@@ -417,16 +418,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         }
       : null;
 
-  const userInitials = useMemo(() => {
-    const trimmed = onboarding.nickname.trim();
-    if (!trimmed) return 'N';
-    const parts = trimmed.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-    return parts[0][0].toUpperCase();
-  }, [onboarding.nickname]);
-
   const renderDrawerContent = () => (
     <div
       style={{
@@ -483,19 +474,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               ) : (
                 <Moon className="w-[18px] h-[18px]" />
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(false)}
-              aria-label="Tutup menu"
-              style={{
-                backgroundColor: 'var(--md-surface-container-high)',
-                color: 'var(--md-on-surface-variant)',
-              }}
-              className="lg:hidden w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable"
-            >
-              <X className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
@@ -799,20 +777,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             }}
             aria-label={t.settingsTitle}
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 8%, transparent)',
-              borderColor: 'color-mix(in srgb, var(--md-on-surface) 14%, transparent)',
+              backgroundColor: 'var(--md-surface-container-high)',
+              color: 'var(--md-on-surface)',
             }}
-            className="w-[44px] h-[44px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-110 shrink-0"
+            className="w-[44px] h-[44px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-95 shrink-0"
           >
-            <span
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-              }}
-              className="w-[30px] h-[30px] rounded-full text-[11.5px] font-bold tracking-wide inline-flex items-center justify-center shadow-xs"
-            >
-              {userInitials}
-            </span>
+            <Settings className="w-5 h-5" />
           </button>
         </div>
       </div>
@@ -915,7 +885,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         }}
         className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden overflow-x-clip"
       >
-        {!isImmersive && route !== 'home' && (
+        {!isImmersive && route !== 'home' && route !== 'settings' && route !== 'profile' && (
           <header
             style={{
               backgroundColor: 'var(--md-surface)',

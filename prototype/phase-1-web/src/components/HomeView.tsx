@@ -6,10 +6,8 @@ import {
   Layers,
   Menu,
   MessageSquare,
-  Moon,
   Plus,
   Sparkles,
-  Sun,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
@@ -20,9 +18,7 @@ export const HomeView: React.FC = () => {
   const {
     onboarding,
     activeLanguage,
-    activeThemeResolved,
     reducedMotion,
-    setThemeMode,
     setDrawerOpen,
     conversations,
     projects,
@@ -144,23 +140,6 @@ export const HomeView: React.FC = () => {
         </button>
 
         <div className="flex items-center gap-2 shrink-0 justify-self-end">
-          <button
-            type="button"
-            onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
-            aria-label={t.toggleTheme}
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="min-h-[40px] min-w-[40px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-card-surface"
-          >
-            {activeThemeResolved === 'dark' ? (
-              <Sun className="w-4 h-4" />
-            ) : (
-              <Moon className="w-4 h-4" />
-            )}
-          </button>
           <button
             type="button"
             onClick={() => navigate('profile')}

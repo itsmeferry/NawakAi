@@ -1,6 +1,8 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowUp,
+  Check,
   ChevronDown,
   ChevronUp,
   Code2,
@@ -10,11 +12,14 @@ import {
   Loader2,
   MessageSquare,
   Monitor,
+  MoreHorizontal,
   Plus,
-  RotateCcw,
+  RefreshCw,
+  Share2,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  Volume2,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -23,6 +28,7 @@ import { DEFAULT_NATIVE_BFF_URL, getBffBaseUrl } from '../services/bffClient';
 import { requestOmniRouteChatCompletions } from '../services/omnirouteService';
 import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
 import type { StudioProject } from '../types/nawakai';
+import { SPEECH_LOCALES } from '../utils/i18n';
 import { triggerHapticLight } from '../utils/nativeBridge';
 import { GeminiRichContent } from './GeminiRichContent';
 import { StudioPreviewStage } from './StudioPreviewStage';
@@ -252,6 +258,21 @@ async function copyTextSafe(text: string): Promise<boolean> {
   }
 }
 
+interface StudioSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+}
+
+const PREVIEW_INTENT_REGEX =
+  /\b(buat|buatkan|bikin|ubah|revisi|desain|tampilan|ui|ux|screen|halaman|komponen|aplikasi|app|android|compose|web|website|html|react|preview|prototype|mockup)\b/i;
+
 const TOOL_STEP_PATTERN =
   /menulis|membuat|memvalidasi|memeriksa|file|screen|build|komponen|write|create|check/i;
 
@@ -378,6 +399,7 @@ const WorkspaceMessageList = memo(
     expandedProgressId,
     filesCount,
     isGenerating,
+    activeLanguage,
     onToggleProgress,
     onOpenFiles,
     onRegenerate,
@@ -387,6 +409,7 @@ const WorkspaceMessageList = memo(
     expandedProgressId: string | null;
     filesCount: number;
     isGenerating: boolean;
+    activeLanguage: string;
     onToggleProgress: (id: string) => void;
     onOpenFiles: () => void;
     onRegenerate: (id: string) => void;
@@ -394,10 +417,88 @@ const WorkspaceMessageList = memo(
   }) => {
     const [expandedUserIds, setExpandedUserIds] = useState<Record<string, boolean>>({});
     const [feedbackById, setFeedbackById] = useState<Record<string, 'up' | 'down' | undefined>>({});
+    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+    const [openMoreMsgId, setOpenMoreMsgId] = useState<string | null>(null);
+
+    useEffect(() => {
+      return () => {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      };
+    }, []);
+
+    useEffect(() => {
+      if (!openMoreMsgId) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setOpenMoreMsgId(null);
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [openMoreMsgId]);
+
+    const handleCopy = async (id: string, text: string) => {
+      const ok = await copyTextSafe(text);
+      if (ok) {
+        setCopiedId(id);
+        onToast('Tersalin ke papan klip');
+        window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+      } else {
+        onToast('Tidak dapat menyalin otomatis di browser ini.');
+      }
+    };
+
+    const handleShare = async (text: string) => {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: 'NawakAi Studio', text });
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return;
+          }
+        }
+      }
+      const copied = await copyTextSafe(text);
+      onToast(
+        copied
+          ? 'Respons disalin untuk dibagikan.'
+          : 'Berbagi tidak tersedia; silakan salin teks secara manual.'
+      );
+    };
+
+    const handleReadAloud = (msgId: string, text: string) => {
+      if (speakingMsgId === msgId) {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+        setSpeakingMsgId(null);
+        return;
+      }
+      setSpeakingMsgId(msgId);
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text.replace(/\*\*/g, ''));
+          utter.lang = SPEECH_LOCALES[activeLanguage as keyof typeof SPEECH_LOCALES] || 'id-ID';
+          utter.onend = () => setSpeakingMsgId((prev) => (prev === msgId ? null : prev));
+          utter.onerror = () => setSpeakingMsgId((prev) => (prev === msgId ? null : prev));
+          window.speechSynthesis.speak(utter);
+          return;
+        } catch {
+          // Fallback timeout below
+        }
+      }
+      onToast('Pemutar suara browser tidak tersedia pada perangkat ini.');
+      window.setTimeout(() => {
+        setSpeakingMsgId((prev) => (prev === msgId ? null : prev));
+      }, 2800);
+    };
 
     return (
       <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-4 pb-6 space-y-5">
-        {messages.map((msg) => {
+        {messages.map((msg, msgIdx) => {
           if (msg.role === 'user') {
             const isMulti = msg.text.includes('\n') || msg.text.length > 42;
             const isCollapsible = msg.text.length > 110 || msg.text.split('\n').length > 3;
@@ -480,21 +581,8 @@ const WorkspaceMessageList = memo(
                   <GeminiRichContent text={msg.text} onToast={onToast} />
                   <div
                     style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="flex items-center gap-1 pt-0.5"
+                    className="relative flex items-center gap-0.5 pt-0.5"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void copyTextSafe(msg.text).then((ok) => {
-                          if (ok) onToast('Tersalin ke papan klip');
-                        });
-                      }}
-                      aria-label="Salin jawaban"
-                      title="Salin"
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -506,11 +594,17 @@ const WorkspaceMessageList = memo(
                       aria-label="Suka jawaban ini"
                       aria-pressed={feedback === 'up'}
                       title="Membantu"
-                      style={feedback === 'up' ? { color: 'var(--md-primary)' } : undefined}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                      style={{
+                        color:
+                          feedback === 'up'
+                            ? 'var(--md-primary)'
+                            : 'var(--md-on-surface-variant)',
+                      }}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive m3-transition m3-pressable touch-manipulation"
                     >
-                      <ThumbsUp className="w-3.5 h-3.5" />
+                      <ThumbsUp className="w-4 h-4" />
                     </button>
+
                     <button
                       type="button"
                       onClick={() =>
@@ -522,22 +616,114 @@ const WorkspaceMessageList = memo(
                       aria-label="Kurang sesuai"
                       aria-pressed={feedback === 'down'}
                       title="Kurang sesuai"
-                      style={feedback === 'down' ? { color: 'var(--md-primary)' } : undefined}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation"
+                      style={{
+                        color:
+                          feedback === 'down'
+                            ? 'var(--md-error)'
+                            : 'var(--md-on-surface-variant)',
+                      }}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive m3-transition m3-pressable touch-manipulation"
                     >
-                      <ThumbsDown className="w-3.5 h-3.5" />
+                      <ThumbsDown className="w-4 h-4" />
                     </button>
+
                     <button
                       type="button"
-                      disabled={isGenerating}
-                      onClick={() => onRegenerate(msg.id)}
-                      aria-label="Buat ulang jawaban"
-                      title="Buat ulang"
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 disabled:opacity-40 disabled:pointer-events-none touch-manipulation"
+                      onClick={() => void handleShare(msg.text)}
+                      aria-label="Bagikan jawaban"
+                      title="Bagikan"
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive m3-transition m3-pressable touch-manipulation"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
+                      <Share2 className="w-4 h-4" />
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy(msg.id, msg.text)}
+                      aria-label="Salin jawaban"
+                      title="Salin"
+                      style={{
+                        color:
+                          copiedId === msg.id
+                            ? 'var(--md-success)'
+                            : 'var(--md-on-surface-variant)',
+                      }}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive m3-transition m3-pressable touch-manipulation"
+                    >
+                      {copiedId === msg.id ? (
+                        <Check className="w-4 h-4" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenMoreMsgId(openMoreMsgId === msg.id ? null : msg.id)
+                      }
+                      aria-label="Opsi lainnya"
+                      title="Opsi lainnya"
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive m3-transition m3-pressable touch-manipulation"
+                    >
+                      <MoreHorizontal className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleReadAloud(msg.id, msg.text)}
+                      aria-label="Bacakan jawaban"
+                      title="Bacakan"
+                      style={{
+                        color:
+                          speakingMsgId === msg.id
+                            ? 'var(--md-primary)'
+                            : 'var(--md-on-surface-variant)',
+                      }}
+                      className="ml-auto w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive m3-transition m3-pressable touch-manipulation"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+
+                    {openMoreMsgId === msg.id && (
+                      <div
+                        style={{
+                          backgroundColor: 'var(--md-surface-container-low)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className="absolute left-0 bottom-11 z-20 w-52 rounded-2xl border shadow-xl p-1.5 space-y-0.5 origin-bottom-left nawak-card-surface"
+                      >
+                        <button
+                          type="button"
+                          disabled={isGenerating}
+                          onClick={() => {
+                            setOpenMoreMsgId(null);
+                            onRegenerate(msg.id);
+                          }}
+                          className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition disabled:opacity-40 disabled:pointer-events-none"
+                        >
+                          <RefreshCw
+                            style={{ color: 'var(--md-primary)' }}
+                            className="w-4 h-4 shrink-0"
+                          />
+                          <span className="truncate">Buat ulang jawaban</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
+                  {msgIdx === messages.length - 1 && !isGenerating && (
+                    <p
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="text-[12px] opacity-80 pt-0.5 pb-1"
+                    >
+                      {activeLanguage === 'en'
+                        ? 'NawakAi can make mistakes.'
+                        : 'NawakAi dapat membuat kesalahan.'}
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -574,6 +760,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const [newFileName, setNewFileName] = useState('');
   const [expandedProgressId, setExpandedProgressId] = useState<string | null>(null);
   const [liveTimelineOpen, setLiveTimelineOpen] = useState(true);
+  const [hasPreviewableOutput, setHasPreviewableOutput] = useState(false);
   const [previewReadyToast, setPreviewReadyToast] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState('');
@@ -581,6 +768,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const [composerText, setComposerText] = useState('');
   const [composerFocused, setComposerFocused] = useState(false);
   const [isWorkspaceMultiline, setIsWorkspaceMultiline] = useState(false);
+  const [isDictating, setIsDictating] = useState(false);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
   const [messages, setMessages] = useState<WorkspaceMessage[]>(() => [
     {
@@ -592,15 +781,106 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   ]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const userScrolledUpRef = useRef(false);
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const autoStartedRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const recognitionRef = useRef<StudioSpeechRecognition | null>(null);
 
   const previewHtml = useMemo(() => buildPreviewHtml(project), [project]);
   const androidScreens = useMemo(() => extractAndroidScreens(project), [project]);
   const activeFile = project.files.find((f) => f.path === selectedFilePath) ?? project.files[0];
 
+  const isPreviewIntent = useCallback(
+    (promptText: string, filesUpdated: number) =>
+      filesUpdated > 0 ||
+      (PREVIEW_INTENT_REGEX.test(promptText) &&
+        (Boolean(previewHtml) || androidScreens.length > 0)),
+    [androidScreens.length, previewHtml]
+  );
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.abort?.();
+      } catch {
+        // Ignore cleanup errors
+      }
+      recognitionRef.current = null;
+    };
+  }, []);
+
+  const handleToggleWorkspaceMic = useCallback(() => {
+    void triggerHapticLight(reducedMotion);
+    if (isDictating && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop error
+      }
+      setIsDictating(false);
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => StudioSpeechRecognition;
+      webkitSpeechRecognition?: new () => StudioSpeechRecognition;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      onToast(
+        activeLanguage === 'en'
+          ? 'Speech recognition is not supported on this browser.'
+          : 'Dikte suara belum didukung di peramban ini.'
+      );
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = activeLanguage === 'en' ? 'en-US' : 'id-ID';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onresult = (event) => {
+        const parts: string[] = [];
+        for (let i = 0; i < event.results.length; i += 1) {
+          const item = event.results[i];
+          const text = item?.[0]?.transcript?.trim();
+          if (text) parts.push(text);
+        }
+        const spoken = parts.join(' ').trim();
+        if (spoken) {
+          setComposerText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+          window.setTimeout(() => {
+            composerTextareaRef.current?.focus({ preventScroll: true });
+          }, 40);
+        }
+      };
+      rec.onerror = () => {
+        setIsDictating(false);
+        recognitionRef.current = null;
+      };
+      rec.onend = () => {
+        setIsDictating(false);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = rec;
+      setIsDictating(true);
+      rec.start();
+    } catch {
+      setIsDictating(false);
+      recognitionRef.current = null;
+      onToast(
+        activeLanguage === 'en'
+          ? 'Could not access microphone.'
+          : 'Gagal mengakses mikrofon.'
+      );
+    }
+  }, [activeLanguage, isDictating, onToast, reducedMotion]);
+
   const isWorkspaceExpanded = isWorkspaceMultiline;
+  const showModePill =
+    hasPreviewableOutput && !isGenerating && !composerFocused && !isWorkspaceMultiline;
 
   useLayoutEffect(() => {
     const el = composerTextareaRef.current;
@@ -627,9 +907,19 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     }
   }, [project.id, project.name, project.files, selectedFilePath]);
 
+  const handleScrollViewport = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const scrolledUp = distanceFromBottom > 120;
+    userScrolledUpRef.current = scrolledUp;
+    setShowScrollToBottom(scrolledUp);
+  }, []);
+
   useEffect(() => {
-    if (pane === 'chat' && scrollRef.current) {
+    if (pane === 'chat' && scrollRef.current && !userScrolledUpRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      setShowScrollToBottom(false);
     }
   }, [messages.length, pane, isGenerating, liveSteps]);
 
@@ -673,6 +963,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
       setIsGenerating(true);
       setLiveTimelineOpen(true);
+      setHasPreviewableOutput(false);
       setPreviewReadyToast(false);
       setConnectionStatus('Menghubungkan ke Studio Agent...');
       setLiveSteps(currentSteps);
@@ -1014,7 +1305,11 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             steps: completedSteps,
           },
         ]);
-        setPreviewReadyToast(true);
+        const previewable = isPreviewIntent(promptText, extractedCount);
+        setHasPreviewableOutput(previewable);
+        if (previewable) {
+          setPreviewReadyToast(true);
+        }
       } catch (err) {
         window.clearTimeout(wakeUpTimer);
         window.clearTimeout(fallbackStepTimer);
@@ -1040,7 +1335,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         setLiveSteps([]);
       }
     },
-    [applyExtractedFiles]
+    [applyExtractedFiles, isPreviewIntent]
   );
 
   // Auto-dispatch the initial prompt to the real BFF Studio Agent once per project
@@ -1057,6 +1352,10 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     const text = composerText.trim();
     if (!text || isGenerating) return;
     void triggerHapticLight(reducedMotion);
+    userScrolledUpRef.current = false;
+    setShowScrollToBottom(false);
+    setHasPreviewableOutput(false);
+    setPreviewReadyToast(false);
     setComposerText('');
     setMessages((prev) => [
       ...prev,
@@ -1074,6 +1373,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     (assistantMessageId: string) => {
       if (isGenerating) return;
       void triggerHapticLight(reducedMotion);
+      userScrolledUpRef.current = false;
+      setShowScrollToBottom(false);
       const targetIndex = messages.findIndex((m) => m.id === assistantMessageId);
       let promptToRun = project.goal;
       if (targetIndex > 0) {
@@ -1174,6 +1475,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             />
             <div
               ref={scrollRef}
+              onScroll={handleScrollViewport}
               style={{ scrollPaddingBottom: '176px' }}
               className="relative z-10 flex-1 min-h-0 overflow-y-auto pb-44 nawak-scroll-160hz"
             >
@@ -1182,6 +1484,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                 expandedProgressId={expandedProgressId}
                 filesCount={project.files.length}
                 isGenerating={isGenerating}
+                activeLanguage={activeLanguage}
                 onToggleProgress={(id) =>
                   setExpandedProgressId((prev) => (prev === id ? null : id))
                 }
@@ -1238,9 +1541,54 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               )}
               <div
                 data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
-                className="nawak-composer-shell nawak-chat-column relative space-y-2.5"
+                className="nawak-composer-shell nawak-chat-column relative"
               >
-                {renderModeTogglePill()}
+                {messages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      userScrolledUpRef.current = false;
+                      setShowScrollToBottom(false);
+                      const el = scrollRef.current;
+                      if (el) {
+                        el.scrollTo({
+                          top: el.scrollHeight,
+                          behavior: reducedMotion ? 'auto' : 'smooth',
+                        });
+                      }
+                    }}
+                    aria-label="Gulir ke pesan terbaru"
+                    aria-hidden={!showScrollToBottom}
+                    tabIndex={showScrollToBottom ? 0 : -1}
+                    style={{
+                      backgroundColor:
+                        'color-mix(in srgb, var(--md-surface-container-high) 88%, transparent)',
+                      color: 'var(--md-on-surface)',
+                      backdropFilter: 'blur(22px) saturate(155%)',
+                      WebkitBackdropFilter: 'blur(22px) saturate(155%)',
+                      boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.34)',
+                      transform: showScrollToBottom
+                        ? 'translate3d(-50%, 0, 0) scale(1)'
+                        : 'translate3d(-50%, 10px, 0) scale(0.86)',
+                      opacity: showScrollToBottom ? 1 : 0,
+                    }}
+                    className={`absolute left-1/2 -top-12 z-30 w-[38px] h-[38px] rounded-full border-0 inline-flex items-center justify-center touch-manipulation transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
+                      showScrollToBottom ? 'pointer-events-auto' : 'pointer-events-none'
+                    }`}
+                  >
+                    <ArrowDown className="w-[18px] h-[18px] stroke-[1.9]" />
+                  </button>
+                )}
+
+                <div
+                  data-hidden={showModePill ? 'false' : 'true'}
+                  className={`nawak-pill-switcher overflow-hidden transition-[max-height,margin,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    showModePill ? 'max-h-12 mb-2.5' : 'max-h-0 mb-0'
+                  }`}
+                >
+                  {renderModeTogglePill()}
+                </div>
 
                 <div className="flex items-center gap-2.5 w-full min-w-0">
                   <button
@@ -1289,6 +1637,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                         <textarea
                           ref={composerTextareaRef}
                           rows={1}
+                          enterKeyHint="send"
                           value={composerText}
                           onFocus={() => setComposerFocused(true)}
                           onBlur={() => setComposerFocused(false)}
@@ -1311,6 +1660,41 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0 pb-[1px]">
+                        <button
+                          type="button"
+                          onClick={handleToggleWorkspaceMic}
+                          aria-label={
+                            isDictating
+                              ? activeLanguage === 'en'
+                                ? 'Stop voice dictation'
+                                : 'Hentikan dikte suara'
+                              : activeLanguage === 'en'
+                                ? 'Voice dictation'
+                                : 'Dikte suara'
+                          }
+                          aria-pressed={isDictating}
+                          style={{
+                            color: isDictating ? 'var(--md-primary)' : 'var(--md-on-surface)',
+                          }}
+                          className={`w-10 h-10 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation ${
+                            isDictating ? 'opacity-100' : 'opacity-85 hover:opacity-100'
+                          }`}
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="w-[20px] h-[20px]"
+                            aria-hidden="true"
+                          >
+                            <rect x="9" y="3" width="6" height="10" rx="3" />
+                            <path d="M5 10a7 7 0 0 0 14 0" />
+                            <line x1="12" y1="17" x2="12" y2="21" />
+                          </svg>
+                        </button>
                         {isGenerating ? (
                           <button
                             type="button"

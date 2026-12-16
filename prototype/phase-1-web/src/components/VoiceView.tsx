@@ -14,33 +14,29 @@ import {
   Menu,
   MessageSquare,
   Mic,
-  Moon,
   Pause,
   Play,
   RefreshCw,
-  Sparkles,
+  SlidersHorizontal,
   Speaker,
   Volume2,
   VolumeX,
   X,
-  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useAndroid17System } from '../hooks/useAndroid17System';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import {
-  VOICE_PERSONAS,
   VoiceBargeInMonitor,
   VoiceSpeechQueue,
   detectVoiceMcpAction,
   getVoicePersonaConfig,
+  getVoicePresetConfig,
   streamVoiceReply,
 } from '../services/voiceStreamEngine';
 import { useApp } from '../state/AppContext';
 import type {
   NawakMascotExpression,
   VoiceActionCardData,
-  VoicePersonaId,
   VoiceState,
   VoiceTranscriptTurn,
 } from '../types/nawakai';
@@ -54,12 +50,12 @@ import {
   openQuickChatBubble,
   requestNativeVoiceAudioFocus,
   setNativeVoiceSessionActive,
-  stopAssistantSpeech,
   subscribeVoiceHardwareEvents,
   triggerHapticLight,
 } from '../utils/nativeBridge';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
+import { VoiceSettingsModal } from './VoiceSettingsSheet';
 
 export const VoiceView: React.FC = () => {
   const {
@@ -87,27 +83,6 @@ export const VoiceView: React.FC = () => {
     selectAudioDevice,
   } = useApp();
 
-  const { audioOutputDevice } = useAndroid17System();
-  const activeAudioRoute = useMemo(() => {
-    const selected = audioDevices.find((d) => d.id === selectedAudioDeviceId) ?? audioDevices[0];
-    if (selected?.type === 'bluetooth' || audioOutputDevice === 'bluetooth') {
-      return {
-        type: 'bluetooth' as const,
-        label: selected?.type === 'bluetooth' ? selected.label : 'Bluetooth',
-      };
-    }
-    if (selected?.type === 'wired' || audioOutputDevice === 'wired') {
-      return {
-        type: 'wired' as const,
-        label: selected?.type === 'wired' ? selected.label : 'Wired',
-      };
-    }
-    return {
-      type: 'speaker' as const,
-      label: 'Speaker',
-    };
-  }, [audioDevices, selectedAudioDeviceId, audioOutputDevice]);
-
   const t = COPY[activeLanguage];
   const activePersona = getVoicePersonaConfig(settings.voicePersona);
   const isNightPersona = settings.voicePersona === 'malam';
@@ -122,6 +97,7 @@ export const VoiceView: React.FC = () => {
   const [handsFreeMode, setHandsFreeMode] = useState(false);
   const [audioSheetOpen, setAudioSheetOpen] = useState(false);
   const [calibrationOpen, setCalibrationOpen] = useState(false);
+  const [voiceSettingsOpen, setVoiceSettingsOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [keyboardInput, setKeyboardInput] = useState('');
   const [speakingLevel, setSpeakingLevel] = useState(0);
@@ -288,10 +264,12 @@ export const VoiceView: React.FC = () => {
       ]);
 
       const persona = getVoicePersonaConfig(settings.voicePersona);
+      const preset = getVoicePresetConfig(settings.voicePreset);
       const effectiveRate = Math.max(
         0.72,
-        Math.min(1.5, persona.ttsRate * (settings.speechRate || 1.0))
+        Math.min(1.5, persona.ttsRate * preset.ttsRateMultiplier * (settings.speechRate || 1.0))
       );
+      const effectivePitch = Math.max(0.75, Math.min(1.35, persona.ttsPitch * preset.ttsPitch));
       const locale = SPEECH_LOCALES[activeLanguage] || 'id-ID';
 
       const abortCtrl = new AbortController();
@@ -380,7 +358,7 @@ export const VoiceView: React.FC = () => {
             speechQueueRef.current.configure({
               lang: locale,
               rate: effectiveRate,
-              pitch: persona.ttsPitch,
+              pitch: effectivePitch,
               volume: persona.ttsVolume,
               onStart: () => {
                 if (mountedRef.current) {
@@ -393,7 +371,7 @@ export const VoiceView: React.FC = () => {
                 if (!mountedRef.current) return;
                 if (voiceStateRef.current === 'SPEAKING') {
                   setVoiceState('IDLE');
-                  if (handsFreeRef.current) {
+                  if (handsFreeRef.current && settings.voiceActivationMode !== 'push_to_talk') {
                     const tid = window.setTimeout(() => {
                       if (mountedRef.current && voiceStateRef.current === 'IDLE') {
                         void startListeningSessionRef.current();
@@ -432,7 +410,7 @@ export const VoiceView: React.FC = () => {
       speechQueueRef.current.configure({
         lang: locale,
         rate: effectiveRate,
-        pitch: persona.ttsPitch,
+        pitch: effectivePitch,
         volume: persona.ttsVolume,
         onStart: () => {
           if (mountedRef.current && !abortCtrl.signal.aborted) {
@@ -448,7 +426,7 @@ export const VoiceView: React.FC = () => {
             if (settings.assistantAudioFocus) {
               void abandonNativeVoiceAudioFocus();
             }
-            if (handsFreeRef.current) {
+            if (handsFreeRef.current && settings.voiceActivationMode !== 'push_to_talk') {
               const tid = window.setTimeout(() => {
                 if (mountedRef.current && voiceStateRef.current === 'IDLE') {
                   void startListeningSessionRef.current();
@@ -861,8 +839,23 @@ export const VoiceView: React.FC = () => {
             </div>
           </div>
 
-          {/* Minimal placeholder for symmetrical centering (settings moved to SettingsViews) */}
-          <div className="w-10 h-10 shrink-0" aria-hidden="true" />
+          {/* Top-right Voice Settings button */}
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              setVoiceSettingsOpen(true);
+            }}
+            aria-label={activeLanguage === 'en' ? 'Voice Settings' : 'Pengaturan Suara'}
+            style={{
+              backgroundColor: surfacePalette.cardBg,
+              borderColor: surfacePalette.cardBorder,
+              color: surfacePalette.fg,
+            }}
+            className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive shrink-0"
+          >
+            <SlidersHorizontal className="w-[18px] h-[18px]" />
+          </button>
         </header>
       </div>
 
@@ -1379,6 +1372,17 @@ export const VoiceView: React.FC = () => {
       <VoiceCalibrationDrawer
         open={calibrationOpen}
         onClose={() => setCalibrationOpen(false)}
+      />
+
+      <VoiceSettingsModal
+        open={voiceSettingsOpen}
+        onClose={() => setVoiceSettingsOpen(false)}
+        nightMode={isNightPersona}
+        onOpenAudioSheet={() => {
+          void refreshAudioDevices();
+          setAudioSheetOpen(true);
+        }}
+        onOpenCalibration={() => setCalibrationOpen(true)}
       />
     </div>
   );

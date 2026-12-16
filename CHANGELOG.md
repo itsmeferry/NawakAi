@@ -18,6 +18,21 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.10-beta] - 2026-12-16
+
+### Changed
+
+- **Redesign UI/UX Settings, Profil, Notifikasi, Drawer & Header Beranda (`SettingsViews.tsx`, `AppShell.tsx`, `HomeView.tsx`):**
+  - Menata ulang **Pengaturan** menjadi 4 kategori kartu membulat (`Umum`, `Suara & Asisten`, `Keamanan & Privasi`, `Tentang`) dengan header tombol kembali melingkar dan ikon *squircle* Material 3 Expressive.
+  - Memperbarui layar **Profil** dengan Hero Card avatar 56px, ubah nama sebaris (*inline rename*), serta pengelompokan `Akun`, `Preferensi`, dan `Dukungan`.
+  - Memperbarui **Pengaturan Notifikasi** dengan kartu `Notifikasi Sistem HP` (4 *toggle* terstruktur) dan `Pengaturan Lainnya`, lengkap dengan *bottom-sheet* konfirmasi `"Pengaturan Diperbarui!"` yang muncul secara langsung saat preferensi diubah.
+  - Membersihkan **App Drawer** (menghapus tombol tutup `X` dan mengganti avatar kanan bawah dengan tombol cepat `Pengaturan`) serta merapikan header Beranda agar fokus pada tombol profil tanpa *toggle* tema duplikat.
+- **Panel Pengaturan NawakVoice Baru (`VoiceSettingsSheet.tsx`, `VoiceView.tsx`, `voiceStreamEngine.ts`, `AppContext.tsx`):**
+  - Menghadirkan *bottom-sheet* pengaturan NawakVoice (`Gaya Bicara`, preset suara `Nadia`/`Arga`/`Sena`, mode `Aktivasi Suara` `Default`/`Isolation`/`Push-to-Talk`, slider `Kecepatan` `0.8x–1.4x` 7 titik dengan badge nilai mengambang, pilihan perangkat audio & mikrofon, serta opsi `Buka Aplikasi di Mode Suara`) yang dapat diakses dari ikon *slider* kanan atas di NawakVoice maupun dari Pengaturan.
+- **Unifikasi Chatbox v4 di Studio Home & Smart Scroll / Action Bar Ala Gemini (`StudioView.tsx`, `StudioWorkspaceView.tsx`, `NgobrolView.tsx`):**
+  - Menyeragamkan komposer Chatbox v4 di **Studio Home** serta menyembunyikan *pill* `Chat | Preview` di **Studio Workspace** hingga asisten selesai membangun keluaran UI Android/Web yang siap dipratinjau.
+  - Mengunci *auto-scroll* otomatis saat pengguna menggulir ke atas (`userScrolledUpRef`), menghadirkan tombol gulir ke bawah *frosted glass* tanpa border (`38×38px`) di atas komposer pada **Ngobrol** dan **Studio**, serta menyelaraskan urutan bar aksi respons AI (`👍`, `👎`, `↗ Bagikan`, `📋 Salin`, `⋯ Popover Regenerate`, dan `🔊 Bacakan` di sisi kanan).
+
 ## [0.11.9-beta] - 2026-12-15
 
 ### Changed

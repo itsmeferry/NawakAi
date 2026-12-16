@@ -124,10 +124,14 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
   settings: {
     preferredVoice: 'Nawak Warm',
     voicePersona: 'santai',
+    voicePreset: 'nadia',
+    voiceActivationMode: 'default',
+    openAppInVoiceMode: false,
     speechRate: 1.0,
     voiceAlwaysOn: false,
     notificationsEnabled: true,
     taskAlertsEnabled: true,
+    voiceScheduleRemindersEnabled: true,
     saveLocalHistory: true,
     dynamicColorPreview: true,
     dynamicSeedHex: '#2563EB',
@@ -413,7 +417,9 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [persisted, setPersisted] = useState<PersistedState>(loadInitialState);
-  const [route, setRoute] = useState<RouteId>('home');
+  const [route, setRoute] = useState<RouteId>(() =>
+    persisted.onboarding.completed && persisted.settings.openAppInVoiceMode ? 'voice' : 'home'
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('personalization');
@@ -2437,6 +2443,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateSettings = (patch: Partial<SettingsState>) => {
+    if (patch.voiceActivationMode) {
+      try {
+        const vadVal =
+          patch.voiceActivationMode === 'isolation'
+            ? 0.62
+            : patch.voiceActivationMode === 'push_to_talk'
+              ? 0.45
+              : 0.35;
+        localStorage.setItem('nawakai_voice_vad_threshold_v1', String(vadVal));
+      } catch {
+        // Ignore storage error
+      }
+    }
     setPersisted((prev) => {
       const nextSettings: SettingsState = { ...prev.settings, ...patch };
       if (patch.voicePersona && !patch.preferredVoice) {
