@@ -431,6 +431,20 @@ export const NgobrolView: React.FC = () => {
     messageVirtualizer,
   ]);
 
+  useEffect(() => {
+    if (!isComposerFocused || userScrolledUpRef.current || !hasMessages) return;
+    const tid = window.setTimeout(() => {
+      if (userScrolledUpRef.current) return;
+      if (messageCount > 0) {
+        messageVirtualizer.scrollToIndex(messageCount - 1, { align: 'end' });
+      }
+      messagesEndRef.current?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+    }, 260);
+    return () => window.clearTimeout(tid);
+  }, [isComposerFocused, hasMessages, messageCount, messageVirtualizer, reducedMotion]);
+
   const handleScrollViewport = () => {
     const el = scrollViewportRef.current;
     if (!el) return;
@@ -803,7 +817,7 @@ export const NgobrolView: React.FC = () => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="relative flex-1 min-h-0 flex flex-col h-full w-full overflow-hidden"
+      className="relative flex-1 min-h-0 flex flex-col h-[100dvh] max-h-full w-full overflow-hidden"
     >
       {/* Subtle top ambient tint */}
       <div
@@ -1183,8 +1197,8 @@ export const NgobrolView: React.FC = () => {
           if (openHeaderMenu) setOpenHeaderMenu(false);
           if (openMoreMsgId) setOpenMoreMsgId(null);
         }}
-        style={{ scrollPaddingBottom: '176px' }}
-        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-44 nawak-scroll-160hz nawak-scroll-region"
+        style={{ scrollPaddingBottom: 'calc(176px + var(--nawak-keyboard-height, 0px))' }}
+        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-[calc(11rem+var(--nawak-keyboard-height,0px))] nawak-scroll-160hz nawak-scroll-region"
       >
         {!hasMessages ? (
           /* Clean Empty Home: Centered Greeting + 2x2 Bento Grid of Recent Chats + '+ Obrolan Baru' */

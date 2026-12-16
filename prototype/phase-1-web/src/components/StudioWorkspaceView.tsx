@@ -931,6 +931,16 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     }
   }, [messages.length, pane, isGenerating, liveSteps]);
 
+  useEffect(() => {
+    if (pane !== 'chat' || !composerFocused || userScrolledUpRef.current) return;
+    const tid = window.setTimeout(() => {
+      if (scrollRef.current && !userScrolledUpRef.current) {
+        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      }
+    }, 260);
+    return () => window.clearTimeout(tid);
+  }, [composerFocused, pane]);
+
   const applyExtractedFiles = useCallback(
     (outputText: string) => {
       const blocks = extractCodeBlocks(outputText);
@@ -1467,7 +1477,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="relative flex-1 flex flex-col min-h-0 h-full overflow-hidden"
+      className="relative flex-1 flex flex-col min-h-0 h-[100dvh] max-h-full overflow-hidden"
     >
       {/* Floating Transparent On-Chat Studio Header: [Menu] left + [Files | More] frosted capsule right */}
       <header
@@ -1644,8 +1654,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             <div
               ref={scrollRef}
               onScroll={handleScrollViewport}
-              style={{ scrollPaddingBottom: '176px' }}
-              className="relative z-10 flex-1 min-h-0 overflow-y-auto pb-44 nawak-scroll-160hz"
+              style={{ scrollPaddingBottom: 'calc(176px + var(--nawak-keyboard-height, 0px))' }}
+              className="relative z-10 flex-1 min-h-0 overflow-y-auto pb-[calc(11rem+var(--nawak-keyboard-height,0px))] nawak-scroll-160hz"
             >
               <WorkspaceMessageList
                 messages={messages}

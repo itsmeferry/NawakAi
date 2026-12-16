@@ -996,7 +996,7 @@ export const StudioView: React.FC = () => {
           backgroundColor: 'var(--md-background)',
           color: 'var(--md-on-background)',
         }}
-        className="relative flex-1 min-h-0 h-full overflow-hidden flex flex-col"
+        className="relative flex-1 min-h-0 h-[100dvh] max-h-full overflow-hidden flex flex-col"
       >
         {/* Subtle top ambient tint matching NgobrolView */}
         <div
@@ -1016,7 +1016,7 @@ export const StudioView: React.FC = () => {
           }}
           className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz nawak-scroll-region"
         >
-          <div className="nawak-chat-column px-4 sm:px-6 pt-4 sm:pt-8 pb-44 space-y-6">
+          <div className="nawak-chat-column px-4 sm:px-6 pt-4 sm:pt-8 pb-[calc(11rem+var(--nawak-keyboard-height,0px))] space-y-6">
             {/* Clean Greeting Subtitle */}
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}

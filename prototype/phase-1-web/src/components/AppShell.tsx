@@ -1036,7 +1036,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   );
 
   const isImmersive = route === 'voice' || route === 'ngobrol' || route === 'studio';
-  const isViewportLocked = isImmersive;
+  const isViewportLocked =
+    isImmersive || route === 'home' || route === 'settings' || route === 'profile';
 
   return (
     <div
@@ -1236,11 +1237,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           className={`flex-1 flex flex-col min-w-0 min-h-0 ${
             isViewportLocked
               ? 'overflow-hidden'
-              : `overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe ${
-                  route !== 'home' && route !== 'settings' && route !== 'profile'
-                    ? 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)]'
-                    : ''
-                }`
+              : 'overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)]'
           }`}
         >
           {!isImmersive && route !== 'home' && route !== 'settings' && route !== 'profile' && (

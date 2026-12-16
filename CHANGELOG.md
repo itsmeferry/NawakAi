@@ -18,6 +18,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.15-beta] - 2026-12-16
+
+### Fixed & Changed
+- **Perbaikan Keyboard Android (IME) Menutupi Chatbox (`useAndroid17System.ts`, `nawakai-android17-m3-expressive.css`, `NgobrolView.tsx`, `StudioView.tsx`, `StudioWorkspaceView.tsx`):**
+  - Menghubungkan `--nawak-keyboard-height` secara sinkron melalui deteksi multi-sumber (`window.visualViewport`, event native `windowInsetsChanged` dari `MainActivity.kt`, plugin `Keyboard` terproteksi, dan `focusin` komposer) dengan kompensasi `baselineInnerHeight` agar bebas dari *double-offsetting* pada mode *edge-to-edge*.
+  - Mengangkat `.nawak-composer-shell` secara mulus di atas papan ketik lunak (`padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--nawak-keyboard-height, 0px)) + 12px)`), menggunakan tinggi dinamis `h-[100dvh] max-h-full`, menambah ruang gulir bawah daftar pesan, dan menjaga auto-scroll pesan terbaru saat komposer difokuskan.
+- **Penyeragaman Floating Transparent Frosted Header di Pengaturan & Profil (`SettingsViews.tsx`, `AppShell.tsx`):**
+  - Mengganti header solid `sticky top-0` di **Pengaturan**, seluruh sub-menu **Pengaturan** (`Personalisasi & Tema`, `Bahasa`, `Notifikasi`, `Suara & Audio`, `Smart Routing`, `Keamanan & Privasi`, `Riwayat & Data`, `Tentang NawakAi`), serta **Profil** dengan *Floating Transparent Frosted Header* dan gradasi atas halus yang konsisten dengan **Home**, **Ngobrol**, **Studio**, dan sub-halaman utama.
+  - Memberi jarak aman atas (`safe-area + 62px`) dan reset posisi gulir saat berpindah sub-menu seluler agar kartu teratas tidak pernah terpotong dan tetap menggulir halus di bawah header mengambang.
+
 ## [0.11.14-beta] - 2026-12-16
 
 ### Changed

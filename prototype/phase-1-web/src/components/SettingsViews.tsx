@@ -183,9 +183,14 @@ export const SettingsView: React.FC = () => {
   const [settingsSearchMode, setSettingsSearchMode] = useState(false);
   const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
   const settingsSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const settingsScrollRef = useRef<HTMLDivElement | null>(null);
 
   const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
+
+  useEffect(() => {
+    settingsScrollRef.current?.scrollTo({ top: 0 });
+  }, [mobileDetailOpen, activeSection]);
 
   useEffect(() => {
     if (!settingsSearchMode) return;
@@ -3141,49 +3146,77 @@ export const SettingsView: React.FC = () => {
   }, [SETTINGS_SEARCH_INDEX, categories, settingsSearchQuery]);
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-8 overflow-x-clip">
-      {/* Unified Settings Header (Circular Back Button + Centered Title) */}
+    <div
+      style={{ backgroundColor: 'var(--md-background)' }}
+      className="relative flex-1 min-h-0 h-full w-full overflow-hidden flex flex-col"
+    >
+      {/* Unified Floating Transparent Frosted Header + Top Gradient Fade */}
       <header
         style={{
-          backgroundColor: 'var(--md-background)',
-          paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px), var(--native-nav-top, 0px))',
+          background:
+            'linear-gradient(to bottom, var(--md-background) 42%, color-mix(in srgb, var(--md-background) 74%, transparent) 74%, transparent 100%)',
+          paddingTop:
+            'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
         }}
-        className="sticky top-0 z-30 pb-3 grid grid-cols-[40px_1fr_40px] items-center gap-2"
+        className="pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-4"
       >
-        <button
-          type="button"
-          onClick={() => {
-            void triggerHapticLight(reducedMotion);
-            if (mobileDetailOpen) {
-              setMobileDetailOpen(false);
-            } else if (settingsSearchMode) {
-              setSettingsSearchMode(false);
-              setSettingsSearchQuery('');
-            } else {
-              goBack();
-            }
-          }}
-          aria-label={isEn ? 'Back' : 'Kembali'}
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
+        <div className="w-full max-w-6xl mx-auto grid grid-cols-[40px_1fr_40px] items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              if (mobileDetailOpen) {
+                setMobileDetailOpen(false);
+              } else if (settingsSearchMode) {
+                setSettingsSearchMode(false);
+                setSettingsSearchQuery('');
+              } else {
+                goBack();
+              }
+            }}
+            aria-label={isEn ? 'Back' : 'Kembali'}
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+            }}
+            className="pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
 
-        <h1 className="font-display text-base sm:text-lg font-bold tracking-tight text-center truncate">
-          <span className="md:hidden">
-            {mobileDetailOpen ? activeCategoryMeta.label : copy.settingsTitle}
-          </span>
-          <span className="hidden md:inline">{copy.settingsTitle}</span>
-        </h1>
+          <div
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.2)',
+            }}
+            className="pointer-events-auto justify-self-center h-9 px-3.5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
+          >
+            <h1 className="font-display font-semibold text-[15px] tracking-tight text-center truncate">
+              <span className="md:hidden">
+                {mobileDetailOpen ? activeCategoryMeta.label : copy.settingsTitle}
+              </span>
+              <span className="hidden md:inline">{copy.settingsTitle}</span>
+            </h1>
+          </div>
 
-        <div className="w-10 h-10 shrink-0" aria-hidden="true" />
+          <div className="w-10 h-10 shrink-0" aria-hidden="true" />
+        </div>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start pt-1">
+      <div
+        ref={settingsScrollRef}
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe"
+      >
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-8">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         {/* Category List + Bottom-Anchored Floating Search Bar */}
         <div
           className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} md:col-span-5 pb-24 md:pb-0 space-y-5`}
@@ -3369,10 +3402,11 @@ export const SettingsView: React.FC = () => {
             style={{
               background:
                 'linear-gradient(to top, var(--md-background) 65%, transparent 100%)',
+              bottom: 'var(--nawak-keyboard-height, 0px)',
               paddingBottom:
                 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.85rem)',
             }}
-            className="fixed inset-x-0 bottom-0 z-30 px-4 pt-4 md:sticky md:bottom-0 md:px-0 md:pt-3"
+            className="fixed inset-x-0 z-30 px-4 pt-4 md:sticky md:bottom-0 md:px-0 md:pt-3"
           >
             {!settingsSearchMode ? (
               <button
@@ -3453,6 +3487,8 @@ export const SettingsView: React.FC = () => {
           >
             {renderDetailContent()}
           </motion.div>
+        </div>
+      </div>
         </div>
       </div>
 
@@ -3861,37 +3897,63 @@ export const ProfileView: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pb-8 space-y-5 overflow-x-clip">
-      {/* Header: Circular Back Button + Centered "Profil" Title */}
+    <div
+      style={{ backgroundColor: 'var(--md-background)' }}
+      className="relative flex-1 min-h-0 h-full w-full overflow-hidden flex flex-col"
+    >
+      {/* Unified Floating Transparent Frosted Header + Top Gradient Fade */}
       <header
         style={{
-          backgroundColor: 'var(--md-background)',
-          paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px), var(--native-nav-top, 0px))',
+          background:
+            'linear-gradient(to bottom, var(--md-background) 42%, color-mix(in srgb, var(--md-background) 74%, transparent) 74%, transparent 100%)',
+          paddingTop:
+            'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
         }}
-        className="sticky top-0 z-30 pb-2 grid grid-cols-[40px_1fr_40px] items-center gap-2"
+        className="pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-4"
       >
-        <button
-          type="button"
-          onClick={() => {
-            void triggerHapticLight(reducedMotion);
-            goBack();
-          }}
-          aria-label={isEn ? 'Back' : 'Kembali'}
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
+        <div className="w-full max-w-3xl mx-auto grid grid-cols-[40px_1fr_40px] items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              goBack();
+            }}
+            aria-label={isEn ? 'Back' : 'Kembali'}
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+            }}
+            className="pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
 
-        <h1 className="font-display text-base sm:text-lg font-bold tracking-tight text-center truncate">
-          {copy.profileLabel}
-        </h1>
+          <div
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.2)',
+            }}
+            className="pointer-events-auto justify-self-center h-9 px-3.5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
+          >
+            <h1 className="font-display font-semibold text-[15px] tracking-tight text-center truncate">
+              {copy.profileLabel}
+            </h1>
+          </div>
 
-        <div className="w-10 h-10 shrink-0" aria-hidden="true" />
+          <div className="w-10 h-10 shrink-0" aria-hidden="true" />
+        </div>
       </header>
+
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe">
+        <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-8 space-y-5">
 
       {/* Hero Card (56px avatar left, nickname + NawakAi · theme right) */}
       <div
@@ -4334,6 +4396,8 @@ export const ProfileView: React.FC = () => {
               />
             </div>
           </button>
+        </div>
+      </div>
         </div>
       </div>
     </div>
