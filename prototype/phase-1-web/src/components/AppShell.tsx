@@ -438,44 +438,22 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <span className="font-display font-bold text-xl tracking-tight">NawakAi</span>
           </button>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setDrawerSearchOpen((v) => !v);
-                if (drawerSearchOpen) setDrawerSearch('');
-              }}
-              aria-label={t.searchChats}
-              style={{
-                backgroundColor: drawerSearchOpen
-                  ? 'var(--md-primary-container)'
-                  : 'var(--md-surface-container-high)',
-                color: drawerSearchOpen
-                  ? 'var(--md-on-primary-container)'
-                  : 'var(--md-on-surface)',
-              }}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-95"
-            >
-              <Search className="w-[18px] h-[18px]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
-              aria-label="Ubah mode terang atau gelap"
-              style={{
-                backgroundColor: 'var(--md-surface-container-high)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-95"
-            >
-              {activeThemeResolved === 'dark' ? (
-                <Sun className="w-[18px] h-[18px]" />
-              ) : (
-                <Moon className="w-[18px] h-[18px]" />
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
+            aria-label="Ubah mode terang atau gelap"
+            style={{
+              backgroundColor: 'var(--md-surface-container-high)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-95"
+          >
+            {activeThemeResolved === 'dark' ? (
+              <Sun className="w-[18px] h-[18px]" />
+            ) : (
+              <Moon className="w-[18px] h-[18px]" />
+            )}
+          </button>
         </div>
 
         {/* Inline Expandable Search Input */}
@@ -762,28 +740,60 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
             }}
-            className="h-[44px] px-[18px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 shadow-sm m3-transition m3-pressable hover:opacity-95"
+            className="h-[46px] px-[18px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 shadow-sm m3-transition m3-pressable hover:opacity-95"
           >
             <SquarePen className="w-[17px] h-[17px]" />
             <span className="whitespace-nowrap">{t.chatsSection}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHapticLight(reducedMotion);
-              setAccountSheetOpen(false);
-              navigate('settings');
-            }}
-            aria-label={t.settingsTitle}
+          <div
             style={{
               backgroundColor: 'var(--md-surface-container-high)',
-              color: 'var(--md-on-surface)',
+              borderColor: 'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
             }}
-            className="w-[44px] h-[44px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-95 shrink-0"
+            className="h-[46px] p-1 rounded-full border inline-flex items-center gap-0.5 shrink-0 shadow-xs"
           >
-            <Settings className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setDrawerSearchOpen((v) => {
+                  const next = !v;
+                  if (!next) setDrawerSearch('');
+                  return next;
+                });
+              }}
+              aria-label={t.searchChats}
+              aria-pressed={drawerSearchOpen}
+              style={{
+                backgroundColor: drawerSearchOpen
+                  ? 'var(--md-primary-container)'
+                  : 'transparent',
+                color: drawerSearchOpen
+                  ? 'var(--md-on-primary-container)'
+                  : 'var(--md-on-surface)',
+              }}
+              className="w-[38px] h-[38px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-black/5 dark:hover:bg-white/10 touch-manipulation"
+            >
+              <Search className="w-[18px] h-[18px] stroke-[2]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setAccountSheetOpen(false);
+                navigate('settings');
+              }}
+              aria-label={t.settingsTitle}
+              style={{
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-[38px] h-[38px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-black/5 dark:hover:bg-white/10 touch-manipulation"
+            >
+              <Settings className="w-[18px] h-[18px] stroke-[2]" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

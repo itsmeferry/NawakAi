@@ -18,6 +18,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.11-beta] - 2026-12-16
+
+### Changed
+
+- **Kapsul Pencarian & Pengaturan di Bawah App Drawer (`AppShell.tsx`):**
+  - Memindahkan tombol **Search** dari bagian kanan atas header App Drawer ke bar bawah sejajar di sebelah kiri tombol **Pengaturan**, tergabung dalam satu kapsul pill terpadu `[ 🔍 | ⚙️ ]` di sisi kanan berseberangan dengan tombol **Obrolan**.
+- **Splash Screen Animasi HD 60fps Baru (`SplashBoot.tsx`, `AppContext.tsx`, `index.html`, `public/splash/assets/`):**
+  - Mengganti tampilan pembuka statis dengan animasi kanvas *Kinetic Snap & Tilt* beresolusi ultra-HD 60fps lengkap dengan kedipan dua mata natural berbasis kontur vektor (`mascot_eyeless_ultra_hd.png`, `eye_patch_open.png`, `eye_patch_closed.png`), efek pendaran ambient, serta penyingkapan tipografi **NawakAi** (`Baloo 2`).
+  - Mendukung *tap-to-skip* serta mode aksesibilitas *reduced motion*.
+
 ## [0.11.10-beta] - 2026-12-16
 
 ### Changed

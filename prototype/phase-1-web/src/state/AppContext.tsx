@@ -506,9 +506,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSplashDone(true), 450);
     return () => {
-      window.clearTimeout(timer);
       for (const convId of Object.keys(replyTimersByConvRef.current)) {
         clearConvReplyTimers(convId);
       }
