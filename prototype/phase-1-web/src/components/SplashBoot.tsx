@@ -312,8 +312,11 @@ export const SplashBoot: React.FC = () => {
           const elapsed = now - splashStart;
           const p = Math.min(1, elapsed / DURATION);
 
-          const isWide = splashRoot.clientWidth > splashRoot.clientHeight;
-          const introScale = isWide ? 11.5 : 13.5;
+          const vw = splashRoot.clientWidth || window.innerWidth;
+          const vh = splashRoot.clientHeight || window.innerHeight;
+          const mw = mascotActor.offsetWidth || 72;
+          const mh = mascotActor.offsetHeight || 69;
+          const introScale = Math.max(vw / mw, vh / mh) * 1.58;
           const marginL = parseFloat(getComputedStyle(wordmarkActor).marginLeft || '14');
           const cx = (wordmarkActor.offsetWidth + marginL) / 2 || 82;
 

@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.11-beta` (Build `44`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.12-beta` (Build `45`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.11-beta` / Build `44`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.12-beta` / Build `45`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.12-beta (Build 45)
+
+- **App Drawer Polish & Global Search Layar Penuh (`AppShell.tsx`, `index.css`)**: Menambahkan *highlight* `rounded-full`, pemisah halus `1px`, bagian **Disematkan** yang dapat dilipat (maksimal 3 item + `Lihat selengkapnya`), baris obrolan tunggal super ringan, gradasi bawah yang lebih mulus, serta **Global Search Layar Penuh** dengan tab `Semua | Obrolan | Gambar | Dokumen`, `File terbaru`, dan bilah pencarian mengambang di bawah.
+- **Pencarian Pengaturan Mengambang di Bawah (`SettingsViews.tsx`)**: Menambahkan bilah `Cari pengaturan` di bagian bawah layar Pengaturan dengan auto-fokus dan pencarian kata kunci lintas kategori.
+- **Skala Intro Maskot 9:16 Penuh (`SplashBoot.tsx`)**: Mengubah skala pembuka maskot 3D agar mengikuti rasio dimensi *viewport* secara dinamis sehingga layar portrait 9:16 terisi penuh dan proporsional.
 
 ## Pembaruan Terbaru v0.11.11-beta (Build 44)
 

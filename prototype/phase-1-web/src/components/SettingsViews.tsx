@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   Bell,
   BellRing,
   Check,
@@ -29,6 +30,7 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Search,
   Send,
   Settings,
   Shield,
@@ -178,9 +180,20 @@ export const SettingsView: React.FC = () => {
   >('all');
   const [isTestingOmni, setIsTestingOmni] = useState(false);
   const [omniTestResult, setOmniTestResult] = useState<OmniRouteHealthResult | null>(null);
+  const [settingsSearchMode, setSettingsSearchMode] = useState(false);
+  const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
+  const settingsSearchInputRef = useRef<HTMLInputElement | null>(null);
 
   const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
+
+  useEffect(() => {
+    if (!settingsSearchMode) return;
+    const timer = window.setTimeout(() => {
+      settingsSearchInputRef.current?.focus();
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [settingsSearchMode]);
 
   const userInitials = useMemo(() => {
     const trimmed = onboarding.nickname.trim();
@@ -2791,6 +2804,161 @@ export const SettingsView: React.FC = () => {
 
   const activeCategoryMeta = categories.find((c) => c.id === activeSection) ?? categories[0];
 
+  const settingsKeywordsMap: Record<SettingsSection, { hintId: string; hintEn: string; keywords: string[] }> = {
+    account: {
+      hintId: 'Profil, nama panggilan & avatar',
+      hintEn: 'Profile, nickname & avatar',
+      keywords: ['akun', 'account', 'profil', 'profile', 'nama', 'nickname', 'avatar', 'inisial', 'pengguna'],
+    },
+    personalization: {
+      hintId: 'Tema, warna dinamis, gaya kaca & ikon app',
+      hintEn: 'Theme, dynamic color, glass style & app icon',
+      keywords: [
+        'tema',
+        'theme',
+        'dark',
+        'light',
+        'gelap',
+        'terang',
+        'sistem',
+        'warna',
+        'color',
+        'palet',
+        'material you',
+        'wallpaper',
+        'seed',
+        'ikon',
+        'icon',
+        'permukaan',
+        'kaca',
+        'glass',
+        'solid',
+        'animasi',
+        'reduced motion',
+      ],
+    },
+    language: {
+      hintId: 'Bahasa pintar, Indonesia, English & terjemahan',
+      hintEn: 'Smart language, Indonesian, English & locale',
+      keywords: [
+        'bahasa',
+        'language',
+        'indonesia',
+        'english',
+        'melayu',
+        'jawa',
+        'jepang',
+        'korea',
+        'mandarin',
+        'arab',
+        'spanyol',
+        'auto',
+        'smart language',
+      ],
+    },
+    voice: {
+      hintId: 'NawakVoice, persona, kecepatan & kalibrasi mic',
+      hintEn: 'NawakVoice, persona, speech speed & mic calibration',
+      keywords: [
+        'suara',
+        'voice',
+        'nawakvoice',
+        'speech',
+        'kecepatan',
+        'speed',
+        'persona',
+        'santai',
+        'fokus',
+        'malam',
+        'nadia',
+        'arga',
+        'sena',
+        'kalibrasi',
+        'mikrofon',
+        'mic',
+        'audio',
+      ],
+    },
+    notifications: {
+      hintId: 'Notifikasi tugas, email & pembaruan APK OTA',
+      hintEn: 'Task alerts, email & OTA APK notifications',
+      keywords: [
+        'notifikasi',
+        'notification',
+        'push',
+        'email',
+        'sms',
+        'pemberitahuan',
+        'tugas',
+        'agent',
+        'ota',
+        'apk',
+        'alert',
+      ],
+    },
+    connected: {
+      hintId: 'OmniRoute AI, MCP tools & mode routing',
+      hintEn: 'OmniRoute AI, MCP tools & routing mode',
+      keywords: [
+        'omniroute',
+        'mcp',
+        'routing',
+        'model',
+        'endpoint',
+        'server',
+        'proxy',
+        'workmanager',
+        'sync',
+        'tools',
+        'ai',
+        'strategi',
+        'fast',
+        'quality',
+        'combo',
+      ],
+    },
+    privacy: {
+      hintId: 'Privasi lokal, izin mikrofon & keamanan sesi',
+      hintEn: 'Local privacy, permissions & session security',
+      keywords: ['privasi', 'privacy', 'keamanan', 'security', 'offline', 'izin', 'permission', 'lokal', 'enkripsi'],
+    },
+    data: {
+      hintId: 'Ekspor JSON, reset ruang kerja & onboarding',
+      hintEn: 'JSON export, workspace reset & onboarding replay',
+      keywords: ['data', 'ekspor', 'export', 'json', 'backup', 'cadangan', 'reset', 'hapus', 'clear', 'onboarding'],
+    },
+    about: {
+      hintId: 'Pembaruan APK, versi, changelog & laporan bug',
+      hintEn: 'APK updates, version, changelog & bug report',
+      keywords: [
+        'tentang',
+        'about',
+        'apk',
+        'update',
+        'pembaruan',
+        'versi',
+        'version',
+        'build',
+        'github',
+        'release',
+        'changelog',
+        'bug',
+        'feedback',
+        'laporkan',
+      ],
+    },
+  };
+
+  const filteredSettingsCategories = useMemo(() => {
+    const q = settingsSearchQuery.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((cat) => {
+      const entry = settingsKeywordsMap[cat.id];
+      const hay = `${cat.label} ${cat.subtitle} ${entry.hintId} ${entry.hintEn} ${entry.keywords.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [categories, settingsSearchQuery]);
+
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-8 overflow-x-clip">
       {/* Unified Settings Header (Circular Back Button + Centered Title) */}
@@ -2807,6 +2975,9 @@ export const SettingsView: React.FC = () => {
             void triggerHapticLight(reducedMotion);
             if (mobileDetailOpen) {
               setMobileDetailOpen(false);
+            } else if (settingsSearchMode) {
+              setSettingsSearchMode(false);
+              setSettingsSearchQuery('');
             } else {
               goBack();
             }
@@ -2832,93 +3003,264 @@ export const SettingsView: React.FC = () => {
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start pt-1">
-        {/* 4 Categorized Grouped Cards */}
+        {/* Category List + Bottom-Anchored Floating Search Bar */}
         <div
-          className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} md:col-span-5 space-y-5`}
+          className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} md:col-span-5 pb-24 md:pb-0 space-y-5`}
         >
-          {sectionGroups.map((group) => (
-            <div key={group.title} className="space-y-2">
-              <div
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="px-1.5 text-xs font-semibold"
-              >
-                {group.title}
+          {settingsSearchMode && settingsSearchQuery.trim() ? (
+            filteredSettingsCategories.length === 0 ? (
+              <div className="py-14 flex flex-col items-center justify-center text-center gap-3">
+                <span
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    color: 'var(--md-on-surface-variant)',
+                  }}
+                  className="w-12 h-12 rounded-2xl inline-flex items-center justify-center"
+                >
+                  <Search className="w-5 h-5" />
+                </span>
+                <p
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-sm font-medium"
+                >
+                  {isEn ? 'No matching settings' : 'Tidak ada pengaturan yang cocok'}
+                </p>
               </div>
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="rounded-[24px] overflow-hidden"
-              >
-                {group.ids.map((id, idx) => {
-                  const cat = categories.find((c) => c.id === id);
-                  if (!cat) return null;
-                  const active = activeSection === cat.id;
-                  const rightVal = categoryValueMap[cat.id];
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      data-selected={active ? 'true' : 'false'}
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        handleSelectCategory(cat.id);
-                      }}
-                      style={{
-                        borderColor: 'var(--md-divider)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className={`w-full min-h-[60px] px-4 py-3 text-left flex items-center justify-between gap-3 m3-transition m3-pressable nawak-row-interactive nawak-settings-row touch-manipulation ${
-                        idx > 0 ? 'border-t' : ''
-                      }`}
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <span
-                          style={{
-                            backgroundColor: active
-                              ? 'var(--md-primary-container)'
-                              : 'var(--md-surface-container-high)',
-                            color: active
-                              ? 'var(--md-on-primary-container)'
-                              : 'var(--md-on-surface)',
-                          }}
-                          className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                        >
-                          {cat.icon}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-[14.5px] font-medium leading-snug truncate">
-                            {cat.label}
-                          </div>
-                          <div
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-[11.5px] truncate mt-0.5"
+            ) : (
+              <div className="space-y-2">
+                <div
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="px-1.5 text-xs font-semibold"
+                >
+                  {isEn ? 'Matching settings' : 'Pengaturan yang cocok'}
+                </div>
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="rounded-[24px] overflow-hidden"
+                >
+                  {filteredSettingsCategories.map((cat, idx) => {
+                    const active = activeSection === cat.id;
+                    const entry = settingsKeywordsMap[cat.id];
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        data-selected={active ? 'true' : 'false'}
+                        onClick={(e) => {
+                          e.currentTarget.blur();
+                          handleSelectCategory(cat.id);
+                        }}
+                        style={{
+                          borderColor: 'var(--md-divider)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className={`w-full min-h-[60px] px-4 py-3 text-left flex items-center justify-between gap-3 m3-transition m3-pressable nawak-row-interactive nawak-settings-row touch-manipulation ${
+                          idx > 0 ? 'border-t' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span
+                            style={{
+                              backgroundColor: active
+                                ? 'var(--md-primary-container)'
+                                : 'var(--md-surface-container-high)',
+                              color: active
+                                ? 'var(--md-on-primary-container)'
+                                : 'var(--md-on-surface)',
+                            }}
+                            className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
                           >
-                            {cat.subtitle}
+                            {cat.icon}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[14.5px] font-medium leading-snug truncate">
+                              {cat.label}
+                            </div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[11.5px] truncate mt-0.5"
+                            >
+                              {isEn ? entry.hintEn : entry.hintId}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {rightVal && (
-                          <span
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-xs font-medium"
-                          >
-                            {rightVal}
-                          </span>
-                        )}
                         <ChevronRight
                           style={{ color: 'var(--md-on-surface-variant)' }}
                           className="w-4 h-4 shrink-0"
                         />
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          ) : (
+            sectionGroups.map((group) => (
+              <div key={group.title} className="space-y-2">
+                <div
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="px-1.5 text-xs font-semibold"
+                >
+                  {group.title}
+                </div>
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="rounded-[24px] overflow-hidden"
+                >
+                  {group.ids.map((id, idx) => {
+                    const cat = categories.find((c) => c.id === id);
+                    if (!cat) return null;
+                    const active = activeSection === cat.id;
+                    const rightVal = categoryValueMap[cat.id];
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        data-selected={active ? 'true' : 'false'}
+                        onClick={(e) => {
+                          e.currentTarget.blur();
+                          handleSelectCategory(cat.id);
+                        }}
+                        style={{
+                          borderColor: 'var(--md-divider)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className={`w-full min-h-[60px] px-4 py-3 text-left flex items-center justify-between gap-3 m3-transition m3-pressable nawak-row-interactive nawak-settings-row touch-manipulation ${
+                          idx > 0 ? 'border-t' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span
+                            style={{
+                              backgroundColor: active
+                                ? 'var(--md-primary-container)'
+                                : 'var(--md-surface-container-high)',
+                              color: active
+                                ? 'var(--md-on-primary-container)'
+                                : 'var(--md-on-surface)',
+                            }}
+                            className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                          >
+                            {cat.icon}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[14.5px] font-medium leading-snug truncate">
+                              {cat.label}
+                            </div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[11.5px] truncate mt-0.5"
+                            >
+                              {cat.subtitle}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {rightVal && (
+                            <span
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-xs font-medium"
+                            >
+                              {rightVal}
+                            </span>
+                          )}
+                          <ChevronRight
+                            style={{ color: 'var(--md-on-surface-variant)' }}
+                            className="w-4 h-4 shrink-0"
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+
+          {/* Bottom-Anchored Floating Settings Search Pill */}
+          <div
+            style={{
+              background:
+                'linear-gradient(to top, var(--md-background) 65%, transparent 100%)',
+              paddingBottom:
+                'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.85rem)',
+            }}
+            className="fixed inset-x-0 bottom-0 z-30 px-4 pt-4 md:sticky md:bottom-0 md:px-0 md:pt-3"
+          >
+            {!settingsSearchMode ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setSettingsSearchMode(true);
+                }}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface-variant)',
+                }}
+                className="w-full min-h-[48px] px-4 rounded-full flex items-center gap-3 text-left shadow-sm m3-transition m3-pressable hover:brightness-95"
+              >
+                <Search className="w-[18px] h-[18px] shrink-0" />
+                <span className="text-[14.5px] font-normal">
+                  {isEn ? 'Search settings' : 'Cari pengaturan'}
+                </span>
+              </button>
+            ) : (
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full min-h-[48px] px-1.5 rounded-full flex items-center gap-1.5 shadow-sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setSettingsSearchMode(false);
+                    setSettingsSearchQuery('');
+                  }}
+                  aria-label={isEn ? 'Close settings search' : 'Tutup pencarian pengaturan'}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
+                >
+                  <ArrowLeft className="w-[18px] h-[18px]" />
+                </button>
+                <input
+                  ref={settingsSearchInputRef}
+                  type="text"
+                  inputMode="search"
+                  role="searchbox"
+                  value={settingsSearchQuery}
+                  onChange={(e) => setSettingsSearchQuery(e.target.value)}
+                  placeholder={isEn ? 'Search settings' : 'Cari pengaturan'}
+                  aria-label={isEn ? 'Search settings' : 'Cari pengaturan'}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="flex-1 min-w-0 bg-transparent text-[14.5px] focus:outline-none placeholder:opacity-60"
+                />
+                {settingsSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsSearchQuery('');
+                      settingsSearchInputRef.current?.focus();
+                    }}
+                    aria-label={isEn ? 'Clear search' : 'Bersihkan pencarian'}
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className={`${mobileDetailOpen ? 'block' : 'hidden md:block'} md:col-span-7 space-y-3`}>

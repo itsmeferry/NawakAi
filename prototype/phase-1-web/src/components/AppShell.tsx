@@ -2,16 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Archive,
+  ArrowLeft,
   AudioLines,
+  Code2,
   Download,
+  FileText,
   FolderKanban,
   FolderPlus,
   History,
   Home,
+  Image as ImageIcon,
   LayoutGrid,
   Library,
   Menu,
-  MessageCircle,
   MessageSquare,
   Mic,
   Moon,
@@ -29,10 +32,21 @@ import {
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
-import { COPY } from '../utils/i18n';
+import { COPY, SPEECH_LOCALES } from '../utils/i18n';
 import { copyTextSafely, isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { OfflineIndicator } from './PWAInstallBanner';
+
+interface GlobalSearchSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -56,6 +70,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     conversations,
     activeConversationId,
     setActiveConversationId,
+    generatingByConvId,
+    library,
     createNewChat,
     togglePinConversation,
     renameConversation,
@@ -77,8 +93,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     updateSettings,
   } = useApp();
 
-  const [drawerSearch, setDrawerSearch] = useState('');
-  const [drawerSearchOpen, setDrawerSearchOpen] = useState(false);
+  const [pinnedExpanded, setPinnedExpanded] = useState(false);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+  const [globalSearchTab, setGlobalSearchTab] = useState<'all' | 'chats' | 'images' | 'documents'>('all');
+  const [globalSearchListening, setGlobalSearchListening] = useState(false);
+  const globalSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const globalSearchRecognitionRef = useRef<GlobalSearchSpeechRecognition | null>(null);
   const [longPressConvId, setLongPressConvId] = useState<string | null>(null);
   const [convMenu, setConvMenu] = useState<{
     id: string;
@@ -196,16 +217,39 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const pendingApprovals = tasks.filter((tk) => tk.status === 'Waiting for approval').length;
 
   useEffect(() => {
-    if (!renameModal && !convMenu) return;
+    if (!renameModal && !convMenu && !globalSearchOpen) return;
     const onLocalEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (renameModal) setRenameModal(null);
         else if (convMenu) setConvMenu(null);
+        else if (globalSearchOpen) {
+          setGlobalSearchOpen(false);
+          setGlobalSearchQuery('');
+        }
       }
     };
     window.addEventListener('keydown', onLocalEscape);
     return () => window.removeEventListener('keydown', onLocalEscape);
-  }, [renameModal, convMenu]);
+  }, [renameModal, convMenu, globalSearchOpen]);
+
+  useEffect(() => {
+    if (!globalSearchOpen) {
+      if (globalSearchRecognitionRef.current) {
+        try {
+          globalSearchRecognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+        globalSearchRecognitionRef.current = null;
+      }
+      setGlobalSearchListening(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      globalSearchInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [globalSearchOpen]);
 
   useEffect(() => {
     if (!drawerOpen) {
@@ -347,26 +391,272 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     }
   };
 
-  const filteredConversations = useMemo(() => {
-    const activeConvs = conversations.filter((c) => !c.archived);
-    const q = drawerSearch.trim().toLowerCase();
-    if (!q) return activeConvs;
-    return activeConvs.filter(
-      (c) =>
-        c.title.toLowerCase().includes(q) ||
-        c.previewText.toLowerCase().includes(q)
-    );
-  }, [conversations, drawerSearch]);
+  const activeConversations = useMemo(
+    () => conversations.filter((c) => !c.archived),
+    [conversations]
+  );
 
   const pinnedConversations = useMemo(
-    () => filteredConversations.filter((c) => c.pinned),
-    [filteredConversations]
+    () => activeConversations.filter((c) => c.pinned),
+    [activeConversations]
+  );
+
+  const visiblePinnedConversations = useMemo(
+    () => (pinnedExpanded ? pinnedConversations : pinnedConversations.slice(0, 3)),
+    [pinnedConversations, pinnedExpanded]
   );
 
   const recentConversations = useMemo(
-    () => filteredConversations.filter((c) => !c.pinned),
-    [filteredConversations]
+    () => activeConversations.filter((c) => !c.pinned),
+    [activeConversations]
   );
+
+  const isEnUi = activeLanguage === 'en';
+
+  const searchableFiles = useMemo(() => {
+    interface GlobalFileItem {
+      id: string;
+      title: string;
+      subtitle: string;
+      category: 'images' | 'documents';
+      typeBadge: string;
+      fileKind: 'image' | 'pdf' | 'code' | 'doc';
+      thumbnailUrl?: string;
+      conversationId?: string;
+      searchBlob: string;
+    }
+
+    const items: GlobalFileItem[] = [];
+    const seen = new Set<string>();
+
+    for (const conv of activeConversations) {
+      for (let i = conv.messages.length - 1; i >= 0; i -= 1) {
+        const msg = conv.messages[i];
+        if (msg.generatedImageUrl) {
+          const title =
+            msg.imagePreviewLabel ||
+            (isEnUi ? 'Generated Image' : 'Gambar Hasil AI');
+          const key = `gen:${msg.id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            items.push({
+              id: key,
+              title,
+              subtitle: `${isEnUi ? 'Image' : 'Gambar'} · ${conv.title}`,
+              category: 'images',
+              typeBadge: isEnUi ? 'Image' : 'Gambar',
+              fileKind: 'image',
+              thumbnailUrl: msg.generatedImageUrl,
+              conversationId: conv.id,
+              searchBlob: `${title} ${conv.title} ${msg.content} gambar image`.toLowerCase(),
+            });
+          }
+        }
+        if (msg.attachments?.length) {
+          for (const att of msg.attachments) {
+            const isImg = att.type === 'image';
+            const badge = isImg
+              ? isEnUi
+                ? 'Image'
+                : 'Gambar'
+              : att.type === 'pdf'
+                ? 'PDF'
+                : att.type === 'code'
+                  ? isEnUi
+                    ? 'Code'
+                    : 'Kode'
+                  : isEnUi
+                    ? 'Document'
+                    : 'Dokumen';
+            const key = `att:${conv.id}:${att.id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              items.push({
+                id: key,
+                title: att.name,
+                subtitle: `${badge}${att.sizeLabel ? ` · ${att.sizeLabel}` : ''} · ${conv.title}`,
+                category: isImg ? 'images' : 'documents',
+                typeBadge: badge,
+                fileKind: att.type,
+                thumbnailUrl: isImg ? att.previewDataUrl : undefined,
+                conversationId: conv.id,
+                searchBlob: `${att.name} ${att.previewSummary} ${conv.title} ${badge}`.toLowerCase(),
+              });
+            }
+          }
+        }
+        if (msg.artifact) {
+          const isImg = msg.artifact.kind === 'image';
+          const badge = isImg
+            ? isEnUi
+              ? 'Image'
+              : 'Gambar'
+            : msg.artifact.kind === 'code'
+              ? isEnUi
+                ? 'Code'
+                : 'Kode'
+              : msg.artifact.format?.toUpperCase() || (isEnUi ? 'Document' : 'Dokumen');
+          const key = `art:${msg.artifact.id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            items.push({
+              id: key,
+              title: msg.artifact.title,
+              subtitle: `${badge} · ${conv.title}`,
+              category: isImg ? 'images' : 'documents',
+              typeBadge: badge,
+              fileKind: isImg ? 'image' : msg.artifact.kind === 'code' ? 'code' : 'doc',
+              conversationId: conv.id,
+              searchBlob: `${msg.artifact.title} ${msg.artifact.summary} ${conv.title} ${badge}`.toLowerCase(),
+            });
+          }
+        }
+      }
+    }
+
+    for (const lib of library) {
+      const isImg = lib.kind === 'image';
+      const key = `lib:${lib.id}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        const badge = isImg
+          ? isEnUi
+            ? 'Image'
+            : 'Gambar'
+          : lib.kind === 'code'
+            ? isEnUi
+              ? 'Code'
+              : 'Kode'
+            : isEnUi
+              ? 'Document'
+              : 'Dokumen';
+        items.push({
+          id: key,
+          title: lib.title,
+          subtitle: `${badge} · ${lib.sizeLabel} · Library`,
+          category: isImg ? 'images' : 'documents',
+          typeBadge: badge,
+          fileKind: isImg ? 'image' : lib.kind === 'code' ? 'code' : 'doc',
+          searchBlob: `${lib.title} ${lib.content} ${badge} library`.toLowerCase(),
+        });
+      }
+    }
+
+    return items;
+  }, [activeConversations, library, isEnUi]);
+
+  const globalSearchResults = useMemo(() => {
+    const q = globalSearchQuery.trim().toLowerCase();
+
+    const filteredFiles = searchableFiles.filter((file) => {
+      if (globalSearchTab === 'images' && file.category !== 'images') return false;
+      if (globalSearchTab === 'documents' && file.category !== 'documents') return false;
+      if (globalSearchTab === 'chats') return false;
+      if (!q) return true;
+      return file.searchBlob.includes(q);
+    });
+
+    if (!q) {
+      return {
+        files: filteredFiles.slice(0, 18),
+        chats: activeConversations.slice(0, 12).map((conv) => ({
+          conv,
+          snippet: conv.previewText || (isEnUi ? 'Tap to continue chat' : 'Ketuk untuk membuka obrolan'),
+        })),
+      };
+    }
+
+    const matchedChats: { conv: (typeof activeConversations)[number]; snippet: string }[] = [];
+    if (globalSearchTab === 'all' || globalSearchTab === 'chats') {
+      for (const conv of activeConversations) {
+        const titleHit = conv.title.toLowerCase().includes(q);
+        let snippet = '';
+        for (const msg of conv.messages) {
+          const text = msg.content || '';
+          const idx = text.toLowerCase().indexOf(q);
+          if (idx !== -1) {
+            const start = Math.max(0, idx - 26);
+            const end = Math.min(text.length, idx + q.length + 54);
+            snippet = `${start > 0 ? '…' : ''}${text.slice(start, end).replace(/\s+/g, ' ').trim()}${end < text.length ? '…' : ''}`;
+            break;
+          }
+          const attHit = msg.attachments?.find((a) => a.name.toLowerCase().includes(q));
+          if (attHit) {
+            snippet = attHit.name;
+            break;
+          }
+          if (msg.artifact?.title.toLowerCase().includes(q)) {
+            snippet = msg.artifact.title;
+            break;
+          }
+        }
+        if (titleHit || snippet || conv.previewText.toLowerCase().includes(q)) {
+          matchedChats.push({
+            conv,
+            snippet:
+              snippet ||
+              conv.previewText ||
+              (isEnUi ? 'Matched conversation' : 'Cocok di judul obrolan'),
+          });
+        }
+      }
+    }
+
+    return {
+      files: filteredFiles,
+      chats: matchedChats,
+    };
+  }, [activeConversations, searchableFiles, globalSearchQuery, globalSearchTab, isEnUi]);
+
+  const toggleGlobalSearchMic = () => {
+    void triggerHapticLight(reducedMotion);
+    if (globalSearchListening && globalSearchRecognitionRef.current) {
+      try {
+        globalSearchRecognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setGlobalSearchListening(false);
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => GlobalSearchSpeechRecognition;
+      webkitSpeechRecognition?: new () => GlobalSearchSpeechRecognition;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      globalSearchInputRef.current?.focus();
+      showToast(
+        isEnUi
+          ? 'Voice search is unavailable on this browser.'
+          : 'Pencarian suara belum didukung di browser ini.'
+      );
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = SPEECH_LOCALES[activeLanguage] || 'id-ID';
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      rec.onresult = (event) => {
+        const result = event.results?.[0]?.[0]?.transcript;
+        if (result) setGlobalSearchQuery(result);
+      };
+      rec.onerror = () => setGlobalSearchListening(false);
+      rec.onend = () => {
+        setGlobalSearchListening(false);
+        globalSearchRecognitionRef.current = null;
+      };
+      globalSearchRecognitionRef.current = rec;
+      setGlobalSearchListening(true);
+      rec.start();
+    } catch {
+      setGlobalSearchListening(false);
+      globalSearchInputRef.current?.focus();
+    }
+  };
 
   const drawerMainItems: { id: RouteId; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'home', label: t.navHome, icon: <Home className="w-[18px] h-[18px]" /> },
@@ -426,8 +716,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       }}
       className="relative flex flex-col h-full pt-safe"
     >
-      {/* Top ChatGPT-style Brand Header + Circular Search & Theme/Close Controls */}
-      <div className="px-4 pt-3 pb-2 space-y-2.5 shrink-0">
+      {/* Top ChatGPT-style Brand Header + Theme Toggle */}
+      <div className="px-4 pt-3 pb-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -455,56 +745,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             )}
           </button>
         </div>
-
-        {/* Inline Expandable Search Input */}
-        <AnimatePresence initial={false}>
-          {drawerSearchOpen && (
-            <motion.div
-              key="drawer-search"
-              initial={reducedMotion ? false : { opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="relative overflow-hidden"
-            >
-              <Search
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              />
-              <input
-                type="text"
-                inputMode="search"
-                role="searchbox"
-                autoFocus
-                value={drawerSearch}
-                onChange={(e) => setDrawerSearch(e.target.value)}
-                placeholder={t.searchChats}
-                aria-label={t.searchChats}
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  color: 'var(--md-on-surface)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="w-full min-h-[40px] pl-10 pr-8 rounded-full border text-sm focus:outline-none placeholder:opacity-65"
-              />
-              {drawerSearch && (
-                <button
-                  type="button"
-                  onClick={() => setDrawerSearch('')}
-                  aria-label="Bersihkan pencarian"
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center nawak-row-interactive"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
 
-      {/* Clean Scrollable Navigation & Grouped History (Disematkan & Obrolan) */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-1 pb-28 space-y-5 nawak-scroll-160hz">
+      {/* Smooth 60-120fps Scrollable Navigation & Grouped History (Disematkan & Obrolan) */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-1 pb-32 space-y-4 nawak-scroll-160hz">
         <nav aria-label="Navigasi utama" className="space-y-0.5">
           {drawerMainItems.map((item) => {
             const active = route === item.id;
@@ -521,7 +765,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       }
                     : { color: 'var(--md-on-surface)' }
                 }
-                className={`w-full min-h-[42px] px-3 rounded-xl text-[15px] flex items-center justify-between gap-2 m3-transition m3-pressable ${
+                className={`w-full min-h-[42px] px-3 rounded-full text-[15px] flex items-center justify-between gap-2 transition-colors duration-150 ${
                   active ? 'font-semibold' : 'font-normal nawak-row-interactive'
                 }`}
               >
@@ -547,9 +791,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           })}
         </nav>
 
-        {/* Disematkan (Pinned Conversations) */}
+        {/* Disematkan (Pinned Conversations — Collapsible Max 3) */}
         {pinnedConversations.length > 0 && (
-          <div className="space-y-1">
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="pt-4 border-t space-y-1"
+          >
             <div
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="px-3 text-xs font-semibold"
@@ -557,11 +804,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               {t.pinnedSection}
             </div>
             <div className="space-y-0.5">
-              {pinnedConversations.map((conv) => {
+              {visiblePinnedConversations.map((conv) => {
                 const isSelected = route === 'ngobrol' && activeConversationId === conv.id;
+                const isGenerating = Boolean(generatingByConvId[conv.id]);
                 return (
-                  <div
+                  <button
                     key={conv.id}
+                    type="button"
                     onPointerDown={(e) => startLongPress(e, conv)}
                     onPointerMove={moveLongPress}
                     onPointerUp={clearLongPressTimer}
@@ -580,62 +829,71 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                         placeAbove,
                       });
                     }}
+                    onClick={() => {
+                      if (longPressTriggeredRef.current) {
+                        longPressTriggeredRef.current = false;
+                        return;
+                      }
+                      setActiveConversationId(conv.id);
+                      navigate('ngobrol');
+                    }}
                     style={
                       isSelected
                         ? {
                             backgroundColor: 'var(--md-surface-container-highest)',
                             color: 'var(--md-on-surface)',
+                            fontWeight: 500,
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className={`group flex items-center gap-1 rounded-xl px-1 m3-transition select-none nawak-row-interactive ${
-                      longPressConvId === conv.id ? 'nawak-longpress-active' : ''
-                    }`}
+                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
+                      isSelected ? '' : 'nawak-row-interactive'
+                    } ${longPressConvId === conv.id ? 'nawak-longpress-active' : ''}`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (longPressTriggeredRef.current) {
-                          longPressTriggeredRef.current = false;
-                          return;
-                        }
-                        setActiveConversationId(conv.id);
-                        navigate('ngobrol');
-                      }}
-                      className="flex-1 min-w-0 text-left px-2 py-2.5 min-h-[42px] flex items-center gap-3 text-sm font-medium"
-                    >
-                      {conv.originSurface === 'Voice' ? (
-                        <Mic
-                          style={{ color: 'var(--md-primary)' }}
-                          className="w-4 h-4 shrink-0"
-                        />
-                      ) : (
-                        <MessageCircle
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="w-4 h-4 shrink-0"
-                        />
-                      )}
-                      <span className="truncate">{conv.title}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => togglePinConversation(conv.id)}
-                      aria-label={`Lepas sematkan ${conv.title}`}
-                      title="Lepas sematkan"
-                      style={{ color: 'var(--md-primary)' }}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 opacity-75 hover:opacity-100 nawak-row-interactive m3-transition"
-                    >
-                      <PinOff className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                    {conv.originSurface === 'Voice' && (
+                      <Mic
+                        style={{ color: 'var(--md-primary)' }}
+                        className="w-3.5 h-3.5 shrink-0"
+                      />
+                    )}
+                    <span className="truncate flex-1">{conv.title}</span>
+                    {isGenerating && (
+                      <span
+                        aria-label={isEnUi ? 'Generating' : 'Sedang memproses'}
+                        className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 ml-auto"
+                      />
+                    )}
+                  </button>
                 );
               })}
+
+              {pinnedConversations.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setPinnedExpanded((prev) => !prev)}
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="w-full min-h-[36px] px-3 rounded-full text-left flex items-center gap-2 text-xs font-semibold opacity-80 hover:opacity-100 nawak-row-interactive transition-colors duration-150"
+                >
+                  <span>
+                    {pinnedExpanded
+                      ? isEnUi
+                        ? 'Show less'
+                        : 'Tampilkan lebih sedikit'
+                      : isEnUi
+                        ? `Show more (${pinnedConversations.length - 3})`
+                        : `Lihat selengkapnya (${pinnedConversations.length - 3})`}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         )}
 
         {/* Obrolan (Unpinned Recent Conversations) */}
-        <div className="space-y-1">
+        <div
+          style={{ borderColor: 'var(--md-divider)' }}
+          className="pt-4 border-t space-y-1"
+        >
           <div
             style={{ color: 'var(--md-on-surface-variant)' }}
             className="px-3 text-xs font-semibold"
@@ -647,15 +905,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="px-3 py-2 text-xs opacity-75"
             >
-              {drawerSearch.trim() ? t.drawerNoMatch : t.drawerAllPinned}
+              {t.drawerAllPinned}
             </p>
           ) : (
             <div className="space-y-0.5">
               {recentConversations.map((conv) => {
                 const isSelected = route === 'ngobrol' && activeConversationId === conv.id;
+                const isGenerating = Boolean(generatingByConvId[conv.id]);
                 return (
-                  <div
+                  <button
                     key={conv.id}
+                    type="button"
                     onPointerDown={(e) => startLongPress(e, conv)}
                     onPointerMove={moveLongPress}
                     onPointerUp={clearLongPressTimer}
@@ -674,49 +934,41 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                         placeAbove,
                       });
                     }}
+                    onClick={() => {
+                      if (longPressTriggeredRef.current) {
+                        longPressTriggeredRef.current = false;
+                        return;
+                      }
+                      setActiveConversationId(conv.id);
+                      navigate('ngobrol');
+                    }}
                     style={
                       isSelected
                         ? {
                             backgroundColor: 'var(--md-surface-container-highest)',
                             color: 'var(--md-on-surface)',
+                            fontWeight: 500,
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className={`group flex items-center gap-1 rounded-xl px-1 m3-transition select-none nawak-row-interactive ${
-                      longPressConvId === conv.id ? 'nawak-longpress-active' : ''
-                    }`}
+                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
+                      isSelected ? '' : 'nawak-row-interactive'
+                    } ${longPressConvId === conv.id ? 'nawak-longpress-active' : ''}`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (longPressTriggeredRef.current) {
-                          longPressTriggeredRef.current = false;
-                          return;
-                        }
-                        setActiveConversationId(conv.id);
-                        navigate('ngobrol');
-                      }}
-                      className="flex-1 min-w-0 text-left px-2 py-2.5 min-h-[42px] flex items-center gap-2.5 text-sm truncate"
-                    >
-                      {conv.originSurface === 'Voice' && (
-                        <Mic
-                          style={{ color: 'var(--md-primary)' }}
-                          className="w-3.5 h-3.5 shrink-0"
-                        />
-                      )}
-                      <span className="truncate block">{conv.title}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => togglePinConversation(conv.id)}
-                      aria-label={`${t.pinLabel} ${conv.title}`}
-                      title={t.pinLabel}
-                      style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 opacity-45 group-hover:opacity-100 nawak-row-interactive m3-transition"
-                    >
-                      <Pin className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                    {conv.originSurface === 'Voice' && (
+                      <Mic
+                        style={{ color: 'var(--md-primary)' }}
+                        className="w-3.5 h-3.5 shrink-0"
+                      />
+                    )}
+                    <span className="truncate flex-1">{conv.title}</span>
+                    {isGenerating && (
+                      <span
+                        aria-label={isEnUi ? 'Generating' : 'Sedang memproses'}
+                        className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 ml-auto"
+                      />
+                    )}
+                  </button>
                 );
               })}
             </div>
@@ -724,13 +976,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
       </div>
 
-      {/* Floating Sticky Bottom Bar: Smooth Gradient Fade + Balanced "Obrolan" Pill & ChatGPT-Style Ring Profile */}
+      {/* Floating Sticky Bottom Bar: Smooth Gradient Fade + Balanced "Obrolan" Pill & [ 🔍 | ⚙️ ] Capsule */}
       <div
         style={{
           paddingBottom:
             'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 1.15rem)',
         }}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pt-10 nawak-drawer-bottom-fade"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pt-14 nawak-drawer-bottom-fade"
       >
         <div className="pointer-events-auto flex items-center justify-between gap-3">
           <button
@@ -757,19 +1009,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               type="button"
               onClick={() => {
                 void triggerHapticLight(reducedMotion);
-                setDrawerSearchOpen((v) => {
-                  const next = !v;
-                  if (!next) setDrawerSearch('');
-                  return next;
-                });
+                setGlobalSearchOpen(true);
               }}
               aria-label={t.searchChats}
-              aria-pressed={drawerSearchOpen}
+              aria-pressed={globalSearchOpen}
               style={{
-                backgroundColor: drawerSearchOpen
+                backgroundColor: globalSearchOpen
                   ? 'var(--md-primary-container)'
                   : 'transparent',
-                color: drawerSearchOpen
+                color: globalSearchOpen
                   ? 'var(--md-on-primary-container)'
                   : 'var(--md-on-surface)',
               }}
@@ -849,11 +1097,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         />
         <motion.div
           style={{
-            borderColor: 'var(--md-outline-variant)',
             x: drawerX,
             width: `${drawerWidth}px`,
           }}
-          className="relative z-10 h-full shadow-2xl border-r will-change-transform"
+          className="relative z-10 h-full shadow-2xl will-change-transform"
         >
           {renderDrawerContent()}
         </motion.div>
@@ -1308,6 +1555,424 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 </button>
               </div>
             </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ChatGPT-Style Full-Screen Global Search Overlay */}
+      <AnimatePresence>
+        {globalSearchOpen && (
+          <motion.div
+            key="global-search-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.searchChats}
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: 12 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            style={{
+              backgroundColor: 'var(--md-background)',
+              color: 'var(--md-on-background)',
+              paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px), var(--native-nav-top, 0px))',
+            }}
+            className="fixed inset-0 z-[55] flex flex-col overflow-hidden"
+          >
+            {/* Top Horizontally Scrollable Filter Tabs */}
+            <div
+              style={{ borderColor: 'var(--md-divider)' }}
+              className="shrink-0 px-4 pb-3 border-b"
+            >
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: 'all', label: isEnUi ? 'All' : 'Semua' },
+                    { id: 'chats', label: isEnUi ? 'Chats' : 'Obrolan' },
+                    { id: 'images', label: isEnUi ? 'Images' : 'Gambar' },
+                    { id: 'documents', label: isEnUi ? 'Documents' : 'Dokumen' },
+                  ] as const
+                ).map((tab) => {
+                  const active = globalSearchTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        setGlobalSearchTab(tab.id);
+                      }}
+                      style={
+                        active
+                          ? {
+                              backgroundColor: 'var(--md-surface-container-highest)',
+                              color: 'var(--md-on-surface)',
+                            }
+                          : {
+                              backgroundColor: 'transparent',
+                              color: 'var(--md-on-surface-variant)',
+                            }
+                      }
+                      className={`min-h-[36px] px-4 rounded-full text-[13.5px] whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                        active ? 'font-semibold' : 'font-medium nawak-row-interactive'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Scrollable Search Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-28 space-y-5 nawak-scroll-160hz">
+              {!globalSearchQuery.trim() ? (
+                <>
+                  {globalSearchTab !== 'chats' && (
+                    <div className="space-y-2">
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="px-1 text-xs font-semibold"
+                      >
+                        {isEnUi ? 'Recent files' : 'File terbaru'}
+                      </div>
+                      {globalSearchResults.files.length === 0 ? (
+                        <p
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="px-1 py-3 text-sm opacity-75"
+                        >
+                          {isEnUi ? 'No recent files or images yet.' : 'Belum ada file atau gambar terbaru.'}
+                        </p>
+                      ) : (
+                        <div className="space-y-1">
+                          {globalSearchResults.files.map((file) => (
+                            <button
+                              key={file.id}
+                              type="button"
+                              onClick={() => {
+                                void triggerHapticLight(reducedMotion);
+                                setGlobalSearchOpen(false);
+                                setGlobalSearchQuery('');
+                                setDrawerOpen(false);
+                                if (file.conversationId) {
+                                  setActiveConversationId(file.conversationId);
+                                  navigate('ngobrol');
+                                } else {
+                                  navigate('library');
+                                }
+                              }}
+                              className="w-full px-2 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive transition-colors duration-150"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[14.5px] font-medium truncate">
+                                  {file.title}
+                                </div>
+                                <div
+                                  style={{ color: 'var(--md-on-surface-variant)' }}
+                                  className="text-xs truncate mt-0.5 opacity-80"
+                                >
+                                  {file.subtitle}
+                                </div>
+                              </div>
+                              {file.thumbnailUrl ? (
+                                <img
+                                  src={file.thumbnailUrl}
+                                  alt={file.title}
+                                  className="w-11 h-11 rounded-xl object-cover shrink-0"
+                                />
+                              ) : (
+                                <span
+                                  style={{
+                                    backgroundColor: 'var(--md-surface-container-high)',
+                                    color: 'var(--md-on-surface-variant)',
+                                  }}
+                                  className="w-11 h-11 rounded-xl inline-flex items-center justify-center shrink-0"
+                                >
+                                  {file.fileKind === 'image' ? (
+                                    <ImageIcon className="w-5 h-5" />
+                                  ) : file.fileKind === 'code' ? (
+                                    <Code2 className="w-5 h-5" />
+                                  ) : (
+                                    <FileText className="w-5 h-5" />
+                                  )}
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {(globalSearchTab === 'all' || globalSearchTab === 'chats') &&
+                    globalSearchResults.chats.length > 0 && (
+                      <div className="space-y-2">
+                        <div
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="px-1 text-xs font-semibold"
+                        >
+                          {isEnUi ? 'Recent chats' : 'Obrolan terbaru'}
+                        </div>
+                        <div className="space-y-0.5">
+                          {globalSearchResults.chats.map(({ conv, snippet }) => (
+                            <button
+                              key={conv.id}
+                              type="button"
+                              onClick={() => {
+                                void triggerHapticLight(reducedMotion);
+                                setGlobalSearchOpen(false);
+                                setGlobalSearchQuery('');
+                                setActiveConversationId(conv.id);
+                                navigate('ngobrol');
+                              }}
+                              className="w-full px-2.5 py-2.5 rounded-2xl text-left flex items-center gap-3 nawak-row-interactive transition-colors duration-150"
+                            >
+                              <span
+                                style={{
+                                  backgroundColor: 'var(--md-surface-container-high)',
+                                  color: 'var(--md-on-surface-variant)',
+                                }}
+                                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                              >
+                                {conv.originSurface === 'Voice' ? (
+                                  <Mic className="w-4 h-4" />
+                                ) : (
+                                  <MessageSquare className="w-4 h-4" />
+                                )}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[14.5px] font-medium truncate">
+                                  {conv.title}
+                                </div>
+                                <div
+                                  style={{ color: 'var(--md-on-surface-variant)' }}
+                                  className="text-xs opacity-70 truncate mt-0.5"
+                                >
+                                  {snippet}
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                </>
+              ) : globalSearchResults.files.length === 0 &&
+                globalSearchResults.chats.length === 0 ? (
+                <div className="py-16 flex flex-col items-center justify-center text-center gap-3">
+                  <span
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-high)',
+                      color: 'var(--md-on-surface-variant)',
+                    }}
+                    className="w-12 h-12 rounded-2xl inline-flex items-center justify-center"
+                  >
+                    <Search className="w-5 h-5" />
+                  </span>
+                  <p
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-sm font-medium"
+                  >
+                    {isEnUi ? 'No matching results' : 'Tidak ada hasil yang cocok'}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {globalSearchResults.chats.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="px-1 text-xs font-semibold"
+                      >
+                        {isEnUi ? 'Chats' : 'Obrolan'}
+                      </div>
+                      <div className="space-y-0.5">
+                        {globalSearchResults.chats.map(({ conv, snippet }) => (
+                          <button
+                            key={conv.id}
+                            type="button"
+                            onClick={() => {
+                              void triggerHapticLight(reducedMotion);
+                              setGlobalSearchOpen(false);
+                              setGlobalSearchQuery('');
+                              setActiveConversationId(conv.id);
+                              navigate('ngobrol');
+                            }}
+                            className="w-full px-2.5 py-2.5 rounded-2xl text-left flex items-center gap-3 nawak-row-interactive transition-colors duration-150"
+                          >
+                            <span
+                              style={{
+                                backgroundColor: 'var(--md-surface-container-high)',
+                                color: 'var(--md-on-surface-variant)',
+                              }}
+                              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                            >
+                              {conv.originSurface === 'Voice' ? (
+                                <Mic className="w-4 h-4" />
+                              ) : (
+                                <MessageSquare className="w-4 h-4" />
+                              )}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[14.5px] font-medium truncate">
+                                {conv.title}
+                              </div>
+                              <div
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-xs opacity-70 truncate mt-0.5"
+                              >
+                                {snippet}
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {globalSearchResults.files.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="px-1 text-xs font-semibold"
+                      >
+                        {isEnUi ? 'Files & Media' : 'File & Media'}
+                      </div>
+                      <div className="space-y-1">
+                        {globalSearchResults.files.map((file) => (
+                          <button
+                            key={file.id}
+                            type="button"
+                            onClick={() => {
+                              void triggerHapticLight(reducedMotion);
+                              setGlobalSearchOpen(false);
+                              setGlobalSearchQuery('');
+                              setDrawerOpen(false);
+                              if (file.conversationId) {
+                                setActiveConversationId(file.conversationId);
+                                navigate('ngobrol');
+                              } else {
+                                navigate('library');
+                              }
+                            }}
+                            className="w-full px-2 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive transition-colors duration-150"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[14.5px] font-medium truncate">
+                                {file.title}
+                              </div>
+                              <div
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="text-xs truncate mt-0.5 opacity-80"
+                              >
+                                {file.subtitle}
+                              </div>
+                            </div>
+                            {file.thumbnailUrl ? (
+                              <img
+                                src={file.thumbnailUrl}
+                                alt={file.title}
+                                className="w-11 h-11 rounded-xl object-cover shrink-0"
+                              />
+                            ) : (
+                              <span
+                                style={{
+                                  backgroundColor: 'var(--md-surface-container-high)',
+                                  color: 'var(--md-on-surface-variant)',
+                                }}
+                                className="w-11 h-11 rounded-xl inline-flex items-center justify-center shrink-0"
+                              >
+                                {file.fileKind === 'image' ? (
+                                  <ImageIcon className="w-5 h-5" />
+                                ) : file.fileKind === 'code' ? (
+                                  <Code2 className="w-5 h-5" />
+                                ) : (
+                                  <FileText className="w-5 h-5" />
+                                )}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Bottom-Anchored Floating Search Bar Above Keyboard / Safe-Area */}
+            <div
+              style={{
+                background:
+                  'linear-gradient(to top, var(--md-background) 65%, transparent 100%)',
+                paddingBottom:
+                  'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.85rem)',
+              }}
+              className="shrink-0 px-4 pt-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="min-h-[50px] px-1.5 rounded-full flex items-center gap-1.5 shadow-sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setGlobalSearchOpen(false);
+                    setGlobalSearchQuery('');
+                  }}
+                  aria-label={isEnUi ? 'Close search' : 'Tutup pencarian'}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+
+                <input
+                  ref={globalSearchInputRef}
+                  type="text"
+                  inputMode="search"
+                  role="searchbox"
+                  value={globalSearchQuery}
+                  onChange={(e) => setGlobalSearchQuery(e.target.value)}
+                  placeholder={isEnUi ? 'Search' : 'Cari'}
+                  aria-label={isEnUi ? 'Search chats and files' : 'Cari obrolan dan file'}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="flex-1 min-w-0 bg-transparent text-[15px] focus:outline-none placeholder:opacity-60"
+                />
+
+                {globalSearchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGlobalSearchQuery('');
+                      globalSearchInputRef.current?.focus();
+                    }}
+                    aria-label={isEnUi ? 'Clear search' : 'Bersihkan pencarian'}
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={toggleGlobalSearchMic}
+                    aria-label={isEnUi ? 'Voice search' : 'Cari dengan suara'}
+                    style={{
+                      color: globalSearchListening
+                        ? 'var(--md-primary)'
+                        : 'var(--md-on-surface-variant)',
+                    }}
+                    className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
+                  >
+                    <Mic className="w-[18px] h-[18px]" />
+                  </button>
+                )}
+              </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

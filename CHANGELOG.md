@@ -18,6 +18,18 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.12-beta] - 2026-12-16
+
+### Changed
+- **App Drawer Polish, Kolaps Sematan & Kelancaran Scroll 60–120fps (`AppShell.tsx`, `index.css`):**
+  - Mempertahankan seluruh 8 menu utama (`Home` hingga `History`) dengan sorotan aktif `rounded-full`, garis pemisah halus `1px` antar bagian, bagian **Disematkan** yang dapat dilipat (*maksimal 3 obrolan* + `Lihat selengkapnya`), serta baris obrolan satu-tombol ringan dengan penanda titik hijau untuk generasi latar belakang.
+  - Menghapus `border-r` keras pada drawer mobile serta memperdalam gradasi `nawak-drawer-bottom-fade` di atas bar bawah.
+- **Layar Penuh Global Search & Pencarian Pengaturan (`AppShell.tsx`, `SettingsViews.tsx`):**
+  - Mengganti pencarian inline drawer dengan **Global Search Overlay Layar Penuh** yang dibuka dari tombol 🔍 pada kapsul bawah: tab filter horizontal (`Semua`, `Obrolan`, `Gambar`, `Dokumen`), daftar `File terbaru`, pencarian isi obrolan dengan *snippet* 1 baris, dan bilah pencarian mengambang di bawah dengan tombol kembali, auto-fokus, input suara, serta tombol hapus `X`.
+  - Menambahkan bilah pill `Cari pengaturan` mengambang di bagian bawah halaman **Pengaturan** dengan pencocokan kata kunci sub-menu dan tampilan kosong yang bersih.
+- **Skala Penuh 9:16 Portrait Intro Maskot Splash (`SplashBoot.tsx`):**
+  - Menghitung `introScale` kanvas splash secara dinamis berdasarkan rasio `Math.max(vw / mw, vh / mh) * 1.58` agar maskot pembuka mengisi layar portrait 9:16 secara proporsional sebelum mengecil ke posisi logo.
+
 ## [0.11.11-beta] - 2026-12-16
 
 ### Changed

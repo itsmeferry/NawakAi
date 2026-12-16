@@ -252,8 +252,9 @@
   background: linear-gradient(
     to top,
     var(--md-navigation-container) 0%,
-    color-mix(in srgb, var(--md-navigation-container) 92%, transparent) 48%,
-    color-mix(in srgb, var(--md-navigation-container) 55%, transparent) 78%,
+    var(--md-navigation-container) 42%,
+    color-mix(in srgb, var(--md-navigation-container) 94%, transparent) 66%,
+    color-mix(in srgb, var(--md-navigation-container) 50%, transparent) 84%,
     transparent 100%
   );
 }
