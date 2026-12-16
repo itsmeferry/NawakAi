@@ -74,7 +74,7 @@ interface StudioWorkspaceViewProps {
   onDeleteProject: (projectId: string) => void;
   onBack: () => void;
   onRunBuild: (projectId: string) => void;
-  onOpenVoice: () => void;
+  onOpenVoice?: () => void;
   onToast: (message: string) => void;
   onRenderHeader?: (actions: StudioWorkspaceActions) => React.ReactNode;
 }
@@ -753,7 +753,6 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   onDeleteProject,
   onBack,
   onRunBuild,
-  onOpenVoice,
   onToast,
 }) => {
   const { setDrawerOpen } = useApp();
@@ -1828,42 +1827,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                         />
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0 pb-[1px]">
-                        <button
-                          type="button"
-                          onClick={handleToggleWorkspaceMic}
-                          aria-label={
-                            isDictating
-                              ? activeLanguage === 'en'
-                                ? 'Stop voice dictation'
-                                : 'Hentikan dikte suara'
-                              : activeLanguage === 'en'
-                                ? 'Voice dictation'
-                                : 'Dikte suara'
-                          }
-                          aria-pressed={isDictating}
-                          style={{
-                            color: isDictating ? 'var(--md-primary)' : 'var(--md-on-surface)',
-                          }}
-                          className={`w-10 h-10 rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation ${
-                            isDictating ? 'opacity-100' : 'opacity-85 hover:opacity-100'
-                          }`}
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.9"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="w-[20px] h-[20px]"
-                            aria-hidden="true"
-                          >
-                            <rect x="9" y="3" width="6" height="10" rx="3" />
-                            <path d="M5 10a7 7 0 0 0 14 0" />
-                            <line x1="12" y1="17" x2="12" y2="21" />
-                          </svg>
-                        </button>
+                      <div className="flex items-center shrink-0 pb-[1px]">
                         {isGenerating ? (
                           <button
                             type="button"
@@ -1876,10 +1840,10 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                             }}
                             aria-label="Hentikan Studio Agent"
                             style={{
-                              backgroundColor: 'var(--md-surface-container-highest)',
-                              color: 'var(--md-on-surface)',
+                              backgroundColor: 'var(--md-primary)',
+                              color: 'var(--md-on-primary)',
                             }}
-                            className="w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-90 touch-manipulation"
+                            className="w-[42px] h-[42px] rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                           >
                             <span className="w-3.5 h-3.5 rounded-[2px] bg-current block" />
                           </button>
@@ -1892,33 +1856,44 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                               backgroundColor: 'var(--md-primary)',
                               color: 'var(--md-on-primary)',
                             }}
-                            className="w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                            className="w-[42px] h-[42px] rounded-full inline-flex items-center justify-center shrink-0 shadow-sm transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
                           >
                             <ArrowUp className="w-5 h-5 stroke-[2.25]" />
                           </button>
                         ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              void triggerHapticLight(reducedMotion);
-                              onOpenVoice();
+                            onClick={handleToggleWorkspaceMic}
+                            aria-label={
+                              isDictating
+                                ? activeLanguage === 'en'
+                                  ? 'Stop voice dictation'
+                                  : 'Hentikan dikte suara'
+                                : activeLanguage === 'en'
+                                  ? 'Voice dictation'
+                                  : 'Dikte suara'
+                            }
+                            aria-pressed={isDictating}
+                            style={{
+                              color: isDictating ? 'var(--md-primary)' : 'var(--md-on-surface-variant)',
                             }}
-                            aria-label="Buka NawakVoice"
-                            className="nawak-voice-orb-idle w-[44px] h-[44px] rounded-full inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:opacity-95 touch-manipulation"
+                            className={`w-[42px] h-[42px] rounded-full nawak-row-interactive inline-flex items-center justify-center shrink-0 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 touch-manipulation ${
+                              isDictating ? 'opacity-100' : 'hover:opacity-100'
+                            }`}
                           >
                             <svg
                               viewBox="0 0 24 24"
                               fill="none"
                               stroke="currentColor"
-                              strokeWidth="1.6"
+                              strokeWidth="1.9"
                               strokeLinecap="round"
-                              className="w-[21px] h-[21px]"
+                              strokeLinejoin="round"
+                              className="w-[20px] h-[20px]"
                               aria-hidden="true"
                             >
-                              <line x1="6" y1="10" x2="6" y2="14" />
-                              <line x1="10" y1="6.5" x2="10" y2="17.5" />
-                              <line x1="14" y1="8.5" x2="14" y2="15.5" />
-                              <line x1="18" y1="10.5" x2="18" y2="13.5" />
+                              <rect x="9" y="3" width="6" height="10" rx="3" />
+                              <path d="M5 10a7 7 0 0 0 14 0" />
+                              <line x1="12" y1="17" x2="12" y2="21" />
                             </svg>
                           </button>
                         )}

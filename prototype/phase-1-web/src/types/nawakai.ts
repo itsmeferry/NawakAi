@@ -452,6 +452,8 @@ export interface SkillItem {
   featured?: boolean;
   badge?: string;
   subSkills?: SkillSubItem[];
+  handle?: string;
+  promptInstruction?: string;
 }
 
 export interface LibraryItem {

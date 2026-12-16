@@ -1128,20 +1128,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             endSwipe();
           }
         }}
-        className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden overflow-x-clip"
+        className="relative flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden overflow-x-clip"
       >
         {!isImmersive && route !== 'home' && route !== 'settings' && route !== 'profile' && (
           <header
             style={{
-              backgroundColor: 'var(--md-surface)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-              paddingTop: 'max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px))',
+              background:
+                'linear-gradient(to bottom, var(--md-background) 42%, color-mix(in srgb, var(--md-background) 74%, transparent) 74%, transparent 100%)',
+              paddingTop:
+                'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
             }}
-            className="shrink-0 sticky top-0 z-40 border-b"
+            className="pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-4 flex items-center justify-between gap-2"
           >
-            <div className="h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1149,39 +1148,53 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   setDrawerOpen(true);
                 }}
                 aria-label={t.openNavMenu}
-                className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable nawak-row-interactive"
+                style={{
+                  backgroundColor:
+                    'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                  color: 'var(--md-on-surface)',
+                  backdropFilter: 'blur(20px) saturate(155%)',
+                  WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                  boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
+                }}
+                className="lg:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              {subHeader ? (
-                <div className="min-w-0 pl-0.5 leading-tight">
-                  <div
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-[11px] font-medium truncate lg:hidden"
-                  >
-                    {subHeader.parent}
-                  </div>
-                  <div className="font-display font-semibold text-base truncate lg:hidden">
-                    {subHeader.title}
-                  </div>
-                  <span className="hidden lg:inline font-display font-semibold text-base truncate pl-1">
-                    {routeTitles[route]}
-                  </span>
-                </div>
-              ) : (
-                <span className="font-display font-semibold text-base truncate pl-1">
-                  {routeTitles[route]}
-                </span>
-              )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                color: 'var(--md-on-surface)',
+                backdropFilter: 'blur(20px) saturate(155%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.2)',
+              }}
+              className="pointer-events-auto h-9 px-3.5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
+            >
+              <span className="font-display font-semibold text-[15px] truncate">
+                {subHeader ? subHeader.title : routeTitles[route]}
+              </span>
+            </div>
+
+            <div
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                color: 'var(--md-on-surface)',
+                backdropFilter: 'blur(20px) saturate(155%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
+              }}
+              className="pointer-events-auto h-10 p-1 rounded-full inline-flex items-center gap-1 shrink-0"
+            >
               <button
                 type="button"
                 onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
                 aria-label={t.toggleTheme}
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="min-h-[42px] min-w-[42px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
+                style={{ color: 'var(--md-on-surface)' }}
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
               >
                 {activeThemeResolved === 'dark' ? (
                   <Sun className="w-4 h-4" />
@@ -1191,31 +1204,48 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               </button>
               <button
                 type="button"
-                onClick={() => createNewChat()}
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  if (route === 'skills') {
+                    window.dispatchEvent(new CustomEvent('nawakai:open-add-skill'));
+                  } else {
+                    createNewChat();
+                  }
+                }}
                 style={{
                   backgroundColor: 'var(--md-primary)',
                   color: 'var(--md-on-primary)',
                 }}
-                className="min-h-[38px] px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 m3-transition m3-pressable hover:opacity-95"
+                className="h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 m3-transition m3-pressable hover:opacity-95 touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="sm:hidden">{t.newButton}</span>
-                <span className="hidden sm:inline">{t.newChat}</span>
+                <span className="hidden sm:inline">
+                  {route === 'skills' ? t.newButton : t.newChat}
+                </span>
               </button>
-              </div>
             </div>
           </header>
         )}
 
-        <OfflineIndicator />
+        {(isImmersive || route === 'home' || route === 'settings' || route === 'profile') && (
+          <OfflineIndicator />
+        )}
 
         <main
           className={`flex-1 flex flex-col min-w-0 min-h-0 ${
             isViewportLocked
               ? 'overflow-hidden'
-              : 'overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe'
+              : `overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe ${
+                  route !== 'home' && route !== 'settings' && route !== 'profile'
+                    ? 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)]'
+                    : ''
+                }`
           }`}
         >
+          {!isImmersive && route !== 'home' && route !== 'settings' && route !== 'profile' && (
+            <OfflineIndicator />
+          )}
           {children}
         </main>
       </div>

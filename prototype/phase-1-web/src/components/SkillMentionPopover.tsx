@@ -7,6 +7,7 @@ import {
   ListChecks,
   Sparkles,
 } from 'lucide-react';
+import { useApp } from '../state/AppContext';
 import type { ComposerToolMode } from '../types/nawakai';
 
 export interface MentionSkillItem {
@@ -74,8 +75,24 @@ export const SkillMentionPopover: React.FC<SkillMentionPopoverProps> = ({
   query,
   onSelect,
 }) => {
+  const { skills } = useApp();
+  const customMentions: MentionSkillItem[] = skills
+    .filter((s) => Boolean(s.handle) || s.id.startsWith('custom-skill-'))
+    .map((s) => ({
+      id: s.id,
+      tag: s.handle || s.name.toLowerCase().replace(/[^a-z0-9-_]+/g, '-'),
+      label: s.name,
+      description: s.shortDescription,
+      icon: <Sparkles className="w-4 h-4" />,
+    }));
+  const seenTags = new Set(customMentions.map((m) => m.tag.toLowerCase()));
+  const mergedMentions = [
+    ...customMentions,
+    ...NAWAK_MENTION_SKILLS.filter((m) => !seenTags.has(m.tag.toLowerCase())),
+  ];
+
   const q = query.trim().toLowerCase();
-  const filtered = NAWAK_MENTION_SKILLS.filter(
+  const filtered = mergedMentions.filter(
     (s) =>
       !q ||
       s.tag.toLowerCase().includes(q) ||

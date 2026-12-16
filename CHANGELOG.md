@@ -18,6 +18,18 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.14-beta] - 2026-12-16
+
+### Changed
+- **Header Mengambang Transparan Terpadu Sub-Halaman (`AppShell.tsx`):**
+  - Menyatukan tampilan header untuk **Keahlian**, **Tugas & Agen**, **Pustaka**, **Riwayat**, dan **Tentang** menggunakan *Floating Transparent Frosted Header* lengkap dengan gradasi atas halus, tombol `Menu` bundar melayang, pill judul terpusat, serta pill kanan `[Tema | + Baru]` yang menghindari *clipping* teks di bawah header (`safe-area + 60px`).
+- **Modal "Tambah Skill Baru" & Integrasi `@mention` (`SkillsView.tsx`, `SkillMentionPopover.tsx`, `AppContext.tsx`):**
+  - Menghubungkan tombol `+ Baru` di halaman **Keahlian** melalui event `nawakai:open-add-skill` untuk membuka modal Material 3 Expressive **Tambah Skill Baru** (*hidden by default*).
+  - Menyediakan input **Nama Skill**, **Handle `@mention`** (otomatis *slugified*), pilihan **Kategori**, **Deskripsi Singkat**, dan **Instruksi / Prompt Skill**, lalu menyimpannya secara persisten agar langsung muncul di katalog **Keahlian** dan popover `@mention`.
+- **Penyederhanaan Tombol Aksi Tunggal pada Chatbox (`NgobrolView.tsx`, `StudioView.tsx`, `StudioWorkspaceView.tsx`):**
+  - Menghapus tombol gelombang suara duplikat **NawakVoice** dari dalam kapsul komposer (karena sudah tersedia di kapsul header kanan atas `[AudioLines | ⋮]`).
+  - Menyederhanakan sisi kanan `.nawak-composer-capsule` menjadi 1 tombol dinamis `42×42px` (**Mikrofon** saat kosong → **Kirim** saat ada teks → **Hentikan** saat AI merespons).
+
 ## [0.11.13-beta] - 2026-12-16
 
 ### Changed

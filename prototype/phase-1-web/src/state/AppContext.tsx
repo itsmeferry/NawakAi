@@ -98,6 +98,7 @@ interface PersistedState {
   tasks: SharedTask[];
   activeTaskId: string | null;
   library: LibraryItem[];
+  customSkills: SkillItem[];
   settings: SettingsState;
 }
 
@@ -121,6 +122,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
   tasks: INITIAL_TASKS,
   activeTaskId: INITIAL_TASKS[0].id,
   library: INITIAL_LIBRARY,
+  customSkills: [],
   settings: {
     preferredVoice: 'Nawak Warm',
     voicePersona: 'santai',
@@ -237,6 +239,7 @@ function loadInitialState(): PersistedState {
       ...DEFAULT_PERSISTED_STATE,
       ...parsed,
       conversations: loadedConversations,
+      customSkills: Array.isArray(parsed.customSkills) ? parsed.customSkills : [],
       activeConversationId:
         saveHistory && parsed.activeConversationId
           ? parsed.activeConversationId
@@ -383,6 +386,13 @@ interface AppContextValue {
   deleteLibraryItem: (id: string) => void;
 
   skills: SkillItem[];
+  addCustomSkill: (payload: {
+    name: string;
+    handle: string;
+    category: SkillItem['category'];
+    shortDescription: string;
+    promptInstruction: string;
+  }) => SkillItem;
   useSkill: (skill: SkillItem) => void;
   toggleNawakClone: (enabled?: boolean) => void;
   triggerNawakClonePipeline: (
@@ -2418,6 +2428,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return cloneTaskId;
   };
 
+  const addCustomSkill = (payload: {
+    name: string;
+    handle: string;
+    category: SkillItem['category'];
+    shortDescription: string;
+    promptInstruction: string;
+  }): SkillItem => {
+    const cleanName = payload.name.trim() || 'Skill Kustom';
+    const slugHandle =
+      payload.handle
+        .trim()
+        .toLowerCase()
+        .replace(/^@+/, '')
+        .replace(/[^a-z0-9-_]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'custom-skill';
+    const cleanDesc =
+      payload.shortDescription.trim() || `Skill kustom ${cleanName} siap dijalankan.`;
+    const cleanPrompt =
+      payload.promptInstruction.trim() || `Jalankan skill ${cleanName}: ${cleanDesc}`;
+    const targetSurface: SkillItem['targetSurface'] =
+      payload.category === 'Coding & Development'
+        ? 'studio'
+        : payload.category === 'Voice & Accessibility'
+          ? 'voice'
+          : 'ngobrol';
+
+    const newSkill: SkillItem = {
+      id: `custom-skill-${Date.now()}`,
+      name: cleanName,
+      shortDescription: cleanDesc,
+      fullDescription: cleanPrompt,
+      category: payload.category,
+      availability: 'Built-in',
+      targetSurface,
+      samplePrompt: cleanPrompt,
+      iconName:
+        payload.category === 'Coding & Development'
+          ? 'Smartphone'
+          : payload.category === 'Documents & PDF'
+            ? 'FileText'
+            : payload.category === 'Image & Creativity'
+              ? 'Image'
+              : payload.category === 'Research & Learning'
+                ? 'Globe'
+                : payload.category === 'Data & Analysis'
+                  ? 'BarChart3'
+                  : payload.category === 'Voice & Accessibility'
+                    ? 'Mic'
+                    : 'Sparkles',
+      badge: `@${slugHandle}`,
+      handle: slugHandle,
+      promptInstruction: cleanPrompt,
+    };
+
+    setPersisted((prev) => ({
+      ...prev,
+      customSkills: [newSkill, ...(prev.customSkills ?? [])],
+    }));
+    showToast(`Skill "${cleanName}" (@${slugHandle}) berhasil disimpan.`);
+    return newSkill;
+  };
+
   const useSkill = (skill: SkillItem) => {
     bumpHabitSignal(skill.samplePrompt);
     if (skill.id === 'skill-nawak-clone') {
@@ -2652,7 +2724,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         library: persisted.library,
         addLibraryItem,
         deleteLibraryItem,
-        skills: SKILLS_CATALOG,
+        skills: [...(persisted.customSkills ?? []), ...SKILLS_CATALOG],
+        addCustomSkill,
         useSkill,
         toggleNawakClone,
         triggerNawakClonePipeline,

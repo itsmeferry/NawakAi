@@ -87,6 +87,7 @@ function renderSkillIcon(name: string) {
 export const SkillsView: React.FC = () => {
   const {
     skills,
+    addCustomSkill,
     useSkill,
     settings,
     toggleNawakClone,
@@ -101,15 +102,43 @@ export const SkillsView: React.FC = () => {
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'All' | SkillCategory>('All');
   const [selectedSkill, setSelectedSkill] = useState<SkillItem | null>(null);
+  const [addSkillModalOpen, setAddSkillModalOpen] = useState(false);
+  const [skillName, setSkillName] = useState('');
+  const [skillHandle, setSkillHandle] = useState('');
+  const [handleEditedManually, setHandleEditedManually] = useState(false);
+  const [skillCategory, setSkillCategory] = useState<SkillCategory>('Productivity');
+  const [skillDescription, setSkillDescription] = useState('');
+  const [skillInstruction, setSkillInstruction] = useState('');
+
+  const resetAddSkillForm = () => {
+    setSkillName('');
+    setSkillHandle('');
+    setHandleEditedManually(false);
+    setSkillCategory('Productivity');
+    setSkillDescription('');
+    setSkillInstruction('');
+  };
 
   useEffect(() => {
-    if (!selectedSkill) return;
+    const onOpenAddSkill = () => {
+      resetAddSkillForm();
+      setAddSkillModalOpen(true);
+    };
+    window.addEventListener('nawakai:open-add-skill', onOpenAddSkill);
+    return () => window.removeEventListener('nawakai:open-add-skill', onOpenAddSkill);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedSkill && !addSkillModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedSkill(null);
+      if (e.key === 'Escape') {
+        if (addSkillModalOpen) setAddSkillModalOpen(false);
+        else setSelectedSkill(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedSkill]);
+  }, [selectedSkill, addSkillModalOpen]);
 
   const featuredSkill = useMemo(
     () => skills.find((s) => s.featured || s.id === 'skill-nawak-clone') ?? null,
@@ -313,6 +342,225 @@ export const SkillsView: React.FC = () => {
                     </button>
                   </div>
                 </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
+
+  const addSkillModal =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <AnimatePresence>
+            {addSkillModalOpen && (
+              <motion.div
+                key="add-skill-backdrop"
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0 }}
+                transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setAddSkillModalOpen(false);
+                }}
+                style={{ backgroundColor: 'rgba(6, 10, 18, 0.62)' }}
+                className="fixed inset-0 z-[120] backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
+              >
+                <motion.form
+                  initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
+                  transition={
+                    reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
+                  }
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!skillName.trim()) return;
+                    addCustomSkill({
+                      name: skillName,
+                      handle: skillHandle,
+                      category: skillCategory,
+                      shortDescription: skillDescription,
+                      promptInstruction: skillInstruction,
+                    });
+                    setAddSkillModalOpen(false);
+                    resetAddSkillForm();
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] border p-5 sm:p-6 space-y-4 shadow-2xl"
+                >
+                  <div className="flex items-center justify-between gap-3 shrink-0">
+                    <h2 className="font-display font-bold text-lg">Tambah Skill Baru</h2>
+                    <button
+                      type="button"
+                      onClick={() => setAddSkillModalOpen(false)}
+                      aria-label={t.closeLabel}
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center nawak-row-interactive m3-transition"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="flex-1 min-h-0 overflow-y-auto space-y-3.5 pr-0.5">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold">Nama Skill</label>
+                      <input
+                        type="text"
+                        required
+                        autoFocus
+                        value={skillName}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSkillName(val);
+                          if (!handleEditedManually) {
+                            const slug = val
+                              .trim()
+                              .toLowerCase()
+                              .replace(/[^a-z0-9\s-_]/g, '')
+                              .replace(/\s+/g, '-')
+                              .replace(/-+/g, '-')
+                              .replace(/^-+|-+$/g, '');
+                            setSkillHandle(slug);
+                          }
+                        }}
+                        placeholder="Contoh: Ringkas Meeting"
+                        style={{
+                          backgroundColor: 'var(--md-surface-container)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className="w-full min-h-[44px] px-3.5 rounded-2xl border text-sm focus:outline-none focus:border-[var(--md-primary)]"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold">Handle @mention</label>
+                      <div
+                        style={{
+                          backgroundColor: 'var(--md-surface-container)',
+                          borderColor: 'var(--md-outline-variant)',
+                        }}
+                        className="flex items-center min-h-[44px] px-3.5 rounded-2xl border focus-within:border-[var(--md-primary)]"
+                      >
+                        <span
+                          style={{ color: 'var(--md-primary)' }}
+                          className="text-sm font-mono font-semibold mr-1"
+                        >
+                          @
+                        </span>
+                        <input
+                          type="text"
+                          value={skillHandle}
+                          onChange={(e) => {
+                            setHandleEditedManually(true);
+                            setSkillHandle(
+                              e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, '-')
+                            );
+                          }}
+                          placeholder="ringkas-meeting"
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className="w-full bg-transparent text-sm font-mono focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold">Kategori</label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {CATEGORIES.filter((c): c is SkillCategory => c !== 'All').map((cat) => {
+                          const active = skillCategory === cat;
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => setSkillCategory(cat)}
+                              style={
+                                active
+                                  ? {
+                                      backgroundColor: 'var(--md-primary)',
+                                      color: 'var(--md-on-primary)',
+                                      borderColor: 'var(--md-primary)',
+                                    }
+                                  : {
+                                      backgroundColor: 'var(--md-surface-container)',
+                                      borderColor: 'var(--md-outline-variant)',
+                                      color: 'var(--md-on-surface-variant)',
+                                    }
+                              }
+                              className="min-h-[34px] px-3 rounded-xl border text-xs font-medium m3-transition"
+                            >
+                              {CATEGORY_LABELS[cat] ?? cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold">Deskripsi Singkat</label>
+                      <input
+                        type="text"
+                        value={skillDescription}
+                        onChange={(e) => setSkillDescription(e.target.value)}
+                        placeholder="Ringkas catatan rapat menjadi poin & action items."
+                        style={{
+                          backgroundColor: 'var(--md-surface-container)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className="w-full min-h-[44px] px-3.5 rounded-2xl border text-sm focus:outline-none focus:border-[var(--md-primary)]"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold">
+                        Instruksi / Prompt Skill
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={skillInstruction}
+                        onChange={(e) => setSkillInstruction(e.target.value)}
+                        placeholder="Ekstrak keputusan utama, PIC, tenggat waktu, dan daftar tindak lanjut secara rapi..."
+                        style={{
+                          backgroundColor: 'var(--md-surface-container)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className="w-full px-3.5 py-2.5 rounded-2xl border text-sm resize-none focus:outline-none focus:border-[var(--md-primary)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2.5 pt-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAddSkillModalOpen(false)}
+                      style={{
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="min-h-[44px] px-4 rounded-xl border text-sm font-medium nawak-row-interactive"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={!skillName.trim()}
+                      style={{
+                        backgroundColor: 'var(--md-primary)',
+                        color: 'var(--md-on-primary)',
+                      }}
+                      className="min-h-[44px] px-5 rounded-xl text-sm font-semibold disabled:opacity-50 m3-transition m3-pressable hover:opacity-95"
+                    >
+                      Simpan Skill
+                    </button>
+                  </div>
+                </motion.form>
               </motion.div>
             )}
           </AnimatePresence>,
@@ -655,6 +903,7 @@ export const SkillsView: React.FC = () => {
       )}
 
       {skillDetailModal}
+      {addSkillModal}
     </div>
   );
 };
