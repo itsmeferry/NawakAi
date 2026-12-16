@@ -9,21 +9,29 @@ import {
   Copy,
   Eye,
   FileCode2,
+  FolderOpen,
+  Hammer,
+  Layers,
   Loader2,
+  Menu,
   MessageSquare,
   Monitor,
   MoreHorizontal,
+  MoreVertical,
+  Pencil,
   Plus,
   RefreshCw,
   Share2,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  Trash2,
   Volume2,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Capacitor } from '@capacitor/core';
+import { useApp } from '../state/AppContext';
 import { DEFAULT_NATIVE_BFF_URL, getBffBaseUrl } from '../services/bffClient';
 import { requestOmniRouteChatCompletions } from '../services/omnirouteService';
 import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
@@ -68,7 +76,7 @@ interface StudioWorkspaceViewProps {
   onRunBuild: (projectId: string) => void;
   onOpenVoice: () => void;
   onToast: (message: string) => void;
-  onRenderHeader: (actions: StudioWorkspaceActions) => React.ReactNode;
+  onRenderHeader?: (actions: StudioWorkspaceActions) => React.ReactNode;
 }
 
 const formatNow = () =>
@@ -497,7 +505,7 @@ const WorkspaceMessageList = memo(
     };
 
     return (
-      <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-4 pb-6 space-y-5">
+      <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+56px)] pb-6 space-y-5">
         {messages.map((msg, msgIdx) => {
           if (msg.role === 'user') {
             const isMulti = msg.text.includes('\n') || msg.text.length > 42;
@@ -747,8 +755,9 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   onRunBuild,
   onOpenVoice,
   onToast,
-  onRenderHeader,
 }) => {
+  const { setDrawerOpen } = useApp();
+  const [studioMenuOpen, setStudioMenuOpen] = useState(false);
   const [pane, setPane] = useState<'chat' | 'preview'>('chat');
   const [filesDrawerOpen, setFilesDrawerOpen] = useState(false);
   const [buildModalOpen, setBuildModalOpen] = useState(false);
@@ -1459,9 +1468,169 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="flex-1 flex flex-col min-h-0 h-full overflow-hidden"
+      className="relative flex-1 flex flex-col min-h-0 h-full overflow-hidden"
     >
-      {onRenderHeader(workspaceActions)}
+      {/* Floating Transparent On-Chat Studio Header: [Menu] left + [Files | More] frosted capsule right */}
+      <header
+        style={{
+          background:
+            'linear-gradient(to bottom, var(--md-background) 38%, color-mix(in srgb, var(--md-background) 72%, transparent) 72%, transparent 100%)',
+          paddingTop:
+            'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+        }}
+        className="pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-4 flex items-center justify-between gap-2"
+      >
+        <div className="flex items-center justify-start">
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              setDrawerOpen(true);
+            }}
+            aria-label={activeLanguage === 'en' ? 'Open navigation menu' : 'Buka menu navigasi'}
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+            }}
+            className="lg:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="relative flex items-center justify-end">
+          <div
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+            }}
+            className="pointer-events-auto h-10 px-1 rounded-full inline-flex items-center gap-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                workspaceActions.openFiles();
+              }}
+              aria-label={activeLanguage === 'en' ? 'Project files' : 'Berkas proyek'}
+              className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
+            >
+              <FolderOpen className="w-[18px] h-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setStudioMenuOpen((o) => !o);
+              }}
+              aria-label={activeLanguage === 'en' ? 'More options' : 'Opsi lainnya'}
+              aria-expanded={studioMenuOpen}
+              className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
+            >
+              <MoreVertical className="w-[18px] h-[18px]" />
+            </button>
+          </div>
+
+          <AnimatePresence>
+            {studioMenuOpen && (
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: -6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: -6 }}
+                transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="pointer-events-auto absolute right-0 top-12 w-64 rounded-[22px] border shadow-xl p-1.5 space-y-0.5 z-50 origin-top-right nawak-card-surface"
+              >
+                <div className="text-xs font-medium opacity-65 px-3 py-1.5 truncate">
+                  {project.name}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioMenuOpen(false);
+                    workspaceActions.openFiles();
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                >
+                  <FolderOpen className="w-4 h-4 shrink-0 opacity-80" />
+                  <span className="truncate">
+                    {activeLanguage === 'en'
+                      ? `Project files (${project.files.length})`
+                      : `Lihat Berkas Proyek (${project.files.length})`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioMenuOpen(false);
+                    workspaceActions.openBuild();
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                >
+                  <Hammer className="w-4 h-4 shrink-0 opacity-80" />
+                  <span className="truncate">Build APK (Remote CI)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioMenuOpen(false);
+                    workspaceActions.openRename();
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                >
+                  <Pencil className="w-4 h-4 shrink-0 opacity-80" />
+                  <span className="truncate">
+                    {activeLanguage === 'en' ? 'Rename project' : 'Ganti Nama Proyek'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioMenuOpen(false);
+                    onBack();
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                >
+                  <Layers className="w-4 h-4 shrink-0 opacity-80" />
+                  <span className="truncate">
+                    {activeLanguage === 'en' ? 'All Studio projects' : 'Semua Proyek Studio'}
+                  </span>
+                </button>
+                <div
+                  style={{ borderColor: 'var(--md-divider)' }}
+                  className="my-1 border-t"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioMenuOpen(false);
+                    workspaceActions.openDelete();
+                  }}
+                  style={{ color: 'var(--md-error)' }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" />
+                  <span className="truncate">
+                    {activeLanguage === 'en' ? 'Delete project' : 'Hapus Proyek'}
+                  </span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </header>
 
       {/* Main Content Area: Chat OR Full-Screen Preview */}
       <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">

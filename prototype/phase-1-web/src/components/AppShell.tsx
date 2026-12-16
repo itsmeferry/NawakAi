@@ -3,11 +3,8 @@ import {
   Activity,
   Archive,
   ArrowLeft,
-  AudioLines,
   Code2,
-  Download,
   FileText,
-  FolderKanban,
   FolderPlus,
   History,
   Home,
@@ -33,7 +30,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform } from '
 import { useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
 import { COPY, SPEECH_LOCALES } from '../utils/i18n';
-import { copyTextSafely, isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
+import { copyTextSafely, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { OfflineIndicator } from './PWAInstallBanner';
 
@@ -83,12 +80,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     toastMessage,
     tasks,
     showToast,
-    updateInfo,
-    isDownloadingUpdate,
-    otaProgress,
-    installAppUpdate,
-    updateBannerDismissed,
-    dismissUpdateBanner,
     settings,
     updateSettings,
   } = useApp();
@@ -660,9 +651,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const drawerMainItems: { id: RouteId; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'home', label: t.navHome, icon: <Home className="w-[18px] h-[18px]" /> },
-    { id: 'ngobrol', label: t.navNgobrol, icon: <MessageSquare className="w-[18px] h-[18px]" /> },
-    { id: 'studio', label: t.navStudio, icon: <FolderKanban className="w-[18px] h-[18px]" /> },
-    { id: 'voice', label: t.navVoice, icon: <AudioLines className="w-[18px] h-[18px]" /> },
     { id: 'library', label: t.navLibrary, icon: <Library className="w-[18px] h-[18px]" /> },
     { id: 'skills', label: t.navSkills, icon: <LayoutGrid className="w-[18px] h-[18px]" /> },
     {
@@ -714,7 +702,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         backgroundColor: 'var(--md-navigation-container)',
         color: 'var(--md-on-surface)',
       }}
-      className="relative flex flex-col h-full pt-safe"
+      className="relative flex flex-col h-full pt-safe rounded-r-[28px] lg:rounded-none overflow-hidden"
     >
       {/* Top ChatGPT-style Brand Header + Theme Toggle */}
       <div className="px-4 pt-3 pb-2 shrink-0">
@@ -1100,7 +1088,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             x: drawerX,
             width: `${drawerWidth}px`,
           }}
-          className="relative z-10 h-full shadow-2xl will-change-transform"
+          className="relative z-10 h-full rounded-r-[28px] overflow-hidden shadow-2xl will-change-transform"
         >
           {renderDrawerContent()}
         </motion.div>
@@ -1221,83 +1209,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         <OfflineIndicator />
 
-        {updateInfo?.isNewer && !updateBannerDismissed && (
-          <div
-            style={{
-              backgroundColor: 'var(--md-primary-container)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-primary-container)',
-            }}
-            className="mx-4 sm:mx-6 mt-2 px-3.5 py-2 rounded-2xl border flex items-center justify-between gap-2.5 shadow-xs z-20"
-          >
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <Download style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <span className="text-xs font-medium truncate block">
-                  {isDownloadingUpdate && otaProgress
-                    ? otaProgress.message || `${updateInfo.latestVersion} (${otaProgress.progress}%)`
-                    : `NawakAi v${updateInfo.latestVersion} ${t.updateAvailableOnGithub}`}
-                </span>
-                {isDownloadingUpdate && otaProgress && (
-                  <div className="mt-1 h-1 w-full rounded-full bg-black/15 overflow-hidden">
-                    <div
-                      style={{
-                        width: `${Math.max(4, otaProgress.progress)}%`,
-                        backgroundColor: 'var(--md-primary)',
-                      }}
-                      className="h-full rounded-full transition-all duration-200"
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {isNativeApp() ? (
-                <button
-                  type="button"
-                  disabled={isDownloadingUpdate}
-                  onClick={() => void installAppUpdate()}
-                  style={{
-                    backgroundColor: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)',
-                  }}
-                  className="px-3 py-1 rounded-full text-[11px] font-semibold disabled:opacity-60"
-                >
-                  {isDownloadingUpdate ? `${otaProgress?.progress ?? 0}%` : t.downloadAndInstall}
-                </button>
-              ) : (
-                <a
-                  href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => {
-                    if (isNativeApp()) {
-                      e.preventDefault();
-                      void openExternalUrl(updateInfo.apkDownloadUrl || updateInfo.releaseUrl);
-                    }
-                  }}
-                  style={{
-                    backgroundColor: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)',
-                  }}
-                  className="px-3 py-1 rounded-full text-[11px] font-semibold"
-                >
-                  {t.downloadApk}
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={dismissUpdateBanner}
-                aria-label={t.closeLabel}
-                className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/10"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Active Page Viewport */}
         <main
           className={`flex-1 flex flex-col min-w-0 min-h-0 ${
             isViewportLocked

@@ -1142,17 +1142,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       if (isNewer) {
         setUpdateBannerDismissed(false);
-        showToast(`Pembaruan NawakAi v${latestClean} tersedia!`);
-        if (
-          !manual &&
-          isNativeApp() &&
-          info.apkDownloadUrl &&
-          autoOtaStartedRef.current !== latestClean
-        ) {
+        const willAutoDownloadSilently =
+          !manual && isNativeApp() && Boolean(info.apkDownloadUrl);
+        if (willAutoDownloadSilently && autoOtaStartedRef.current !== latestClean) {
           autoOtaStartedRef.current = latestClean;
-          void triggerApkDownloadInstall(info);
+          void triggerApkDownloadInstall(info, true);
+        } else if (manual) {
+          showToast(`Pembaruan NawakAi v${latestClean} tersedia!`);
         }
         if (
+          !willAutoDownloadSilently &&
           persisted.settings.notificationsEnabled &&
           typeof Notification !== 'undefined' &&
           Notification.permission === 'granted'
@@ -1178,7 +1177,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const triggerApkDownloadInstall = async (targetInfo: AppUpdateInfo | null = updateInfo) => {
+  const triggerApkDownloadInstall = async (
+    targetInfo: AppUpdateInfo | null = updateInfo,
+    silent = false
+  ) => {
     if (!targetInfo || isDownloadingUpdate) return;
     const targetUrl = targetInfo.apkDownloadUrl || targetInfo.releaseUrl;
     if (!targetUrl) return;
@@ -1198,7 +1200,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       if (res.status === 'permission_required') {
         showToast('Aktifkan izin "Install unknown apps" untuk NawakAi lalu ketuk Pasang lagi.');
-      } else if (res.status === 'installing') {
+      } else if (!silent && res.status === 'installing') {
         showToast(`Membuka pemasang NawakAi v${targetInfo.latestVersion}...`);
       }
     } catch (err) {
@@ -1210,14 +1212,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         totalBytes: 0,
         message: msg,
       });
-      showToast(msg);
+      if (!silent) {
+        showToast(msg);
+      }
     } finally {
       setIsDownloadingUpdate(false);
     }
   };
 
   const installAppUpdate = async () => {
-    await triggerApkDownloadInstall(updateInfo);
+    await triggerApkDownloadInstall(updateInfo, false);
   };
 
   useEffect(() => {

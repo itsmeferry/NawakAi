@@ -18,6 +18,24 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.13-beta] - 2026-12-16
+
+### Changed
+- **App Drawer Bersih & Panel Samping Membulat (`AppShell.tsx`):**
+  - Menghapus pintasan `Ngobrol`, `Studio`, dan `NawakVoice` dari menu utama App Drawer sehingga hanya menyisakan `Home`, `Library`, `Skills`, `Tasks & Agents`, dan `History`.
+  - Menambahkan sudut membulat kanan `rounded-r-[28px] overflow-hidden` pada panel drawer seluler serta menghapus banner OTA atas agar pengalaman layar utama tetap lega dan bersih.
+- **Pencarian Sub-Pengaturan Granular & Perbaikan Highlight Kartu (`SettingsViews.tsx`):**
+  - Mengganti pencarian kategori menjadi indeks sub-pengaturan granular (`SETTINGS_SEARCH_INDEX`) dengan ≥ 25 item pengaturan spesifik seperti `Mode Suara`, `Kecepatan Bicara`, `Material You`, `Bahasa`, `Gaya Bicara`, `Hapus Riwayat`, dan lainnya.
+  - Memperbaiki *touch-highlight clipping* persegi panjang pada seluruh kartu `rounded-[24px]` di **Pengaturan**, **Profil**, **NawakVoice**, **Notifikasi**, dan **Tentang NawakAi** (`overflow-hidden isolate`, sudut baris awal/akhir `rounded-t-[24px]`/`rounded-b-[24px]`).
+  - Memperbarui tampilan **Tentang NawakAi** dengan tampilan modern (`v0.11.13 (Build 46)`), sorotan rilis bilingual yang sinkron dengan README, dan kontrol pembaruan OTA terintegrasi yang rapi.
+- **Header Mengambang Transparan & Menu Overflow Ala ChatGPT (`NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `HomeView.tsx`):**
+  - Menghadirkan header mengambang transparan dengan kapsul *frosted glass* di **NawakNgobrol** (`Menu` kiri + kapsul kanan `[AudioLines | ⋮]`) dan **NawakStudio** (`Menu` kiri + kapsul kanan `[FolderOpen | ⋮]`) dilengkapi *scrim* gradasi halus dan jarak aman *safe-area*.
+  - Merapikan menu `⋯` di **NawakNgobrol** ala ChatGPT (`Obrolan baru`, judul chat, `Bagikan`, `Sematkan`, `Ubah nama`, `Buka App Bubble`, `Lanjutkan di Studio`, `Cari di chat`, `Arsipkan`, dan `Hapus`) serta menghapus menu uji/duplikat (`Kembali ke Beranda`, `Uji Error`, `Pindah percakapan`).
+  - Memperbarui header **Beranda** (`HomeView.tsx`) menjadi header mengambang transparan *frosted glass* yang otomatis menyembunyikan diri saat menggulir ke bawah dan muncul kembali saat menggulir ke atas, serta memperbaiki ruang atas agar tidak terpotong *status bar*.
+- **Splash Screen 9:16 v2 & Silent Background APK Auto-Update (`SplashBoot.tsx`, `AppContext.tsx`):**
+  - Memperbarui durasi animasi pembuka (`3400ms`), rumus `introScale` penuh layar 9:16, skala `clamp()` maskot & wordmark, serta penjadwalan kedipan dan *keyframe* kinetik versi Splash v2.
+  - Mengaktifkan pengunduhan APK OTA di latar belakang secara senyap tanpa *toast* pengganggu saat startup serta langsung memicu pemasang Android native setelah APK selesai diunduh.
+
 ## [0.11.12-beta] - 2026-12-16
 
 ### Changed

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   AudioLines,
@@ -94,68 +94,116 @@ export const HomeView: React.FC = () => {
     return picked.slice(0, 5);
   }, [conversations, projectStatusLabel, projects]);
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const lastScrollTopRef = useRef(0);
+  const [headerVisible, setHeaderVisible] = useState(true);
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const current = e.currentTarget.scrollTop;
+    const delta = current - lastScrollTopRef.current;
+    if (current <= 24) {
+      setHeaderVisible(true);
+    } else if (current > 28 && delta > 6) {
+      setHeaderVisible(false);
+    } else if (delta < -6) {
+      setHeaderVisible(true);
+    }
+    lastScrollTopRef.current = current;
+  };
+
   const hasHistory = historyItems.length > 0;
 
   return (
     <div
       style={{ backgroundColor: 'var(--md-background)' }}
-      className="relative min-h-full overflow-x-clip"
+      className="relative flex-1 min-h-0 h-full overflow-hidden"
     >
-      {/* Clean Sticky Header (Symmetrical 3-column grid for centered greeting) */}
+      {/* Floating Transparent Header with Frosted Glass Pills + Auto-Hide on Scroll */}
       <header
-        style={{ backgroundColor: 'var(--md-background)' }}
-        className="sticky top-0 z-40 shrink-0 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-safe pt-2.5 pb-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2"
+        style={{
+          background:
+            'linear-gradient(to bottom, var(--md-background) 38%, color-mix(in srgb, var(--md-background) 72%, transparent) 72%, transparent 100%)',
+          paddingTop:
+            'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+        }}
+        className={`pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-4 transition-[transform,opacity] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          headerVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'
+        }`}
       >
-        <div className="flex items-center gap-2 justify-self-start">
+        <div className="w-full max-w-4xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div className="flex items-center gap-2 justify-self-start">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setDrawerOpen(true);
+              }}
+              aria-label={t.openNavMenu}
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                color: 'var(--md-on-surface)',
+                backdropFilter: 'blur(20px) saturate(155%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+              }}
+              className={`lg:hidden w-10 h-10 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation ${
+                headerVisible ? 'pointer-events-auto' : 'pointer-events-none'
+              }`}
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={(e) => {
               e.currentTarget.blur();
-              setDrawerOpen(true);
+              navigate('profile');
             }}
-            aria-label={t.openNavMenu}
             style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
               color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
             }}
-            className="lg:hidden min-h-[42px] min-w-[42px] rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-card-surface"
+            className={`justify-self-center inline-flex items-center justify-center h-9 px-3.5 rounded-full m3-pressable min-w-0 max-w-full ${
+              headerVisible ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
           >
-            <Menu className="w-5 h-5" />
+            <span className="text-sm font-semibold tracking-tight truncate">
+              Hai, {greetingName}
+            </span>
           </button>
-        </div>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.currentTarget.blur();
-            navigate('profile');
-          }}
-          style={{ color: 'var(--md-on-surface)' }}
-          className="justify-self-center inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-full m3-transition m3-pressable nawak-row-interactive min-w-0 max-w-full"
-        >
-          <span className="text-sm font-semibold tracking-tight truncate">
-            Hai, {greetingName}
-          </span>
-        </button>
-
-        <div className="flex items-center gap-2 shrink-0 justify-self-end">
-          <button
-            type="button"
-            onClick={() => navigate('profile')}
-            aria-label={t.openProfile}
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
-            }}
-            className="w-10 h-10 rounded-full text-xs font-bold inline-flex items-center justify-center shadow-sm m3-transition m3-pressable"
-          >
-            {greetingName[0].toUpperCase()}
-          </button>
+          <div className="flex items-center gap-2 shrink-0 justify-self-end">
+            <button
+              type="button"
+              onClick={() => navigate('profile')}
+              aria-label={t.openProfile}
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+              }}
+              className={`w-10 h-10 rounded-full text-xs font-bold inline-flex items-center justify-center m3-pressable ${
+                headerVisible ? 'pointer-events-auto' : 'pointer-events-none'
+              }`}
+            >
+              {greetingName[0].toUpperCase()}
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-3 pb-7 space-y-5">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="h-full overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe"
+      >
+        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-7 space-y-5">
         {/* Hero Headline */}
         <motion.section
           initial={reducedMotion ? false : { opacity: 0, y: 8 }}
@@ -434,6 +482,7 @@ export const HomeView: React.FC = () => {
             </div>
           )}
         </section>
+        </div>
       </div>
     </div>
   );

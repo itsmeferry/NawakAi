@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Archive,
   ArrowDown,
   ArrowRight,
   ArrowUp,
@@ -11,13 +12,11 @@ import {
   ChevronDown,
   ChevronRight,
   Code2,
-  Columns2,
   Compass,
   Copy,
   Download,
   FileText,
   FolderSearch,
-  Home,
   Image as ImageIcon,
   Languages,
   Layers,
@@ -29,15 +28,22 @@ import {
   Mic,
   MonitorSmartphone,
   MoreHorizontal,
+  MoreVertical,
   Paperclip,
   PenLine,
+  Pencil,
+  Pin,
+  PinOff,
   Plus,
   RefreshCw,
+  Search,
   Share2,
   Sparkles,
   Square,
+  SquarePen,
   ThumbsDown,
   ThumbsUp,
+  Trash2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -181,6 +187,10 @@ export const NgobrolView: React.FC = () => {
     activeConversationId,
     setActiveConversationId,
     createNewChat,
+    togglePinConversation,
+    renameConversation,
+    archiveConversation,
+    deleteConversation,
     sendMessageToConversation,
     retryLastMessage,
     regenerateAssistantMessage,
@@ -216,10 +226,15 @@ export const NgobrolView: React.FC = () => {
     name: string;
     url: string;
   } | null>(null);
-  const [simulateNextError, setSimulateNextError] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [openHeaderMenu, setOpenHeaderMenu] = useState(false);
+  const [chatSearchOpen, setChatSearchOpen] = useState(false);
+  const [chatSearchQuery, setChatSearchQuery] = useState('');
+  const [chatSearchCursor, setChatSearchCursor] = useState(0);
+  const [renameModalOpen, setRenameModalOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [openMoreMsgId, setOpenMoreMsgId] = useState<string | null>(null);
   const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [isMultiline, setIsMultiline] = useState(false);
@@ -227,6 +242,7 @@ export const NgobrolView: React.FC = () => {
   const [pendingMode, setPendingMode] = useState<'ngobrol' | 'studio' | null>(null);
   const pillMode: 'ngobrol' | 'studio' = pendingMode ?? (route === 'studio' ? 'studio' : 'ngobrol');
   const studioNavTimerRef = useRef<number | null>(null);
+  const chatSearchInputRef = useRef<HTMLInputElement | null>(null);
 
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
   const userScrolledUpRef = useRef(false);
@@ -287,6 +303,42 @@ export const NgobrolView: React.FC = () => {
   useEffect(() => {
     setPendingMode(null);
   }, [route]);
+
+  useEffect(() => {
+    setChatSearchOpen(false);
+    setChatSearchQuery('');
+    setChatSearchCursor(0);
+    setOpenHeaderMenu(false);
+  }, [activeConv?.id]);
+
+  const chatSearchMatchIndices = useMemo(() => {
+    const q = chatSearchQuery.trim().toLowerCase();
+    if (!q || !activeConv) return [];
+    const indices: number[] = [];
+    activeConv.messages.forEach((m, idx) => {
+      if (m.content.toLowerCase().includes(q)) {
+        indices.push(idx);
+      }
+    });
+    return indices;
+  }, [activeConv, chatSearchQuery]);
+
+  useEffect(() => {
+    if (!chatSearchOpen) return;
+    const tid = window.setTimeout(() => {
+      chatSearchInputRef.current?.focus();
+    }, 40);
+    return () => window.clearTimeout(tid);
+  }, [chatSearchOpen]);
+
+  useEffect(() => {
+    if (chatSearchMatchIndices.length === 0) {
+      setChatSearchCursor(0);
+      return;
+    }
+    const safeIdx = Math.min(chatSearchCursor, chatSearchMatchIndices.length - 1);
+    messageVirtualizer.scrollToIndex(chatSearchMatchIndices[safeIdx], { align: 'center' });
+  }, [chatSearchCursor, chatSearchMatchIndices, messageVirtualizer]);
 
   useEffect(() => {
     return () => {
@@ -444,7 +496,6 @@ export const NgobrolView: React.FC = () => {
       setAttachments([]);
       setAttachSheetOpen(false);
       setAttachSubPanel('none');
-      setSimulateNextError(false);
       return;
     }
 
@@ -456,7 +507,7 @@ export const NgobrolView: React.FC = () => {
       targetConvId,
       finalPrompt,
       attachments,
-      simulateNextError,
+      false,
       activeToolMode,
       activeSuggestionId ?? undefined
     );
@@ -465,7 +516,6 @@ export const NgobrolView: React.FC = () => {
     setAttachments([]);
     setAttachSheetOpen(false);
     setAttachSubPanel('none');
-    setSimulateNextError(false);
   };
 
   const {
@@ -773,8 +823,16 @@ export const NgobrolView: React.FC = () => {
         }`}
       />
 
-      {/* Clean Borderless Centered Header: ≡ | Ngobrol | ⋯ */}
-      <header className="relative z-40 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
+      {/* Floating Transparent On-Chat Header: [Menu] left + [NawakVoice | More] frosted capsule right */}
+      <header
+        style={{
+          background:
+            'linear-gradient(to bottom, var(--md-background) 38%, color-mix(in srgb, var(--md-background) 72%, transparent) 72%, transparent 100%)',
+          paddingTop:
+            'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+        }}
+        className="pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-4 flex items-center justify-between gap-2"
+      >
         <div className="flex items-center justify-start">
           <button
             type="button"
@@ -783,32 +841,56 @@ export const NgobrolView: React.FC = () => {
               setDrawerOpen(true);
             }}
             aria-label={t.openNavMenu}
-            style={{ color: 'var(--md-on-surface)' }}
-            className="lg:hidden w-11 h-11 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive touch-manipulation"
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+            }}
+            className="lg:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
           >
             <Menu className="w-5 h-5" />
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setOpenHeaderMenu((o) => !o)}
-          style={{ color: 'var(--md-on-surface)' }}
-          className="justify-self-center min-h-[38px] max-w-full px-3.5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-1.5 truncate nawak-row-interactive m3-transition"
-        >
-          <span className="truncate">{t.navNgobrol}</span>
-        </button>
-
-        <div className="relative justify-self-end flex items-center">
-          <button
-            type="button"
-            onClick={() => setOpenHeaderMenu((o) => !o)}
-            aria-label={t.moreOptions}
-            style={{ color: 'var(--md-on-surface)' }}
-            className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive touch-manipulation"
+        <div className="relative flex items-center justify-end">
+          <div
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              color: 'var(--md-on-surface)',
+              backdropFilter: 'blur(20px) saturate(155%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+            }}
+            className="pointer-events-auto h-10 px-1 rounded-full inline-flex items-center gap-0.5"
           >
-            <MoreHorizontal className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                navigate('voice');
+              }}
+              aria-label={t.navVoice}
+              className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
+            >
+              <AudioLines className="w-[18px] h-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setOpenHeaderMenu((o) => !o);
+              }}
+              aria-label={t.moreOptions}
+              aria-expanded={openHeaderMenu}
+              className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
+            >
+              <MoreVertical className="w-[18px] h-[18px]" />
+            </button>
+          </div>
 
           <AnimatePresence>
             {openHeaderMenu && (
@@ -822,30 +904,103 @@ export const NgobrolView: React.FC = () => {
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="absolute right-0 top-12 w-64 rounded-2xl border shadow-xl p-2 space-y-1 z-40 origin-top-right nawak-card-surface"
+                className="pointer-events-auto absolute right-0 top-12 w-64 rounded-[22px] border shadow-xl p-1.5 space-y-0.5 z-50 origin-top-right nawak-card-surface"
               >
                 <button
                   type="button"
                   onClick={() => {
-                    navigate('home');
-                    setOpenHeaderMenu(false);
-                  }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                >
-                  <Home style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.backToHome}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
                     createNewChat();
                     setOpenHeaderMenu(false);
                   }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                 >
-                  <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.newChat}</span>
+                  <SquarePen style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                  <span className="truncate">
+                    {activeLanguage === 'en' ? 'New chat' : 'Obrolan baru'}
+                  </span>
                 </button>
+
+                <div
+                  style={{ borderColor: 'var(--md-divider)' }}
+                  className="my-1 border-t"
+                />
+
+                <div className="text-xs font-medium opacity-65 px-3 py-1.5 truncate">
+                  {activeConv?.title || t.navNgobrol}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setOpenHeaderMenu(false);
+                    const res = await handoffSessionToDevice({
+                      surface: 'ngobrol',
+                      title: activeConv?.title || t.navNgobrol,
+                      data: {
+                        conversationId: activeConv?.id,
+                        messagesCount: activeConv?.messages.length ?? 0,
+                      },
+                    });
+                    showToast(
+                      res.ok
+                        ? 'Sesi obrolan dibagikan untuk Handoff lintas perangkat.'
+                        : 'Tautan obrolan disalin ke clipboard.'
+                    );
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                >
+                  <Share2 className="w-4 h-4 shrink-0 opacity-80" />
+                  <span className="truncate">
+                    {activeLanguage === 'en' ? 'Share' : 'Bagikan'}
+                  </span>
+                </button>
+
+                {activeConv && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      togglePinConversation(activeConv.id);
+                      setOpenHeaderMenu(false);
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                  >
+                    {activeConv.pinned ? (
+                      <PinOff className="w-4 h-4 shrink-0 opacity-80" />
+                    ) : (
+                      <Pin className="w-4 h-4 shrink-0 opacity-80" />
+                    )}
+                    <span className="truncate">
+                      {activeConv.pinned
+                        ? activeLanguage === 'en'
+                          ? 'Unpin'
+                          : 'Lepas sematan'
+                        : activeLanguage === 'en'
+                          ? 'Pin'
+                          : 'Sematkan'}
+                    </span>
+                  </button>
+                )}
+
+                {activeConv && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      setRenameDraft(activeConv.title);
+                      setRenameModalOpen(true);
+                      setOpenHeaderMenu(false);
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                  >
+                    <Pencil className="w-4 h-4 shrink-0 opacity-80" />
+                    <span className="truncate">
+                      {activeLanguage === 'en' ? 'Rename' : 'Ubah nama'}
+                    </span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={async () => {
@@ -860,129 +1015,165 @@ export const NgobrolView: React.FC = () => {
                         : 'Mode App Bubble tersedia saat aplikasi dipasang di Android 17.'
                     );
                   }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                 >
-                  <MessageCircle style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                  <MessageCircle className="w-4 h-4 shrink-0 opacity-80" />
                   <span className="truncate">{t.openBubble}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await handoffSessionToDevice({
-                      surface: 'ngobrol',
-                      title: activeConv?.title || t.navNgobrol,
-                      data: {
-                        conversationId: activeConv?.id,
-                        messagesCount: activeConv?.messages.length ?? 0,
-                      },
-                    });
-                    setOpenHeaderMenu(false);
-                    showToast(
-                      res.ok
-                        ? 'Sesi obrolan disiapkan untuk Handoff lintas perangkat.'
-                        : 'Tautan Handoff disalin ke clipboard.'
-                    );
-                  }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                >
-                  <Share2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.handoffDevice}</span>
-                </button>
+
                 <button
                   type="button"
                   onClick={() => {
-                    const next = !settings.companionSplitEnabled;
-                    updateSettings({ companionSplitEnabled: next });
                     setOpenHeaderMenu(false);
-                    showToast(
-                      next
-                        ? 'Mode Companion Split diaktifkan (layar lebar).'
-                        : 'Mode Companion Split dimatikan.'
+                    handleEscalateToStudio(
+                      activeConv?.messages.find((m) => m.role === 'user')?.content ||
+                        activeConv?.title ||
+                        t.navNgobrol
                     );
                   }}
-                  className="hidden lg:flex w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive items-center justify-between m3-transition"
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                 >
-                  <span className="inline-flex items-center gap-2 truncate">
-                    <Columns2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{t.companionSplit}</span>
-                  </span>
-                  <span
-                    style={{ color: 'var(--md-primary)' }}
-                    className="text-[11px] font-mono font-semibold shrink-0"
-                  >
-                    {settings.companionSplitEnabled ? 'ON' : 'OFF'}
+                  <Layers className="w-4 h-4 shrink-0 opacity-80" />
+                  <span className="truncate">
+                    {activeLanguage === 'en' ? 'Continue in Studio' : 'Lanjutkan di Studio'}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSimulateNextError((v) => !v);
-                    setOpenHeaderMenu(false);
-                    showToast(
-                      !simulateNextError
-                        ? 'Uji coba error diaktifkan untuk pesan berikutnya.'
-                        : 'Uji coba error dimatikan.'
-                    );
-                  }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center justify-between m3-transition"
-                >
-                  <span className="truncate">{t.testErrorRetry}</span>
-                  <span
-                    style={{ color: 'var(--md-primary)' }}
-                    className="text-[11px] font-mono font-semibold shrink-0"
+
+                {hasMessages && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      setChatSearchOpen(true);
+                      setOpenHeaderMenu(false);
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                   >
-                    {simulateNextError ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-                <div
-                  style={{ borderColor: 'var(--md-outline-variant)' }}
-                  className="pt-1 border-t"
-                >
-                  <div
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="px-3 py-1 text-[11px]"
+                    <Search className="w-4 h-4 shrink-0 opacity-80" />
+                    <span className="truncate">
+                      {activeLanguage === 'en' ? 'Search in chat' : 'Cari di chat'}
+                    </span>
+                  </button>
+                )}
+
+                {activeConv && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      archiveConversation(activeConv.id);
+                      setOpenHeaderMenu(false);
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                   >
-                    {t.switchChat}
-                  </div>
-                  <div className="max-h-40 overflow-y-auto space-y-0.5">
-                    {conversations
-                      .filter((c) => !c.archived)
-                      .map((c) => {
-                        const isActive = activeConv?.id === c.id;
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveConversationId(c.id);
-                              setOpenHeaderMenu(false);
-                            }}
-                            style={
-                              isActive
-                                ? {
-                                    backgroundColor: 'var(--md-primary-container)',
-                                    color: 'var(--md-on-primary-container)',
-                                  }
-                                : undefined
-                            }
-                            className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center gap-2 truncate m3-transition ${
-                              isActive ? 'font-semibold' : 'nawak-row-interactive'
-                            }`}
-                          >
-                            {c.originSurface === 'Voice' && (
-                              <Mic className="w-3.5 h-3.5 shrink-0 opacity-80" />
-                            )}
-                            <span className="truncate">{c.title}</span>
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
+                    <Archive className="w-4 h-4 shrink-0 opacity-80" />
+                    <span className="truncate">
+                      {activeLanguage === 'en' ? 'Archive' : 'Arsipkan'}
+                    </span>
+                  </button>
+                )}
+
+                {activeConv && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      setDeleteConfirmOpen(true);
+                      setOpenHeaderMenu(false);
+                    }}
+                    style={{ color: 'var(--md-error)' }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span className="truncate">
+                      {activeLanguage === 'en' ? 'Delete' : 'Hapus'}
+                    </span>
+                  </button>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
         </div>
       </header>
+
+      {/* Compact Floating In-Chat Search Strip */}
+      <AnimatePresence>
+        {chatSearchOpen && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+            style={{
+              top: 'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 3.6rem)',
+            }}
+            className="pointer-events-none absolute inset-x-0 z-30 px-3.5 sm:px-5 flex justify-center"
+          >
+            <div
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--md-surface-container-high) 92%, transparent)',
+                color: 'var(--md-on-surface)',
+                backdropFilter: 'blur(20px) saturate(155%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.28)',
+              }}
+              className="pointer-events-auto w-full max-w-md h-11 px-3 rounded-full flex items-center gap-2"
+            >
+              <Search className="w-4 h-4 opacity-70 shrink-0" />
+              <input
+                ref={chatSearchInputRef}
+                type="text"
+                value={chatSearchQuery}
+                onChange={(e) => {
+                  setChatSearchQuery(e.target.value);
+                  setChatSearchCursor(0);
+                }}
+                placeholder={activeLanguage === 'en' ? 'Search in chat...' : 'Cari di chat...'}
+                style={{ color: 'var(--md-on-surface)' }}
+                className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm focus:outline-none placeholder:opacity-60"
+              />
+              {chatSearchQuery.trim() && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <span
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-[11px] font-mono tabular-nums px-1"
+                  >
+                    {chatSearchMatchIndices.length > 0
+                      ? `${chatSearchCursor + 1}/${chatSearchMatchIndices.length}`
+                      : '0'}
+                  </span>
+                  {chatSearchMatchIndices.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChatSearchCursor(
+                          (prev) => (prev + 1) % chatSearchMatchIndices.length
+                        )
+                      }
+                      aria-label={activeLanguage === 'en' ? 'Next match' : 'Hasil berikutnya'}
+                      className="w-7 h-7 rounded-full inline-flex items-center justify-center nawak-row-interactive"
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setChatSearchOpen(false);
+                  setChatSearchQuery('');
+                }}
+                aria-label={t.closeLabel}
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center nawak-row-interactive shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Scrollable Message Viewport */}
       <div
@@ -997,7 +1188,7 @@ export const NgobrolView: React.FC = () => {
       >
         {!hasMessages ? (
           /* Clean Empty Home: Centered Greeting + 2x2 Bento Grid of Recent Chats + '+ Obrolan Baru' */
-          <div className="nawak-chat-column pt-4 sm:pt-8 pb-4 space-y-6">
+          <div className="nawak-chat-column pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-4 space-y-6">
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -1118,7 +1309,7 @@ export const NgobrolView: React.FC = () => {
           </div>
         ) : (
           /* Gemini-Style Virtualized Chat Stream: contain: layout style paint + GPU opacity */
-          <div className="nawak-chat-column nawak-message-list pt-3 space-y-6 min-w-0">
+          <div className="nawak-chat-column nawak-message-list pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+56px)] space-y-6 min-w-0">
             <div
               style={{ height: `${messageVirtualizer.getTotalSize()}px` }}
               className="relative w-full min-w-0 nawak-message-list"
@@ -1824,6 +2015,141 @@ export const NgobrolView: React.FC = () => {
               onClick={(e) => e.stopPropagation()}
               className="max-h-[75vh] max-w-full rounded-2xl object-contain shadow-2xl"
             />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* In-View Rename Chat Modal */}
+      <AnimatePresence>
+        {renameModalOpen && activeConv && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            onClick={() => setRenameModalOpen(false)}
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.form
+              initial={reducedMotion ? false : { scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={reducedMotion ? undefined : { scale: 0.96, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = renameDraft.trim();
+                if (!clean) return;
+                renameConversation(activeConv.id, clean);
+                setRenameModalOpen(false);
+                showToast('Nama obrolan diperbarui.');
+              }}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full max-w-sm rounded-[26px] border p-5 space-y-4 shadow-2xl"
+            >
+              <div className="font-display font-semibold text-base">
+                {activeLanguage === 'en' ? 'Rename chat' : 'Ubah nama obrolan'}
+              </div>
+              <input
+                type="text"
+                autoFocus
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                style={{
+                  backgroundColor: 'var(--md-surface-container)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full px-3.5 py-2.5 rounded-2xl border text-sm focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameModalOpen(false)}
+                  className="px-4 py-2 rounded-full text-xs font-semibold nawak-row-interactive"
+                >
+                  {activeLanguage === 'en' ? 'Cancel' : 'Batal'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={!renameDraft.trim()}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="px-4 py-2 rounded-full text-xs font-semibold disabled:opacity-40"
+                >
+                  {activeLanguage === 'en' ? 'Save' : 'Simpan'}
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* In-View Delete Chat Confirm Modal */}
+      <AnimatePresence>
+        {deleteConfirmOpen && activeConv && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            onClick={() => setDeleteConfirmOpen(false)}
+            style={{ backgroundColor: 'var(--md-scrim)' }}
+            className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={reducedMotion ? false : { scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={reducedMotion ? undefined : { scale: 0.96, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="w-full max-w-sm rounded-[26px] border p-5 space-y-4 shadow-2xl"
+            >
+              <div className="font-display font-semibold text-base">
+                {activeLanguage === 'en'
+                  ? `Delete "${activeConv.title}"?`
+                  : `Hapus "${activeConv.title}"?`}
+              </div>
+              <p
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-xs leading-relaxed"
+              >
+                {activeLanguage === 'en'
+                  ? 'This conversation will be removed from your local history.'
+                  : 'Percakapan ini akan dihapus permanen dari riwayat lokalmu.'}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmOpen(false)}
+                  className="px-4 py-2 rounded-full text-xs font-semibold nawak-row-interactive"
+                >
+                  {activeLanguage === 'en' ? 'Cancel' : 'Batal'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteConversation(activeConv.id);
+                    setDeleteConfirmOpen(false);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-error)',
+                    color: 'var(--md-on-error)',
+                  }}
+                  className="px-4 py-2 rounded-full text-xs font-semibold"
+                >
+                  {activeLanguage === 'en' ? 'Delete' : 'Hapus'}
+                </button>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

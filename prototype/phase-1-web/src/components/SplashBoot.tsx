@@ -3,7 +3,7 @@ import { useApp } from '../state/AppContext';
 
 const BASE_W = 1129;
 const BASE_H = 1080;
-const DURATION = 4800;
+const DURATION = 3400;
 const PATCH_BBOX: readonly [number, number, number, number] = [257, 288, 637, 450];
 
 type Point = readonly [number, number];
@@ -223,7 +223,7 @@ export const SplashBoot: React.FC = () => {
 
     const fallbackTimer = window.setTimeout(() => {
       if (!cancelled) triggerExit();
-    }, reducedMotion ? 800 : 6200);
+    }, reducedMotion ? 800 : 4800);
 
     const startSplash = async () => {
       try {
@@ -314,9 +314,13 @@ export const SplashBoot: React.FC = () => {
 
           const vw = splashRoot.clientWidth || window.innerWidth;
           const vh = splashRoot.clientHeight || window.innerHeight;
-          const mw = mascotActor.offsetWidth || 72;
-          const mh = mascotActor.offsetHeight || 69;
-          const introScale = Math.max(vw / mw, vh / mh) * 1.58;
+          const baseW = mascotActor.offsetWidth || 74;
+          const baseH = mascotActor.offsetHeight || 70.8;
+          const introScale = Math.max(
+            15.2,
+            vw / (baseW * 0.76),
+            vh / (baseH * 0.74)
+          );
           const marginL = parseFloat(getComputedStyle(wordmarkActor).marginLeft || '14');
           const cx = (wordmarkActor.offsetWidth + marginL) / 2 || 82;
 
@@ -325,31 +329,31 @@ export const SplashBoot: React.FC = () => {
           let sc = introScale;
           let rot = 0;
 
-          if (p < 0.22) {
-            const k = easeInOutSine(p / 0.22);
+          if (p < 0.2) {
+            const k = easeInOutSine(p / 0.2);
             ty = lerp(0, -3, k);
             sc = lerp(introScale, introScale * 1.02, k);
             rot = lerp(0, -2, k);
-          } else if (p < 0.44) {
-            const k = easeInOutSine((p - 0.22) / 0.22);
+          } else if (p < 0.42) {
+            const k = easeInOutSine((p - 0.2) / 0.22);
             ty = lerp(-3, 2, k);
             sc = lerp(introScale * 1.02, introScale * 1.01, k);
             rot = lerp(-2, 2, k);
-          } else if (p < 0.58) {
-            const k = easeInOutSine((p - 0.44) / 0.14);
+          } else if (p < 0.5) {
+            const k = easeInOutSine((p - 0.42) / 0.08);
             ty = lerp(2, 0, k);
             sc = lerp(introScale * 1.01, introScale, k);
             rot = lerp(2, 0, k);
-          } else if (p < 0.72) {
-            const k = easeOutExpoish((p - 0.58) / 0.14);
+          } else if (p < 0.64) {
+            const k = easeOutExpoish((p - 0.5) / 0.14);
             sc = lerp(introScale, 1.0, k);
             rot = lerp(0, 5.5, k);
-          } else if (p < 0.78) {
-            const k = easeInOutSine((p - 0.72) / 0.06);
+          } else if (p < 0.7) {
+            const k = easeInOutSine((p - 0.64) / 0.06);
             sc = 1.0;
             rot = lerp(5.5, 0, k);
           } else {
-            const k = easeOutExpoish((p - 0.78) / 0.22);
+            const k = easeOutExpoish((p - 0.7) / 0.3);
             tx = lerp(cx, 0, k);
             sc = 1.0;
             rot = 0;
@@ -379,16 +383,15 @@ export const SplashBoot: React.FC = () => {
           }
 
           const blinkT = Math.max(
-            sampleBlinkEnvelope(elapsed - 520, 1.0),
-            sampleBlinkEnvelope(elapsed - 1480, 1.05),
-            sampleBlinkEnvelope(elapsed - 1940, 1.12)
+            sampleBlinkEnvelope(elapsed - 380, 1.05),
+            sampleBlinkEnvelope(elapsed - 1150, 1.08)
           );
 
           let wmOpacity = 0;
           let wmX = -18;
           let wmScale = 0.94;
-          if (p >= 0.78) {
-            const k = easeOutExpoish(Math.min(1, (p - 0.78) / 0.18));
+          if (p >= 0.7) {
+            const k = easeOutExpoish(Math.min(1, (p - 0.7) / 0.22));
             wmOpacity = k;
             wmX = lerp(-18, 0, k);
             wmScale = lerp(0.94, 1, k);
@@ -396,12 +399,12 @@ export const SplashBoot: React.FC = () => {
 
           let glowOp = 0;
           let glowScale = 0.85;
-          if (p >= 0.54 && p < 0.78) {
-            const k = easeInOutSine((p - 0.54) / 0.24);
+          if (p >= 0.48 && p < 0.7) {
+            const k = easeInOutSine((p - 0.48) / 0.22);
             glowOp = lerp(0, 0.9, k);
             glowScale = lerp(0.85, 1.04, k);
-          } else if (p >= 0.78) {
-            const k = easeInOutSine((p - 0.78) / 0.22);
+          } else if (p >= 0.7) {
+            const k = easeInOutSine((p - 0.7) / 0.3);
             glowOp = lerp(0.9, 0.65, k);
             glowScale = lerp(1.04, 1.0, k);
           }
@@ -419,7 +422,7 @@ export const SplashBoot: React.FC = () => {
             rafId = window.requestAnimationFrame(tick);
           } else if (!completed) {
             completed = true;
-            holdTimer = window.setTimeout(triggerExit, 350);
+            holdTimer = window.setTimeout(triggerExit, 120);
           }
         };
 
@@ -468,7 +471,7 @@ export const SplashBoot: React.FC = () => {
         <div
           ref={mascotRef}
           style={{
-            width: 'clamp(64px, 16vw, 96px)',
+            width: 'clamp(64px, min(18.97vw, 9.024dvh), 92px)',
             aspectRatio: '1129 / 1080',
             transformOrigin: 'center center',
             willChange: 'transform, opacity',
@@ -487,10 +490,10 @@ export const SplashBoot: React.FC = () => {
         <div
           ref={wordmarkRef}
           style={{
-            marginLeft: 'clamp(10px, 2.8vw, 16px)',
+            marginLeft: 'calc(clamp(64px, min(18.97vw, 9.024dvh), 92px) * 0.1622)',
             fontFamily: "'Baloo 2', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
             fontWeight: 800,
-            fontSize: 'clamp(28px, 7.2vw, 44px)',
+            fontSize: 'calc(clamp(64px, min(18.97vw, 9.024dvh), 92px) * 0.4595)',
             lineHeight: 1,
             letterSpacing: '-0.015em',
             color: '#ffffff',

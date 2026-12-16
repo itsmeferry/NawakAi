@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.12-beta` (Build `45`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.13-beta` (Build `46`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.12-beta` / Build `45`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.13-beta` / Build `46`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.13-beta (Build 46)
+
+- **App Drawer Ramping & Pencarian Sub-Pengaturan Granular (`AppShell.tsx`, `SettingsViews.tsx`)**: Merampingkan menu utama App Drawer menjadi `Home`, `Library`, `Skills`, `Tasks & Agents`, dan `History` dalam panel membulat `rounded-r-[28px]`, menghadirkan pencarian sub-pengaturan granular (≥ 25 item) di Pengaturan, serta memperbaiki *clipping* sentuhan kartu `rounded-[24px]` dan memperbarui layar **Tentang NawakAi**.
+- **Header Mengambang Transparan & Menu `⋯` Ala ChatGPT (`NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `HomeView.tsx`)**: Mengganti header atas Ngobrol & Studio dengan tombol *frosted glass* mengambang transparan, menu overflow `⋯` ChatGPT (termasuk `Cari di chat`, `Ubah nama`, `Bagikan`, `Sematkan`, `Buka App Bubble`, `Lanjutkan di Studio`, `Arsipkan`, `Hapus`), serta header Beranda yang otomatis sembunyi saat *scroll* ke bawah.
+- **Splash Screen 9:16 v2 & Silent Background OTA APK (`SplashBoot.tsx`, `AppContext.tsx`)**: Mengadopsi *timing* & skala 9:16 Splash v2 (`3.4s`), menghapus banner OTA atas di Drawer, dan mengaktifkan unduhan APK latar belakang secara senyap yang langsung membuka pemasang Android ketika siap.
 
 ## Pembaruan Terbaru v0.11.12-beta (Build 45)
 
