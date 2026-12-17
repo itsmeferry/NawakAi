@@ -14,9 +14,60 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 const ephemeralJwtSecret = crypto.randomBytes(32).toString('hex');
 const ephemeralSignedUrlSecret = crypto.randomBytes(32).toString('hex');
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const VALID_FREE_TIER_GEMINI_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+] as const;
+
+export const OMNIROUTE_MIN_TIMEOUT_MS = 2000;
+export const OMNIROUTE_DEFAULT_TIMEOUT_MS = 4500;
+export const OMNIROUTE_MAX_TIMEOUT_MS = 5000;
+
+const INVALID_GEMINI_MODEL_ALIASES = new Set([
+  'gemini-4-hydrogen',
+  'models/gemini-4-hydrogen',
+  'gemini/gemini-2.5-flash',
+]);
+
 export function getEnv(name: string, fallback = ''): string {
   const val = process.env[name]?.trim();
   return val || fallback;
+}
+
+export function resolveOmniRouteTimeoutMs(raw?: string | number): number {
+  const parsed = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return OMNIROUTE_DEFAULT_TIMEOUT_MS;
+  }
+  return Math.min(OMNIROUTE_MAX_TIMEOUT_MS, Math.max(OMNIROUTE_MIN_TIMEOUT_MS, Math.round(parsed)));
+}
+
+export function resolveGeminiModel(raw?: string): string {
+  const candidate = (raw ?? '').trim().replace(/^models\//i, '');
+  if (!candidate || INVALID_GEMINI_MODEL_ALIASES.has(candidate.toLowerCase())) {
+    if (candidate && INVALID_GEMINI_MODEL_ALIASES.has(candidate.toLowerCase())) {
+      console.warn(
+        '[config] Ignoring invalid/unsupported GEMINI_MODEL=%s; using default %s',
+        candidate,
+        DEFAULT_GEMINI_MODEL
+      );
+    }
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return candidate;
+}
+
+export function resolveGeminiFallbackModels(primaryModel?: string): string[] {
+  const primary = resolveGeminiModel(primaryModel);
+  return Array.from(new Set([primary, ...VALID_FREE_TIER_GEMINI_MODELS]));
+}
+
+export function resolveOmniRouteFallbackModels(primaryModel?: string): string[] {
+  const candidate = (primaryModel ?? '').trim();
+  const safePrimary =
+    candidate && candidate !== 'gemini/gemini-2.5-flash' ? candidate : 'nawak-auto';
+  return Array.from(new Set([safePrimary, 'nawak-auto', 'groq/llama-3.3-70b-versatile']));
 }
 
 export const serverConfig = {
@@ -29,22 +80,34 @@ export const serverConfig = {
   refreshTtlSeconds: Math.max(3600, Number(process.env.BFF_REFRESH_TTL_SECONDS) || 604800),
   signedUrlSecret: getEnv('BFF_SIGNED_URL_SECRET', ephemeralSignedUrlSecret),
 
-  omniRouteBaseUrl: getEnv('OMNIROUTE_BASE_URL', 'https://omniroute-app-production-0845945b.up.railway.app/v1').replace(/\/+$/, ''),
-  omniRouteA2aUrl: getEnv('OMNIROUTE_A2A_URL', 'https://omniroute-app-production-0845945b.up.railway.app/a2a').replace(/\/+$/, ''),
-  omniRouteApiKey: getEnv('OMNIROUTE_API_KEY', ''),
-  omniRouteAgentId: getEnv('OMNIROUTE_AGENT_ID', 'agent-itsmefsw'),
+  get omniRouteBaseUrl(): string {
+    return getEnv('OMNIROUTE_BASE_URL', 'https://omniroute-app-production-0845945b.up.railway.app/v1').replace(/\/+$/, '');
+  },
+  get omniRouteA2aUrl(): string {
+    return getEnv('OMNIROUTE_A2A_URL', 'https://omniroute-app-production-0845945b.up.railway.app/a2a').replace(/\/+$/, '');
+  },
+  get omniRouteApiKey(): string {
+    return getEnv('OMNIROUTE_API_KEY', '');
+  },
+  get omniRouteAgentId(): string {
+    return getEnv('OMNIROUTE_AGENT_ID', 'agent-itsmefsw');
+  },
+  get omniRouteTimeoutMs(): number {
+    return resolveOmniRouteTimeoutMs(process.env.OMNIROUTE_TIMEOUT_MS);
+  },
+  get omniRouteModel(): string {
+    return resolveOmniRouteFallbackModels(process.env.OMNIROUTE_MODEL)[0];
+  },
+  get omniRouteFallbackModels(): string[] {
+    return resolveOmniRouteFallbackModels(process.env.OMNIROUTE_MODEL);
+  },
 
-  geminiFallbackModel: getEnv('GEMINI_MODEL', 'gemini-2.5-flash'),
-  geminiFallbackModels: Array.from(
-    new Set(
-      [
-        getEnv('GEMINI_MODEL', 'gemini-2.5-flash'),
-        'gemini-2.5-flash',
-        'gemini-2.5-flash-lite',
-        'gemini-4-hydrogen',
-      ].filter(Boolean)
-    )
-  ),
+  get geminiFallbackModel(): string {
+    return resolveGeminiModel(process.env.GEMINI_MODEL);
+  },
+  get geminiFallbackModels(): string[] {
+    return resolveGeminiFallbackModels(process.env.GEMINI_MODEL);
+  },
   get geminiApiKey(): string | null {
     const key = process.env.GEMINI_API_KEY?.trim();
     if (!key || key === 'MY_GEMINI_API_KEY') return null;

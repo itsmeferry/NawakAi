@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { serverConfig } from './config.ts';
+import { OMNIROUTE_MAX_TIMEOUT_MS, serverConfig } from './config.ts';
 import { dataStore } from './store.ts';
 
 export interface OmniChatTurn {
@@ -14,7 +14,50 @@ export interface OmniChatResult {
   latencyMs: number;
 }
 
-const OMNIROUTE_TIMEOUT_MS = 4500;
+export type LlmProvider = 'omniroute' | 'gemini-fallback';
+
+export interface LlmDiagnosticSnapshot {
+  lastLlmErrorCode: string | null;
+  lastLlmErrorProvider: LlmProvider | null;
+  lastLlmErrorModel: string | null;
+  lastLlmErrorSummary: string | null;
+  lastLlmErrorAt: string | null;
+  lastOmniRouteErrorCode: string | null;
+  lastGeminiErrorCode: string | null;
+  lastSuccessProvider: LlmProvider | null;
+  lastSuccessModel: string | null;
+  lastSuccessAt: string | null;
+}
+
+const llmDiagnostics: LlmDiagnosticSnapshot = {
+  lastLlmErrorCode: null,
+  lastLlmErrorProvider: null,
+  lastLlmErrorModel: null,
+  lastLlmErrorSummary: null,
+  lastLlmErrorAt: null,
+  lastOmniRouteErrorCode: null,
+  lastGeminiErrorCode: null,
+  lastSuccessProvider: null,
+  lastSuccessModel: null,
+  lastSuccessAt: null,
+};
+
+export function getLlmDiagnostics(): LlmDiagnosticSnapshot {
+  return { ...llmDiagnostics };
+}
+
+export function resetLlmDiagnostics(): void {
+  llmDiagnostics.lastLlmErrorCode = null;
+  llmDiagnostics.lastLlmErrorProvider = null;
+  llmDiagnostics.lastLlmErrorModel = null;
+  llmDiagnostics.lastLlmErrorSummary = null;
+  llmDiagnostics.lastLlmErrorAt = null;
+  llmDiagnostics.lastOmniRouteErrorCode = null;
+  llmDiagnostics.lastGeminiErrorCode = null;
+  llmDiagnostics.lastSuccessProvider = null;
+  llmDiagnostics.lastSuccessModel = null;
+  llmDiagnostics.lastSuccessAt = null;
+}
 
 export function sanitizeLogError(err: unknown): string {
   const raw =
@@ -29,6 +72,7 @@ export function sanitizeLogError(err: unknown): string {
     .replace(/sk-[A-Za-z0-9_-]{16,}/g, '[REDACTED_KEY]')
     .replace(/ghp_[A-Za-z0-9_-]{16,}/g, '[REDACTED_TOKEN]')
     .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/(x-goog-api-key\s*[:=]\s*)[^\s,;]+/gi, '$1[REDACTED]')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 220);
@@ -37,11 +81,63 @@ export function sanitizeLogError(err: unknown): string {
 export function extractHttpStatus(err: unknown): number | null {
   if (!err || typeof err !== 'object') return null;
   const anyErr = err as { status?: unknown; code?: unknown; message?: unknown };
-  if (typeof anyErr.status === 'number') return anyErr.status;
-  if (typeof anyErr.code === 'number') return anyErr.code;
+  if (typeof anyErr.status === 'number' && anyErr.status >= 100 && anyErr.status < 600) {
+    return anyErr.status;
+  }
+  if (typeof anyErr.code === 'number' && anyErr.code >= 100 && anyErr.code < 600) {
+    return anyErr.code;
+  }
   const msg = typeof anyErr.message === 'string' ? anyErr.message : '';
   const match = msg.match(/\b(400|401|403|404|408|429|500|502|503|504)\b/);
   return match ? Number(match[1]) : null;
+}
+
+export function classifyLlmErrorCode(status: number | null, err: unknown): string {
+  const summary = sanitizeLogError(err);
+  if (
+    (err instanceof Error && err.name === 'AbortError') ||
+    /\b(AbortError|TIMEOUT|timed out|aborted|ETIMEDOUT)\b/i.test(summary)
+  ) {
+    return 'TIMEOUT';
+  }
+  if (typeof status === 'number') {
+    return `HTTP_${status}`;
+  }
+  if (/(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket)/i.test(summary)) {
+    return 'NETWORK_ERROR';
+  }
+  if (/(EMPTY_RESPONSE|non-JSON|INVALID_JSON)/i.test(summary)) {
+    return 'INVALID_RESPONSE';
+  }
+  return 'REQUEST_FAILED';
+}
+
+export function recordLlmDiagnosticError(
+  provider: LlmProvider,
+  model: string | null,
+  status: number | null,
+  err: unknown
+): string {
+  const code = classifyLlmErrorCode(status, err);
+  const summary = sanitizeLogError(err);
+  const now = new Date().toISOString();
+  llmDiagnostics.lastLlmErrorCode = code;
+  llmDiagnostics.lastLlmErrorProvider = provider;
+  llmDiagnostics.lastLlmErrorModel = model;
+  llmDiagnostics.lastLlmErrorSummary = summary;
+  llmDiagnostics.lastLlmErrorAt = now;
+  if (provider === 'omniroute') {
+    llmDiagnostics.lastOmniRouteErrorCode = code;
+  } else {
+    llmDiagnostics.lastGeminiErrorCode = code;
+  }
+  return code;
+}
+
+export function recordLlmDiagnosticSuccess(provider: LlmProvider, model: string): void {
+  llmDiagnostics.lastSuccessProvider = provider;
+  llmDiagnostics.lastSuccessModel = model;
+  llmDiagnostics.lastSuccessAt = new Date().toISOString();
 }
 
 export async function callGeminiTextWithFallback(params: {
@@ -52,6 +148,7 @@ export async function callGeminiTextWithFallback(params: {
   temperature?: number;
   responseMimeType?: string;
   signal?: AbortSignal;
+  perModelTimeoutMs?: number;
 }): Promise<{ text: string; model: string }> {
   const ai = new GoogleGenAI({
     apiKey: params.apiKey,
@@ -67,6 +164,7 @@ export async function callGeminiTextWithFallback(params: {
     { role: 'user', parts: [{ text: params.prompt.slice(0, 12000) }] },
   ];
 
+  const perModelTimeoutMs = Math.max(1500, Math.min(12000, params.perModelTimeoutMs ?? 6000));
   let lastError: unknown = null;
 
   for (const model of serverConfig.geminiFallbackModels) {
@@ -74,42 +172,11 @@ export async function callGeminiTextWithFallback(params: {
       throw new DOMException('Aborted', 'AbortError');
     }
 
-    // 1) Prefer Interactions API for single-turn or structured text when history is empty
-    if (safeHistory.length === 0) {
-      try {
-        const interaction = await ai.interactions.create(
-          {
-            model,
-            input: params.prompt.slice(0, 12000),
-            ...(params.systemInstruction ? { system_instruction: params.systemInstruction } : {}),
-            ...(params.responseMimeType ? { response_mime_type: params.responseMimeType } : {}),
-            store: false,
-          },
-          params.signal ? { signal: params.signal } : undefined
-        );
-        const outputs =
-          (interaction as unknown as { outputs?: Array<{ text?: string }> }).outputs ?? [];
-        const text = outputs
-          .map((o) => (typeof o.text === 'string' ? o.text : ''))
-          .join('')
-          .trim();
-        if (text) {
-          return { text, model };
-        }
-      } catch (interactionErr) {
-        if (params.signal?.aborted) throw interactionErr;
-        const status = extractHttpStatus(interactionErr);
-        console.warn(
-          '[gemini] interactions.create failed model=%s status=%s reason=%s',
-          model,
-          status ?? '-',
-          sanitizeLogError(interactionErr)
-        );
-        lastError = interactionErr;
-      }
-    }
+    const modelCtrl = new AbortController();
+    const modelTimer = setTimeout(() => modelCtrl.abort(), perModelTimeoutMs);
+    const onOuterAbort = () => modelCtrl.abort();
+    params.signal?.addEventListener('abort', onOuterAbort, { once: true });
 
-    // 2) Standard models.generateContent (multi-turn or interactions fallback)
     try {
       const response = await ai.models.generateContent({
         model,
@@ -118,34 +185,199 @@ export async function callGeminiTextWithFallback(params: {
           ...(params.systemInstruction ? { systemInstruction: params.systemInstruction } : {}),
           ...(params.responseMimeType ? { responseMimeType: params.responseMimeType } : {}),
           ...(typeof params.temperature === 'number' ? { temperature: params.temperature } : {}),
-          ...(params.signal ? { abortSignal: params.signal } : {}),
+          abortSignal: modelCtrl.signal,
         },
       });
       const text = (response.text ?? '').trim();
       if (text) {
+        recordLlmDiagnosticSuccess('gemini-fallback', model);
         return { text, model };
       }
       console.warn('[gemini] empty text response model=%s', model);
+      recordLlmDiagnosticError('gemini-fallback', model, null, 'EMPTY_RESPONSE');
+      lastError = new Error('EMPTY_RESPONSE');
     } catch (genErr) {
-      if (params.signal?.aborted) throw genErr;
       const status = extractHttpStatus(genErr);
+      const isOuterAborted = Boolean(params.signal?.aborted);
+      const isModelTimeout = !isOuterAborted && modelCtrl.signal.aborted;
+      const errForDiag = isModelTimeout ? new Error(`TIMEOUT after ${perModelTimeoutMs}ms`) : genErr;
+      const code = recordLlmDiagnosticError('gemini-fallback', model, status, errForDiag);
+
       console.warn(
-        '[gemini] generateContent failed model=%s status=%s reason=%s',
+        '[gemini] generateContent failed model=%s code=%s status=%s timeoutMs=%d reason=%s',
         model,
+        code,
         status ?? '-',
-        sanitizeLogError(genErr)
+        perModelTimeoutMs,
+        sanitizeLogError(errForDiag)
       );
-      lastError = genErr;
-      // Only abort remaining models on explicit invalid API key (401)
-      if (status === 401) {
+
+      lastError = errForDiag;
+      if (isOuterAborted) {
         throw genErr;
       }
-      // Continue trying next Flash model on 404 / 403 / 400 / transient failures
-      continue;
+      // Abort remaining models on auth/permission error (401/403), continue on 404/429/5xx/timeout
+      if (status === 401 || status === 403) {
+        throw genErr;
+      }
+    } finally {
+      clearTimeout(modelTimer);
+      params.signal?.removeEventListener('abort', onOuterAbort);
     }
   }
 
   throw lastError instanceof Error ? lastError : new Error('All Gemini fallback models failed');
+}
+
+export interface OmniRouteAttemptResult {
+  ok: boolean;
+  text?: string;
+  model?: string;
+  errorCode?: string;
+  errorSummary?: string;
+}
+
+export async function callOmniRouteChatCompletion(params: {
+  messages: OmniChatTurn[];
+  temperature: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}): Promise<OmniRouteAttemptResult> {
+  if (!serverConfig.omniRouteBaseUrl || !serverConfig.omniRouteApiKey) {
+    console.warn('[omniroute] skipped request: OMNIROUTE_API_KEY not configured');
+    return {
+      ok: false,
+      errorCode: 'NOT_CONFIGURED',
+      errorSummary: 'omniroute:NOT_CONFIGURED',
+    };
+  }
+
+  const effectiveTimeoutMs = Math.min(
+    OMNIROUTE_MAX_TIMEOUT_MS,
+    Math.max(1500, params.timeoutMs ?? serverConfig.omniRouteTimeoutMs)
+  );
+
+  let lastErrorCode = 'REQUEST_FAILED';
+  let lastErrorSummary = 'omniroute:REQUEST_FAILED';
+
+  for (const model of serverConfig.omniRouteFallbackModels) {
+    if (params.signal?.aborted) {
+      return { ok: false, errorCode: 'TIMEOUT', errorSummary: 'omniroute:TIMEOUT' };
+    }
+
+    let stopModelLoop = false;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
+    const onOuterAbort = () => controller.abort();
+    params.signal?.addEventListener('abort', onOuterAbort, { once: true });
+
+    try {
+      const res = await fetch(`${serverConfig.omniRouteBaseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
+          'X-Nawak-Agent': serverConfig.omniRouteAgentId,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: params.temperature,
+          messages: params.messages,
+        }),
+      });
+
+      if (res.ok) {
+        let data: {
+          model?: string;
+          choices?: Array<{ message?: { content?: string }; text?: string }>;
+        } | null = null;
+        try {
+          data = (await res.json()) as {
+            model?: string;
+            choices?: Array<{ message?: { content?: string }; text?: string }>;
+          };
+        } catch (jsonErr) {
+          const code = recordLlmDiagnosticError('omniroute', model, res.status, jsonErr);
+          console.warn(
+            '[omniroute] invalid JSON response model=%s status=%d reason=%s',
+            model,
+            res.status,
+            sanitizeLogError(jsonErr)
+          );
+          lastErrorCode = code;
+          lastErrorSummary = `omniroute:${code}`;
+          continue;
+        }
+
+        const usedModel = data?.model || model;
+        const text = (data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '').trim();
+        if (text) {
+          recordLlmDiagnosticSuccess('omniroute', usedModel);
+          return { ok: true, text, model: usedModel };
+        }
+
+        const code = recordLlmDiagnosticError('omniroute', model, res.status, 'EMPTY_RESPONSE');
+        console.warn('[omniroute] empty completion model=%s status=%d', model, res.status);
+        lastErrorCode = code;
+        lastErrorSummary = `omniroute:${code}`;
+      } else {
+        const errSnippet = await res.text().catch((readErr) => {
+          console.warn(
+            '[omniroute] failed reading error body model=%s status=%d reason=%s',
+            model,
+            res.status,
+            sanitizeLogError(readErr)
+          );
+          return '';
+        });
+        const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
+        const code = recordLlmDiagnosticError('omniroute', model, res.status, reason);
+        console.warn(
+          '[omniroute] http failure model=%s status=%d code=%s reason=%s',
+          model,
+          res.status,
+          code,
+          reason
+        );
+        lastErrorCode = code;
+        lastErrorSummary = `omniroute:${code}`;
+        if (res.status === 401 || res.status === 403) {
+          stopModelLoop = true;
+        }
+      }
+    } catch (err) {
+      const status = extractHttpStatus(err);
+      const isTimeout = controller.signal.aborted && !params.signal?.aborted;
+      const errForDiag = isTimeout ? new Error(`TIMEOUT after ${effectiveTimeoutMs}ms`) : err;
+      const code = recordLlmDiagnosticError('omniroute', model, status, errForDiag);
+      console.warn(
+        '[omniroute] request error model=%s code=%s status=%s timeoutMs=%d reason=%s',
+        model,
+        code,
+        status ?? '-',
+        effectiveTimeoutMs,
+        sanitizeLogError(errForDiag)
+      );
+      lastErrorCode = code;
+      lastErrorSummary = `omniroute:${code}`;
+      // Timeout or connection failure hits the same Railway host — stop retrying same host
+      stopModelLoop = true;
+    } finally {
+      clearTimeout(timer);
+      params.signal?.removeEventListener('abort', onOuterAbort);
+    }
+
+    if (stopModelLoop) {
+      break;
+    }
+  }
+
+  return {
+    ok: false,
+    errorCode: lastErrorCode,
+    errorSummary: lastErrorSummary,
+  };
 }
 
 export async function generateChatCompletion(params: {
@@ -171,84 +403,38 @@ export async function generateChatCompletion(params: {
   }
   messages.push({ role: 'user', content: params.prompt.slice(0, 12000) });
 
-  // 1. Primary Execution Plane: OmniRoute gateway (fail fast in ~4.5s so Gemini fallback activates smoothly)
-  if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
-    const modelCandidates = ['nawak-auto', 'gemini/gemini-2.5-flash'];
-    for (const model of modelCandidates) {
-      let hostUnreachable = false;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), OMNIROUTE_TIMEOUT_MS);
-      try {
-        const res = await fetch(`${serverConfig.omniRouteBaseUrl}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
-            'X-Nawak-Agent': serverConfig.omniRouteAgentId,
-          },
-          signal: controller.signal,
-          body: JSON.stringify({ model, temperature, messages }),
-        });
-
-        if (res.ok) {
-          const data = (await res.json()) as {
-            model?: string;
-            choices?: Array<{ message?: { content?: string }; text?: string }>;
-          };
-          const text = (data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '').trim();
-          if (text) {
-            const latencyMs = Date.now() - start;
-            await dataStore.addAuditLog({
-              user_id: params.userId ?? null,
-              job_id: params.jobId ?? null,
-              operation: 'chat.completion',
-              route_source: 'omniroute',
-              model_name: data.model || model,
-              latency_ms: latencyMs,
-              status: 'ok',
-              error_code: null,
-              template_slug: params.templateSlug ?? null,
-            });
-            return { text, routeSource: 'omniroute', model: data.model || model, latencyMs };
-          }
-          console.warn('[omniroute] empty completion model=%s', model);
-        } else {
-          const errSnippet = await res.text().catch(() => '');
-          console.warn(
-            '[omniroute] http failure model=%s status=%d reason=%s',
-            model,
-            res.status,
-            sanitizeLogError(errSnippet || res.statusText)
-          );
-          if (res.status === 401 || res.status === 403) {
-            hostUnreachable = true;
-          }
-        }
-      } catch (err) {
-        console.warn(
-          '[omniroute] request error model=%s reason=%s',
-          model,
-          sanitizeLogError(err)
-        );
-        // Timeout or connection failure hits the same Railway host — move directly to Gemini fallback
-        hostUnreachable = true;
-      } finally {
-        clearTimeout(timer);
-      }
-
-      if (hostUnreachable) {
-        break;
-      }
-    }
-  } else if (serverConfig.omniRouteBaseUrl && !serverConfig.omniRouteApiKey) {
-    console.info('[omniroute] skipped primary gateway: OMNIROUTE_API_KEY not configured, routing to Gemini');
+  // 1. Primary Execution Plane: OmniRoute gateway (strictly capped <= 5s)
+  const omniOut = await callOmniRouteChatCompletion({
+    messages,
+    temperature,
+    timeoutMs: serverConfig.omniRouteTimeoutMs,
+  });
+  if (omniOut.ok && omniOut.text) {
+    const latencyMs = Date.now() - start;
+    await dataStore.addAuditLog({
+      user_id: params.userId ?? null,
+      job_id: params.jobId ?? null,
+      operation: 'chat.completion',
+      route_source: 'omniroute',
+      model_name: omniOut.model || serverConfig.omniRouteModel,
+      latency_ms: latencyMs,
+      status: 'ok',
+      error_code: null,
+      template_slug: params.templateSlug ?? null,
+    });
+    return {
+      text: omniOut.text,
+      routeSource: 'omniroute',
+      model: omniOut.model || serverConfig.omniRouteModel,
+      latencyMs,
+    };
   }
 
-  // 2. Server-Side Gemini Fallback (sequential Flash models with GEMINI_MODEL support)
+  // 2. Server-Side Gemini Fallback (valid free-tier Flash models, bounded <= 12s total)
   const geminiKey = serverConfig.geminiApiKey;
   if (geminiKey) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 32000);
+    const timer = setTimeout(() => controller.abort(), 12000);
     try {
       const geminiResult = await callGeminiTextWithFallback({
         apiKey: geminiKey,
@@ -257,6 +443,7 @@ export async function generateChatCompletion(params: {
         history: params.history,
         temperature,
         signal: controller.signal,
+        perModelTimeoutMs: 6000,
       });
       const latencyMs = Date.now() - start;
       await dataStore.addAuditLog({
@@ -278,8 +465,14 @@ export async function generateChatCompletion(params: {
       };
     } catch (err) {
       const status = extractHttpStatus(err);
+      const code = classifyLlmErrorCode(status, err);
       const reason = sanitizeLogError(err);
-      console.warn('[gemini] all fallback models failed status=%s reason=%s', status ?? '-', reason);
+      console.warn(
+        '[gemini] all fallback models failed code=%s status=%s reason=%s',
+        code,
+        status ?? '-',
+        reason
+      );
       await dataStore.addAuditLog({
         user_id: params.userId ?? null,
         job_id: params.jobId ?? null,
@@ -288,7 +481,7 @@ export async function generateChatCompletion(params: {
         model_name: serverConfig.geminiFallbackModel,
         latency_ms: Date.now() - start,
         status: 'error',
-        error_code: status ? `HTTP_${status}` : reason.slice(0, 64),
+        error_code: code,
         template_slug: params.templateSlug ?? null,
       });
     } finally {

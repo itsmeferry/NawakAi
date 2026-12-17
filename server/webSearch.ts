@@ -1,5 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
-import { serverConfig } from './config.ts';
+import { OMNIROUTE_MAX_TIMEOUT_MS, serverConfig } from './config.ts';
+import {
+  extractHttpStatus,
+  recordLlmDiagnosticError,
+  recordLlmDiagnosticSuccess,
+  sanitizeLogError,
+} from './omnirouteClient.ts';
 import { dataStore } from './store.ts';
 
 export interface VerifiedCitation {
@@ -32,11 +38,12 @@ export async function runLiveWebResearch(params: {
   const start = Date.now();
   const cleanQuery = params.query.trim();
 
-  // 1. Try OmniRoute web search endpoint if configured
+  // 1. Try OmniRoute web search endpoint if configured (strictly <= 5s timeout)
   if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
+    const controller = new AbortController();
+    const timeoutMs = Math.min(OMNIROUTE_MAX_TIMEOUT_MS, serverConfig.omniRouteTimeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14000);
       const res = await fetch(`${serverConfig.omniRouteBaseUrl}/search`, {
         method: 'POST',
         headers: {
@@ -47,7 +54,6 @@ export async function runLiveWebResearch(params: {
         signal: controller.signal,
         body: JSON.stringify({ query: cleanQuery, maxResults: 5 }),
       });
-      clearTimeout(timer);
 
       if (res.ok) {
         const json = (await res.json()) as {
@@ -64,6 +70,7 @@ export async function runLiveWebResearch(params: {
             verified: true,
           }));
         if (json.summary || citations.length > 0) {
+          recordLlmDiagnosticSuccess('omniroute', 'omniroute-search');
           await dataStore.addAuditLog({
             user_id: params.userId ?? null,
             job_id: null,
@@ -81,73 +88,115 @@ export async function runLiveWebResearch(params: {
             routeSource: 'omniroute',
           };
         }
+        console.warn('[omniroute-search] empty search payload');
+        recordLlmDiagnosticError('omniroute', 'omniroute-search', res.status, 'EMPTY_RESPONSE');
+      } else {
+        const errSnippet = await res.text().catch(() => '');
+        const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
+        recordLlmDiagnosticError('omniroute', 'omniroute-search', res.status, reason);
+        console.warn('[omniroute-search] http failure status=%d reason=%s', res.status, reason);
       }
-    } catch {
-      // Fallback to Gemini Google Search grounding
+    } catch (err) {
+      const errForDiag = controller.signal.aborted
+        ? new Error(`TIMEOUT after ${timeoutMs}ms`)
+        : err;
+      const status = extractHttpStatus(errForDiag);
+      const code = recordLlmDiagnosticError('omniroute', 'omniroute-search', status, errForDiag);
+      console.warn(
+        '[omniroute-search] request error code=%s timeoutMs=%d reason=%s',
+        code,
+        timeoutMs,
+        sanitizeLogError(errForDiag)
+      );
+    } finally {
+      clearTimeout(timer);
     }
   }
 
-  // 2. Try Gemini server-side Google Search grounding
+  // 2. Try Gemini server-side Google Search grounding across valid free-tier models
   const geminiKey = serverConfig.geminiApiKey;
   if (geminiKey) {
-    try {
-      const ai = new GoogleGenAI({
-        apiKey: geminiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-      });
-      const response = await ai.models.generateContent({
-        model: serverConfig.geminiFallbackModel,
-        contents: `Lakukan riset web ringkas dan terstruktur dalam Bahasa Indonesia untuk pertanyaan berikut:\n${cleanQuery}\n\nPisahkan ringkasan inti dengan poin-poin temuan utama.`,
-        config: {
-          tools: [{ googleSearch: {} }],
-          temperature: 0.35,
-        },
-      });
-      const summary = (response.text ?? '').trim();
-      const chunks =
-        (
-          response.candidates?.[0] as {
-            groundingMetadata?: {
-              groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
-            };
-          } | undefined
-        )?.groundingMetadata?.groundingChunks ?? [];
+    const ai = new GoogleGenAI({
+      apiKey: geminiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
 
-      const seen = new Set<string>();
-      const citations: VerifiedCitation[] = [];
-      for (const ch of chunks) {
-        const uri = ch.web?.uri?.trim();
-        if (!uri || !/^https?:\/\//i.test(uri) || seen.has(uri)) continue;
-        seen.add(uri);
-        citations.push({
-          title: (ch.web?.title || extractDomain(uri)).trim(),
-          url: uri,
-          domain: extractDomain(uri),
-          snippet: 'Sumber terverifikasi dari hasil pencarian web.',
-          verified: true,
+    for (const model of serverConfig.geminiFallbackModels) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: `Lakukan riset web ringkas dan terstruktur dalam Bahasa Indonesia untuk pertanyaan berikut:\n${cleanQuery}\n\nPisahkan ringkasan inti dengan poin-poin temuan utama.`,
+          config: {
+            tools: [{ googleSearch: {} }],
+            temperature: 0.35,
+            abortSignal: controller.signal,
+          },
         });
-      }
+        const summary = (response.text ?? '').trim();
+        const chunks =
+          (
+            response.candidates?.[0] as {
+              groundingMetadata?: {
+                groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+              };
+            } | undefined
+          )?.groundingMetadata?.groundingChunks ?? [];
 
-      if (summary) {
-        await dataStore.addAuditLog({
-          user_id: params.userId ?? null,
-          job_id: null,
-          operation: 'research.search',
-          route_source: 'gemini-grounding',
-          model_name: serverConfig.geminiFallbackModel,
-          latency_ms: Date.now() - start,
-          status: 'fallback',
-          error_code: null,
-        });
-        return {
-          query: cleanQuery,
-          summary,
-          citations,
-          routeSource: 'gemini-grounding',
-        };
+        const seen = new Set<string>();
+        const citations: VerifiedCitation[] = [];
+        for (const ch of chunks) {
+          const uri = ch.web?.uri?.trim();
+          if (!uri || !/^https?:\/\//i.test(uri) || seen.has(uri)) continue;
+          seen.add(uri);
+          citations.push({
+            title: (ch.web?.title || extractDomain(uri)).trim(),
+            url: uri,
+            domain: extractDomain(uri),
+            snippet: 'Sumber terverifikasi dari hasil pencarian web.',
+            verified: true,
+          });
+        }
+
+        if (summary) {
+          recordLlmDiagnosticSuccess('gemini-fallback', model);
+          await dataStore.addAuditLog({
+            user_id: params.userId ?? null,
+            job_id: null,
+            operation: 'research.search',
+            route_source: 'gemini-grounding',
+            model_name: model,
+            latency_ms: Date.now() - start,
+            status: 'fallback',
+            error_code: null,
+          });
+          return {
+            query: cleanQuery,
+            summary,
+            citations,
+            routeSource: 'gemini-grounding',
+          };
+        }
+        console.warn('[gemini-grounding] empty text response model=%s', model);
+        recordLlmDiagnosticError('gemini-fallback', model, null, 'EMPTY_RESPONSE');
+      } catch (err) {
+        const errForDiag = controller.signal.aborted ? new Error('TIMEOUT after 7000ms') : err;
+        const status = extractHttpStatus(errForDiag);
+        const code = recordLlmDiagnosticError('gemini-fallback', model, status, errForDiag);
+        console.warn(
+          '[gemini-grounding] failed model=%s code=%s status=%s reason=%s',
+          model,
+          code,
+          status ?? '-',
+          sanitizeLogError(errForDiag)
+        );
+        if (status === 401 || status === 403) {
+          break;
+        }
+      } finally {
+        clearTimeout(timer);
       }
-    } catch {
-      // Safe fallback below
     }
   }
 

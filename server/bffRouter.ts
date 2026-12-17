@@ -25,7 +25,7 @@ import {
   registerJobExecutor,
   retryJob,
 } from './jobQueue.ts';
-import { generateChatCompletion } from './omnirouteClient.ts';
+import { generateChatCompletion, getLlmDiagnostics } from './omnirouteClient.ts';
 import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
 import {
   createPresignedUploadInfo,
@@ -184,6 +184,7 @@ export function createBffRouter(): express.Router {
   // Health & Diagnostics
   // -------------------------------------------------------------------------
   router.get('/health', (_req, res) => {
+    const llmDiag = getLlmDiagnostics();
     res.json({
       ok: true,
       service: 'nawakai-bff',
@@ -194,6 +195,33 @@ export function createBffRouter(): express.Router {
       cloudflareImageConfigured: hasCloudflareImageConfig(),
       videoProviderConfigured: hasVideoProviderConfig(),
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
+      geminiFallbackModel: serverConfig.geminiFallbackModel,
+      geminiFallbackModels: serverConfig.geminiFallbackModels,
+      omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
+      lastLlmErrorCode: llmDiag.lastLlmErrorCode,
+      lastLlmErrorProvider: llmDiag.lastLlmErrorProvider,
+      lastLlmErrorModel: llmDiag.lastLlmErrorModel,
+      lastLlmErrorSummary: llmDiag.lastLlmErrorSummary,
+      lastLlmErrorAt: llmDiag.lastLlmErrorAt,
+      lastOmniRouteErrorCode: llmDiag.lastOmniRouteErrorCode,
+      lastGeminiErrorCode: llmDiag.lastGeminiErrorCode,
+      lastSuccessProvider: llmDiag.lastSuccessProvider,
+      lastSuccessModel: llmDiag.lastSuccessModel,
+      lastSuccessAt: llmDiag.lastSuccessAt,
+    });
+  });
+
+  router.get('/diagnostics/llm', (_req, res) => {
+    const llmDiag = getLlmDiagnostics();
+    res.json({
+      ok: true,
+      omniRouteConfigured: Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey),
+      omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
+      omniRouteFallbackModels: serverConfig.omniRouteFallbackModels,
+      geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
+      geminiFallbackModel: serverConfig.geminiFallbackModel,
+      geminiFallbackModels: serverConfig.geminiFallbackModels,
+      ...llmDiag,
     });
   });
 

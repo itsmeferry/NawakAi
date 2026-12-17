@@ -1,6 +1,9 @@
 import {
   callGeminiTextWithFallback,
+  callOmniRouteChatCompletion,
+  classifyLlmErrorCode,
   extractHttpStatus,
+  recordLlmDiagnosticError,
   sanitizeLogError,
 } from './omnirouteClient.ts';
 import { serverConfig } from './config.ts';
@@ -43,6 +46,7 @@ export interface ReasoningPlan {
   thinkingPlan: string[];
   suggestedTemplateSlug: string | null;
   source: 'llm-planner' | 'heuristic';
+  plannerError?: string | null;
 }
 
 const VALID_INTENTS = new Set<ReasoningIntent>([
@@ -233,7 +237,8 @@ export async function pickBestAutoTemplate(params: {
   let candidates: PromptTemplateRecord[] = [];
   try {
     candidates = await searchPromptTemplates(searchQuery, targetSurface, 5);
-  } catch {
+  } catch (err) {
+    console.warn('[reasoningEngine] searchPromptTemplates failed reason=%s', sanitizeLogError(err));
     candidates = [];
   }
 
@@ -410,18 +415,22 @@ function parseJsonObjectSafe(rawText: string): Record<string, unknown> | null {
   if (!match) return null;
   try {
     return JSON.parse(match[0]) as Record<string, unknown>;
-  } catch {
+  } catch (err) {
+    console.warn('[reasoningEngine] parseJsonObjectSafe invalid JSON reason=%s', sanitizeLogError(err));
     return null;
   }
+}
+
+interface LlmPlannerOutcome {
+  patch: Partial<ReasoningPlan> | null;
+  modelUsed: string | null;
+  errorSummary: string | null;
 }
 
 async function runLlmPlannerWithBudget(
   input: ReasoningPlanInput,
   fallback: ReasoningPlan
-): Promise<{ patch: Partial<ReasoningPlan>; modelUsed: string } | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6500);
-
+): Promise<LlmPlannerOutcome> {
   const recentTurns = (input.history ?? [])
     .slice(-5)
     .map((h) => `${h.role === 'assistant' ? 'Asisten' : 'Pengguna'}: ${h.content.slice(0, 280)}`)
@@ -456,101 +465,93 @@ async function runLlmPlannerWithBudget(
     .filter(Boolean)
     .join('\n');
 
-  try {
-    // 1. Primary Planner: Shared Gemini Flash fallback chain
-    if (serverConfig.geminiApiKey) {
-      try {
-        const res = await callGeminiTextWithFallback({
-          apiKey: serverConfig.geminiApiKey,
-          prompt: plannerPrompt,
-          systemInstruction:
-            'You are a fast JSON intent & typo-correction planner for NawakAi. Respond ONLY with valid JSON.',
-          responseMimeType: 'application/json',
-          temperature: 0.15,
-          signal: controller.signal,
-        });
-        const parsed = parseJsonObjectSafe(res.text);
-        if (parsed) {
-          return {
-            patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
-            modelUsed: res.model,
-          };
-        }
-        console.warn('[reasoningEngine] Gemini returned non-JSON planner payload model=%s', res.model);
-      } catch (err) {
-        const status = extractHttpStatus(err);
-        console.warn(
-          '[reasoningEngine] Gemini planner failed status=%s reason=%s',
-          status ?? '-',
-          sanitizeLogError(err)
-        );
-      }
-    }
+  const errorParts: string[] = [];
 
-    // 2. Fallback to fast OmniRoute planner (4.5s timeout)
-    if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey && !controller.signal.aborted) {
-      const omniCtrl = new AbortController();
-      const omniTimer = setTimeout(() => omniCtrl.abort(), 4500);
-      const onOuterAbort = () => omniCtrl.abort();
-      controller.signal.addEventListener('abort', onOuterAbort, { once: true });
-      try {
-        const res = await fetch(`${serverConfig.omniRouteBaseUrl}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
-            'X-Nawak-Agent': serverConfig.omniRouteAgentId,
-          },
-          signal: omniCtrl.signal,
-          body: JSON.stringify({
-            model: 'nawak-auto',
-            temperature: 0.15,
-            messages: [
-              {
-                role: 'system',
-                content:
-                  'You are a fast JSON intent & typo-correction planner for NawakAi. Output valid JSON only.',
-              },
-              { role: 'user', content: plannerPrompt },
-            ],
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            model?: string;
-            choices?: Array<{ message?: { content?: string }; text?: string }>;
-          };
-          const raw = data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
-          const parsed = parseJsonObjectSafe(raw);
-          if (parsed) {
-            return {
-              patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
-              modelUsed: data.model || 'nawak-auto',
-            };
-          }
-          console.warn('[reasoningEngine] OmniRoute planner returned non-JSON payload');
-        } else {
-          const errSnippet = await res.text().catch(() => '');
-          console.warn(
-            '[reasoningEngine] OmniRoute planner HTTP %d reason=%s',
-            res.status,
-            sanitizeLogError(errSnippet || res.statusText)
-          );
-        }
-      } catch (err) {
-        console.warn('[reasoningEngine] OmniRoute planner error reason=%s', sanitizeLogError(err));
-      } finally {
-        clearTimeout(omniTimer);
-        controller.signal.removeEventListener('abort', onOuterAbort);
+  // 1. Primary Planner: Fast OmniRoute gateway (strictly <= 5s independent budget)
+  if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
+    const omniOut = await callOmniRouteChatCompletion({
+      temperature: 0.15,
+      timeoutMs: serverConfig.omniRouteTimeoutMs,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a fast JSON intent & typo-correction planner for NawakAi. Output valid JSON only.',
+        },
+        { role: 'user', content: plannerPrompt },
+      ],
+    });
+    if (omniOut.ok && omniOut.text) {
+      const parsed = parseJsonObjectSafe(omniOut.text);
+      if (parsed) {
+        return {
+          patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
+          modelUsed: omniOut.model || serverConfig.omniRouteModel,
+          errorSummary: null,
+        };
       }
+      recordLlmDiagnosticError('omniroute', omniOut.model ?? null, null, 'INVALID_JSON_PLANNER');
+      console.warn(
+        '[reasoningEngine] OmniRoute planner returned non-JSON payload model=%s',
+        omniOut.model ?? '-'
+      );
+      errorParts.push('omniroute:INVALID_RESPONSE');
+    } else if (omniOut.errorSummary) {
+      errorParts.push(omniOut.errorSummary);
     }
-  } catch (err) {
-    console.warn('[reasoningEngine] Planner outer error reason=%s', sanitizeLogError(err));
-  } finally {
-    clearTimeout(timer);
+  } else {
+    errorParts.push('omniroute:NOT_CONFIGURED');
   }
 
-  return null;
+  // 2. Fallback Planner: Valid free-tier Gemini Flash chain (independent AbortController)
+  if (serverConfig.geminiApiKey) {
+    const geminiCtrl = new AbortController();
+    const geminiTimer = setTimeout(() => geminiCtrl.abort(), 7000);
+    try {
+      const res = await callGeminiTextWithFallback({
+        apiKey: serverConfig.geminiApiKey,
+        prompt: plannerPrompt,
+        systemInstruction:
+          'You are a fast JSON intent & typo-correction planner for NawakAi. Respond ONLY with valid JSON.',
+        responseMimeType: 'application/json',
+        temperature: 0.15,
+        signal: geminiCtrl.signal,
+        perModelTimeoutMs: 4500,
+      });
+      const parsed = parseJsonObjectSafe(res.text);
+      if (parsed) {
+        return {
+          patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
+          modelUsed: res.model,
+          errorSummary: null,
+        };
+      }
+      recordLlmDiagnosticError('gemini-fallback', res.model, null, 'INVALID_JSON_PLANNER');
+      console.warn('[reasoningEngine] Gemini returned non-JSON planner payload model=%s', res.model);
+      errorParts.push('gemini:INVALID_RESPONSE');
+    } catch (err) {
+      const status = extractHttpStatus(err);
+      const code = classifyLlmErrorCode(status, err);
+      console.warn(
+        '[reasoningEngine] Gemini planner failed code=%s status=%s reason=%s',
+        code,
+        status ?? '-',
+        sanitizeLogError(err)
+      );
+      errorParts.push(`gemini:${code}`);
+    } finally {
+      clearTimeout(geminiTimer);
+    }
+  } else {
+    console.warn('[reasoningEngine] Gemini planner skipped: GEMINI_API_KEY not configured');
+    errorParts.push('gemini:NOT_CONFIGURED');
+  }
+
+  return {
+    patch: null,
+    modelUsed: null,
+    errorSummary: errorParts.length > 0 ? errorParts.join(' | ') : 'PLANNER_UNAVAILABLE',
+  };
 }
 
 function normalizeParsedPlanner(
@@ -606,8 +607,14 @@ export async function planUserRequest(input: ReasoningPlanInput): Promise<Reason
   const llmOut = await runLlmPlannerWithBudget(input, fallback);
   const merged: ReasoningPlan = {
     ...fallback,
-    ...(llmOut?.patch ?? {}),
+    ...(llmOut.patch ?? {}),
   };
+
+  if (merged.source === 'heuristic' && llmOut.errorSummary) {
+    merged.plannerError = sanitizeLogError(llmOut.errorSummary)
+      .replace(/\b(OMNIROUTE_API_KEY|GEMINI_API_KEY|BFF_JWT_SECRET|SUPABASE_SERVICE_ROLE_KEY|CLOUDFLARE_API_TOKEN)\b/g, '[ENV_REDACTED]');
+    console.warn('[reasoningEngine] falling back to heuristic plannerError=%s', merged.plannerError);
+  }
 
   const bestTpl = await pickBestAutoTemplate({
     prompt: merged.normalizedPrompt,
@@ -621,10 +628,10 @@ export async function planUserRequest(input: ReasoningPlanInput): Promise<Reason
     job_id: null,
     operation: 'reasoning.plan',
     route_source: merged.source,
-    model_name: llmOut?.modelUsed ?? null,
+    model_name: llmOut.modelUsed ?? null,
     latency_ms: Date.now() - startedAt,
     status: merged.source === 'llm-planner' ? 'ok' : 'fallback',
-    error_code: null,
+    error_code: merged.source === 'heuristic' ? (merged.plannerError ?? 'FALLBACK').slice(0, 64) : null,
     template_slug: merged.suggestedTemplateSlug,
   });
 
