@@ -1,7 +1,7 @@
 import { hasCloudflareImageConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
-import { detectImageMimeType, isStrictBase64 } from './mediaValidation.ts';
+import { detectImageMimeType, isStrictBase64, readResponseBufferBounded } from './mediaValidation.ts';
 
 export interface GeneratedImageArtifact {
   id: string;
@@ -143,12 +143,19 @@ async function generateViaCloudflare(params: {
           const msg = json.errors?.[0]?.message || 'Cloudflare tidak mengembalikan data gambar.';
           throw new ImageGenerationError('CLOUDFLARE_IMAGE_EMPTY', msg, 502);
         }
+        if (!isStrictBase64(b64) || b64.length > Math.ceil(MAX_REMOTE_IMAGE_BYTES * 4 / 3) + 4) {
+          throw new ImageGenerationError('CLOUDFLARE_IMAGE_SIZE_INVALID', 'Data gambar dari provider tidak valid atau melebihi 15 MB.', 502);
+        }
         const buffer = Buffer.from(b64, 'base64');
         return { buffer, mimeType: 'image/png', ext: 'png', model: modelId };
       }
 
-      const ab = await res.arrayBuffer();
-      const buffer = Buffer.from(ab);
+      let buffer: Buffer;
+      try {
+        buffer = await readResponseBufferBounded(res, MAX_REMOTE_IMAGE_BYTES);
+      } catch {
+        throw new ImageGenerationError('CLOUDFLARE_IMAGE_SIZE_INVALID', 'Respons gambar melebihi batas 15 MB.', 502);
+      }
       if (buffer.length === 0) {
         throw new ImageGenerationError('CLOUDFLARE_IMAGE_EMPTY', 'Respons biner gambar kosong.', 502);
       }
@@ -261,6 +268,9 @@ async function generateViaOmniRoute(params: {
     const remoteUrl = json.data?.[0]?.url;
 
     if (b64) {
+      if (!isStrictBase64(b64) || b64.length > Math.ceil(MAX_REMOTE_IMAGE_BYTES * 4 / 3) + 4) {
+        throw new ImageGenerationError('OMNIROUTE_IMAGE_SIZE_INVALID', 'Data gambar dari provider tidak valid atau melebihi 15 MB.', 502);
+      }
       return {
         buffer: Buffer.from(b64, 'base64'),
         mimeType: 'image/png',
@@ -277,14 +287,19 @@ async function generateViaOmniRoute(params: {
       if (!imgRes.ok) {
         throw new ImageGenerationError('REMOTE_IMAGE_FETCH_FAILED', `Gagal mengunduh gambar (${imgRes.status}).`, 502);
       }
-      const ab = await imgRes.arrayBuffer();
-      if (ab.byteLength === 0 || ab.byteLength > MAX_REMOTE_IMAGE_BYTES) {
-        throw new ImageGenerationError('REMOTE_IMAGE_SIZE_INVALID', 'Ukuran file gambar di luar batas wajar.', 502);
+      let remoteBuffer: Buffer;
+      try {
+        remoteBuffer = await readResponseBufferBounded(imgRes, MAX_REMOTE_IMAGE_BYTES);
+      } catch {
+        throw new ImageGenerationError('REMOTE_IMAGE_SIZE_INVALID', 'Ukuran file gambar di luar batas 15 MB.', 502);
+      }
+      if (remoteBuffer.length === 0) {
+        throw new ImageGenerationError('REMOTE_IMAGE_SIZE_INVALID', 'Provider mengembalikan gambar kosong.', 502);
       }
       const mimeType = (imgRes.headers.get('content-type') || 'image/png').split(';')[0];
       const ext = mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('webp') ? 'webp' : 'png';
       return {
-        buffer: Buffer.from(ab),
+        buffer: remoteBuffer,
         mimeType,
         ext,
         model: 'omniroute-image',
