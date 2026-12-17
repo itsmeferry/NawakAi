@@ -1,5 +1,5 @@
 import { describe, it } from 'node:test';
-import { detectImageMimeType, detectVideoMimeType, isStrictBase64 } from '../../../../server/mediaValidation.ts';
+import { detectImageMimeType, detectVideoMimeType, isStrictBase64, readResponseBufferBounded } from '../../../../server/mediaValidation.ts';
 import assert from 'node:assert/strict';
 import { deriveSmartTitle, upsertLibraryItems } from '../state/AppContext';
 import { generateLocalAssistantPayload } from '../services/intentRouter';
@@ -441,5 +441,24 @@ describe('NawakAi creative media signature validation', () => {
     assert.equal(isStrictBase64('aGVsbG8'), false);
     assert.equal(isStrictBase64('aGVsbG8==='), false);
     assert.equal(isStrictBase64('%%%='), false);
+  });
+});
+
+
+describe('NawakAi bounded provider media downloads', () => {
+  it('reads a response within the byte budget', async () => {
+    const response = new Response(new Uint8Array([1, 2, 3, 4]));
+    const buffer = await readResponseBufferBounded(response, 4);
+    assert.deepEqual([...buffer], [1, 2, 3, 4]);
+  });
+
+  it('rejects provider responses that exceed the byte budget', async () => {
+    const response = new Response(new Uint8Array([1, 2, 3, 4, 5]));
+    await assert.rejects(() => readResponseBufferBounded(response, 4), RangeError);
+  });
+
+  it('rejects oversized declared content lengths before reading the body', async () => {
+    const response = new Response(new Uint8Array([1]), { headers: { 'content-length': '10' } });
+    await assert.rejects(() => readResponseBufferBounded(response, 4), RangeError);
   });
 });
