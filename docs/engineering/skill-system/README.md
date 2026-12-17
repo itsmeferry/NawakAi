@@ -10,7 +10,7 @@
 
 This directory connects the complete AAS specialized-pack catalog to NawakAi's engineering workflow. It is a lightweight registry and Gemini adaptation layer—not a fork of AAS and not a claim that every AAS skill is natively executable inside Google AI Studio.
 
-The AAS catalog remains the source of truth for skill contents. NawakAi records the pack inventory, source/version, routing guidance, and usage rules. Individual skill files are retrieved or copied into the active task context only when needed.
+The AAS catalog remains the source of truth for skill contents. NawakAi records the pack inventory, source/version, routing guidance, and usage rules. The current runtime selects relevant pack references and injects routing context per task; it does not yet retrieve or load individual upstream `SKILL.md` files.
 
 ## What's included
 
@@ -25,11 +25,22 @@ The AAS catalog remains the source of truth for skill contents. NawakAi records 
 1. Discover the task and identify the relevant domain.
 2. Intent Analyst classifies the task and suggests skill domains.
 3. Planner selects the smallest useful set of individual skills and assigns them to existing agents.
-4. Each agent reads the original `SKILL.md` and any referenced files needed for its task.
-5. Adapt the instructions to NawakAi's actual stack and existing project decisions.
+4. Runtime currently injects the selected pack-level routing context. Individual `SKILL.md` content must be explicitly supplied by the operator until an approved retrieval adapter is implemented.
+5. When source skill content is supplied, adapt it to NawakAi's actual stack and existing project decisions.
 6. Orchestrator enforces scope, budgets, approvals and task lifecycle.
 7. QA Reviewer independently validates important outputs and reports evidence.
 8. Record useful additions or incompatibilities as they are discovered during real work.
+
+## Runtime activation (implemented)
+
+- `server/skillActivation.ts` scores task text against the 21 registered pack domains and selects up to four relevant packs (bounded to six by the helper).
+- The activation plan records each selected pack's primary and supporting roles from the existing nine-agent map.
+- `server/orchestrator.ts` creates the plan for the current request, records selected pack IDs in the Planner/specialist trace, and returns the plan as `skillActivation` metadata.
+- `server/promptEngine.ts` injects the task-scoped routing context into the system instruction for the active model request.
+- If no keyword matches, the router selects one conservative fallback pack based on the detected task intent.
+- Short tokens are matched as whole tokens to reduce accidental matches (for example, `ui` inside `build`).
+
+**Explicit boundary:** this is pack-level routing/context activation, not yet individual-skill discovery or execution. The plan intentionally returns an empty `individualSkillIds` list and `contentLoaded: false`. No remote fetch, script execution, dependency installation, permission expansion, new agent, or OmniRoute responsibility change is introduced.
 
 ## Important compatibility note
 
