@@ -143,6 +143,7 @@ export function detectSkillInstructionConflicts(
 }
 
 export function evaluateSkillQuality(params: {
+  stack: SkillStack;
   candidates: SkillCandidateLike[];
   compatibleCandidates: SkillCandidateLike[];
   conflicts: string[];
@@ -162,7 +163,7 @@ export function evaluateSkillQuality(params: {
       ? 'degraded'
       : 'pass';
   return {
-    stack: inferSkillStack(''),
+    stack: params.stack,
     evaluatedCount,
     compatibleCount,
     excludedSkillIds,
