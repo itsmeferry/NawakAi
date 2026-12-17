@@ -1,36 +1,27 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  Archive,
   ArrowUp,
+  AudioLines,
   Camera,
   Check,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Code2,
-  Columns2,
-  Download,
-  Eye,
-  FileCode2,
-  FolderOpen,
   FolderSearch,
   Gamepad2,
   Globe,
-  Hammer,
-  Home,
   Image as ImageIcon,
   Layers,
   Menu,
-  MoreHorizontal,
+  MessageSquare,
+  MoreVertical,
   Paperclip,
-  Pencil,
   Plus,
-  Redo2,
   Share2,
   Smartphone,
   Sparkles,
-  Terminal,
-  Trash2,
-  Undo2,
+  SquarePen,
   Upload,
   X,
 } from 'lucide-react';
@@ -86,6 +77,7 @@ export const StudioView: React.FC = () => {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
   const [openStudioMenu, setOpenStudioMenu] = useState(false);
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [newType, setNewType] = useState<StudioProjectType>('android');
   const [newName, setNewName] = useState('');
@@ -675,8 +667,16 @@ export const StudioView: React.FC = () => {
     }, 30);
   };
 
-  const renderStudioHeader = (workspaceActions?: StudioWorkspaceActions) => (
-    <header className="relative z-40 shrink-0 px-3 sm:px-5 pt-safe pt-2.5 pb-1.5 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
+  const renderStudioHeader = (_workspaceActions?: StudioWorkspaceActions) => (
+    <header
+      style={{
+        background:
+          'linear-gradient(to bottom, var(--md-background) 38%, color-mix(in srgb, var(--md-background) 72%, transparent) 72%, transparent 100%)',
+        paddingTop:
+          'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+      }}
+      className="pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-4 flex items-center justify-between gap-2"
+    >
       <div className="flex items-center justify-start">
         <button
           type="button"
@@ -685,32 +685,56 @@ export const StudioView: React.FC = () => {
             setDrawerOpen(true);
           }}
           aria-label={t.openNavMenu}
-          style={{ color: 'var(--md-on-surface)' }}
-          className="lg:hidden w-11 h-11 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive touch-manipulation"
+          style={{
+            backgroundColor:
+              'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+            color: 'var(--md-on-surface)',
+            backdropFilter: 'blur(20px) saturate(155%)',
+            WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+            boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+          }}
+          className="lg:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
         >
           <Menu className="w-5 h-5" />
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setOpenStudioMenu((o) => !o)}
-        style={{ color: 'var(--md-on-surface)' }}
-        className="justify-self-center min-h-[38px] max-w-full px-3.5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-1.5 truncate nawak-row-interactive m3-transition"
-      >
-        <span className="truncate">{t.navStudio}</span>
-      </button>
-
-      <div className="relative justify-self-end flex items-center">
-        <button
-          type="button"
-          onClick={() => setOpenStudioMenu((o) => !o)}
-          aria-label={t.moreOptions}
-          style={{ color: 'var(--md-on-surface)' }}
-          className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive touch-manipulation"
+      <div className="relative flex items-center justify-end">
+        <div
+          style={{
+            backgroundColor:
+              'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+            color: 'var(--md-on-surface)',
+            backdropFilter: 'blur(20px) saturate(155%)',
+            WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+            boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+          }}
+          className="pointer-events-auto h-10 px-1 rounded-full inline-flex items-center gap-0.5"
         >
-          <MoreHorizontal className="w-5 h-5" />
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              navigate('voice');
+            }}
+            aria-label={t.navVoice}
+            className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
+          >
+            <AudioLines className="w-[18px] h-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHapticLight(reducedMotion);
+              setOpenStudioMenu((o) => !o);
+            }}
+            aria-label={t.moreOptions}
+            aria-expanded={openStudioMenu}
+            className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
+          >
+            <MoreVertical className="w-[18px] h-[18px]" />
+          </button>
+        </div>
 
         <AnimatePresence>
           {openStudioMenu && (
@@ -724,192 +748,93 @@ export const StudioView: React.FC = () => {
                 borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
-              className="absolute right-0 top-12 w-64 rounded-2xl border shadow-xl p-2 space-y-1 z-40 origin-top-right nawak-card-surface"
+              className="pointer-events-auto absolute right-0 top-12 w-64 rounded-[22px] border shadow-xl p-1.5 space-y-0.5 z-50 origin-top-right nawak-card-surface"
             >
               <button
                 type="button"
                 onClick={() => {
-                  setOpenStudioMenu(false);
-                  navigate('home');
-                }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-              >
-                <Home style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t.backToHome}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
                   setOpenStudioMenu(false);
                   openBlankStudioWizard();
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
+                className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
               >
-                <Plus style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t.newWorkspace}</span>
+                <SquarePen style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                <span className="truncate">
+                  {activeLanguage === 'en' ? 'New project' : 'Project baru'}
+                </span>
               </button>
-              {viewMode === 'workspace' && workspaceActions && (
-                <div
-                  style={{ borderColor: 'var(--md-outline-variant)' }}
-                  className="py-1 border-y space-y-0.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenStudioMenu(false);
-                      workspaceActions.openFiles();
-                    }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                  >
-                    <FolderOpen style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Lihat Berkas Proyek</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenStudioMenu(false);
-                      workspaceActions.openBuild();
-                    }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                  >
-                    <Hammer style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Build APK (Remote CI)</span>
-                  </button>
-                  <button
-                    type="button"
-                      onClick={() => {
-                        setOpenStudioMenu(false);
-                        handleExportProjectZip();
-                      }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                  >
-                    <Download style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Ekspor / Unduh ZIP</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenStudioMenu(false);
-                      workspaceActions.openRename();
-                    }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                  >
-                    <Pencil style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Ganti Nama Proyek</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenStudioMenu(false);
-                      workspaceActions.openDelete();
-                    }}
-                    style={{ color: 'var(--md-error)' }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                  >
-                    <Trash2 className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Hapus Proyek</span>
-                  </button>
-                </div>
-              )}
-              {viewMode === 'workspace' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('list');
-                    setOpenStudioMenu(false);
-                  }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                >
-                  <FolderOpen style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.studioAllProjects}</span>
-                </button>
-              )}
-              {activeProject && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await handoffSessionToDevice({
-                      surface: 'studio',
-                      title: activeProject.name,
-                      data: {
-                        projectId: activeProject.id,
-                        filesCount: activeProject.files.length,
-                      },
-                    });
-                    setOpenStudioMenu(false);
-                    showToast(
-                      res.ok
-                        ? 'Sesi Studio siap dilanjutkan di perangkat lain (Handoff).'
-                        : 'Tautan sesi disalin untuk dilanjutkan.'
-                    );
-                  }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
-                >
-                  <Share2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.handoffDevice}</span>
-                </button>
-              )}
+
+              <div
+                style={{ borderColor: 'var(--md-divider)' }}
+                className="my-1 border-t"
+              />
+
+              <div className="text-xs font-medium opacity-65 px-3 py-1.5 truncate">
+                {activeProject?.name || t.navStudio}
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
-                  const next = !settings.companionSplitEnabled;
-                  updateSettings({ companionSplitEnabled: next });
+                  void triggerHapticLight(reducedMotion);
                   setOpenStudioMenu(false);
-                  showToast(
-                    next
-                      ? 'Mode Companion Split diaktifkan (layar lebar).'
-                      : 'Mode Companion Split dimatikan.'
-                  );
+                  navigate('ngobrol');
                 }}
-                className="hidden lg:flex w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive items-center justify-between m3-transition"
+                className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
               >
-                <span className="inline-flex items-center gap-2 truncate">
-                  <Columns2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.companionSplit}</span>
-                </span>
-                <span
-                  style={{ color: 'var(--md-primary)' }}
-                  className="text-[11px] font-mono font-semibold shrink-0"
-                >
-                  {settings.companionSplitEnabled ? 'ON' : 'OFF'}
+                <MessageSquare className="w-4 h-4 shrink-0 opacity-80" />
+                <span className="truncate">
+                  {activeLanguage === 'en' ? 'Continue in Ngobrol' : 'Lanjutkan di Ngobrol'}
                 </span>
               </button>
-              <div style={{ borderColor: 'var(--md-outline-variant)' }} className="pt-1 border-t">
-                <div
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="px-3 py-1 text-[11px]"
-                >
-                  {t.switchProject}
-                </div>
-                <div className="max-h-40 overflow-y-auto space-y-0.5">
-                  {projects.map((p) => {
-                    const isActive = activeProject?.id === p.id && viewMode === 'workspace';
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          openProjectWorkspace(p.id);
-                          setOpenStudioMenu(false);
-                        }}
-                        style={
-                          isActive
-                            ? {
-                                backgroundColor: 'var(--md-primary-container)',
-                                color: 'var(--md-on-primary-container)',
-                              }
-                            : undefined
+
+              <button
+                type="button"
+                onClick={async () => {
+                  setOpenStudioMenu(false);
+                  const res = await handoffSessionToDevice({
+                    surface: 'studio',
+                    title: activeProject?.name || t.navStudio,
+                    data: activeProject
+                      ? {
+                          projectId: activeProject.id,
+                          filesCount: activeProject.files.length,
                         }
-                        className={`w-full text-left px-3 py-2 rounded-xl text-xs truncate m3-transition ${
-                          isActive ? 'font-semibold' : 'nawak-row-interactive'
-                        }`}
-                      >
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                      : { surface: 'studio' },
+                  });
+                  showToast(
+                    res.ok
+                      ? 'Sesi Studio siap dilanjutkan di perangkat lain (Handoff).'
+                      : 'Tautan sesi disalin untuk dilanjutkan.'
+                  );
+                }}
+                className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+              >
+                <Share2 className="w-4 h-4 shrink-0 opacity-80" />
+                <span className="truncate">
+                  {activeLanguage === 'en'
+                    ? 'Continue on Another Device'
+                    : 'Lanjutkan di Perangkat Lain'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setOpenStudioMenu(false);
+                  setArchiveModalOpen(true);
+                }}
+                className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+              >
+                <Archive className="w-4 h-4 shrink-0 opacity-80" />
+                <span className="truncate">
+                  {activeLanguage === 'en'
+                    ? 'Project Archive / History'
+                    : 'Arsip / Riwayat Project'}
+                </span>
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
@@ -1016,7 +941,7 @@ export const StudioView: React.FC = () => {
           }}
           className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz nawak-scroll-region"
         >
-          <div className="nawak-chat-column px-4 sm:px-6 pt-4 sm:pt-8 pb-[calc(11rem+var(--nawak-keyboard-height,0px))] space-y-6">
+          <div className="nawak-chat-column px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)] sm:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+72px)] pb-[calc(11rem+var(--nawak-keyboard-height,0px))] space-y-6">
             {/* Clean Greeting Subtitle */}
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -1855,6 +1780,103 @@ export const StudioView: React.FC = () => {
           )}
         </AnimatePresence>
 
+        <AnimatePresence>
+          {archiveModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0 }}
+                onClick={() => setArchiveModalOpen(false)}
+                className="absolute inset-0 bg-black/45"
+              />
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: 24 }}
+                transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="relative z-10 w-full max-w-md rounded-t-[28px] sm:rounded-[28px] border shadow-2xl p-4 sm:p-5 pb-[calc(max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px))+1.25rem)]"
+              >
+                <div className="flex items-center justify-between gap-2 pb-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Archive style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                    <h2 className="font-display text-base font-bold truncate">
+                      {activeLanguage === 'en'
+                        ? 'Project Archive / History'
+                        : 'Arsip / Riwayat Project'}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setArchiveModalOpen(false)}
+                    aria-label={t.closeLabel}
+                    className="w-8 h-8 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-pressable"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="max-h-[55dvh] overflow-y-auto space-y-1.5 pr-0.5">
+                  {projects.length === 0 ? (
+                    <div
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="text-xs py-6 text-center"
+                    >
+                      {activeLanguage === 'en'
+                        ? 'No saved Studio projects yet.'
+                        : 'Belum ada proyek Studio tersimpan.'}
+                    </div>
+                  ) : (
+                    projects.map((p) => {
+                      const isActive = activeProject?.id === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            setArchiveModalOpen(false);
+                            openProjectWorkspace(p.id);
+                          }}
+                          style={
+                            isActive
+                              ? {
+                                  backgroundColor: 'var(--md-primary-container)',
+                                  color: 'var(--md-on-primary-container)',
+                                }
+                              : {
+                                  backgroundColor: 'var(--md-surface-container)',
+                                  color: 'var(--md-on-surface)',
+                                }
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive m3-transition touch-manipulation"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-8 h-8 rounded-full bg-black/10 dark:bg-white/10 inline-flex items-center justify-center shrink-0">
+                              {typeIcon(p.type)}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold truncate">{p.name}</div>
+                              <div className="text-[11px] opacity-75 truncate">
+                                {p.type.toUpperCase()} · {p.files.length} {t.studioFilesCountUnit}
+                              </div>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-4 h-4 opacity-70 shrink-0" />
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }

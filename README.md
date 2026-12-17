@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.15-beta` (Build `48`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.16-beta` (Build `49`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.15-beta` / Build `48`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.16-beta` / Build `49`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.16-beta (Build 49)
+
+- **Fix Keyboard Double-Offset Jump Android (`useAndroid17System.ts`, `nawakai-android17-m3-expressive.css`):** Menggunakan pelacakan `maxInnerHeight` saat layar belum ter-resize OS (`alreadyResizedByOs = maxInnerHeight - window.innerHeight > 120`) untuk mencegah komposer melompat ganda ke tengah layar ketika `adjustResize` Android aktif, sekaligus menghapus transisi `padding-bottom` yang memicu lonjakan saat mengetik.
+- **Header & Menu `⋮` Studio Diselaraskan dengan Ngobrol (`StudioView.tsx`):** Mengadopsi *Floating Transparent Frosted Header* dengan gradasi atas halus, tombol `Menu` mengambang, kapsul `[NawakVoice | ⋮]`, *top clearance* aman agar judul *"Mau bangun apa hari ini?"* tidak terpotong, serta menu dropdown Studio bergaya ChatGPT (`Project baru`, `Lanjutkan di Ngobrol`, `Lanjutkan di Perangkat Lain`, dan `Arsip / Riwayat Project`).
+- **Carousel Pill Saran dengan Edge-Fade Gradient (`DynamicSuggestionPills.tsx`):** Menambahkan `mask-image` gradasi transparan kiri/kanan adaptif sesuai arah gulir serta tombol panah `<` dan `>` *frosted glass* membulat.
 
 ## Pembaruan Terbaru v0.11.15-beta (Build 48)
 

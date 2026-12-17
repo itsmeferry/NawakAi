@@ -26,6 +26,18 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.16-beta] - 2026-12-16
+
+### Fixed & Changed
+- **Eliminasi Keyboard Double-Offset Jump di Android (`useAndroid17System.ts`, `nawakai-android17-m3-expressive.css`):**
+  - Mengganti logika `baselineInnerHeight` + `delayedTimers` dengan pelacakan `maxInnerHeight` (reset otomatis pada perubahan lebar/orientasi > 20px) serta deteksi `alreadyResizedByOs = maxInnerHeight - window.innerHeight > 120`. Ketika `adjustResize` Android sudah mengecilkan viewport, `--nawak-keyboard-height` dipaksa ke `0px` sehingga chatbox tetap menempel rapi tepat di atas keyboard tanpa melompat ke tengah layar.
+  - Menghapus `transition: padding-bottom` pada `.nawak-composer-shell` agar perubahan tinggi IME terasa instan tanpa animasi lompat.
+- **Penyelarasan Floating Frosted Header & Menu `⋮` di NawakStudio (`StudioView.tsx`):**
+  - Menyelaraskan `renderStudioHeader()` dengan `NgobrolView.tsx`: gradasi scrim atas transparan, tombol `Menu` bundar *frosted glass* di kiri, dan kapsul `[NawakVoice | MoreVertical]` di kanan tanpa teks judul tengah yang beradu dengan konten.
+  - Menghadirkan dropdown Studio 5 aksi bergaya ChatGPT (`Project baru`, nama proyek aktif, `Lanjutkan di Ngobrol`, `Lanjutkan di Perangkat Lain`, dan modal `Arsip / Riwayat Project`) serta menambah *top clearance* aman pada kontainer gulir agar *"Mau bangun apa hari ini?"* tidak terpotong.
+- **Peningkatan Carousel Pill Saran dengan Edge-Fade Gradient (`DynamicSuggestionPills.tsx`):**
+  - Membungkus strip *pills* dengan CSS `mask-image` / `-webkit-mask-image` horizontal dinamis (`28px` fade kiri/kanan sesuai kondisi gulir) plus `ResizeObserver` dan tombol panah `<` / `>` *frosted glass* `w-8 h-8 rounded-full`.
+
 ## [0.11.15-beta] - 2026-12-16
 
 ### Fixed & Changed
