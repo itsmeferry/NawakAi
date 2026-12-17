@@ -77,9 +77,9 @@ export const TasksView: React.FC = () => {
     filteredTasks.find((t) => t.id === activeTaskId) ?? filteredTasks[0] ?? null;
 
   return (
-    <div className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-20 space-y-4">
+    <div className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-7 pb-20 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
             Konteks Tugas Terpadu · Voice · Ngobrol · Studio · Nawak Clone
           </p>
@@ -95,9 +95,9 @@ export const TasksView: React.FC = () => {
             borderColor: 'var(--md-outline-variant)',
             color: 'var(--md-on-surface)',
           }}
-          className="min-h-[42px] px-4 rounded-xl border text-xs font-medium self-start nawak-row-interactive m3-transition m3-pressable"
+          className="min-h-[40px] px-4 rounded-full border text-xs font-medium self-start sm:self-auto whitespace-nowrap shrink-0 nawak-row-interactive m3-transition m3-pressable"
         >
-          {showRolesInfo ? 'Tutup daftar peran agent' : 'Lihat 9 peran agent'}
+          {showRolesInfo ? 'Tutup peran agen' : 'Lihat 9 peran agen'}
         </button>
       </div>
 

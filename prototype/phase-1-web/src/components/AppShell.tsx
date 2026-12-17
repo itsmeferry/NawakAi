@@ -1206,7 +1206,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           <header
             style={{
               background:
-                'linear-gradient(to bottom, var(--md-background) 42%, color-mix(in srgb, var(--md-background) 74%, transparent) 74%, transparent 100%)',
+                'linear-gradient(to bottom, var(--md-background) 0%, var(--md-background) 58%, color-mix(in srgb, var(--md-background) 88%, transparent) 82%, transparent 100%)',
               paddingTop:
                 'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
             }}
@@ -1222,10 +1222,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 aria-label={t.openNavMenu}
                 style={{
                   backgroundColor:
-                    'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                    'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
                   color: 'var(--md-on-surface)',
-                  backdropFilter: 'blur(20px) saturate(155%)',
-                  WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                  backdropFilter: 'blur(24px) saturate(160%)',
+                  WebkitBackdropFilter: 'blur(24px) saturate(160%)',
                   boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
                 }}
                 className="lg:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
@@ -1237,10 +1237,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <div
               style={{
                 backgroundColor:
-                  'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                  'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
                 color: 'var(--md-on-surface)',
-                backdropFilter: 'blur(20px) saturate(155%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                backdropFilter: 'blur(24px) saturate(160%)',
+                WebkitBackdropFilter: 'blur(24px) saturate(160%)',
                 boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.2)',
               }}
               className="pointer-events-auto h-9 px-3.5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
@@ -1253,10 +1253,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <div
               style={{
                 backgroundColor:
-                  'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                  'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
                 color: 'var(--md-on-surface)',
-                backdropFilter: 'blur(20px) saturate(155%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                backdropFilter: 'blur(24px) saturate(160%)',
+                WebkitBackdropFilter: 'blur(24px) saturate(160%)',
                 boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
               }}
               className="pointer-events-auto h-10 p-1 rounded-full inline-flex items-center gap-1 shrink-0"
@@ -1308,7 +1308,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           className={`flex-1 flex flex-col min-w-0 min-h-0 ${
             isViewportLocked
               ? 'overflow-hidden'
-              : 'overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)]'
+              : 'overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+64px)]'
           }`}
         >
           {!isImmersive && route !== 'home' && route !== 'settings' && route !== 'profile' && (
