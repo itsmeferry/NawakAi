@@ -46,7 +46,7 @@ const STACK_PATTERNS: Array<[SkillStack, RegExp]> = [
   ['android-native', /\b(android|kotlin|jetpack compose|compose ui|apk|gradle)\b/i],
   ['react-native', /\b(react native|react-native|expo)\b/i],
   ['flutter', /\b(flutter|dart)\b/i],
-  ['web-react', /\b(react|next\.js|vite|typescript|javascript|pwa|web app|website)\b/i],
+  ['web-react', /\b(react(?![\s-]*native)|next\.js|vite|typescript|javascript|pwa|web app|website)\b/i],
   ['python', /\b(python|pytest|fastapi|django|pandas)\b/i],
 ];
 
@@ -157,7 +157,7 @@ export function evaluateSkillQuality(params: {
   const relevanceScore = evaluatedCount === 0
     ? 0
     : Math.round((compatibleCount / evaluatedCount) * 100);
-  const status = params.conflicts.length > 0
+  const status = params.conflicts.length > 0 || excludedSkillIds.length > 0
     ? 'warning'
     : compatibleCount === 0 || params.failedSkillIds.length > 0
       ? 'degraded'
