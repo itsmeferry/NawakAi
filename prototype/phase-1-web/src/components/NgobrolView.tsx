@@ -121,10 +121,20 @@ function parseSkillMention(raw: string): {
 interface UserMessageBubbleProps {
   content: string;
   reducedMotion: boolean;
+  isSelected?: boolean;
+  onLongPress?: (anchorRect: DOMRect) => void;
 }
 
-const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({ content, reducedMotion }) => {
+const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({
+  content,
+  reducedMotion,
+  isSelected = false,
+  onLongPress,
+}) => {
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const pointerOriginRef = useRef<{ x: number; y: number } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [isCollapsible, setIsCollapsible] = useState(
     () => content.length > 170 || content.split('\n').length > 4
@@ -152,14 +162,64 @@ const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({ content, reducedM
     return () => window.removeEventListener('resize', measure);
   }, [content]);
 
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    pointerOriginRef.current = null;
+  };
+
   return (
     <div
+      ref={bubbleRef}
+      onPointerDown={(e) => {
+        if (!onLongPress) return;
+        if (e.button && e.button !== 0) return;
+        if (e.target instanceof HTMLElement && e.target.closest('button, a')) return;
+        clearLongPress();
+        pointerOriginRef.current = { x: e.clientX, y: e.clientY };
+        longPressTimerRef.current = window.setTimeout(() => {
+          longPressTimerRef.current = null;
+          pointerOriginRef.current = null;
+          const rect = bubbleRef.current?.getBoundingClientRect();
+          if (rect) {
+            void triggerHapticLight(reducedMotion);
+            onLongPress(rect);
+          }
+        }, 420);
+      }}
+      onPointerMove={(e) => {
+        const origin = pointerOriginRef.current;
+        if (!origin) return;
+        if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) {
+          clearLongPress();
+        }
+      }}
+      onPointerUp={clearLongPress}
+      onPointerCancel={clearLongPress}
+      onPointerLeave={clearLongPress}
+      onContextMenu={(e) => {
+        if (onLongPress) e.preventDefault();
+      }}
       style={{
         backgroundColor:
           'color-mix(in srgb, var(--md-surface-container-high) 84%, var(--md-primary-container))',
         color: 'var(--md-on-surface)',
+        WebkitTouchCallout: 'none',
+        WebkitUserSelect: 'none',
+        userSelect: 'none',
+        boxShadow: isSelected ? '0 0 0 2px var(--md-primary)' : undefined,
       }}
-      className={`w-fit max-w-[85%] sm:max-w-[76%] min-w-0 transition-[border-radius] duration-200 ${
+      className={`w-fit max-w-[85%] sm:max-w-[76%] min-w-0 select-none transition-[border-radius,box-shadow] duration-200 ${
         isMultiLine || isCollapsible
           ? 'rounded-[20px] px-4 pt-3 pb-2.5'
           : 'rounded-[22px] px-4 py-2.5'
@@ -228,6 +288,7 @@ export const NgobrolView: React.FC = () => {
     sendMessageToConversation,
     retryLastMessage,
     regenerateAssistantMessage,
+    editUserMessageAndResend,
     setMessageFeedback,
     toggleChecklistItemInMessage,
     draftComposerText,
@@ -273,6 +334,20 @@ export const NgobrolView: React.FC = () => {
   const [renameDraft, setRenameDraft] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [openMoreMsgId, setOpenMoreMsgId] = useState<string | null>(null);
+  const [userBubbleMenu, setUserBubbleMenu] = useState<{
+    messageId: string;
+    content: string;
+    attachments?: AttachmentItem[];
+    toolMode?: ComposerToolMode | null;
+    top: number;
+    right: number;
+  } | null>(null);
+  const [editingMessage, setEditingMessage] = useState<{
+    id: string;
+    originalContent: string;
+    attachments?: AttachmentItem[];
+    toolMode?: ComposerToolMode | null;
+  } | null>(null);
   const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [isMultiline, setIsMultiline] = useState(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
@@ -287,6 +362,7 @@ export const NgobrolView: React.FC = () => {
   const composerBoxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lastFocusAtRef = useRef<number>(0);
+  const manualKeyboardDismissedRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -371,6 +447,8 @@ export const NgobrolView: React.FC = () => {
     setChatSearchQuery('');
     setChatSearchCursor(0);
     setOpenHeaderMenu(false);
+    setUserBubbleMenu(null);
+    setEditingMessage(null);
     setLiveThinkingExpanded(true);
   }, [activeConv?.id]);
 
@@ -414,6 +492,32 @@ export const NgobrolView: React.FC = () => {
       if (studioNavTimerRef.current !== null) {
         window.clearTimeout(studioNavTimerRef.current);
       }
+    };
+  }, []);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    let maxSeenHeight = vv?.height ?? window.innerHeight;
+    let lastHeight = maxSeenHeight;
+    const onViewportResize = () => {
+      const nextHeight = vv?.height ?? window.innerHeight;
+      if (nextHeight > maxSeenHeight) maxSeenHeight = nextHeight;
+      const grewBackBy = nextHeight - lastHeight;
+      if (
+        grewBackBy > 100 &&
+        nextHeight >= maxSeenHeight - 40 &&
+        document.activeElement === textareaRef.current
+      ) {
+        manualKeyboardDismissedRef.current = true;
+        textareaRef.current?.blur();
+      }
+      lastHeight = nextHeight;
+    };
+    vv?.addEventListener('resize', onViewportResize);
+    window.addEventListener('resize', onViewportResize);
+    return () => {
+      vv?.removeEventListener('resize', onViewportResize);
+      window.removeEventListener('resize', onViewportResize);
     };
   }, []);
 
@@ -511,6 +615,9 @@ export const NgobrolView: React.FC = () => {
   const handleScrollViewport = () => {
     const el = scrollViewportRef.current;
     if (!el) return;
+    if (userBubbleMenu) {
+      setUserBubbleMenu(null);
+    }
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     const scrolledUp = distanceFromBottom > 120;
     userScrolledUpRef.current = scrolledUp;
@@ -518,7 +625,7 @@ export const NgobrolView: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!attachSheetOpen && !openHeaderMenu && !openMoreMsgId && !previewImageModal) return;
+    if (!attachSheetOpen && !openHeaderMenu && !openMoreMsgId && !previewImageModal && !userBubbleMenu) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAttachSheetOpen(false);
@@ -526,11 +633,12 @@ export const NgobrolView: React.FC = () => {
         setOpenHeaderMenu(false);
         setOpenMoreMsgId(null);
         setPreviewImageModal(null);
+        setUserBubbleMenu(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [attachSheetOpen, openHeaderMenu, openMoreMsgId, previewImageModal]);
+  }, [attachSheetOpen, openHeaderMenu, openMoreMsgId, previewImageModal, userBubbleMenu]);
 
   useEffect(() => {
     return () => {
@@ -594,6 +702,24 @@ export const NgobrolView: React.FC = () => {
             ],
         originSurface: 'Ngobrol',
       });
+      setInputText('');
+      setActiveToolMode(null);
+      setActiveSuggestionId(null);
+      setAttachments([]);
+      setAttachSheetOpen(false);
+      setAttachSubPanel('none');
+      return;
+    }
+
+    if (editingMessage && activeConv) {
+      editUserMessageAndResend(
+        activeConv.id,
+        editingMessage.id,
+        finalPrompt,
+        attachments,
+        effectiveToolMode ?? null
+      );
+      setEditingMessage(null);
       setInputText('');
       setActiveToolMode(null);
       setActiveSuggestionId(null);
@@ -1403,9 +1529,18 @@ export const NgobrolView: React.FC = () => {
                   onSelect={(pill) => {
                     setActiveSuggestionId(pill.id);
                     setInputText(pill.starterText);
-                    window.setTimeout(() => {
-                      textareaRef.current?.focus({ preventScroll: true });
-                    }, 0);
+                    window.requestAnimationFrame(() => {
+                      const el = textareaRef.current;
+                      if (!el) return;
+                      if (!manualKeyboardDismissedRef.current && document.activeElement !== el) {
+                        lastFocusAtRef.current = Date.now();
+                        el.focus({ preventScroll: true });
+                      }
+                      if (document.activeElement === el) {
+                        const len = pill.starterText.length;
+                        el.setSelectionRange(len, len);
+                      }
+                    });
                   }}
                 />
               </div>
@@ -1529,7 +1664,26 @@ export const NgobrolView: React.FC = () => {
                         )}
 
                         {/* Gemini Soft Tonal Right-Aligned User Capsule */}
-                        <UserMessageBubble content={msg.content} reducedMotion={reducedMotion} />
+                        <UserMessageBubble
+                          content={msg.content}
+                          reducedMotion={reducedMotion}
+                          isSelected={userBubbleMenu?.messageId === msg.id}
+                          onLongPress={(rect) => {
+                            const placeAbove = rect.bottom + 64 > window.innerHeight - 108;
+                            const top = placeAbove
+                              ? Math.max(64, rect.top - 52)
+                              : Math.min(window.innerHeight - 140, rect.bottom + 8);
+                            const right = Math.max(16, window.innerWidth - rect.right);
+                            setUserBubbleMenu({
+                              messageId: msg.id,
+                              content: msg.content,
+                              attachments: msg.attachments,
+                              toolMode: msg.toolMode ?? null,
+                              top,
+                              right,
+                            });
+                          }}
+                        />
                       </div>
                     ) : (
                       /* Assistant Message: Pure Background-Free Canvas Prose + Gemini Action Row */
@@ -2992,6 +3146,46 @@ export const NgobrolView: React.FC = () => {
               return <SkillMentionPopover query={mentionMatch[1] ?? ''} onSelect={handleSelectMention} />;
             })()}
 
+            {/* Gemini-Style Editing User Message Banner */}
+            {editingMessage && (
+              <div
+                style={{
+                  backgroundColor:
+                    'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                  backdropFilter: 'blur(18px)',
+                  WebkitBackdropFilter: 'blur(18px)',
+                }}
+                className="pointer-events-auto mb-2 px-3.5 py-2 rounded-2xl border flex items-center justify-between gap-3 shadow-sm"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Pencil style={{ color: 'var(--md-primary)' }} className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-xs font-semibold truncate">Mengedit pesan</span>
+                  <span
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-xs truncate hidden sm:inline"
+                  >
+                    · {editingMessage.originalContent}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setEditingMessage(null);
+                    setInputText('');
+                    setAttachments([]);
+                    setActiveToolMode(null);
+                  }}
+                  style={{ color: 'var(--md-primary)' }}
+                  className="text-xs font-semibold px-2 py-0.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 shrink-0 touch-manipulation"
+                >
+                  Batal
+                </button>
+              </div>
+            )}
+
             {/* Gemini Row: Detached '+' Circle on Left (items-center) + Expandable Solid Capsule on Right */}
             {isDictating ? (
               <div className="pointer-events-auto">
@@ -3053,17 +3247,20 @@ export const NgobrolView: React.FC = () => {
                   data-expanded={isComposerExpanded ? 'true' : 'false'}
                   onClick={(e) => {
                     if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                      manualKeyboardDismissedRef.current = false;
                       lastFocusAtRef.current = Date.now();
                       textareaRef.current?.focus({ preventScroll: true });
                     }
                   }}
                   onFocus={() => {
+                    manualKeyboardDismissedRef.current = false;
                     lastFocusAtRef.current = Date.now();
                     setIsComposerFocused(true);
                   }}
                   onBlur={(e) => {
                     if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                       setIsComposerFocused(false);
+                      manualKeyboardDismissedRef.current = true;
                     }
                   }}
                   style={{ color: 'var(--md-on-surface)' }}
@@ -3134,6 +3331,9 @@ export const NgobrolView: React.FC = () => {
                         rows={1}
                         enterKeyHint={settings.enterToSend ? 'send' : 'enter'}
                         value={inputText}
+                        onPointerDown={() => {
+                          manualKeyboardDismissedRef.current = false;
+                        }}
                         onChange={(e) => {
                           const nextVal = e.target.value;
                           const completedMention = nextVal.match(
@@ -3230,6 +3430,92 @@ export const NgobrolView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Gemini-Style Floating Long-Press Pill Menu (Salin & Edit) for User Bubbles */}
+      <AnimatePresence>
+        {userBubbleMenu && (
+          <>
+            <div
+              onClick={() => setUserBubbleMenu(null)}
+              onContextMenu={(e) => e.preventDefault()}
+              className="fixed inset-0 z-50 bg-transparent"
+            />
+            <motion.div
+              role="menu"
+              aria-label="Aksi pesan pengguna"
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.92, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.92, y: 4 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              style={{
+                top: `${userBubbleMenu.top}px`,
+                right: `${userBubbleMenu.right}px`,
+                backgroundColor: 'rgba(28, 30, 35, 0.96)',
+                color: '#F5F6FA',
+                borderColor: 'rgba(255, 255, 255, 0.14)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+                boxShadow: '0 10px 28px -6px rgba(0, 0, 0, 0.45)',
+              }}
+              className="fixed z-50 rounded-full border px-1.5 py-1 flex items-center gap-0.5"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={async () => {
+                  void triggerHapticLight(reducedMotion);
+                  await copyTextSafely(userBubbleMenu.content);
+                  showToast('Disalin');
+                  setUserBubbleMenu(null);
+                }}
+                className="min-h-[36px] px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 hover:bg-white/10 active:bg-white/15 m3-transition touch-manipulation"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Salin</span>
+              </button>
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: 'rgba(255, 255, 255, 0.14)' }}
+                className="w-px h-4"
+              />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  const menu = userBubbleMenu;
+                  setUserBubbleMenu(null);
+                  setEditingMessage({
+                    id: menu.messageId,
+                    originalContent: menu.content,
+                    attachments: menu.attachments,
+                    toolMode: menu.toolMode ?? null,
+                  });
+                  setInputText(menu.content);
+                  if (menu.attachments && menu.attachments.length > 0) {
+                    setAttachments(menu.attachments);
+                  }
+                  if (menu.toolMode) {
+                    setActiveToolMode(menu.toolMode);
+                  }
+                  manualKeyboardDismissedRef.current = false;
+                  window.requestAnimationFrame(() => {
+                    const el = textareaRef.current;
+                    if (!el) return;
+                    lastFocusAtRef.current = Date.now();
+                    el.focus({ preventScroll: true });
+                    el.setSelectionRange(menu.content.length, menu.content.length);
+                  });
+                }}
+                className="min-h-[36px] px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 hover:bg-white/10 active:bg-white/15 m3-transition touch-manipulation"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

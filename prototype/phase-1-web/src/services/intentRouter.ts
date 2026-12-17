@@ -310,8 +310,8 @@ export function buildBffDispatchPayload(
   };
 }
 
-export const APP_CURRENT_VERSION = '0.11.19-beta';
-export const APP_VERSION_CODE = 52;
+export const APP_CURRENT_VERSION = '0.11.20-beta';
+export const APP_VERSION_CODE = 53;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {
@@ -483,7 +483,6 @@ export function generateLocalAssistantPayload(params: {
   const clean = params.prompt.trim();
   const lower = clean.toLowerCase();
   const atts = params.attachments ?? [];
-  const routing = routeIntent({ text: clean, originSurface: 'Ngobrol', attachments: atts });
   const thinkingSteps = buildThinkingSteps(params);
 
   const wantsInspection = /\b(check|cek|periksa|lihat|analisis|analisa|review|audit|baca)\b/i.test(lower);
@@ -496,70 +495,10 @@ export function generateLocalAssistantPayload(params: {
     };
   }
 
-  const attachmentNote =
-    atts.length > 0
-      ? `\n\nLampiran yang terbaca: ${atts.map((a) => `\`${a.name}\` (${a.sizeLabel})`).join(', ')}.`
-      : '';
-
-  let content = `Berikut rangkuman terstruktur untuk: **${clean}**${attachmentNote}\n\n• **Inti Permintaan**: Menyusun langkah konkret yang ringkas, terarah, dan langsung siap dipakai.\n• **Langkah Eksekusi**: Gunakan hasil di bawah untuk langsung diterapkan, atau ketuk **Salin** / **Bacakan** sesuai kebutuhan.\n• **Tindak Lanjut**: Bila butuh pengembangan multi-file atau prototipe UI, lanjutkan percakapan ini ke **NawakStudio**.`;
-
-  let artifact: import('../types/nawakai').ArtifactSummary | undefined;
-  let codeBlock: { language: string; code: string } | undefined;
-  let imagePreviewLabel: string | undefined;
-
-  if (params.toolMode === 'research') {
-    content = `**Laporan Deep Research — ${clean}**${attachmentNote}\n\n1. **Ringkasan Eksekutif**\nFokus utama diarahkan pada konsistensi arsitektur, ketahanan state lokal, dan kejelasan pengalaman pengguna lintas layar.\n\n2. **Temuan Utama**\n• Pemisahan aturan routing dan state lokal menjaga respons tetap deterministik & mudah diuji.\n• Dukungan tema Material You (Android 17) memastikan kontras dan identitas visual seragam.\n\n3. **Rekomendasi Aksi**\nVerifikasi alur utama melalui draf artifact terlampir sebelum masuk ke tahap produksi.`;
-    artifact = {
-      id: `art-${Date.now()}`,
-      title: 'Deep-Research-Report.md',
-      kind: 'document',
-      summary: 'Laporan riset terstruktur + rekomendasi implementasi.',
-      previewContent: content,
-    };
-  } else if (params.toolMode === 'learning') {
-    content = `**Pembelajaran Terpandu — ${clean}**${attachmentNote}\n\n• **Langkah 1 · Konsep Dasar**: Pahami tujuan inti dan batasan masalah sebelum menulis solusi.\n• **Langkah 2 · Contoh Praktis**: Pecah pekerjaan menjadi unit kecil yang mudah diverifikasi satu per satu.\n• **Langkah 3 · Latihan Cek Mandiri**: Coba terapkan pada satu studi kasus kecil terlebih dulu. Mau lanjut ke bagian mana?`;
-  } else if (params.toolMode === 'canvas' || routing.destination === 'STUDIO') {
-    content = `Workspace **Canvas / NawakStudio** siap disusun untuk permintaan ini.${attachmentNote}\n\nSaya menyiapkan kerangka struktur awalnya di bawah—Anda dapat langsung membukanya sebagai proyek interaktif lewat opsi **Lanjutkan di NawakStudio**.`;
-    codeBlock = {
-      language: 'kotlin',
-      code: `// Kerangka Canvas NawakAi\ndata class NawakCanvasSpec(\n  val topic: String = "${clean.replace(/"/g, "'").slice(0, 40)}",\n  val surface: String = "NawakStudio"\n)`,
-    };
-    artifact = {
-      id: `art-${Date.now()}`,
-      title: 'Canvas-Draft-Spec.md',
-      kind: 'plan',
-      summary: 'Kerangka kerja Canvas siap lanjut ke Studio.',
-      previewContent: content,
-    };
-  } else if (params.toolMode === 'image' || lower.includes('poster') || lower.includes('gambar') || lower.includes('image')) {
-    content = `Konsep visual telah dirancang sesuai palet **${params.themeName || 'Material You'}**:${attachmentNote}\n\n• **Komposisi**: Headline kontras tinggi di sepertiga atas, objek fokus simetris di tengah, dan CTA ringkas di bagian bawah.\n• **Nuansa Warna**: Latar bersih dengan aksen dinamis mengikuti tema aktif perangkat.`;
-    imagePreviewLabel = 'Pratinjau Konsep Visual (Material 3 Expressive Layout)';
-  } else if (lower.includes('caption') || lower.includes('instagram')) {
-    content = `Berikut 3 variasi caption siap pakai untuk permintaan Anda:${attachmentNote}\n\n1. **Ringkas & Hangat**\n"Mulai hari dengan langkah kecil yang konsisten. Cerita baru selalu berawal dari kebiasaan sederhana."\n\n2. **Informatif**\n"Dirancang untuk alur kerja yang lebih tenang—satu tempat untuk ide, catatan, dan eksekusi."\n\n3. **Ajakan Interaksi**\n"Bagian mana yang paling sering Anda kerjakan lebih dulu pagi ini? Tulis di kolom komentar."`;
-    artifact = {
-      id: `art-${Date.now()}`,
-      title: 'Draf-Caption-Sosmed.md',
-      kind: 'document',
-      summary: '3 variasi copywriting + saran call-to-action.',
-      previewContent: content,
-    };
-  } else if (lower.includes('pdf') || lower.includes('ringkas') || atts.length > 0) {
-    content = `Ringkasan terstruktur siap ditinjau:${attachmentNote}\n\n• **Inti Bahasan**: Penyelarasan konteks percakapan, lampiran pengguna, dan rencana tindak lanjut.\n• **Keputusan Utama**: Sorot prioritas terpenting yang langsung dapat dieksekusi.\n• **Tindak Lanjut**: Buka kartu artifact di bawah atau simpan ke Library lokal.`;
-    artifact = {
-      id: `art-${Date.now()}`,
-      title: 'Ringkasan-Dokumen.md',
-      kind: 'document',
-      summary: 'Poin keputusan utama & daftar tindak lanjut.',
-      previewContent: content,
-    };
-  }
-
   return {
     thinkingSteps,
-    thinkingSummary: `Menampilkan proses berpikir · ${thinkingSteps.length} langkah`,
-    content,
-    artifact,
-    codeBlock,
-    imagePreviewLabel,
+    thinkingSummary: 'Koneksi ke server AI belum tersedia',
+    content:
+      'Koneksi ke server AI NawakAi belum dapat dijangkau saat ini. Periksa jaringan internet Anda lalu tekan "Coba lagi".',
   };
 }

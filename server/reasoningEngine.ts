@@ -1,4 +1,8 @@
-import { GoogleGenAI } from '@google/genai';
+import {
+  callGeminiTextWithFallback,
+  extractHttpStatus,
+  sanitizeLogError,
+} from './omnirouteClient.ts';
 import { serverConfig } from './config.ts';
 import {
   CURATED_SEED_TEMPLATES,
@@ -6,6 +10,7 @@ import {
   type PromptSurface,
   type PromptTemplateRecord,
 } from './promptEngine.ts';
+import { dataStore } from './store.ts';
 
 export type ReasoningIntent =
   | 'chat'
@@ -20,6 +25,7 @@ export type ReasoningIntent =
   | 'learning';
 
 export interface ReasoningPlanInput {
+  userId?: string;
   prompt: string;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
   attachments?: Array<{ name: string; type: string; previewSummary?: string }>;
@@ -324,9 +330,9 @@ function parseJsonObjectSafe(rawText: string): Record<string, unknown> | null {
 async function runLlmPlannerWithBudget(
   input: ReasoningPlanInput,
   fallback: ReasoningPlan
-): Promise<Partial<ReasoningPlan> | null> {
+): Promise<{ patch: Partial<ReasoningPlan>; modelUsed: string } | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2300);
+  const timer = setTimeout(() => controller.abort(), 6500);
 
   const recentTurns = (input.history ?? [])
     .slice(-5)
@@ -342,98 +348,108 @@ async function runLlmPlannerWithBudget(
     recentTurns ? `Riwayat singkat sebelumnya:\n${recentTurns}` : '',
     attSummary ? `Lampiran: ${attSummary}` : '',
     '',
-    'Tugasmu: Klasifikasikan maksud pengguna menjadi JSON persis:',
-    '{"normalizedPrompt":"...","intent":"chat|research|image|video|pdf|summarize|studio|task_plan|canvas|learning","confidence":0.0-1.0,"toolPrompt":"prompt bersih/lengkap untuk tool dengan merujuk konteks bila ada rujukan seperti yg tadi/itu/ubah jadi","clarificationNeeded":false,"clarificationQuestion":"","thinkingPlan":["langkah 1...","langkah 2..."]}',
-    'Aturan: Jika ada "Skill aktif eksplisit", pertahankan intent tersebut kecuali bertentangan keras. Jika pesan sangat kabur tanpa konteks atau lampiran (misal cuma "tolong" / "bantu" / "?"), set clarificationNeeded: true dengan pertanyaan singkat ramah bahasa Indonesia.',
+    'Tugasmu: Klasifikasikan maksud pengguna dan perbaiki salah ketik (typo) ke dalam JSON persis:',
+    '{"normalizedPrompt":"pesan pengguna yang sudah diperbaiki typo & ejaannya dalam bahasa asli tanpa mengubah maksud (mis. kucinh -> kucing, smut -> semut)","intent":"chat|research|image|video|pdf|summarize|studio|task_plan|canvas|learning","confidence":0.0-1.0,"toolPrompt":"...","clarificationNeeded":false,"clarificationQuestion":"","thinkingPlan":["langkah 1...","langkah 2..."]}',
+    'Aturan wajib:',
+    '1) Jika ada salah ketik (Indonesia/Inggris), perbaiki secara akurat di normalizedPrompt (contoh: "buatkan gambar kucinh lagi kejar smut" -> "Buatkan gambar kucing sedang mengejar semut").',
+    '2) Jika intent adalah "image" atau "video", tulis toolPrompt dalam bahasa Inggris yang bersih, deskriptif visual, dan bebas typo.',
+    '3) Jika intent selain image/video, tulis toolPrompt dalam bahasa Indonesia yang lengkap, bebas typo, dan merujuk konteks riwayat jika ada rujukan (mis. "yang tadi", "ubah jadi").',
+    '4) Jika ada "Skill aktif eksplisit", pertahankan intent tersebut kecuali bertentangan keras.',
+    '5) Jika pesan sangat kabur tanpa konteks atau lampiran (misal cuma "tolong" / "bantu" / "?"), set clarificationNeeded: true dengan pertanyaan singkat ramah bahasa Indonesia.',
   ]
     .filter(Boolean)
     .join('\n');
 
   try {
-    // 1. Prefer Gemini Interactions API (ai.interactions.create) if GEMINI_API_KEY exists
+    // 1. Primary Planner: Shared Gemini Flash fallback chain
     if (serverConfig.geminiApiKey) {
       try {
-        const ai = new GoogleGenAI({
+        const res = await callGeminiTextWithFallback({
           apiKey: serverConfig.geminiApiKey,
-          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-        });
-        let rawText = '';
-        try {
-          const interaction = await ai.interactions.create(
-            {
-              model: serverConfig.geminiFallbackModel,
-              input: plannerPrompt,
-              system_instruction:
-                'You are a fast JSON intent planner for NawakAi. Respond ONLY with valid JSON.',
-              response_mime_type: 'application/json',
-              store: false,
-            },
-            { signal: controller.signal }
-          );
-          const outputs =
-            (interaction as unknown as { outputs?: Array<{ text?: string }> }).outputs ?? [];
-          rawText = outputs
-            .map((o) => (typeof o.text === 'string' ? o.text : ''))
-            .join('');
-        } catch {
-          const genRes = await ai.models.generateContent({
-            model: serverConfig.geminiFallbackModel,
-            contents: [{ role: 'user', parts: [{ text: plannerPrompt }] }],
-            config: {
-              systemInstruction:
-                'You are a fast JSON intent planner for NawakAi. Respond ONLY with valid JSON.',
-              responseMimeType: 'application/json',
-              temperature: 0.15,
-              abortSignal: controller.signal,
-            },
-          });
-          rawText = genRes.text ?? '';
-        }
-
-        const parsed = parseJsonObjectSafe(rawText);
-        if (parsed) {
-          return normalizeParsedPlanner(parsed, fallback, input.activeSkill);
-        }
-      } catch {
-        // Fall through to OmniRoute lightweight planner
-      }
-    }
-
-    // 2. Fallback to fast OmniRoute planner
-    if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
-      const res = await fetch(`${serverConfig.omniRouteBaseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
-          'X-Nawak-Agent': serverConfig.omniRouteAgentId,
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: 'nawak-auto',
+          prompt: plannerPrompt,
+          systemInstruction:
+            'You are a fast JSON intent & typo-correction planner for NawakAi. Respond ONLY with valid JSON.',
+          responseMimeType: 'application/json',
           temperature: 0.15,
-          messages: [
-            {
-              role: 'system',
-              content: 'You are a fast JSON intent planner for NawakAi. Output valid JSON only.',
-            },
-            { role: 'user', content: plannerPrompt },
-          ],
-        }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          choices?: Array<{ message?: { content?: string }; text?: string }>;
-        };
-        const raw = data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
-        const parsed = parseJsonObjectSafe(raw);
+          signal: controller.signal,
+        });
+        const parsed = parseJsonObjectSafe(res.text);
         if (parsed) {
-          return normalizeParsedPlanner(parsed, fallback, input.activeSkill);
+          return {
+            patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
+            modelUsed: res.model,
+          };
         }
+        console.warn('[reasoningEngine] Gemini returned non-JSON planner payload model=%s', res.model);
+      } catch (err) {
+        const status = extractHttpStatus(err);
+        console.warn(
+          '[reasoningEngine] Gemini planner failed status=%s reason=%s',
+          status ?? '-',
+          sanitizeLogError(err)
+        );
       }
     }
-  } catch {
-    // Budget exceeded or offline — cleanly use heuristic fallback
+
+    // 2. Fallback to fast OmniRoute planner (4.5s timeout)
+    if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey && !controller.signal.aborted) {
+      const omniCtrl = new AbortController();
+      const omniTimer = setTimeout(() => omniCtrl.abort(), 4500);
+      const onOuterAbort = () => omniCtrl.abort();
+      controller.signal.addEventListener('abort', onOuterAbort, { once: true });
+      try {
+        const res = await fetch(`${serverConfig.omniRouteBaseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
+            'X-Nawak-Agent': serverConfig.omniRouteAgentId,
+          },
+          signal: omniCtrl.signal,
+          body: JSON.stringify({
+            model: 'nawak-auto',
+            temperature: 0.15,
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'You are a fast JSON intent & typo-correction planner for NawakAi. Output valid JSON only.',
+              },
+              { role: 'user', content: plannerPrompt },
+            ],
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            model?: string;
+            choices?: Array<{ message?: { content?: string }; text?: string }>;
+          };
+          const raw = data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
+          const parsed = parseJsonObjectSafe(raw);
+          if (parsed) {
+            return {
+              patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
+              modelUsed: data.model || 'nawak-auto',
+            };
+          }
+          console.warn('[reasoningEngine] OmniRoute planner returned non-JSON payload');
+        } else {
+          const errSnippet = await res.text().catch(() => '');
+          console.warn(
+            '[reasoningEngine] OmniRoute planner HTTP %d reason=%s',
+            res.status,
+            sanitizeLogError(errSnippet || res.statusText)
+          );
+        }
+      } catch (err) {
+        console.warn('[reasoningEngine] OmniRoute planner error reason=%s', sanitizeLogError(err));
+      } finally {
+        clearTimeout(omniTimer);
+        controller.signal.removeEventListener('abort', onOuterAbort);
+      }
+    }
+  } catch (err) {
+    console.warn('[reasoningEngine] Planner outer error reason=%s', sanitizeLogError(err));
   } finally {
     clearTimeout(timer);
   }
@@ -489,11 +505,12 @@ function normalizeParsedPlanner(
 }
 
 export async function planUserRequest(input: ReasoningPlanInput): Promise<ReasoningPlan> {
+  const startedAt = Date.now();
   const fallback = heuristicPlan(input);
-  const llmPatch = await runLlmPlannerWithBudget(input, fallback);
+  const llmOut = await runLlmPlannerWithBudget(input, fallback);
   const merged: ReasoningPlan = {
     ...fallback,
-    ...(llmPatch ?? {}),
+    ...(llmOut?.patch ?? {}),
   };
 
   const bestTpl = await pickBestAutoTemplate({
@@ -502,5 +519,18 @@ export async function planUserRequest(input: ReasoningPlanInput): Promise<Reason
     surface: input.surface ?? (merged.intent === 'studio' ? 'STUDIO' : 'NGOBROL'),
   });
   merged.suggestedTemplateSlug = bestTpl?.slug ?? null;
+
+  await dataStore.addAuditLog({
+    user_id: input.userId ?? null,
+    job_id: null,
+    operation: 'reasoning.plan',
+    route_source: merged.source,
+    model_name: llmOut?.modelUsed ?? null,
+    latency_ms: Date.now() - startedAt,
+    status: merged.source === 'llm-planner' ? 'ok' : 'fallback',
+    error_code: null,
+    template_slug: merged.suggestedTemplateSlug,
+  });
+
   return merged;
 }

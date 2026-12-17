@@ -451,72 +451,9 @@ function buildWorkflowLocalFallback(params: {
   artifact?: ArtifactSummary;
   imagePreviewLabel?: string;
 } {
-  const clean = params.prompt.trim();
-  const { decision, attachments } = params;
-
-  if (decision.workflow === 'light_task') {
-    const attNote =
-      attachments.length > 0
-        ? `\n\nLampiran: ${attachments.map((a) => `\`${a.name}\` (${a.sizeLabel})`).join(', ')}`
-        : '';
-
-    if (decision.lightTaskSubtype === 'todo_list') {
-      const topic = clean.replace(/^(buat|bikinkan|susun)\s+(to-?do|checklist|daftar tugas)\s*(untuk|tentang)?\s*/i, '').trim() || clean;
-      const content = `Berikut daftar to-do terstruktur untuk **${topic}**:${attNote}\n\n- [ ] Tentukan target utama dan batas waktu penyelesaian\n- [ ] Pecah pekerjaan **${topic.slice(0, 48)}** menjadi 3 bagian prioritas\n- [ ] Kerjakan langkah pertama selama 25 menit fokus tanpa distraksi\n- [ ] Tinjau hasil sementara dan catat poin yang perlu diperbaiki\n- [ ] Tandai tugas selesai dan rapikan catatan tindak lanjut`;
-      return {
-        content,
-        artifact: {
-          id: `art-${Date.now()}`,
-          title: 'Checklist-Tugas.md',
-          kind: 'plan',
-          summary: 'Daftar tugas interaktif siap centang.',
-          previewContent: content,
-        },
-      };
-    }
-
-    if (decision.lightTaskSubtype === 'draft_copy') {
-      const content = `Berikut draf pesan yang siap Anda salin dan sesuaikan:${attNote}\n\n**Draf Utama:**\nHalo, izin menyampaikan pembaruan terkait **${clean.slice(0, 80)}**. Saat ini progres berjalan baik dan kami siap melangkah ke tahap berikutnya. Kabari jika ada bagian yang ingin disesuaikan ya, terima kasih!\n\n**Alternatif Singkat:**\nHalo! Terkait ${clean.slice(0, 60)}, semuanya sudah siap ditinjau. Mohon konfirmasinya jika sudah sesuai.`;
-      return {
-        content,
-        artifact: {
-          id: `art-${Date.now()}`,
-          title: 'Draf-Pesan.md',
-          kind: 'document',
-          summary: 'Draf pesan siap kirim + variasi singkat.',
-          previewContent: content,
-        },
-      };
-    }
-
-    if (decision.lightTaskSubtype === 'translate_polish') {
-      const content = `Berikut hasil perapian & terjemahan cepat untuk teks Anda:${attNote}\n\n• **Versi Rapi & Natural**: "${clean.replace(/^(terjemahkan|translate|rapikan|perbaiki)\s*/i, '').trim() || clean}"\n• **Catatan Gaya**: Struktur kalimat dibuat lebih lugas, konsisten, dan siap dipakai untuk komunikasi formal maupun santai.`;
-      return { content };
-    }
-
-    if (decision.lightTaskSubtype === 'brainstorm') {
-      const topic = clean.replace(/^(beri|cari|buat)\s+(ide|brainstorm|gagasan)\s*(tentang|untuk)?\s*/i, '').trim() || clean;
-      const content = `Ini beberapa ide segar yang bisa langsung dieksekusi untuk **${topic}**:${attNote}\n\n1. **Mulai dari Masalah Terbesar**: Fokus pada 1 hambatan paling sering dialami pengguna, lalu buat solusi tercepatnya.\n2. **Format Ringkas 3 Langkah**: Kemas alur utama menjadi 3 langkah yang selesai di bawah 2 menit.\n3. **Sentuhan Personal**: Tambahkan template siap pakai agar pengguna langsung merasakan hasilnya di percobaan pertama.\n4. **Uji Coba Cepat**: Validasi ke 3–5 orang terdekat sebelum memperluas fitur.`;
-      return { content };
-    }
-
-    // summarize
-    const content = `Ringkasan terstruktur siap ditinjau:${attNote}\n\n• **Intisari**: Fokus utama dari "${clean.slice(0, 72)}" adalah menyaring informasi terpenting menjadi poin yang langsung bisa ditindaklanjuti.\n• **Poin Kunci**: Prioritaskan informasi inti, catat keputusan utama, dan pisahkan tugas lanjutan agar mudah dicek ulang.\n• **Tindak Lanjut**: Gunakan tombol **Salin** untuk memindahkan ringkasan ini ke catatan Anda.`;
-    return {
-      content,
-      artifact: {
-        id: `art-${Date.now()}`,
-        title: 'Ringkasan-Cepat.md',
-        kind: 'document',
-        summary: 'Intisari & poin utama siap salin.',
-        previewContent: content,
-      },
-    };
-  }
-
   const localPayload = generateLocalAssistantPayload({
-    prompt: clean,
-    attachments,
+    prompt: params.prompt.trim(),
+    attachments: params.attachments,
     toolMode: params.toolMode,
     personalIntelligence: params.personalIntelligence,
     nickname: params.nickname,
@@ -1291,7 +1228,7 @@ export async function sendChatViaOmniRoute(params: {
     }
   }
 
-  // 3. Tertiary Safe Offline / Local Fallback (Capacitor APK or Preview without keys)
+  // 3. Honest error status when all AI backends are unreachable (triggers UI "Coba lagi" button)
   const local = buildWorkflowLocalFallback({
     prompt: params.prompt,
     decision,
@@ -1307,10 +1244,11 @@ export async function sendChatViaOmniRoute(params: {
     workflow: decision.workflow,
     comboTier: decision.comboTier,
     routeSource: 'local-offline',
-    routeLabel: `Fallback • Mode Lokal (${decision.workflow})`,
+    routeLabel: 'Layanan AI Tidak Terjangkau',
     lightTaskSubtype: decision.lightTaskSubtype,
     thinkingSteps: buildRouteThinkingSteps(decision, 'local-offline', attachments),
-    thinkingSummary: `Mode Lokal · ${decision.label}`,
+    thinkingSummary: 'Koneksi server AI terganggu',
+    isError: true,
     codeBlock: local.codeBlock,
     artifact: local.artifact,
     imagePreviewLabel: local.imagePreviewLabel,

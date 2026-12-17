@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.19-beta` (Build `52`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.20-beta` (Build `53`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.19-beta` / Build `52`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.20-beta` / Build `53`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,11 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.20-beta (Build 53)
+- **Koneksi LLM Server, Reasoning Anti-Typo & Audit `prompts.chat` (`server/config.ts`, `server/omnirouteClient.ts`, `server/reasoningEngine.ts`, `server/orchestrator.ts`, `server.ts`):** Dukungan `GEMINI_MODEL` (default `gemini-2.5-flash`) dengan fallback berurutan ke model Flash aktif, timeout gateway `4,5 detik` + log HTTP ter-sanitasi, normalisasi typo Indonesia & *toolPrompt* bahasa Inggris untuk gambar/video oleh *reasoning planner*, audit `template_slug`, serta status koneksi jujur + tombol **Coba lagi** (tanpa balasan template palsu).
+- **Stabilitas Fokus Pill Saran & Keyboard (`DynamicSuggestionPills.tsx`, `NgobrolView.tsx`, `StudioView.tsx`):** Menahan fokus textarea melalui `onMouseDown preventDefault`, fokus tunggal dalam satu `requestAnimationFrame` dengan kursor di akhir teks, dan tidak memaksa keyboard terbuka lagi bila user menutupnya manual.
+- **Menu Tekan Lama "Salin" & "Edit" Gelembung Pengguna (`NgobrolView.tsx`, `AppContext.tsx`):** Gestur tekan lama ~`420ms` memunculkan pill gelap ala Gemini berisi aksi **Salin** dan **Edit** (banner *"Mengedit pesan"* + **Batal** yang mengedit giliran dan meregenerasi jawaban AI).
 
 ## Pembaruan Terbaru v0.11.19-beta (Build 52)
 - **Stabilitas Keyboard, Komposer Gemini & 7 `@` Skill Pills (`useAndroid17System.ts`, `NgobrolView.tsx`, `StudioView.tsx`, `SkillMentionPopover.tsx`, `AppContext.tsx`):** Eliminasi efek loncat ganda keyboard di Android `adjustResize`, penguncian tinggi/radius kapsul borderless frosted dengan tombol `+` terpusat vertikal, konversi langsung 7 `@skill` menjadi pill, serta auto-title obrolan bersih.

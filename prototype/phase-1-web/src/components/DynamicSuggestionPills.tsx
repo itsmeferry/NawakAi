@@ -126,6 +126,7 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
       {canScrollLeft && (
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => scrollByAmount(-200)}
           aria-label="Gulir saran ke kiri"
           style={arrowStyle}
@@ -154,6 +155,7 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
               <button
                 key={item.id}
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={item.onClick}
                 style={
                   isActive
@@ -188,6 +190,7 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
               <button
                 key={pill.id}
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onSelect(pill)}
                 style={
                   isActive
@@ -215,6 +218,7 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
       {canScrollRight && (
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => scrollByAmount(200)}
           aria-label="Gulir saran ke kanan"
           style={arrowStyle}

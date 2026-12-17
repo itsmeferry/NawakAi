@@ -5,11 +5,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBffRouter } from './server/bffRouter.ts';
+import { serverConfig } from './server/config.ts';
+import {
+  callGeminiTextWithFallback,
+  extractHttpStatus,
+  sanitizeLogError,
+} from './server/omnirouteClient.ts';
 import {
   enrichSystemInstructionWithSuggestion,
   getSuggestionsBySurface,
   type PromptSurface,
 } from './server/promptEngine.ts';
+import { dataStore } from './server/store.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,7 +25,7 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const PORT = Number(process.env.APP_PORT) || 3000;
-const GEMINI_FALLBACK_MODEL = 'gemini-4-hydrogen';
+const getPrimaryGeminiModel = () => serverConfig.geminiFallbackModel;
 
 interface ChatHistoryTurn {
   role: 'user' | 'assistant';
@@ -77,7 +84,7 @@ async function startServer() {
     res.json({
       ok: true,
       configured: Boolean(key),
-      model: GEMINI_FALLBACK_MODEL,
+      model: getPrimaryGeminiModel(),
     });
   });
 
@@ -140,41 +147,41 @@ async function startServer() {
     ];
 
     try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-      });
-
       const temperature =
         comboTier === 'combo-builder' ? 0.35 : comboTier === 'combo-structured' ? 0.45 : 0.7;
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_FALLBACK_MODEL,
-        contents,
-        config: {
-          ...(systemInstruction ? { systemInstruction } : {}),
-          temperature,
-        },
+      const result = await callGeminiTextWithFallback({
+        apiKey,
+        prompt,
+        systemInstruction,
+        history: safeHistory,
+        temperature,
       });
 
-      const text = (response.text ?? '').trim();
-      if (!text) {
-        res.status(502).json({
-          error: 'EMPTY_GEMINI_RESPONSE',
-          message: 'Gemini returned an empty response.',
-        });
-        return;
-      }
+      await dataStore.addAuditLog({
+        user_id: null,
+        job_id: null,
+        operation: 'gemini.generate',
+        route_source: 'gemini-fallback',
+        model_name: result.model,
+        latency_ms: null,
+        status: 'ok',
+        error_code: null,
+        template_slug: enriched.appliedTemplateSlug,
+      });
 
       res.json({
-        text,
-        model: GEMINI_FALLBACK_MODEL,
+        text: result.text,
+        model: result.model,
+        appliedTemplateSlug: enriched.appliedTemplateSlug,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gemini fallback request failed.';
+      const status = extractHttpStatus(err);
+      const reason = sanitizeLogError(err);
+      console.warn('[/api/gemini/generate] failed status=%s reason=%s', status ?? '-', reason);
       res.status(502).json({
         error: 'GEMINI_UPSTREAM_ERROR',
-        message: msg,
+        message: 'Layanan Gemini sedang tidak merespons. Coba beberapa saat lagi.',
       });
     }
   });
@@ -256,21 +263,60 @@ async function startServer() {
       const temperature =
         comboTier === 'combo-builder' ? 0.35 : comboTier === 'combo-structured' ? 0.45 : 0.68;
 
-      const stream = await ai.models.generateContentStream({
-        model: GEMINI_FALLBACK_MODEL,
-        contents,
-        config: {
-          ...(systemInstruction ? { systemInstruction } : {}),
-          temperature,
-        },
-      });
+      let streamed = false;
+      let lastStreamErr: unknown = null;
 
-      for await (const chunk of stream) {
+      for (const model of serverConfig.geminiFallbackModels) {
         if (clientClosed || res.writableEnded) break;
-        const delta = chunk.text ?? '';
-        if (delta) {
-          res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+        try {
+          const stream = await ai.models.generateContentStream({
+            model,
+            contents,
+            config: {
+              ...(systemInstruction ? { systemInstruction } : {}),
+              temperature,
+            },
+          });
+
+          for await (const chunk of stream) {
+            if (clientClosed || res.writableEnded) break;
+            const delta = chunk.text ?? '';
+            if (delta) {
+              streamed = true;
+              res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+            }
+          }
+          if (streamed) {
+            await dataStore.addAuditLog({
+              user_id: null,
+              job_id: null,
+              operation: 'gemini.stream',
+              route_source: 'gemini-fallback',
+              model_name: model,
+              latency_ms: null,
+              status: 'ok',
+              error_code: null,
+              template_slug: enriched.appliedTemplateSlug,
+            });
+            break;
+          }
+        } catch (modelErr) {
+          lastStreamErr = modelErr;
+          const status = extractHttpStatus(modelErr);
+          console.warn(
+            '[/api/gemini/stream] model=%s failed status=%s reason=%s',
+            model,
+            status ?? '-',
+            sanitizeLogError(modelErr)
+          );
+          if (streamed || status === 401) break;
         }
+      }
+
+      if (!streamed && !clientClosed && !res.writableEnded) {
+        throw lastStreamErr instanceof Error
+          ? lastStreamErr
+          : new Error('Gemini streaming failed across fallback models.');
       }
 
       if (!clientClosed && !res.writableEnded) {
@@ -278,7 +324,7 @@ async function startServer() {
         res.end();
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gemini streaming request failed.';
+      const msg = sanitizeLogError(err) || 'Gemini streaming request failed.';
       if (!res.writableEnded) {
         res.write(`data: ${JSON.stringify({ error: msg })}\n\n`);
         res.end();

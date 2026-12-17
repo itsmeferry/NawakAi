@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveSmartTitle, upsertLibraryItems } from '../state/AppContext';
+import { generateLocalAssistantPayload } from '../services/intentRouter';
 import { classifyWorkflow } from '../services/workflowRouter';
 import { scrubClientInternalTerms, stripMediaMentionPrefix } from '../services/omnirouteService';
 import type { LibraryItem } from '../types/nawakai';
@@ -169,5 +170,18 @@ describe('NawakAi Pustaka Library deduplication', () => {
     const studioItem = updated.find((item) => item.projectId === 'proj-1');
     assert.equal(studioItem?.id, 'lib-proj-1');
     assert.equal(studioItem?.title, 'kasir kafe v2');
+  });
+});
+
+describe('NawakAi honest offline fallback', () => {
+  it('never generates fake static boilerplate replies when AI services are unreachable', () => {
+    const reply = generateLocalAssistantPayload({
+      prompt: 'Buat laporan penjualan bulan Maret dan rekomendasi promo',
+      toolMode: 'research',
+    });
+    assert.equal(reply.artifact, undefined);
+    assert.equal(reply.content.includes('Laporan Deep Research'), false);
+    assert.equal(reply.content.includes('Berikut rangkuman terstruktur'), false);
+    assert.equal(/server AI NawakAi/i.test(reply.content), true);
   });
 });

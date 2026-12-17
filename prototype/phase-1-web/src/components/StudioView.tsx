@@ -105,6 +105,7 @@ export const StudioView: React.FC = () => {
   const [selectedCapabilityId, setSelectedCapabilityId] = useState<StudioProjectType | null>(null);
   const studioTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const studioLastFocusAtRef = useRef<number>(0);
+  const studioManualKeyboardDismissedRef = useRef<boolean>(false);
   const studioBoxRef = useRef<HTMLDivElement | null>(null);
   const capabilityScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -164,6 +165,32 @@ export const StudioView: React.FC = () => {
       if (ngobrolNavTimerRef.current !== null) {
         window.clearTimeout(ngobrolNavTimerRef.current);
       }
+    };
+  }, []);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    let maxSeenHeight = vv?.height ?? window.innerHeight;
+    let lastHeight = maxSeenHeight;
+    const onViewportResize = () => {
+      const nextHeight = vv?.height ?? window.innerHeight;
+      if (nextHeight > maxSeenHeight) maxSeenHeight = nextHeight;
+      const grewBackBy = nextHeight - lastHeight;
+      if (
+        grewBackBy > 100 &&
+        nextHeight >= maxSeenHeight - 40 &&
+        document.activeElement === studioTextareaRef.current
+      ) {
+        studioManualKeyboardDismissedRef.current = true;
+        studioTextareaRef.current?.blur();
+      }
+      lastHeight = nextHeight;
+    };
+    vv?.addEventListener('resize', onViewportResize);
+    window.addEventListener('resize', onViewportResize);
+    return () => {
+      vv?.removeEventListener('resize', onViewportResize);
+      window.removeEventListener('resize', onViewportResize);
     };
   }, []);
 
@@ -1065,20 +1092,34 @@ export const StudioView: React.FC = () => {
                     const pt = projectTypes.find((p) => p.id === cap.id);
                     if (pt) setNewTemplate(pt.templates[0]);
                     setStudioPrompt(cap.prompt);
-                    window.setTimeout(() => {
-                      studioLastFocusAtRef.current = Date.now();
-                      studioTextareaRef.current?.focus({ preventScroll: true });
-                    }, 30);
+                    window.requestAnimationFrame(() => {
+                      const el = studioTextareaRef.current;
+                      if (!el) return;
+                      if (!studioManualKeyboardDismissedRef.current && document.activeElement !== el) {
+                        studioLastFocusAtRef.current = Date.now();
+                        el.focus({ preventScroll: true });
+                      }
+                      if (document.activeElement === el) {
+                        el.setSelectionRange(cap.prompt.length, cap.prompt.length);
+                      }
+                    });
                   },
                 }))}
                 onSelect={(pill) => {
                   void triggerHapticLight(reducedMotion);
                   setActiveStudioSuggestionId(pill.id);
                   setStudioPrompt(pill.starterText);
-                  window.setTimeout(() => {
-                    studioLastFocusAtRef.current = Date.now();
-                    studioTextareaRef.current?.focus({ preventScroll: true });
-                  }, 30);
+                  window.requestAnimationFrame(() => {
+                    const el = studioTextareaRef.current;
+                    if (!el) return;
+                    if (!studioManualKeyboardDismissedRef.current && document.activeElement !== el) {
+                      studioLastFocusAtRef.current = Date.now();
+                      el.focus({ preventScroll: true });
+                    }
+                    if (document.activeElement === el) {
+                      el.setSelectionRange(pill.starterText.length, pill.starterText.length);
+                    }
+                  });
                 }}
               />
             </div>
@@ -1253,17 +1294,20 @@ export const StudioView: React.FC = () => {
                     data-expanded={isStudioExpanded ? 'true' : 'false'}
                     onClick={(e) => {
                       if (!(e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea'))) {
+                        studioManualKeyboardDismissedRef.current = false;
                         studioLastFocusAtRef.current = Date.now();
                         studioTextareaRef.current?.focus({ preventScroll: true });
                       }
                     }}
                     onFocus={() => {
+                      studioManualKeyboardDismissedRef.current = false;
                       studioLastFocusAtRef.current = Date.now();
                       setIsStudioFocused(true);
                     }}
                     onBlur={(e) => {
                       if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                         setIsStudioFocused(false);
+                        studioManualKeyboardDismissedRef.current = true;
                       }
                     }}
                     style={{ color: 'var(--md-on-surface)' }}
@@ -1348,6 +1392,9 @@ export const StudioView: React.FC = () => {
                           rows={1}
                           enterKeyHint="send"
                           value={studioPrompt}
+                          onPointerDown={() => {
+                            studioManualKeyboardDismissedRef.current = false;
+                          }}
                           onChange={(e) => setStudioPrompt(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {

@@ -544,7 +544,7 @@ export const bffClient = {
         body: JSON.stringify(params),
         signal,
       },
-      { timeoutMs: 2600, retries: 0 }
+      { timeoutMs: 7500, retries: 0 }
     );
   },
 

@@ -35,6 +35,7 @@ export interface OrchestratorRunResult {
   citations?: Array<{ title: string; url: string; domain: string; snippet: string; verified: boolean }>;
   routeSource: string;
   usedMemoryCount: number;
+  appliedTemplateSlug?: string | null;
   trace: OrchestratorStepTrace[];
 }
 
@@ -202,6 +203,7 @@ export async function runMultiAgentOrchestrator(params: {
       prompt: `${params.prompt}${memoryBlock}`,
       systemInstruction: enrichedSystem.systemInstruction || undefined,
       comboTier: 'combo-fast',
+      templateSlug: enrichedSystem.appliedTemplateSlug,
     });
     const cleanText = scrubInternalText(res.text);
     trace.push({
@@ -221,6 +223,7 @@ export async function runMultiAgentOrchestrator(params: {
       output: SECRET_LEAK_REGEX.test(cleanText) ? '[Output disensor oleh proteksi keamanan]' : cleanText,
       routeSource: res.routeSource,
       usedMemoryCount: memories.length,
+      appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
       trace,
     };
   }
@@ -288,6 +291,7 @@ export async function runMultiAgentOrchestrator(params: {
         }`,
         systemInstruction: enrichedSystem.systemInstruction || undefined,
         comboTier: 'combo-builder',
+        templateSlug: enrichedSystem.appliedTemplateSlug,
       });
       output = scrubInternalText(res.text);
       routeSource = res.routeSource;
@@ -321,6 +325,7 @@ export async function runMultiAgentOrchestrator(params: {
     latency_ms: trace.reduce((sum, s) => sum + s.durationMs, 0),
     status: qaResult.approved ? 'ok' : 'fallback',
     error_code: null,
+    template_slug: enrichedSystem.appliedTemplateSlug,
   });
 
   const finalCleanOutput = scrubInternalText(output);
@@ -337,6 +342,7 @@ export async function runMultiAgentOrchestrator(params: {
     citations,
     routeSource,
     usedMemoryCount: memories.length,
+    appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
     trace,
   };
 }

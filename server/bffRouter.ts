@@ -468,6 +468,7 @@ export function createBffRouter(): express.Router {
         : null;
 
     const plan = await planUserRequest({
+      userId: req.auth?.sub,
       prompt,
       history,
       attachments,
@@ -529,6 +530,7 @@ export function createBffRouter(): express.Router {
       systemInstruction: enriched.systemInstruction || undefined,
       history: Array.isArray(req.body?.history) ? req.body.history : [],
       comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
+      templateSlug: enriched.appliedTemplateSlug,
     });
 
     res.json({
@@ -572,6 +574,7 @@ export function createBffRouter(): express.Router {
         systemInstruction: enriched.systemInstruction || undefined,
         history: Array.isArray(req.body?.history) ? req.body.history : [],
         comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
+        templateSlug: enriched.appliedTemplateSlug,
       });
       const safeText = scrubInternalText(result.text);
       const words = safeText.split(/(\s+)/);
@@ -579,7 +582,14 @@ export function createBffRouter(): express.Router {
         const delta = words.slice(i, i + 4).join('');
         res.write(`data: ${JSON.stringify({ delta })}\n\n`);
       }
-      res.write(`data: ${JSON.stringify({ done: true, routeSource: result.routeSource, model: result.model })}\n\n`);
+      res.write(
+        `data: ${JSON.stringify({
+          done: true,
+          routeSource: result.routeSource,
+          model: result.model,
+          appliedTemplateSlug: enriched.appliedTemplateSlug,
+        })}\n\n`
+      );
       res.write('data: [DONE]\n\n');
       res.end();
     } catch (err) {

@@ -419,6 +419,13 @@ interface AppContextValue {
   ) => void;
   retryLastMessage: (conversationId: string) => void;
   regenerateAssistantMessage: (conversationId: string, messageId: string) => void;
+  editUserMessageAndResend: (
+    conversationId: string,
+    messageId: string,
+    newContent: string,
+    attachments?: AttachmentItem[],
+    toolMode?: ComposerToolMode | null
+  ) => void;
   setMessageFeedback: (conversationId: string, messageId: string, feedback: 'like' | 'dislike' | null) => void;
   toggleChecklistItemInMessage: (conversationId: string, messageId: string, lineIndex: number) => void;
 
@@ -1831,6 +1838,74 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Membuat ulang respons lewat routing aktif...');
   };
 
+  const editUserMessageAndResend: AppContextValue['editUserMessageAndResend'] = (
+    conversationId,
+    messageId,
+    newContent,
+    attachments,
+    toolMode
+  ) => {
+    const conv = persisted.conversations.find((c) => c.id === conversationId);
+    if (!conv) return;
+    const msgIdx = conv.messages.findIndex((m) => m.id === messageId && m.role === 'user');
+    if (msgIdx < 0) return;
+
+    const clean = newContent
+      .replace(/(?:^|\s)@[a-z0-9_-]+\b\s*/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const targetMsg = conv.messages[msgIdx];
+    const finalAttachments =
+      attachments && attachments.length > 0 ? attachments : (targetMsg.attachments ?? []);
+    if (!clean && finalAttachments.length === 0) return;
+
+    void triggerHapticLight(reducedMotion);
+    const effectiveTool = toolMode !== undefined ? toolMode : (targetMsg.toolMode ?? null);
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const priorHistory = conv.messages
+      .slice(0, msgIdx)
+      .filter((m) => !m.isError)
+      .slice(-6)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    const updatedUserMsg: ChatMessage = {
+      ...targetMsg,
+      content: clean || targetMsg.content,
+      createdAt: now,
+      attachments: finalAttachments.length > 0 ? finalAttachments : undefined,
+      toolMode: effectiveTool,
+    };
+
+    setPersisted((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) => {
+        if (c.id !== conversationId) return c;
+        const truncated = c.messages.slice(0, msgIdx);
+        return {
+          ...c,
+          title:
+            msgIdx === 0 || DEFAULT_CHAT_TITLES.has(c.title.trim().toLowerCase())
+              ? deriveSmartTitle(updatedUserMsg.content, 'Obrolan Baru', 40)
+              : c.title,
+          updatedAt: 'Baru saja',
+          previewText: updatedUserMsg.content,
+          messages: [...truncated, updatedUserMsg],
+        };
+      }),
+    }));
+
+    setActiveToolMode(null);
+    runProgressiveReply({
+      conversationId,
+      prompt: updatedUserMsg.content,
+      attachments: finalAttachments,
+      toolMode: effectiveTool,
+      simulateError: false,
+      filterOldErrors: true,
+      historyOverride: priorHistory,
+    });
+  };
+
   const setMessageFeedback = (
     conversationId: string,
     messageId: string,
@@ -2977,6 +3052,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sendMessageToConversation,
         retryLastMessage,
         regenerateAssistantMessage,
+        editUserMessageAndResend,
         setMessageFeedback,
         toggleChecklistItemInMessage,
         habitVersion,

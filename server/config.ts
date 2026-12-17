@@ -34,7 +34,17 @@ export const serverConfig = {
   omniRouteApiKey: getEnv('OMNIROUTE_API_KEY', ''),
   omniRouteAgentId: getEnv('OMNIROUTE_AGENT_ID', 'agent-itsmefsw'),
 
-  geminiFallbackModel: 'gemini-4-hydrogen',
+  geminiFallbackModel: getEnv('GEMINI_MODEL', 'gemini-2.5-flash'),
+  geminiFallbackModels: Array.from(
+    new Set(
+      [
+        getEnv('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-4-hydrogen',
+      ].filter(Boolean)
+    )
+  ),
   get geminiApiKey(): string | null {
     const key = process.env.GEMINI_API_KEY?.trim();
     if (!key || key === 'MY_GEMINI_API_KEY') return null;

@@ -135,6 +135,7 @@ export interface DbAuditLog {
   latency_ms: number | null;
   status: 'ok' | 'fallback' | 'error';
   error_code: string | null;
+  template_slug?: string | null;
   created_at: string;
 }
 
@@ -745,16 +746,30 @@ export const dataStore = {
     const record: DbAuditLog = {
       id: crypto.randomUUID(),
       ...entry,
+      template_slug: entry.template_slug ?? null,
       created_at: nowIso(),
     };
     mem.auditLogs.unshift(record);
     if (mem.auditLogs.length > 500) mem.auditLogs.length = 500;
+    if (record.template_slug || record.status !== 'ok') {
+      console.info(
+        '[audit] op=%s source=%s model=%s status=%s latencyMs=%s template=%s%s',
+        record.operation,
+        record.route_source,
+        record.model_name ?? '-',
+        record.status,
+        record.latency_ms ?? 0,
+        record.template_slug ?? '-',
+        record.error_code ? ` err=${record.error_code}` : ''
+      );
+    }
     if (serverConfig.supabaseEnabled) {
       try {
+        const { template_slug: _omitTemplate, ...supabasePayload } = record;
         await supabaseRest('model_audit_logs', {
           method: 'POST',
           headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify(record),
+          body: JSON.stringify(supabasePayload),
         });
       } catch {
         // Non-blocking audit log write
