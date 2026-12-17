@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { retrieveOptInMemories } from './memoryStore.ts';
 import { generateChatCompletion } from './omnirouteClient.ts';
 import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
+import { planSkillActivation, renderSkillActivationContext, type SkillActivationPlan } from './skillActivation.ts';
 import {
   hasRegionalOrWalikanMarkers,
   normalizeRegionalAndTypoPrompt,
@@ -41,6 +42,7 @@ export interface OrchestratorRunResult {
   routeSource: string;
   usedMemoryCount: number;
   appliedTemplateSlug?: string | null;
+  skillActivation?: SkillActivationPlan;
   trace: OrchestratorStepTrace[];
 }
 
@@ -172,6 +174,8 @@ export async function runMultiAgentOrchestrator(params: {
       ? 'nawak_clone_11_stage'
       : localDetect.mode;
   const intent = params.executionMode === 'nawak_clone_11_stage' ? 'studio' : localDetect.intent;
+  const skillActivation = planSkillActivation(params.prompt, intent);
+  const skillActivationContext = renderSkillActivationContext(skillActivation);
   trace.push({
     agent: intent === 'voice' ? 'Voice Interface Agent' : 'Intent Analyst',
     action: `Klasifikasi lokal → mode ${mode} (${intent}).`,
@@ -191,6 +195,7 @@ export async function runMultiAgentOrchestrator(params: {
   const enrichedSystem = await enrichSystemInstructionWithSuggestion({
     autoTemplate,
     systemInstruction: baseSystemPrompt,
+    skillActivationContext,
   });
 
   // Opt-in Memory Agent (never reads unless user explicitly opted in)
@@ -221,7 +226,7 @@ export async function runMultiAgentOrchestrator(params: {
     const cleanText = scrubInternalText(res.text);
     trace.push({
       agent: 'Ngobrol Specialist',
-      action: 'Eksekusi jalur cepat (melewati Orchestrator & Planner).',
+      action: `Eksekusi jalur cepat; konteks skill task-scoped: ${skillActivation.selectedPacks.map((pack) => pack.packId).join(', ') || 'none'} (Planner multi-agent dilewati).`,
       status: 'done',
       durationMs: Math.max(1, Date.now() - tSpec),
     });
@@ -237,6 +242,7 @@ export async function runMultiAgentOrchestrator(params: {
       routeSource: res.routeSource,
       usedMemoryCount: memories.length,
       appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
+      skillActivation,
       trace,
     };
   }
@@ -258,8 +264,8 @@ export async function runMultiAgentOrchestrator(params: {
     agent: 'Planner',
     action:
       intent === 'studio'
-        ? 'Menyusun rencana struktur file, verifikasi keamanan, dan build.'
-        : 'Menyusun rencana pencarian web, sintesis temuan, dan sitasi.',
+        ? `Menyusun rencana struktur file, verifikasi keamanan, dan build; memilih pack AAS: ${skillActivation.selectedPacks.map((pack) => pack.packId).join(', ') || 'none'}.`
+        : `Menyusun rencana pencarian web, sintesis temuan, dan sitasi; memilih pack AAS: ${skillActivation.selectedPacks.map((pack) => pack.packId).join(', ') || 'none'}.`,
     status: 'done',
     durationMs: Math.max(1, Date.now() - tPlan),
   });
@@ -356,6 +362,7 @@ export async function runMultiAgentOrchestrator(params: {
     routeSource,
     usedMemoryCount: memories.length,
     appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
+    skillActivation,
     trace,
   };
 }
