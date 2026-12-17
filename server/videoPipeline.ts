@@ -1,6 +1,7 @@
 import { hasVideoProviderConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
+import { detectVideoMimeType, isStrictBase64 } from './mediaValidation.ts';
 
 export type VideoAspectRatio = '16:9' | '9:16' | '1:1';
 
@@ -239,6 +240,9 @@ export async function generateVideoArtifact(params: {
   let ext = 'mp4';
 
   if (videoB64) {
+    if (!isStrictBase64(videoB64) || videoB64.length > Math.ceil(MAX_REMOTE_VIDEO_BYTES * 4 / 3) + 4) {
+      throw new VideoGenerationError('VIDEO_SIZE_OR_ENCODING_INVALID', 'Data video dari provider tidak valid atau melebihi 50 MB.', 502);
+    }
     videoBuffer = Buffer.from(videoB64, 'base64');
   } else if (videoRemoteUrl) {
     if (!isAllowedExternalMediaUrl(videoRemoteUrl, baseUrl)) {
@@ -271,6 +275,13 @@ export async function generateVideoArtifact(params: {
       504
     );
   }
+
+  const detectedVideoMime = detectVideoMimeType(videoBuffer);
+  if (!detectedVideoMime) {
+    throw new VideoGenerationError('INVALID_VIDEO_OUTPUT', 'Provider tidak mengembalikan MP4 atau WebM yang valid.', 502);
+  }
+  mimeType = detectedVideoMime;
+  ext = detectedVideoMime === 'video/webm' ? 'webm' : 'mp4';
 
   await params.onProgress?.(92);
 
