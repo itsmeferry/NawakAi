@@ -64,8 +64,8 @@ AAS documents direct pack delivery for Claude Code and Codex. Its compatibility 
 ## Source links
 
 - [AAS repository](https://github.com/sickn33/agentic-awesome-skills)
-- [AAS catalog](https://github.com/sickn33/agentic-awesome-skills/blob/main/CATALOG.md)
-- [AAS skill index](https://github.com/sickn33/agentic-awesome-skills/blob/main/skills_index.json)
+- [AAS catalog](https://github.com/sickn33/agentic-awesome-skills/blob/v22.5.0/CATALOG.md)
+- [AAS skill index](https://github.com/sickn33/agentic-awesome-skills/blob/v22.5.0/skills_index.json)
 - [AAS specialized plugins](https://aaskills.tech/plugins/)
 - [AAS release v22.5.0](https://github.com/sickn33/agentic-awesome-skills/tree/v22.5.0)
 
