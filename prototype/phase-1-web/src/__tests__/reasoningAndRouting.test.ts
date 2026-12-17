@@ -5,6 +5,7 @@ import { generateLocalAssistantPayload } from '../services/intentRouter';
 import { classifyWorkflow } from '../services/workflowRouter';
 import { scrubClientInternalTerms, stripMediaMentionPrefix } from '../services/omnirouteService';
 import type { LibraryItem } from '../types/nawakai';
+import { planSkillActivation } from '../../../../server/skillActivation.ts';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -88,6 +89,43 @@ describe('NawakAi workflow routing classification', () => {
       language: 'id',
     });
     assert.equal(studioDetected.workflow, 'studio_handoff');
+  });
+});
+
+describe('NawakAi task-scoped AAS skill activation', () => {
+  it('selects relevant packs and existing agents for a native Android implementation task', () => {
+    const plan = planSkillActivation(
+      'Bangun aplikasi Android Kotlin Jetpack Compose dengan UI Material 3 dan test keamanan',
+      'studio'
+    );
+    const ids = plan.selectedPacks.map((pack) => pack.packId);
+    assert.equal(ids.includes('aas-mobile-app-builder'), true);
+    assert.equal(ids.includes('aas-product-design-studio'), true);
+    assert.equal(ids.includes('aas-qa-test-automation'), true);
+    assert.equal(plan.selectedPacks.length <= 4, true);
+    assert.equal(plan.contentLoaded, false);
+    assert.deepEqual(plan.individualSkillIds, []);
+    assert.equal(
+      plan.selectedPacks.find((pack) => pack.packId === 'aas-mobile-app-builder')?.primaryAgent,
+      'Studio Engineer'
+    );
+  });
+
+  it('uses a task-intent fallback without activating the whole catalog', () => {
+    const plan = planSkillActivation('Tolong bantu saya', 'voice');
+    assert.deepEqual(
+      plan.selectedPacks.map((pack) => pack.packId),
+      ['aas-accessibility-inclusive-ux']
+    );
+    assert.equal(plan.selectedPacks.length, 1);
+  });
+
+  it('does not treat short tokens such as "ui" as substrings inside unrelated words', () => {
+    const plan = planSkillActivation('Build a small utility script', 'studio');
+    assert.equal(
+      plan.selectedPacks.some((pack) => pack.packId === 'aas-product-design-studio'),
+      false
+    );
   });
 });
 
