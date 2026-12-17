@@ -428,6 +428,7 @@ export async function streamVoiceReply(params: {
   language: ResolvedLanguageCode;
   nickname: string;
   themeName: string;
+  cameraContext?: string;
   signal: AbortSignal;
   onDelta: (fullText: string, delta: string) => void;
   onSentenceChunk: (chunk: string) => void;
@@ -446,7 +447,24 @@ export async function streamVoiceReply(params: {
     personalIntelligence: params.settings.personalIntelligence,
   });
 
-  const voiceSystemPrompt = `${decision.systemPrompt}\n\n[Mode Suara · ${persona.label}]\n${persona.systemPromptHint}\nAturan NawakVoice: Jangan gunakan tabel Markdown, blok kode panjang, atau format bullet bertele-tele. Jawab alami seperti berbicara langsung.`;
+  const thinkingHint =
+    params.settings.voiceThinkingLevel === 'high'
+      ? 'Berpikir mendalam dan analisis terstruktur sebelum menjawab lisan.'
+      : params.settings.voiceThinkingLevel === 'medium'
+        ? 'Berikan pertimbangan seimbang sebelum merangkum jawaban lisan.'
+        : params.settings.voiceThinkingLevel === 'low'
+          ? 'Berikan penalaran singkat namun informatif.'
+          : 'Utamakan respons cepat berlatensi rendah.';
+
+  const activeToolsList: string[] = [];
+  if (params.settings.voiceToolsFunctionCalling !== false) activeToolsList.push('Function Calling');
+  if (params.settings.voiceToolsAutoResponse !== false) activeToolsList.push('Auto Function Response');
+  if (params.settings.voiceToolsWebSearch) activeToolsList.push('Web Grounding');
+
+  const customInstructions = (params.settings.voiceSystemInstructions || '').trim();
+  const cameraNote = params.cameraContext ? `\n[Konteks Kamera]: ${params.cameraContext}` : '';
+
+  const voiceSystemPrompt = `${decision.systemPrompt}\n\n[Mode Suara · ${persona.label}]\n${persona.systemPromptHint}\nLevel Penalaran: ${thinkingHint}${activeToolsList.length > 0 ? `\nAlat Aktif: ${activeToolsList.join(', ')}.` : ''}${customInstructions ? `\nInstruksi Pengguna: ${customInstructions}` : ''}${cameraNote}\nAturan NawakVoice: Jangan gunakan tabel Markdown, blok kode panjang, atau format bullet bertele-tele. Jawab alami seperti berbicara langsung.`;
 
   let sentenceBuffer = '';
   let accumulated = '';
@@ -474,10 +492,18 @@ export async function streamVoiceReply(params: {
   const keys = parseApiKeys(apiKey);
   const safeHistory = params.history.slice(-6);
 
+  const selectedEngine = params.settings.voiceModelEngine || 'auto';
+  const resolvedTier =
+    selectedEngine === 'combo-fast'
+      ? 'combo-fast'
+      : selectedEngine === 'combo-structured'
+        ? 'combo-structured'
+        : decision.comboTier;
+
   // 1. Primary: OmniRoute /v1/chat/completions (stream: true)
-  if (omniEnabled && endpoints.valid) {
+  if (omniEnabled && endpoints.valid && selectedEngine !== 'gemini-flash' && selectedEngine !== 'gemini-pro') {
     const maxAttempts = Math.max(1, Math.min(keys.length || 1, 2));
-    const model = resolveComboModelName(decision.comboTier);
+    const model = resolveComboModelName(resolvedTier);
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       if (params.signal.aborted) {
         throw new DOMException('Aborted', 'AbortError');
@@ -636,6 +662,7 @@ export class VoiceSpeechQueue {
   private rate = 1.02;
   private pitch = 1.02;
   private volume = 1.0;
+  private voiceUri?: string;
   private onStartCb?: () => void;
   private onDrainCb?: () => void;
 
@@ -644,6 +671,7 @@ export class VoiceSpeechQueue {
     rate: number;
     pitch: number;
     volume: number;
+    voiceUri?: string;
     onStart?: () => void;
     onDrain?: () => void;
   }) {
@@ -651,6 +679,7 @@ export class VoiceSpeechQueue {
     this.rate = opts.rate;
     this.pitch = opts.pitch;
     this.volume = opts.volume;
+    this.voiceUri = opts.voiceUri;
     this.onStartCb = opts.onStart;
     this.onDrainCb = opts.onDrain;
   }
@@ -707,6 +736,7 @@ export class VoiceSpeechQueue {
         rate: this.rate,
         pitch: this.pitch,
         volume: this.volume,
+        voiceUri: this.voiceUri,
         signal,
       });
       if (result === 'interrupted' || signal.aborted) {

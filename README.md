@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.21-beta` (Build `54`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.22-beta` (Build `55`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.21-beta` / Build `54`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.22-beta` / Build `55`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.22-beta (Build 55)
+
+- **3 Menu Kreasi di App Drawer (Images, Videos, Audio Live) (`AppShell.tsx`, `ImagesHubView.tsx`, `VideosHubView.tsx`, `VoiceView.tsx`, `VoiceSettingsSheet.tsx`):** Menambahkan grup **Kreasi** di bagian atas App Drawer lengkap dengan transisi Material 3 Expressive *Fade-Through* (`260ms`), penyimpanan *draft* lintas menu yang persisten, serta tata letak adaptif (`< 600px` overlay drawer, `>= 840px` persistent rail & bento grid 3–4 kolom).
+- **Menu Images & Videos Expressive (`ImagesHubView.tsx`, `VideosHubView.tsx`, `server/imagePipeline.ts`, `server/bffRouter.ts`):** Menghadirkan carousel snap horizontal dengan latar ambient halus, chip template interaktif `[tambahkan foto]` / `[@gaya]`, pilihan rasio aspek (`1:1`, `9:16`, `3:4`, `4:3`, `16:9`) dan format (`Gambar PNG/WebP`, `Animasi WebP`, `Video MP4`, `Klip HD WebP`), bento grid video asimetris, *prompt* terstruktur siap salin bila penyedia video belum dikonfigurasi, dan simpan otomatis ke **Pustaka**.
+- **Peningkatan Audio · Live & Laci Pengaturan Kanan (`VoiceView.tsx`, `VoiceSettingsSheet.tsx`, `voiceStreamEngine.ts`, `nativeBridge.ts`):** Menambahkan *idle hero* `Call Live` & `Stream Camera`, status *connecting* → `Stream aktif` dengan *timer* sesi `mm:ss`, pemutar audio sebaris pada tiap balasan transkrip lengkap dengan menu aksi, laci pengaturan geser kanan (**Model Engine**, **System Instructions**, **Thinking Level**, **Device TTS Voice Picker**, serta toggle **Function Calling / Auto Response / Web Grounding**), dan komposer bawah persisten.
 
 ## Pembaruan Terbaru v0.11.21-beta (Build 54)
 - **Bahasa Walikan Malangan & Bahasa Daerah Nusantara (`server/reasoningEngine.ts`, `server/promptEngine.ts`, `server/orchestrator.ts`, `intentRouter.ts`, `workflowRouter.ts`, `demoData.ts`):** Pemahaman & normalisasi otomatis untuk Bahasa Walikan Malangan (`nawak`, `sam`, `kera`, `ngalam`, `ayas`, `umak`, `kadit`, `utab`, `kane`, `ipok`, `nakam`, `olib`, `halokes`, `helom`, `utub`), Jawa sehari-hari (`gawekno`, `golekno`, `ringkesno`, `sinau`, `dino`, `piye`), Sunda (`nyieunkeun`, `pangneangankeun`), dan Betawi/gaul (`bikinin`, `cariin`), lengkap dengan kartu **Bahasa Daerah & Walikan** di **Skills**.

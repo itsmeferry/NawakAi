@@ -910,12 +910,22 @@ export function createBffRouter(): express.Router {
         return;
       }
     }
+    const rawRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio : '';
+    const aspectRatio = (['1:1', '9:16', '3:4', '4:3', '16:9'] as const).includes(
+      rawRatio as '1:1' | '9:16' | '3:4' | '4:3' | '16:9'
+    )
+      ? (rawRatio as '1:1' | '9:16' | '3:4' | '4:3' | '16:9')
+      : undefined;
+    const rawFormat = typeof req.body?.format === 'string' ? req.body.format : '';
+    const format = rawFormat === 'webp_anim' ? 'webp_anim' : rawFormat === 'image' ? 'image' : undefined;
     try {
       const image = await generateOrEditImage({
         userId,
         prompt,
         conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
         mode: 'generate',
+        aspectRatio,
+        format,
         baseOrigin: resolveRequestOrigin(req),
       });
       res.status(201).json({ image });
@@ -951,12 +961,22 @@ export function createBffRouter(): express.Router {
         return;
       }
     }
+    const rawRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio : '';
+    const aspectRatio = (['1:1', '9:16', '3:4', '4:3', '16:9'] as const).includes(
+      rawRatio as '1:1' | '9:16' | '3:4' | '4:3' | '16:9'
+    )
+      ? (rawRatio as '1:1' | '9:16' | '3:4' | '4:3' | '16:9')
+      : undefined;
+    const rawFormat = typeof req.body?.format === 'string' ? req.body.format : '';
+    const format = rawFormat === 'webp_anim' ? 'webp_anim' : rawFormat === 'image' ? 'image' : undefined;
     try {
       const image = await generateOrEditImage({
         userId,
         prompt,
         conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
         mode: 'edit',
+        aspectRatio,
+        format,
         imageBase64: typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : undefined,
         imageMimeType: typeof req.body?.mimeType === 'string' ? req.body.mimeType : undefined,
         baseOrigin: resolveRequestOrigin(req),

@@ -3,9 +3,11 @@ import {
   Activity,
   Archive,
   ArrowLeft,
+  AudioLines,
   Code2,
   Download,
   FileText,
+  Film,
   FolderPlus,
   History,
   Home,
@@ -667,6 +669,27 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     }
   };
 
+  const drawerCreativeItems: { id: RouteId; label: string; sublabel: string; icon: React.ReactNode }[] = [
+    {
+      id: 'images',
+      label: t.navImages,
+      sublabel: 'Gambar',
+      icon: <ImageIcon className="w-[18px] h-[18px]" />,
+    },
+    {
+      id: 'videos',
+      label: t.navVideos,
+      sublabel: 'Video',
+      icon: <Film className="w-[18px] h-[18px]" />,
+    },
+    {
+      id: 'voice',
+      label: t.navAudio,
+      sublabel: 'Suara',
+      icon: <AudioLines className="w-[18px] h-[18px]" />,
+    },
+  ];
+
   const drawerMainItems: { id: RouteId; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'home', label: t.navHome, icon: <Home className="w-[18px] h-[18px]" /> },
     { id: 'library', label: t.navLibrary, icon: <Library className="w-[18px] h-[18px]" /> },
@@ -684,7 +707,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     home: 'NawakAi',
     ngobrol: t.navNgobrol,
     studio: t.navStudio,
-    voice: t.navVoice,
+    images: t.navImages,
+    videos: t.navVideos,
+    voice: t.navAudio,
     skills: t.navSkills,
     tasks: t.navTasks,
     library: t.navLibrary,
@@ -720,7 +745,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         backgroundColor: 'var(--md-navigation-container)',
         color: 'var(--md-on-surface)',
       }}
-      className="relative flex flex-col h-full pt-safe rounded-r-[28px] lg:rounded-none overflow-hidden"
+      className="relative flex flex-col h-full pt-safe rounded-r-[28px] min-[840px]:rounded-none overflow-hidden"
     >
       {/* Top ChatGPT-style Brand Header + Theme Toggle */}
       <div className="px-4 pt-3 pb-2 shrink-0">
@@ -753,8 +778,52 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
       </div>
 
-      {/* Smooth 60-120fps Scrollable Navigation & Grouped History (Disematkan & Obrolan) */}
+      {/* Smooth 60-120fps Scrollable Navigation & Grouped History (Kreasi, Navigasi, Disematkan & Obrolan) */}
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-1 pb-32 space-y-4 nawak-scroll-160hz">
+        {/* Kreasi: Images (Gambar), Videos (Video), Audio (Suara) */}
+        <section aria-label={t.drawerCreateSection} className="space-y-1.5">
+          <div
+            style={{ color: 'var(--md-on-surface-variant)' }}
+            className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em]"
+          >
+            {t.drawerCreateSection}
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {drawerCreativeItems.map((item) => {
+              const active = route === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    navigate(item.id);
+                  }}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--md-navigation-selected)',
+                          color: 'var(--md-on-primary-container)',
+                        }
+                      : {
+                          backgroundColor: 'var(--md-surface-container-low)',
+                          color: 'var(--md-on-surface)',
+                        }
+                  }
+                  className={`min-h-[58px] px-2 py-2 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all duration-150 active:scale-95 touch-manipulation ${
+                    active ? 'font-semibold shadow-xs' : 'font-medium nawak-row-interactive'
+                  }`}
+                >
+                  <span style={{ color: active ? 'var(--md-primary)' : 'var(--md-on-surface-variant)' }}>
+                    {item.icon}
+                  </span>
+                  <span className="text-[12px] leading-tight truncate max-w-full">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         <nav aria-label="Navigasi utama" className="space-y-0.5">
           {drawerMainItems.map((item) => {
             const active = route === item.id;
@@ -762,7 +831,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => navigate(item.id)}
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  navigate(item.id);
+                }}
                 style={
                   active
                     ? {
@@ -1106,7 +1178,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     </div>
   );
 
-  const isImmersive = route === 'voice' || route === 'ngobrol' || route === 'studio';
+  const isImmersive =
+    route === 'voice' ||
+    route === 'ngobrol' ||
+    route === 'studio' ||
+    route === 'images' ||
+    route === 'videos';
   const isViewportLocked =
     isImmersive || route === 'home' || route === 'settings' || route === 'profile';
 
@@ -1118,17 +1195,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       }}
       className="flex h-full overflow-hidden overflow-x-clip"
     >
-      {/* Desktop Persistent Sidebar */}
+      {/* Tablet/Desktop Persistent Navigation Rail (>= 840px) */}
       {route !== 'voice' && (
         <aside
           style={{ borderColor: 'var(--md-outline-variant)' }}
-          className="hidden lg:block w-[280px] shrink-0 border-r h-full sticky top-0"
+          className="hidden min-[840px]:block w-[280px] shrink-0 border-r h-full sticky top-0"
         >
           {renderDrawerContent()}
         </aside>
       )}
 
-      {/* Smooth Spring-Animated & Swipe-Interactive Mobile Modal Drawer */}
+      {/* Smooth Spring-Animated & Swipe-Interactive Mobile Modal Drawer (< 840px) */}
       <div
         aria-hidden={!drawerOpen && !isDraggingDrawer}
         onTouchStart={(e) => {
@@ -1143,7 +1220,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         }}
         onTouchEnd={endSwipe}
         onTouchCancel={endSwipe}
-        className={`fixed inset-0 z-50 lg:hidden flex ${
+        className={`fixed inset-0 z-50 min-[840px]:hidden flex ${
           drawerOpen || isDraggingDrawer ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
         }`}
       >
@@ -1228,7 +1305,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   WebkitBackdropFilter: 'blur(24px) saturate(160%)',
                   boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
                 }}
-                className="lg:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
+                className="min-[840px]:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
               >
                 <Menu className="w-5 h-5" />
               </button>

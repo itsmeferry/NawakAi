@@ -229,3 +229,57 @@ describe('NawakAi Bahasa Walikan Malangan & Bahasa Daerah routing', () => {
     assert.equal(skill?.iconName, 'Languages');
   });
 });
+
+import {
+  APP_CURRENT_VERSION,
+  APP_VERSION_CODE,
+} from '../services/intentRouter';
+import {
+  detectVoiceMcpAction,
+  extractSpeakableChunks,
+  getVoicePersonaConfig,
+  getVoicePresetConfig,
+} from '../services/voiceStreamEngine';
+import type { RouteId, SettingsState } from '../types/nawakai';
+
+describe('NawakAi v0.11.22-beta Creative Hubs & Live Audio upgrades', () => {
+  it('exposes bumped v0.11.22-beta release metadata', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.22-beta');
+    assert.equal(APP_VERSION_CODE, 55);
+  });
+
+  it('supports images, videos, and voice routes alongside live voice settings types', () => {
+    const creativeRoutes: RouteId[] = ['images', 'videos', 'voice'];
+    assert.deepEqual(creativeRoutes, ['images', 'videos', 'voice']);
+
+    const voiceConfigSample: Partial<SettingsState> = {
+      voiceModelEngine: 'auto',
+      voiceThinkingLevel: 'minimal',
+      voiceToolsFunctionCalling: true,
+      voiceToolsAutoResponse: true,
+      voiceToolsWebSearch: false,
+      voiceSystemInstructions: '',
+      voiceTtsVoiceUri: '',
+    };
+    assert.equal(voiceConfigSample.voiceModelEngine, 'auto');
+    assert.equal(voiceConfigSample.voiceThinkingLevel, 'minimal');
+  });
+
+  it('provides valid voice personas, presets, chunk extraction, and voice action matching', () => {
+    const santai = getVoicePersonaConfig('santai');
+    assert.equal(santai.id, 'santai');
+    const nadia = getVoicePresetConfig('nadia');
+    assert.equal(nadia.id, 'nadia');
+
+    const { chunks, remainder } = extractSpeakableChunks(
+      'Halo teman Nawak! Bagaimana kabarmu hari ini? Lanjut kalimat berikutnya',
+      false
+    );
+    assert.equal(chunks.length >= 2, true);
+    assert.equal(remainder, 'Lanjut kalimat berikutnya');
+
+    const themeAction = detectVoiceMcpAction('Tolong ubah ke dark mode sekarang', 'id');
+    assert.equal(themeAction?.themeModeSwitch, 'dark');
+  });
+});
+

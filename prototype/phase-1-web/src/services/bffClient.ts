@@ -46,6 +46,8 @@ export interface BffImageArtifact {
   previewDataUrl?: string;
   routeSource: 'cloudflare-workers-ai' | 'omniroute';
   prompt: string;
+  aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
+  format?: 'image' | 'webp_anim';
 }
 
 export interface BffVideoArtifact {
@@ -463,7 +465,14 @@ export const bffClient = {
     return resolveBffMediaUrl(relativeOrAbs);
   },
 
-  async checkHealth(): Promise<{ ok: boolean; storeMode?: string; omniRouteConfigured?: boolean; geminiFallbackConfigured?: boolean }> {
+  async checkHealth(): Promise<{
+    ok: boolean;
+    storeMode?: string;
+    omniRouteConfigured?: boolean;
+    geminiFallbackConfigured?: boolean;
+    cloudflareImageConfigured?: boolean;
+    videoProviderConfigured?: boolean;
+  }> {
     try {
       return await bffRequest('/health');
     } catch {
@@ -646,6 +655,8 @@ export const bffClient = {
   async generateImage(
     params: {
       prompt: string;
+      aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
+      format?: 'image' | 'webp_anim';
       conversationId?: string | null;
     },
     signal?: AbortSignal
@@ -666,6 +677,8 @@ export const bffClient = {
       prompt: string;
       imageBase64?: string;
       mimeType?: string;
+      aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
+      format?: 'image' | 'webp_anim';
       conversationId?: string | null;
     },
     signal?: AbortSignal

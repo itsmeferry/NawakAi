@@ -138,6 +138,8 @@ export type RouteId =
   | 'home'
   | 'ngobrol'
   | 'studio'
+  | 'images'
+  | 'videos'
   | 'voice'
   | 'skills'
   | 'tasks'
@@ -146,6 +148,22 @@ export type RouteId =
   | 'settings'
   | 'profile'
   | 'about';
+
+export interface ImagesHubDraftState {
+  activeCategory: string;
+  draftPrompt: string;
+  activeTemplateId: string | null;
+  aspectRatio: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
+  outputFormat: 'image' | 'webp_anim';
+}
+
+export interface VideosHubDraftState {
+  activeCategory: string;
+  draftPrompt: string;
+  activeTemplateId: string | null;
+  aspectRatio: '16:9' | '9:16' | '1:1';
+  outputFormat: 'mp4' | 'webp_clip';
+}
 
 export type SettingsSection =
   | 'account'
@@ -540,12 +558,28 @@ export type MascotPalettePreset =
   | 'amber'
   | 'plasma';
 
+export type VoiceModelEngineId =
+  | 'auto'
+  | 'combo-fast'
+  | 'combo-structured'
+  | 'gemini-flash'
+  | 'gemini-pro';
+
+export type VoiceThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';
+
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
   voicePersona: VoicePersonaId;
   voicePreset?: VoicePresetId;
   voiceActivationMode?: VoiceActivationMode;
   openAppInVoiceMode?: boolean;
+  voiceModelEngine?: VoiceModelEngineId;
+  voiceSystemInstructions?: string;
+  voiceTtsVoiceUri?: string;
+  voiceThinkingLevel?: VoiceThinkingLevel;
+  voiceToolsFunctionCalling?: boolean;
+  voiceToolsAutoResponse?: boolean;
+  voiceToolsWebSearch?: boolean;
   speechRate: number;
   voiceAlwaysOn: boolean;
   notificationsEnabled: boolean;

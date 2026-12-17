@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Bluetooth,
+  Brain,
   Check,
+  Cpu,
   Gauge,
+  Globe,
   Headphones,
   Mic,
   Moon,
@@ -11,6 +14,8 @@ import {
   RefreshCw,
   Sparkles,
   Speaker,
+  Terminal,
+  Wrench,
   X,
   Zap,
 } from 'lucide-react';
@@ -19,8 +24,10 @@ import { VOICE_PERSONAS, VOICE_PRESETS } from '../services/voiceStreamEngine';
 import { useApp } from '../state/AppContext';
 import type {
   VoiceActivationMode,
+  VoiceModelEngineId,
   VoicePersonaId,
   VoicePresetId,
+  VoiceThinkingLevel,
 } from '../types/nawakai';
 import { triggerHapticLight } from '../utils/nativeBridge';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
@@ -53,9 +60,31 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
   const isEn = activeLanguage === 'en';
   const [inlineAudioOpen, setInlineAudioOpen] = useState(false);
   const [calibrationOpen, setCalibrationOpen] = useState(false);
+  const [systemVoices, setSystemVoices] = useState<SpeechSynthesisVoice[]>([]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const loadVoices = () => {
+      const raw = window.speechSynthesis.getVoices();
+      const sorted = [...raw].sort((a, b) => {
+        const aPref = a.lang.toLowerCase().startsWith('id') || a.lang.toLowerCase().startsWith('en') ? 0 : 1;
+        const bPref = b.lang.toLowerCase().startsWith('id') || b.lang.toLowerCase().startsWith('en') ? 0 : 1;
+        if (aPref !== bPref) return aPref - bPref;
+        return a.name.localeCompare(b.name);
+      });
+      setSystemVoices(sorted.slice(0, 14));
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+    };
+  }, []);
 
   const activePresetId: VoicePresetId = settings.voicePreset ?? 'nadia';
   const activeActivation: VoiceActivationMode = settings.voiceActivationMode ?? 'default';
+  const activeModelEngine: VoiceModelEngineId = settings.voiceModelEngine ?? 'auto';
+  const activeThinkingLevel: VoiceThinkingLevel = settings.voiceThinkingLevel ?? 'minimal';
   const rate = Math.max(0.8, Math.min(1.4, settings.speechRate || 1.0));
   const ratePct = ((rate - 0.8) / 0.6) * 100;
 
@@ -134,8 +163,115 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
     },
   ];
 
+  const modelEngines: { id: VoiceModelEngineId; label: string; desc: string }[] = [
+    { id: 'auto', label: 'Auto Smart Routing', desc: isEn ? 'Adaptive lowest latency' : 'Otomatis cepat & adaptif' },
+    { id: 'combo-fast', label: 'Nawak Fast', desc: isEn ? 'Ultra-low TTFA response' : 'Respon suara super cepat' },
+    { id: 'combo-structured', label: 'Nawak Pro', desc: isEn ? 'Richer reasoning & nuance' : 'Penalaran lebih mendalam' },
+    { id: 'gemini-flash', label: 'Gemini Flash', desc: isEn ? 'Direct Flash streaming' : 'Aliran langsung Flash' },
+  ];
+
+  const thinkingLevels: { id: VoiceThinkingLevel; label: string }[] = [
+    { id: 'minimal', label: 'Minimal' },
+    { id: 'low', label: 'Low' },
+    { id: 'medium', label: 'Medium' },
+    { id: 'high', label: 'High' },
+  ];
+
   return (
     <div className="space-y-5">
+      {/* Section 0: Model Engine & System Instructions */}
+      <div className="space-y-2.5">
+        <div style={{ color: palette.fg }} className="text-[13.5px] font-semibold px-0.5 flex items-center gap-1.5">
+          <Cpu className="w-4 h-4 opacity-80" />
+          <span>{isEn ? 'Model Engine' : 'Model & Mesin Suara'}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {modelEngines.map((engine) => {
+            const active = activeModelEngine === engine.id;
+            return (
+              <button
+                key={engine.id}
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  updateSettings({ voiceModelEngine: engine.id });
+                }}
+                style={{
+                  backgroundColor: active ? palette.activeBg : palette.surface,
+                  borderColor: active ? palette.activeBorder : palette.border,
+                  color: active ? palette.activeFg : palette.fg,
+                }}
+                className="rounded-2xl border p-2.5 text-left m3-transition m3-pressable touch-manipulation"
+              >
+                <div className="text-xs font-semibold truncate">{engine.label}</div>
+                <div className="text-[10.5px] opacity-75 truncate mt-0.5">{engine.desc}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* System Instructions */}
+      <div className="space-y-2">
+        <div style={{ color: palette.fg }} className="text-[13.5px] font-semibold px-0.5 flex items-center gap-1.5">
+          <Terminal className="w-4 h-4 opacity-80" />
+          <span>System Instructions</span>
+        </div>
+        <textarea
+          rows={2}
+          value={settings.voiceSystemInstructions || ''}
+          onChange={(e) => updateSettings({ voiceSystemInstructions: e.target.value })}
+          placeholder={
+            isEn
+              ? 'Custom persona rules (e.g. reply concisely in casual Indonesian)...'
+              : 'Atur peran atau instruksi suara khusus (mis. jawab ringkas dan santai)...'
+          }
+          style={{
+            backgroundColor: palette.surface,
+            borderColor: palette.border,
+            color: palette.fg,
+          }}
+          className="w-full rounded-2xl border px-3 py-2.5 text-xs leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+        />
+      </div>
+
+      {/* Thinking Level */}
+      <div className="space-y-2">
+        <div style={{ color: palette.fg }} className="text-[13.5px] font-semibold px-0.5 flex items-center gap-1.5">
+          <Brain className="w-4 h-4 opacity-80" />
+          <span>Thinking Level</span>
+        </div>
+        <div
+          style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+          className="grid grid-cols-4 gap-1 p-1 rounded-2xl border"
+        >
+          {thinkingLevels.map((lvl) => {
+            const active = activeThinkingLevel === lvl.id;
+            return (
+              <button
+                key={lvl.id}
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  updateSettings({ voiceThinkingLevel: lvl.id });
+                }}
+                style={
+                  active
+                    ? {
+                        backgroundColor: palette.activeBg,
+                        color: palette.activeFg,
+                      }
+                    : { color: palette.muted }
+                }
+                className="min-h-[36px] rounded-xl text-xs font-semibold transition-colors m3-pressable touch-manipulation"
+              >
+                {lvl.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Section 1: Gaya Bicara (Personality) */}
       <div className="space-y-2">
         <div style={{ color: palette.fg }} className="text-[13.5px] font-semibold px-0.5">
@@ -186,10 +322,10 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
         </div>
       </div>
 
-      {/* Section 2: Suara (Voice Preset) */}
+      {/* Section 2: Suara (Voice Preset & System TTS Voices) */}
       <div className="space-y-2">
         <div style={{ color: palette.fg }} className="text-[13.5px] font-semibold px-0.5">
-          {isEn ? 'Voice' : 'Suara'}
+          {isEn ? 'Voice Picker' : 'Pilihan Suara'}
         </div>
         <div
           data-no-drawer-swipe="true"
@@ -230,6 +366,29 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
             );
           })}
         </div>
+
+        {systemVoices.length > 0 && (
+          <div className="pt-1">
+            <select
+              aria-label={isEn ? 'System TTS voice' : 'Suara perangkat TTS'}
+              value={settings.voiceTtsVoiceUri || ''}
+              onChange={(e) => updateSettings({ voiceTtsVoiceUri: e.target.value })}
+              style={{
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+                color: palette.fg,
+              }}
+              className="w-full min-h-[44px] rounded-2xl border px-3 text-xs font-medium focus:outline-none"
+            >
+              <option value="">Otomatis Sesuai Bahasa Perangkat</option>
+              {systemVoices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {v.name} ({v.lang})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Section 3: Aktivasi Suara (Voice Activation) */}
@@ -540,6 +699,73 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
         </div>
       </div>
 
+      {/* Section 6: Live Tools Toggles */}
+      <div className="space-y-2">
+        <div style={{ color: palette.fg }} className="text-[13.5px] font-semibold px-0.5 flex items-center gap-1.5">
+          <Wrench className="w-4 h-4 opacity-80" />
+          <span>Tools</span>
+        </div>
+        <div
+          style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+          className="rounded-2xl border divide-y divide-[var(--md-outline-variant)] overflow-hidden"
+        >
+          {[
+            {
+              key: 'voiceToolsFunctionCalling' as const,
+              label: 'Function Calling',
+              desc: isEn ? 'Run device actions & NawakStudio' : 'Jalankan aksi aplikasi & Studio',
+              val: settings.voiceToolsFunctionCalling !== false,
+            },
+            {
+              key: 'voiceToolsAutoResponse' as const,
+              label: 'Auto Function Response',
+              desc: isEn ? 'Summarize tool output naturally' : 'Ucapkan hasil aksi otomatis',
+              val: settings.voiceToolsAutoResponse !== false,
+            },
+            {
+              key: 'voiceToolsWebSearch' as const,
+              label: isEn ? 'Web Search / Grounding' : 'Pencarian Web / Grounding',
+              desc: isEn ? 'Include live factual context' : 'Sertakan konteks web terkini',
+              val: Boolean(settings.voiceToolsWebSearch),
+              icon: <Globe className="w-3.5 h-3.5 opacity-75" />,
+            },
+          ].map((tool) => (
+            <button
+              key={tool.key}
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                updateSettings({ [tool.key]: !tool.val });
+              }}
+              className="w-full min-h-[52px] px-4 py-2.5 flex items-center justify-between gap-3 text-left nawak-row-interactive"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-semibold flex items-center gap-1.5">
+                  {tool.icon}
+                  <span>{tool.label}</span>
+                </div>
+                <div style={{ color: palette.muted }} className="text-[11px] truncate">
+                  {tool.desc}
+                </div>
+              </div>
+              <span
+                style={{
+                  backgroundColor: tool.val
+                    ? nightMode
+                      ? '#7BA8FF'
+                      : 'var(--md-primary)'
+                    : palette.surfaceHigh,
+                  color: tool.val ? '#FFFFFF' : palette.muted,
+                }}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
+              >
+                {tool.val ? 'ON' : 'OFF'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {!onOpenCalibration && (
         <VoiceCalibrationDrawer
           open={calibrationOpen}
@@ -581,17 +807,17 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
           transition={{ duration: reducedMotion ? 0 : 0.16 }}
           onClick={onClose}
           style={{ backgroundColor: 'var(--md-scrim)' }}
-          className="fixed inset-0 z-[120] backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[120] backdrop-blur-sm flex justify-end p-0"
         >
           <motion.div
             key="voice-settings-sheet"
-            initial={reducedMotion ? false : { y: 40, opacity: 0.95 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={reducedMotion ? undefined : { y: 36, opacity: 0 }}
+            initial={reducedMotion ? false : { x: '100%' }}
+            animate={{ x: 0 }}
+            exit={reducedMotion ? undefined : { x: '100%' }}
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
             }
             onClick={(e) => e.stopPropagation()}
             style={{
@@ -600,21 +826,18 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
                 ? 'rgba(148, 173, 224, 0.2)'
                 : 'var(--md-outline-variant)',
               color: nightMode ? '#E3EAF8' : 'var(--md-on-surface)',
+              paddingTop:
+                'calc(0.75rem + max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)))',
               paddingBottom:
                 'calc(1.25rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)))',
             }}
-            className="w-full max-w-lg max-h-[88vh] rounded-t-[28px] sm:rounded-[28px] border-t sm:border shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-[400px] h-full rounded-l-[28px] border-l shadow-2xl flex flex-col overflow-hidden"
           >
-            {/* Top Drag Pill & Centered Title + Circular X Button */}
-            <div className="pt-2.5 pb-3 px-4 shrink-0">
-              <div
-                style={{ backgroundColor: 'var(--md-outline-variant)' }}
-                className="w-10 h-1 rounded-full mx-auto mb-3 sm:hidden"
-              />
-              <div className="grid grid-cols-[40px_1fr_40px] items-center gap-2">
-                <div className="w-10 h-10" aria-hidden="true" />
-                <h2 className="font-display font-bold text-base text-center truncate">
-                  {isEn ? 'Voice Settings' : 'Pengaturan Suara'}
+            {/* Right-Side Drawer Header */}
+            <div className="pb-3 px-4 shrink-0 border-b border-[var(--md-outline-variant)]">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display font-bold text-base truncate">
+                  {isEn ? 'Live Audio Settings' : 'Pengaturan Audio & Live'}
                 </h2>
                 <button
                   type="button"
@@ -634,7 +857,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 sm:px-5 pb-2 nawak-scroll-160hz">
+            <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 nawak-scroll-160hz">
               <VoiceSettingsContent
                 nightMode={nightMode}
                 onOpenAudioSheet={() => {

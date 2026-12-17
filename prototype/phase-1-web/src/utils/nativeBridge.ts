@@ -546,6 +546,7 @@ export interface SpeakOptions {
   rate?: number;
   pitch?: number;
   volume?: number;
+  voiceUri?: string;
   signal?: AbortSignal;
 }
 
@@ -602,6 +603,9 @@ export async function speakAssistantText(
     const voices = window.speechSynthesis.getVoices();
     const langPrefix = normalizedLang.slice(0, 2).toLowerCase();
     const matchedVoice =
+      (options?.voiceUri
+        ? voices.find((v) => v.voiceURI === options.voiceUri || v.name === options.voiceUri)
+        : undefined) ||
       voices.find((v) => v.lang.toLowerCase() === normalizedLang.toLowerCase()) ||
       voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
     if (matchedVoice) {
@@ -752,6 +756,9 @@ export async function speakSentenceChunk(
       const voices = window.speechSynthesis.getVoices();
       const langPrefix = normalizedLang.slice(0, 2).toLowerCase();
       const matchedVoice =
+        (options?.voiceUri
+          ? voices.find((v) => v.voiceURI === options.voiceUri || v.name === options.voiceUri)
+          : undefined) ||
         voices.find((v) => v.lang.toLowerCase() === normalizedLang.toLowerCase()) ||
         voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
       if (matchedVoice) {

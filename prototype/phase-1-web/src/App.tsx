@@ -7,6 +7,7 @@ import { motion } from 'motion/react';
 import { AppShell } from './components/AppShell';
 import { HistoryView, LibraryView } from './components/HistoryLibraryView';
 import { HomeView } from './components/HomeView';
+import { ImagesHubView } from './components/ImagesHubView';
 import { NgobrolView } from './components/NgobrolView';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AboutHelpView, ProfileView, SettingsView } from './components/SettingsViews';
@@ -14,6 +15,7 @@ import { SkillsView } from './components/SkillsView';
 import { SplashBoot } from './components/SplashBoot';
 import { StudioView } from './components/StudioView';
 import { TasksView } from './components/TasksView';
+import { VideosHubView } from './components/VideosHubView';
 import { VoiceView } from './components/VoiceView';
 import { useAndroid17System } from './hooks/useAndroid17System';
 import { AppProvider, useApp } from './state/AppContext';
@@ -100,6 +102,10 @@ const NawakRoot: React.FC = () => {
         return <NgobrolView />;
       case 'studio':
         return <StudioView />;
+      case 'images':
+        return <ImagesHubView />;
+      case 'videos':
+        return <VideosHubView />;
       case 'voice':
         return <VoiceView />;
       case 'skills':
@@ -133,7 +139,7 @@ const NawakRoot: React.FC = () => {
             ? false
             : isNgobrolStudioPair
               ? { opacity: 0.94 }
-              : { opacity: 0.85, y: 3 }
+              : { opacity: 0, y: 12 }
         }
         animate={{ opacity: 1, y: 0 }}
         transition={
@@ -141,7 +147,7 @@ const NawakRoot: React.FC = () => {
             ? { duration: 0 }
             : isNgobrolStudioPair
               ? { duration: 0.065, ease: [0.2, 0, 0, 1] }
-              : { duration: 0.11, ease: [0.16, 1, 0.3, 1] }
+              : { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
         }
         className="flex-1 flex flex-col min-w-0 min-h-0 will-change-[opacity,transform]"
       >

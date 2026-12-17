@@ -2,6 +2,9 @@ import { hasCloudflareImageConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
 
+export type ImageAspectRatio = '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
+export type ImageOutputFormat = 'image' | 'webp_anim';
+
 export interface GeneratedImageArtifact {
   id: string;
   title: string;
@@ -13,6 +16,8 @@ export interface GeneratedImageArtifact {
   previewDataUrl?: string;
   routeSource: 'cloudflare-workers-ai' | 'omniroute';
   prompt: string;
+  aspectRatio?: ImageAspectRatio;
+  format?: ImageOutputFormat;
 }
 
 const MAX_INLINE_PREVIEW_BYTES = 1.5 * 1024 * 1024;
@@ -182,10 +187,12 @@ async function generateViaCloudflare(params: {
 async function generateViaOmniRoute(params: {
   prompt: string;
   mode: 'generate' | 'edit';
+  size?: string;
   referenceImage?: { buffer: Buffer; mimeType: string } | null;
 }): Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 32000);
+  const targetSize = params.size || '1024x1024';
 
   try {
     let res: Response;
@@ -197,7 +204,7 @@ async function generateViaOmniRoute(params: {
       form.append('image', blob, `source.${inExt}`);
       form.append('prompt', params.prompt.slice(0, 1200));
       form.append('n', '1');
-      form.append('size', '1024x1024');
+      form.append('size', targetSize);
       form.append('response_format', 'b64_json');
 
       res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/edits`, {
@@ -222,7 +229,7 @@ async function generateViaOmniRoute(params: {
           body: JSON.stringify({
             prompt: params.prompt.slice(0, 1200),
             n: 1,
-            size: '1024x1024',
+            size: targetSize,
             response_format: 'b64_json',
           }),
         });
@@ -239,7 +246,7 @@ async function generateViaOmniRoute(params: {
         body: JSON.stringify({
           prompt: params.prompt.slice(0, 1200),
           n: 1,
-          size: '1024x1024',
+          size: targetSize,
           response_format: 'b64_json',
         }),
       });
@@ -297,11 +304,35 @@ async function generateViaOmniRoute(params: {
   }
 }
 
+function mapAspectRatioToOmniSize(aspectRatio?: ImageAspectRatio): string {
+  if (aspectRatio === '9:16' || aspectRatio === '3:4') return '1024x1792';
+  if (aspectRatio === '16:9' || aspectRatio === '4:3') return '1792x1024';
+  return '1024x1024';
+}
+
+function buildEffectiveImagePrompt(
+  prompt: string,
+  aspectRatio?: ImageAspectRatio,
+  format?: ImageOutputFormat
+): string {
+  const cues: string[] = [];
+  if (aspectRatio && aspectRatio !== '1:1') {
+    cues.push(`aspect ratio ${aspectRatio} framing`);
+  }
+  if (format === 'webp_anim') {
+    cues.push('dynamic lively motion aesthetic, crisp high-detail keyframes');
+  }
+  if (cues.length === 0) return prompt;
+  return `${prompt} (${cues.join(', ')})`.slice(0, 1200);
+}
+
 export async function generateOrEditImage(params: {
   userId: string;
   prompt: string;
   conversationId?: string | null;
   mode?: 'generate' | 'edit';
+  aspectRatio?: ImageAspectRatio;
+  format?: ImageOutputFormat;
   imageBase64?: string;
   imageMimeType?: string;
   baseOrigin?: string;
@@ -309,6 +340,9 @@ export async function generateOrEditImage(params: {
   const start = Date.now();
   const mode = params.mode === 'edit' ? 'edit' : 'generate';
   const cleanedPrompt = cleanMediaPrompt(params.prompt) || params.prompt.trim();
+  const aspectRatio: ImageAspectRatio = params.aspectRatio || '1:1';
+  const format: ImageOutputFormat = params.format || 'image';
+  const effectivePrompt = buildEffectiveImagePrompt(cleanedPrompt, aspectRatio, format);
   const referenceImage = decodeBase64Image(params.imageBase64);
   if (referenceImage && params.imageMimeType?.startsWith('image/')) {
     referenceImage.mimeType = params.imageMimeType;
@@ -332,7 +366,7 @@ export async function generateOrEditImage(params: {
   // 1. Primary free tier: Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell)
   if (cfConfigured) {
     try {
-      output = await generateViaCloudflare({ prompt: cleanedPrompt, mode, referenceImage });
+      output = await generateViaCloudflare({ prompt: effectivePrompt, mode, referenceImage });
       routeSource = 'cloudflare-workers-ai';
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
@@ -342,7 +376,12 @@ export async function generateOrEditImage(params: {
   // 2. Secondary provider: OmniRoute image endpoint
   if (!output && omniConfigured) {
     try {
-      output = await generateViaOmniRoute({ prompt: cleanedPrompt, mode, referenceImage });
+      output = await generateViaOmniRoute({
+        prompt: effectivePrompt,
+        mode,
+        size: mapAspectRatioToOmniSize(aspectRatio),
+        referenceImage,
+      });
       routeSource = 'omniroute';
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
@@ -379,7 +418,14 @@ export async function generateOrEditImage(params: {
     buffer: output.buffer,
     conversationId: params.conversationId ?? null,
     kind: 'image',
-    metadata: { prompt: cleanedPrompt.slice(0, 400), mode, routeSource, model: output.model },
+    metadata: {
+      prompt: cleanedPrompt.slice(0, 400),
+      mode,
+      aspectRatio,
+      format,
+      routeSource,
+      model: output.model,
+    },
     baseOrigin: params.baseOrigin,
   });
 
@@ -412,5 +458,7 @@ export async function generateOrEditImage(params: {
     previewDataUrl,
     routeSource,
     prompt: cleanedPrompt,
+    aspectRatio,
+    format,
   };
 }

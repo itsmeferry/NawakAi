@@ -120,9 +120,13 @@ export function resolveLanguage(code: LanguageCode): ResolvedLanguageCode {
 }
 
 export interface LocalizedCopy {
+  drawerCreateSection: string;
   navHome: string;
   navNgobrol: string;
   navStudio: string;
+  navImages: string;
+  navVideos: string;
+  navAudio: string;
   navVoice: string;
   navSkills: string;
   navTasks: string;
@@ -304,9 +308,13 @@ export interface LocalizedCopy {
 }
 
 const BASE_ID: LocalizedCopy = {
+  drawerCreateSection: 'Kreasi',
   navHome: 'Beranda',
   navNgobrol: 'Ngobrol',
   navStudio: 'Studio',
+  navImages: 'Images',
+  navVideos: 'Videos',
+  navAudio: 'Audio',
   navVoice: 'NawakVoice',
   navSkills: 'Keahlian',
   navTasks: 'Tugas & Agen',
@@ -488,9 +496,13 @@ const BASE_ID: LocalizedCopy = {
 };
 
 const BASE_EN: LocalizedCopy = {
+  drawerCreateSection: 'Create',
   navHome: 'Home',
   navNgobrol: 'Ngobrol',
   navStudio: 'Studio',
+  navImages: 'Images',
+  navVideos: 'Videos',
+  navAudio: 'Audio',
   navVoice: 'NawakVoice',
   navSkills: 'Skills',
   navTasks: 'Tasks & Agents',
@@ -676,9 +688,13 @@ export const COPY: Record<ResolvedLanguageCode, LocalizedCopy> = {
   en: BASE_EN,
   ms: {
     ...BASE_ID,
+    drawerCreateSection: 'Karya',
     navHome: 'Utama',
     navNgobrol: 'Ngobrol',
     navStudio: 'Studio',
+    navImages: 'Gambar',
+    navVideos: 'Video',
+    navAudio: 'Audio',
     navSkills: 'Kemahiran',
     navTasks: 'Tugasan & Ejen',
     navLibrary: 'Pustaka',
@@ -727,9 +743,13 @@ export const COPY: Record<ResolvedLanguageCode, LocalizedCopy> = {
   },
   jv: {
     ...BASE_ID,
+    drawerCreateSection: 'Kreasi',
     navHome: 'Ngarep',
     navNgobrol: 'Ngobrol',
     navStudio: 'Studio',
+    navImages: 'Images',
+    navVideos: 'Videos',
+    navAudio: 'Audio',
     navSkills: 'Katrampilan',
     navTasks: 'Tugas & Agen',
     navLibrary: 'Kapustakan',
@@ -767,9 +787,13 @@ export const COPY: Record<ResolvedLanguageCode, LocalizedCopy> = {
   },
   ja: {
     ...BASE_EN,
+    drawerCreateSection: 'クリエイト',
     navHome: 'ホーム',
     navNgobrol: 'Ngobrol',
     navStudio: 'Studio',
+    navImages: '画像',
+    navVideos: '動画',
+    navAudio: 'オーディオ',
     navSkills: 'スキル',
     navTasks: 'タスク・エージェント',
     navLibrary: 'ライブラリ',
@@ -831,9 +855,13 @@ export const COPY: Record<ResolvedLanguageCode, LocalizedCopy> = {
   },
   ko: {
     ...BASE_EN,
+    drawerCreateSection: '창작',
     navHome: '홈',
     navNgobrol: 'Ngobrol',
     navStudio: 'Studio',
+    navImages: '이미지',
+    navVideos: '동영상',
+    navAudio: '오디오',
     navSkills: '스킬',
     navTasks: '작업 및 에이전트',
     navLibrary: '라이브러리',
@@ -892,9 +920,13 @@ export const COPY: Record<ResolvedLanguageCode, LocalizedCopy> = {
   },
   zh: {
     ...BASE_EN,
+    drawerCreateSection: '创作',
     navHome: '主页',
     navNgobrol: 'Ngobrol',
     navStudio: 'Studio',
+    navImages: '图像',
+    navVideos: '视频',
+    navAudio: '音频',
     navSkills: '技能',
     navTasks: '任务与智能体',
     navLibrary: '资料库',
@@ -953,9 +985,13 @@ export const COPY: Record<ResolvedLanguageCode, LocalizedCopy> = {
   },
   ar: {
     ...BASE_EN,
+    drawerCreateSection: 'إبداع',
     navHome: 'الرئيسية',
     navNgobrol: 'Ngobrol',
     navStudio: 'Studio',
+    navImages: 'الصور',
+    navVideos: 'الفيديو',
+    navAudio: 'الصوت',
     navSkills: 'المهارات',
     navTasks: 'المهام والوكلاء',
     navLibrary: 'المكتبة',
@@ -1014,9 +1050,13 @@ export const COPY: Record<ResolvedLanguageCode, LocalizedCopy> = {
   },
   es: {
     ...BASE_EN,
+    drawerCreateSection: 'Crear',
     navHome: 'Inicio',
     navNgobrol: 'Ngobrol',
     navStudio: 'Studio',
+    navImages: 'Imágenes',
+    navVideos: 'Videos',
+    navAudio: 'Audio',
     navSkills: 'Habilidades',
     navTasks: 'Tareas y Agentes',
     navLibrary: 'Biblioteca',

@@ -14,7 +14,7 @@ import {
   compareSemVer,
   generateLocalAssistantPayload,
 } from '../services/intentRouter';
-import { idbSet } from '../services/idbStore';
+import { idbGet, idbSet } from '../services/idbStore';
 import {
   MCP_TOOLS_CATALOG,
   getDefaultOmniRouteState,
@@ -40,6 +40,7 @@ import type {
   ComposerToolMode,
   Conversation,
   FocusArea,
+  ImagesHubDraftState,
   LanguageCode,
   LibraryItem,
   McpToolDefinition,
@@ -58,6 +59,7 @@ import type {
   SurfaceStyle,
   ThemeMode,
   ThinkingStep,
+  VideosHubDraftState,
   VoicePersonaId,
   VoiceTranscriptTurn,
 } from '../types/nawakai';
@@ -218,6 +220,13 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     voicePreset: 'nadia',
     voiceActivationMode: 'default',
     openAppInVoiceMode: false,
+    voiceModelEngine: 'auto',
+    voiceSystemInstructions: '',
+    voiceTtsVoiceUri: '',
+    voiceThinkingLevel: 'minimal',
+    voiceToolsFunctionCalling: true,
+    voiceToolsAutoResponse: true,
+    voiceToolsWebSearch: false,
     speechRate: 1.0,
     voiceAlwaysOn: false,
     notificationsEnabled: true,
@@ -532,6 +541,11 @@ interface AppContextValue {
   selectedAudioDeviceId: string;
   refreshAudioDevices: () => Promise<void>;
   selectAudioDevice: (id: string) => Promise<void>;
+  imagesHubDraft: ImagesHubDraftState;
+  updateImagesHubDraft: (patch: Partial<ImagesHubDraftState>) => void;
+  videosHubDraft: VideosHubDraftState;
+  updateVideosHubDraft: (patch: Partial<VideosHubDraftState>) => void;
+  registerBackInterceptor: (handler: () => boolean) => () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -578,6 +592,113 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
   ]);
   const [selectedAudioDeviceId, setSelectedAudioDeviceId] = useState<string>('default-speaker');
+  const backInterceptorsRef = useRef<Set<() => boolean>>(new Set());
+
+  const [imagesHubDraft, setImagesHubDraft] = useState<ImagesHubDraftState>(() => {
+    try {
+      const raw = localStorage.getItem('nawakai_images_draft_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ImagesHubDraftState>;
+        return {
+          activeCategory: parsed.activeCategory || 'Unggulan',
+          draftPrompt: parsed.draftPrompt || '',
+          activeTemplateId: parsed.activeTemplateId ?? null,
+          aspectRatio: parsed.aspectRatio || '1:1',
+          outputFormat: parsed.outputFormat || 'image',
+        };
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return {
+      activeCategory: 'Unggulan',
+      draftPrompt: '',
+      activeTemplateId: null,
+      aspectRatio: '1:1',
+      outputFormat: 'image',
+    };
+  });
+
+  const [videosHubDraft, setVideosHubDraft] = useState<VideosHubDraftState>(() => {
+    try {
+      const raw = localStorage.getItem('nawakai_videos_draft_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<VideosHubDraftState>;
+        return {
+          activeCategory: parsed.activeCategory || 'Semua',
+          draftPrompt: parsed.draftPrompt || '',
+          activeTemplateId: parsed.activeTemplateId ?? null,
+          aspectRatio: parsed.aspectRatio || '9:16',
+          outputFormat: parsed.outputFormat || 'mp4',
+        };
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return {
+      activeCategory: 'Semua',
+      draftPrompt: '',
+      activeTemplateId: null,
+      aspectRatio: '9:16',
+      outputFormat: 'mp4',
+    };
+  });
+
+  useEffect(() => {
+    let active = true;
+    void idbGet<ImagesHubDraftState>('creative_images_draft_v1').then((stored) => {
+      if (active && stored) {
+        setImagesHubDraft((prev) => ({
+          ...prev,
+          ...stored,
+        }));
+      }
+    });
+    void idbGet<VideosHubDraftState>('creative_videos_draft_v1').then((stored) => {
+      if (active && stored) {
+        setVideosHubDraft((prev) => ({
+          ...prev,
+          ...stored,
+        }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updateImagesHubDraft = (patch: Partial<ImagesHubDraftState>) => {
+    setImagesHubDraft((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem('nawakai_images_draft_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      void idbSet('creative_images_draft_v1', next);
+      return next;
+    });
+  };
+
+  const updateVideosHubDraft = (patch: Partial<VideosHubDraftState>) => {
+    setVideosHubDraft((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem('nawakai_videos_draft_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      void idbSet('creative_videos_draft_v1', next);
+      return next;
+    });
+  };
+
+  const registerBackInterceptor = (handler: () => boolean) => {
+    backInterceptorsRef.current.add(handler);
+    return () => {
+      backInterceptorsRef.current.delete(handler);
+    };
+  };
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -901,6 +1022,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const goBack = (): boolean => {
+    const interceptors = Array.from(backInterceptorsRef.current);
+    for (let i = interceptors.length - 1; i >= 0; i -= 1) {
+      if (interceptors[i]()) {
+        return true;
+      }
+    }
     if (previewArtifact) {
       setPreviewArtifact(null);
       return true;
@@ -3128,6 +3255,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         selectedAudioDeviceId,
         refreshAudioDevices,
         selectAudioDevice,
+        imagesHubDraft,
+        updateImagesHubDraft,
+        videosHubDraft,
+        updateVideosHubDraft,
+        registerBackInterceptor,
       }}
     >
       {children}
