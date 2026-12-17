@@ -1,9 +1,6 @@
 /**
- * Task-scoped AAS pack routing.
- *
- * This module selects pack references from local metadata only. It does not fetch,
- * execute, or claim to load upstream SKILL.md content. Individual-skill retrieval
- * is a separate capability and remains explicitly out of scope for this adapter.
+ * Task-scoped AAS pack routing and activation metadata.
+ * Upstream skill retrieval, stack compatibility and quality checks live in dedicated modules.
  */
 
 export type NawakAgentRole =
@@ -42,6 +39,29 @@ export interface SkillActivationResolvedSkill {
   contentChars: number;
 }
 
+export interface SkillActivationQuality {
+  stack: 'android-native' | 'react-native' | 'flutter' | 'web-react' | 'python' | 'multi-stack' | 'unknown';
+  evaluatedCount: number;
+  compatibleCount: number;
+  excludedSkillIds: string[];
+  conflictCount: number;
+  conflicts: string[];
+  relevanceScore: number;
+  status: 'pass' | 'warning' | 'degraded';
+}
+
+export interface SkillActivationTelemetry {
+  selectedSkillIds: string[];
+  loadedSkillIds: string[];
+  failedSkillIds: string[];
+  excludedSkillIds: string[];
+  selectedCount: number;
+  loadedCount: number;
+  failedCount: number;
+  excludedCount: number;
+  conflictCount: number;
+}
+
 export interface SkillActivationPlan {
   sourceVersion: 'v22.5.0';
   taskIntent: 'ngobrol' | 'studio' | 'research' | 'voice';
@@ -51,6 +71,8 @@ export interface SkillActivationPlan {
   contentLoaded: boolean;
   resolvedSkills?: SkillActivationResolvedSkill[];
   failedSkillIds?: string[];
+  quality?: SkillActivationQuality;
+  telemetry?: SkillActivationTelemetry;
   note: string;
 }
 
