@@ -220,6 +220,11 @@ async function loadSkill(skill: CatalogSkill, fetcher: FetchLike): Promise<strin
   return request;
 }
 
+export function clearAasSkillResolverCacheForTests(): void {
+  skillCache.clear();
+  inFlight.clear();
+}
+
 export async function resolveIndividualSkills(
   plan: SkillActivationPlan,
   prompt: string,
