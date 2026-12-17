@@ -9,12 +9,12 @@ export interface OmniChatTurn {
 
 export interface OmniChatResult {
   text: string;
-  routeSource: 'omniroute' | 'gemini-fallback' | 'local-safe';
+  routeSource: 'omniroute' | 'gemini-fallback' | 'openai-fallback' | 'local-safe';
   model: string;
   latencyMs: number;
 }
 
-export type LlmProvider = 'omniroute' | 'gemini-fallback';
+export type LlmProvider = 'omniroute' | 'gemini-fallback' | 'openai-fallback';
 
 export interface LlmDiagnosticSnapshot {
   lastLlmErrorCode: string | null;
@@ -24,6 +24,7 @@ export interface LlmDiagnosticSnapshot {
   lastLlmErrorAt: string | null;
   lastOmniRouteErrorCode: string | null;
   lastGeminiErrorCode: string | null;
+  lastOpenAiErrorCode: string | null;
   lastSuccessProvider: LlmProvider | null;
   lastSuccessModel: string | null;
   lastSuccessAt: string | null;
@@ -37,6 +38,7 @@ const llmDiagnostics: LlmDiagnosticSnapshot = {
   lastLlmErrorAt: null,
   lastOmniRouteErrorCode: null,
   lastGeminiErrorCode: null,
+  lastOpenAiErrorCode: null,
   lastSuccessProvider: null,
   lastSuccessModel: null,
   lastSuccessAt: null,
@@ -54,6 +56,7 @@ export function resetLlmDiagnostics(): void {
   llmDiagnostics.lastLlmErrorAt = null;
   llmDiagnostics.lastOmniRouteErrorCode = null;
   llmDiagnostics.lastGeminiErrorCode = null;
+  llmDiagnostics.lastOpenAiErrorCode = null;
   llmDiagnostics.lastSuccessProvider = null;
   llmDiagnostics.lastSuccessModel = null;
   llmDiagnostics.lastSuccessAt = null;
@@ -128,8 +131,10 @@ export function recordLlmDiagnosticError(
   llmDiagnostics.lastLlmErrorAt = now;
   if (provider === 'omniroute') {
     llmDiagnostics.lastOmniRouteErrorCode = code;
-  } else {
+  } else if (provider === 'gemini-fallback') {
     llmDiagnostics.lastGeminiErrorCode = code;
+  } else {
+    llmDiagnostics.lastOpenAiErrorCode = code;
   }
   return code;
 }
@@ -229,7 +234,7 @@ export async function callGeminiTextWithFallback(params: {
   throw lastError instanceof Error ? lastError : new Error('All Gemini fallback models failed');
 }
 
-export interface OmniRouteAttemptResult {
+export interface LlmAttemptResult {
   ok: boolean;
   text?: string;
   model?: string;
@@ -237,12 +242,14 @@ export interface OmniRouteAttemptResult {
   errorSummary?: string;
 }
 
+export type OmniRouteAttemptResult = LlmAttemptResult;
+
 export async function callOmniRouteChatCompletion(params: {
   messages: OmniChatTurn[];
   temperature: number;
   timeoutMs?: number;
   signal?: AbortSignal;
-}): Promise<OmniRouteAttemptResult> {
+}): Promise<LlmAttemptResult> {
   if (!serverConfig.omniRouteBaseUrl || !serverConfig.omniRouteApiKey) {
     console.warn('[omniroute] skipped request: OMNIROUTE_API_KEY not configured');
     return {
@@ -380,6 +387,146 @@ export async function callOmniRouteChatCompletion(params: {
   };
 }
 
+export async function callOpenAiChatCompletion(params: {
+  messages: OmniChatTurn[];
+  temperature: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  responseFormatJson?: boolean;
+}): Promise<LlmAttemptResult> {
+  const apiKey = serverConfig.openaiApiKey;
+  if (!apiKey) {
+    console.warn('[openai] skipped fallback: OPENAI_API_KEY not configured');
+    return {
+      ok: false,
+      errorCode: 'NOT_CONFIGURED',
+      errorSummary: 'openai:NOT_CONFIGURED',
+    };
+  }
+
+  const effectiveTimeoutMs = Math.max(2000, Math.min(12000, params.timeoutMs ?? 8000));
+  let lastErrorCode = 'REQUEST_FAILED';
+  let lastErrorSummary = 'openai:REQUEST_FAILED';
+
+  for (const model of serverConfig.openaiFallbackModels) {
+    if (params.signal?.aborted) {
+      return { ok: false, errorCode: 'TIMEOUT', errorSummary: 'openai:TIMEOUT' };
+    }
+
+    let stopModelLoop = false;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
+    const onOuterAbort = () => controller.abort();
+    params.signal?.addEventListener('abort', onOuterAbort, { once: true });
+
+    try {
+      const res = await fetch(`${serverConfig.openaiBaseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: params.temperature,
+          messages: params.messages,
+          ...(params.responseFormatJson ? { response_format: { type: 'json_object' } } : {}),
+        }),
+      });
+
+      if (res.ok) {
+        let data: {
+          model?: string;
+          choices?: Array<{ message?: { content?: string }; text?: string }>;
+        } | null = null;
+        try {
+          data = (await res.json()) as {
+            model?: string;
+            choices?: Array<{ message?: { content?: string }; text?: string }>;
+          };
+        } catch (jsonErr) {
+          const code = recordLlmDiagnosticError('openai-fallback', model, res.status, jsonErr);
+          console.warn(
+            '[openai] invalid JSON response model=%s status=%d reason=%s',
+            model,
+            res.status,
+            sanitizeLogError(jsonErr)
+          );
+          lastErrorCode = code;
+          lastErrorSummary = `openai:${code}`;
+          continue;
+        }
+
+        const usedModel = data?.model || model;
+        const text = (data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '').trim();
+        if (text) {
+          recordLlmDiagnosticSuccess('openai-fallback', usedModel);
+          return { ok: true, text, model: usedModel };
+        }
+
+        const code = recordLlmDiagnosticError('openai-fallback', model, res.status, 'EMPTY_RESPONSE');
+        console.warn('[openai] empty completion model=%s status=%d', model, res.status);
+        lastErrorCode = code;
+        lastErrorSummary = `openai:${code}`;
+      } else {
+        const errSnippet = await res.text().catch((readErr) => {
+          console.warn(
+            '[openai] failed reading error body model=%s status=%d reason=%s',
+            model,
+            res.status,
+            sanitizeLogError(readErr)
+          );
+          return '';
+        });
+        const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
+        const code = recordLlmDiagnosticError('openai-fallback', model, res.status, reason);
+        console.warn(
+          '[openai] http failure model=%s status=%d code=%s reason=%s',
+          model,
+          res.status,
+          code,
+          reason
+        );
+        lastErrorCode = code;
+        lastErrorSummary = `openai:${code}`;
+        if (res.status === 401 || res.status === 403) {
+          stopModelLoop = true;
+        }
+      }
+    } catch (err) {
+      const status = extractHttpStatus(err);
+      const isTimeout = controller.signal.aborted && !params.signal?.aborted;
+      const errForDiag = isTimeout ? new Error(`TIMEOUT after ${effectiveTimeoutMs}ms`) : err;
+      const code = recordLlmDiagnosticError('openai-fallback', model, status, errForDiag);
+      console.warn(
+        '[openai] request error model=%s code=%s status=%s timeoutMs=%d reason=%s',
+        model,
+        code,
+        status ?? '-',
+        effectiveTimeoutMs,
+        sanitizeLogError(errForDiag)
+      );
+      lastErrorCode = code;
+      lastErrorSummary = `openai:${code}`;
+      stopModelLoop = true;
+    } finally {
+      clearTimeout(timer);
+      params.signal?.removeEventListener('abort', onOuterAbort);
+    }
+
+    if (stopModelLoop) {
+      break;
+    }
+  }
+
+  return {
+    ok: false,
+    errorCode: lastErrorCode,
+    errorSummary: lastErrorSummary,
+  };
+}
+
 export async function generateChatCompletion(params: {
   userId?: string;
   jobId?: string;
@@ -403,7 +550,7 @@ export async function generateChatCompletion(params: {
   }
   messages.push({ role: 'user', content: params.prompt.slice(0, 12000) });
 
-  // 1. Primary Execution Plane: OmniRoute gateway (strictly capped <= 5s)
+  // 1. Primary Execution Plane: OmniRoute Railway (nawak-auto -> groq/llama-3.3-70b-versatile, <= 5s)
   const omniOut = await callOmniRouteChatCompletion({
     messages,
     temperature,
@@ -429,8 +576,12 @@ export async function generateChatCompletion(params: {
       latencyMs,
     };
   }
+  console.warn(
+    '[llm-router] OmniRoute chat gagal (code=%s), lanjut ke fallback Gemini API',
+    omniOut.errorCode || 'FAILED'
+  );
 
-  // 2. Server-Side Gemini Fallback (valid free-tier Flash models, bounded <= 12s total)
+  // 2. Secondary Fallback: Server-Side Gemini API (GEMINI_MODEL, default gemini-2.5-flash)
   const geminiKey = serverConfig.geminiApiKey;
   if (geminiKey) {
     const controller = new AbortController();
@@ -468,7 +619,7 @@ export async function generateChatCompletion(params: {
       const code = classifyLlmErrorCode(status, err);
       const reason = sanitizeLogError(err);
       console.warn(
-        '[gemini] all fallback models failed code=%s status=%s reason=%s',
+        '[llm-router] Gemini fallback gagal (code=%s status=%s reason=%s), lanjut ke fallback OpenAI API',
         code,
         status ?? '-',
         reason
@@ -488,10 +639,54 @@ export async function generateChatCompletion(params: {
       clearTimeout(timer);
     }
   } else {
-    console.warn('[gemini] skipped fallback: GEMINI_API_KEY not configured');
+    console.warn('[llm-router] Gemini fallback dilewati (NOT_CONFIGURED), lanjut ke fallback OpenAI API');
   }
 
-  // 3. Honest service-unavailable status (no fake template answer boilerplate)
+  // 3. Tertiary Fallback: Official OpenAI API (OPENAI_API_KEY -> OPENAI_MODEL, default gpt-4o-mini)
+  const openAiOut = await callOpenAiChatCompletion({
+    messages,
+    temperature,
+    timeoutMs: 8000,
+  });
+  if (openAiOut.ok && openAiOut.text) {
+    const latencyMs = Date.now() - start;
+    await dataStore.addAuditLog({
+      user_id: params.userId ?? null,
+      job_id: params.jobId ?? null,
+      operation: 'chat.completion',
+      route_source: 'openai-fallback',
+      model_name: openAiOut.model || serverConfig.openaiFallbackModel,
+      latency_ms: latencyMs,
+      status: 'fallback',
+      error_code: null,
+      template_slug: params.templateSlug ?? null,
+    });
+    return {
+      text: openAiOut.text,
+      routeSource: 'openai-fallback',
+      model: openAiOut.model || serverConfig.openaiFallbackModel,
+      latencyMs,
+    };
+  }
+  console.warn(
+    '[llm-router] OpenAI fallback gagal (code=%s), kembali ke local-safe',
+    openAiOut.errorCode || 'FAILED'
+  );
+  if (serverConfig.openaiApiKey) {
+    await dataStore.addAuditLog({
+      user_id: params.userId ?? null,
+      job_id: params.jobId ?? null,
+      operation: 'chat.completion',
+      route_source: 'openai-fallback',
+      model_name: serverConfig.openaiFallbackModel,
+      latency_ms: Date.now() - start,
+      status: 'error',
+      error_code: openAiOut.errorCode || 'FAILED',
+      template_slug: params.templateSlug ?? null,
+    });
+  }
+
+  // 4. Honest service-unavailable status (no fake template answer boilerplate)
   const latencyMs = Date.now() - start;
   return {
     text: 'Maaf, koneksi ke server AI NawakAi belum dapat dijangkau saat ini. Periksa koneksi internet Anda lalu tekan "Coba lagi".',

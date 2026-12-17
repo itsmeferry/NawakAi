@@ -11,8 +11,10 @@ import {
 } from './auth.ts';
 import {
   hasCloudflareImageConfig,
+  hasOpenAiFallbackConfig,
   hasVideoProviderConfig,
   serverConfig,
+  VERIFIED_OMNIROUTE_MODELS,
 } from './config.ts';
 import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
 import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
@@ -197,6 +199,8 @@ export function createBffRouter(): express.Router {
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
       geminiFallbackModel: serverConfig.geminiFallbackModel,
       geminiFallbackModels: serverConfig.geminiFallbackModels,
+      openaiFallbackConfigured: hasOpenAiFallbackConfig(),
+      openaiFallbackModel: serverConfig.openaiFallbackModel,
       omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
       lastLlmErrorCode: llmDiag.lastLlmErrorCode,
       lastLlmErrorProvider: llmDiag.lastLlmErrorProvider,
@@ -205,6 +209,7 @@ export function createBffRouter(): express.Router {
       lastLlmErrorAt: llmDiag.lastLlmErrorAt,
       lastOmniRouteErrorCode: llmDiag.lastOmniRouteErrorCode,
       lastGeminiErrorCode: llmDiag.lastGeminiErrorCode,
+      lastOpenAiErrorCode: llmDiag.lastOpenAiErrorCode,
       lastSuccessProvider: llmDiag.lastSuccessProvider,
       lastSuccessModel: llmDiag.lastSuccessModel,
       lastSuccessAt: llmDiag.lastSuccessAt,
@@ -218,9 +223,12 @@ export function createBffRouter(): express.Router {
       omniRouteConfigured: Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey),
       omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
       omniRouteFallbackModels: serverConfig.omniRouteFallbackModels,
+      verifiedOmniRouteModels: VERIFIED_OMNIROUTE_MODELS,
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
       geminiFallbackModel: serverConfig.geminiFallbackModel,
       geminiFallbackModels: serverConfig.geminiFallbackModels,
+      openaiFallbackConfigured: hasOpenAiFallbackConfig(),
+      openaiFallbackModel: serverConfig.openaiFallbackModel,
       ...llmDiag,
     });
   });

@@ -20,6 +20,16 @@ export const VALID_FREE_TIER_GEMINI_MODELS = [
   'gemini-2.5-flash-lite',
 ] as const;
 
+export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+
+export const VERIFIED_OMNIROUTE_MODELS = [
+  'nawak-auto',
+  'groq/llama-3.3-70b-versatile',
+  'groq/qwen/qwen3-32b',
+  'groq/meta-llama/llama-4-maverick-17b-128e-instruct',
+  'groq/openai/gpt-oss-120b',
+] as const;
+
 export const OMNIROUTE_MIN_TIMEOUT_MS = 2000;
 export const OMNIROUTE_DEFAULT_TIMEOUT_MS = 4500;
 export const OMNIROUTE_MAX_TIMEOUT_MS = 5000;
@@ -65,9 +75,20 @@ export function resolveGeminiFallbackModels(primaryModel?: string): string[] {
 
 export function resolveOmniRouteFallbackModels(primaryModel?: string): string[] {
   const candidate = (primaryModel ?? '').trim();
+  if (candidate === 'gemini/gemini-2.5-flash') {
+    console.warn(
+      '[config] Ignoring unavailable OMNIROUTE_MODEL=%s; using nawak-auto',
+      candidate
+    );
+  }
   const safePrimary =
     candidate && candidate !== 'gemini/gemini-2.5-flash' ? candidate : 'nawak-auto';
   return Array.from(new Set([safePrimary, 'nawak-auto', 'groq/llama-3.3-70b-versatile']));
+}
+
+export function resolveOpenAiModel(raw?: string): string {
+  const candidate = (raw ?? '').trim();
+  return candidate || DEFAULT_OPENAI_MODEL;
 }
 
 export const serverConfig = {
@@ -114,6 +135,21 @@ export const serverConfig = {
     return key;
   },
 
+  get openaiApiKey(): string | null {
+    const key = process.env.OPENAI_API_KEY?.trim();
+    if (!key || key === 'MY_OPENAI_API_KEY') return null;
+    return key;
+  },
+  get openaiBaseUrl(): string {
+    return getEnv('OPENAI_BASE_URL', 'https://api.openai.com/v1').replace(/\/+$/, '');
+  },
+  get openaiFallbackModel(): string {
+    return resolveOpenAiModel(process.env.OPENAI_MODEL);
+  },
+  get openaiFallbackModels(): string[] {
+    return Array.from(new Set([resolveOpenAiModel(process.env.OPENAI_MODEL), DEFAULT_OPENAI_MODEL]));
+  },
+
   supabaseUrl: getEnv('SUPABASE_URL', '').replace(/\/+$/, ''),
   supabaseServiceRoleKey: getEnv('SUPABASE_SERVICE_ROLE_KEY', ''),
   supabaseStorageBucket: getEnv('SUPABASE_STORAGE_BUCKET', 'nawakai-artifacts'),
@@ -147,6 +183,10 @@ export const serverConfig = {
 
 export function hasRealOmniRouteKey(): boolean {
   return Boolean(serverConfig.omniRouteApiKey && serverConfig.omniRouteBaseUrl);
+}
+
+export function hasOpenAiFallbackConfig(): boolean {
+  return Boolean(serverConfig.openaiApiKey);
 }
 
 export function hasCloudflareImageConfig(): boolean {

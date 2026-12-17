@@ -1,6 +1,7 @@
 import {
   callGeminiTextWithFallback,
   callOmniRouteChatCompletion,
+  callOpenAiChatCompletion,
   classifyLlmErrorCode,
   extractHttpStatus,
   recordLlmDiagnosticError,
@@ -67,6 +68,8 @@ const INTERNAL_TERM_PATTERNS: Array<[RegExp, string]> = [
   [/\bOMNIROUTE_BASE_URL\b/g, 'alamat layanan AI'],
   [/\bOMNIROUTE_AGENT_ID\b/g, 'agen layanan'],
   [/\bGEMINI_API_KEY\b/g, 'layanan Gemini'],
+  [/\bOPENAI_API_KEY\b/g, 'layanan OpenAI'],
+  [/\bOPENAI_MODEL\b/g, 'model OpenAI'],
   [/\bVIDEO_API_BASE_URL\b/g, 'layanan render video'],
   [/\bVIDEO_API_KEY\b/g, 'kredensial layanan video'],
   [/\bCLOUDFLARE_ACCOUNT_ID\b/g, 'layanan render gambar'],
@@ -467,7 +470,7 @@ async function runLlmPlannerWithBudget(
 
   const errorParts: string[] = [];
 
-  // 1. Primary Planner: Fast OmniRoute gateway (strictly <= 5s independent budget)
+  // 1. Primary Planner: Fast OmniRoute Railway (nawak-auto -> groq/llama-3.3-70b-versatile, <= 5s)
   if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
     const omniOut = await callOmniRouteChatCompletion({
       temperature: 0.15,
@@ -492,18 +495,23 @@ async function runLlmPlannerWithBudget(
       }
       recordLlmDiagnosticError('omniroute', omniOut.model ?? null, null, 'INVALID_JSON_PLANNER');
       console.warn(
-        '[reasoningEngine] OmniRoute planner returned non-JSON payload model=%s',
+        '[reasoningEngine] OmniRoute planner returned non-JSON payload model=%s, lanjut ke Gemini API',
         omniOut.model ?? '-'
       );
       errorParts.push('omniroute:INVALID_RESPONSE');
     } else if (omniOut.errorSummary) {
+      console.warn(
+        '[reasoningEngine] OmniRoute planner gagal (%s), lanjut ke Gemini API',
+        omniOut.errorSummary
+      );
       errorParts.push(omniOut.errorSummary);
     }
   } else {
+    console.warn('[reasoningEngine] OmniRoute planner dilewati (NOT_CONFIGURED), lanjut ke Gemini API');
     errorParts.push('omniroute:NOT_CONFIGURED');
   }
 
-  // 2. Fallback Planner: Valid free-tier Gemini Flash chain (independent AbortController)
+  // 2. Secondary Planner: Valid free-tier Gemini API (GEMINI_MODEL, default gemini-2.5-flash)
   if (serverConfig.geminiApiKey) {
     const geminiCtrl = new AbortController();
     const geminiTimer = setTimeout(() => geminiCtrl.abort(), 7000);
@@ -527,13 +535,16 @@ async function runLlmPlannerWithBudget(
         };
       }
       recordLlmDiagnosticError('gemini-fallback', res.model, null, 'INVALID_JSON_PLANNER');
-      console.warn('[reasoningEngine] Gemini returned non-JSON planner payload model=%s', res.model);
+      console.warn(
+        '[reasoningEngine] Gemini planner returned non-JSON payload model=%s, lanjut ke OpenAI API',
+        res.model
+      );
       errorParts.push('gemini:INVALID_RESPONSE');
     } catch (err) {
       const status = extractHttpStatus(err);
       const code = classifyLlmErrorCode(status, err);
       console.warn(
-        '[reasoningEngine] Gemini planner failed code=%s status=%s reason=%s',
+        '[reasoningEngine] Gemini planner gagal (code=%s status=%s reason=%s), lanjut ke OpenAI API',
         code,
         status ?? '-',
         sanitizeLogError(err)
@@ -543,8 +554,55 @@ async function runLlmPlannerWithBudget(
       clearTimeout(geminiTimer);
     }
   } else {
-    console.warn('[reasoningEngine] Gemini planner skipped: GEMINI_API_KEY not configured');
+    console.warn('[reasoningEngine] Gemini planner dilewati (NOT_CONFIGURED), lanjut ke OpenAI API');
     errorParts.push('gemini:NOT_CONFIGURED');
+  }
+
+  // 3. Tertiary Planner: Official OpenAI API (OPENAI_API_KEY -> OPENAI_MODEL, default gpt-4o-mini)
+  if (serverConfig.openaiApiKey) {
+    const openAiOut = await callOpenAiChatCompletion({
+      temperature: 0.15,
+      timeoutMs: 6000,
+      responseFormatJson: true,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a fast JSON intent & typo-correction planner for NawakAi. Output valid JSON only.',
+        },
+        { role: 'user', content: plannerPrompt },
+      ],
+    });
+    if (openAiOut.ok && openAiOut.text) {
+      const parsed = parseJsonObjectSafe(openAiOut.text);
+      if (parsed) {
+        return {
+          patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
+          modelUsed: openAiOut.model || serverConfig.openaiFallbackModel,
+          errorSummary: null,
+        };
+      }
+      recordLlmDiagnosticError(
+        'openai-fallback',
+        openAiOut.model ?? null,
+        null,
+        'INVALID_JSON_PLANNER'
+      );
+      console.warn(
+        '[reasoningEngine] OpenAI planner returned non-JSON payload model=%s, fallback ke heuristic',
+        openAiOut.model ?? '-'
+      );
+      errorParts.push('openai:INVALID_RESPONSE');
+    } else if (openAiOut.errorSummary) {
+      console.warn(
+        '[reasoningEngine] OpenAI planner gagal (%s), fallback ke heuristic',
+        openAiOut.errorSummary
+      );
+      errorParts.push(openAiOut.errorSummary);
+    }
+  } else {
+    console.warn('[reasoningEngine] OpenAI planner dilewati (NOT_CONFIGURED), fallback ke heuristic');
+    errorParts.push('openai:NOT_CONFIGURED');
   }
 
   return {

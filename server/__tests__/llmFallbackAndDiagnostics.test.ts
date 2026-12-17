@@ -2,17 +2,23 @@ import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_GEMINI_MODEL,
+  DEFAULT_OPENAI_MODEL,
   OMNIROUTE_DEFAULT_TIMEOUT_MS,
   OMNIROUTE_MAX_TIMEOUT_MS,
+  VERIFIED_OMNIROUTE_MODELS,
+  hasOpenAiFallbackConfig,
   resolveGeminiFallbackModels,
   resolveGeminiModel,
   resolveOmniRouteFallbackModels,
   resolveOmniRouteTimeoutMs,
+  resolveOpenAiModel,
   serverConfig,
 } from '../config.ts';
 import {
   callOmniRouteChatCompletion,
+  callOpenAiChatCompletion,
   classifyLlmErrorCode,
+  generateChatCompletion,
   getLlmDiagnostics,
   resetLlmDiagnostics,
   sanitizeLogError,
@@ -28,6 +34,9 @@ const savedEnv = {
   OMNIROUTE_API_KEY: process.env.OMNIROUTE_API_KEY,
   OMNIROUTE_TIMEOUT_MS: process.env.OMNIROUTE_TIMEOUT_MS,
   OMNIROUTE_MODEL: process.env.OMNIROUTE_MODEL,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  OPENAI_MODEL: process.env.OPENAI_MODEL,
+  OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
 };
 
 afterEach(() => {
@@ -40,7 +49,7 @@ afterEach(() => {
   }
 });
 
-describe('server/config valid Gemini models & short OmniRoute timeout', () => {
+describe('server/config valid Gemini, OmniRoute & OpenAI models + timeout', () => {
   it('defaults GEMINI_MODEL to active free-tier gemini-2.5-flash and rejects gemini-4-hydrogen', () => {
     delete process.env.GEMINI_MODEL;
     assert.equal(serverConfig.geminiFallbackModel, DEFAULT_GEMINI_MODEL);
@@ -60,7 +69,7 @@ describe('server/config valid Gemini models & short OmniRoute timeout', () => {
     ]);
   });
 
-  it('caps OmniRoute timeout strictly to <= 5000ms and excludes nonexistent gemini/gemini-2.5-flash', () => {
+  it('uses verified Railway OmniRoute models and caps timeout <= 5000ms', () => {
     assert.equal(resolveOmniRouteTimeoutMs(undefined), OMNIROUTE_DEFAULT_TIMEOUT_MS);
     assert.equal(resolveOmniRouteTimeoutMs('30000'), OMNIROUTE_MAX_TIMEOUT_MS);
     assert.equal(resolveOmniRouteTimeoutMs('500'), 2000);
@@ -69,13 +78,37 @@ describe('server/config valid Gemini models & short OmniRoute timeout', () => {
     process.env.OMNIROUTE_TIMEOUT_MS = '25000';
     assert.equal(serverConfig.omniRouteTimeoutMs, 5000);
 
+    assert.equal(VERIFIED_OMNIROUTE_MODELS.includes('nawak-auto'), true);
+    assert.equal(VERIFIED_OMNIROUTE_MODELS.includes('groq/llama-3.3-70b-versatile'), true);
+    assert.equal(
+      (VERIFIED_OMNIROUTE_MODELS as readonly string[]).includes('gemini/gemini-2.5-flash'),
+      false
+    );
+
     const omniModels = resolveOmniRouteFallbackModels('gemini/gemini-2.5-flash');
     assert.equal(omniModels.includes('gemini/gemini-2.5-flash'), false);
     assert.deepEqual(omniModels, ['nawak-auto', 'groq/llama-3.3-70b-versatile']);
   });
+
+  it('resolves OpenAI fallback config and defaults OPENAI_MODEL to gpt-4o-mini', () => {
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_MODEL;
+    assert.equal(hasOpenAiFallbackConfig(), false);
+    assert.equal(serverConfig.openaiFallbackModel, DEFAULT_OPENAI_MODEL);
+    assert.equal(resolveOpenAiModel(undefined), 'gpt-4o-mini');
+
+    process.env.OPENAI_API_KEY = 'MY_OPENAI_API_KEY';
+    assert.equal(hasOpenAiFallbackConfig(), false);
+
+    process.env.OPENAI_API_KEY = 'sk-proj-test-openai-key-1234567890';
+    process.env.OPENAI_MODEL = 'gpt-4.1-mini';
+    assert.equal(hasOpenAiFallbackConfig(), true);
+    assert.equal(serverConfig.openaiFallbackModel, 'gpt-4.1-mini');
+    assert.deepEqual(serverConfig.openaiFallbackModels, ['gpt-4.1-mini', 'gpt-4o-mini']);
+  });
 });
 
-describe('server/omnirouteClient error sanitization, logging & diagnostics', () => {
+describe('server/omnirouteClient 3-tier routing, sanitization & diagnostics', () => {
   it('scrubs bearer tokens and API keys from error logs', () => {
     const cleaned = sanitizeLogError(
       new Error(
@@ -144,6 +177,73 @@ describe('server/omnirouteClient error sanitization, logging & diagnostics', () 
     assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, 'TIMEOUT');
   });
 
+  it('falls back from OmniRoute -> Gemini -> OpenAI API in generateChatCompletion', async () => {
+    process.env.OMNIROUTE_API_KEY = 'sk-valid-omni-key-123456789012345';
+    delete process.env.GEMINI_API_KEY;
+    process.env.OPENAI_API_KEY = 'sk-proj-secret-openai-key-never-log-123456';
+    delete process.env.OPENAI_MODEL;
+
+    const warnings: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map((a) => String(a)).join(' '));
+    };
+
+    const calledUrls: string[] = [];
+    const calledModels: string[] = [];
+
+    globalThis.fetch = async (url, init) => {
+      const target = String(url);
+      calledUrls.push(target);
+      const parsedBody = init?.body ? JSON.parse(String(init.body)) : {};
+      calledModels.push(String(parsedBody.model || ''));
+
+      if (target.includes('omniroute')) {
+        return new Response('Upstream error', { status: 503, statusText: 'Service Unavailable' });
+      }
+      if (target.includes('api.openai.com/v1/chat/completions')) {
+        return new Response(
+          JSON.stringify({
+            model: 'gpt-4o-mini',
+            choices: [{ message: { content: 'Halo dari OpenAI fallback!' } }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    };
+
+    const out = await generateChatCompletion({ prompt: 'Halo NawakAi' });
+    assert.equal(out.routeSource, 'openai-fallback');
+    assert.equal(out.model, 'gpt-4o-mini');
+    assert.equal(out.text, 'Halo dari OpenAI fallback!');
+    assert.deepEqual(calledModels, ['nawak-auto', 'groq/llama-3.3-70b-versatile', 'gpt-4o-mini']);
+    assert.ok(calledUrls.some((u) => u.includes('api.openai.com/v1/chat/completions')));
+    assert.ok(warnings.some((w) => w.includes('503')));
+    assert.equal(warnings.some((w) => w.includes('sk-proj-secret-openai')), false);
+    assert.equal(getLlmDiagnostics().lastSuccessProvider, 'openai-fallback');
+    assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, 'HTTP_503');
+  });
+
+  it('records lastOpenAiErrorCode safely when OpenAI fails', async () => {
+    process.env.OPENAI_API_KEY = 'sk-proj-secret-openai-key-never-log-123456';
+    const warnings: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map((a) => String(a)).join(' '));
+    };
+
+    globalThis.fetch = async () =>
+      new Response('Invalid Bearer sk-proj-secret-openai-key-never-log-123456', { status: 401 });
+
+    const res = await callOpenAiChatCompletion({
+      messages: [{ role: 'user', content: 'halo' }],
+      temperature: 0.2,
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'HTTP_401');
+    assert.equal(getLlmDiagnostics().lastOpenAiErrorCode, 'HTTP_401');
+    assert.equal(warnings.some((w) => w.includes('sk-proj-secret-openai')), false);
+  });
+
   it('classifies error codes consistently', () => {
     assert.equal(classifyLlmErrorCode(429, new Error('quota exceeded')), 'HTTP_429');
     assert.equal(classifyLlmErrorCode(null, new DOMException('aborted', 'AbortError')), 'TIMEOUT');
@@ -151,15 +251,20 @@ describe('server/omnirouteClient error sanitization, logging & diagnostics', () 
   });
 });
 
-describe('server/reasoningEngine & webSearch planner fallback & diagnostics', () => {
-  it('succeeds via OmniRoute planner and returns source=llm-planner without plannerError', async () => {
+describe('server/reasoningEngine & webSearch planner 3-tier fallback & diagnostics', () => {
+  it('succeeds via OpenAI fallback planner when OmniRoute fails and Gemini is unset', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-valid-shape-test-key-1234567890';
     delete process.env.GEMINI_API_KEY;
+    process.env.OPENAI_API_KEY = 'sk-proj-test-openai-key-1234567890';
+    console.warn = () => {};
 
-    globalThis.fetch = async () =>
-      new Response(
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('omniroute')) {
+        return new Response('Gateway Timeout', { status: 504 });
+      }
+      return new Response(
         JSON.stringify({
-          model: 'groq/llama-3.3-70b-versatile',
+          model: 'gpt-4o-mini',
           choices: [
             {
               message: {
@@ -178,34 +283,43 @@ describe('server/reasoningEngine & webSearch planner fallback & diagnostics', ()
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
+    };
 
     const plan = await planUserRequest({ prompt: 'tulung golekno info wisata utab' });
     assert.equal(plan.source, 'llm-planner');
     assert.equal(plan.intent, 'research');
     assert.equal(plan.plannerError, undefined);
-    assert.equal(getLlmDiagnostics().lastSuccessProvider, 'omniroute');
+    assert.equal(getLlmDiagnostics().lastSuccessProvider, 'openai-fallback');
+    assert.equal(getLlmDiagnostics().lastSuccessModel, 'gpt-4o-mini');
   });
 
   it('exposes safe plannerError on heuristic fallback and logs warning on search errors', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-valid-shape-test-key-1234567890';
     delete process.env.GEMINI_API_KEY;
+    process.env.OPENAI_API_KEY = 'sk-proj-test-openai-key-1234567890';
     const warnings: string[] = [];
     console.warn = (...args: unknown[]) => {
       warnings.push(args.map((a) => String(a)).join(' '));
     };
 
-    globalThis.fetch = async () => new Response('Bad Gateway', { status: 502 });
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('api.openai.com')) {
+        return new Response('Rate limited', { status: 429 });
+      }
+      return new Response('Bad Gateway', { status: 502 });
+    };
 
     const plan = await planUserRequest({ prompt: 'tulung golekno info wisata utab' });
     assert.equal(plan.source, 'heuristic');
     assert.ok(plan.plannerError);
-    assert.equal(plan.plannerError?.includes('HTTP_502'), true);
-    assert.equal(plan.plannerError?.includes('GEMINI_API_KEY'), false);
+    assert.equal(plan.plannerError?.includes('omniroute:HTTP_502'), true);
+    assert.equal(plan.plannerError?.includes('openai:HTTP_429'), true);
+    assert.equal(plan.plannerError?.includes('OPENAI_API_KEY'), false);
 
     const research = await runLiveWebResearch({ query: 'wisata kota batu' });
     assert.equal(research.routeSource, 'local-safe');
     assert.ok(warnings.some((w) => w.includes('[omniroute-search]') && w.includes('502')));
-    assert.equal(getLlmDiagnostics().lastLlmErrorCode, 'HTTP_502');
+    assert.equal(getLlmDiagnostics().lastOpenAiErrorCode, 'HTTP_429');
     assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, 'HTTP_502');
   });
 });
