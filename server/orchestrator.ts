@@ -192,7 +192,7 @@ export async function runMultiAgentOrchestrator(params: {
     const { telemetry, quality } = skillActivation;
     trace.push({
       agent: 'Planner',
-      action: `Skill Intelligence: stack=${quality.stack}; selected=${telemetry.selectedCount}; loaded=${telemetry.loadedCount}; failed=${telemetry.failedCount}; excluded=${telemetry.excludedCount}; conflicts=${telemetry.conflictCount}; relevance=${quality.relevanceScore}%.`,
+      action: `Skill Intelligence: stack=${quality.stack}; selected=${telemetry.selectedCount}; loaded=${telemetry.loadedCount}; failed=${telemetry.failedCount}; excluded=${telemetry.excludedCount}; conflicts=${telemetry.conflictCount}; compatibility=${quality.compatibilityScore}%.`,
       status: quality.status === 'degraded' ? 'retried' : 'done',
       durationMs: 1,
     });
