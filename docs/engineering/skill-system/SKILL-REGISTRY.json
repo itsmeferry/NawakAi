@@ -16,7 +16,11 @@
     "target": "Google AI Studio / Gemini task-context adaptation",
     "native_ai_studio_installer": false,
     "content_strategy": "reference upstream skills and retrieve selected SKILL.md on demand; do not vendor the entire catalog",
-    "activation": "task-scoped"
+    "activation": "task-scoped",
+    "skill_catalog_path": "docs/engineering/skill-system/AAS-SKILL-CATALOG.json",
+    "runtime_resolver": "server/aasSkillResolver.ts",
+    "max_skills_per_task": 3,
+    "skill_content_policy": "Fetch only selected SKILL.md entrypoints from pinned upstream release; do not fetch linked resources or execute scripts"
   },
   "packs": [
     {
