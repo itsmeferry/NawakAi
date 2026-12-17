@@ -122,7 +122,7 @@ describe('NawakAi task-scoped AAS skill activation', () => {
   });
 
   it('does not treat short tokens such as "ui" as substrings inside unrelated words', () => {
-    const plan = planSkillActivation('Build a small utility script', 'studio');
+    const plan = planSkillActivation('Build a small utility script in Python', 'studio');
     assert.equal(
       plan.selectedPacks.some((pack) => pack.packId === 'aas-product-design-studio'),
       false
