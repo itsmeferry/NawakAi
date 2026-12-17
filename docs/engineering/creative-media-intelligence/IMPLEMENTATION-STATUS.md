@@ -45,7 +45,8 @@ The repository already contains these media-related components:
 ## Validation state
 
 - Unit tests for media signature helpers, strict Base64 validation and bounded response streaming were added to the existing Node test suite.
-- Android CI is triggered by PR updates; the latest run must complete before claiming the changes pass CI.
+- Android CI run [#50042818519](https://github.com/itsmeferry/NawakAi/actions/runs/50042818519): Web Preview type-check, media/AAS test suite and production Vite build passed; Android assembly was still running at the time of this update.
+- The passing Web Preview job validates the bounded streaming and media signature tests on commit `829f525fcb5d516741d8fa217e41a363f699f6ba`; Android packaging is not yet confirmed.
 - No live provider call, production deployment, billing change, database migration or merge was performed.
 
 ## Next execution order
