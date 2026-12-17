@@ -171,7 +171,16 @@ export interface OnboardingState {
   permissionExplainerAck: boolean;
 }
 
-export type ComposerToolMode = 'image' | 'video' | 'canvas' | 'research' | 'learning';
+export type ComposerToolMode =
+  | 'image'
+  | 'video'
+  | 'canvas'
+  | 'research'
+  | 'learning'
+  | 'pdf'
+  | 'summarize'
+  | 'studio'
+  | 'task_plan';
 
 export type WorkflowType = 'casual_chat' | 'light_task' | 'studio_handoff';
 export type ComboTier = 'combo-fast' | 'combo-structured' | 'combo-builder';
@@ -463,11 +472,16 @@ export interface SkillItem {
 export interface LibraryItem {
   id: string;
   title: string;
-  kind: 'document' | 'code' | 'image' | 'brief';
+  kind: 'document' | 'code' | 'image' | 'brief' | 'video';
   sourceSurface: 'Ngobrol' | 'Studio' | 'Voice';
   createdAt: string;
   sizeLabel: string;
   content: string;
+  previewUrl?: string;
+  downloadUrl?: string;
+  mimeType?: string;
+  projectId?: string;
+  conversationId?: string;
 }
 
 export interface AppUpdateInfo {

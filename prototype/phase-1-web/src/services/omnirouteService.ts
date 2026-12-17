@@ -11,14 +11,35 @@ import type {
   ThinkingStep,
 } from '../types/nawakai';
 import { generateLocalAssistantPayload } from './intentRouter';
-import { BffApiError, bffClient, resolveBffMediaUrl, type BffCitation } from './bffClient';
+import {
+  BffApiError,
+  bffClient,
+  resolveBffMediaUrl,
+  type BffCitation,
+  type BffReasoningPlan,
+} from './bffClient';
 import { classifyWorkflow, type WorkflowRouteDecision } from './workflowRouter';
 
 export function stripMediaMentionPrefix(raw: string): string {
   return raw
-    .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\b/gi, ' ')
+    .replace(
+      /(?:^|\s)@(?:risetweb|buatgambar|buatvideo|buatpdf|ringkasdokumen|studiobuilder|rencanatugas)\b/gi,
+      ' '
+    )
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function scrubClientInternalTerms(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/\bOMNIROUTE_[A-Z0-9_]+\b/g, 'pengaturan layanan AI')
+    .replace(/\bGEMINI_API_KEY\b/g, 'layanan Gemini')
+    .replace(/\bVIDEO_API_[A-Z0-9_]+\b/g, 'layanan render video')
+    .replace(/\bCLOUDFLARE_[A-Z0-9_]+\b/g, 'layanan render gambar')
+    .replace(/\b002_prompt_templates\.sql\b/gi, 'pustaka prompt')
+    .replace(/\bprompt_templates\b/gi, 'template asisten')
+    .replace(/`\.env`|(^|[\s('"])\.env(?=$|[\s'"),.;:!?])/g, '$1konfigurasi server');
 }
 
 export const PUBLIC_OMNIROUTE_RAILWAY_URL = 'https://omniroute-app-production-0845945b.up.railway.app/v1';
@@ -771,12 +792,102 @@ export async function sendChatViaOmniRoute(params: {
   const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
 
   const safeHistory = (params.history ?? []).slice(-6);
-  const promptLower = params.prompt.toLowerCase();
+  const cleanPrompt = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
+  const promptLower = cleanPrompt.toLowerCase();
   const imageAtt = attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl));
 
-  // 0a. Video Generation Mode (Explicit toolMode === 'video' OR clear natural video intent)
-  if (params.toolMode === 'video' || (!params.toolMode && isVideoGenerationIntent(promptLower))) {
-    const cleanVideoPrompt = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
+  // Layer 1: Fast Structured Reasoning Planner (<=2.6s timeout, graceful fallback to Layer 2 regex/heuristic)
+  let reasoningPlan: BffReasoningPlan | null = null;
+  if (!params.signal?.aborted) {
+    try {
+      const planned = await bffClient.planReasoning(
+        {
+          prompt: cleanPrompt,
+          history: safeHistory,
+          attachments: attachments.map((a) => ({
+            name: a.name,
+            type: a.type,
+            previewSummary: a.previewSummary,
+          })),
+          activeSkill: params.toolMode ?? null,
+          surface: 'NGOBROL',
+        },
+        params.signal
+      );
+      reasoningPlan = planned.plan ?? null;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
+        throw err;
+      }
+      reasoningPlan = null;
+    }
+  }
+
+  // Ask 1 concise natural question when prompt is genuinely ambiguous and no explicit skill/attachment is set
+  if (
+    reasoningPlan?.clarificationNeeded &&
+    reasoningPlan.clarificationQuestion &&
+    !params.toolMode &&
+    attachments.length === 0
+  ) {
+    const clarifySteps: ThinkingStep[] = (
+      reasoningPlan.thinkingPlan.length > 0
+        ? reasoningPlan.thinkingPlan
+        : ['Memeriksa kejelasan maksud permintaan']
+    )
+      .slice(0, 2)
+      .map((title, idx) => ({
+        id: `clarify-${idx + 1}`,
+        kind: idx === 0 ? 'intent' : 'compose',
+        title,
+        detail: title,
+      }));
+    return {
+      content: scrubClientInternalTerms(reasoningPlan.clarificationQuestion),
+      workflow: 'casual_chat',
+      comboTier: 'combo-fast',
+      routeSource: 'omniroute',
+      routeLabel: 'Klarifikasi Singkat',
+      thinkingSteps: clarifySteps,
+      thinkingSummary: 'Meminta detail singkat',
+    };
+  }
+
+  const effectiveToolMode: ComposerToolMode | null =
+    params.toolMode ??
+    (reasoningPlan &&
+    ['research', 'image', 'video', 'pdf', 'summarize', 'task_plan', 'studio'].includes(
+      reasoningPlan.intent
+    )
+      ? (reasoningPlan.intent as ComposerToolMode)
+      : null);
+
+  const effectiveDecision = classifyWorkflow(reasoningPlan?.normalizedPrompt || cleanPrompt, {
+    toolMode: effectiveToolMode,
+    attachments,
+    routingStrategy,
+    language: params.language,
+    nickname: params.nickname,
+    personalIntelligence,
+  });
+
+  const resolvedToolPrompt = (reasoningPlan?.toolPrompt || cleanPrompt).trim();
+  const applyPlanSteps = (fallbackSteps: ThinkingStep[]): ThinkingStep[] => {
+    if (!reasoningPlan?.thinkingPlan?.length) return fallbackSteps;
+    return reasoningPlan.thinkingPlan.slice(0, 4).map((title, idx, arr) => ({
+      id: `plan-step-${idx + 1}`,
+      kind: idx === 0 ? 'intent' : idx === arr.length - 1 ? 'compose' : 'tool',
+      title,
+      detail: title,
+    }));
+  };
+
+  // 0a. Video Generation Mode (Explicit toolMode === 'video' OR Layer 1/2 video intent)
+  if (
+    effectiveToolMode === 'video' ||
+    (!effectiveToolMode && isVideoGenerationIntent(promptLower))
+  ) {
+    const cleanVideoPrompt = stripMediaMentionPrefix(resolvedToolPrompt) || cleanPrompt;
     try {
       params.onStepProgress?.(1, 'Menjalankan render video AI');
       const created = await bffClient.generateVideo(
@@ -881,10 +992,10 @@ export async function sendChatViaOmniRoute(params: {
 
   // 0b. Image Generation / Edit Mode via BFF (no fake SVG fallback)
   if (
-    params.toolMode === 'image' ||
-    (!params.toolMode && isImageGenerationIntent(promptLower, Boolean(imageAtt)))
+    effectiveToolMode === 'image' ||
+    (!effectiveToolMode && isImageGenerationIntent(promptLower, Boolean(imageAtt)))
   ) {
-    const cleanImagePrompt = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
+    const cleanImagePrompt = stripMediaMentionPrefix(resolvedToolPrompt) || cleanPrompt;
     try {
       params.onStepProgress?.(1, 'Merender gambar beresolusi tinggi');
       const { image } = imageAtt?.previewDataUrl
@@ -930,13 +1041,15 @@ export async function sendChatViaOmniRoute(params: {
             ? err.message
             : 'Gagal membuat gambar di server. Periksa konfigurasi atau coba lagi sebentar lagi.';
       return {
-        content: message,
-        workflow: decision.workflow,
-        comboTier: decision.comboTier,
+        content: scrubClientInternalTerms(message),
+        workflow: effectiveDecision.workflow,
+        comboTier: effectiveDecision.comboTier,
         routeSource: 'gemini-direct',
         routeLabel: 'Layanan Gambar',
-        lightTaskSubtype: decision.lightTaskSubtype,
-        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'image'),
+        lightTaskSubtype: effectiveDecision.lightTaskSubtype,
+        thinkingSteps: applyPlanSteps(
+          buildRouteThinkingSteps(effectiveDecision, 'gemini-direct', attachments, 'image')
+        ),
         thinkingSummary: 'Gagal membuat gambar',
         isError: true,
       };
@@ -944,22 +1057,24 @@ export async function sendChatViaOmniRoute(params: {
   }
 
   // 0c. Live Web Search & Verified Citations via BFF
-  if (params.toolMode === 'research') {
+  if (effectiveToolMode === 'research') {
     try {
       params.onStepProgress?.(1, 'Menelusuri referensi terverifikasi');
-      const research = await bffClient.researchSearch(params.prompt);
+      const research = await bffClient.researchSearch(resolvedToolPrompt || cleanPrompt);
       params.onStepProgress?.(2, 'Menyusun ringkasan beserta kutipan');
       return {
-        content: research.summary,
-        workflow: decision.workflow,
-        comboTier: decision.comboTier,
+        content: scrubClientInternalTerms(research.summary),
+        workflow: effectiveDecision.workflow,
+        comboTier: effectiveDecision.comboTier,
         routeSource: research.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
         routeLabel:
           research.citations.length > 0
             ? `Riset Web · ${research.citations.length} sumber terverifikasi`
             : 'Riset Mendalam',
-        lightTaskSubtype: decision.lightTaskSubtype,
-        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'research'),
+        lightTaskSubtype: effectiveDecision.lightTaskSubtype,
+        thinkingSteps: applyPlanSteps(
+          buildRouteThinkingSteps(effectiveDecision, 'gemini-direct', attachments, 'research')
+        ),
         thinkingSummary: `Riset selesai (${research.citations.length} sumber)`,
         citations: research.citations,
       };
@@ -1015,28 +1130,37 @@ export async function sendChatViaOmniRoute(params: {
     }
   }
 
-  // 0c. Wave 1/2 — BFF Control Plane Chat
+  // 0d. Wave 1/2 — BFF Control Plane Chat (with auto prompts.chat enrichment + PDF/Summarize artifacts)
   if (!params.signal?.aborted) {
     try {
       const bffRes = await bffClient.chatCompletion({
         prompt: enrichedPrompt,
-        systemInstruction: decision.systemPrompt,
+        systemInstruction: effectiveDecision.systemPrompt,
         history: safeHistory,
-        comboTier: decision.comboTier,
+        comboTier: effectiveDecision.comboTier,
         suggestionId: params.suggestionId,
+        intent: effectiveToolMode ?? reasoningPlan?.intent ?? 'chat',
+        surface: 'NGOBROL',
         signal: params.signal,
       });
       if (bffRes.text && bffRes.routeSource !== 'local-safe') {
-        const codeBlock = extractFirstCodeBlock(bffRes.text);
+        const cleanReply = scrubClientInternalTerms(bffRes.text);
+        const codeBlock = extractFirstCodeBlock(cleanReply);
         let artifact: ArtifactSummary | undefined;
 
         const docMatch = promptLower.match(/\b(pdf|docx|xlsx|csv)\b/);
-        if (docMatch && /(buat|ekspor|export|generate|unduh|download|jadikan|simpan)/.test(promptLower)) {
-          const fmt = docMatch[1] as 'pdf' | 'docx' | 'xlsx' | 'csv';
+        const wantsPdfTool = effectiveToolMode === 'pdf';
+        if (
+          wantsPdfTool ||
+          (docMatch && /(buat|ekspor|export|generate|unduh|download|jadikan|simpan)/.test(promptLower))
+        ) {
+          const fmt = wantsPdfTool
+            ? 'pdf'
+            : (docMatch?.[1] as 'pdf' | 'docx' | 'xlsx' | 'csv');
           try {
             const docRes = await bffClient.generateDocument({
-              title: params.prompt.slice(0, 48),
-              content: bffRes.text,
+              title: (resolvedToolPrompt || cleanPrompt).slice(0, 48),
+              content: cleanReply,
               format: fmt,
             });
             artifact = {
@@ -1044,7 +1168,7 @@ export async function sendChatViaOmniRoute(params: {
               title: docRes.artifact.title,
               kind: 'document',
               summary: docRes.artifact.summary,
-              previewContent: bffRes.text,
+              previewContent: cleanReply,
               format: fmt,
               downloadUrl: bffClient.resolveDownloadUrl(docRes.artifact.downloadUrl),
               sizeLabel: docRes.artifact.sizeLabel,
@@ -1053,21 +1177,32 @@ export async function sendChatViaOmniRoute(params: {
           } catch {
             // Optional doc generation error must not block text reply
           }
+        } else if (effectiveToolMode === 'summarize') {
+          artifact = {
+            id: `art-sum-${Date.now()}`,
+            title: `Ringkasan-${(resolvedToolPrompt || cleanPrompt).slice(0, 24).replace(/\s+/g, '-')}.md`,
+            kind: 'document',
+            summary: 'Ringkasan terstruktur otomatis dari NawakAi.',
+            previewContent: cleanReply,
+            format: 'md',
+          };
         }
 
         return {
-          content: bffRes.text,
-          workflow: decision.workflow,
-          comboTier: decision.comboTier,
+          content: cleanReply,
+          workflow: effectiveDecision.workflow,
+          comboTier: effectiveDecision.comboTier,
           routeSource: bffRes.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
-          routeLabel: `${decision.label} · ${bffRes.latencyMs} ms`,
-          lightTaskSubtype: decision.lightTaskSubtype,
-          thinkingSteps: buildRouteThinkingSteps(
-            decision,
-            bffRes.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
-            attachments
+          routeLabel: `${effectiveDecision.label} · ${bffRes.latencyMs} ms`,
+          lightTaskSubtype: effectiveDecision.lightTaskSubtype,
+          thinkingSteps: applyPlanSteps(
+            buildRouteThinkingSteps(
+              effectiveDecision,
+              bffRes.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
+              attachments
+            )
           ),
-          thinkingSummary: `${decision.label} · Selesai (${bffRes.latencyMs} ms)`,
+          thinkingSummary: `${effectiveDecision.label} · Selesai (${bffRes.latencyMs} ms)`,
           codeBlock,
           artifact,
         };

@@ -64,12 +64,18 @@ import {
   setMemoryConsent,
   updateMemory,
 } from './memoryStore.ts';
-import { buildContextualStudioSteps, runMultiAgentOrchestrator } from './orchestrator.ts';
+import { buildContextualStudioSteps, runMultiAgentOrchestrator, type ExecutionMode } from './orchestrator.ts';
 import {
   listNotificationHistory,
   registerPushDevice,
   sendPushNotification,
 } from './pushService.ts';
+import {
+  pickBestAutoTemplate,
+  planUserRequest,
+  scrubInternalText,
+  type ReasoningIntent,
+} from './reasoningEngine.ts';
 import { buildAccountExportPayload, runSecurityAudit } from './securityAudit.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 
@@ -426,6 +432,51 @@ export function createBffRouter(): express.Router {
     res.status(201).json({ message: saved });
   });
 
+  // Layer 1 Structured Reasoning Planner + Auto prompts.chat selector
+  router.post('/reasoning/plan', optionalAuth, async (req: AuthedRequest, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    if (!prompt) {
+      res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt tidak boleh kosong.' });
+      return;
+    }
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history
+          .filter(
+            (h: unknown): h is { role: 'user' | 'assistant'; content: string } =>
+              Boolean(h) &&
+              typeof h === 'object' &&
+              ((h as { role?: unknown }).role === 'user' ||
+                (h as { role?: unknown }).role === 'assistant') &&
+              typeof (h as { content?: unknown }).content === 'string'
+          )
+          .slice(-6)
+      : [];
+    const attachments = Array.isArray(req.body?.attachments)
+      ? req.body.attachments
+          .filter(
+            (a: unknown): a is { name: string; type: string; previewSummary?: string } =>
+              Boolean(a) &&
+              typeof a === 'object' &&
+              typeof (a as { name?: unknown }).name === 'string'
+          )
+          .slice(0, 6)
+      : [];
+    const surface = req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL';
+    const activeSkill =
+      typeof req.body?.activeSkill === 'string' && req.body.activeSkill.trim()
+        ? req.body.activeSkill.trim()
+        : null;
+
+    const plan = await planUserRequest({
+      prompt,
+      history,
+      attachments,
+      activeSkill,
+      surface,
+    });
+    res.json({ plan });
+  });
+
   // Live Chat Completion (supports both authenticated & guest preview)
   router.post('/chat/completions', optionalAuth, async (req: AuthedRequest, res) => {
     const userId = req.auth?.sub || 'anon-preview';
@@ -455,10 +506,21 @@ export function createBffRouter(): express.Router {
       return;
     }
 
+    const intentHint =
+      typeof req.body?.intent === 'string' ? (req.body.intent as ReasoningIntent) : 'chat';
+    const autoTemplate = !req.body?.suggestionId
+      ? await pickBestAutoTemplate({
+          prompt,
+          intent: intentHint,
+          surface: req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL',
+        })
+      : null;
+
     const enriched = await enrichSystemInstructionWithSuggestion({
       suggestionId: req.body?.suggestionId,
       systemInstruction:
         typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+      autoTemplate,
     });
 
     const result = await generateChatCompletion({
@@ -469,7 +531,11 @@ export function createBffRouter(): express.Router {
       comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
     });
 
-    res.json(result);
+    res.json({
+      ...result,
+      text: scrubInternalText(result.text),
+      appliedTemplateSlug: enriched.appliedTemplateSlug,
+    });
   });
 
   // SSE Streaming Chat Endpoint
@@ -486,15 +552,29 @@ export function createBffRouter(): express.Router {
     res.flushHeaders?.();
 
     try {
+      const autoTemplate = !req.body?.suggestionId
+        ? await pickBestAutoTemplate({
+            prompt,
+            intent: 'chat',
+            surface: req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL',
+          })
+        : null;
+      const enriched = await enrichSystemInstructionWithSuggestion({
+        suggestionId: req.body?.suggestionId,
+        systemInstruction:
+          typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+        autoTemplate,
+      });
+
       const result = await generateChatCompletion({
         userId: req.auth?.sub,
         prompt,
-        systemInstruction:
-          typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+        systemInstruction: enriched.systemInstruction || undefined,
         history: Array.isArray(req.body?.history) ? req.body.history : [],
         comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
       });
-      const words = result.text.split(/(\s+)/);
+      const safeText = scrubInternalText(result.text);
+      const words = safeText.split(/(\s+)/);
       for (let i = 0; i < words.length; i += 4) {
         const delta = words.slice(i, i + 4).join('');
         res.write(`data: ${JSON.stringify({ delta })}\n\n`);
@@ -887,7 +967,7 @@ export function createBffRouter(): express.Router {
     if (!hasVideoProviderConfig()) {
       res.status(503).json({
         error: 'VIDEO_PROVIDER_UNCONFIGURED',
-        message: 'Layanan pembuatan video belum dikonfigurasi di server. Atur VIDEO_API_BASE_URL dan VIDEO_API_KEY pada environment server.',
+        message: 'Layanan pembuatan video belum aktif di server saat ini. Silakan coba lagi nanti.',
       });
       return;
     }
@@ -1097,14 +1177,21 @@ export function createBffRouter(): express.Router {
     const requestedMode = ['ngobrol', 'studio', 'research', 'voice'].includes(req.body?.mode)
       ? req.body.mode
       : undefined;
+    const executionMode: ExecutionMode | undefined =
+      req.body?.executionMode === 'nawak_clone_11_stage'
+        ? 'nawak_clone_11_stage'
+        : req.body?.executionMode === 'fast_agent' || req.body?.executionMode === 'agentic_full'
+          ? req.body.executionMode
+          : undefined;
     const result = await runMultiAgentOrchestrator({
       userId: req.auth?.sub || 'anon-preview',
       prompt,
       requestedMode,
+      executionMode,
     });
     res.json({
       ...result,
-      steps: buildContextualStudioSteps(prompt),
+      steps: buildContextualStudioSteps(prompt, executionMode),
     });
   });
 
@@ -1117,6 +1204,12 @@ export function createBffRouter(): express.Router {
     const requestedMode = ['ngobrol', 'studio', 'research', 'voice'].includes(req.body?.mode)
       ? req.body.mode
       : 'studio';
+    const executionMode: ExecutionMode | undefined =
+      req.body?.executionMode === 'nawak_clone_11_stage'
+        ? 'nawak_clone_11_stage'
+        : req.body?.executionMode === 'fast_agent' || req.body?.executionMode === 'agentic_full'
+          ? req.body.executionMode
+          : undefined;
 
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -1128,13 +1221,13 @@ export function createBffRouter(): express.Router {
       res.write(`data: ${JSON.stringify(payload)}\n\n`);
     };
 
-    const steps = buildContextualStudioSteps(prompt);
+    const steps = buildContextualStudioSteps(prompt, executionMode);
     const startedAt = Date.now();
     let currentIndex = 0;
     sendEvent('steps', { steps });
     sendEvent('step', { index: 0, label: steps[0], status: 'active' });
 
-    const intervalMs = steps.length > 5 ? 700 : 1000;
+    const intervalMs = steps.length > 5 ? 650 : 1000;
     const progressTimer = setInterval(() => {
       if (currentIndex + 1 < steps.length - 1) {
         sendEvent('step', { index: currentIndex, label: steps[currentIndex], status: 'done' });
@@ -1148,6 +1241,7 @@ export function createBffRouter(): express.Router {
         userId: req.auth?.sub || 'anon-preview',
         prompt,
         requestedMode,
+        executionMode,
         onPhase: (phase) => {
           if (phase === 'qa' && steps.length >= 2) {
             const qaIdx = steps.length - 1;
@@ -1170,7 +1264,9 @@ export function createBffRouter(): express.Router {
       });
     } catch (err) {
       clearInterval(progressTimer);
-      const message = err instanceof Error ? err.message : 'Gagal memproses di server Studio.';
+      const message = scrubInternalText(
+        err instanceof Error ? err.message : 'Gagal memproses di server Studio.'
+      );
       sendEvent('error', { message });
     } finally {
       res.end();

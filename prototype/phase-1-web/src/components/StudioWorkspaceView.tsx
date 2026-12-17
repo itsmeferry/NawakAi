@@ -996,26 +996,19 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   }, [activeLanguage, isDictating, onToast, reducedMotion]);
 
   const isWorkspaceExpanded = isWorkspaceMultiline;
-  const showModePill =
-    hasPreviewableOutput && !isGenerating && !composerFocused && !isWorkspaceMultiline;
+  const showModePill = hasPreviewableOutput && !isGenerating;
 
   useLayoutEffect(() => {
     const el = composerTextareaRef.current;
     if (!el) return;
-    const prevHeight = el.style.height || '40px';
     el.style.transition = 'none';
     el.style.height = '40px';
     const scrollH = el.scrollHeight;
     const nextMultiline = composerText.includes('\n') || scrollH > 46;
     setIsWorkspaceMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
     const nextHeight = Math.min(Math.max(scrollH, 40), 140);
-    el.style.height = prevHeight;
-    void el.offsetHeight;
-    el.style.transition = reducedMotion
-      ? 'none'
-      : 'height 220ms cubic-bezier(0.22, 1, 0.36, 1)';
     el.style.height = `${nextHeight}px`;
-  }, [composerText, reducedMotion]);
+  }, [composerText]);
 
   useEffect(() => {
     setRenameDraft(project.name);
@@ -1172,10 +1165,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           }
         };
 
+        const isNawakCloneRun =
+          /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(promptText);
         const streamBody = JSON.stringify({
           prompt: dispatchPayload.prompt,
           mode: 'studio',
-          executionMode: 'agentic_full',
+          executionMode: isNawakCloneRun ? 'nawak_clone_11_stage' : 'agentic_full',
           activeAgents: dispatchPayload.activeAgents,
           options: dispatchPayload.options,
         });
@@ -1270,7 +1265,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         const runBody = JSON.stringify({
           prompt: dispatchPayload.prompt,
           mode: 'studio',
-          executionMode: 'agentic_full',
+          executionMode: isNawakCloneRun ? 'nawak_clone_11_stage' : 'agentic_full',
         });
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
@@ -1441,6 +1436,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         const durationSec = Math.max(0.8, (Date.now() - startedAt) / 1000);
 
         markStudioAutoRunCompleted(runProjectId);
+        setLiveTimelineOpen(false);
         setExpandedProgressId(null);
         updateProjectMessages(runProjectId, (prev) => [
           ...prev,
@@ -1918,16 +1914,13 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                   </button>
                 )}
 
-                <div
-                  data-hidden={showModePill ? 'false' : 'true'}
-                  className={`nawak-pill-switcher overflow-hidden transition-[max-height,margin,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    showModePill ? 'max-h-12 mb-2.5' : 'max-h-0 mb-0'
-                  }`}
-                >
-                  {renderModeTogglePill()}
-                </div>
+                {showModePill && (
+                  <div className="mb-2.5">
+                    {renderModeTogglePill()}
+                  </div>
+                )}
 
-                <div className="flex items-center gap-2.5 w-full min-w-0">
+                <div className="flex items-end gap-2.5 w-full min-w-0">
                   <button
                     type="button"
                     data-focused={composerFocused ? 'true' : 'false'}
@@ -1937,7 +1930,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     }}
                     aria-label="Lihat berkas proyek"
                     style={{ color: 'var(--md-on-surface)' }}
-                    className="pointer-events-auto self-center nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
+                    className="pointer-events-auto self-end nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
                   >
                     <Plus className="w-6 h-6 stroke-[1.9]" />
                   </button>

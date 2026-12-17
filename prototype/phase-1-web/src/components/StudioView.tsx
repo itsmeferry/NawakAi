@@ -175,20 +175,14 @@ export const StudioView: React.FC = () => {
   useLayoutEffect(() => {
     const el = studioTextareaRef.current;
     if (!el) return;
-    const prevHeight = el.style.height || '40px';
     el.style.transition = 'none';
     el.style.height = '40px';
     const scrollH = el.scrollHeight;
     const nextMultiline = studioPrompt.includes('\n') || scrollH > 46;
     setIsStudioMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
     const nextHeight = Math.min(Math.max(scrollH, 40), 140);
-    el.style.height = prevHeight;
-    void el.offsetHeight;
-    el.style.transition = reducedMotion
-      ? 'none'
-      : 'height 220ms cubic-bezier(0.22, 1, 0.36, 1)';
     el.style.height = `${nextHeight}px`;
-  }, [studioPrompt, selectedCapabilityId, studioAttachments.length, reducedMotion]);
+  }, [studioPrompt, selectedCapabilityId, studioAttachments.length]);
 
   const handleSelectStudioPillMode = (mode: 'ngobrol' | 'studio') => {
     if (mode === 'studio') {
@@ -1215,7 +1209,7 @@ export const StudioView: React.FC = () => {
                   />
                 </div>
               ) : (
-                <div className="flex items-center gap-2.5 w-full min-w-0">
+                <div className="flex items-end gap-2.5 w-full min-w-0">
                   <button
                     type="button"
                     data-focused={isStudioFocused ? 'true' : 'false'}
@@ -1239,7 +1233,7 @@ export const StudioView: React.FC = () => {
                             color: 'var(--md-on-surface)',
                           }
                     }
-                    className="pointer-events-auto self-center nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
+                    className="pointer-events-auto self-end nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
                   >
                     <Plus
                       style={{

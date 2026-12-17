@@ -3,7 +3,7 @@ import { useApp } from '../state/AppContext';
 
 const BASE_W = 1129;
 const BASE_H = 1080;
-const DURATION = 3400;
+const DURATION = 1900;
 const PATCH_BBOX: readonly [number, number, number, number] = [257, 288, 637, 450];
 
 type Point = readonly [number, number];
@@ -213,7 +213,7 @@ export const SplashBoot: React.FC = () => {
     setIsDone(true);
     window.setTimeout(() => {
       dismissSplash();
-    }, 340);
+    }, 220);
   }, [dismissSplash]);
 
   useEffect(() => {
@@ -223,14 +223,14 @@ export const SplashBoot: React.FC = () => {
 
     const fallbackTimer = window.setTimeout(() => {
       if (!cancelled) triggerExit();
-    }, reducedMotion ? 800 : 4800);
+    }, reducedMotion ? 600 : 2600);
 
     const startSplash = async () => {
       try {
         if (document.fonts?.ready) {
           await Promise.race([
             document.fonts.ready,
-            new Promise((resolve) => window.setTimeout(resolve, 450)),
+            new Promise((resolve) => window.setTimeout(resolve, 120)),
           ]);
         }
 
@@ -329,31 +329,31 @@ export const SplashBoot: React.FC = () => {
           let sc = introScale;
           let rot = 0;
 
-          if (p < 0.2) {
-            const k = easeInOutSine(p / 0.2);
+          if (p < 0.16) {
+            const k = easeInOutSine(p / 0.16);
             ty = lerp(0, -3, k);
             sc = lerp(introScale, introScale * 1.02, k);
             rot = lerp(0, -2, k);
-          } else if (p < 0.42) {
-            const k = easeInOutSine((p - 0.2) / 0.22);
+          } else if (p < 0.34) {
+            const k = easeInOutSine((p - 0.16) / 0.18);
             ty = lerp(-3, 2, k);
             sc = lerp(introScale * 1.02, introScale * 1.01, k);
             rot = lerp(-2, 2, k);
-          } else if (p < 0.5) {
-            const k = easeInOutSine((p - 0.42) / 0.08);
+          } else if (p < 0.42) {
+            const k = easeInOutSine((p - 0.34) / 0.08);
             ty = lerp(2, 0, k);
             sc = lerp(introScale * 1.01, introScale, k);
             rot = lerp(2, 0, k);
-          } else if (p < 0.64) {
-            const k = easeOutExpoish((p - 0.5) / 0.14);
+          } else if (p < 0.56) {
+            const k = easeOutExpoish((p - 0.42) / 0.14);
             sc = lerp(introScale, 1.0, k);
             rot = lerp(0, 5.5, k);
-          } else if (p < 0.7) {
-            const k = easeInOutSine((p - 0.64) / 0.06);
+          } else if (p < 0.62) {
+            const k = easeInOutSine((p - 0.56) / 0.06);
             sc = 1.0;
             rot = lerp(5.5, 0, k);
           } else {
-            const k = easeOutExpoish((p - 0.7) / 0.3);
+            const k = easeOutExpoish((p - 0.62) / 0.38);
             tx = lerp(cx, 0, k);
             sc = 1.0;
             rot = 0;
@@ -365,33 +365,33 @@ export const SplashBoot: React.FC = () => {
             const k = easeInOutSine(p / 0.1);
             gx = lerp(0, -0.016, k);
             gy = lerp(0, -0.006, k);
-          } else if (p < 0.22) {
+          } else if (p < 0.2) {
             gx = -0.016;
             gy = -0.006;
-          } else if (p < 0.3) {
-            const k = easeInOutSine((p - 0.22) / 0.08);
+          } else if (p < 0.28) {
+            const k = easeInOutSine((p - 0.2) / 0.08);
             gx = lerp(-0.016, 0.018, k);
             gy = lerp(-0.006, 0.003, k);
-          } else if (p < 0.46) {
-            const k = easeInOutSine((p - 0.3) / 0.16);
+          } else if (p < 0.4) {
+            const k = easeInOutSine((p - 0.28) / 0.12);
             gx = lerp(0.018, 0.004, k);
             gy = lerp(0.003, 0, k);
-          } else if (p < 0.56) {
-            const k = easeInOutSine((p - 0.46) / 0.1);
+          } else if (p < 0.5) {
+            const k = easeInOutSine((p - 0.4) / 0.1);
             gx = lerp(0.004, 0, k);
             gy = 0;
           }
 
           const blinkT = Math.max(
-            sampleBlinkEnvelope(elapsed - 380, 1.05),
-            sampleBlinkEnvelope(elapsed - 1150, 1.08)
+            sampleBlinkEnvelope(elapsed - 200, 1.35),
+            sampleBlinkEnvelope(elapsed - 640, 1.4)
           );
 
           let wmOpacity = 0;
           let wmX = -18;
           let wmScale = 0.94;
-          if (p >= 0.7) {
-            const k = easeOutExpoish(Math.min(1, (p - 0.7) / 0.22));
+          if (p >= 0.62) {
+            const k = easeOutExpoish(Math.min(1, (p - 0.62) / 0.26));
             wmOpacity = k;
             wmX = lerp(-18, 0, k);
             wmScale = lerp(0.94, 1, k);
@@ -399,12 +399,12 @@ export const SplashBoot: React.FC = () => {
 
           let glowOp = 0;
           let glowScale = 0.85;
-          if (p >= 0.48 && p < 0.7) {
-            const k = easeInOutSine((p - 0.48) / 0.22);
+          if (p >= 0.42 && p < 0.62) {
+            const k = easeInOutSine((p - 0.42) / 0.2);
             glowOp = lerp(0, 0.9, k);
             glowScale = lerp(0.85, 1.04, k);
-          } else if (p >= 0.7) {
-            const k = easeInOutSine((p - 0.7) / 0.3);
+          } else if (p >= 0.62) {
+            const k = easeInOutSine((p - 0.62) / 0.38);
             glowOp = lerp(0.9, 0.65, k);
             glowScale = lerp(1.04, 1.0, k);
           }
@@ -422,7 +422,7 @@ export const SplashBoot: React.FC = () => {
             rafId = window.requestAnimationFrame(tick);
           } else if (!completed) {
             completed = true;
-            holdTimer = window.setTimeout(triggerExit, 120);
+            holdTimer = window.setTimeout(triggerExit, 40);
           }
         };
 
@@ -449,7 +449,7 @@ export const SplashBoot: React.FC = () => {
       aria-label="NawakAi splash screen"
       style={{
         backgroundColor: '#000000',
-        transition: 'opacity 350ms ease',
+        transition: 'opacity 220ms ease',
       }}
       className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden select-none ${
         isDone ? 'opacity-0 pointer-events-none' : 'opacity-100'

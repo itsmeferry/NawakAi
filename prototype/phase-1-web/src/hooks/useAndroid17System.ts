@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { subscribeNativeSystemEvents } from '../utils/nativeBridge';
 
@@ -15,13 +15,6 @@ interface UseAndroid17Options {
   onShortcutNewChat?: () => void;
   onShortcutToggleMode?: () => void;
   onShortcutEscape?: () => void;
-}
-
-interface CapacitorKeyboardPlugin {
-  addListener(
-    eventName: 'keyboardWillShow' | 'keyboardDidShow' | 'keyboardWillHide' | 'keyboardDidHide',
-    listenerFunc: (info?: { keyboardHeight?: number }) => void
-  ): Promise<{ remove: () => Promise<void> }>;
 }
 
 export function useAndroid17System(options: UseAndroid17Options = {}): Android17SystemState {
@@ -40,96 +33,66 @@ export function useAndroid17System(options: UseAndroid17Options = {}): Android17
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    let maxInnerHeight = window.innerHeight;
-    let lastInnerWidth = window.innerWidth;
+    let rafId: number | null = null;
+    let lastAppliedKb = -1;
 
-    const measureAndApply = () => {
+    const applyMeasurements = () => {
+      rafId = null;
       setIsFreeformOrDesktop(window.innerWidth >= 840);
 
-      if (Math.abs(window.innerWidth - lastInnerWidth) > 20) {
-        lastInnerWidth = window.innerWidth;
-        maxInnerHeight = window.innerHeight;
-      } else if (window.innerHeight > maxInnerHeight) {
-        maxInnerHeight = window.innerHeight;
+      // Android native (Capacitor + adjustResize) already resizes the WebView smoothly at 60fps.
+      // Keeping --nawak-keyboard-height locked at 0px prevents threshold flip-flop and double-jump.
+      let effectiveKbHeight = 0;
+      if (!isNative) {
+        const vv = window.visualViewport;
+        const rawVvOverlap = vv
+          ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+          : 0;
+        const maxFallbackKb = Math.round(window.innerHeight * 0.55);
+        const vvOverlap = Math.min(rawVvOverlap, maxFallbackKb);
+        effectiveKbHeight = vvOverlap > 40 ? vvOverlap : 0;
       }
 
-      const alreadyResizedByOs = maxInnerHeight - window.innerHeight > 120;
-
-      const vv = window.visualViewport;
-      const rawVvOverlap = vv
-        ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
-        : 0;
-      const maxFallbackKb = Math.round(window.innerHeight * 0.55);
-      const vvOverlap = Math.min(rawVvOverlap, maxFallbackKb);
-
-      // If Android adjustResize already shrank window.innerHeight, do not add extra offset (zero double-offset)
-      const effectiveKbHeight = alreadyResizedByOs ? 0 : vvOverlap > 40 ? vvOverlap : 0;
-
-      document.documentElement.style.setProperty(
-        '--nawak-keyboard-height',
-        `${effectiveKbHeight}px`
-      );
-      setKeyboardHeight((prev) => (prev === effectiveKbHeight ? prev : effectiveKbHeight));
+      if (effectiveKbHeight !== lastAppliedKb) {
+        lastAppliedKb = effectiveKbHeight;
+        document.documentElement.style.setProperty(
+          '--nawak-keyboard-height',
+          `${effectiveKbHeight}px`
+        );
+        setKeyboardHeight((prev) => (prev === effectiveKbHeight ? prev : effectiveKbHeight));
+      }
     };
 
-    measureAndApply();
+    const scheduleMeasure = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(applyMeasurements);
+    };
+
+    applyMeasurements();
 
     const vv = window.visualViewport;
-    window.addEventListener('resize', measureAndApply);
-    vv?.addEventListener('resize', measureAndApply);
-    vv?.addEventListener('scroll', measureAndApply);
+    window.addEventListener('resize', scheduleMeasure);
+    vv?.addEventListener('resize', scheduleMeasure);
+    vv?.addEventListener('scroll', scheduleMeasure);
 
-    // Source 2: Android WindowInsetsCompat.Type.ime() bridge (MainActivity.kt)
-    const unsubscribeNativeInsets = subscribeNativeSystemEvents({
-      onWindowInsets: () => {
-        measureAndApply();
-      },
-    });
-
-    // Source 3: Optional Capacitor Keyboard plugin (guarded, never imported statically)
-    let active = true;
-    const capHandles: Array<Promise<{ remove: () => Promise<void> }>> = [];
-    if (isNative && Capacitor.isPluginAvailable('Keyboard')) {
-      try {
-        const keyboardPlugin = registerPlugin<CapacitorKeyboardPlugin>('Keyboard');
-        const onKbChange = () => {
-          if (!active) return;
-          measureAndApply();
-        };
-        capHandles.push(keyboardPlugin.addListener('keyboardWillShow', onKbChange));
-        capHandles.push(keyboardPlugin.addListener('keyboardDidShow', onKbChange));
-        capHandles.push(keyboardPlugin.addListener('keyboardWillHide', onKbChange));
-        capHandles.push(keyboardPlugin.addListener('keyboardDidHide', onKbChange));
-      } catch {
-        // Ignore if native Keyboard plugin is unavailable
-      }
-    }
-
-    // Source 4: Composer focusin/focusout immediate re-measurement (no delayed jump timers)
-    const onFocusChange = (e: FocusEvent) => {
-      const target = e.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT') &&
-        target.closest('.nawak-composer-capsule')
-      ) {
-        measureAndApply();
-      }
-    };
-    document.addEventListener('focusin', onFocusChange);
-    document.addEventListener('focusout', onFocusChange);
+    // Non-native fallback insets listener (native relies directly on adjustResize)
+    const unsubscribeNativeInsets = !isNative
+      ? subscribeNativeSystemEvents({
+          onWindowInsets: () => {
+            scheduleMeasure();
+          },
+        })
+      : () => {};
 
     return () => {
-      active = false;
-      window.removeEventListener('resize', measureAndApply);
-      vv?.removeEventListener('resize', measureAndApply);
-      vv?.removeEventListener('scroll', measureAndApply);
-      unsubscribeNativeInsets();
-      document.removeEventListener('focusin', onFocusChange);
-      document.removeEventListener('focusout', onFocusChange);
-      for (const h of capHandles) {
-        void h.then((handle) => handle.remove()).catch(() => {});
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
       }
+      window.removeEventListener('resize', scheduleMeasure);
+      vv?.removeEventListener('resize', scheduleMeasure);
+      vv?.removeEventListener('scroll', scheduleMeasure);
+      unsubscribeNativeInsets();
     };
   }, [isNative]);
 

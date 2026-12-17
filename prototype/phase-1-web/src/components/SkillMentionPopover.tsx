@@ -50,6 +50,7 @@ export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
     tag: 'BuatPDF',
     label: 'Buat PDF',
     description: 'Susun dokumen rapi siap unduh',
+    toolMode: 'pdf',
     icon: <FileText className="w-4 h-4" />,
   },
   {
@@ -57,6 +58,7 @@ export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
     tag: 'RingkasDokumen',
     label: 'Ringkas Dokumen',
     description: 'Pahami poin penting dari teks atau file',
+    toolMode: 'summarize',
     icon: <Sparkles className="w-4 h-4" />,
   },
   {
@@ -64,6 +66,7 @@ export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
     tag: 'StudioBuilder',
     label: 'Studio Builder',
     description: 'Rakit aplikasi Web, Android, atau Game 2D',
+    toolMode: 'studio',
     icon: <Hammer className="w-4 h-4" />,
   },
   {
@@ -71,6 +74,7 @@ export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
     tag: 'RencanaTugas',
     label: 'Rencana Tugas',
     description: 'Pecah ide menjadi daftar langkah kerja',
+    toolMode: 'task_plan',
     icon: <ListChecks className="w-4 h-4" />,
   },
 ];

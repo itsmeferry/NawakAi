@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "0.11.18-beta",
+  "version": "0.11.19-beta",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "test": "tsx --test src/__tests__/reasoningAndRouting.test.ts",
     "cap:sync": "npm run build && npx cap sync android",
     "sync:prompts": "tsx ../../server/scripts/syncPromptsCsv.ts"
   },

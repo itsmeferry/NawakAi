@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,13 +17,16 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Base64
 import java.util.Locale
 import android.util.Rational
 import androidx.activity.result.ActivityResult
@@ -41,10 +45,13 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 
 @CapacitorPlugin(
@@ -1067,6 +1074,156 @@ class NawakSystemPlugin : Plugin() {
 
         manager.notify(id, builder.build())
         return true
+    }
+
+    @PluginMethod
+    fun saveFileToDevice(call: PluginCall) {
+        val rawUrl = call.getString("url")?.trim().orEmpty()
+        val rawBase64 = call.getString("base64")?.trim().orEmpty()
+        val rawContentText = call.getString("contentText")
+        val rawFileName = call.getString("fileName")?.trim().orEmpty().ifEmpty {
+            "NawakAi-${System.currentTimeMillis()}"
+        }
+        val safeName = rawFileName.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1F]"), "_")
+        val mimeType = call.getString("mimeType")?.trim().orEmpty().ifEmpty {
+            "application/octet-stream"
+        }
+
+        otaExecutor.execute {
+            var activeConn: HttpURLConnection? = null
+            var inputStream: InputStream? = null
+            try {
+                if (rawUrl.startsWith("data:", ignoreCase = true)) {
+                    val commaIdx = rawUrl.indexOf(',')
+                    if (commaIdx <= 0) {
+                        throw IllegalArgumentException("Data URL tidak valid.")
+                    }
+                    val meta = rawUrl.substring(5, commaIdx)
+                    val payload = rawUrl.substring(commaIdx + 1)
+                    val bytes = if (meta.contains(";base64", ignoreCase = true)) {
+                        Base64.decode(payload, Base64.DEFAULT)
+                    } else {
+                        Uri.decode(payload).toByteArray(StandardCharsets.UTF_8)
+                    }
+                    inputStream = ByteArrayInputStream(bytes)
+                } else if (rawUrl.startsWith("https://", ignoreCase = true) ||
+                    rawUrl.startsWith("http://", ignoreCase = true)
+                ) {
+                    var currentUrl = rawUrl
+                    var redirects = 0
+                    while (redirects < 6) {
+                        val candidate = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                            instanceFollowRedirects = false
+                            connectTimeout = 15000
+                            readTimeout = 30000
+                            requestMethod = "GET"
+                            setRequestProperty("User-Agent", "NawakAi-Android-Download")
+                        }
+                        val code = candidate.responseCode
+                        if (code in 300..399) {
+                            val location = candidate.getHeaderField("Location")
+                            candidate.disconnect()
+                            if (location.isNullOrBlank()) {
+                                throw IllegalStateException("Redirect kosong saat mengunduh file.")
+                            }
+                            currentUrl = location
+                            redirects++
+                        } else {
+                            activeConn = candidate
+                            break
+                        }
+                    }
+                    val conn = activeConn
+                        ?: throw IllegalStateException("Terlalu banyak redirect saat mengunduh file.")
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        throw IllegalStateException("Gagal mengunduh file (HTTP $code).")
+                    }
+                    inputStream = conn.inputStream
+                } else if (rawBase64.isNotEmpty()) {
+                    val bytes = Base64.decode(rawBase64, Base64.DEFAULT)
+                    inputStream = ByteArrayInputStream(bytes)
+                } else if (rawContentText != null) {
+                    inputStream = ByteArrayInputStream(rawContentText.toByteArray(StandardCharsets.UTF_8))
+                } else {
+                    throw IllegalArgumentException("Sumber file tidak tersedia.")
+                }
+
+                val stream = inputStream
+                var savedPath = safeName
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val resolver = context.contentResolver
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                        put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                        put(
+                            MediaStore.Downloads.RELATIVE_PATH,
+                            "${Environment.DIRECTORY_DOWNLOADS}/NawakAi"
+                        )
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("Gagal membuat entri file di folder Downloads.")
+                    try {
+                        resolver.openOutputStream(uri)?.use { out ->
+                            stream.copyTo(out)
+                            out.flush()
+                        } ?: throw IllegalStateException("Gagal membuka stream penyimpanan perangkat.")
+                        val readyValues = ContentValues().apply {
+                            put(MediaStore.Downloads.IS_PENDING, 0)
+                        }
+                        resolver.update(uri, readyValues, null, null)
+                        savedPath = uri.toString()
+                    } catch (writeErr: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw writeErr
+                    }
+                } else {
+                    val publicDir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        "NawakAi"
+                    )
+                    val targetDir = if (publicDir.exists() || publicDir.mkdirs()) {
+                        publicDir
+                    } else {
+                        File(
+                            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                            "NawakAi"
+                        ).apply { mkdirs() }
+                    }
+                    var outFile = File(targetDir, safeName)
+                    if (outFile.exists()) {
+                        val dotIdx = safeName.lastIndexOf('.')
+                        val stem = if (dotIdx > 0) safeName.substring(0, dotIdx) else safeName
+                        val ext = if (dotIdx > 0) safeName.substring(dotIdx) else ""
+                        outFile = File(targetDir, "${stem}-${System.currentTimeMillis()}$ext")
+                    }
+                    FileOutputStream(outFile).use { out ->
+                        stream.copyTo(out)
+                        out.flush()
+                    }
+                    savedPath = outFile.absolutePath
+                }
+
+                call.resolve(JSObject().apply {
+                    put("saved", true)
+                    put("fileName", safeName)
+                    put("path", savedPath)
+                })
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Gagal menyimpan file ke perangkat.")
+            } finally {
+                try {
+                    inputStream?.close()
+                } catch (_: Exception) {
+                }
+                try {
+                    activeConn?.disconnect()
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 
     @PluginMethod

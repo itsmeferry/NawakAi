@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import { retrieveOptInMemories } from './memoryStore.ts';
 import { generateChatCompletion } from './omnirouteClient.ts';
+import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
+import { pickBestAutoTemplate, scrubInternalText } from './reasoningEngine.ts';
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 
-export type ExecutionMode = 'fast_agent' | 'agentic_full';
+export type ExecutionMode = 'fast_agent' | 'agentic_full' | 'nawak_clone_11_stage';
 
 export interface OrchestratorStepTrace {
   agent:
@@ -38,9 +40,15 @@ export interface OrchestratorRunResult {
 
 const SECRET_LEAK_REGEX = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})/;
 
-export function buildContextualStudioSteps(prompt: string): string[] {
+export function buildContextualStudioSteps(
+  prompt: string,
+  executionMode?: ExecutionMode
+): string[] {
   const lower = prompt.toLowerCase();
-  if (/(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/.test(lower)) {
+  if (
+    executionMode === 'nawak_clone_11_stage' ||
+    /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/.test(lower)
+  ) {
     return [
       '01 Recon · Memetakan struktur & komponen target...',
       '02 Architect · Merancang arsitektur antarmuka & data...',
@@ -140,18 +148,35 @@ export async function runMultiAgentOrchestrator(params: {
   userId: string;
   prompt: string;
   requestedMode?: 'ngobrol' | 'studio' | 'research' | 'voice';
+  executionMode?: ExecutionMode;
   onPhase?: (phase: 'orchestrator' | 'planner' | 'specialist' | 'qa') => void;
 }): Promise<OrchestratorRunResult> {
   const runId = `run_${crypto.randomUUID().slice(0, 10)}`;
   const trace: OrchestratorStepTrace[] = [];
 
   const tIntent = Date.now();
-  const { mode, intent } = detectModeLocally(params.prompt, params.requestedMode);
+  const localDetect = detectModeLocally(params.prompt, params.requestedMode);
+  const mode: ExecutionMode =
+    params.executionMode === 'nawak_clone_11_stage'
+      ? 'nawak_clone_11_stage'
+      : localDetect.mode;
+  const intent = params.executionMode === 'nawak_clone_11_stage' ? 'studio' : localDetect.intent;
   trace.push({
     agent: intent === 'voice' ? 'Voice Interface Agent' : 'Intent Analyst',
     action: `Klasifikasi lokal → mode ${mode} (${intent}).`,
     status: 'done',
     durationMs: Math.max(1, Date.now() - tIntent),
+  });
+
+  const autoTemplate = await pickBestAutoTemplate({
+    prompt: params.prompt,
+    intent: intent === 'studio' ? 'studio' : intent === 'research' ? 'research' : 'chat',
+    surface: intent === 'studio' ? 'STUDIO' : 'NGOBROL',
+  });
+  const enrichedSystem = await enrichSystemInstructionWithSuggestion({
+    autoTemplate,
+    systemInstruction:
+      'Kamu adalah NawakAi. Jawab dalam bahasa Indonesia natural dan jangan menyebut istilah internal backend atau variabel server.',
   });
 
   // Opt-in Memory Agent (never reads unless user explicitly opted in)
@@ -175,8 +200,10 @@ export async function runMultiAgentOrchestrator(params: {
     const res = await generateChatCompletion({
       userId: params.userId,
       prompt: `${params.prompt}${memoryBlock}`,
+      systemInstruction: enrichedSystem.systemInstruction || undefined,
       comboTier: 'combo-fast',
     });
+    const cleanText = scrubInternalText(res.text);
     trace.push({
       agent: 'Ngobrol Specialist',
       action: 'Eksekusi jalur cepat (melewati Orchestrator & Planner).',
@@ -189,9 +216,9 @@ export async function runMultiAgentOrchestrator(params: {
       executionMode: 'fast_agent',
       maxAgentLoops: 1,
       loopsUsed: 1,
-      qaApproved: !SECRET_LEAK_REGEX.test(res.text),
+      qaApproved: !SECRET_LEAK_REGEX.test(cleanText),
       qaNotes: ['Jalur cepat selesai tanpa loop tambahan.'],
-      output: SECRET_LEAK_REGEX.test(res.text) ? '[Output disensor oleh proteksi keamanan]' : res.text,
+      output: SECRET_LEAK_REGEX.test(cleanText) ? '[Output disensor oleh proteksi keamanan]' : cleanText,
       routeSource: res.routeSource,
       usedMemoryCount: memories.length,
       trace,
@@ -226,9 +253,9 @@ export async function runMultiAgentOrchestrator(params: {
   let citations: OrchestratorRunResult['citations'];
   let qaResult = { approved: false, notes: [] as string[] };
   let loopsUsed = 0;
-  const isNawakClone = /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(
-    params.prompt
-  );
+  const isNawakClone =
+    mode === 'nawak_clone_11_stage' ||
+    /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(params.prompt);
 
   while (loopsUsed < maxAgentLoops && !qaResult.approved) {
     loopsUsed += 1;
@@ -237,7 +264,7 @@ export async function runMultiAgentOrchestrator(params: {
 
     if (intent === 'research') {
       const research = await runLiveWebResearch({ userId: params.userId, query: params.prompt });
-      output = research.summary;
+      output = scrubInternalText(research.summary);
       citations = research.citations;
       routeSource = research.routeSource;
       trace.push({
@@ -248,7 +275,7 @@ export async function runMultiAgentOrchestrator(params: {
       });
     } else {
       const cloneGuidance = isNawakClone
-        ? '\n\n[Mode Nawak Clone 11 Tahap: Rangkum hasil 11 tahap (01 Recon, 02 Architect, 03 Design System, 04 Layout, 05 Components, 06 State & Flow, 07 Responsive, 08 Content, 09 QA Check, 10 Polish, 11 Deploy) lalu berikan implementasi aplikasi web lengkap dan interaktif dalam satu blok ```html (HTML + CSS + JS) agar langsung bisa dicoba di Preview.]'
+        ? '\n\n[Mode Nawak Clone 11 Tahap: Rangkum hasil 11 tahap (01 Recon, 02 Architect, 03 Design System, 04 Layout, 05 Components, 06 State & Flow, 07 Responsive, 08 Content, 09 QA Check, 10 Polish, 11 Deploy) lalu berikan implementasi aplikasi web lengkap dan interaktif dalam satu blok ```html (HTML + CSS + JS) agar langsung bisa dicoba di Preview, ditambah blok ```css atau ```js terpisah bila membantu struktur proyek.]'
         : '';
       const studioGuidance =
         intent === 'studio'
@@ -259,9 +286,10 @@ export async function runMultiAgentOrchestrator(params: {
         prompt: `${params.prompt}${memoryBlock}${studioGuidance}${
           loopsUsed > 1 ? '\n\n[Perbaikan QA: Sertakan struktur file atau langkah teknis konkret.]' : ''
         }`,
+        systemInstruction: enrichedSystem.systemInstruction || undefined,
         comboTier: 'combo-builder',
       });
-      output = res.text;
+      output = scrubInternalText(res.text);
       routeSource = res.routeSource;
       trace.push({
         agent: 'Studio Engineer',
@@ -295,14 +323,17 @@ export async function runMultiAgentOrchestrator(params: {
     error_code: null,
   });
 
+  const finalCleanOutput = scrubInternalText(output);
   return {
     runId,
-    executionMode: 'agentic_full',
+    executionMode: mode,
     maxAgentLoops,
     loopsUsed,
     qaApproved: qaResult.approved,
     qaNotes: qaResult.notes,
-    output: SECRET_LEAK_REGEX.test(output) ? '[Output disensor oleh QA Reviewer]' : output,
+    output: SECRET_LEAK_REGEX.test(finalCleanOutput)
+      ? '[Output disensor oleh QA Reviewer]'
+      : finalCleanOutput,
     citations,
     routeSource,
     usedMemoryCount: memories.length,

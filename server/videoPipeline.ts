@@ -101,7 +101,7 @@ export async function generateVideoArtifact(params: {
   if (!hasVideoProviderConfig()) {
     throw new VideoGenerationError(
       'VIDEO_PROVIDER_UNCONFIGURED',
-      'Layanan pembuatan video belum dikonfigurasi di server. Atur VIDEO_API_BASE_URL dan VIDEO_API_KEY di environment server.',
+      'Layanan pembuatan video belum aktif di server saat ini. Silakan coba lagi nanti.',
       503
     );
   }

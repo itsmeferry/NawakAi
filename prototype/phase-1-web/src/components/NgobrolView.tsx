@@ -18,10 +18,12 @@ import {
   FileText,
   Film,
   FolderSearch,
+  Hammer,
   Image as ImageIcon,
   Languages,
   Layers,
   Lightbulb,
+  ListChecks,
   ListTodo,
   Loader2,
   Maximize2,
@@ -72,6 +74,7 @@ import { CameraCaptureModal } from './CameraCaptureModal';
 import { DictationWaveformBar } from './DictationWaveformBar';
 import { GeminiCodeBlock, GeminiRichContent } from './GeminiRichContent';
 import { SkillMentionPopover, type MentionSkillItem } from './SkillMentionPopover';
+import { downloadArtifactToDevice } from '../utils/downloadArtifact';
 
 function getChecklistStats(text: string): { total: number; done: number } {
   const lines = text.split('\n');
@@ -87,18 +90,29 @@ function getChecklistStats(text: string): { total: number; done: number } {
   return { total, done };
 }
 
-function parseMediaToolMention(raw: string): {
-  detectedMode: 'image' | 'video' | null;
+const SKILL_TAG_TO_MODE: Record<string, ComposerToolMode> = {
+  risetweb: 'research',
+  buatgambar: 'image',
+  buatvideo: 'video',
+  buatpdf: 'pdf',
+  ringkasdokumen: 'summarize',
+  studiobuilder: 'studio',
+  rencanatugas: 'task_plan',
+};
+
+function parseSkillMention(raw: string): {
+  detectedMode: ComposerToolMode | null;
   cleanedText: string;
 } {
-  const match = raw.match(/(?:^|\s)@(buatgambar|buatvideo)\b/i);
-  const detectedMode = match
-    ? match[1].toLowerCase() === 'buatvideo'
-      ? 'video'
-      : 'image'
-    : null;
+  const match = raw.match(
+    /(?:^|\s)@(risetweb|buatgambar|buatvideo|buatpdf|ringkasdokumen|studiobuilder|rencanatugas)\b/i
+  );
+  const detectedMode = match ? SKILL_TAG_TO_MODE[match[1].toLowerCase()] ?? null : null;
   const cleanedText = raw
-    .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\b\s*/gi, ' ')
+    .replace(
+      /(?:^|\s)@(?:risetweb|buatgambar|buatvideo|buatpdf|ringkasdokumen|studiobuilder|rencanatugas)\b\s*/gi,
+      ' '
+    )
     .replace(/\s+/g, ' ')
     .trim();
   return { detectedMode, cleanedText };
@@ -246,6 +260,8 @@ export const NgobrolView: React.FC = () => {
   const [previewImageModal, setPreviewImageModal] = useState<{
     name: string;
     url: string;
+    downloadUrl?: string;
+    type?: 'image' | 'video';
   } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
@@ -304,6 +320,26 @@ export const NgobrolView: React.FC = () => {
         label: t.toolLearningLabel,
         subtitle: t.toolLearningSub,
         icon: <BookOpen className="w-[18px] h-[18px]" />,
+      },
+      pdf: {
+        label: 'Buat PDF',
+        subtitle: 'Susun dokumen rapi siap unduh ke HP',
+        icon: <FileText className="w-[18px] h-[18px]" />,
+      },
+      summarize: {
+        label: 'Ringkas Dokumen',
+        subtitle: 'Sari pati teks, PDF, atau lampiran panjang',
+        icon: <Sparkles className="w-[18px] h-[18px]" />,
+      },
+      studio: {
+        label: 'Studio Builder',
+        subtitle: 'Rakit aplikasi Web, Android, atau Game 2D',
+        icon: <Hammer className="w-[18px] h-[18px]" />,
+      },
+      task_plan: {
+        label: 'Rencana Tugas',
+        subtitle: 'Pecah ide menjadi checklist kerja interaktif',
+        icon: <ListChecks className="w-[18px] h-[18px]" />,
       },
     }),
     [t]
@@ -423,24 +459,18 @@ export const NgobrolView: React.FC = () => {
     attachments.length > 0 ||
     activeToolMode !== null;
 
-  // Smooth auto-grow (rows=1, stays 1-line pill when empty even on focus, grows up to 140px on multiline)
+  // Smooth natural auto-grow without forced reflow or height transition jitter
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    const prevHeight = el.style.height || '40px';
     el.style.transition = 'none';
     el.style.height = '40px';
     const scrollH = el.scrollHeight;
     const nextMultiline = inputText.includes('\n') || scrollH > 46;
     setIsMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
     const nextHeight = Math.min(Math.max(scrollH, 40), 140);
-    el.style.height = prevHeight;
-    void el.offsetHeight;
-    el.style.transition = reducedMotion
-      ? 'none'
-      : 'height 220ms cubic-bezier(0.22, 1, 0.36, 1)';
     el.style.height = `${nextHeight}px`;
-  }, [inputText, attachments.length, activeToolMode, reducedMotion]);
+  }, [inputText, attachments.length, activeToolMode]);
 
   useEffect(() => {
     userScrolledUpRef.current = false;
@@ -513,12 +543,12 @@ export const NgobrolView: React.FC = () => {
   const handleSend = (overrideText?: string) => {
     const rawText = (overrideText ?? inputText).trim();
     if ((!rawText && attachments.length === 0) || isActiveConvGenerating) return;
-    const { detectedMode, cleanedText } = parseMediaToolMention(rawText);
+    const { detectedMode, cleanedText } = parseSkillMention(rawText);
     const effectiveToolMode = activeToolMode ?? detectedMode;
     if (detectedMode && !activeToolMode) {
       setActiveToolMode(detectedMode);
     }
-    // If user typed only "@BuatGambar" or "@BuatVideo" and hit Enter without prompt, convert to pill cleanly
+    // If user typed only "@NamaSkill" and hit Enter without prompt, convert to pill cleanly
     if (!cleanedText && detectedMode && attachments.length === 0) {
       setInputText('');
       window.setTimeout(() => {
@@ -536,22 +566,36 @@ export const NgobrolView: React.FC = () => {
       /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(finalPrompt) ||
       (settings.nawakCloneEnabled && /\b(buat|bangun|tirukan|mirip|aplikasi|web)\b/i.test(finalPrompt));
 
-    if (isCloneRequest) {
+    if (isCloneRequest || effectiveToolMode === 'studio') {
+      const studioGoal = isCloneRequest
+        ? finalPrompt.includes('Nawak Clone')
+          ? finalPrompt
+          : `Nawak Clone (11 tahap): ${finalPrompt}`
+        : finalPrompt;
       createStudioProject({
         name: finalPrompt.replace(/\s+/g, ' ').slice(0, 32),
-        type: /android|apk|kotlin|compose/i.test(finalPrompt) ? 'android' : 'web',
-        goal: finalPrompt.includes('Nawak Clone')
-          ? finalPrompt
-          : `Nawak Clone (11 tahap): ${finalPrompt}`,
-        template: 'Modern Storefront Web',
-        planSteps: [
-          '01 Recon & Architect',
-          '02 Design System & Layout',
-          '03 Components, QA & Deploy',
-        ],
+        type: /android|apk|kotlin|compose/i.test(finalPrompt)
+          ? 'android'
+          : /game|tetris|arcade|2d/i.test(finalPrompt)
+            ? 'game'
+            : 'web',
+        goal: studioGoal,
+        template: isCloneRequest ? 'Modern Storefront Web' : 'Web App Modern',
+        planSteps: isCloneRequest
+          ? [
+              '01 Recon & Architect',
+              '02 Design System & Layout',
+              '03 Components, QA & Deploy',
+            ]
+          : [
+              'Analisa Kebutuhan & Arsitektur',
+              'Implementasi Kode Multi-File',
+              'Review & Preview Interaktif',
+            ],
         originSurface: 'Ngobrol',
       });
       setInputText('');
+      setActiveToolMode(null);
       setActiveSuggestionId(null);
       setAttachments([]);
       setAttachSheetOpen(false);
@@ -1631,6 +1675,8 @@ export const NgobrolView: React.FC = () => {
                                         setPreviewImageModal({
                                           name: msg.imagePreviewLabel || 'Gambar buatan NawakAi',
                                           url: primaryImgUrl,
+                                          downloadUrl: downloadImgUrl,
+                                          type: 'image',
                                         })
                                       }
                                       aria-label="Perbesar gambar"
@@ -1642,11 +1688,16 @@ export const NgobrolView: React.FC = () => {
                                     >
                                       <Maximize2 className="w-4 h-4" />
                                     </button>
-                                    <a
-                                      href={downloadImgUrl}
-                                      download={msg.imagePreviewLabel || 'nawak-image.png'}
-                                      target="_blank"
-                                      rel="noreferrer"
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void downloadArtifactToDevice({
+                                          url: downloadImgUrl,
+                                          fileName: msg.imagePreviewLabel || 'nawak-image.png',
+                                          mimeType: 'image/png',
+                                          onToast: showToast,
+                                        })
+                                      }
                                       aria-label="Unduh gambar"
                                       style={{
                                         backgroundColor: 'rgba(12, 16, 24, 0.64)',
@@ -1655,7 +1706,7 @@ export const NgobrolView: React.FC = () => {
                                       className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
                                     >
                                       <Download className="w-4 h-4" />
-                                    </a>
+                                    </button>
                                   </div>
                                 </div>
                                 {msg.imagePreviewLabel && (
@@ -1690,6 +1741,25 @@ export const NgobrolView: React.FC = () => {
                                     preload="metadata"
                                     className="w-full max-h-[420px] block object-contain"
                                   />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewImageModal({
+                                        name: msg.imagePreviewLabel || 'Video buatan NawakAi',
+                                        url: resolvedVideoSrc,
+                                        downloadUrl: resolvedVideoDownload,
+                                        type: 'video',
+                                      })
+                                    }
+                                    aria-label="Perbesar video"
+                                    style={{
+                                      backgroundColor: 'rgba(12, 16, 24, 0.64)',
+                                      color: '#FFFFFF',
+                                    }}
+                                    className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
+                                  >
+                                    <Maximize2 className="w-4 h-4" />
+                                  </button>
                                 </div>
                                 <div className="flex items-center justify-between gap-2 px-0.5">
                                   <span
@@ -1713,11 +1783,16 @@ export const NgobrolView: React.FC = () => {
                                       <RefreshCw className="w-3 h-3" />
                                       <span>Buat ulang</span>
                                     </button>
-                                    <a
-                                      href={resolvedVideoDownload}
-                                      download
-                                      target="_blank"
-                                      rel="noreferrer"
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void downloadArtifactToDevice({
+                                          url: resolvedVideoDownload,
+                                          fileName: msg.imagePreviewLabel || 'nawak-video.mp4',
+                                          mimeType: 'video/mp4',
+                                          onToast: showToast,
+                                        })
+                                      }
                                       aria-label="Unduh video"
                                       style={{
                                         backgroundColor: 'var(--md-primary)',
@@ -1727,7 +1802,7 @@ export const NgobrolView: React.FC = () => {
                                     >
                                       <Download className="w-3 h-3" />
                                       <span>Unduh</span>
-                                    </a>
+                                    </button>
                                   </div>
                                 </div>
                               </div>
@@ -1783,20 +1858,37 @@ export const NgobrolView: React.FC = () => {
                                     </div>
                                   </div>
                                 </button>
-                                {msg.artifact.downloadUrl ? (
-                                  <a
-                                    href={msg.artifact.downloadUrl}
-                                    download={msg.artifact.title}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                {msg.artifact.downloadUrl || msg.artifact.previewContent ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void downloadArtifactToDevice({
+                                        url: msg.artifact?.downloadUrl,
+                                        contentText: msg.artifact?.previewContent,
+                                        fileName: msg.artifact?.title || 'Dokumen-NawakAi.pdf',
+                                        mimeType:
+                                          msg.artifact?.mimeType ||
+                                          (msg.artifact?.format === 'pdf'
+                                            ? 'application/pdf'
+                                            : msg.artifact?.format === 'docx'
+                                              ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                                              : msg.artifact?.format === 'xlsx'
+                                                ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                                                : msg.artifact?.format === 'csv'
+                                                  ? 'text/csv'
+                                                  : 'text/markdown'),
+                                        onToast: showToast,
+                                      })
+                                    }
                                     style={{
                                       backgroundColor: 'var(--md-primary)',
                                       color: 'var(--md-on-primary)',
                                     }}
-                                    className="min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center shrink-0 m3-pressable"
+                                    className="min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1 shrink-0 m3-pressable"
                                   >
-                                    Unduh
-                                  </a>
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>Unduh</span>
+                                  </button>
                                 ) : (
                                   <ArrowRight
                                     style={{ color: 'var(--md-on-surface-variant)' }}
@@ -2193,7 +2285,7 @@ export const NgobrolView: React.FC = () => {
         )}
       </div>
 
-      {/* Gemini Fullscreen Image Thumbnail Lightbox */}
+      {/* Borderless Blurred Fullscreen Media Lightbox */}
       <AnimatePresence>
         {previewImageModal && (
           <motion.div
@@ -2202,30 +2294,65 @@ export const NgobrolView: React.FC = () => {
             exit={reducedMotion ? undefined : { opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.16 }}
             onClick={() => setPreviewImageModal(null)}
-            style={{ backgroundColor: 'var(--md-scrim)' }}
-            className="fixed inset-0 z-50 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-3"
+            className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-2xl flex items-center justify-center p-4"
           >
-            <div className="max-w-lg w-full flex items-center justify-between text-white">
-              <span className="text-sm font-medium truncate">{previewImageModal.name}</span>
+            <div
+              style={{
+                top: 'max(env(safe-area-inset-top, 0px), 1rem)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="fixed right-4 z-10 flex items-center gap-2"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadArtifactToDevice({
+                    url: previewImageModal.downloadUrl || previewImageModal.url,
+                    fileName: previewImageModal.name,
+                    mimeType:
+                      previewImageModal.type === 'video' ? 'video/mp4' : 'image/png',
+                    onToast: showToast,
+                  })
+                }
+                aria-label="Unduh media"
+                className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white inline-flex items-center justify-center hover:bg-white/25 m3-transition m3-pressable"
+              >
+                <Download className="w-5 h-5" />
+              </button>
               <button
                 type="button"
                 onClick={() => setPreviewImageModal(null)}
-                aria-label="Tutup pratinjau gambar"
-                className="w-10 h-10 rounded-full bg-white/15 inline-flex items-center justify-center hover:bg-white/25 m3-transition"
+                aria-label="Tutup pratinjau media"
+                className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white inline-flex items-center justify-center hover:bg-white/25 m3-transition m3-pressable"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <motion.img
-              initial={reducedMotion ? false : { scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={reducedMotion ? undefined : { scale: 0.94, opacity: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-              src={previewImageModal.url}
-              alt={previewImageModal.name}
-              onClick={(e) => e.stopPropagation()}
-              className="max-h-[75vh] max-w-full rounded-2xl object-contain shadow-2xl"
-            />
+            {previewImageModal.type === 'video' ? (
+              <motion.video
+                initial={reducedMotion ? false : { scale: 0.94, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={reducedMotion ? undefined : { scale: 0.94, opacity: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                src={previewImageModal.url}
+                controls
+                autoPlay
+                playsInline
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[82vh] max-w-full rounded-2xl object-contain"
+              />
+            ) : (
+              <motion.img
+                initial={reducedMotion ? false : { scale: 0.94, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={reducedMotion ? undefined : { scale: 0.94, opacity: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                src={previewImageModal.url}
+                alt={previewImageModal.name}
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[84vh] max-w-full rounded-2xl object-contain"
+              />
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -2569,8 +2696,19 @@ export const NgobrolView: React.FC = () => {
 
                     {/* Tool Mode Rows */}
                     <div className="space-y-1">
-                      {(['image', 'video', 'canvas', 'research', 'learning'] as ComposerToolMode[]).map(
-                        (mode) => {
+                      {(
+                        [
+                          'research',
+                          'image',
+                          'video',
+                          'pdf',
+                          'summarize',
+                          'studio',
+                          'task_plan',
+                          'canvas',
+                          'learning',
+                        ] as ComposerToolMode[]
+                      ).map((mode) => {
                           const meta = toolModeMeta[mode];
                           const isSelected = activeToolMode === mode;
                           return (
@@ -2837,7 +2975,7 @@ export const NgobrolView: React.FC = () => {
               if (!mentionMatch) return null;
               const handleSelectMention = (skill: MentionSkillItem) => {
                 void triggerHapticLight(reducedMotion);
-                if (skill.toolMode === 'image' || skill.toolMode === 'video') {
+                if (skill.toolMode) {
                   setActiveToolMode(skill.toolMode);
                   setInputText((prev) =>
                     prev
@@ -2846,9 +2984,6 @@ export const NgobrolView: React.FC = () => {
                   );
                 } else {
                   setInputText((prev) => prev.replace(/@([a-zA-Z0-9_-]*)$/, `@${skill.tag} `));
-                  if (skill.toolMode) {
-                    setActiveToolMode(skill.toolMode);
-                  }
                 }
                 window.setTimeout(() => {
                   textareaRef.current?.focus({ preventScroll: true });
@@ -2881,7 +3016,7 @@ export const NgobrolView: React.FC = () => {
                 />
               </div>
             ) : (
-              <div className="flex items-center gap-2.5 w-full min-w-0">
+              <div className="flex items-end gap-2.5 w-full min-w-0">
                 <button
                   type="button"
                   onClick={handleToggleAttachSheet}
@@ -2898,7 +3033,7 @@ export const NgobrolView: React.FC = () => {
                           color: 'var(--md-on-surface)',
                         }
                   }
-                  className="pointer-events-auto self-center nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
+                  className="pointer-events-auto self-end nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
                 >
                   <Plus
                     style={{
@@ -3001,16 +3136,22 @@ export const NgobrolView: React.FC = () => {
                         value={inputText}
                         onChange={(e) => {
                           const nextVal = e.target.value;
-                          const completedMention = nextVal.match(/(?:^|\s)@(buatgambar|buatvideo)\s+/i);
+                          const completedMention = nextVal.match(
+                            /(?:^|\s)@(risetweb|buatgambar|buatvideo|buatpdf|ringkasdokumen|studiobuilder|rencanatugas)\s+/i
+                          );
                           if (completedMention) {
-                            const mode =
-                              completedMention[1].toLowerCase() === 'buatvideo' ? 'video' : 'image';
-                            setActiveToolMode(mode);
-                            const stripped = nextVal
-                              .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\s+/gi, ' ')
-                              .replace(/^\s+/, '');
-                            setInputText(stripped);
-                            return;
+                            const mode = SKILL_TAG_TO_MODE[completedMention[1].toLowerCase()];
+                            if (mode) {
+                              setActiveToolMode(mode);
+                              const stripped = nextVal
+                                .replace(
+                                  /(?:^|\s)@(?:risetweb|buatgambar|buatvideo|buatpdf|ringkasdokumen|studiobuilder|rencanatugas)\s+/gi,
+                                  ' '
+                                )
+                                .replace(/^\s+/, '');
+                              setInputText(stripped);
+                              return;
+                            }
                           }
                           setInputText(nextVal);
                         }}

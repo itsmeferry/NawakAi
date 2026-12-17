@@ -104,12 +104,56 @@ export function isUntouchedEmptyConversation(conv: Pick<Conversation, 'title' | 
   return !normalized || DEFAULT_CHAT_TITLES.has(normalized);
 }
 
+type UpsertLibraryInput = Omit<LibraryItem, 'id' | 'createdAt'> & {
+  id?: string;
+  createdAt?: string;
+};
+
+export function upsertLibraryItems(
+  existing: LibraryItem[],
+  additions: UpsertLibraryInput[]
+): LibraryItem[] {
+  if (additions.length === 0) return existing;
+  let next = [...existing];
+  for (const raw of additions) {
+    const cleanTitle = raw.title.trim() || 'Artifact NawakAi';
+    const normTitle = cleanTitle.toLowerCase();
+    const normUrl = raw.downloadUrl?.trim() || '';
+    const matchIdx = next.findIndex(
+      (item) =>
+        (raw.id && item.id === raw.id) ||
+        (raw.projectId && item.projectId === raw.projectId) ||
+        (normUrl.length > 0 && item.downloadUrl?.trim() === normUrl) ||
+        (item.kind === raw.kind && item.title.trim().toLowerCase() === normTitle)
+    );
+    const merged: LibraryItem = {
+      ...(matchIdx >= 0 ? next[matchIdx] : {}),
+      ...raw,
+      title: cleanTitle,
+      id:
+        matchIdx >= 0
+          ? next[matchIdx].id
+          : raw.id || `lib-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: raw.createdAt || 'Baru saja',
+    };
+    if (matchIdx >= 0) {
+      next.splice(matchIdx, 1);
+    }
+    next = [merged, ...next];
+  }
+  return next;
+}
+
 export function deriveSmartTitle(
   rawPrompt: string,
   fallback = 'Obrolan Baru',
   maxLength = 40
 ): string {
-  const collapsed = rawPrompt.replace(/\s+/g, ' ').trim();
+  const withoutSkillTags = rawPrompt
+    .replace(/(?:^|\s)@[a-z0-9_-]+\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const collapsed = withoutSkillTags || rawPrompt.replace(/\s+/g, ' ').trim();
   if (!collapsed) return fallback;
 
   let stripped = collapsed;
@@ -1553,20 +1597,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
 
         setPersisted((prev) => {
-          const nextLibrary = replyMsg.artifact
-            ? [
-                {
-                  id: replyMsg.artifact.id,
-                  title: replyMsg.artifact.title,
-                  kind: 'document' as const,
-                  sourceSurface: 'Ngobrol' as const,
-                  createdAt: 'Baru saja',
-                  sizeLabel: '1.8 KB',
-                  content: replyMsg.artifact.previewContent,
-                },
-                ...prev.library,
-              ]
-            : prev.library;
+          const libAdditions: UpsertLibraryInput[] = [];
+          if (replyMsg.artifact) {
+            libAdditions.push({
+              id: replyMsg.artifact.id,
+              title: replyMsg.artifact.title,
+              kind: replyMsg.artifact.kind === 'plan' ? 'brief' : replyMsg.artifact.kind,
+              sourceSurface: 'Ngobrol',
+              sizeLabel: replyMsg.artifact.sizeLabel || '1.8 KB',
+              content: replyMsg.artifact.previewContent,
+              downloadUrl: replyMsg.artifact.downloadUrl,
+              mimeType: replyMsg.artifact.mimeType,
+              conversationId: convId,
+            });
+          }
+          if (replyMsg.generatedImageUrl || replyMsg.generatedImagePreviewDataUrl) {
+            libAdditions.push({
+              id: `lib-img-${replyMsg.id}`,
+              title:
+                replyMsg.imagePreviewLabel ||
+                deriveSmartTitle(params.prompt, 'Gambar NawakAi', 42),
+              kind: 'image',
+              sourceSurface: 'Ngobrol',
+              sizeLabel: 'Gambar AI',
+              content: replyMsg.content || params.prompt,
+              previewUrl: replyMsg.generatedImagePreviewDataUrl || replyMsg.generatedImageUrl,
+              downloadUrl:
+                replyMsg.generatedImageDownloadUrl ||
+                replyMsg.generatedImageUrl ||
+                replyMsg.generatedImagePreviewDataUrl,
+              mimeType: 'image/png',
+              conversationId: convId,
+            });
+          }
+          if (replyMsg.generatedVideoUrl) {
+            libAdditions.push({
+              id: `lib-vid-${replyMsg.id}`,
+              title:
+                replyMsg.imagePreviewLabel ||
+                deriveSmartTitle(params.prompt, 'Video NawakAi', 42),
+              kind: 'video',
+              sourceSurface: 'Ngobrol',
+              sizeLabel: 'Video AI',
+              content: replyMsg.content || params.prompt,
+              previewUrl: replyMsg.generatedVideoPosterUrl || replyMsg.generatedVideoUrl,
+              downloadUrl: replyMsg.generatedVideoDownloadUrl || replyMsg.generatedVideoUrl,
+              mimeType: 'video/mp4',
+              conversationId: convId,
+            });
+          }
+          const nextLibrary = upsertLibraryItems(prev.library, libAdditions);
 
           return {
             ...prev,
@@ -1629,14 +1709,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toolMode?: ComposerToolMode | null,
     suggestionId?: string
   ) => {
-    const mentionMatch = text.match(/(?:^|\s)@(buatgambar|buatvideo)\b/i);
+    const SKILL_MAP: Record<string, ComposerToolMode> = {
+      risetweb: 'research',
+      buatgambar: 'image',
+      buatvideo: 'video',
+      buatpdf: 'pdf',
+      ringkasdokumen: 'summarize',
+      studiobuilder: 'studio',
+      rencanatugas: 'task_plan',
+    };
+    const mentionMatch = text.match(
+      /(?:^|\s)@(risetweb|buatgambar|buatvideo|buatpdf|ringkasdokumen|studiobuilder|rencanatugas)\b/i
+    );
     const inferredMentionTool: ComposerToolMode | null = mentionMatch
-      ? mentionMatch[1].toLowerCase() === 'buatvideo'
-        ? 'video'
-        : 'image'
+      ? SKILL_MAP[mentionMatch[1].toLowerCase()] ?? null
       : null;
     const clean = text
-      .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\b\s*/gi, ' ')
+      .replace(/(?:^|\s)@[a-z0-9_-]+\b\s*/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
     if (!clean) return;
@@ -1903,6 +1992,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       activeProjectId: projectId,
       tasks: [newTask, ...prev.tasks],
       activeTaskId: taskId,
+      library: upsertLibraryItems(prev.library, [
+        {
+          id: `lib-proj-${projectId}`,
+          title: resolvedProjectName,
+          kind: 'code',
+          sourceSurface: originSurface === 'Voice' ? 'Voice' : 'Studio',
+          sizeLabel: `${defaultFiles.length} file`,
+          content: defaultFiles.map((f) => `// ${f.path}\n${f.content}`).join('\n\n'),
+          projectId,
+        },
+      ]),
     }));
     if (persisted.settings.nawakCloneEnabled) {
       triggerNawakClonePipeline(goal || name, 'Studio');
@@ -1913,9 +2013,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateProjectFile = (projectId: string, filePath: string, content: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) =>
+    setPersisted((prev) => {
+      const nextProjects = prev.projects.map((p) =>
         p.id === projectId
           ? {
               ...p,
@@ -1923,14 +2022,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               files: p.files.map((f) => (f.path === filePath ? { ...f, content } : f)),
             }
           : p
-      ),
-    }));
+      );
+      const updatedProj = nextProjects.find((p) => p.id === projectId);
+      const nextLibrary = updatedProj
+        ? upsertLibraryItems(prev.library, [
+            {
+              id: `lib-proj-${projectId}`,
+              title: updatedProj.name,
+              kind: 'code',
+              sourceSurface: 'Studio',
+              sizeLabel: `${updatedProj.files.length} file`,
+              content: updatedProj.files.map((f) => `// ${f.path}\n${f.content}`).join('\n\n'),
+              projectId,
+            },
+          ])
+        : prev.library;
+      return {
+        ...prev,
+        projects: nextProjects,
+        library: nextLibrary,
+      };
+    });
   };
 
   const addProjectFile = (projectId: string, filePath: string, language: string, content: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) =>
+    setPersisted((prev) => {
+      const nextProjects = prev.projects.map((p) =>
         p.id === projectId
           ? {
               ...p,
@@ -1939,8 +2056,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               logs: [...p.logs, `[Editor Lokal] Menambahkan file ${filePath}`],
             }
           : p
-      ),
-    }));
+      );
+      const updatedProj = nextProjects.find((p) => p.id === projectId);
+      const nextLibrary = updatedProj
+        ? upsertLibraryItems(prev.library, [
+            {
+              id: `lib-proj-${projectId}`,
+              title: updatedProj.name,
+              kind: 'code',
+              sourceSurface: 'Studio',
+              sizeLabel: `${updatedProj.files.length} file`,
+              content: updatedProj.files.map((f) => `// ${f.path}\n${f.content}`).join('\n\n'),
+              projectId,
+            },
+          ])
+        : prev.library;
+      return {
+        ...prev,
+        projects: nextProjects,
+        library: nextLibrary,
+      };
+    });
   };
 
   const updateProjectGoal = (projectId: string, goal: string) => {
@@ -2136,6 +2272,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeProjectId: projId,
         tasks: [newTask, ...prev.tasks],
         activeTaskId: taskId,
+        library: upsertLibraryItems(prev.library, [
+          {
+            id: `lib-proj-${projId}`,
+            title: derivedProjectTitle,
+            kind: 'code',
+            sourceSurface: originSurface === 'Voice' ? 'Voice' : 'Studio',
+            sizeLabel: `${newProject.files.length} file`,
+            content: newProject.files.map((f) => `// ${f.path}\n${f.content}`).join('\n\n'),
+            projectId: projId,
+          },
+        ]),
       }));
       if (persisted.settings.nawakCloneEnabled) {
         triggerNawakClonePipeline(prompt, originSurface);
@@ -2453,14 +2600,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addLibraryItem = (item: Omit<LibraryItem, 'id' | 'createdAt'>) => {
     setPersisted((prev) => ({
       ...prev,
-      library: [
-        {
-          ...item,
-          id: `lib-${Date.now()}`,
-          createdAt: 'Baru saja',
-        },
-        ...prev.library,
-      ],
+      library: upsertLibraryItems(prev.library, [item]),
     }));
   };
 

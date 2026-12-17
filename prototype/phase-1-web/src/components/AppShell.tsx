@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowLeft,
   Code2,
+  Download,
   FileText,
   FolderPlus,
   History,
@@ -31,6 +32,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform } from '
 import { isUntouchedEmptyConversation, useApp } from '../state/AppContext';
 import { resolveBffMediaUrl } from '../services/bffClient';
 import type { RouteId } from '../types/nawakai';
+import { downloadArtifactToDevice } from '../utils/downloadArtifact';
 import { COPY, SPEECH_LOCALES } from '../utils/i18n';
 import { copyTextSafely, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
@@ -1372,8 +1374,28 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               </div>
               <div
                 style={{ borderColor: 'var(--md-outline-variant)' }}
-                className="pt-4 border-t flex justify-end gap-2"
+                className="pt-4 border-t flex flex-wrap justify-end gap-2"
               >
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadArtifactToDevice({
+                      url: previewArtifact.downloadUrl,
+                      contentText: previewArtifact.previewContent,
+                      fileName: previewArtifact.title,
+                      mimeType: previewArtifact.mimeType || 'text/markdown',
+                      onToast: showToast,
+                    })
+                  }
+                  style={{
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-primary)',
+                  }}
+                  className="min-h-[44px] px-4 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 m3-transition m3-pressable nawak-row-interactive"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Unduh</span>
+                </button>
                 <button
                   type="button"
                   onClick={async () => {

@@ -49,6 +49,13 @@ interface NawakSystemBridgePlugin {
   }): Promise<{ speaking: boolean; utteranceId?: string }>;
   stopSpeaking(): Promise<{ stopped: boolean }>;
   requestCameraPermission(): Promise<{ granted: boolean }>;
+  saveFileToDevice(opts: {
+    url?: string;
+    base64?: string;
+    contentText?: string;
+    fileName: string;
+    mimeType?: string;
+  }): Promise<{ saved: boolean; fileName: string; path?: string }>;
   addListener?(
     eventName:
       | 'dynamicColorChanged'
@@ -413,6 +420,19 @@ export async function downloadAndInstallUpdateApk(opts: {
   }
   await openExternalUrl(opts.url);
   return { started: true, status: 'external' };
+}
+
+export async function saveArtifactToDeviceNative(opts: {
+  url?: string;
+  base64?: string;
+  contentText?: string;
+  fileName: string;
+  mimeType?: string;
+}): Promise<{ saved: boolean; fileName: string; path?: string }> {
+  if (!isNativeApp()) {
+    return { saved: false, fileName: opts.fileName };
+  }
+  return await NawakSystemBridge.saveFileToDevice(opts);
 }
 
 export async function startNativeSpeechDictation(

@@ -63,6 +63,28 @@ export interface BffVideoArtifact {
   prompt: string;
 }
 
+export interface BffReasoningPlan {
+  normalizedPrompt: string;
+  intent:
+    | 'chat'
+    | 'research'
+    | 'image'
+    | 'video'
+    | 'pdf'
+    | 'summarize'
+    | 'studio'
+    | 'task_plan'
+    | 'canvas'
+    | 'learning';
+  confidence: number;
+  toolPrompt: string;
+  clarificationNeeded: boolean;
+  clarificationQuestion: string;
+  thinkingPlan: string[];
+  suggestedTemplateSlug: string | null;
+  source: 'llm-planner' | 'heuristic';
+}
+
 export interface BffJob {
   id: string;
   type: 'chat' | 'document' | 'image' | 'video' | 'research' | 'studio_build';
@@ -504,6 +526,28 @@ export const bffClient = {
     return bffRequest('/auth/me', {}, true);
   },
 
+  // Layer 1 Structured Reasoning Planner
+  async planReasoning(
+    params: {
+      prompt: string;
+      history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+      attachments?: Array<{ name: string; type: string; previewSummary?: string }>;
+      activeSkill?: string | null;
+      surface?: 'NGOBROL' | 'STUDIO';
+    },
+    signal?: AbortSignal
+  ): Promise<{ plan: BffReasoningPlan }> {
+    return bffRequest(
+      '/reasoning/plan',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+        signal,
+      },
+      { timeoutMs: 2600, retries: 0 }
+    );
+  },
+
   // Chat (Task #1)
   async chatCompletion(params: {
     prompt: string;
@@ -511,6 +555,8 @@ export const bffClient = {
     history?: Array<{ role: 'user' | 'assistant'; content: string }>;
     comboTier?: string;
     suggestionId?: string;
+    intent?: string;
+    surface?: 'NGOBROL' | 'STUDIO';
     signal?: AbortSignal;
   }): Promise<{ text: string; routeSource: string; model: string; latencyMs: number }> {
     const { signal, ...payload } = params;

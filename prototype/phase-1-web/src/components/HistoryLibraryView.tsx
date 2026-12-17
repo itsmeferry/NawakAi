@@ -4,9 +4,13 @@ import {
   ArrowRight,
   Check,
   CheckSquare,
+  Download,
   FileCode2,
   FileText,
+  Film,
   Image as ImageIcon,
+  Layers,
+  Maximize2,
   MessageSquare,
   Mic,
   Search,
@@ -16,7 +20,9 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
+import { resolveBffMediaUrl } from '../services/bffClient';
 import type { Conversation, LibraryItem } from '../types/nawakai';
+import { downloadArtifactToDevice } from '../utils/downloadArtifact';
 import { COPY } from '../utils/i18n';
 
 type DeleteModalTarget =
@@ -520,26 +526,120 @@ export const LibraryView: React.FC = () => {
     library,
     deleteLibraryItem,
     setPreviewArtifact,
+    setActiveProjectId,
+    setStudioViewMode,
+    navigate,
+    showToast,
     activeLanguage,
     reducedMotion,
   } = useApp();
   const t = COPY[activeLanguage];
   const [filterKind, setFilterKind] = useState<'all' | LibraryItem['kind']>('all');
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<LibraryItem | null>(null);
+  const [previewMedia, setPreviewMedia] = useState<{
+    type: 'image' | 'video';
+    url: string;
+    downloadUrl?: string;
+    title: string;
+    mimeType?: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (!confirmDeleteItem) return;
+    if (!confirmDeleteItem && !previewMedia) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setConfirmDeleteItem(null);
+      if (e.key === 'Escape') {
+        if (previewMedia) setPreviewMedia(null);
+        else setConfirmDeleteItem(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmDeleteItem]);
+  }, [confirmDeleteItem, previewMedia]);
 
   const filtered = useMemo(() => {
     if (filterKind === 'all') return library;
     return library.filter((i) => i.kind === filterKind);
   }, [library, filterKind]);
+
+  const mediaLightboxModal =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <AnimatePresence>
+            {previewMedia && (
+              <motion.div
+                key="library-media-lightbox"
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                onClick={() => setPreviewMedia(null)}
+                className="fixed inset-0 z-[130] bg-black/65 backdrop-blur-2xl flex items-center justify-center p-4"
+              >
+                <div
+                  style={{
+                    top: 'max(env(safe-area-inset-top, 0px), 1rem)',
+                  }}
+                  className="fixed right-4 z-10 flex items-center gap-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void downloadArtifactToDevice({
+                        url: previewMedia.downloadUrl || previewMedia.url,
+                        fileName: previewMedia.title,
+                        mimeType:
+                          previewMedia.mimeType ||
+                          (previewMedia.type === 'video' ? 'video/mp4' : 'image/png'),
+                        onToast: showToast,
+                      })
+                    }
+                    aria-label="Unduh media"
+                    className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white inline-flex items-center justify-center hover:bg-white/25 m3-transition m3-pressable"
+                  >
+                    <Download className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMedia(null)}
+                    aria-label={t.closeLabel}
+                    className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white inline-flex items-center justify-center hover:bg-white/25 m3-transition m3-pressable"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {previewMedia.type === 'video' ? (
+                  <motion.video
+                    initial={reducedMotion ? false : { scale: 0.95, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={reducedMotion ? undefined : { scale: 0.95, opacity: 0 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    src={previewMedia.url}
+                    controls
+                    autoPlay
+                    playsInline
+                    onClick={(e) => e.stopPropagation()}
+                    className="max-h-[82vh] max-w-full rounded-2xl object-contain"
+                  />
+                ) : (
+                  <motion.img
+                    initial={reducedMotion ? false : { scale: 0.95, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={reducedMotion ? undefined : { scale: 0.95, opacity: 0 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    src={previewMedia.url}
+                    alt={previewMedia.title}
+                    onClick={(e) => e.stopPropagation()}
+                    className="max-h-[84vh] max-w-full rounded-2xl object-contain"
+                  />
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
 
   const libraryDeleteModal =
     typeof document !== 'undefined'
@@ -606,6 +706,8 @@ export const LibraryView: React.FC = () => {
                     >
                       {confirmDeleteItem.kind === 'image' ? (
                         <ImageIcon className="w-4 h-4" />
+                      ) : confirmDeleteItem.kind === 'video' ? (
+                        <Film className="w-4 h-4" />
                       ) : confirmDeleteItem.kind === 'code' ? (
                         <FileCode2 className="w-4 h-4" />
                       ) : (
@@ -661,15 +763,15 @@ export const LibraryView: React.FC = () => {
     <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
       <div>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-          Koleksi artifact, dokumen, brief, & kode Anda
+          Koleksi artifact, dokumen, brief, gambar, video & kode Anda
         </p>
         <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
           {t.navLibrary}
         </h1>
       </div>
 
-      <div data-no-drawer-swipe="true" className="flex gap-1.5 overflow-x-auto pb-1 touch-pan-x">
-        {(['all', 'document', 'brief', 'code', 'image'] as const).map((k) => {
+      <div data-no-drawer-swipe="true" className="flex gap-1.5 overflow-x-auto pb-1 touch-pan-x no-scrollbar">
+        {(['all', 'document', 'brief', 'code', 'image', 'video'] as const).map((k) => {
           const active = filterKind === k;
           return (
             <button
@@ -689,7 +791,7 @@ export const LibraryView: React.FC = () => {
                       color: 'var(--md-on-surface-variant)',
                     }
               }
-              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium capitalize m3-transition m3-pressable"
+              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium capitalize shrink-0 m3-transition m3-pressable"
             >
               {k === 'all' ? t.allLabel : k}
             </button>
@@ -710,77 +812,217 @@ export const LibraryView: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {filtered.map((item) => (
-            <div
-              key={item.id}
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="p-4 rounded-2xl border flex flex-col justify-between gap-4 nawak-card-surface"
-            >
-              <div className="flex items-start gap-3">
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-primary-container)',
-                    color: 'var(--md-on-primary-container)',
-                  }}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                >
-                  {item.kind === 'image' ? (
-                    <ImageIcon className="w-5 h-5" />
-                  ) : item.kind === 'code' ? (
-                    <FileCode2 className="w-5 h-5" />
-                  ) : (
-                    <FileText className="w-5 h-5" />
+          {filtered.map((item) => {
+            const mediaPreviewUrl = item.previewUrl ? resolveBffMediaUrl(item.previewUrl) : '';
+            const mediaDownloadUrl = item.downloadUrl ? resolveBffMediaUrl(item.downloadUrl) : '';
+            const resolvedImgSrc =
+              item.kind === 'image' ? mediaPreviewUrl || mediaDownloadUrl : '';
+            const resolvedVidSrc =
+              item.kind === 'video' ? mediaDownloadUrl || mediaPreviewUrl : '';
+
+            return (
+              <div
+                key={item.id}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="p-4 rounded-2xl border flex flex-col justify-between gap-3 nawak-card-surface"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <div
+                      style={{
+                        backgroundColor: 'var(--md-primary-container)',
+                        color: 'var(--md-on-primary-container)',
+                      }}
+                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                    >
+                      {item.kind === 'image' ? (
+                        <ImageIcon className="w-5 h-5" />
+                      ) : item.kind === 'video' ? (
+                        <Film className="w-5 h-5" />
+                      ) : item.kind === 'code' ? (
+                        <FileCode2 className="w-5 h-5" />
+                      ) : (
+                        <FileText className="w-5 h-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-sm truncate">{item.title}</div>
+                      <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                        {item.sourceSurface} · {item.sizeLabel} · {item.createdAt}
+                      </div>
+                    </div>
+                  </div>
+
+                  {resolvedImgSrc && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewMedia({
+                          type: 'image',
+                          url: resolvedImgSrc,
+                          downloadUrl: mediaDownloadUrl || resolvedImgSrc,
+                          title: item.title,
+                          mimeType: item.mimeType || 'image/png',
+                        })
+                      }
+                      className="relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-black/10 block group"
+                    >
+                      <img
+                        src={resolvedImgSrc}
+                        alt={item.title}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
+                      />
+                      <span className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md text-white inline-flex items-center justify-center">
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      </span>
+                    </button>
+                  )}
+
+                  {resolvedVidSrc && (
+                    <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black">
+                      <video
+                        src={resolvedVidSrc}
+                        poster={mediaPreviewUrl && mediaPreviewUrl !== resolvedVidSrc ? mediaPreviewUrl : undefined}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewMedia({
+                            type: 'video',
+                            url: resolvedVidSrc,
+                            downloadUrl: mediaDownloadUrl || resolvedVidSrc,
+                            title: item.title,
+                            mimeType: item.mimeType || 'video/mp4',
+                          })
+                        }
+                        aria-label="Perbesar video"
+                        className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md text-white inline-flex items-center justify-center"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   )}
                 </div>
-                <div className="min-w-0">
-                  <div className="font-semibold text-sm truncate">{item.title}</div>
-                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                    {item.sourceSurface} · {item.sizeLabel} · {item.createdAt}
+
+                <div
+                  style={{ borderColor: 'var(--md-divider)' }}
+                  className="flex items-center justify-between gap-2 pt-2 border-t flex-wrap"
+                >
+                  <div className="flex items-center gap-1">
+                    {item.projectId ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveProjectId(item.projectId!);
+                          setStudioViewMode('workspace');
+                          navigate('studio');
+                        }}
+                        style={{ color: 'var(--md-primary)' }}
+                        className="min-h-[38px] px-2.5 rounded-xl text-xs font-medium nawak-row-interactive inline-flex items-center gap-1.5 m3-transition"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Buka di Studio</span>
+                      </button>
+                    ) : resolvedImgSrc || resolvedVidSrc ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewMedia({
+                            type: resolvedVidSrc ? 'video' : 'image',
+                            url: resolvedVidSrc || resolvedImgSrc,
+                            downloadUrl: mediaDownloadUrl || resolvedVidSrc || resolvedImgSrc,
+                            title: item.title,
+                            mimeType: item.mimeType,
+                          })
+                        }
+                        style={{ color: 'var(--md-primary)' }}
+                        className="min-h-[38px] px-2.5 rounded-xl text-xs font-medium nawak-row-interactive inline-flex items-center gap-1 m3-transition"
+                      >
+                        <span>Pratinjau</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewArtifact({
+                            id: item.id,
+                            title: item.title,
+                            kind: item.kind === 'brief' ? 'plan' : (item.kind as 'document' | 'image' | 'code' | 'plan'),
+                            summary: `${item.sourceSurface} · ${item.sizeLabel}`,
+                            previewContent: item.content,
+                            downloadUrl: item.downloadUrl,
+                            mimeType: item.mimeType,
+                            sizeLabel: item.sizeLabel,
+                          })
+                        }
+                        style={{ color: 'var(--md-primary)' }}
+                        className="min-h-[38px] px-2.5 rounded-xl text-xs font-medium nawak-row-interactive inline-flex items-center gap-1 m3-transition"
+                      >
+                        <span>Buka pratinjau</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(mediaDownloadUrl || resolvedImgSrc || resolvedVidSrc || item.content) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void downloadArtifactToDevice({
+                            url: mediaDownloadUrl || resolvedImgSrc || resolvedVidSrc || undefined,
+                            contentText: item.content,
+                            fileName: item.title,
+                            mimeType:
+                              item.mimeType ||
+                              (item.kind === 'image'
+                                ? 'image/png'
+                                : item.kind === 'video'
+                                  ? 'video/mp4'
+                                  : item.kind === 'code'
+                                    ? 'text/plain'
+                                    : 'text/markdown'),
+                            onToast: showToast,
+                          })
+                        }
+                        aria-label={`Unduh ${item.title}`}
+                        style={{ color: 'var(--md-primary)' }}
+                        className="min-h-[38px] px-2.5 rounded-xl text-xs font-medium nawak-row-interactive inline-flex items-center gap-1 m3-transition"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Unduh</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteItem(item)}
+                      aria-label={`Hapus ${item.title}`}
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="min-h-[38px] min-w-[38px] rounded-xl hover:bg-[var(--md-error-container)] hover:text-[var(--md-error)] inline-flex items-center justify-center m3-transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               </div>
-
-              <div
-                style={{ borderColor: 'var(--md-divider)' }}
-                className="flex items-center justify-between pt-2 border-t"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPreviewArtifact({
-                      id: item.id,
-                      title: item.title,
-                      kind: item.kind === 'brief' ? 'plan' : item.kind,
-                      summary: `${item.sourceSurface} · ${item.sizeLabel}`,
-                      previewContent: item.content,
-                    })
-                  }
-                  style={{ color: 'var(--md-primary)' }}
-                  className="min-h-[38px] px-3 rounded-xl text-xs font-medium nawak-row-interactive inline-flex items-center gap-1 m3-transition"
-                >
-                  <span>Buka pratinjau</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteItem(item)}
-                  aria-label={`Hapus ${item.title}`}
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="min-h-[38px] min-w-[38px] rounded-xl hover:bg-[var(--md-error-container)] hover:text-[var(--md-error)] inline-flex items-center justify-center m3-transition"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       {libraryDeleteModal}
+      {mediaLightboxModal}
     </div>
   );
 };

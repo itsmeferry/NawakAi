@@ -325,20 +325,21 @@ export async function searchPromptTemplates(
 export async function enrichSystemInstructionWithSuggestion(params: {
   suggestionId?: unknown;
   systemInstruction?: string;
+  autoTemplate?: PromptTemplateRecord | null;
 }): Promise<{ systemInstruction: string; appliedTemplateSlug: string | null }> {
   const base = (params.systemInstruction ?? '').trim();
   const rawId = typeof params.suggestionId === 'string' ? params.suggestionId.trim() : '';
-  if (!rawId) {
-    return { systemInstruction: base, appliedTemplateSlug: null };
-  }
 
-  const tpl = await getPromptTemplateById(rawId);
+  const tpl = rawId
+    ? await getPromptTemplateById(rawId)
+    : (params.autoTemplate ?? null);
+
   if (!tpl) {
     return { systemInstruction: base, appliedTemplateSlug: null };
   }
 
   const merged = base
-    ? `${base}\n\n[Panduan tugas tambahan]:\n${tpl.prompt_body}`
+    ? `${base}\n\n[Panduan kualitas tugas tambahan]:\n${tpl.prompt_body}`
     : tpl.prompt_body;
   return { systemInstruction: merged, appliedTemplateSlug: tpl.slug };
 }

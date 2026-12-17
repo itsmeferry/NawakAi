@@ -1,0 +1,180 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { deriveSmartTitle, upsertLibraryItems } from '../state/AppContext';
+import { classifyWorkflow } from '../services/workflowRouter';
+import { scrubClientInternalTerms, stripMediaMentionPrefix } from '../services/omnirouteService';
+import { scrubInternalText } from '../../../../server/reasoningEngine.ts';
+import type { LibraryItem } from '../types/nawakai';
+
+describe('NawakAi @mention pill & smart auto-title cleanup', () => {
+  it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
+    assert.equal(
+      deriveSmartTitle('@BuatGambar poster kopi susu minimalist di meja kayu'),
+      'Poster kopi susu minimalist di meja'
+    );
+    assert.equal(
+      deriveSmartTitle('Tolong buatkan @RisetWeb perbandingan baterai solid state 2026'),
+      'Perbandingan baterai solid state 2026'
+    );
+    assert.equal(
+      deriveSmartTitle('@BuatVideo animasi kota futuristik malam hari'),
+      'Animasi kota futuristik malam hari'
+    );
+    assert.equal(
+      deriveSmartTitle('@BuatPDF laporan penjualan kuartal pertama'),
+      'Laporan penjualan kuartal pertama'
+    );
+    assert.equal(
+      deriveSmartTitle('@RingkasDokumen catatan rapat evaluasi sprint'),
+      'Catatan rapat evaluasi sprint'
+    );
+    assert.equal(
+      deriveSmartTitle('@StudioBuilder dashboard kasir kafe modern'),
+      'Dashboard kasir kafe modern'
+    );
+    assert.equal(
+      deriveSmartTitle('@RencanaTugas jadwal rilis aplikasi minggu ini'),
+      'Jadwal rilis aplikasi minggu ini'
+    );
+  });
+
+  it('strips unified 7 @ skill tokens cleanly from displayed chat prompts', () => {
+    assert.equal(
+      stripMediaMentionPrefix('@BuatGambar kucing oranye memakai kacamata hitam'),
+      'kucing oranye memakai kacamata hitam'
+    );
+    assert.equal(
+      stripMediaMentionPrefix('Mohon bantu @RencanaTugas persiapan pindahan'),
+      'Mohon bantu persiapan pindahan'
+    );
+  });
+});
+
+describe('NawakAi workflow routing classification', () => {
+  it('routes casual conversation to casual_chat', () => {
+    const decision = classifyWorkflow('Halo, ide makan siang sehat hari ini apa ya?', {
+      language: 'id',
+      routingStrategy: 'auto-combo',
+    });
+    assert.equal(decision.workflow, 'casual_chat');
+    assert.equal(decision.comboTier, 'combo-fast');
+  });
+
+  it('routes structured checklist, summary, and pdf tasks to light_task', () => {
+    const todo = classifyWorkflow('Buat daftar tugas persiapan launch aplikasi besok', {
+      toolMode: 'task_plan',
+      language: 'id',
+    });
+    assert.equal(todo.workflow, 'light_task');
+    assert.equal(todo.lightTaskSubtype, 'todo_list');
+
+    const pdf = classifyWorkflow('Buat laporan PDF penjualan bulanan', {
+      toolMode: 'pdf',
+      language: 'id',
+    });
+    assert.equal(pdf.workflow, 'light_task');
+    assert.equal(pdf.lightTaskSubtype, 'summarize');
+  });
+
+  it('routes studio builder and web app requests to studio_handoff', () => {
+    const studioExplicit = classifyWorkflow('Buatkan kalkulator pajak', {
+      toolMode: 'studio',
+      language: 'id',
+    });
+    assert.equal(studioExplicit.workflow, 'studio_handoff');
+    assert.equal(studioExplicit.comboTier, 'combo-builder');
+
+    const studioDetected = classifyWorkflow('Bangun website landing page toko roti dengan Tailwind', {
+      language: 'id',
+    });
+    assert.equal(studioDetected.workflow, 'studio_handoff');
+  });
+});
+
+describe('NawakAi internal term scrubber', () => {
+  it('removes internal env keys, routing jargon, and SQL filenames from user-facing output', () => {
+    const raw =
+      'Cek OMNIROUTE_API_KEY dan GEMINI_API_KEY di .env pada server agent-itsmefsw via /a2a MCP serta 002_prompt_templates.sql.';
+    const clientCleaned = scrubClientInternalTerms(raw);
+    assert.equal(clientCleaned.includes('OMNIROUTE_API_KEY'), false);
+    assert.equal(clientCleaned.includes('GEMINI_API_KEY'), false);
+    assert.equal(clientCleaned.includes('.env'), false);
+    assert.equal(clientCleaned.includes('002_prompt_templates.sql'), false);
+
+    const serverCleaned = scrubInternalText(raw);
+    assert.equal(serverCleaned.includes('OMNIROUTE_API_KEY'), false);
+    assert.equal(serverCleaned.includes('GEMINI_API_KEY'), false);
+    assert.equal(serverCleaned.includes('agent-itsmefsw'), false);
+    assert.equal(serverCleaned.includes('/a2a'), false);
+    assert.equal(/\bMCP\b/.test(serverCleaned), false);
+    assert.equal(serverCleaned.includes('.env'), false);
+    assert.equal(serverCleaned.includes('002_prompt_templates.sql'), false);
+  });
+});
+
+describe('NawakAi Pustaka Library deduplication', () => {
+  it('deduplicates library items by id, projectId, downloadUrl, and title+kind', () => {
+    const initial: LibraryItem[] = [
+      {
+        id: 'lib-1',
+        title: 'Poster Kopi',
+        kind: 'image',
+        sourceSurface: 'Ngobrol',
+        createdAt: 'Kemarin',
+        sizeLabel: '120 KB',
+        content: 'Poster kopi susu',
+        downloadUrl: 'https://cdn.example.com/poster.png',
+      },
+      {
+        id: 'lib-proj-1',
+        title: 'Kasir Kafe',
+        kind: 'code',
+        sourceSurface: 'Studio',
+        createdAt: 'Kemarin',
+        sizeLabel: '2 berkas',
+        content: 'Proyek studio',
+        projectId: 'proj-1',
+      },
+    ];
+
+    const updated = upsertLibraryItems(initial, [
+      {
+        title: 'Poster Kopi Baru',
+        kind: 'image',
+        sourceSurface: 'Ngobrol',
+        sizeLabel: '140 KB',
+        content: 'Versi terbaru',
+        downloadUrl: 'https://cdn.example.com/poster.png',
+      },
+      {
+        title: 'Kasir Kafe v2',
+        kind: 'code',
+        sourceSurface: 'Studio',
+        sizeLabel: '3 berkas',
+        content: '3 berkas · React',
+        projectId: 'proj-1',
+      },
+      {
+        title: 'kasir kafe v2',
+        kind: 'code',
+        sourceSurface: 'Studio',
+        sizeLabel: '3 berkas',
+        content: 'Duplikat title + kind',
+      },
+      {
+        title: 'Video Kota',
+        kind: 'video',
+        sourceSurface: 'Ngobrol',
+        sizeLabel: '2.4 MB',
+        content: 'Animasi 4 detik',
+        downloadUrl: 'https://cdn.example.com/video.mp4',
+      },
+    ]);
+
+    assert.equal(updated.length, 3);
+    assert.equal(updated.some((item) => item.kind === 'video' && item.title === 'Video Kota'), true);
+    const studioItem = updated.find((item) => item.projectId === 'proj-1');
+    assert.equal(studioItem?.id, 'lib-proj-1');
+    assert.equal(studioItem?.title, 'kasir kafe v2');
+  });
+});

@@ -157,7 +157,7 @@ export async function runLiveWebResearch(params: {
       `Mode Riset untuk **"${cleanQuery}"**:\n\n` +
       `1. **Poin Fokus**: Periksa definisi resmi, pembaruan terbaru, dan dokumentasi primer sebelum menyimpulkan.\n` +
       `2. **Struktur Analisis**: Pisahkan fakta terverifikasi, angka/tanggal penting, dan rekomendasi praktis.\n` +
-      `3. **Catatan**: Aktifkan koneksi pencarian web di server (\`OMNIROUTE_API_KEY\` atau \`GEMINI_API_KEY\`) untuk sitasi tautan langsung real-time.`,
+      `3. **Catatan**: Koneksi pencarian langsung sedang istirahat; coba kirim ulang beberapa saat lagi untuk sitasi web terbaru.`,
     citations: [],
     routeSource: 'local-safe',
   };

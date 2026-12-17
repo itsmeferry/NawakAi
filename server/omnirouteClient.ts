@@ -167,14 +167,14 @@ export async function generateChatCompletion(params: {
     }
   }
 
-  // 3. Safe structured fallback when neither OmniRoute nor Gemini key is active
+  // 3. Safe structured fallback when services are temporarily unreachable
   const latencyMs = Date.now() - start;
   const fallbackText =
     `Saya menerima permintaan Anda: **"${params.prompt.slice(0, 160)}"**.\n\n` +
-    `Saat ini layanan AI eksternal belum terhubung, jadi saya menyiapkan kerangka awal yang tetap bisa langsung Anda gunakan:\n` +
+    `Saat ini layanan AI sedang beristirahat sementara atau koneksi sedang lambat, jadi saya menyiapkan kerangka awal yang tetap bisa langsung Anda gunakan:\n` +
     `- **Ringkasan Inti**: Fokuskan langkah pertama pada tujuan utama dari permintaan ini.\n` +
     `- **Opsi Lanjutan**: Anda bisa langsung mengekspor hasilnya sebagai **PDF / DOCX / XLSX** atau menyimpannya ke proyek NawakStudio.\n` +
-    `- **Catatan**: Hubungkan kredensial server di \`.env\` untuk respons AI penuh.`;
+    `- **Saran**: Coba kirim ulang sebentar lagi untuk respons AI penuh.`;
 
   return { text: fallbackText, routeSource: 'local-safe', model: 'offline-safe', latencyMs };
 }

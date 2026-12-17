@@ -77,6 +77,7 @@ export function classifyWorkflow(
     !/\b(buat|bangun|create|build|generate|tulis kode|scaffold)\b/i.test(lower);
 
   const isStudioHandoff =
+    options.toolMode === 'studio' ||
     options.toolMode === 'canvas' ||
     (!asksExplanationOnly &&
       (STUDIO_HANDOFF_REGEX.test(lower) ||
@@ -100,9 +101,14 @@ export function classifyWorkflow(
   }
 
   let subtype: LightTaskSubtype | undefined;
-  if (TODO_REGEX.test(lower)) {
+  if (options.toolMode === 'task_plan' || TODO_REGEX.test(lower)) {
     subtype = 'todo_list';
-  } else if (SUMMARIZE_REGEX.test(lower) || options.toolMode === 'research') {
+  } else if (
+    options.toolMode === 'summarize' ||
+    options.toolMode === 'pdf' ||
+    options.toolMode === 'research' ||
+    SUMMARIZE_REGEX.test(lower)
+  ) {
     subtype = 'summarize';
   } else if (DRAFT_REGEX.test(lower)) {
     subtype = 'draft_copy';

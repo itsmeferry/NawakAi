@@ -320,7 +320,7 @@ export async function generateOrEditImage(params: {
   if (!cfConfigured && !omniConfigured) {
     throw new ImageGenerationError(
       'IMAGE_PROVIDER_UNCONFIGURED',
-      'Layanan pembuat gambar belum dikonfigurasi di server. Atur CLOUDFLARE_ACCOUNT_ID & CLOUDFLARE_API_TOKEN (gratis 10.000 Neurons/hari) atau kunci gateway AI di environment server.',
+      'Layanan pembuatan gambar belum aktif di server saat ini. Silakan coba beberapa saat lagi.',
       503
     );
   }

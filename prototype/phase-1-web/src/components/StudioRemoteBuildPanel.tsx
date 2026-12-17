@@ -15,6 +15,7 @@ import {
   type BffStudioBuildLog,
 } from '../services/bffClient';
 import type { StudioFile, StudioProject } from '../types/nawakai';
+import { downloadArtifactToDevice } from '../utils/downloadArtifact';
 
 interface Props {
   project: StudioProject;
@@ -195,11 +196,15 @@ export const StudioRemoteBuildPanel: React.FC<Props> = ({ project, onRestoreFile
         )}
 
         {activeBuild?.artifactDownloadUrl && (
-          <a
-            href={bffClient.resolveDownloadUrl(activeBuild.artifactDownloadUrl)}
-            download={activeBuild.artifactName || 'studio-bundle.json'}
-            target="_blank"
-            rel="noreferrer"
+          <button
+            type="button"
+            onClick={() =>
+              void downloadArtifactToDevice({
+                url: activeBuild.artifactDownloadUrl!,
+                fileName: activeBuild.artifactName || 'studio-bundle.json',
+                mimeType: 'application/json',
+              })
+            }
             style={{
               backgroundColor: 'var(--md-secondary-container)',
               color: 'var(--md-on-secondary-container)',
@@ -208,7 +213,7 @@ export const StudioRemoteBuildPanel: React.FC<Props> = ({ project, onRestoreFile
           >
             <Download className="w-3.5 h-3.5" />
             Unduh Artefak ({activeBuild.artifactSizeLabel})
-          </a>
+          </button>
         )}
       </div>
 
