@@ -349,6 +349,8 @@ describe('NawakAi Skill Intelligence & Quality Layer', () => {
     const prompt = 'Build a React Native app with Expo navigation and offline-first state';
     assert.equal(inferSkillStack(prompt), 'react-native');
     const plan = planSkillActivation(prompt, 'studio');
+    assert.equal(plan.selectedPacks.some((pack) => pack.packId === 'aas-mobile-app-builder'), true);
+    assert.equal(plan.selectedPacks.some((pack) => pack.packId === 'aas-web-app-builder'), false);
     const requestedUrls: string[] = [];
     const mockFetch: typeof fetch = async (input) => {
       requestedUrls.push(String(input));
@@ -374,6 +376,27 @@ describe('NawakAi Skill Intelligence & Quality Layer', () => {
     ]);
     assert.equal(conflicts.length, 1);
     assert.match(conflicts[0], /Conflicting package manager directives/);
+  });
+
+
+  it('withholds all loaded skill context when mandatory directives conflict', async () => {
+    const prompt = 'Review security threat model and test automation';
+    const plan = planSkillActivation(prompt, 'studio');
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      const content = url.includes('threat-modeling-expert')
+        ? 'Always use npm for package installation.'
+        : url.includes('test-driven-development')
+          ? 'You must use pnpm for package installation.'
+          : 'Use clear test coverage.';
+      return new Response(content, { status: 200 });
+    };
+    const resolved = await resolveIndividualSkills(plan, prompt, mockFetch);
+    assert.equal(resolved.plan.quality?.conflictCount, 1);
+    assert.equal(resolved.plan.contentLoaded, false);
+    assert.equal(resolved.plan.individualSkillIds.length, 0);
+    assert.match(resolved.context, /Skill guidance was withheld/);
+    assert.equal(resolved.plan.telemetry?.loadedCount, 0);
   });
 
   it('deduplicates usage telemetry and stores no prompt or raw skill content', () => {
