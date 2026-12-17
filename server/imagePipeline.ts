@@ -1,6 +1,7 @@
 import { hasCloudflareImageConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
+import { detectImageMimeType, isStrictBase64 } from './mediaValidation.ts';
 
 export interface GeneratedImageArtifact {
   id: string;
@@ -77,16 +78,15 @@ function decodeBase64Image(raw?: string): { buffer: Buffer; mimeType: string } |
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const match = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
-  const mimeType = match?.[1] || 'image/png';
+  const match = trimmed.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
   const b64 = match?.[2] || trimmed;
-  try {
-    const buf = Buffer.from(b64, 'base64');
-    if (buf.length === 0 || buf.length > MAX_INPUT_IMAGE_BYTES) return null;
-    return { buffer: buf, mimeType };
-  } catch {
-    return null;
-  }
+  const declaredMime = match?.[1]?.toLowerCase();
+  if (!isStrictBase64(b64) || b64.length > Math.ceil(MAX_INPUT_IMAGE_BYTES * 4 / 3) + 4) return null;
+  const buffer = Buffer.from(b64, 'base64');
+  if (buffer.length === 0 || buffer.length > MAX_INPUT_IMAGE_BYTES) return null;
+  const detectedMime = detectImageMimeType(buffer);
+  if (!detectedMime || (declaredMime && declaredMime !== detectedMime)) return null;
+  return { buffer, mimeType: detectedMime };
 }
 
 async function generateViaCloudflare(params: {
@@ -310,8 +310,11 @@ export async function generateOrEditImage(params: {
   const mode = params.mode === 'edit' ? 'edit' : 'generate';
   const cleanedPrompt = cleanMediaPrompt(params.prompt) || params.prompt.trim();
   const referenceImage = decodeBase64Image(params.imageBase64);
-  if (referenceImage && params.imageMimeType?.startsWith('image/')) {
-    referenceImage.mimeType = params.imageMimeType;
+  if (mode === 'edit' && params.imageBase64 && !referenceImage) {
+    throw new ImageGenerationError('INVALID_REFERENCE_IMAGE', 'Berkas referensi harus berupa PNG, JPEG, WebP, atau GIF yang valid dan maksimal 10 MB.', 400);
+  }
+  if (referenceImage && params.imageMimeType && params.imageMimeType !== referenceImage.mimeType) {
+    throw new ImageGenerationError('IMAGE_MIME_MISMATCH', 'Tipe gambar tidak sesuai dengan isi berkas.', 400);
   }
 
   const cfConfigured = hasCloudflareImageConfig();
@@ -370,6 +373,13 @@ export async function generateOrEditImage(params: {
       502
     );
   }
+
+  const detectedImageMime = detectImageMimeType(output.buffer);
+  if (!detectedImageMime) {
+    throw new ImageGenerationError('INVALID_IMAGE_OUTPUT', 'Provider tidak mengembalikan berkas gambar dengan signature yang didukung.', 502);
+  }
+  output.mimeType = detectedImageMime;
+  output.ext = detectedImageMime === 'image/jpeg' ? 'jpg' : detectedImageMime === 'image/webp' ? 'webp' : detectedImageMime === 'image/gif' ? 'gif' : 'png';
 
   const fileName = `nawak-image-${Date.now()}.${output.ext}`;
   const { attachment, downloadUrl } = await putObjectBuffer({
