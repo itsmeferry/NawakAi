@@ -46,7 +46,7 @@ The AAS catalog remains the source of truth for skill contents. NawakAi stores a
 - `server/orchestrator.ts` returns loaded skill IDs, source URLs, risk labels, failures and content-loaded status in `skillActivation` metadata.
 - Stack compatibility is checked before any upstream fetch. For example, React Native / Expo architecture guidance is excluded from a native Kotlin / Jetpack Compose task, while the same guidance remains eligible for a React Native task.
 - Conflicting mandatory package-manager or frontend-framework directives are detected before injection; if found, the skill context is withheld rather than passing contradictory instructions to the model.
-- Quality diagnostics include detected stack, evaluated/compatible counts, excluded skill IDs, conflict count, relevance percentage and pass/warning/degraded status.
+- Quality diagnostics include detected stack, evaluated/compatible counts, excluded skill IDs, conflict count, compatibility percentage and pass/warning/degraded status.
 - Usage telemetry contains only skill IDs and counts for selected, loaded, failed and excluded entries. It never stores prompt bodies or raw skill text.
 - Missing upstream content degrades gracefully: the task continues without that skill rather than failing the whole request.
 
