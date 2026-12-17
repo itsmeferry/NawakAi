@@ -1,7 +1,7 @@
 import { hasVideoProviderConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
-import { detectVideoMimeType, isStrictBase64 } from './mediaValidation.ts';
+import { detectVideoMimeType, isStrictBase64, readResponseBufferBounded } from './mediaValidation.ts';
 
 export type VideoAspectRatio = '16:9' | '9:16' | '1:1';
 
@@ -265,14 +265,18 @@ export async function generateVideoArtifact(params: {
       if (!dlRes.ok) {
         throw new VideoGenerationError('VIDEO_DOWNLOAD_FAILED', `Gagal mengunduh berkas video (${dlRes.status}).`, 502);
       }
-      const ab = await dlRes.arrayBuffer();
-      if (ab.byteLength === 0 || ab.byteLength > MAX_REMOTE_VIDEO_BYTES) {
+      try {
+        videoBuffer = await readResponseBufferBounded(dlRes, MAX_REMOTE_VIDEO_BYTES);
+      } catch {
         throw new VideoGenerationError('VIDEO_SIZE_INVALID', 'Ukuran video melebihi batas maksimum 50 MB.', 502);
+      }
+      if (videoBuffer.length === 0) {
+        throw new VideoGenerationError('VIDEO_SIZE_INVALID', 'Provider mengembalikan video kosong.', 502);
       }
       const ct = (dlRes.headers.get('content-type') || 'video/mp4').split(';')[0].toLowerCase();
       mimeType = ct === 'video/webm' ? 'video/webm' : 'video/mp4';
       ext = mimeType === 'video/webm' ? 'webm' : 'mp4';
-      videoBuffer = Buffer.from(ab);
+      // The response body has already been bounded while streaming.
     } finally {
       clearTimeout(dlTimer);
     }
