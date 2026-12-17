@@ -292,3 +292,20 @@ jobs:
               --title "NawakAi $TAG_NAME (Build $RELEASE_BUILD_CODE)" \
               --notes "Hybrid Web-to-Native Capacitor architecture (Android 17 SDK 37, Material You & Material 3 Expressive) — 100% identical visual & behavioral parity across Preview, Web/PWA, and Android APK."
           fi
+
+      - name: Prune old GitHub Releases (keep latest 10)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          KEEP=10
+          TAGS_TO_DELETE=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq 'sort_by(.publishedAt) | reverse | .['"$KEEP"':] | .[].tagName')
+          if [ -z "$TAGS_TO_DELETE" ]; then
+            echo "Jumlah release masih <= $KEEP, tidak ada yang dihapus."
+            exit 0
+          fi
+          echo "$TAGS_TO_DELETE" | while IFS= read -r OLD_TAG; do
+            [ -z "$OLD_TAG" ] && continue
+            echo "Menghapus release & tag lama: $OLD_TAG"
+            gh release delete "$OLD_TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          done
