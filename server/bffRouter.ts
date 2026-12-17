@@ -36,6 +36,7 @@ import {
   verifySignedDownloadParams,
 } from './storage.ts';
 import { dataStore } from './store.ts';
+import { detectImageMimeType, detectVideoMimeType, isStrictBase64 } from './mediaValidation.ts';
 import {
   cancelStudioBuild,
   createProjectSnapshot,
@@ -705,11 +706,29 @@ export function createBffRouter(): express.Router {
       return;
     }
     const cleanB64 = contentBase64.includes(',') ? contentBase64.split(',')[1] : contentBase64;
+    if (!isStrictBase64(cleanB64) || cleanB64.length > Math.ceil(serverConfig.maxUploadBytes * 4 / 3) + 4) {
+      res.status(400).json({ error: 'UPLOAD_REJECTED', message: 'Encoding berkas tidak valid atau ukuran melebihi batas.' });
+      return;
+    }
     const buffer = Buffer.from(cleanB64, 'base64');
     const check = validateUploadMeta(mimeType, buffer.length);
     if (!check.ok) {
       res.status(400).json({ error: 'UPLOAD_REJECTED', message: check.error });
       return;
+    }
+    if (mimeType.startsWith('image/') && mimeType !== 'image/svg+xml') {
+      const detected = detectImageMimeType(buffer);
+      if (detected !== mimeType) {
+        res.status(400).json({ error: 'UPLOAD_SIGNATURE_MISMATCH', message: 'Tipe gambar tidak sesuai dengan isi berkas.' });
+        return;
+      }
+    }
+    if (mimeType.startsWith('video/')) {
+      const detected = detectVideoMimeType(buffer);
+      if (detected !== mimeType) {
+        res.status(400).json({ error: 'UPLOAD_SIGNATURE_MISMATCH', message: 'Tipe video tidak sesuai dengan isi berkas.' });
+        return;
+      }
     }
 
     const stored = await putObjectBuffer({

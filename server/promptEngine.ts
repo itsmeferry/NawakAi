@@ -340,6 +340,7 @@ export async function enrichSystemInstructionWithSuggestion(params: {
   suggestionId?: unknown;
   systemInstruction?: string;
   autoTemplate?: PromptTemplateRecord | null;
+  skillActivationContext?: string;
 }): Promise<{ systemInstruction: string; appliedTemplateSlug: string | null }> {
   const base = (params.systemInstruction ?? '').trim();
   const rawId = typeof params.suggestionId === 'string' ? params.suggestionId.trim() : '';
@@ -348,12 +349,16 @@ export async function enrichSystemInstructionWithSuggestion(params: {
     ? await getPromptTemplateById(rawId)
     : (params.autoTemplate ?? null);
 
-  if (!tpl) {
-    return { systemInstruction: base, appliedTemplateSlug: null };
+  const sections = [base];
+  if (tpl?.prompt_body) {
+    sections.push(`[Panduan kualitas tugas tambahan]:\n${tpl.prompt_body}`);
+  }
+  if (params.skillActivationContext?.trim()) {
+    sections.push(params.skillActivationContext.trim());
   }
 
-  const merged = base
-    ? `${base}\n\n[Panduan kualitas tugas tambahan]:\n${tpl.prompt_body}`
-    : tpl.prompt_body;
-  return { systemInstruction: merged, appliedTemplateSlug: tpl.slug };
+  return {
+    systemInstruction: sections.filter(Boolean).join('\n\n'),
+    appliedTemplateSlug: tpl?.slug ?? null,
+  };
 }

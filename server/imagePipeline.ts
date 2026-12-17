@@ -1,6 +1,7 @@
 import { hasCloudflareImageConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
+import { detectImageMimeType, isStrictBase64, readResponseBufferBounded } from './mediaValidation.ts';
 
 export interface GeneratedImageArtifact {
   id: string;
@@ -77,16 +78,15 @@ function decodeBase64Image(raw?: string): { buffer: Buffer; mimeType: string } |
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const match = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
-  const mimeType = match?.[1] || 'image/png';
+  const match = trimmed.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
   const b64 = match?.[2] || trimmed;
-  try {
-    const buf = Buffer.from(b64, 'base64');
-    if (buf.length === 0 || buf.length > MAX_INPUT_IMAGE_BYTES) return null;
-    return { buffer: buf, mimeType };
-  } catch {
-    return null;
-  }
+  const declaredMime = match?.[1]?.toLowerCase();
+  if (!isStrictBase64(b64) || b64.length > Math.ceil(MAX_INPUT_IMAGE_BYTES * 4 / 3) + 4) return null;
+  const buffer = Buffer.from(b64, 'base64');
+  if (buffer.length === 0 || buffer.length > MAX_INPUT_IMAGE_BYTES) return null;
+  const detectedMime = detectImageMimeType(buffer);
+  if (!detectedMime || (declaredMime && declaredMime !== detectedMime)) return null;
+  return { buffer, mimeType: detectedMime };
 }
 
 async function generateViaCloudflare(params: {
@@ -143,12 +143,19 @@ async function generateViaCloudflare(params: {
           const msg = json.errors?.[0]?.message || 'Cloudflare tidak mengembalikan data gambar.';
           throw new ImageGenerationError('CLOUDFLARE_IMAGE_EMPTY', msg, 502);
         }
+        if (!isStrictBase64(b64) || b64.length > Math.ceil(MAX_REMOTE_IMAGE_BYTES * 4 / 3) + 4) {
+          throw new ImageGenerationError('CLOUDFLARE_IMAGE_SIZE_INVALID', 'Data gambar dari provider tidak valid atau melebihi 15 MB.', 502);
+        }
         const buffer = Buffer.from(b64, 'base64');
         return { buffer, mimeType: 'image/png', ext: 'png', model: modelId };
       }
 
-      const ab = await res.arrayBuffer();
-      const buffer = Buffer.from(ab);
+      let buffer: Buffer;
+      try {
+        buffer = await readResponseBufferBounded(res, MAX_REMOTE_IMAGE_BYTES);
+      } catch {
+        throw new ImageGenerationError('CLOUDFLARE_IMAGE_SIZE_INVALID', 'Respons gambar melebihi batas 15 MB.', 502);
+      }
       if (buffer.length === 0) {
         throw new ImageGenerationError('CLOUDFLARE_IMAGE_EMPTY', 'Respons biner gambar kosong.', 502);
       }
@@ -261,6 +268,9 @@ async function generateViaOmniRoute(params: {
     const remoteUrl = json.data?.[0]?.url;
 
     if (b64) {
+      if (!isStrictBase64(b64) || b64.length > Math.ceil(MAX_REMOTE_IMAGE_BYTES * 4 / 3) + 4) {
+        throw new ImageGenerationError('OMNIROUTE_IMAGE_SIZE_INVALID', 'Data gambar dari provider tidak valid atau melebihi 15 MB.', 502);
+      }
       return {
         buffer: Buffer.from(b64, 'base64'),
         mimeType: 'image/png',
@@ -277,14 +287,19 @@ async function generateViaOmniRoute(params: {
       if (!imgRes.ok) {
         throw new ImageGenerationError('REMOTE_IMAGE_FETCH_FAILED', `Gagal mengunduh gambar (${imgRes.status}).`, 502);
       }
-      const ab = await imgRes.arrayBuffer();
-      if (ab.byteLength === 0 || ab.byteLength > MAX_REMOTE_IMAGE_BYTES) {
-        throw new ImageGenerationError('REMOTE_IMAGE_SIZE_INVALID', 'Ukuran file gambar di luar batas wajar.', 502);
+      let remoteBuffer: Buffer;
+      try {
+        remoteBuffer = await readResponseBufferBounded(imgRes, MAX_REMOTE_IMAGE_BYTES);
+      } catch {
+        throw new ImageGenerationError('REMOTE_IMAGE_SIZE_INVALID', 'Ukuran file gambar di luar batas 15 MB.', 502);
+      }
+      if (remoteBuffer.length === 0) {
+        throw new ImageGenerationError('REMOTE_IMAGE_SIZE_INVALID', 'Provider mengembalikan gambar kosong.', 502);
       }
       const mimeType = (imgRes.headers.get('content-type') || 'image/png').split(';')[0];
       const ext = mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('webp') ? 'webp' : 'png';
       return {
-        buffer: Buffer.from(ab),
+        buffer: remoteBuffer,
         mimeType,
         ext,
         model: 'omniroute-image',
@@ -310,8 +325,14 @@ export async function generateOrEditImage(params: {
   const mode = params.mode === 'edit' ? 'edit' : 'generate';
   const cleanedPrompt = cleanMediaPrompt(params.prompt) || params.prompt.trim();
   const referenceImage = decodeBase64Image(params.imageBase64);
-  if (referenceImage && params.imageMimeType?.startsWith('image/')) {
-    referenceImage.mimeType = params.imageMimeType;
+  if (mode === 'edit' && !params.imageBase64) {
+    throw new ImageGenerationError('MISSING_REFERENCE_IMAGE', 'Gambar referensi wajib disertakan untuk proses edit.', 400);
+  }
+  if (mode === 'edit' && params.imageBase64 && !referenceImage) {
+    throw new ImageGenerationError('INVALID_REFERENCE_IMAGE', 'Berkas referensi harus berupa PNG, JPEG, WebP, atau GIF yang valid dan maksimal 10 MB.', 400);
+  }
+  if (referenceImage && params.imageMimeType && params.imageMimeType !== referenceImage.mimeType) {
+    throw new ImageGenerationError('IMAGE_MIME_MISMATCH', 'Tipe gambar tidak sesuai dengan isi berkas.', 400);
   }
 
   const cfConfigured = hasCloudflareImageConfig();
@@ -370,6 +391,13 @@ export async function generateOrEditImage(params: {
       502
     );
   }
+
+  const detectedImageMime = detectImageMimeType(output.buffer);
+  if (!detectedImageMime) {
+    throw new ImageGenerationError('INVALID_IMAGE_OUTPUT', 'Provider tidak mengembalikan berkas gambar dengan signature yang didukung.', 502);
+  }
+  output.mimeType = detectedImageMime;
+  output.ext = detectedImageMime === 'image/jpeg' ? 'jpg' : detectedImageMime === 'image/webp' ? 'webp' : detectedImageMime === 'image/gif' ? 'gif' : 'png';
 
   const fileName = `nawak-image-${Date.now()}.${output.ext}`;
   const { attachment, downloadUrl } = await putObjectBuffer({

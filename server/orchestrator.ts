@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { retrieveOptInMemories } from './memoryStore.ts';
 import { generateChatCompletion } from './omnirouteClient.ts';
 import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
+import { planSkillActivation, renderSkillActivationContext, type SkillActivationPlan } from './skillActivation.ts';
+import { resolveIndividualSkills } from './aasSkillResolver.ts';
 import {
   hasRegionalOrWalikanMarkers,
   normalizeRegionalAndTypoPrompt,
@@ -41,6 +43,7 @@ export interface OrchestratorRunResult {
   routeSource: string;
   usedMemoryCount: number;
   appliedTemplateSlug?: string | null;
+  skillActivation?: SkillActivationPlan;
   trace: OrchestratorStepTrace[];
 }
 
@@ -172,12 +175,38 @@ export async function runMultiAgentOrchestrator(params: {
       ? 'nawak_clone_11_stage'
       : localDetect.mode;
   const intent = params.executionMode === 'nawak_clone_11_stage' ? 'studio' : localDetect.intent;
+  const initialSkillPlan = planSkillActivation(params.prompt, intent);
+  const skillResolution = await resolveIndividualSkills(initialSkillPlan, params.prompt);
+  const skillActivation = skillResolution.plan;
+  const skillActivationContext = [
+    renderSkillActivationContext(skillActivation),
+    skillResolution.context,
+  ].filter(Boolean).join('\n\n');
   trace.push({
     agent: intent === 'voice' ? 'Voice Interface Agent' : 'Intent Analyst',
     action: `Klasifikasi lokal → mode ${mode} (${intent}).`,
     status: 'done',
     durationMs: Math.max(1, Date.now() - tIntent),
   });
+  if (skillActivation.telemetry && skillActivation.quality) {
+    const { telemetry, quality } = skillActivation;
+    trace.push({
+      agent: 'Planner',
+      action: `Skill Intelligence: stack=${quality.stack}; selected=${telemetry.selectedCount}; loaded=${telemetry.loadedCount}; failed=${telemetry.failedCount}; excluded=${telemetry.excludedCount}; conflicts=${telemetry.conflictCount}; compatibility=${quality.compatibilityScore}%.`,
+      status: quality.status === 'degraded' ? 'retried' : 'done',
+      durationMs: 1,
+    });
+    trace.push({
+      agent: 'QA Reviewer',
+      action: quality.conflicts.length > 0
+        ? `Skill guidance ditahan karena konflik instruksi: ${quality.conflicts.join(' ')}`
+        : quality.excludedSkillIds.length > 0
+          ? `QA skill compatibility mengecualikan: ${quality.excludedSkillIds.join(', ')}.`
+          : 'QA skill compatibility dan batasan aktivasi lolos pemeriksaan.',
+      status: quality.status === 'warning' ? 'retried' : quality.status === 'degraded' ? 'skipped' : 'done',
+      durationMs: 1,
+    });
+  }
 
   const isRegionalOrWalikan = hasRegionalOrWalikanMarkers(params.prompt);
   const autoTemplate = await pickBestAutoTemplate({
@@ -191,6 +220,7 @@ export async function runMultiAgentOrchestrator(params: {
   const enrichedSystem = await enrichSystemInstructionWithSuggestion({
     autoTemplate,
     systemInstruction: baseSystemPrompt,
+    skillActivationContext,
   });
 
   // Opt-in Memory Agent (never reads unless user explicitly opted in)
@@ -221,7 +251,7 @@ export async function runMultiAgentOrchestrator(params: {
     const cleanText = scrubInternalText(res.text);
     trace.push({
       agent: 'Ngobrol Specialist',
-      action: 'Eksekusi jalur cepat (melewati Orchestrator & Planner).',
+      action: `Eksekusi jalur cepat; pack AAS: ${skillActivation.selectedPacks.map((pack) => pack.packId).join(', ') || 'none'}; skill individual: ${skillActivation.individualSkillIds.join(', ') || 'none'} (Planner multi-agent dilewati).`,
       status: 'done',
       durationMs: Math.max(1, Date.now() - tSpec),
     });
@@ -237,6 +267,7 @@ export async function runMultiAgentOrchestrator(params: {
       routeSource: res.routeSource,
       usedMemoryCount: memories.length,
       appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
+      skillActivation,
       trace,
     };
   }
@@ -258,8 +289,8 @@ export async function runMultiAgentOrchestrator(params: {
     agent: 'Planner',
     action:
       intent === 'studio'
-        ? 'Menyusun rencana struktur file, verifikasi keamanan, dan build.'
-        : 'Menyusun rencana pencarian web, sintesis temuan, dan sitasi.',
+        ? `Menyusun rencana struktur file, verifikasi keamanan, dan build; pack AAS: ${skillActivation.selectedPacks.map((pack) => pack.packId).join(', ') || 'none'}; skill dimuat: ${skillActivation.individualSkillIds.join(', ') || 'none'}.`
+        : `Menyusun rencana pencarian web, sintesis temuan, dan sitasi; pack AAS: ${skillActivation.selectedPacks.map((pack) => pack.packId).join(', ') || 'none'}; skill dimuat: ${skillActivation.individualSkillIds.join(', ') || 'none'}.`,
     status: 'done',
     durationMs: Math.max(1, Date.now() - tPlan),
   });
@@ -356,6 +387,7 @@ export async function runMultiAgentOrchestrator(params: {
     routeSource,
     usedMemoryCount: memories.length,
     appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
+    skillActivation,
     trace,
   };
 }

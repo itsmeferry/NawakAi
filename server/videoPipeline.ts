@@ -1,6 +1,7 @@
 import { hasVideoProviderConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
+import { detectVideoMimeType, isStrictBase64, readResponseBufferBounded } from './mediaValidation.ts';
 
 export type VideoAspectRatio = '16:9' | '9:16' | '1:1';
 
@@ -122,7 +123,17 @@ export async function generateVideoArtifact(params: {
   if (serverConfig.videoModel) {
     payload.model = serverConfig.videoModel;
   }
-  if (params.imageBase64 && /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(params.imageBase64)) {
+  if (params.imageBase64) {
+    const match = params.imageBase64.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
+    const encoded = match?.[2] || '';
+    if (!match || !isStrictBase64(encoded) || encoded.length > Math.ceil(10 * 1024 * 1024 * 4 / 3) + 4) {
+      throw new VideoGenerationError('INVALID_REFERENCE_IMAGE', 'Gambar referensi harus berupa PNG, JPEG, WebP, atau GIF valid dan maksimal 10 MB.', 400);
+    }
+    const referenceBuffer = Buffer.from(encoded, 'base64');
+    const detected = detectImageMimeType(referenceBuffer);
+    if (!detected || detected !== match[1].toLowerCase()) {
+      throw new VideoGenerationError('IMAGE_MIME_MISMATCH', 'Tipe gambar referensi tidak sesuai dengan isi berkas.', 400);
+    }
     payload.image = params.imageBase64;
   }
 
@@ -239,6 +250,9 @@ export async function generateVideoArtifact(params: {
   let ext = 'mp4';
 
   if (videoB64) {
+    if (!isStrictBase64(videoB64) || videoB64.length > Math.ceil(MAX_REMOTE_VIDEO_BYTES * 4 / 3) + 4) {
+      throw new VideoGenerationError('VIDEO_SIZE_OR_ENCODING_INVALID', 'Data video dari provider tidak valid atau melebihi 50 MB.', 502);
+    }
     videoBuffer = Buffer.from(videoB64, 'base64');
   } else if (videoRemoteUrl) {
     if (!isAllowedExternalMediaUrl(videoRemoteUrl, baseUrl)) {
@@ -251,14 +265,18 @@ export async function generateVideoArtifact(params: {
       if (!dlRes.ok) {
         throw new VideoGenerationError('VIDEO_DOWNLOAD_FAILED', `Gagal mengunduh berkas video (${dlRes.status}).`, 502);
       }
-      const ab = await dlRes.arrayBuffer();
-      if (ab.byteLength === 0 || ab.byteLength > MAX_REMOTE_VIDEO_BYTES) {
+      try {
+        videoBuffer = await readResponseBufferBounded(dlRes, MAX_REMOTE_VIDEO_BYTES);
+      } catch {
         throw new VideoGenerationError('VIDEO_SIZE_INVALID', 'Ukuran video melebihi batas maksimum 50 MB.', 502);
+      }
+      if (videoBuffer.length === 0) {
+        throw new VideoGenerationError('VIDEO_SIZE_INVALID', 'Provider mengembalikan video kosong.', 502);
       }
       const ct = (dlRes.headers.get('content-type') || 'video/mp4').split(';')[0].toLowerCase();
       mimeType = ct === 'video/webm' ? 'video/webm' : 'video/mp4';
       ext = mimeType === 'video/webm' ? 'webm' : 'mp4';
-      videoBuffer = Buffer.from(ab);
+      // The response body has already been bounded while streaming.
     } finally {
       clearTimeout(dlTimer);
     }
@@ -271,6 +289,13 @@ export async function generateVideoArtifact(params: {
       504
     );
   }
+
+  const detectedVideoMime = detectVideoMimeType(videoBuffer);
+  if (!detectedVideoMime) {
+    throw new VideoGenerationError('INVALID_VIDEO_OUTPUT', 'Provider tidak mengembalikan MP4 atau WebM yang valid.', 502);
+  }
+  mimeType = detectedVideoMime;
+  ext = detectedVideoMime === 'video/webm' ? 'webm' : 'mp4';
 
   await params.onProgress?.(92);
 
