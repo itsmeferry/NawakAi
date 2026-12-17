@@ -43,6 +43,7 @@ export interface BffImageArtifact {
   sizeLabel: string;
   downloadUrl: string;
   previewUrl: string;
+  previewDataUrl?: string;
   routeSource: 'cloudflare-workers-ai' | 'omniroute';
   prompt: string;
 }
@@ -154,6 +155,15 @@ export function getBffBaseUrl(): string {
   const root = getBffServerRoot();
   if (root) return `${root}/api/bff/v1`;
   return '/api/bff/v1';
+}
+
+export function resolveBffMediaUrl(url?: string | null): string {
+  const raw = typeof url === 'string' ? url.trim() : '';
+  if (!raw) return '';
+  if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+  const root = getBffServerRoot();
+  const normalizedPath = raw.startsWith('/') ? raw : `/${raw}`;
+  return root ? `${root}${normalizedPath}` : normalizedPath;
 }
 
 interface StoredTokens {
@@ -428,8 +438,7 @@ export const bffClient = {
   },
 
   resolveDownloadUrl(relativeOrAbs: string): string {
-    if (/^https?:\/\//i.test(relativeOrAbs)) return relativeOrAbs;
-    return `${getBffServerRoot()}${relativeOrAbs}`;
+    return resolveBffMediaUrl(relativeOrAbs);
   },
 
   async checkHealth(): Promise<{ ok: boolean; storeMode?: string; omniRouteConfigured?: boolean; geminiFallbackConfigured?: boolean }> {

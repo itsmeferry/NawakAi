@@ -237,6 +237,7 @@ export interface ChatMessage {
   artifact?: ArtifactSummary;
   imagePreviewLabel?: string;
   generatedImageUrl?: string;
+  generatedImagePreviewDataUrl?: string;
   generatedImageDownloadUrl?: string;
   generatedVideoUrl?: string;
   generatedVideoDownloadUrl?: string;

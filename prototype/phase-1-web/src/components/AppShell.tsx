@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { isUntouchedEmptyConversation, useApp } from '../state/AppContext';
+import { resolveBffMediaUrl } from '../services/bffClient';
 import type { RouteId } from '../types/nawakai';
 import { COPY, SPEECH_LOCALES } from '../utils/i18n';
 import { copyTextSafely, triggerHapticLight } from '../utils/nativeBridge';
@@ -437,7 +438,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     for (const conv of activeConversations) {
       for (let i = conv.messages.length - 1; i >= 0; i -= 1) {
         const msg = conv.messages[i];
-        if (msg.generatedImageUrl) {
+        if (msg.generatedImageUrl || msg.generatedImagePreviewDataUrl) {
           const title =
             msg.imagePreviewLabel ||
             (isEnUi ? 'Generated Image' : 'Gambar Hasil AI');
@@ -451,7 +452,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               category: 'images',
               typeBadge: isEnUi ? 'Image' : 'Gambar',
               fileKind: 'image',
-              thumbnailUrl: msg.generatedImageUrl,
+              thumbnailUrl:
+                msg.generatedImagePreviewDataUrl || resolveBffMediaUrl(msg.generatedImageUrl),
               conversationId: conv.id,
               searchBlob: `${title} ${conv.title} ${msg.content} gambar image`.toLowerCase(),
             });

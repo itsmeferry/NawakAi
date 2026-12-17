@@ -508,18 +508,21 @@ export const dataStore = {
       ...input,
       created_at: nowIso(),
     };
+    mem.attachments.set(record.id, record);
     if (serverConfig.supabaseEnabled) {
       try {
         const rows = await supabaseRest<DbAttachment[]>('attachments', {
           method: 'POST',
           body: JSON.stringify(record),
         });
-        if (rows?.[0]) return rows[0];
+        if (rows?.[0]) {
+          mem.attachments.set(rows[0].id, rows[0]);
+          return rows[0];
+        }
       } catch (err) {
         console.warn('[store] supabase createAttachment fallback:', (err as Error).message);
       }
     }
-    mem.attachments.set(record.id, record);
     return record;
   },
 
@@ -529,7 +532,10 @@ export const dataStore = {
         const rows = await supabaseRest<DbAttachment[]>(
           `attachments?id=eq.${encodeURIComponent(id)}&limit=1`
         );
-        return rows?.[0] ?? null;
+        if (rows?.[0]) {
+          mem.attachments.set(rows[0].id, rows[0]);
+          return rows[0];
+        }
       } catch (err) {
         console.warn('[store] supabase getAttachment fallback:', (err as Error).message);
       }
@@ -538,19 +544,26 @@ export const dataStore = {
   },
 
   async listAttachments(userId: string): Promise<DbAttachment[]> {
+    const merged = new Map<string, DbAttachment>();
+    for (const a of mem.attachments.values()) {
+      if (a.user_id === userId) merged.set(a.id, a);
+    }
     if (serverConfig.supabaseEnabled) {
       try {
         const rows = await supabaseRest<DbAttachment[]>(
           `attachments?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=100`
         );
-        if (rows) return rows;
+        if (rows) {
+          for (const row of rows) {
+            merged.set(row.id, row);
+            mem.attachments.set(row.id, row);
+          }
+        }
       } catch (err) {
         console.warn('[store] supabase listAttachments fallback:', (err as Error).message);
       }
     }
-    return Array.from(mem.attachments.values())
-      .filter((a) => a.user_id === userId)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return Array.from(merged.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
   },
 
   // JOBS
@@ -560,7 +573,10 @@ export const dataStore = {
         const rows = await supabaseRest<DbJob[]>(
           `jobs?user_id=eq.${encodeURIComponent(userId)}&idempotency_key=eq.${encodeURIComponent(key)}&limit=1`
         );
-        return rows?.[0] ?? null;
+        if (rows?.[0]) {
+          mem.jobs.set(rows[0].id, rows[0]);
+          return rows[0];
+        }
       } catch (err) {
         console.warn('[store] supabase findJobByIdempotency fallback:', (err as Error).message);
       }
@@ -579,39 +595,45 @@ export const dataStore = {
       created_at: ts,
       updated_at: ts,
     };
+    mem.jobs.set(record.id, record);
     if (serverConfig.supabaseEnabled) {
       try {
         const rows = await supabaseRest<DbJob[]>('jobs', {
           method: 'POST',
           body: JSON.stringify(record),
         });
-        if (rows?.[0]) return rows[0];
+        if (rows?.[0]) {
+          mem.jobs.set(rows[0].id, rows[0]);
+          return rows[0];
+        }
       } catch (err) {
         console.warn('[store] supabase createJob fallback:', (err as Error).message);
       }
     }
-    mem.jobs.set(record.id, record);
     return record;
   },
 
   async updateJob(jobId: string, patch: Partial<DbJob>): Promise<DbJob | null> {
     const updated_at = nowIso();
+    const existing = mem.jobs.get(jobId);
+    if (existing) {
+      mem.jobs.set(jobId, { ...existing, ...patch, updated_at });
+    }
     if (serverConfig.supabaseEnabled) {
       try {
         const rows = await supabaseRest<DbJob[]>(`jobs?id=eq.${encodeURIComponent(jobId)}`, {
           method: 'PATCH',
           body: JSON.stringify({ ...patch, updated_at }),
         });
-        if (rows?.[0]) return rows[0];
+        if (rows?.[0]) {
+          mem.jobs.set(rows[0].id, rows[0]);
+          return rows[0];
+        }
       } catch (err) {
         console.warn('[store] supabase updateJob fallback:', (err as Error).message);
       }
     }
-    const existing = mem.jobs.get(jobId);
-    if (!existing) return null;
-    const next: DbJob = { ...existing, ...patch, updated_at };
-    mem.jobs.set(jobId, next);
-    return next;
+    return mem.jobs.get(jobId) ?? null;
   },
 
   async getJobById(userId: string, jobId: string): Promise<DbJob | null> {
@@ -620,7 +642,10 @@ export const dataStore = {
         const rows = await supabaseRest<DbJob[]>(
           `jobs?id=eq.${encodeURIComponent(jobId)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`
         );
-        return rows?.[0] ?? null;
+        if (rows?.[0]) {
+          mem.jobs.set(rows[0].id, rows[0]);
+          return rows[0];
+        }
       } catch (err) {
         console.warn('[store] supabase getJobById fallback:', (err as Error).message);
       }
@@ -630,19 +655,26 @@ export const dataStore = {
   },
 
   async listJobs(userId: string): Promise<DbJob[]> {
+    const merged = new Map<string, DbJob>();
+    for (const j of mem.jobs.values()) {
+      if (j.user_id === userId) merged.set(j.id, j);
+    }
     if (serverConfig.supabaseEnabled) {
       try {
         const rows = await supabaseRest<DbJob[]>(
           `jobs?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=100`
         );
-        if (rows) return rows;
+        if (rows) {
+          for (const row of rows) {
+            merged.set(row.id, row);
+            mem.jobs.set(row.id, row);
+          }
+        }
       } catch (err) {
         console.warn('[store] supabase listJobs fallback:', (err as Error).message);
       }
     }
-    return Array.from(mem.jobs.values())
-      .filter((j) => j.user_id === userId)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return Array.from(merged.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
   },
 
   // QUOTAS

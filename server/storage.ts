@@ -62,17 +62,44 @@ export function validateUploadMeta(mimeType: string, sizeBytes: number): { ok: b
   return { ok: true };
 }
 
-// Local signed blob store (fallback when Supabase Storage / S3 is not configured)
+// Local signed blob store (hot cache + fallback when Supabase Storage / S3 is not configured or fails)
+const MAX_LOCAL_BLOB_ITEMS = 80;
 const localBlobStore = new Map<string, { buffer: Buffer; mimeType: string; fileName: string }>();
 
-export function signDownloadUrl(attachmentId: string, userId: string, ttlSeconds = 3600): string {
+function setLocalBlob(storageKey: string, entry: { buffer: Buffer; mimeType: string; fileName: string }): void {
+  if (localBlobStore.has(storageKey)) {
+    localBlobStore.delete(storageKey);
+  }
+  while (localBlobStore.size >= MAX_LOCAL_BLOB_ITEMS) {
+    const oldestKey = localBlobStore.keys().next().value;
+    if (!oldestKey) break;
+    localBlobStore.delete(oldestKey);
+  }
+  localBlobStore.set(storageKey, entry);
+}
+
+function encodeStorageKey(storageKey: string): string {
+  return storageKey
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+}
+
+export function signDownloadUrl(
+  attachmentId: string,
+  userId: string,
+  ttlSeconds = 3600,
+  baseOrigin = ''
+): string {
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
   const sig = crypto
     .createHmac('sha256', serverConfig.signedUrlSecret)
     .update(`${attachmentId}:${userId}:${exp}`)
     .digest('hex')
     .slice(0, 32);
-  return `/api/bff/v1/attachments/${encodeURIComponent(attachmentId)}/download?uid=${encodeURIComponent(userId)}&exp=${exp}&sig=${sig}`;
+  const relPath = `/api/bff/v1/attachments/${encodeURIComponent(attachmentId)}/download?uid=${encodeURIComponent(userId)}&exp=${exp}&sig=${sig}`;
+  const normalizedOrigin = baseOrigin.trim().replace(/\/+$/, '');
+  return normalizedOrigin ? `${normalizedOrigin}${relPath}` : relPath;
 }
 
 export function verifySignedDownloadParams(
@@ -111,18 +138,27 @@ export async function putObjectBuffer(params: {
   conversationId?: string | null;
   kind?: DbAttachment['kind'];
   metadata?: Record<string, unknown>;
+  baseOrigin?: string;
 }): Promise<{ attachment: DbAttachment; downloadUrl: string }> {
   const safeName = sanitizeFileName(params.originalName);
   const uniqueId = crypto.randomUUID();
   const storageKey = `${params.userId}/${uniqueId}-${safeName}`;
+  const encodedKey = encodeStorageKey(storageKey);
   const sha256 = crypto.createHash('sha256').update(params.buffer).digest('hex');
 
   let provider: DbAttachment['storage_provider'] = 'local';
 
+  // Always keep a bounded local blob copy in sync so immediate APK/web downloads never 404
+  setLocalBlob(storageKey, {
+    buffer: params.buffer,
+    mimeType: params.mimeType,
+    fileName: safeName,
+  });
+
   if (serverConfig.supabaseEnabled) {
     try {
       const uploadRes = await fetch(
-        `${serverConfig.supabaseUrl}/storage/v1/object/${encodeURIComponent(serverConfig.supabaseStorageBucket)}/${storageKey}`,
+        `${serverConfig.supabaseUrl}/storage/v1/object/${encodeURIComponent(serverConfig.supabaseStorageBucket)}/${encodedKey}`,
         {
           method: 'POST',
           headers: {
@@ -137,19 +173,11 @@ export async function putObjectBuffer(params: {
       if (uploadRes.ok) {
         provider = 'supabase';
       } else {
-        console.warn('[storage] Supabase upload status:', uploadRes.status, 'falling back to local');
+        console.warn('[storage] Supabase upload status:', uploadRes.status, 'keeping local blob store sync');
       }
     } catch (err) {
       console.warn('[storage] Supabase upload error:', (err as Error).message);
     }
-  }
-
-  if (provider === 'local') {
-    localBlobStore.set(storageKey, {
-      buffer: params.buffer,
-      mimeType: params.mimeType,
-      fileName: safeName,
-    });
   }
 
   const attachment = await dataStore.createAttachment({
@@ -169,32 +197,50 @@ export async function putObjectBuffer(params: {
 
   return {
     attachment,
-    downloadUrl: signDownloadUrl(attachment.id, params.userId, 3600),
+    downloadUrl: signDownloadUrl(attachment.id, params.userId, 3600, params.baseOrigin || ''),
   };
 }
 
 export async function getObjectBuffer(attachment: DbAttachment): Promise<Buffer | null> {
+  const cachedLocal = localBlobStore.get(attachment.storage_key);
+  if (cachedLocal) {
+    return cachedLocal.buffer;
+  }
+
   if (attachment.storage_provider === 'supabase' && serverConfig.supabaseEnabled) {
-    try {
-      const res = await fetch(
-        `${serverConfig.supabaseUrl}/storage/v1/object/authenticated/${encodeURIComponent(serverConfig.supabaseStorageBucket)}/${attachment.storage_key}`,
-        {
+    const encodedKey = encodeStorageKey(attachment.storage_key);
+    const bucket = encodeURIComponent(serverConfig.supabaseStorageBucket);
+    const candidates = [
+      `${serverConfig.supabaseUrl}/storage/v1/object/authenticated/${bucket}/${encodedKey}`,
+      `${serverConfig.supabaseUrl}/storage/v1/object/${bucket}/${encodedKey}`,
+    ];
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url, {
           headers: {
             apikey: serverConfig.supabaseServiceRoleKey,
             Authorization: `Bearer ${serverConfig.supabaseServiceRoleKey}`,
           },
+        });
+        if (res.ok) {
+          const ab = await res.arrayBuffer();
+          const buf = Buffer.from(ab);
+          if (buf.length > 0) {
+            setLocalBlob(attachment.storage_key, {
+              buffer: buf,
+              mimeType: attachment.mime_type,
+              fileName: attachment.original_name,
+            });
+            return buf;
+          }
         }
-      );
-      if (res.ok) {
-        const ab = await res.arrayBuffer();
-        return Buffer.from(ab);
+      } catch (err) {
+        console.warn('[storage] Supabase download error:', (err as Error).message);
       }
-    } catch (err) {
-      console.warn('[storage] Supabase download error:', (err as Error).message);
     }
   }
-  const local = localBlobStore.get(attachment.storage_key);
-  return local ? local.buffer : null;
+
+  return null;
 }
 
 export function createPresignedUploadInfo(params: {

@@ -10,8 +10,18 @@ export interface GeneratedImageArtifact {
   sizeLabel: string;
   downloadUrl: string;
   previewUrl: string;
+  previewDataUrl?: string;
   routeSource: 'cloudflare-workers-ai' | 'omniroute';
   prompt: string;
+}
+
+const MAX_INLINE_PREVIEW_BYTES = 1.5 * 1024 * 1024;
+
+export function cleanMediaPrompt(raw: string): string {
+  return raw
+    .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export class ImageGenerationError extends Error {
@@ -294,9 +304,11 @@ export async function generateOrEditImage(params: {
   mode?: 'generate' | 'edit';
   imageBase64?: string;
   imageMimeType?: string;
+  baseOrigin?: string;
 }): Promise<GeneratedImageArtifact> {
   const start = Date.now();
   const mode = params.mode === 'edit' ? 'edit' : 'generate';
+  const cleanedPrompt = cleanMediaPrompt(params.prompt) || params.prompt.trim();
   const referenceImage = decodeBase64Image(params.imageBase64);
   if (referenceImage && params.imageMimeType?.startsWith('image/')) {
     referenceImage.mimeType = params.imageMimeType;
@@ -320,7 +332,7 @@ export async function generateOrEditImage(params: {
   // 1. Primary free tier: Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell)
   if (cfConfigured) {
     try {
-      output = await generateViaCloudflare({ prompt: params.prompt, mode, referenceImage });
+      output = await generateViaCloudflare({ prompt: cleanedPrompt, mode, referenceImage });
       routeSource = 'cloudflare-workers-ai';
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
@@ -330,7 +342,7 @@ export async function generateOrEditImage(params: {
   // 2. Secondary provider: OmniRoute image endpoint
   if (!output && omniConfigured) {
     try {
-      output = await generateViaOmniRoute({ prompt: params.prompt, mode, referenceImage });
+      output = await generateViaOmniRoute({ prompt: cleanedPrompt, mode, referenceImage });
       routeSource = 'omniroute';
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
@@ -367,7 +379,8 @@ export async function generateOrEditImage(params: {
     buffer: output.buffer,
     conversationId: params.conversationId ?? null,
     kind: 'image',
-    metadata: { prompt: params.prompt.slice(0, 400), mode, routeSource, model: output.model },
+    metadata: { prompt: cleanedPrompt.slice(0, 400), mode, routeSource, model: output.model },
+    baseOrigin: params.baseOrigin,
   });
 
   await dataStore.incrementQuota(params.userId, { image_count: 1 });
@@ -383,6 +396,11 @@ export async function generateOrEditImage(params: {
   });
 
   const kb = (output.buffer.length / 1024).toFixed(1);
+  const previewDataUrl =
+    output.buffer.length <= MAX_INLINE_PREVIEW_BYTES
+      ? `data:${output.mimeType};base64,${output.buffer.toString('base64')}`
+      : undefined;
+
   return {
     id: attachment.id,
     title: fileName,
@@ -391,7 +409,8 @@ export async function generateOrEditImage(params: {
     sizeLabel: `${kb} KB`,
     downloadUrl,
     previewUrl: downloadUrl,
+    previewDataUrl,
     routeSource,
-    prompt: params.prompt,
+    prompt: cleanedPrompt,
   };
 }

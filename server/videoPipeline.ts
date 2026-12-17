@@ -84,10 +84,16 @@ export async function generateVideoArtifact(params: {
   aspectRatio?: VideoAspectRatio;
   imageBase64?: string;
   conversationId?: string | null;
+  baseOrigin?: string;
   onProgress?: (progress: number) => Promise<void>;
   isCancelled?: () => boolean;
 }): Promise<GeneratedVideoArtifact> {
   const start = Date.now();
+  const cleanedPrompt =
+    params.prompt
+      .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || params.prompt.trim();
   const durationSec = Math.max(2, Math.min(15, Math.round(params.durationSec || 5)));
   const aspectRatio: VideoAspectRatio =
     params.aspectRatio === '9:16' || params.aspectRatio === '1:1' ? params.aspectRatio : '16:9';
@@ -109,7 +115,7 @@ export async function generateVideoArtifact(params: {
   await params.onProgress?.(20);
 
   const payload: Record<string, unknown> = {
-    prompt: params.prompt.slice(0, 1200),
+    prompt: cleanedPrompt.slice(0, 1200),
     duration: durationSec,
     aspect_ratio: aspectRatio,
   };
@@ -277,11 +283,12 @@ export async function generateVideoArtifact(params: {
     conversationId: params.conversationId ?? null,
     kind: 'video',
     metadata: {
-      prompt: params.prompt.slice(0, 400),
+      prompt: cleanedPrompt.slice(0, 400),
       durationSec,
       aspectRatio,
       routeSource: 'video-api',
     },
+    baseOrigin: params.baseOrigin,
   });
 
   await dataStore.incrementQuota(params.userId, { video_count: 1 });
@@ -309,6 +316,6 @@ export async function generateVideoArtifact(params: {
     durationSec,
     aspectRatio,
     routeSource: 'video-api',
-    prompt: params.prompt,
+    prompt: cleanedPrompt,
   };
 }

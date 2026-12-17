@@ -218,6 +218,7 @@ export async function generateDocumentArtifact(params: {
   content: string;
   format: ExportDocFormat;
   conversationId?: string | null;
+  baseOrigin?: string;
 }): Promise<GeneratedDocArtifact> {
   const safeBase = params.title.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 48) || 'NawakAi-Dokumen';
   const fileName = `${safeBase}.${params.format}`;
@@ -246,6 +247,7 @@ export async function generateDocumentArtifact(params: {
     conversationId: params.conversationId ?? null,
     kind: params.format,
     metadata: { source: 'docGenerator', format: params.format },
+    baseOrigin: params.baseOrigin,
   });
 
   await dataStore.incrementQuota(params.userId, { document_count: 1 });

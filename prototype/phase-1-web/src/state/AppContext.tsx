@@ -794,18 +794,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     const tid = window.setTimeout(() => {
+      const toStore: PersistedState = persisted.settings.saveLocalHistory
+        ? persisted
+        : {
+            ...persisted,
+            conversations: DEFAULT_PERSISTED_STATE.conversations,
+            activeConversationId: DEFAULT_PERSISTED_STATE.activeConversationId,
+          };
+      void idbSet('persisted_workspace_v1', toStore);
       try {
-        const toStore: PersistedState = persisted.settings.saveLocalHistory
-          ? persisted
-          : {
-              ...persisted,
-              conversations: DEFAULT_PERSISTED_STATE.conversations,
-              activeConversationId: DEFAULT_PERSISTED_STATE.activeConversationId,
-            };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
-        void idbSet('persisted_workspace_v1', toStore);
       } catch {
-        // Ignore storage quota errors in preview
+        // Fallback: strip large inline data URLs from localStorage snapshot while IndexedDB retains full assets
+        try {
+          const compact: PersistedState = {
+            ...toStore,
+            conversations: toStore.conversations.map((conv) => ({
+              ...conv,
+              messages: conv.messages.map((msg) =>
+                msg.generatedImagePreviewDataUrl
+                  ? { ...msg, generatedImagePreviewDataUrl: undefined }
+                  : msg
+              ),
+            })),
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+        } catch {
+          // Ignore storage quota errors in preview
+        }
       }
     }, 350);
     return () => window.clearTimeout(tid);
@@ -1521,6 +1537,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           codeBlock: result.codeBlock,
           imagePreviewLabel: result.imagePreviewLabel,
           generatedImageUrl: result.generatedImageUrl,
+          generatedImagePreviewDataUrl: result.generatedImagePreviewDataUrl,
           generatedImageDownloadUrl: result.generatedImageDownloadUrl,
           generatedVideoUrl: result.generatedVideoUrl,
           generatedVideoDownloadUrl: result.generatedVideoDownloadUrl,
@@ -1612,10 +1629,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toolMode?: ComposerToolMode | null,
     suggestionId?: string
   ) => {
-    const clean = text.trim();
+    const mentionMatch = text.match(/(?:^|\s)@(buatgambar|buatvideo)\b/i);
+    const inferredMentionTool: ComposerToolMode | null = mentionMatch
+      ? mentionMatch[1].toLowerCase() === 'buatvideo'
+        ? 'video'
+        : 'image'
+      : null;
+    const clean = text
+      .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\b\s*/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!clean) return;
     void triggerHapticLight(reducedMotion);
-    const effectiveTool = toolMode !== undefined ? toolMode : activeToolMode;
+    const effectiveTool =
+      (toolMode !== undefined && toolMode !== null ? toolMode : activeToolMode) ??
+      inferredMentionTool;
     bumpHabitSignal(clean);
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const existingConv = persisted.conversations.find((c) => c.id === conversationId);

@@ -26,6 +26,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.18-beta] - 2026-12-16
+### Fixed & Changed
+- **Perbaikan Media Gambar & Video Server-Client (`server/store.ts`, `server/storage.ts`, `server/imagePipeline.ts`, `server/videoPipeline.ts`, `server/bffRouter.ts`):**
+  - Menyinkronkan cache lokal dan fallback metadata `attachments`/`jobs` agar permintaan `anon-preview` maupun penyimpanan Supabase tidak pernah memicu `404 FILE_NOT_FOUND` pada `GET /api/bff/v1/attachments/:id/download`.
+  - Menyamakan encoding key upload/unduhan Supabase Storage dan menjaga cache biner `localBlobStore` yang terkelola.
+  - Mengembalikan URL absolut (`previewUrl`, `downloadUrl`, `videoUrl`) berdasarkan origin tervalidasi serta menyertakan `previewDataUrl` instan untuk gambar <= 1,5 MB.
+- **Resolusi URL Media APK & Pill `@BuatGambar` / `@BuatVideo` (`bffClient.ts`, `omnirouteService.ts`, `NgobrolView.tsx`, `AppContext.tsx`):**
+  - Menambahkan `resolveBffMediaUrl` dan menerapkannya pada pratinjau gambar, modal perbesar, pemutar video, Pustaka, dan tautan unduhan agar langsung tampil normal di Capacitor APK.
+  - Mengubah `@BuatGambar` dan `@BuatVideo` (saat diketik atau dipilih dari popover) langsung menjadi chip pill `Buat gambar ×` / `Buat video ×` tanpa teks duplikat, serta membersihkan awalan `@BuatGambar`/`@BuatVideo` dari gelembung pesan pengguna, prompt AI, dan pesan respons.
+
 ## [0.11.17-beta] - 2026-12-16
 
 ### Added & Changed

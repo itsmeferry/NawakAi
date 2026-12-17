@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.17-beta` (Build `50`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.18-beta` (Build `51`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.17-beta` / Build `50`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.18-beta` / Build `51`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,11 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.18-beta (Build 51)
+- **Fix Gambar Pecah / 404 `FILE_NOT_FOUND` & URL Absolut Media (`server/store.ts`, `server/storage.ts`, `server/imagePipeline.ts`, `server/bffRouter.ts`):** Menyinkronkan fallback metadata/blob untuk `anon-preview` dan Supabase Storage, menambahkan URL absolut tervalidasi, serta `previewDataUrl` instan untuk rendering bebas-pecah di APK.
+- **Resolusi URL Gambar/Video di APK (`bffClient.ts`, `omnirouteService.ts`, `NgobrolView.tsx`, `AppShell.tsx`):** Helper `resolveBffMediaUrl` memprefikskan host BFF pada seluruh pratinjau gambar, pemutar video, lightbox, Pustaka, dan unduhan.
+- **Pill Bersih `@BuatGambar` & `@BuatVideo` (`NgobrolView.tsx`, `AppContext.tsx`):** Mengetik atau memilih `@BuatGambar` / `@BuatVideo` langsung mengaktifkan pill chip di dalam komposer tanpa duplikasi teks maupun teks `@BuatGambar` di riwayat obrolan.
 
 ## Pembaruan Terbaru v0.11.17-beta (Build 50)
 

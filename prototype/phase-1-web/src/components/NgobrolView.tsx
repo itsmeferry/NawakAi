@@ -54,6 +54,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { routeIntent } from '../services/intentRouter';
+import { resolveBffMediaUrl } from '../services/bffClient';
 import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
@@ -84,6 +85,23 @@ function getChecklistStats(text: string): { total: number; done: number } {
     }
   }
   return { total, done };
+}
+
+function parseMediaToolMention(raw: string): {
+  detectedMode: 'image' | 'video' | null;
+  cleanedText: string;
+} {
+  const match = raw.match(/(?:^|\s)@(buatgambar|buatvideo)\b/i);
+  const detectedMode = match
+    ? match[1].toLowerCase() === 'buatvideo'
+      ? 'video'
+      : 'image'
+    : null;
+  const cleanedText = raw
+    .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\b\s*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { detectedMode, cleanedText };
 }
 
 interface UserMessageBubbleProps {
@@ -493,13 +511,26 @@ export const NgobrolView: React.FC = () => {
   }, []);
 
   const handleSend = (overrideText?: string) => {
-    const text = (overrideText ?? inputText).trim();
-    if ((!text && attachments.length === 0) || isActiveConvGenerating) return;
+    const rawText = (overrideText ?? inputText).trim();
+    if ((!rawText && attachments.length === 0) || isActiveConvGenerating) return;
+    const { detectedMode, cleanedText } = parseMediaToolMention(rawText);
+    const effectiveToolMode = activeToolMode ?? detectedMode;
+    if (detectedMode && !activeToolMode) {
+      setActiveToolMode(detectedMode);
+    }
+    // If user typed only "@BuatGambar" or "@BuatVideo" and hit Enter without prompt, convert to pill cleanly
+    if (!cleanedText && detectedMode && attachments.length === 0) {
+      setInputText('');
+      window.setTimeout(() => {
+        textareaRef.current?.focus({ preventScroll: true });
+      }, 20);
+      return;
+    }
     void triggerHapticLight(reducedMotion);
     userScrolledUpRef.current = false;
     setShowScrollToBottom(false);
     const finalPrompt =
-      text || `Periksa ${attachments.map((a) => a.name).join(', ')}`;
+      cleanedText || `Periksa ${attachments.map((a) => a.name).join(', ')}`;
 
     const isCloneRequest =
       /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(finalPrompt) ||
@@ -537,7 +568,7 @@ export const NgobrolView: React.FC = () => {
       finalPrompt,
       attachments,
       false,
-      activeToolMode,
+      effectiveToolMode,
       activeSuggestionId ?? undefined
     );
     setInputText('');
@@ -1558,14 +1589,26 @@ export const NgobrolView: React.FC = () => {
                             />
 
                             {/* Edge-to-Edge AI Image with Corner Enlarge, Regenerate & Download Controls */}
-                            {msg.generatedImageUrl && (
+                            {(msg.generatedImageUrl || msg.generatedImagePreviewDataUrl) && (() => {
+                              const remoteImgUrl = resolveBffMediaUrl(msg.generatedImageUrl);
+                              const primaryImgUrl = msg.generatedImagePreviewDataUrl || remoteImgUrl;
+                              const downloadImgUrl =
+                                resolveBffMediaUrl(
+                                  msg.generatedImageDownloadUrl || msg.generatedImageUrl
+                                ) || msg.generatedImagePreviewDataUrl;
+                              return (
                               <div className="space-y-1.5">
                                 <div className="relative w-full rounded-[20px] overflow-hidden">
                                   <img
-                                    src={msg.generatedImageUrl}
+                                    src={primaryImgUrl}
                                     alt={msg.imagePreviewLabel || 'Gambar buatan NawakAi'}
                                     className="w-full h-auto block object-cover"
                                     loading="lazy"
+                                    onError={(e) => {
+                                      if (remoteImgUrl && e.currentTarget.src !== remoteImgUrl) {
+                                        e.currentTarget.src = remoteImgUrl;
+                                      }
+                                    }}
                                   />
                                   <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
                                     <button
@@ -1587,7 +1630,7 @@ export const NgobrolView: React.FC = () => {
                                       onClick={() =>
                                         setPreviewImageModal({
                                           name: msg.imagePreviewLabel || 'Gambar buatan NawakAi',
-                                          url: msg.generatedImageUrl!,
+                                          url: primaryImgUrl,
                                         })
                                       }
                                       aria-label="Perbesar gambar"
@@ -1600,8 +1643,8 @@ export const NgobrolView: React.FC = () => {
                                       <Maximize2 className="w-4 h-4" />
                                     </button>
                                     <a
-                                      href={msg.generatedImageDownloadUrl || msg.generatedImageUrl}
-                                      download
+                                      href={downloadImgUrl}
+                                      download={msg.imagePreviewLabel || 'nawak-image.png'}
                                       target="_blank"
                                       rel="noreferrer"
                                       aria-label="Unduh gambar"
@@ -1624,15 +1667,24 @@ export const NgobrolView: React.FC = () => {
                                   </p>
                                 )}
                               </div>
-                            )}
+                              );
+                            })()}
 
                             {/* AI Video Player with Download & Regenerate */}
-                            {msg.generatedVideoUrl && (
+                            {msg.generatedVideoUrl && (() => {
+                              const resolvedVideoSrc = resolveBffMediaUrl(msg.generatedVideoUrl);
+                              const resolvedPosterSrc = msg.generatedVideoPosterUrl
+                                ? resolveBffMediaUrl(msg.generatedVideoPosterUrl)
+                                : undefined;
+                              const resolvedVideoDownload = resolveBffMediaUrl(
+                                msg.generatedVideoDownloadUrl || msg.generatedVideoUrl
+                              );
+                              return (
                               <div className="space-y-2">
                                 <div className="relative w-full rounded-[20px] overflow-hidden bg-black/90">
                                   <video
-                                    src={msg.generatedVideoUrl}
-                                    poster={msg.generatedVideoPosterUrl}
+                                    src={resolvedVideoSrc}
+                                    poster={resolvedPosterSrc}
                                     controls
                                     playsInline
                                     preload="metadata"
@@ -1662,7 +1714,7 @@ export const NgobrolView: React.FC = () => {
                                       <span>Buat ulang</span>
                                     </button>
                                     <a
-                                      href={msg.generatedVideoDownloadUrl || msg.generatedVideoUrl}
+                                      href={resolvedVideoDownload}
                                       download
                                       target="_blank"
                                       rel="noreferrer"
@@ -1679,9 +1731,10 @@ export const NgobrolView: React.FC = () => {
                                   </div>
                                 </div>
                               </div>
-                            )}
+                              );
+                            })()}
 
-                            {!msg.generatedImageUrl && msg.imagePreviewLabel && (
+                            {!msg.generatedImageUrl && !msg.generatedImagePreviewDataUrl && msg.imagePreviewLabel && (
                               <div className="py-1 flex items-center gap-2 bg-transparent">
                                 <ImageIcon
                                   style={{ color: 'var(--md-primary)' }}
@@ -2784,9 +2837,18 @@ export const NgobrolView: React.FC = () => {
               if (!mentionMatch) return null;
               const handleSelectMention = (skill: MentionSkillItem) => {
                 void triggerHapticLight(reducedMotion);
-                setInputText((prev) => prev.replace(/@([a-zA-Z0-9_-]*)$/, `@${skill.tag} `));
-                if (skill.toolMode) {
+                if (skill.toolMode === 'image' || skill.toolMode === 'video') {
                   setActiveToolMode(skill.toolMode);
+                  setInputText((prev) =>
+                    prev
+                      .replace(/(?:^|\s)@([a-zA-Z0-9_-]*)$/, (m) => (m.startsWith(' ') ? ' ' : ''))
+                      .replace(/^\s+/, '')
+                  );
+                } else {
+                  setInputText((prev) => prev.replace(/@([a-zA-Z0-9_-]*)$/, `@${skill.tag} `));
+                  if (skill.toolMode) {
+                    setActiveToolMode(skill.toolMode);
+                  }
                 }
                 window.setTimeout(() => {
                   textareaRef.current?.focus({ preventScroll: true });
@@ -2937,7 +2999,21 @@ export const NgobrolView: React.FC = () => {
                         rows={1}
                         enterKeyHint={settings.enterToSend ? 'send' : 'enter'}
                         value={inputText}
-                        onChange={(e) => setInputText(e.target.value)}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          const completedMention = nextVal.match(/(?:^|\s)@(buatgambar|buatvideo)\s+/i);
+                          if (completedMention) {
+                            const mode =
+                              completedMention[1].toLowerCase() === 'buatvideo' ? 'video' : 'image';
+                            setActiveToolMode(mode);
+                            const stripped = nextVal
+                              .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\s+/gi, ' ')
+                              .replace(/^\s+/, '');
+                            setInputText(stripped);
+                            return;
+                          }
+                          setInputText(nextVal);
+                        }}
                         onKeyDown={(e) => {
                           if (settings.enterToSend && e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault();

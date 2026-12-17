@@ -15,7 +15,7 @@ import {
   serverConfig,
 } from './config.ts';
 import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
-import { generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
+import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
   cancelJob,
@@ -73,6 +73,35 @@ import {
 import { buildAccountExportPayload, runSecurityAudit } from './securityAudit.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 
+const SAFE_ORIGIN_RE = /^https?:\/\/[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+
+function resolveRequestOrigin(req: express.Request): string {
+  const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
+
+  const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || '')
+    .split(',')[0]
+    .trim();
+
+  if (rawHost && SAFE_HOST_RE.test(rawHost)) {
+    return `${proto}://${rawHost}`;
+  }
+  const fallback = serverConfig.appUrl.trim().replace(/\/+$/, '');
+  return SAFE_ORIGIN_RE.test(fallback) ? fallback : '';
+}
+
+function getTrustedJobOrigin(jobOrigin: unknown): string {
+  if (typeof jobOrigin === 'string' && SAFE_ORIGIN_RE.test(jobOrigin.trim())) {
+    return jobOrigin.trim().replace(/\/+$/, '');
+  }
+  const fallback = serverConfig.appUrl.trim().replace(/\/+$/, '');
+  return SAFE_ORIGIN_RE.test(fallback) ? fallback : '';
+}
+
 // Register background job executors (Task #4 + Wave 2)
 registerJobExecutor('document', async (job, { setProgress }) => {
   await setProgress(45);
@@ -83,6 +112,7 @@ registerJobExecutor('document', async (job, { setProgress }) => {
     content: String(job.payload.content || job.prompt),
     format: ['pdf', 'docx', 'csv', 'xlsx'].includes(format) ? format : 'pdf',
     conversationId: job.conversation_id,
+    baseOrigin: getTrustedJobOrigin(job.payload.baseOrigin),
   });
   return { result: doc as unknown as Record<string, unknown>, artifactId: doc.id };
 });
@@ -96,6 +126,7 @@ registerJobExecutor('image', async (job, { setProgress }) => {
     mode: job.payload.mode === 'edit' ? 'edit' : 'generate',
     imageBase64: typeof job.payload.imageBase64 === 'string' ? job.payload.imageBase64 : undefined,
     imageMimeType: typeof job.payload.imageMimeType === 'string' ? job.payload.imageMimeType : undefined,
+    baseOrigin: getTrustedJobOrigin(job.payload.baseOrigin),
   });
   return { result: img as unknown as Record<string, unknown>, artifactId: img.id };
 });
@@ -112,6 +143,7 @@ registerJobExecutor('video', async (job, { setProgress, isCancelled }) => {
     aspectRatio: aspect,
     imageBase64: typeof job.payload.imageBase64 === 'string' ? job.payload.imageBase64 : undefined,
     conversationId: job.conversation_id,
+    baseOrigin: getTrustedJobOrigin(job.payload.baseOrigin),
     onProgress: async (progress) => {
       await setProgress(progress);
     },
@@ -568,6 +600,7 @@ export function createBffRouter(): express.Router {
       mimeType,
       buffer,
       conversationId,
+      baseOrigin: resolveRequestOrigin(req),
     });
     res.status(201).json(stored);
   });
@@ -596,7 +629,9 @@ export function createBffRouter(): express.Router {
       return;
     }
 
-    res.setHeader('Content-Type', attachment.mime_type);
+    res.status(200);
+    res.setHeader('Content-Type', attachment.mime_type || 'application/octet-stream');
+    res.setHeader('Content-Length', String(buffer.length));
     res.setHeader('Content-Disposition', `inline; filename="${attachment.original_name}"`);
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.send(buffer);
@@ -718,6 +753,7 @@ export function createBffRouter(): express.Router {
         content: parsed.data.content,
         format: parsed.data.format,
         conversationId: parsed.data.conversationId ?? null,
+        baseOrigin: resolveRequestOrigin(req),
       });
       res.status(201).json({ artifact });
     } catch (err) {
@@ -729,7 +765,8 @@ export function createBffRouter(): express.Router {
   // Task #6: Image & Video Generation Pipeline
   // -------------------------------------------------------------------------
   router.post('/images/generate', optionalAuth, async (req: AuthedRequest, res) => {
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const rawPrompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const prompt = cleanMediaPrompt(rawPrompt);
     if (!prompt) {
       res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt gambar wajib diisi.' });
       return;
@@ -753,6 +790,7 @@ export function createBffRouter(): express.Router {
         prompt,
         conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
         mode: 'generate',
+        baseOrigin: resolveRequestOrigin(req),
       });
       res.status(201).json({ image });
     } catch (err) {
@@ -768,7 +806,8 @@ export function createBffRouter(): express.Router {
   });
 
   router.post('/images/edit', optionalAuth, async (req: AuthedRequest, res) => {
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const rawPrompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const prompt = cleanMediaPrompt(rawPrompt);
     if (!prompt) {
       res.status(400).json({ error: 'INVALID_PROMPT', message: 'Instruksi edit gambar wajib diisi.' });
       return;
@@ -794,6 +833,7 @@ export function createBffRouter(): express.Router {
         mode: 'edit',
         imageBase64: typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : undefined,
         imageMimeType: typeof req.body?.mimeType === 'string' ? req.body.mimeType : undefined,
+        baseOrigin: resolveRequestOrigin(req),
       });
       res.status(201).json({ image });
     } catch (err) {
@@ -820,6 +860,11 @@ export function createBffRouter(): express.Router {
     const parsed = videoGenSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_VIDEO_REQUEST', message: 'Prompt video wajib diisi (maks 1200 karakter).' });
+      return;
+    }
+    const cleanedVideoPrompt = cleanMediaPrompt(parsed.data.prompt);
+    if (!cleanedVideoPrompt) {
+      res.status(400).json({ error: 'INVALID_VIDEO_REQUEST', message: 'Deskripsi video wajib diisi.' });
       return;
     }
     const userId = req.auth?.sub || 'anon-preview';
@@ -850,14 +895,15 @@ export function createBffRouter(): express.Router {
     const out = await enqueueJob({
       userId,
       type: 'video',
-      title: parsed.data.prompt.slice(0, 60),
-      prompt: parsed.data.prompt,
+      title: cleanedVideoPrompt.slice(0, 60),
+      prompt: cleanedVideoPrompt,
       originSurface: 'Ngobrol',
       conversationId: parsed.data.conversationId ?? null,
       payload: {
         durationSec: parsed.data.durationSec ?? 5,
         aspectRatio: parsed.data.aspectRatio ?? '16:9',
         imageBase64: parsed.data.imageBase64,
+        baseOrigin: resolveRequestOrigin(req),
       },
     });
     res.status(out.deduplicated ? 200 : 202).json(out);

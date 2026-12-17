@@ -11,8 +11,15 @@ import type {
   ThinkingStep,
 } from '../types/nawakai';
 import { generateLocalAssistantPayload } from './intentRouter';
-import { BffApiError, bffClient, type BffCitation } from './bffClient';
+import { BffApiError, bffClient, resolveBffMediaUrl, type BffCitation } from './bffClient';
 import { classifyWorkflow, type WorkflowRouteDecision } from './workflowRouter';
+
+export function stripMediaMentionPrefix(raw: string): string {
+  return raw
+    .replace(/(?:^|\s)@(?:buatgambar|buatvideo)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export const PUBLIC_OMNIROUTE_RAILWAY_URL = 'https://omniroute-app-production-0845945b.up.railway.app/v1';
 export const DEFAULT_OMNIROUTE_MODEL = 'nawak-auto';
@@ -52,6 +59,7 @@ export interface OmniRouteChatResult {
   artifact?: ArtifactSummary;
   imagePreviewLabel?: string;
   generatedImageUrl?: string;
+  generatedImagePreviewDataUrl?: string;
   generatedImageDownloadUrl?: string;
   generatedVideoUrl?: string;
   generatedVideoDownloadUrl?: string;
@@ -768,11 +776,12 @@ export async function sendChatViaOmniRoute(params: {
 
   // 0a. Video Generation Mode (Explicit toolMode === 'video' OR clear natural video intent)
   if (params.toolMode === 'video' || (!params.toolMode && isVideoGenerationIntent(promptLower))) {
+    const cleanVideoPrompt = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
     try {
       params.onStepProgress?.(1, 'Menjalankan render video AI');
       const created = await bffClient.generateVideo(
         {
-          prompt: params.prompt,
+          prompt: cleanVideoPrompt,
           imageBase64: imageAtt?.previewDataUrl,
         },
         params.signal
@@ -810,8 +819,14 @@ export async function sendChatViaOmniRoute(params: {
 
       if (completedVideo) {
         params.onStepProgress?.(2, 'Menyiapkan klip & pratinjau pemutar');
+        const resolvedVideoUrl = resolveBffMediaUrl(
+          completedVideo.videoUrl || completedVideo.downloadUrl
+        );
+        const resolvedVideoDownload = resolveBffMediaUrl(
+          completedVideo.downloadUrl || completedVideo.videoUrl
+        );
         return {
-          content: `Video untuk **"${params.prompt.slice(0, 120)}"** berhasil dirender.`,
+          content: `Video untuk "${cleanVideoPrompt.slice(0, 120)}" berhasil dibuat.`,
           workflow: decision.workflow,
           comboTier: decision.comboTier,
           routeSource: 'gemini-direct',
@@ -819,12 +834,10 @@ export async function sendChatViaOmniRoute(params: {
           lightTaskSubtype: decision.lightTaskSubtype,
           thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video'),
           thinkingSummary: `Video siap (${completedVideo.sizeLabel})`,
-          generatedVideoUrl: bffClient.resolveDownloadUrl(
-            completedVideo.videoUrl || completedVideo.downloadUrl
-          ),
-          generatedVideoDownloadUrl: bffClient.resolveDownloadUrl(completedVideo.downloadUrl),
+          generatedVideoUrl: resolvedVideoUrl,
+          generatedVideoDownloadUrl: resolvedVideoDownload,
           generatedVideoPosterUrl: completedVideo.posterUrl
-            ? bffClient.resolveDownloadUrl(completedVideo.posterUrl)
+            ? resolveBffMediaUrl(completedVideo.posterUrl)
             : undefined,
         };
       }
@@ -871,24 +884,29 @@ export async function sendChatViaOmniRoute(params: {
     params.toolMode === 'image' ||
     (!params.toolMode && isImageGenerationIntent(promptLower, Boolean(imageAtt)))
   ) {
+    const cleanImagePrompt = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
     try {
       params.onStepProgress?.(1, 'Merender gambar beresolusi tinggi');
       const { image } = imageAtt?.previewDataUrl
         ? await bffClient.editImage(
             {
-              prompt: params.prompt,
+              prompt: cleanImagePrompt,
               imageBase64: imageAtt.previewDataUrl,
               mimeType: imageAtt.mimeType,
             },
             params.signal
           )
-        : await bffClient.generateImage({ prompt: params.prompt }, params.signal);
+        : await bffClient.generateImage({ prompt: cleanImagePrompt }, params.signal);
 
       params.onStepProgress?.(2, 'Menyiapkan pratinjau & unduhan');
+      const resolvedPreviewUrl =
+        resolveBffMediaUrl(image.previewUrl || image.downloadUrl) || image.previewDataUrl || '';
+      const resolvedDownloadUrl =
+        resolveBffMediaUrl(image.downloadUrl || image.previewUrl) || image.previewDataUrl || '';
       return {
         content: imageAtt?.previewDataUrl
-          ? `Gambar berhasil diedit sesuai arahan **"${params.prompt.slice(0, 120)}"**.`
-          : `Gambar untuk **"${params.prompt.slice(0, 120)}"** berhasil dibuat dan disimpan.`,
+          ? `Gambar untuk "${cleanImagePrompt.slice(0, 120)}" berhasil diperbarui.`
+          : `Gambar untuk "${cleanImagePrompt.slice(0, 120)}" berhasil dibuat.`,
         workflow: decision.workflow,
         comboTier: decision.comboTier,
         routeSource: image.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
@@ -897,8 +915,9 @@ export async function sendChatViaOmniRoute(params: {
         thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'image'),
         thinkingSummary: `Gambar siap (${image.sizeLabel})`,
         imagePreviewLabel: image.title,
-        generatedImageUrl: bffClient.resolveDownloadUrl(image.previewUrl),
-        generatedImageDownloadUrl: bffClient.resolveDownloadUrl(image.downloadUrl),
+        generatedImageUrl: resolvedPreviewUrl,
+        generatedImagePreviewDataUrl: image.previewDataUrl,
+        generatedImageDownloadUrl: resolvedDownloadUrl,
       };
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
