@@ -6,7 +6,7 @@ import { classifyWorkflow } from '../services/workflowRouter';
 import { scrubClientInternalTerms, stripMediaMentionPrefix } from '../services/omnirouteService';
 import type { LibraryItem } from '../types/nawakai';
 import { planSkillActivation } from '../../../../server/skillActivation.ts';
-import { resolveIndividualSkills } from '../../../../server/aasSkillResolver.ts';
+import { clearAasSkillResolverCacheForTests, resolveIndividualSkills } from '../../../../server/aasSkillResolver.ts';
 import {
   assessSkillCompatibility,
   createSkillUsageTelemetry,
@@ -327,6 +327,7 @@ describe('NawakAi Bahasa Walikan Malangan & Bahasa Daerah routing', () => {
 
 describe('NawakAi Skill Intelligence & Quality Layer', () => {
   it('detects native Android stack and excludes React Native-only architecture guidance', async () => {
+    clearAasSkillResolverCacheForTests();
     const prompt = 'Build native Android Kotlin Jetpack Compose app with navigation and Material 3';
     const plan = planSkillActivation(prompt, 'studio');
     const requestedUrls: string[] = [];
@@ -346,6 +347,7 @@ describe('NawakAi Skill Intelligence & Quality Layer', () => {
   });
 
   it('keeps React Native and Expo guidance for a React Native task without misclassifying it as web React', async () => {
+    clearAasSkillResolverCacheForTests();
     const prompt = 'Build a React Native app with Expo navigation and offline-first state';
     assert.equal(inferSkillStack(prompt), 'react-native');
     const plan = planSkillActivation(prompt, 'studio');
@@ -380,6 +382,7 @@ describe('NawakAi Skill Intelligence & Quality Layer', () => {
 
 
   it('withholds all loaded skill context when mandatory directives conflict', async () => {
+    clearAasSkillResolverCacheForTests();
     const prompt = 'Review security threat model and test automation';
     const plan = planSkillActivation(prompt, 'studio');
     const mockFetch: typeof fetch = async (input) => {
