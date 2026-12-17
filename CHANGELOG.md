@@ -8,6 +8,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+### Repository Maintenance
+- Consolidated the NawakAi v4 asset integration guide under `docs/brand-assets/`; removed the redundant `assets/` archive/notes directory after the extracted runtime assets were confirmed in Android resources and web public assets.
+- Removed verified unused UI components, duplicate launcher PNG exports, inlined splash contour JSON, and the empty root placeholder.
+- Audited and documented the two server roles without changing runtime behavior: repository-root `server.ts` remains the canonical BFF/API server, while `prototype/phase-1-web/server.ts` is the legacy Gemini-only local preview fallback still targeted by the web package's `dev`/`start` scripts.
+- Retained `docs/phase-1/` because its CI/UX review and work-ownership documents remain linked from the README and collaboration guidance.
+- Closed outdated Dependabot pull requests #4–#12 as superseded by `main`.
+
+
 ### Changed
 - **Perbaikan UX NawakNgobrol & NawakStudio (Hasil Uji APK):**
   - Mempercepat respon *fast_agent* di **NawakNgobrol** dengan menghapus jeda buatan dan menyembunyikan accordion langkah proses/fallback serta label teknis `OmniRoute` (tampilan proses detail hanya untuk **NawakStudio**).

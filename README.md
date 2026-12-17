@@ -524,6 +524,46 @@ npx cap sync android
 
 Setelah `npm run cap:sync` selesai, aplikasi Android dapat dibangun melalui Android Studio atau Gradle (`:app:assembleDebug` / `:app:assembleRelease`). Pipeline GitHub Actions (`android-ci.yml`) juga otomatis membangun serta merilis APK debug & release untuk setiap push ke `main`.
 
+## Repository Structure
+
+The repository keeps Android, Capacitor, web prototype, server, and CI paths at their established locations.
+
+```text
+NawakAi/
+├── .github/
+│   └── workflows/
+│       └── android-ci.yml
+├── app/                         # Native Android application (Gradle)
+├── docs/
+│   ├── architecture/
+│   ├── brand-assets/
+│   ├── decisions/
+│   ├── legal/
+│   ├── phase-1/                 # Retained: active ownership and CI/UX references
+│   ├── product/
+│   ├── roadmap/
+│   └── workflows/
+├── prototype/
+│   └── phase-1-web/             # Vite + React + Capacitor web source
+│       ├── server.ts            # Legacy local Gemini fallback (package dev/start)
+│       └── vite.config.ts
+├── server/
+│   ├── bffRouter.ts
+│   ├── promptEngine.ts
+│   └── scripts/
+│       └── syncPromptsCsv.ts    # Manual prompt-template sync CLI
+├── server.ts                    # Canonical Express/BFF + Vite/API server entry
+├── build.gradle.kts
+├── settings.gradle.kts
+├── variables.gradle
+├── gradle.properties
+├── VERSIONING.md
+├── CHANGELOG.md
+└── README.md
+```
+
+**Server entry points:** repository-root `server.ts` is the canonical BFF/API server used for the production server deployment. `prototype/phase-1-web/server.ts` is a legacy, Gemini-only local preview fallback retained because the web package's `dev` and `start` scripts still target it; it is not the production BFF implementation. `prototype/phase-1-web/vite.config.ts` remains the Vite configuration, and Android CI continues to run from `prototype/phase-1-web`.
+
 ## Dokumentasi
 
 - [Master Builder — product & technical source of truth](docs/MASTER_BUILDER.md)
@@ -533,6 +573,7 @@ Setelah `npm run cap:sync` selesai, aplikasi Android dapat dibangun melalui Andr
 - [Agent Orchestration](docs/architecture/agent-orchestration.md)
 - [Security & Privacy](docs/architecture/security-and-privacy.md)
 - [Delivery Milestones](docs/roadmap/milestones.md)
+- [NawakAi v4 Brand Asset Integration](docs/brand-assets/NAWAKAI_V4_ASSET_INTEGRATION.md)
 - [Phase 1 CI & UX Review](docs/phase-1/CI-51-AND-UX-REVIEW.md)
 - [Work Ownership & Collaboration](docs/phase-1/WORK-OWNERSHIP.md)
 - [Versioning Policy](VERSIONING.md)

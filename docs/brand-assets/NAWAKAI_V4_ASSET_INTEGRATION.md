@@ -1,32 +1,38 @@
 # NawakAi v4 Brand Asset Integration
 
-The source package is the user-provided `NawakAi-v4-Launcher-and-Dynamic-Mascot-Pack.zip`.
+This document records the integration of the owner-provided NawakAi v4 launcher and dynamic mascot assets.
 
-## Required Android resource mapping
+## Runtime resource mapping
 
-Copy the package's `03-android-res/` contents into:
+The extracted, committed resources are maintained in their runtime locations:
 
-`app/src/main/res/`
+- `app/src/main/res/mipmap-*/` — density-specific Android launcher icons.
+- `app/src/main/res/mipmap-anydpi-v26/` — Android adaptive icon definitions.
+- `app/src/main/res/drawable-nodpi/` — mascot artwork and monochrome/tintable layers.
+- `app/src/main/res/values/` — supplied palette resources.
+- `prototype/phase-1-web/public/assets/nawakai/` — web/PWA mascot and launcher assets.
 
-This includes:
-- `mipmap-mdpi` through `mipmap-xxxhdpi`
-- `mipmap-anydpi-v26` adaptive icon XML
-- `drawable-nodpi/nawakai_v4_mascot_monochrome.png`
-- `drawable-nodpi/nawakai_v4_mascot_tintable.png`
-- `values/nawakai_v4_palette.xml`
-
-The adaptive icon references the supplied foreground, background and monochrome layers. Keep the background token at `#181818`.
+The Android adaptive icon uses its supplied foreground, background, and monochrome layers. Preserve the established background token `#181818`.
 
 ## In-app mascot integration
 
-The package's `04-integration-code-and-preview/NawakAiV4DynamicMascot.kt` provides the reference Compose implementation. It uses `nawakai_v4_mascot_tintable` with `BlendMode.Modulate` and animated theme color stops.
+The original integration reference `NawakAiV4DynamicMascot.kt` uses `nawakai_v4_mascot_tintable` with `BlendMode.Modulate` and animated theme color stops.
 
-The palette JSON defines 15 solid and gradient themes. Use Sky Cyan as the initial default; expose palette choice later under Appearance.
+The palette defines 15 solid and gradient themes. Sky Cyan is the initial default; palette selection can be exposed later under Appearance.
 
-## Source preservation
+## Asset preservation
 
-Keep the original package intact as the source of truth. Do not redraw, recompress destructively, rename source assets or replace the supplied mascot with a generic icon.
+- Keep committed runtime assets byte-for-byte intact unless an owner-approved asset revision is supplied.
+- Do not redraw, destructively recompress, rename, or replace supplied artwork with generic imagery.
+- The original ZIP was extracted into runtime resource directories and is intentionally not retained as a second copy in the repository.
 
-## Import status
+## Validation gates
 
-The ZIP was located and inspected in the ChatGPT conversation. The GitHub connector used for this implementation supports UTF-8 text writes and Git blob writes, but it does not expose a direct binary file-upload path from the mounted conversation attachment. Therefore the original PNG files are **not yet committed** by this step. Do not treat this guide as proof that binary assets have been imported. Complete the binary transfer before release by committing the exact files listed above and validating adaptive/monochrome rendering on device.
+Before a release:
+1. Confirm the Android resource inventory and adaptive icon references.
+2. Build the Android app and verify density-specific launcher resources.
+3. Inspect monochrome/themed icon behavior on supported Android launchers.
+4. Verify web/PWA asset paths and rendered mascot variants.
+5. Compare launcher and in-app mascot rendering against the approved source previews.
+
+The presence of extracted resources in Git does not by itself prove device-level rendering or release validation; those checks must be recorded separately.
