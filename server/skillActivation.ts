@@ -46,7 +46,7 @@ export interface SkillActivationQuality {
   excludedSkillIds: string[];
   conflictCount: number;
   conflicts: string[];
-  relevanceScore: number;
+  compatibilityScore: number;
   status: 'pass' | 'warning' | 'degraded';
 }
 
