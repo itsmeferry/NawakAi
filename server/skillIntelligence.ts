@@ -26,7 +26,7 @@ export interface SkillQualityReport {
   excludedSkillIds: string[];
   conflictCount: number;
   conflicts: string[];
-  relevanceScore: number;
+  compatibilityScore: number;
   status: 'pass' | 'warning' | 'degraded';
 }
 
@@ -154,7 +154,7 @@ export function evaluateSkillQuality(params: {
     .map((candidate) => candidate.id);
   const evaluatedCount = params.candidates.length;
   const compatibleCount = params.compatibleCandidates.length;
-  const relevanceScore = evaluatedCount === 0
+  const compatibilityScore = evaluatedCount === 0
     ? 0
     : Math.round((compatibleCount / evaluatedCount) * 100);
   const status = params.conflicts.length > 0 || excludedSkillIds.length > 0
@@ -169,7 +169,7 @@ export function evaluateSkillQuality(params: {
     excludedSkillIds,
     conflictCount: params.conflicts.length,
     conflicts: params.conflicts,
-    relevanceScore,
+    compatibilityScore,
     status,
   };
 }
