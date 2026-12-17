@@ -39,6 +39,9 @@ export function scrubClientInternalTerms(text: string): string {
     .replace(/\bCLOUDFLARE_[A-Z0-9_]+\b/g, 'layanan render gambar')
     .replace(/\b002_prompt_templates\.sql\b/gi, 'pustaka prompt')
     .replace(/\bprompt_templates\b/gi, 'template asisten')
+    .replace(/\bagent-itsmefsw\b/gi, 'Smart Routing')
+    .replace(/\/a2a\b/gi, 'jalur sinkronisasi')
+    .replace(/\bMCP\b/g, 'alat terhubung')
     .replace(/`\.env`|(^|[\s('"])\.env(?=$|[\s'"),.;:!?])/g, '$1konfigurasi server');
 }
 

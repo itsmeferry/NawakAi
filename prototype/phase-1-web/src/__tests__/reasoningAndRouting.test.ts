@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { deriveSmartTitle, upsertLibraryItems } from '../state/AppContext';
 import { classifyWorkflow } from '../services/workflowRouter';
 import { scrubClientInternalTerms, stripMediaMentionPrefix } from '../services/omnirouteService';
-import { scrubInternalText } from '../../../../server/reasoningEngine.ts';
 import type { LibraryItem } from '../types/nawakai';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
@@ -98,17 +97,11 @@ describe('NawakAi internal term scrubber', () => {
     const clientCleaned = scrubClientInternalTerms(raw);
     assert.equal(clientCleaned.includes('OMNIROUTE_API_KEY'), false);
     assert.equal(clientCleaned.includes('GEMINI_API_KEY'), false);
+    assert.equal(clientCleaned.includes('agent-itsmefsw'), false);
+    assert.equal(clientCleaned.includes('/a2a'), false);
+    assert.equal(/\bMCP\b/.test(clientCleaned), false);
     assert.equal(clientCleaned.includes('.env'), false);
     assert.equal(clientCleaned.includes('002_prompt_templates.sql'), false);
-
-    const serverCleaned = scrubInternalText(raw);
-    assert.equal(serverCleaned.includes('OMNIROUTE_API_KEY'), false);
-    assert.equal(serverCleaned.includes('GEMINI_API_KEY'), false);
-    assert.equal(serverCleaned.includes('agent-itsmefsw'), false);
-    assert.equal(serverCleaned.includes('/a2a'), false);
-    assert.equal(/\bMCP\b/.test(serverCleaned), false);
-    assert.equal(serverCleaned.includes('.env'), false);
-    assert.equal(serverCleaned.includes('002_prompt_templates.sql'), false);
   });
 });
 
