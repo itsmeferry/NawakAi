@@ -25,6 +25,8 @@ The repository already contains these media-related components:
 - Generated image output is checked against supported image signatures before persistence; its MIME type and extension are normalized from detected bytes.
 - Video image-to-video reference assets are validated before being sent to the provider.
 - Generated video output is checked for MP4/WebM signatures before persistence.
+- Provider image/video downloads are streamed through a bounded reader; the declared Content-Length is an early rejection hint and the streamed byte count is authoritative.
+- Provider Base64 image/video outputs are checked for canonical encoding and encoded-size bounds before decoding.
 - The authenticated attachment upload endpoint validates Base64 bounds and checks image/video signatures against the declared MIME type (SVG remains a separate explicitly allowed upload type).
 - Added deterministic unit coverage for media signature detection and Base64 validation in the existing test suite.
 
@@ -32,7 +34,7 @@ The repository already contains these media-related components:
 
 1. **Deterministic image operations:** metadata inspection, resize, crop, format conversion and compression are not yet implemented as a reusable server pipeline.
 2. **Deterministic video operations:** FFmpeg availability and licensing/runtime packaging must be verified before adding probe, thumbnail, frame extraction, trim and transcode operations.
-3. **Bounded streaming downloads:** remote provider responses should be read with a streaming byte ceiling, not only checked after full buffering.
+3. **Bounded streaming downloads:** implemented for remote provider image/video downloads; continue with bounded parsing for provider JSON envelopes and polling responses.
 4. **Provider capability contracts:** image and video providers still use separate request/response handling; supported capabilities, model limits and normalized errors need explicit contracts.
 5. **Durable job execution:** the current job queue uses in-process scheduling and in-memory cancellation. Production-grade recovery across restarts requires a durable worker/lease design.
 6. **Studio integration:** the existing Studio workspace needs a scoped UX design and implementation for media task creation, job monitoring, preview, revision and export.
@@ -42,7 +44,7 @@ The repository already contains these media-related components:
 
 ## Validation state
 
-- Unit tests for media signature helpers were added to the existing Node test suite.
+- Unit tests for media signature helpers, strict Base64 validation and bounded response streaming were added to the existing Node test suite.
 - Android CI is triggered by PR updates; the latest run must complete before claiming the changes pass CI.
 - No live provider call, production deployment, billing change, database migration or merge was performed.
 
