@@ -310,6 +310,9 @@ export async function generateOrEditImage(params: {
   const mode = params.mode === 'edit' ? 'edit' : 'generate';
   const cleanedPrompt = cleanMediaPrompt(params.prompt) || params.prompt.trim();
   const referenceImage = decodeBase64Image(params.imageBase64);
+  if (mode === 'edit' && !params.imageBase64) {
+    throw new ImageGenerationError('MISSING_REFERENCE_IMAGE', 'Gambar referensi wajib disertakan untuk proses edit.', 400);
+  }
   if (mode === 'edit' && params.imageBase64 && !referenceImage) {
     throw new ImageGenerationError('INVALID_REFERENCE_IMAGE', 'Berkas referensi harus berupa PNG, JPEG, WebP, atau GIF yang valid dan maksimal 10 MB.', 400);
   }
