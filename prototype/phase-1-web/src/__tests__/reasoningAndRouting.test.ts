@@ -1,4 +1,5 @@
 import { describe, it } from 'node:test';
+import { detectImageMimeType, detectVideoMimeType, isStrictBase64 } from '../../../../server/mediaValidation.ts';
 import assert from 'node:assert/strict';
 import { deriveSmartTitle, upsertLibraryItems } from '../state/AppContext';
 import { generateLocalAssistantPayload } from '../services/intentRouter';
@@ -416,5 +417,29 @@ describe('NawakAi Skill Intelligence & Quality Layer', () => {
     assert.equal(telemetry.excludedCount, 1);
     assert.equal('prompt' in telemetry, false);
     assert.equal('content' in telemetry, false);
+  });
+});
+
+
+describe('NawakAi creative media signature validation', () => {
+  it('recognizes supported image formats from file signatures', () => {
+    assert.equal(detectImageMimeType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'image/png');
+    assert.equal(detectImageMimeType(Buffer.from([0xff, 0xd8, 0xff, 0x00])), 'image/jpeg');
+    assert.equal(detectImageMimeType(Buffer.from('RIFF0000WEBP')), 'image/webp');
+    assert.equal(detectImageMimeType(Buffer.from('GIF89a')), 'image/gif');
+    assert.equal(detectImageMimeType(Buffer.from('<svg></svg>')), null);
+  });
+
+  it('recognizes supported video containers and rejects mismatched or unknown bytes', () => {
+    assert.equal(detectVideoMimeType(Buffer.from('0000ftypisom')), 'video/mp4');
+    assert.equal(detectVideoMimeType(Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x00])), 'video/webm');
+    assert.equal(detectVideoMimeType(Buffer.from('not a video')), null);
+  });
+
+  it('accepts canonical base64 only', () => {
+    assert.equal(isStrictBase64('aGVsbG8='), true);
+    assert.equal(isStrictBase64('aGVsbG8'), false);
+    assert.equal(isStrictBase64('aGVsbG8==='), false);
+    assert.equal(isStrictBase64('%%%='), false);
   });
 });
