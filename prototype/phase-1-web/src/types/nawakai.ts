@@ -171,7 +171,7 @@ export interface OnboardingState {
   permissionExplainerAck: boolean;
 }
 
-export type ComposerToolMode = 'image' | 'canvas' | 'research' | 'learning';
+export type ComposerToolMode = 'image' | 'video' | 'canvas' | 'research' | 'learning';
 
 export type WorkflowType = 'casual_chat' | 'light_task' | 'studio_handoff';
 export type ComboTier = 'combo-fast' | 'combo-structured' | 'combo-builder';
@@ -238,6 +238,9 @@ export interface ChatMessage {
   imagePreviewLabel?: string;
   generatedImageUrl?: string;
   generatedImageDownloadUrl?: string;
+  generatedVideoUrl?: string;
+  generatedVideoDownloadUrl?: string;
+  generatedVideoPosterUrl?: string;
   citations?: VerifiedWebCitation[];
   feedback?: 'like' | 'dislike' | null;
   isPreview?: boolean;
@@ -553,6 +556,9 @@ export interface SettingsState {
   omniRouteApiKey: string;
   routingStrategy: RoutingStrategy;
   showRouteInfo: boolean;
+  profileEmail?: string;
+  profilePhone?: string;
+  profileAgeGroup?: string;
   feedbackDrafts: { id: string; message: string; createdAt: string }[];
   bugReports: {
     id: string;

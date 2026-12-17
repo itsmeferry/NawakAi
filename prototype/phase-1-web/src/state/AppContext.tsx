@@ -27,7 +27,6 @@ import {
   sendChatViaOmniRoute,
 } from '../services/omnirouteService';
 import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
-import { classifyWorkflow } from '../services/workflowRouter';
 import { resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
   AppColorTheme,
@@ -88,6 +87,52 @@ const LEGACY_STORAGE_KEYS = [
   'nawakai_vnext_phase1_v3',
   'nawakai_vnext_phase1_v2',
 ];
+
+const DEFAULT_CHAT_TITLES = new Set(['obrolan baru', 'new chat']);
+const GENERIC_STUDIO_TITLES = new Set([
+  'project baru',
+  'new project',
+  'project nawakstudio',
+  'workspace studio',
+  'untitled',
+  'test',
+]);
+
+export function isUntouchedEmptyConversation(conv: Pick<Conversation, 'title' | 'messages'>): boolean {
+  if (conv.messages.length > 0) return false;
+  const normalized = conv.title.trim().toLowerCase();
+  return !normalized || DEFAULT_CHAT_TITLES.has(normalized);
+}
+
+export function deriveSmartTitle(
+  rawPrompt: string,
+  fallback = 'Obrolan Baru',
+  maxLength = 40
+): string {
+  const collapsed = rawPrompt.replace(/\s+/g, ' ').trim();
+  if (!collapsed) return fallback;
+
+  let stripped = collapsed;
+  const leadingPrefixRe =
+    /^(?:halo+|hai+|hi+|hey+|selamat\s+(?:pagi|siang|sore|malam)|permisi|tolong|mohon|bisa(?:\s+tolong)?|coba|please|can\s+you|could\s+you|help\s+me(?:\s+to)?|buatkan(?:\s+saya)?|buat(?:kan)?|bikin(?:kan)?|tuliskan|tulis|carikan|cari|jelaskan)\b[\s,.:;!?-]*/i;
+  for (let i = 0; i < 4; i += 1) {
+    const next = stripped.replace(leadingPrefixRe, '').trim();
+    if (!next || next === stripped) break;
+    stripped = next;
+  }
+
+  const candidate = stripped || collapsed;
+  const words = candidate.split(/\s+/).filter(Boolean).slice(0, 6);
+  let title = words.join(' ');
+  if (title.length > maxLength) {
+    const sliced = title.slice(0, maxLength);
+    const lastSpace = sliced.lastIndexOf(' ');
+    title = (lastSpace >= 12 ? sliced.slice(0, lastSpace) : sliced).trim();
+  }
+  title = title.replace(/[\s,.:;!?-]+$/, '').trim();
+  if (!title) return fallback;
+  return title.charAt(0).toUpperCase() + title.slice(1);
+}
 
 interface PersistedState {
   onboarding: OnboardingState;
@@ -154,6 +199,9 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     omniRouteApiKey: '',
     routingStrategy: 'auto-combo',
     showRouteInfo: true,
+    profileEmail: '',
+    profilePhone: '',
+    profileAgeGroup: '',
     feedbackDrafts: [],
     bugReports: [],
   },
@@ -235,6 +283,17 @@ function loadInitialState(): PersistedState {
       loadedConversations = [...loadedConversations, ...missingSeeds];
     }
 
+    // Remove duplicate untouched empty "Obrolan Baru" entries (keep at most active one)
+    let keptOneEmpty = false;
+    loadedConversations = loadedConversations.filter((c) => {
+      if (!isUntouchedEmptyConversation(c)) return true;
+      if (c.id === parsed.activeConversationId && !keptOneEmpty) {
+        keptOneEmpty = true;
+        return true;
+      }
+      return false;
+    });
+
     return {
       ...DEFAULT_PERSISTED_STATE,
       ...parsed,
@@ -283,6 +342,7 @@ interface AppContextValue {
   toggleFocusArea: (area: FocusArea) => void;
   completeOnboarding: () => void;
   replayOnboarding: () => void;
+  logoutLocalSession: () => void;
 
   activeLanguage: ResolvedLanguageCode;
   activeThemeResolved: 'light' | 'dark';
@@ -947,6 +1007,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDrawerOpen(false);
   };
 
+  const logoutLocalSession = () => {
+    void triggerHapticLight(reducedMotion);
+    setPersisted((prev) => ({
+      ...prev,
+      onboarding: {
+        ...prev.onboarding,
+        completed: false,
+        currentStep: 0,
+      },
+    }));
+    setDrawerOpen(false);
+    setAccountSheetOpen(false);
+    setSettingsDetailOpen(false);
+    setRoute('home');
+    showToast('Anda telah keluar dari sesi lokal.');
+  };
+
   const setThemeMode = (themeMode: ThemeMode) => {
     void triggerHapticLight(reducedMotion);
     updateOnboarding({ themeMode });
@@ -977,10 +1054,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createNewChat = (prefillPrompt?: string) => {
     void triggerHapticLight(reducedMotion);
+    const activeConv = persisted.conversations.find(
+      (c) => c.id === persisted.activeConversationId && !c.archived
+    );
+    const existingEmpty =
+      activeConv && activeConv.messages.length === 0
+        ? activeConv
+        : persisted.conversations.find((c) => !c.archived && isUntouchedEmptyConversation(c));
+
+    if (existingEmpty) {
+      setPersisted((prev) => ({
+        ...prev,
+        activeConversationId: existingEmpty.id,
+      }));
+      if (prefillPrompt) {
+        setDraftComposerText(prefillPrompt);
+      }
+      setRoute('ngobrol');
+      setDrawerOpen(false);
+      setAccountSheetOpen(false);
+      return existingEmpty.id;
+    }
+
     const newId = `conv-${Date.now()}`;
     const newConv: Conversation = {
       id: newId,
-      title: prefillPrompt ? prefillPrompt.slice(0, 38) : 'Obrolan Baru',
+      title: 'Obrolan Baru',
       updatedAt: 'Baru saja',
       previewText: prefillPrompt || 'Percakapan baru siap dimulai',
       originSurface: 'Ngobrol',
@@ -1291,41 +1390,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     replyAbortByConvRef.current[convId] = abortController;
     replyTimersByConvRef.current[convId] = [];
 
-    const decision = classifyWorkflow(params.prompt, {
-      toolMode: params.toolMode,
-      attachments: params.attachments,
-      routingStrategy: persisted.settings.routingStrategy,
-      language: resolveLanguage(persisted.onboarding.language),
-      nickname: persisted.onboarding.nickname,
-      personalIntelligence: persisted.settings.personalIntelligence,
-    });
-
-    const baseSteps = buildThinkingSteps({
+    const liveSteps: ThinkingStep[] = buildThinkingSteps({
       prompt: params.prompt,
       attachments: params.attachments,
       toolMode: params.toolMode,
       personalIntelligence: persisted.settings.personalIntelligence,
       nickname: persisted.onboarding.nickname,
     });
-    const liveSteps: ThinkingStep[] = [
-      {
-        id: 'step-route-preview',
-        kind: 'intent',
-        title: `Workflow: ${decision.label} (${decision.comboTier})`,
-        detail: decision.reason,
-      },
-      ...baseSteps.slice(1),
-    ];
 
     setThinkingStepsByConvId((prev) => ({ ...prev, [convId]: liveSteps }));
     setActiveStepIdxByConvId((prev) => ({ ...prev, [convId]: 0 }));
     setGeneratingByConvId((prev) => ({ ...prev, [convId]: true }));
 
-    const stepDelay = reducedMotion ? 140 : 380;
+    const stepDelay = reducedMotion ? 140 : 420;
     liveSteps.forEach((_, idx) => {
       if (idx > 0) {
         const stepTimer = window.setTimeout(() => {
-          setActiveStepIdxByConvId((prev) => ({ ...prev, [convId]: idx }));
+          if (
+            abortController.signal.aborted ||
+            replyAbortByConvRef.current[convId] !== abortController
+          ) {
+            return;
+          }
+          setActiveStepIdxByConvId((prev) => ({
+            ...prev,
+            [convId]: Math.max(prev[convId] ?? 0, idx),
+          }));
         }, idx * stepDelay);
         replyTimersByConvRef.current[convId]?.push(stepTimer);
       }
@@ -1391,6 +1481,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           themeName: activeColorTheme.name,
           signal: abortController.signal,
           suggestionId: params.suggestionId,
+          onStepProgress: (stepIdx, customTitle) => {
+            if (
+              abortController.signal.aborted ||
+              replyAbortByConvRef.current[convId] !== abortController
+            ) {
+              return;
+            }
+            if (customTitle) {
+              setThinkingStepsByConvId((prev) => {
+                const list = prev[convId];
+                if (!list || !list[stepIdx]) return prev;
+                const nextList = list.map((s, idx) =>
+                  idx === stepIdx ? { ...s, title: customTitle } : s
+                );
+                return { ...prev, [convId]: nextList };
+              });
+            }
+            setActiveStepIdxByConvId((prev) => ({
+              ...prev,
+              [convId]: Math.max(prev[convId] ?? 0, stepIdx),
+            }));
+          },
         });
 
         if (abortController.signal.aborted) return;
@@ -1402,7 +1514,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           role: 'assistant',
           content: result.content,
           createdAt: now,
-          thinkingSteps: result.thinkingSteps,
+          thinkingSteps: result.isError ? undefined : result.thinkingSteps,
           thinkingSummary: result.thinkingSummary,
           toolMode: params.toolMode ?? null,
           artifact: result.artifact,
@@ -1410,8 +1522,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           imagePreviewLabel: result.imagePreviewLabel,
           generatedImageUrl: result.generatedImageUrl,
           generatedImageDownloadUrl: result.generatedImageDownloadUrl,
+          generatedVideoUrl: result.generatedVideoUrl,
+          generatedVideoDownloadUrl: result.generatedVideoDownloadUrl,
+          generatedVideoPosterUrl: result.generatedVideoPosterUrl,
           citations: result.citations,
           isPreview: result.routeSource === 'local-offline',
+          isError: Boolean(result.isError),
           workflow: result.workflow,
           comboTier: result.comboTier,
           routeSource: result.routeSource,
@@ -1464,7 +1580,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           id: `msg-${Date.now()}-err`,
           role: 'assistant',
           content:
-            'Terjadi gangguan sementara saat memproses pesan. Tekan "Coba lagi" untuk mengulang.',
+            err instanceof Error && err.message
+              ? err.message
+              : 'Terjadi gangguan sementara saat memproses pesan. Tekan "Coba lagi" untuk mengulang.',
           createdAt: now,
           isPreview: true,
           isError: true,
@@ -1517,17 +1635,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setPersisted((prev) => ({
       ...prev,
-      conversations: prev.conversations.map((c) =>
-        c.id === conversationId
-          ? {
-              ...c,
-              title: c.messages.length === 0 ? clean.slice(0, 40) : c.title,
-              updatedAt: 'Baru saja',
-              previewText: clean,
-              messages: [...c.messages, userMsg],
-            }
-          : c
-      ),
+      conversations: prev.conversations.map((c) => {
+        if (c.id !== conversationId) return c;
+        const normalizedTitle = c.title.trim().toLowerCase();
+        const shouldAutoTitle =
+          c.messages.length === 0 || !normalizedTitle || DEFAULT_CHAT_TITLES.has(normalizedTitle);
+        return {
+          ...c,
+          title: shouldAutoTitle ? deriveSmartTitle(clean, 'Obrolan Baru', 40) : c.title,
+          updatedAt: 'Baru saja',
+          previewText: clean,
+          messages: [...c.messages, userMsg],
+        };
+      }),
     }));
 
     setActiveToolMode(null);
@@ -1695,9 +1815,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               },
             ];
 
+    const trimmedName = name.trim();
+    const isGenericName =
+      !trimmedName || GENERIC_STUDIO_TITLES.has(trimmedName.toLowerCase());
+    const resolvedProjectName = isGenericName
+      ? deriveSmartTitle(goal, 'Workspace Studio', 36)
+      : trimmedName;
+
     const newProject: StudioProject = {
       id: projectId,
-      name: name.trim() || 'Project Baru',
+      name: resolvedProjectName,
       type,
       goal: goal.trim() || 'Workspace project terstruktur NawakStudio',
       template,
@@ -1706,7 +1833,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       planSteps,
       files: defaultFiles,
       logs: [
-        `[Studio] Project "${name}" dibuat dengan template ${template}.`,
+        `[Studio] Project "${resolvedProjectName}" dibuat dengan template ${template}.`,
         '[Workspace] Struktur file project tersimpan otomatis.',
       ],
       buildState: 'idle',
@@ -1807,6 +1934,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteStudioProject = (projectId: string) => {
+    try {
+      localStorage.removeItem(`nawakai_studio_messages_v1_${projectId}`);
+      localStorage.removeItem(`nawakai_studio_autorun_done_v1_${projectId}`);
+    } catch {
+      // Ignore storage error
+    }
     setPersisted((prev) => {
       const remaining = prev.projects.filter((p) => p.id !== projectId);
       const nextActive =
@@ -1889,9 +2022,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? 'game'
           : 'web';
 
+      const derivedProjectTitle = deriveSmartTitle(prompt, 'Workspace Studio', 36);
       const newProject: StudioProject = {
         id: projId,
-        name: prompt.slice(0, 32),
+        name: derivedProjectTitle,
         type: inferredType,
         goal: prompt,
         template: inferredType === 'android' ? 'Material 3 Expressive Starter' : 'Responsive App Starter',
@@ -1907,7 +2041,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           {
             path: 'README.md',
             language: 'markdown',
-            content: `# ${prompt.slice(0, 32)}\n\nAsal tugas: ${originSurface}\nMode: Preview Lokal`,
+            content: `# ${derivedProjectTitle}\n\nAsal tugas: ${originSurface}\nMode: Preview Lokal`,
           },
         ],
         logs: [`[Routing] Diteruskan dari ${originSurface} ke NawakStudio.`],
@@ -1990,9 +2124,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       attachments,
     };
     const replyMsg = buildDemoAssistantReply(prompt, attachments);
+    const derivedConvTitle = deriveSmartTitle(prompt, 'Obrolan Baru', 40);
     const newConv: Conversation = {
       id: convId,
-      title: prompt.slice(0, 40),
+      title: derivedConvTitle,
       updatedAt: 'Baru saja',
       previewText: prompt,
       originSurface: originSurface === 'Voice' ? 'Voice' : 'Ngobrol',
@@ -2650,6 +2785,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleFocusArea,
         completeOnboarding,
         replayOnboarding,
+        logoutLocalSession,
         activeLanguage,
         activeThemeResolved,
         activeColorTheme,

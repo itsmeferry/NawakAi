@@ -22,11 +22,15 @@ export function checkRateLimit(userId: string): { allowed: boolean; retryAfterSe
 
 export async function checkDailyQuota(
   userId: string,
-  kind: 'chat' | 'document' | 'image' | 'research'
+  kind: 'chat' | 'document' | 'image' | 'video' | 'research'
 ): Promise<{ allowed: boolean; used: number; limit: number }> {
   const q = await dataStore.getQuota(userId);
   if (kind === 'image') {
     return { allowed: q.image_count < serverConfig.dailyImageQuota, used: q.image_count, limit: serverConfig.dailyImageQuota };
+  }
+  if (kind === 'video') {
+    const used = q.video_count || 0;
+    return { allowed: used < serverConfig.dailyVideoQuota, used, limit: serverConfig.dailyVideoQuota };
   }
   if (kind === 'document') {
     return { allowed: q.document_count < serverConfig.dailyDocQuota, used: q.document_count, limit: serverConfig.dailyDocQuota };

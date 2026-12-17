@@ -16,12 +16,14 @@ import {
   Copy,
   Download,
   FileText,
+  Film,
   FolderSearch,
   Image as ImageIcon,
   Languages,
   Layers,
   Lightbulb,
   ListTodo,
+  Loader2,
   Maximize2,
   Menu,
   MessageCircle,
@@ -222,6 +224,7 @@ export const NgobrolView: React.FC = () => {
   const [attachSubPanel, setAttachSubPanel] = useState<'none' | 'library'>('none');
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [expandedThinkingMap, setExpandedThinkingMap] = useState<Record<string, boolean>>({});
+  const [liveThinkingExpanded, setLiveThinkingExpanded] = useState(true);
   const [previewImageModal, setPreviewImageModal] = useState<{
     name: string;
     url: string;
@@ -263,6 +266,11 @@ export const NgobrolView: React.FC = () => {
         label: t.toolImageLabel,
         subtitle: t.toolImageSub,
         icon: <ImageIcon className="w-[18px] h-[18px]" />,
+      },
+      video: {
+        label: t.toolVideoLabel,
+        subtitle: t.toolVideoSub,
+        icon: <Film className="w-[18px] h-[18px]" />,
       },
       canvas: {
         label: t.toolCanvasLabel,
@@ -309,7 +317,14 @@ export const NgobrolView: React.FC = () => {
     setChatSearchQuery('');
     setChatSearchCursor(0);
     setOpenHeaderMenu(false);
+    setLiveThinkingExpanded(true);
   }, [activeConv?.id]);
+
+  useEffect(() => {
+    if (isActiveConvGenerating) {
+      setLiveThinkingExpanded(true);
+    }
+  }, [isActiveConvGenerating]);
 
   const chatSearchMatchIndices = useMemo(() => {
     const q = chatSearchQuery.trim().toLowerCase();
@@ -1542,7 +1557,7 @@ export const NgobrolView: React.FC = () => {
                               onToast={showToast}
                             />
 
-                            {/* Edge-to-Edge AI Image with Corner Enlarge & Download Controls */}
+                            {/* Edge-to-Edge AI Image with Corner Enlarge, Regenerate & Download Controls */}
                             {msg.generatedImageUrl && (
                               <div className="space-y-1.5">
                                 <div className="relative w-full rounded-[20px] overflow-hidden">
@@ -1553,6 +1568,20 @@ export const NgobrolView: React.FC = () => {
                                     loading="lazy"
                                   />
                                   <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={isActiveConvGenerating}
+                                      onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
+                                      aria-label="Buat ulang gambar"
+                                      title="Buat ulang gambar"
+                                      style={{
+                                        backgroundColor: 'rgba(12, 16, 24, 0.64)',
+                                        color: '#FFFFFF',
+                                      }}
+                                      className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation disabled:opacity-40"
+                                    >
+                                      <RefreshCw className="w-4 h-4" />
+                                    </button>
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1594,6 +1623,61 @@ export const NgobrolView: React.FC = () => {
                                     {msg.imagePreviewLabel}
                                   </p>
                                 )}
+                              </div>
+                            )}
+
+                            {/* AI Video Player with Download & Regenerate */}
+                            {msg.generatedVideoUrl && (
+                              <div className="space-y-2">
+                                <div className="relative w-full rounded-[20px] overflow-hidden bg-black/90">
+                                  <video
+                                    src={msg.generatedVideoUrl}
+                                    poster={msg.generatedVideoPosterUrl}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    className="w-full max-h-[420px] block object-contain"
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between gap-2 px-0.5">
+                                  <span
+                                    style={{ color: 'var(--md-on-surface-variant)' }}
+                                    className="text-xs truncate"
+                                  >
+                                    Video AI · Siap diputar
+                                  </span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      disabled={isActiveConvGenerating}
+                                      onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
+                                      aria-label="Buat ulang video"
+                                      style={{
+                                        backgroundColor: 'var(--md-surface-container-high)',
+                                        color: 'var(--md-on-surface)',
+                                      }}
+                                      className="min-h-[30px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 m3-pressable touch-manipulation disabled:opacity-40"
+                                    >
+                                      <RefreshCw className="w-3 h-3" />
+                                      <span>Buat ulang</span>
+                                    </button>
+                                    <a
+                                      href={msg.generatedVideoDownloadUrl || msg.generatedVideoUrl}
+                                      download
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      aria-label="Unduh video"
+                                      style={{
+                                        backgroundColor: 'var(--md-primary)',
+                                        color: 'var(--md-on-primary)',
+                                      }}
+                                      className="min-h-[30px] px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 m3-pressable touch-manipulation"
+                                    >
+                                      <Download className="w-3 h-3" />
+                                      <span>Unduh</span>
+                                    </a>
+                                  </div>
+                                </div>
                               </div>
                             )}
 
@@ -1947,46 +2031,106 @@ export const NgobrolView: React.FC = () => {
               })}
             </div>
 
-            {/* Smooth Initial Status Indicator while AI Prepares/Streams Reply */}
+            {/* Gemini-Style Progressive Step-by-Step Thinking Accordion while Generating */}
             <AnimatePresence initial={false}>
               {isActiveConvGenerating && (
                 <motion.div
                   initial={reducedMotion ? false : { opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? undefined : { opacity: 0, y: -2 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
                   className="py-1 space-y-2 bg-transparent"
                 >
-                  <div className="flex items-center gap-2">
-                    <span
-                      style={{ color: 'var(--md-primary)' }}
-                      className={`inline-flex items-center ${
-                        reducedMotion ? '' : 'animate-pulse'
-                      }`}
-                    >
-                      <Sparkles className="w-4 h-4" />
-                    </span>
-                    <span
-                      style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium"
-                    >
-                      <span>Menjawab</span>
-                      <span className="inline-flex items-center gap-1" aria-hidden="true">
-                        <span
-                          style={{ backgroundColor: 'var(--md-primary)' }}
-                          className="w-1.5 h-1.5 rounded-full animate-bounce"
-                        />
-                        <span
-                          style={{ backgroundColor: 'var(--md-primary)', animationDelay: '120ms' }}
-                          className="w-1.5 h-1.5 rounded-full animate-bounce"
-                        />
-                        <span
-                          style={{ backgroundColor: 'var(--md-primary)', animationDelay: '240ms' }}
-                          className="w-1.5 h-1.5 rounded-full animate-bounce"
-                        />
-                      </span>
-                    </span>
-                  </div>
+                  {(() => {
+                    const totalSteps = liveThinkingSteps.length;
+                    const safeActiveIdx =
+                      totalSteps > 0
+                        ? Math.min(Math.max(activeThinkingStepIndex, 0), totalSteps - 1)
+                        : 0;
+                    const activeStep = liveThinkingSteps[safeActiveIdx];
+                    const revealedSteps = liveThinkingSteps.slice(0, safeActiveIdx + 1);
+
+                    return (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          aria-expanded={liveThinkingExpanded}
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            setLiveThinkingExpanded((prev) => !prev);
+                          }}
+                          style={{ color: 'var(--md-on-surface)' }}
+                          className="inline-flex items-center gap-2 py-1 pr-2 rounded-lg text-xs sm:text-[13px] font-semibold hover:opacity-85 transition-opacity touch-manipulation"
+                        >
+                          <Sparkles
+                            style={{ color: 'var(--md-primary)' }}
+                            className={`w-4 h-4 shrink-0 ${reducedMotion ? '' : 'animate-pulse'}`}
+                          />
+                          <span className="truncate">
+                            {activeStep?.title || 'Memahami permintaan...'}
+                          </span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform duration-200 ${
+                              liveThinkingExpanded ? 'rotate-180' : 'rotate-0'
+                            }`}
+                          />
+                        </button>
+
+                        {liveThinkingExpanded && revealedSteps.length > 0 && (
+                          <div className="relative pl-6 pt-0.5 space-y-2 before:content-[''] before:absolute before:left-[8px] before:top-1.5 before:bottom-1.5 before:w-[1.5px] before:bg-[var(--md-outline-variant)]">
+                            {revealedSteps.map((step, idx) => {
+                              const isCurrent = idx === safeActiveIdx;
+                              return (
+                                <motion.div
+                                  key={step.id}
+                                  initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{
+                                    duration: reducedMotion ? 0 : 0.18,
+                                    ease: [0.22, 1, 0.36, 1],
+                                  }}
+                                  style={{
+                                    color: isCurrent
+                                      ? 'var(--md-on-surface)'
+                                      : 'var(--md-on-surface-variant)',
+                                  }}
+                                  className="relative text-xs leading-relaxed"
+                                >
+                                  <span
+                                    style={{ backgroundColor: 'var(--md-background)' }}
+                                    className="absolute -left-[24px] top-[2px] w-4 h-4 rounded-full flex items-center justify-center"
+                                  >
+                                    {isCurrent ? (
+                                      <Loader2
+                                        style={{ color: 'var(--md-primary)' }}
+                                        className="w-3.5 h-3.5 animate-spin"
+                                      />
+                                    ) : (
+                                      <Check
+                                        style={{ color: 'var(--md-primary)' }}
+                                        className="w-3 h-3 stroke-[2.4]"
+                                      />
+                                    )}
+                                  </span>
+                                  <div className={isCurrent ? 'font-medium' : 'opacity-90'}>
+                                    {step.title}
+                                  </div>
+                                  {isCurrent && step.detail && (
+                                    <div
+                                      style={{ color: 'var(--md-on-surface-variant)' }}
+                                      className="text-[11px] opacity-80 mt-0.5"
+                                    >
+                                      {step.detail}
+                                    </div>
+                                  )}
+                                </motion.div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -2372,7 +2516,7 @@ export const NgobrolView: React.FC = () => {
 
                     {/* Tool Mode Rows */}
                     <div className="space-y-1">
-                      {(['image', 'canvas', 'research', 'learning'] as ComposerToolMode[]).map(
+                      {(['image', 'video', 'canvas', 'research', 'learning'] as ComposerToolMode[]).map(
                         (mode) => {
                           const meta = toolModeMeta[mode];
                           const isSelected = activeToolMode === mode;

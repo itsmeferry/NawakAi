@@ -224,6 +224,8 @@ export interface LocalizedCopy {
   cameraPermissionDenied: string;
   toolImageLabel: string;
   toolImageSub: string;
+  toolVideoLabel: string;
+  toolVideoSub: string;
   toolCanvasLabel: string;
   toolCanvasSub: string;
   toolResearchLabel: string;
@@ -406,6 +408,8 @@ const BASE_ID: LocalizedCopy = {
   cameraPermissionDenied: 'Izin kamera diperlukan untuk mengambil foto.',
   toolImageLabel: 'Buat gambar',
   toolImageSub: 'Visualisasikan dan edit',
+  toolVideoLabel: 'Buat video',
+  toolVideoSub: 'Hasilkan klip video AI',
   toolCanvasLabel: 'Kanvas',
   toolCanvasSub: 'Buat kode, tulis, atau buka Studio',
   toolResearchLabel: 'Riset Mendalam',
@@ -588,6 +592,8 @@ const BASE_EN: LocalizedCopy = {
   cameraPermissionDenied: 'Camera permission is required to capture a photo.',
   toolImageLabel: 'Create image',
   toolImageSub: 'Visualize and edit',
+  toolVideoLabel: 'Create video',
+  toolVideoSub: 'Generate AI video clip',
   toolCanvasLabel: 'Canvas',
   toolCanvasSub: 'Draft code, write, or open Studio',
   toolResearchLabel: 'Deep Research',

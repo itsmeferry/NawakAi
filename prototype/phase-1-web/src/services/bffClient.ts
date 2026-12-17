@@ -43,13 +43,28 @@ export interface BffImageArtifact {
   sizeLabel: string;
   downloadUrl: string;
   previewUrl: string;
-  routeSource: 'omniroute' | 'local-render';
+  routeSource: 'cloudflare-workers-ai' | 'omniroute';
+  prompt: string;
+}
+
+export interface BffVideoArtifact {
+  id: string;
+  title: string;
+  mimeType: string;
+  sizeBytes: number;
+  sizeLabel: string;
+  videoUrl: string;
+  downloadUrl: string;
+  posterUrl?: string;
+  durationSec?: number;
+  aspectRatio?: '16:9' | '9:16' | '1:1';
+  routeSource: 'video-api' | 'omniroute';
   prompt: string;
 }
 
 export interface BffJob {
   id: string;
-  type: 'chat' | 'document' | 'image' | 'research' | 'studio_build';
+  type: 'chat' | 'document' | 'image' | 'video' | 'research' | 'studio_build';
   title: string;
   prompt: string;
   origin_surface: 'Voice' | 'Ngobrol' | 'Studio';
@@ -64,15 +79,29 @@ export interface BffQuotaSummary {
   chat_count: number;
   document_count: number;
   image_count: number;
+  video_count?: number;
   research_count: number;
   upload_bytes: number;
   limits: {
     chat: number;
     document: number;
     image: number;
+    video?: number;
     ratePerMinute: number;
     maxUploadBytes?: number;
   };
+}
+
+export class BffApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'BffApiError';
+    this.status = status;
+    this.code = code;
+  }
 }
 
 const SESSION_STORAGE_KEY = 'nawakai_bff_session_v1';
@@ -376,7 +405,7 @@ async function bffRequest<T>(
       }
 
       const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      throw new Error(body.message || body.error || `HTTP_${res.status}`);
+      throw new BffApiError(body.message || body.error || `HTTP_${res.status}`, res.status, body.error);
     } catch (err) {
       lastError = err;
       if (externalSignal?.aborted) {
@@ -558,18 +587,81 @@ export const bffClient = {
     );
   },
 
-  // Image Generation (Task #6)
-  async generateImage(params: {
-    prompt: string;
-    conversationId?: string | null;
-  }): Promise<{ image: BffImageArtifact }> {
+  // Image Generation & Editing (Task #6)
+  async generateImage(
+    params: {
+      prompt: string;
+      conversationId?: string | null;
+    },
+    signal?: AbortSignal
+  ): Promise<{ image: BffImageArtifact }> {
     return bffRequest(
       '/images/generate',
       {
         method: 'POST',
         body: JSON.stringify(params),
+        signal,
       },
       { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
+  },
+
+  async editImage(
+    params: {
+      prompt: string;
+      imageBase64?: string;
+      mimeType?: string;
+      conversationId?: string | null;
+    },
+    signal?: AbortSignal
+  ): Promise<{ image: BffImageArtifact }> {
+    return bffRequest(
+      '/images/edit',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+        signal,
+      },
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
+  },
+
+  // Video Generation & Status Polling
+  async generateVideo(
+    params: {
+      prompt: string;
+      durationSec?: number;
+      aspectRatio?: '16:9' | '9:16' | '1:1';
+      imageBase64?: string;
+      conversationId?: string | null;
+    },
+    signal?: AbortSignal
+  ): Promise<{ job: BffJob; deduplicated?: boolean }> {
+    return bffRequest(
+      '/videos/generate',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+        signal,
+      },
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 0 }
+    );
+  },
+
+  async getVideoStatus(
+    jobId: string,
+    signal?: AbortSignal
+  ): Promise<{
+    job: BffJob;
+    status: BffJob['status'];
+    progress: number;
+    errorMessage: string | null;
+    video: BffVideoArtifact | null;
+  }> {
+    return bffRequest(
+      `/videos/status/${encodeURIComponent(jobId)}`,
+      { signal },
+      { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, retries: 1 }
     );
   },
 

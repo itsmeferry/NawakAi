@@ -80,14 +80,14 @@ export interface DbAttachment {
   original_name: string;
   mime_type: string;
   size_bytes: number;
-  kind: 'upload' | 'pdf' | 'docx' | 'csv' | 'xlsx' | 'image' | 'code' | 'other';
+  kind: 'upload' | 'pdf' | 'docx' | 'csv' | 'xlsx' | 'image' | 'video' | 'code' | 'other';
   sha256_hash: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
 }
 
 export type JobStatus = 'queued' | 'running' | 'validating' | 'completed' | 'failed' | 'cancelled';
-export type JobType = 'chat' | 'document' | 'image' | 'research' | 'studio_build';
+export type JobType = 'chat' | 'document' | 'image' | 'video' | 'research' | 'studio_build';
 
 export interface DbJob {
   id: string;
@@ -119,6 +119,7 @@ export interface DbUsageQuota {
   chat_count: number;
   document_count: number;
   image_count: number;
+  video_count: number;
   research_count: number;
   upload_bytes: number;
   updated_at: string;
@@ -664,6 +665,7 @@ export const dataStore = {
         chat_count: 0,
         document_count: 0,
         image_count: 0,
+        video_count: 0,
         research_count: 0,
         upload_bytes: 0,
         updated_at: nowIso(),
@@ -673,7 +675,9 @@ export const dataStore = {
 
   async incrementQuota(
     userId: string,
-    delta: Partial<Pick<DbUsageQuota, 'chat_count' | 'document_count' | 'image_count' | 'research_count' | 'upload_bytes'>>
+    delta: Partial<
+      Pick<DbUsageQuota, 'chat_count' | 'document_count' | 'image_count' | 'video_count' | 'research_count' | 'upload_bytes'>
+    >
   ): Promise<DbUsageQuota> {
     const period_date = todayDate();
     const current = await this.getQuota(userId, period_date);
@@ -683,6 +687,7 @@ export const dataStore = {
       chat_count: current.chat_count + (delta.chat_count || 0),
       document_count: current.document_count + (delta.document_count || 0),
       image_count: current.image_count + (delta.image_count || 0),
+      video_count: (current.video_count || 0) + (delta.video_count || 0),
       research_count: current.research_count + (delta.research_count || 0),
       upload_bytes: current.upload_bytes + (delta.upload_bytes || 0),
       updated_at: nowIso(),

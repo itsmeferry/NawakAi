@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  CircleUser,
   Columns2,
   Database,
   Download,
@@ -21,13 +22,16 @@ import {
   Link2,
   ListFilter,
   Lock,
+  LogOut,
   MessageSquare,
   MessageSquarePlus,
   Mic,
   Palette,
   Pencil,
+  Phone,
   Pipette,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Search,
@@ -37,6 +41,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  SquarePlus,
   SunMoon,
   Trash2,
   User,
@@ -3838,6 +3843,7 @@ export const ProfileView: React.FC = () => {
     onboarding,
     updateOnboarding,
     replayOnboarding,
+    logoutLocalSession,
     activeColorTheme,
     settings,
     updateSettings,
@@ -3854,6 +3860,10 @@ export const ProfileView: React.FC = () => {
   const isEn = activeLanguage === 'en';
   const [editingName, setEditingName] = useState(false);
   const [palettePickerOpen, setPalettePickerOpen] = useState(false);
+  const [manageProfileOpen, setManageProfileOpen] = useState(false);
+  const [editFieldModal, setEditFieldModal] = useState<'name' | 'email' | 'phone' | 'age' | null>(null);
+  const [fieldDraft, setFieldDraft] = useState('');
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const userInitials = useMemo(() => {
     const trimmed = onboarding.nickname.trim();
@@ -3895,6 +3905,470 @@ export const ProfileView: React.FC = () => {
     navigate('settings');
     setSettingsDetailOpen(true);
   };
+
+  const openProfileFieldEditor = (field: 'name' | 'email' | 'phone' | 'age') => {
+    void triggerHapticLight(reducedMotion);
+    if (field === 'name') {
+      setFieldDraft(onboarding.nickname);
+    } else if (field === 'email') {
+      setFieldDraft(settings.profileEmail ?? '');
+    } else if (field === 'phone') {
+      setFieldDraft(settings.profilePhone ?? '');
+    } else {
+      setFieldDraft(settings.profileAgeGroup ?? '');
+    }
+    setEditFieldModal(field);
+  };
+
+  const saveProfileField = (overrideVal?: string) => {
+    const val = (overrideVal ?? fieldDraft).trim();
+    if (editFieldModal === 'name') {
+      updateOnboarding({ nickname: val.slice(0, 28) });
+      showToast(isEn ? 'Display name updated.' : 'Nama tampilan diperbarui.');
+    } else if (editFieldModal === 'email') {
+      updateSettings({ profileEmail: val });
+      showToast(isEn ? 'Email updated.' : 'Email diperbarui.');
+    } else if (editFieldModal === 'phone') {
+      updateSettings({ profilePhone: val });
+      showToast(isEn ? 'Phone number updated.' : 'Nomor telepon diperbarui.');
+    } else if (editFieldModal === 'age') {
+      updateSettings({ profileAgeGroup: val });
+      showToast(isEn ? 'Age group updated.' : 'Usia diperbarui.');
+    }
+    setEditFieldModal(null);
+  };
+
+  if (manageProfileOpen) {
+    const ageOptions = isEn
+      ? ['Under 18', '18 and over', 'Other']
+      : ['Di bawah 18', '18 tahun ke atas', 'Lainnya'];
+
+    return (
+      <div
+        style={{ backgroundColor: 'var(--md-background)' }}
+        className="relative flex-1 min-h-0 h-full w-full overflow-hidden flex flex-col"
+      >
+        {/* Top Header: Floating frosted circular Back button on top left */}
+        <header
+          style={{
+            background:
+              'linear-gradient(to bottom, var(--md-background) 42%, color-mix(in srgb, var(--md-background) 74%, transparent) 74%, transparent 100%)',
+            paddingTop:
+              'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+          }}
+          className="pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-4"
+        >
+          <div className="w-full max-w-3xl mx-auto flex items-center justify-start">
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHapticLight(reducedMotion);
+                setManageProfileOpen(false);
+              }}
+              aria-label={isEn ? 'Back' : 'Kembali'}
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                color: 'var(--md-on-surface)',
+                backdropFilter: 'blur(20px) saturate(155%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+              }}
+              className="pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          </div>
+        </header>
+
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe">
+          <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+68px)] pb-10 space-y-6">
+            {/* Centered Hero Avatar (80px) + Pencil Edit Badge + Centered Display Name */}
+            <div className="flex flex-col items-center text-center gap-3.5 pt-2">
+              <div className="relative inline-flex items-center justify-center">
+                <div
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="w-20 h-20 rounded-full text-2xl font-bold inline-flex items-center justify-center shadow-sm select-none"
+                >
+                  {userInitials}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openProfileFieldEditor('name')}
+                  aria-label={isEn ? 'Edit display name' : 'Ubah nama tampilan'}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    color: 'var(--md-on-surface)',
+                    borderColor: 'var(--md-background)',
+                  }}
+                  className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full border-2 inline-flex items-center justify-center shadow-xs transition-opacity duration-150 active:opacity-80 touch-manipulation"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <h1
+                style={{ color: 'var(--md-on-surface)' }}
+                className="font-display text-xl font-bold tracking-tight max-w-full truncate px-4"
+              >
+                {onboarding.nickname.trim() || 'Pengguna NawakAi'}
+              </h1>
+            </div>
+
+            {/* Grouped Account Info Card */}
+            <div
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="rounded-[24px] overflow-hidden isolate"
+            >
+              {/* 1. Email */}
+              <button
+                type="button"
+                onClick={() => openProfileFieldEditor('email')}
+                className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <CircleUser
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="w-5 h-5 shrink-0 opacity-85"
+                  />
+                  <span className="text-[14.5px] font-medium truncate">Email</span>
+                </div>
+                <span
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs sm:text-[13px] truncate max-w-[52%] text-right"
+                >
+                  {settings.profileEmail?.trim() || (isEn ? 'Not linked' : 'Belum ditautkan')}
+                </span>
+              </button>
+
+              {/* 2. Nomor telepon */}
+              <button
+                type="button"
+                onClick={() => openProfileFieldEditor('phone')}
+                style={{ borderColor: 'var(--md-divider)' }}
+                className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Phone
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="w-5 h-5 shrink-0 opacity-85"
+                  />
+                  <span className="text-[14.5px] font-medium truncate">
+                    {isEn ? 'Phone number' : 'Nomor telepon'}
+                  </span>
+                </div>
+                <span
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs sm:text-[13px] truncate max-w-[52%] text-right"
+                >
+                  {settings.profilePhone?.trim() || (isEn ? 'Not set' : 'Belum diatur')}
+                </span>
+              </button>
+
+              {/* 3. Usia */}
+              <button
+                type="button"
+                onClick={() => openProfileFieldEditor('age')}
+                style={{ borderColor: 'var(--md-divider)' }}
+                className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <User
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="w-5 h-5 shrink-0 opacity-85"
+                  />
+                  <span className="text-[14.5px] font-medium truncate">
+                    {isEn ? 'Age' : 'Usia'}
+                  </span>
+                </div>
+                <span
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs sm:text-[13px] truncate max-w-[52%] text-right"
+                >
+                  {settings.profileAgeGroup?.trim() || (isEn ? 'Not set' : 'Belum diatur')}
+                </span>
+              </button>
+
+              {/* 4. Langganan */}
+              <div
+                style={{ borderColor: 'var(--md-divider)' }}
+                className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 first:rounded-t-[24px] last:rounded-b-[24px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <SquarePlus
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="w-5 h-5 shrink-0 opacity-85"
+                  />
+                  <span className="text-[14.5px] font-medium truncate">
+                    {isEn ? 'Subscription' : 'Langganan'}
+                  </span>
+                </div>
+                <span
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs sm:text-[13px] shrink-0"
+                >
+                  {isEn ? 'Free · Local' : 'Gratis · Lokal'}
+                </span>
+              </div>
+
+              {/* 5. Tambahkan akun (future Google Sign-In placeholder) */}
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  showToast(
+                    isEn
+                      ? 'Google Sign-In is coming soon in the next update.'
+                      : 'Login dengan Google akan segera hadir di pembaruan berikutnya.'
+                  );
+                }}
+                style={{ borderColor: 'var(--md-divider)' }}
+                className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Plus
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="w-5 h-5 shrink-0 opacity-85"
+                  />
+                  <span className="text-[14.5px] font-medium truncate">
+                    {isEn ? 'Add account' : 'Tambahkan akun'}
+                  </span>
+                </div>
+              </button>
+            </div>
+
+            {/* Logout Pill Button Card */}
+            <div
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+              }}
+              className="rounded-[24px] overflow-hidden isolate"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setLogoutConfirmOpen(true);
+                }}
+                style={{ color: 'var(--md-error)' }}
+                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3.5 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              >
+                <LogOut className="w-5 h-5 shrink-0" />
+                <span className="text-[14.5px] font-medium">
+                  {isEn ? 'Log out' : 'Keluar'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Field Editor Modal (Name / Email / Phone / Age) */}
+        {editFieldModal &&
+          createPortal(
+            <div
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setEditFieldModal(null);
+              }}
+              style={{ backgroundColor: 'var(--md-scrim)' }}
+              className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full max-w-md rounded-t-[28px] sm:rounded-[28px] border shadow-2xl p-5 pb-[calc(max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px))+1.25rem)] space-y-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-base font-bold">
+                    {editFieldModal === 'name'
+                      ? isEn
+                        ? 'Edit Display Name'
+                        : 'Ubah Nama Tampilan'
+                      : editFieldModal === 'email'
+                        ? isEn
+                          ? 'Edit Email'
+                          : 'Ubah Email'
+                        : editFieldModal === 'phone'
+                          ? isEn
+                            ? 'Edit Phone Number'
+                            : 'Ubah Nomor Telepon'
+                          : isEn
+                            ? 'Select Age'
+                            : 'Pilih Usia'}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setEditFieldModal(null)}
+                    aria-label={copy.closeLabel}
+                    className="w-8 h-8 rounded-full nawak-row-interactive inline-flex items-center justify-center"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {editFieldModal === 'age' ? (
+                  <div className="space-y-2">
+                    {ageOptions.map((opt) => {
+                      const active = (settings.profileAgeGroup ?? '') === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => saveProfileField(opt)}
+                          style={
+                            active
+                              ? {
+                                  backgroundColor: 'var(--md-primary-container)',
+                                  color: 'var(--md-on-primary-container)',
+                                  borderColor: 'var(--md-primary)',
+                                }
+                              : {
+                                  backgroundColor: 'var(--md-surface-container)',
+                                  color: 'var(--md-on-surface)',
+                                  borderColor: 'var(--md-outline-variant)',
+                                }
+                          }
+                          className="w-full min-h-[48px] px-4 rounded-2xl border text-sm font-medium flex items-center justify-between text-left transition-colors duration-150 active:opacity-80"
+                        >
+                          <span>{opt}</span>
+                          {active && <Check className="w-4 h-4 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      saveProfileField();
+                    }}
+                    className="space-y-3"
+                  >
+                    <input
+                      type={
+                        editFieldModal === 'email'
+                          ? 'email'
+                          : editFieldModal === 'phone'
+                            ? 'tel'
+                            : 'text'
+                      }
+                      autoFocus
+                      value={fieldDraft}
+                      onChange={(e) => setFieldDraft(e.target.value)}
+                      placeholder={
+                        editFieldModal === 'name'
+                          ? isEn
+                            ? 'Enter display name...'
+                            : 'Masukkan nama tampilan...'
+                          : editFieldModal === 'email'
+                            ? 'nama@email.com'
+                            : '+62 812...'
+                      }
+                      style={{
+                        backgroundColor: 'var(--md-surface-container)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="w-full min-h-[46px] px-3.5 rounded-2xl border text-sm focus:outline-none"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditFieldModal(null)}
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="min-h-[40px] px-4 rounded-full text-xs font-semibold nawak-row-interactive"
+                      >
+                        {isEn ? 'Cancel' : 'Batal'}
+                      </button>
+                      <button
+                        type="submit"
+                        style={{
+                          backgroundColor: 'var(--md-primary)',
+                          color: 'var(--md-on-primary)',
+                        }}
+                        className="min-h-[40px] px-5 rounded-full text-xs font-semibold"
+                      >
+                        {copy.saveLabel}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>,
+            document.body
+          )}
+
+        {/* Logout Confirmation Dialog */}
+        {logoutConfirmOpen &&
+          createPortal(
+            <div
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setLogoutConfirmOpen(false);
+              }}
+              style={{ backgroundColor: 'var(--md-scrim)' }}
+              className="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full max-w-sm rounded-[28px] border shadow-2xl p-5 space-y-4"
+              >
+                <div className="space-y-1.5">
+                  <h2 className="font-display text-base font-bold">
+                    {isEn ? 'Log out of local session?' : 'Keluar dari sesi lokal?'}
+                  </h2>
+                  <p
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-xs leading-relaxed"
+                  >
+                    {isEn
+                      ? 'Your chats, Studio projects, and saved library remain safely stored on this device.'
+                      : 'Obrolan, proyek Studio, dan pustaka Anda tetap aman tersimpan di perangkat ini.'}
+                  </p>
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLogoutConfirmOpen(false)}
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="min-h-[40px] px-4 rounded-full text-xs font-semibold nawak-row-interactive"
+                  >
+                    {isEn ? 'Cancel' : 'Batal'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLogoutConfirmOpen(false);
+                      setManageProfileOpen(false);
+                      logoutLocalSession();
+                    }}
+                    style={{
+                      backgroundColor: 'var(--md-error)',
+                      color: 'var(--md-on-error)',
+                    }}
+                    className="min-h-[40px] px-5 rounded-full text-xs font-semibold"
+                  >
+                    {isEn ? 'Log out' : 'Keluar'}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -4055,7 +4529,7 @@ export const ProfileView: React.FC = () => {
             type="button"
             onClick={() => {
               void triggerHapticLight(reducedMotion);
-              setEditingName(true);
+              setManageProfileOpen(true);
             }}
             className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
           >

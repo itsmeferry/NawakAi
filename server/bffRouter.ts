@@ -9,9 +9,14 @@ import {
   verifyPassword,
   type AuthedRequest,
 } from './auth.ts';
-import { serverConfig } from './config.ts';
+import {
+  hasCloudflareImageConfig,
+  hasVideoProviderConfig,
+  serverConfig,
+} from './config.ts';
 import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
-import { generateOrEditImage } from './imagePipeline.ts';
+import { generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
+import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
   cancelJob,
   checkDailyQuota,
@@ -89,8 +94,30 @@ registerJobExecutor('image', async (job, { setProgress }) => {
     prompt: job.prompt,
     conversationId: job.conversation_id,
     mode: job.payload.mode === 'edit' ? 'edit' : 'generate',
+    imageBase64: typeof job.payload.imageBase64 === 'string' ? job.payload.imageBase64 : undefined,
+    imageMimeType: typeof job.payload.imageMimeType === 'string' ? job.payload.imageMimeType : undefined,
   });
   return { result: img as unknown as Record<string, unknown>, artifactId: img.id };
+});
+
+registerJobExecutor('video', async (job, { setProgress, isCancelled }) => {
+  const aspect =
+    job.payload.aspectRatio === '9:16' || job.payload.aspectRatio === '1:1'
+      ? (job.payload.aspectRatio as VideoAspectRatio)
+      : '16:9';
+  const vid = await generateVideoArtifact({
+    userId: job.user_id,
+    prompt: job.prompt,
+    durationSec: typeof job.payload.durationSec === 'number' ? job.payload.durationSec : 5,
+    aspectRatio: aspect,
+    imageBase64: typeof job.payload.imageBase64 === 'string' ? job.payload.imageBase64 : undefined,
+    conversationId: job.conversation_id,
+    onProgress: async (progress) => {
+      await setProgress(progress);
+    },
+    isCancelled,
+  });
+  return { result: vid as unknown as Record<string, unknown>, artifactId: vid.id };
 });
 
 registerJobExecutor('research', async (job, { setProgress }) => {
@@ -126,6 +153,8 @@ export function createBffRouter(): express.Router {
       storeMode: dataStore.mode(),
       storageProvider: serverConfig.supabaseEnabled ? 'supabase' : 'local',
       omniRouteConfigured: Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey),
+      cloudflareImageConfigured: hasCloudflareImageConfig(),
+      videoProviderConfigured: hasVideoProviderConfig(),
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
     });
   });
@@ -646,6 +675,7 @@ export function createBffRouter(): express.Router {
         chat: serverConfig.dailyChatQuota,
         document: serverConfig.dailyDocQuota,
         image: serverConfig.dailyImageQuota,
+        video: serverConfig.dailyVideoQuota,
         ratePerMinute: serverConfig.rateLimitPerMinute,
         maxUploadBytes: serverConfig.maxUploadBytes,
       },
@@ -696,7 +726,7 @@ export function createBffRouter(): express.Router {
   });
 
   // -------------------------------------------------------------------------
-  // Task #6: Image Generation & Editing Pipeline
+  // Task #6: Image & Video Generation Pipeline
   // -------------------------------------------------------------------------
   router.post('/images/generate', optionalAuth, async (req: AuthedRequest, res) => {
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
@@ -705,6 +735,11 @@ export function createBffRouter(): express.Router {
       return;
     }
     const userId = req.auth?.sub || 'anon-preview';
+    const rl = checkRateLimit(userId);
+    if (!rl.allowed) {
+      res.status(429).json({ error: 'RATE_LIMITED', message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`, retryAfterSec: rl.retryAfterSec });
+      return;
+    }
     if (req.auth) {
       const quota = await checkDailyQuota(req.auth.sub, 'image');
       if (!quota.allowed) {
@@ -712,13 +747,24 @@ export function createBffRouter(): express.Router {
         return;
       }
     }
-    const image = await generateOrEditImage({
-      userId,
-      prompt,
-      conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
-      mode: 'generate',
-    });
-    res.status(201).json({ image });
+    try {
+      const image = await generateOrEditImage({
+        userId,
+        prompt,
+        conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
+        mode: 'generate',
+      });
+      res.status(201).json({ image });
+    } catch (err) {
+      if (err instanceof ImageGenerationError) {
+        res.status(err.statusCode).json({ error: err.code, message: err.message });
+        return;
+      }
+      res.status(502).json({
+        error: 'IMAGE_GENERATION_FAILED',
+        message: err instanceof Error ? err.message : 'Gagal membuat gambar saat ini.',
+      });
+    }
   });
 
   router.post('/images/edit', optionalAuth, async (req: AuthedRequest, res) => {
@@ -728,13 +774,109 @@ export function createBffRouter(): express.Router {
       return;
     }
     const userId = req.auth?.sub || 'anon-preview';
-    const image = await generateOrEditImage({
+    const rl = checkRateLimit(userId);
+    if (!rl.allowed) {
+      res.status(429).json({ error: 'RATE_LIMITED', message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`, retryAfterSec: rl.retryAfterSec });
+      return;
+    }
+    if (req.auth) {
+      const quota = await checkDailyQuota(req.auth.sub, 'image');
+      if (!quota.allowed) {
+        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: `Kuota gambar harian (${quota.limit}) tercapai.` });
+        return;
+      }
+    }
+    try {
+      const image = await generateOrEditImage({
+        userId,
+        prompt,
+        conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
+        mode: 'edit',
+        imageBase64: typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : undefined,
+        imageMimeType: typeof req.body?.mimeType === 'string' ? req.body.mimeType : undefined,
+      });
+      res.status(201).json({ image });
+    } catch (err) {
+      if (err instanceof ImageGenerationError) {
+        res.status(err.statusCode).json({ error: err.code, message: err.message });
+        return;
+      }
+      res.status(502).json({
+        error: 'IMAGE_EDIT_FAILED',
+        message: err instanceof Error ? err.message : 'Gagal menyunting gambar saat ini.',
+      });
+    }
+  });
+
+  const videoGenSchema = z.object({
+    prompt: z.string().trim().min(1).max(1200),
+    durationSec: z.number().min(2).max(15).optional(),
+    aspectRatio: z.enum(['16:9', '9:16', '1:1']).optional(),
+    imageBase64: z.string().max(12_000_000).optional(),
+    conversationId: z.string().nullable().optional(),
+  });
+
+  router.post('/videos/generate', optionalAuth, async (req: AuthedRequest, res) => {
+    const parsed = videoGenSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_VIDEO_REQUEST', message: 'Prompt video wajib diisi (maks 1200 karakter).' });
+      return;
+    }
+    const userId = req.auth?.sub || 'anon-preview';
+    const rl = checkRateLimit(userId);
+    if (!rl.allowed) {
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`,
+        retryAfterSec: rl.retryAfterSec,
+      });
+      return;
+    }
+    if (req.auth) {
+      const quota = await checkDailyQuota(req.auth.sub, 'video');
+      if (!quota.allowed) {
+        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: `Kuota video harian (${quota.limit}) tercapai.` });
+        return;
+      }
+    }
+    if (!hasVideoProviderConfig()) {
+      res.status(503).json({
+        error: 'VIDEO_PROVIDER_UNCONFIGURED',
+        message: 'Layanan pembuatan video belum dikonfigurasi di server. Atur VIDEO_API_BASE_URL dan VIDEO_API_KEY pada environment server.',
+      });
+      return;
+    }
+
+    const out = await enqueueJob({
       userId,
-      prompt,
-      conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
-      mode: 'edit',
+      type: 'video',
+      title: parsed.data.prompt.slice(0, 60),
+      prompt: parsed.data.prompt,
+      originSurface: 'Ngobrol',
+      conversationId: parsed.data.conversationId ?? null,
+      payload: {
+        durationSec: parsed.data.durationSec ?? 5,
+        aspectRatio: parsed.data.aspectRatio ?? '16:9',
+        imageBase64: parsed.data.imageBase64,
+      },
     });
-    res.status(201).json({ image });
+    res.status(out.deduplicated ? 200 : 202).json(out);
+  });
+
+  router.get('/videos/status/:jobId', optionalAuth, async (req: AuthedRequest, res) => {
+    const userId = req.auth?.sub || 'anon-preview';
+    const job = await dataStore.getJobById(userId, req.params.jobId);
+    if (!job || job.type !== 'video') {
+      res.status(404).json({ error: 'VIDEO_JOB_NOT_FOUND', message: 'Tugas render video tidak ditemukan.' });
+      return;
+    }
+    res.json({
+      job,
+      status: job.status,
+      progress: job.progress,
+      errorMessage: job.error_message,
+      video: job.result,
+    });
   });
 
   // -------------------------------------------------------------------------

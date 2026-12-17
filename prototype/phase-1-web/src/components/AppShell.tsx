@@ -9,6 +9,7 @@ import {
   History,
   Home,
   Image as ImageIcon,
+  Layers,
   LayoutGrid,
   Library,
   Menu,
@@ -27,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
-import { useApp } from '../state/AppContext';
+import { isUntouchedEmptyConversation, useApp } from '../state/AppContext';
 import type { RouteId } from '../types/nawakai';
 import { COPY, SPEECH_LOCALES } from '../utils/i18n';
 import { copyTextSafely, triggerHapticLight } from '../utils/nativeBridge';
@@ -67,6 +68,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     conversations,
     activeConversationId,
     setActiveConversationId,
+    projects,
+    activeProjectId,
+    setActiveProjectId,
+    setStudioViewMode,
+    studioViewMode,
     generatingByConvId,
     library,
     createNewChat,
@@ -383,7 +389,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   };
 
   const activeConversations = useMemo(
-    () => conversations.filter((c) => !c.archived),
+    () => conversations.filter((c) => !c.archived && !isUntouchedEmptyConversation(c)),
     [conversations]
   );
 
@@ -400,6 +406,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const recentConversations = useMemo(
     () => activeConversations.filter((c) => !c.pinned),
     [activeConversations]
+  );
+
+  const recentStudioProjects = useMemo(
+    () =>
+      projects
+        .filter((p) => p.files.length > 0 || p.goal.trim().length > 0)
+        .slice(0, 8),
+    [projects]
   );
 
   const isEnUi = activeLanguage === 'en';
@@ -962,6 +976,59 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             </div>
           )}
         </div>
+
+        {/* Studio (Recent Active NawakStudio Projects) */}
+        {recentStudioProjects.length > 0 && (
+          <div
+            style={{ borderColor: 'var(--md-divider)' }}
+            className="pt-4 border-t space-y-1"
+          >
+            <div
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="px-3 text-xs font-semibold"
+            >
+              {t.navStudio}
+            </div>
+            <div className="space-y-0.5">
+              {recentStudioProjects.map((proj) => {
+                const isSelected =
+                  route === 'studio' &&
+                  studioViewMode === 'workspace' &&
+                  activeProjectId === proj.id;
+                return (
+                  <button
+                    key={proj.id}
+                    type="button"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      setActiveProjectId(proj.id);
+                      navigate('studio');
+                      setStudioViewMode('workspace');
+                    }}
+                    style={
+                      isSelected
+                        ? {
+                            backgroundColor: 'var(--md-surface-container-highest)',
+                            color: 'var(--md-on-surface)',
+                            fontWeight: 500,
+                          }
+                        : { color: 'var(--md-on-surface)' }
+                    }
+                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
+                      isSelected ? '' : 'nawak-row-interactive'
+                    }`}
+                  >
+                    <Layers
+                      style={{ color: 'var(--md-primary)' }}
+                      className="w-3.5 h-3.5 shrink-0 opacity-85"
+                    />
+                    <span className="truncate flex-1">{proj.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Floating Sticky Bottom Bar: Smooth Gradient Fade + Balanced "Obrolan" Pill & [ 🔍 | ⚙️ ] Capsule */}

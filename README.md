@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.16-beta` (Build `49`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.17-beta` (Build `50`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.16-beta` / Build `49`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.17-beta` / Build `50`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.17-beta (Build 50)
+
+- **Persistent History & Progressive Step-by-Step Thinking (`NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `AppContext.tsx`):** Percakapan dan proyek Studio lama dimuat ulang instan tanpa memicu generasi ulang otomatis, sementara proses berpikir aktif menampilkan langkah satu per satu secara progresif ala Gemini.
+- **Pembuatan Gambar Gratis & Pembuatan Video End-to-End (`server/imagePipeline.ts`, `server/videoPipeline.ts`, `bffRouter.ts`):** Mendukung generate & edit gambar melalui env server Cloudflare Workers AI (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL`) tanpa placeholder SVG palsu, serta pembuatan video AI asinkron via env server (`VIDEO_API_BASE_URL`, `VIDEO_API_KEY`, `VIDEO_MODEL`, `DAILY_VIDEO_QUOTA`).
+- **Kelola Profil & Smart App Drawer (`SettingsViews.tsx`, `AppShell.tsx`):** Sub-layar **Kelola Profil & Nama** terdedikasi dan daftar riwayat App Drawer bersih tanpa entri *"Obrolan Baru"* kosong.
 
 ## Pembaruan Terbaru v0.11.16-beta (Build 49)
 

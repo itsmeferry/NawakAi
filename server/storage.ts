@@ -6,7 +6,10 @@ export const ALLOWED_MIME_TYPES = new Set([
   'image/png',
   'image/jpeg',
   'image/webp',
+  'image/gif',
   'image/svg+xml',
+  'video/mp4',
+  'video/webm',
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -33,6 +36,7 @@ export function sanitizeFileName(name: string): string {
 export function inferAttachmentKind(mimeType: string, fileName: string): DbAttachment['kind'] {
   const lower = fileName.toLowerCase();
   if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType.startsWith('video/') || /\.(mp4|webm|mov)$/.test(lower)) return 'video';
   if (mimeType === 'application/pdf' || lower.endsWith('.pdf')) return 'pdf';
   if (mimeType.includes('wordprocessingml') || lower.endsWith('.docx')) return 'docx';
   if (mimeType.includes('spreadsheetml') || lower.endsWith('.xlsx')) return 'xlsx';

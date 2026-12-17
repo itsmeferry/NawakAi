@@ -26,6 +26,19 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.17-beta] - 2026-12-16
+
+### Added & Changed
+- **Persistent History (Anti Re-Run) + Progressive Step-by-Step Thinking (`NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `AppContext.tsx`):**
+  - Membuka kembali percakapan **NawakNgobrol** atau proyek **NawakStudio** lama dari App Drawer / Riwayat kini langsung menampilkan seluruh pesan tersimpan beserta status selesai tanpa pernah memicu ulang *generate* otomatis atau panggilan API.
+  - Selama pemrosesan berlangsung, **NawakNgobrol** dan **NawakStudio** menampilkan langkah berpikir progresif ala Gemini satu per satu secara berurutan (langkah sebelumnya tercentang/selesai, langkah aktif menampilkan spinner, langkah berikutnya disembunyikan hingga tiba gilirannya), lalu meringkas menjadi akordeon tertutup (*Tampilkan proses berpikir*) setelah selesai.
+  - Selama proses berjalan di **NawakStudio**, chip `Files (N)` disembunyikan sementara dan baru muncul setelah generasi berkas selesai.
+- **Pembuatan & Edit Gambar AI Gratis + Pembuatan Video End-to-End (`server/imagePipeline.ts`, `server/videoPipeline.ts`, `server/bffRouter.ts`, `omnirouteService.ts`, `NgobrolView.tsx`):**
+  - Menambahkan integrasi Cloudflare Workers AI (kuota gratis server `CLOUDFLARE_ACCOUNT_ID` & `CLOUDFLARE_API_TOKEN`) sebagai generator gambar utama plus dukungan edit gambar dari lampiran, serta menghapus fallback placeholder SVG palsu sehingga kegagalan/konfigurasi provider ditampilkan jujur ke pengguna.
+  - Menghadirkan tool **Buat video** beserta `@BuatVideo` dan endpoint asinkron `/api/bff/v1/videos/generate` + `/videos/status/:jobId` (dengan kuota `DAILY_VIDEO_QUOTA`, pemeriksaan SSRF & batas 50 MB, serta status jujur `503 VIDEO_PROVIDER_UNCONFIGURED` jika provider server belum diisi).
+- **Kelola Profil & Smart App Drawer (`SettingsViews.tsx`, `AppShell.tsx`):**
+  - Menambahkan sub-layar **Kelola Profil & Nama** lengkap dengan aksi **Tambahkan akun** & **Keluar**, serta menyaring sesi *"Obrolan Baru"* kosong agar App Drawer menampilkan riwayat obrolan dan proyek Studio nyata secara bersih.
+
 ## [0.11.16-beta] - 2026-12-16
 
 ### Fixed & Changed

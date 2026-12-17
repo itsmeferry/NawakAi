@@ -82,6 +82,74 @@ interface StudioWorkspaceViewProps {
 const formatNow = () =>
   new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
+const STUDIO_MESSAGES_PREFIX = 'nawakai_studio_messages_v1_';
+const STUDIO_AUTORUN_PREFIX = 'nawakai_studio_autorun_done_v1_';
+
+function isPreseededReadyProject(project: StudioProject): boolean {
+  return (
+    project.id === 'proj-nawak-tracker' ||
+    project.id === 'proj-toko-kopi' ||
+    project.status === 'Build ready'
+  );
+}
+
+function loadPersistedStudioMessages(project: StudioProject): WorkspaceMessage[] {
+  try {
+    const raw = localStorage.getItem(`${STUDIO_MESSAGES_PREFIX}${project.id}`);
+    if (raw) {
+      const parsed = JSON.parse(raw) as WorkspaceMessage[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage error
+  }
+  const initial: WorkspaceMessage[] = [
+    {
+      id: `${project.id}-u1`,
+      role: 'user',
+      text: project.goal,
+      timestamp: formatNow(),
+    },
+  ];
+  if (isPreseededReadyProject(project)) {
+    initial.push({
+      id: `${project.id}-a1`,
+      role: 'assistant',
+      text: `Workspace **${project.name}** siap ditinjau (${project.files.length} berkas). Kamu bisa langsung melihat pratinjau, membuka daftar berkas, atau mengirim revisi di bawah.`,
+      timestamp: project.updatedAt || formatNow(),
+    });
+  }
+  return initial;
+}
+
+function savePersistedStudioMessages(projectId: string, list: WorkspaceMessage[]): void {
+  try {
+    localStorage.setItem(`${STUDIO_MESSAGES_PREFIX}${projectId}`, JSON.stringify(list.slice(-50)));
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function hasStudioAutoRunCompleted(project: StudioProject, list: WorkspaceMessage[]): boolean {
+  if (isPreseededReadyProject(project)) return true;
+  if (list.some((m) => m.role === 'assistant' && !m.isError)) return true;
+  try {
+    return localStorage.getItem(`${STUDIO_AUTORUN_PREFIX}${project.id}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markStudioAutoRunCompleted(projectId: string): void {
+  try {
+    localStorage.setItem(`${STUDIO_AUTORUN_PREFIX}${projectId}`, '1');
+  } catch {
+    // Ignore storage error
+  }
+}
+
 function buildContextualSteps(prompt: string): string[] {
   const lower = prompt.toLowerCase();
   if (/(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/.test(lower)) {
@@ -300,106 +368,113 @@ const ThinkingTimeline: React.FC<{
   steps,
   filesCount,
   onOpenFiles,
-}) => (
-  <div className="space-y-2">
-    <button
-      type="button"
-      onClick={onToggle}
-      style={{ color: 'var(--md-on-surface)' }}
-      className="inline-flex items-center gap-2 py-1 text-left text-xs font-semibold transition-[opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-85 touch-manipulation"
-    >
-      <Sparkles
-        style={{ color: 'var(--md-primary)' }}
-        className={`w-4 h-4 shrink-0 ${isGenerating ? 'animate-pulse' : ''}`}
-      />
-      <span className="truncate">{headerLabel}</span>
-      {isOpen ? (
-        <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-70" />
-      ) : (
-        <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
-      )}
-    </button>
+}) => {
+  const visibleSteps = isGenerating ? steps.filter((s) => s.status !== 'pending') : steps;
 
-    {isOpen && (
-      <div className="relative pl-7 pt-1 pb-0.5 space-y-2.5 before:content-[''] before:absolute before:left-[10px] before:top-2 before:bottom-2 before:w-[1.5px] before:bg-[var(--md-outline-variant)]">
-        {steps.map((step, idx) => {
-          const isToolStep = TOOL_STEP_PATTERN.test(step.label);
-          return (
-            <div
-              key={idx}
-              style={{
-                color:
-                  step.status === 'active'
-                    ? 'var(--md-on-surface)'
-                    : 'var(--md-on-surface-variant)',
-              }}
-              className="relative text-xs leading-relaxed"
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={onToggle}
+        style={{ color: 'var(--md-on-surface)' }}
+        className="inline-flex items-center gap-2 py-1 text-left text-xs font-semibold transition-[opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-85 touch-manipulation"
+      >
+        <Sparkles
+          style={{ color: 'var(--md-primary)' }}
+          className={`w-4 h-4 shrink-0 ${isGenerating ? 'animate-pulse' : ''}`}
+        />
+        <span className="truncate">{headerLabel}</span>
+        {isOpen ? (
+          <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-70" />
+        ) : (
+          <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="relative pl-7 pt-1 pb-0.5 space-y-2.5 before:content-[''] before:absolute before:left-[10px] before:top-2 before:bottom-2 before:w-[1.5px] before:bg-[var(--md-outline-variant)]">
+          {visibleSteps.map((step, idx) => {
+            const isToolStep = TOOL_STEP_PATTERN.test(step.label);
+            return (
+              <motion.div
+                key={`${idx}-${step.label}`}
+                initial={isGenerating ? { opacity: 0, y: 4 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                style={{
+                  color:
+                    step.status === 'active'
+                      ? 'var(--md-on-surface)'
+                      : 'var(--md-on-surface-variant)',
+                }}
+                className="relative text-xs leading-relaxed"
+              >
+                <span
+                  style={{ backgroundColor: 'var(--md-background)' }}
+                  className="absolute -left-[27px] top-[1px] w-5 h-5 rounded-full flex items-center justify-center"
+                >
+                  {step.status === 'active' ? (
+                    <Loader2
+                      style={{ color: 'var(--md-primary)' }}
+                      className="w-3.5 h-3.5 animate-spin"
+                    />
+                  ) : isToolStep ? (
+                    <Monitor
+                      style={{
+                        color:
+                          step.status === 'done'
+                            ? 'var(--md-primary)'
+                            : 'var(--md-on-surface-variant)',
+                      }}
+                      className="w-3.5 h-3.5"
+                    />
+                  ) : (
+                    <span
+                      style={{
+                        backgroundColor:
+                          step.status === 'done'
+                            ? 'var(--md-primary)'
+                            : 'var(--md-outline-variant)',
+                      }}
+                      className="w-1.5 h-1.5 rounded-full"
+                    />
+                  )}
+                </span>
+                <span className={step.status === 'active' ? 'font-medium' : ''}>
+                  {step.label}
+                </span>
+              </motion.div>
+            );
+          })}
+
+          {!isGenerating && filesCount > 0 && (
+            <button
+              type="button"
+              onClick={onOpenFiles}
+              className="relative flex items-center text-left group pt-0.5 touch-manipulation"
             >
               <span
                 style={{ backgroundColor: 'var(--md-background)' }}
                 className="absolute -left-[27px] top-[1px] w-5 h-5 rounded-full flex items-center justify-center"
               >
-                {step.status === 'active' ? (
-                  <Loader2
-                    style={{ color: 'var(--md-primary)' }}
-                    className="w-3.5 h-3.5 animate-spin"
-                  />
-                ) : isToolStep ? (
-                  <Monitor
-                    style={{
-                      color:
-                        step.status === 'done'
-                          ? 'var(--md-primary)'
-                          : 'var(--md-on-surface-variant)',
-                    }}
-                    className="w-3.5 h-3.5"
-                  />
-                ) : (
-                  <span
-                    style={{
-                      backgroundColor:
-                        step.status === 'done'
-                          ? 'var(--md-primary)'
-                          : 'var(--md-outline-variant)',
-                    }}
-                    className="w-1.5 h-1.5 rounded-full"
-                  />
-                )}
+                <FileCode2
+                  style={{ color: 'var(--md-primary)' }}
+                  className="w-3.5 h-3.5"
+                />
               </span>
-              <span className={step.status === 'active' ? 'font-medium' : ''}>
-                {step.label}
-              </span>
-            </div>
-          );
-        })}
-
-        {filesCount > 0 && (
-          <button
-            type="button"
-            onClick={onOpenFiles}
-            className="relative flex items-center text-left group pt-0.5 touch-manipulation"
-          >
-            <span
-              style={{ backgroundColor: 'var(--md-background)' }}
-              className="absolute -left-[27px] top-[1px] w-5 h-5 rounded-full flex items-center justify-center"
-            >
-              <FileCode2
+              <span
                 style={{ color: 'var(--md-primary)' }}
-                className="w-3.5 h-3.5"
-              />
-            </span>
-            <span
-              style={{ color: 'var(--md-primary)' }}
-              className="text-xs font-medium group-hover:underline"
-            >
-              Files ({filesCount})
-            </span>
-          </button>
-        )}
-      </div>
-    )}
-  </div>
-);
+                className="text-xs font-medium group-hover:underline"
+              >
+                Files ({filesCount})
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const WorkspaceMessageList = memo(
   ({
@@ -768,7 +843,13 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const [newFileName, setNewFileName] = useState('');
   const [expandedProgressId, setExpandedProgressId] = useState<string | null>(null);
   const [liveTimelineOpen, setLiveTimelineOpen] = useState(true);
-  const [hasPreviewableOutput, setHasPreviewableOutput] = useState(false);
+  const [hasPreviewableOutput, setHasPreviewableOutput] = useState(() => {
+    const initialMsgs = loadPersistedStudioMessages(project);
+    return (
+      hasStudioAutoRunCompleted(project, initialMsgs) &&
+      (Boolean(buildPreviewHtml(project)) || extractAndroidScreens(project).length > 0)
+    );
+  });
   const [previewReadyToast, setPreviewReadyToast] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState('');
@@ -779,14 +860,42 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const [isDictating, setIsDictating] = useState(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
-  const [messages, setMessages] = useState<WorkspaceMessage[]>(() => [
-    {
-      id: `${project.id}-u1`,
-      role: 'user',
-      text: project.goal,
-      timestamp: formatNow(),
+  const [sessionState, setSessionState] = useState<{
+    projectId: string;
+    messages: WorkspaceMessage[];
+  }>(() => ({
+    projectId: project.id,
+    messages: loadPersistedStudioMessages(project),
+  }));
+
+  const messages = useMemo(
+    () =>
+      sessionState.projectId === project.id
+        ? sessionState.messages
+        : loadPersistedStudioMessages(project),
+    [project, sessionState]
+  );
+
+  const updateProjectMessages = useCallback(
+    (
+      targetProjectId: string,
+      updater: (prev: WorkspaceMessage[]) => WorkspaceMessage[]
+    ) => {
+      setSessionState((prev) => {
+        const base =
+          prev.projectId === targetProjectId
+            ? prev.messages
+            : loadPersistedStudioMessages(project);
+        const next = updater(base);
+        savePersistedStudioMessages(targetProjectId, next);
+        return { projectId: targetProjectId, messages: next };
+      });
     },
-  ]);
+    [project]
+  );
+
+  const activeProjectIdRef = useRef(project.id);
+  activeProjectIdRef.current = project.id;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const userScrolledUpRef = useRef(false);
@@ -960,6 +1069,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
   const runStudioAgent = useCallback(
     async (promptText: string) => {
+      const runProjectId = project.id;
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
@@ -983,7 +1093,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       setLiveTimelineOpen(true);
       setHasPreviewableOutput(false);
       setPreviewReadyToast(false);
-      setConnectionStatus('Menghubungkan ke Studio Agent...');
+      setConnectionStatus(contextualLabels[0] || 'Menghubungkan ke Studio Agent...');
       setLiveSteps(currentSteps);
 
       const startedAt = Date.now();
@@ -997,18 +1107,37 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       let receivedRealSseSteps = false;
 
       const wakeUpTimer = window.setTimeout(() => {
+        if (ctrl.signal.aborted || activeProjectIdRef.current !== runProjectId) return;
         setConnectionStatus('Membangunkan server Studio (20–30 dtk)...');
       }, 3500);
 
-      const fallbackStepTimer = window.setTimeout(() => {
-        if (receivedRealSseSteps) return;
-        currentSteps = currentSteps.map((s, idx) => ({
-          ...s,
-          status: idx === 0 ? 'done' : idx === 1 ? 'active' : 'pending',
-        }));
-        setLiveSteps([...currentSteps]);
-        setConnectionStatus(contextualLabels[1] || 'Memproses di Studio Agent...');
-      }, 2400);
+      const fallbackTimers: number[] = [];
+      const clearFallbackTimers = () => {
+        fallbackTimers.forEach((tid) => window.clearTimeout(tid));
+        fallbackTimers.length = 0;
+      };
+
+      const stageDelays = [1800, 4200, 6800];
+      stageDelays.forEach((delay, offset) => {
+        const targetIdx = offset + 1;
+        if (targetIdx >= contextualLabels.length) return;
+        const tid = window.setTimeout(() => {
+          if (
+            receivedRealSseSteps ||
+            ctrl.signal.aborted ||
+            activeProjectIdRef.current !== runProjectId
+          ) {
+            return;
+          }
+          currentSteps = currentSteps.map((s, idx) => ({
+            ...s,
+            status: idx < targetIdx ? 'done' : idx === targetIdx ? 'active' : 'pending',
+          }));
+          setLiveSteps([...currentSteps]);
+          setConnectionStatus(contextualLabels[targetIdx] || 'Memproses di Studio Agent...');
+        }, delay);
+        fallbackTimers.push(tid);
+      });
 
       const timeoutId = window.setTimeout(() => {
         ctrl.abort(new Error('Batas waktu koneksi server Studio terlampaui.'));
@@ -1097,7 +1226,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                   if (eventName === 'steps' && Array.isArray(data.steps)) {
                     receivedRealSseSteps = true;
                     window.clearTimeout(wakeUpTimer);
-                    window.clearTimeout(fallbackStepTimer);
+                    clearFallbackTimers();
                     currentSteps = data.steps.map((lbl: string, idx: number) => ({
                       label: lbl,
                       status: idx === 0 ? 'active' : 'pending',
@@ -1107,7 +1236,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                   } else if (eventName === 'step' && typeof data.index === 'number') {
                     receivedRealSseSteps = true;
                     window.clearTimeout(wakeUpTimer);
-                    window.clearTimeout(fallbackStepTimer);
+                    clearFallbackTimers();
                     currentSteps = currentSteps.map((s, idx) =>
                       idx === data.index
                         ? { label: data.label || s.label, status: data.status }
@@ -1293,7 +1422,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         }
 
         window.clearTimeout(wakeUpTimer);
-        window.clearTimeout(fallbackStepTimer);
+        clearFallbackTimers();
         window.clearTimeout(timeoutId);
 
         if (!finalOutput.trim()) {
@@ -1302,6 +1431,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           );
         }
 
+        if (ctrl.signal.aborted || activeProjectIdRef.current !== runProjectId) return;
+
         const extractedCount = applyExtractedFiles(finalOutput);
         const completedSteps: ThinkingStep[] = currentSteps.map((s) => ({
           ...s,
@@ -1309,7 +1440,9 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         }));
         const durationSec = Math.max(0.8, (Date.now() - startedAt) / 1000);
 
-        setMessages((prev) => [
+        markStudioAutoRunCompleted(runProjectId);
+        setExpandedProgressId(null);
+        updateProjectMessages(runProjectId, (prev) => [
           ...prev,
           {
             id: `a-${Date.now()}`,
@@ -1330,14 +1463,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         }
       } catch (err) {
         window.clearTimeout(wakeUpTimer);
-        window.clearTimeout(fallbackStepTimer);
+        clearFallbackTimers();
         window.clearTimeout(timeoutId);
         if ((err as Error).name === 'AbortError' && !err?.toString().includes('Batas waktu')) return;
+        if (activeProjectIdRef.current !== runProjectId) return;
         const msg =
           err instanceof Error
             ? err.message
             : 'Gagal terhubung ke Studio Agent. Periksa koneksi lalu coba lagi.';
-        setMessages((prev) => [
+        updateProjectMessages(runProjectId, (prev) => [
           ...prev,
           {
             id: `e-${Date.now()}`,
@@ -1348,23 +1482,46 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           },
         ]);
       } finally {
-        setIsGenerating(false);
-        setConnectionStatus('');
-        setLiveSteps([]);
+        if (activeProjectIdRef.current === runProjectId) {
+          setIsGenerating(false);
+          setConnectionStatus('');
+          setLiveSteps([]);
+        }
       }
     },
-    [applyExtractedFiles, isPreviewIntent]
+    [applyExtractedFiles, isPreviewIntent, project.id, updateProjectMessages]
   );
 
-  // Auto-dispatch the initial prompt to the real BFF Studio Agent once per project
+  // Hydrate persisted messages on project change & auto-dispatch ONLY once for brand-new projects
   useEffect(() => {
-    if (autoStartedRef.current === project.id) return;
-    autoStartedRef.current = project.id;
-    void runStudioAgent(project.goal);
+    abortRef.current?.abort();
+    const persistedMsgs = loadPersistedStudioMessages(project);
+    setSessionState({ projectId: project.id, messages: persistedMsgs });
+    setIsGenerating(false);
+    setConnectionStatus('');
+    setLiveSteps([]);
+    setExpandedProgressId(null);
+    setPreviewReadyToast(false);
+    setPane('chat');
+    setHasPreviewableOutput(
+      hasStudioAutoRunCompleted(project, persistedMsgs) &&
+        (Boolean(buildPreviewHtml(project)) || extractAndroidScreens(project).length > 0)
+    );
+
+    if (
+      autoStartedRef.current !== project.id &&
+      !hasStudioAutoRunCompleted(project, persistedMsgs)
+    ) {
+      autoStartedRef.current = project.id;
+      void runStudioAgent(project.goal);
+    } else {
+      autoStartedRef.current = project.id;
+    }
+
     return () => {
       abortRef.current?.abort();
     };
-  }, [project.id, project.goal, runStudioAgent]);
+  }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSend = () => {
     const text = composerText.trim();
@@ -1375,7 +1532,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     setHasPreviewableOutput(false);
     setPreviewReadyToast(false);
     setComposerText('');
-    setMessages((prev) => [
+    updateProjectMessages(project.id, (prev) => [
       ...prev,
       {
         id: `u-${Date.now()}`,
@@ -1403,10 +1560,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           }
         }
       }
-      setMessages((prev) => prev.filter((m) => m.id !== assistantMessageId));
+      updateProjectMessages(project.id, (prev) =>
+        prev.filter((m) => m.id !== assistantMessageId)
+      );
       void runStudioAgent(promptToRun);
     },
-    [isGenerating, messages, project.goal, reducedMotion, runStudioAgent]
+    [isGenerating, messages, project.goal, project.id, reducedMotion, runStudioAgent, updateProjectMessages]
   );
 
   const workspaceActions = useMemo<StudioWorkspaceActions>(

@@ -11,7 +11,7 @@ import type {
   ThinkingStep,
 } from '../types/nawakai';
 import { generateLocalAssistantPayload } from './intentRouter';
-import { bffClient, type BffCitation } from './bffClient';
+import { BffApiError, bffClient, type BffCitation } from './bffClient';
 import { classifyWorkflow, type WorkflowRouteDecision } from './workflowRouter';
 
 export const PUBLIC_OMNIROUTE_RAILWAY_URL = 'https://omniroute-app-production-0845945b.up.railway.app/v1';
@@ -53,7 +53,11 @@ export interface OmniRouteChatResult {
   imagePreviewLabel?: string;
   generatedImageUrl?: string;
   generatedImageDownloadUrl?: string;
+  generatedVideoUrl?: string;
+  generatedVideoDownloadUrl?: string;
+  generatedVideoPosterUrl?: string;
   citations?: BffCitation[];
+  isError?: boolean;
 }
 
 const DEFAULT_SETTINGS_KEY = 'nawakai_vnext_phase1_v5';
@@ -230,37 +234,150 @@ function extractFirstCodeBlock(text: string): { language: string; code: string }
   };
 }
 
+function isImageGenerationIntent(promptLower: string, hasImageAtt: boolean): boolean {
+  if (
+    /\b(website|web|html|aplikasi|app|android|react|kotlin|komponen|kode|script|apa itu|jelaskan|bagaimana cara|tutorial)\b/i.test(
+      promptLower
+    )
+  ) {
+    return false;
+  }
+  const hasAction =
+    /\b(buat|buatkan|bikin|bikinkan|gambar|gambarkan|lukis|render|desain|generate|create|edit|ubah|ganti)\b/i.test(
+      promptLower
+    );
+  const hasImageNoun =
+    /\b(gambar|foto|ilustrasi|poster|logo|avatar|artwork|image|lukisan|karakter)\b/i.test(
+      promptLower
+    );
+  const hasImageEditVerb =
+    hasImageAtt && /\b(edit|ubah|ganti|hapus|perbaiki|buatkan versi|style|gaya)\b/i.test(promptLower);
+  return (hasAction && hasImageNoun) || hasImageEditVerb;
+}
+
+function isVideoGenerationIntent(promptLower: string): boolean {
+  if (
+    /\b(website|web|html|aplikasi|app|player|android|react|kotlin|kode|apa itu|jelaskan|bagaimana cara)\b/i.test(
+      promptLower
+    )
+  ) {
+    return false;
+  }
+  return /\b(buat|buatkan|bikin|bikinkan|generate|create|render)\s+(sebuah\s+)?(video|klip|reel|shorts|animasi)\b/i.test(
+    promptLower
+  );
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  }
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 function buildRouteThinkingSteps(
   decision: WorkflowRouteDecision,
   routeSource: RouteSource,
-  attachments: AttachmentItem[]
+  attachments: AttachmentItem[],
+  modeOverride?: 'image' | 'video' | 'research'
 ): ThinkingStep[] {
-  const sourceTitle =
-    routeSource === 'omniroute'
-      ? `Menyusun jawaban (${decision.comboTier})`
-      : routeSource === 'gemini-direct'
-        ? 'Menyusun jawaban cerdas'
-        : 'Menyusun respons lewat Mode Lokal';
+  if (modeOverride === 'image') {
+    return [
+      {
+        id: 'step-route-1',
+        kind: 'intent',
+        title: 'Memahami konsep & deskripsi gambar',
+        detail: 'Menerjemahkan detail visual, pencahayaan, dan gaya yang kamu minta.',
+      },
+      {
+        id: 'step-route-2',
+        kind: 'tool',
+        title: 'Merender gambar beresolusi tinggi',
+        detail: 'Menghasilkan ilustrasi melalui generator gambar server.',
+      },
+      {
+        id: 'step-route-3',
+        kind: 'compose',
+        title: 'Menyiapkan pratinjau & unduhan',
+        detail: 'Menyimpan berkas gambar agar siap diperbesar atau diunduh.',
+      },
+    ];
+  }
 
-  const sourceDetail =
-    routeSource === 'omniroute'
-      ? `Memproses alur ${decision.workflow} secara terstruktur.`
-      : routeSource === 'gemini-direct'
-        ? 'Memproses permintaan langsung melalui layanan server aktif.'
-        : 'Koneksi server belum tersedia; menyusun hasil terstruktur secara lokal.';
+  if (modeOverride === 'video') {
+    return [
+      {
+        id: 'step-route-1',
+        kind: 'intent',
+        title: 'Memahami skenario & arahan video',
+        detail: 'Menerjemahkan prompt gerakan, durasi, dan suasana adegan.',
+      },
+      {
+        id: 'step-route-2',
+        kind: 'tool',
+        title: 'Menjalankan render video AI',
+        detail: 'Memproses frame video secara bertahap di server.',
+      },
+      {
+        id: 'step-route-3',
+        kind: 'compose',
+        title: 'Menyiapkan klip & pratinjau pemutar',
+        detail: 'Menyimpan berkas video agar siap diputar dan diunduh.',
+      },
+    ];
+  }
+
+  if (modeOverride === 'research') {
+    return [
+      {
+        id: 'step-route-1',
+        kind: 'intent',
+        title: 'Menganalisis pertanyaan riset',
+        detail: 'Menentukan kata kunci dan poin pencarian paling relevan.',
+      },
+      {
+        id: 'step-route-2',
+        kind: 'tool',
+        title: 'Menelusuri referensi terverifikasi',
+        detail: 'Mengumpulkan sumber web dan fakta terbaru yang relevan.',
+      },
+      {
+        id: 'step-route-3',
+        kind: 'compose',
+        title: 'Menyusun ringkasan beserta kutipan',
+        detail: 'Merapikan temuan menjadi ringkasan jelas dengan tautan sumber.',
+      },
+    ];
+  }
 
   const steps: ThinkingStep[] = [
     {
       id: 'step-route-1',
       kind: 'intent',
-      title: `Klasifikasi Workflow: ${decision.label}`,
+      title: 'Memahami permintaan',
       detail: decision.reason,
     },
     {
       id: 'step-route-2',
       kind: 'tool',
-      title: sourceTitle,
-      detail: sourceDetail,
+      title:
+        routeSource === 'local-offline'
+          ? 'Menyusun respons terstruktur secara lokal'
+          : 'Menalar & memeriksa konteks',
+      detail:
+        routeSource === 'local-offline'
+          ? 'Koneksi server belum tersedia; menyusun jawaban ringkas secara lokal.'
+          : 'Mengevaluasi konteks percakapan dan menyusun poin utama.',
     },
   ];
 
@@ -268,7 +385,7 @@ function buildRouteThinkingSteps(
     steps.push({
       id: 'step-route-att',
       kind: 'context',
-      title: `Menyertakan ${attachments.length} lampiran`,
+      title: `Memeriksa ${attachments.length} lampiran`,
       detail: attachments.map((a) => `${a.name} (${a.sizeLabel})`).join(', '),
     });
   }
@@ -276,13 +393,13 @@ function buildRouteThinkingSteps(
   steps.push({
     id: 'step-route-3',
     kind: 'compose',
-    title: 'Memformat hasil siap pakai',
+    title: 'Menyusun jawaban',
     detail:
       decision.outputFormat === 'checklist'
         ? 'Menyusun checklist interaktif agar tugas bisa langsung dicentang.'
         : decision.outputFormat === 'builder_spec'
           ? 'Menyiapkan struktur kode & opsi lanjutan ke NawakStudio.'
-          : 'Merapikan teks agar mudah dibaca, disalin, dan ditindaklanjuti.',
+          : 'Merapikan jawaban agar jelas, akurat, dan mudah dibaca.',
   });
 
   return steps;
@@ -617,6 +734,7 @@ export async function sendChatViaOmniRoute(params: {
   themeName?: string;
   signal?: AbortSignal;
   suggestionId?: string;
+  onStepProgress?: (stepIdx: number, customTitle?: string) => void;
 }): Promise<OmniRouteChatResult> {
   const stored = loadOmniRouteConfigFromStorage();
   const omniRouteEnabled = params.settings?.omniRouteEnabled ?? stored.enabled;
@@ -646,33 +764,172 @@ export async function sendChatViaOmniRoute(params: {
 
   const safeHistory = (params.history ?? []).slice(-6);
   const promptLower = params.prompt.toLowerCase();
+  const imageAtt = attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl));
 
-  // 0a. Wave 2 — Image Generation Mode via BFF
-  if (params.toolMode === 'image') {
+  // 0a. Video Generation Mode (Explicit toolMode === 'video' OR clear natural video intent)
+  if (params.toolMode === 'video' || (!params.toolMode && isVideoGenerationIntent(promptLower))) {
     try {
-      const { image } = await bffClient.generateImage({ prompt: params.prompt });
+      params.onStepProgress?.(1, 'Menjalankan render video AI');
+      const created = await bffClient.generateVideo(
+        {
+          prompt: params.prompt,
+          imageBase64: imageAtt?.previewDataUrl,
+        },
+        params.signal
+      );
+
+      let completedVideo = null as null | {
+        videoUrl: string;
+        downloadUrl: string;
+        posterUrl?: string;
+        sizeLabel: string;
+        title: string;
+      };
+      let failureMessage = '';
+
+      for (let poll = 0; poll < 55; poll += 1) {
+        if (params.signal?.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        await sleepAbortable(2200, params.signal);
+        const status = await bffClient.getVideoStatus(created.job.id, params.signal);
+        if (status.job.progress >= 65) {
+          params.onStepProgress?.(2, 'Menyiapkan klip & pratinjau pemutar');
+        }
+        if (status.job.status === 'completed' && status.video) {
+          completedVideo = status.video;
+          break;
+        }
+        if (status.job.status === 'failed' || status.job.status === 'cancelled') {
+          failureMessage =
+            status.job.error_message ||
+            'Pembuatan video gagal di server. Coba ubah deskripsi lalu ulangi.';
+          break;
+        }
+      }
+
+      if (completedVideo) {
+        params.onStepProgress?.(2, 'Menyiapkan klip & pratinjau pemutar');
+        return {
+          content: `Video untuk **"${params.prompt.slice(0, 120)}"** berhasil dirender.`,
+          workflow: decision.workflow,
+          comboTier: decision.comboTier,
+          routeSource: 'gemini-direct',
+          routeLabel: `Studio Video · ${completedVideo.sizeLabel}`,
+          lightTaskSubtype: decision.lightTaskSubtype,
+          thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video'),
+          thinkingSummary: `Video siap (${completedVideo.sizeLabel})`,
+          generatedVideoUrl: bffClient.resolveDownloadUrl(
+            completedVideo.videoUrl || completedVideo.downloadUrl
+          ),
+          generatedVideoDownloadUrl: bffClient.resolveDownloadUrl(completedVideo.downloadUrl),
+          generatedVideoPosterUrl: completedVideo.posterUrl
+            ? bffClient.resolveDownloadUrl(completedVideo.posterUrl)
+            : undefined,
+        };
+      }
+
       return {
-        content: `Gambar untuk **"${params.prompt.slice(0, 120)}"** berhasil dibuat dan disimpan.`,
+        content:
+          failureMessage ||
+          'Waktu tunggu pembuatan video habis. Coba ulangi dengan prompt yang lebih ringkas.',
+        workflow: decision.workflow,
+        comboTier: decision.comboTier,
+        routeSource: 'gemini-direct',
+        routeLabel: 'Layanan Video',
+        lightTaskSubtype: decision.lightTaskSubtype,
+        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video'),
+        thinkingSummary: 'Pembuatan video belum selesai',
+        isError: true,
+      };
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
+        throw err;
+      }
+      const message =
+        err instanceof BffApiError
+          ? err.message
+          : err instanceof Error && err.message
+            ? err.message
+            : 'Layanan pembuatan video belum dapat dijangkau saat ini.';
+      return {
+        content: message,
+        workflow: decision.workflow,
+        comboTier: decision.comboTier,
+        routeSource: 'gemini-direct',
+        routeLabel: 'Layanan Video',
+        lightTaskSubtype: decision.lightTaskSubtype,
+        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video'),
+        thinkingSummary: 'Gagal membuat video',
+        isError: true,
+      };
+    }
+  }
+
+  // 0b. Image Generation / Edit Mode via BFF (no fake SVG fallback)
+  if (
+    params.toolMode === 'image' ||
+    (!params.toolMode && isImageGenerationIntent(promptLower, Boolean(imageAtt)))
+  ) {
+    try {
+      params.onStepProgress?.(1, 'Merender gambar beresolusi tinggi');
+      const { image } = imageAtt?.previewDataUrl
+        ? await bffClient.editImage(
+            {
+              prompt: params.prompt,
+              imageBase64: imageAtt.previewDataUrl,
+              mimeType: imageAtt.mimeType,
+            },
+            params.signal
+          )
+        : await bffClient.generateImage({ prompt: params.prompt }, params.signal);
+
+      params.onStepProgress?.(2, 'Menyiapkan pratinjau & unduhan');
+      return {
+        content: imageAtt?.previewDataUrl
+          ? `Gambar berhasil diedit sesuai arahan **"${params.prompt.slice(0, 120)}"**.`
+          : `Gambar untuk **"${params.prompt.slice(0, 120)}"** berhasil dibuat dan disimpan.`,
         workflow: decision.workflow,
         comboTier: decision.comboTier,
         routeSource: image.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
         routeLabel: `Studio Gambar · ${image.sizeLabel}`,
         lightTaskSubtype: decision.lightTaskSubtype,
-        thinkingSteps: buildRouteThinkingSteps(decision, 'omniroute', attachments),
+        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'image'),
         thinkingSummary: `Gambar siap (${image.sizeLabel})`,
         imagePreviewLabel: image.title,
         generatedImageUrl: bffClient.resolveDownloadUrl(image.previewUrl),
         generatedImageDownloadUrl: bffClient.resolveDownloadUrl(image.downloadUrl),
       };
-    } catch {
-      // Fall through to standard flow
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
+        throw err;
+      }
+      const message =
+        err instanceof BffApiError
+          ? err.message
+          : err instanceof Error && err.message
+            ? err.message
+            : 'Gagal membuat gambar di server. Periksa konfigurasi atau coba lagi sebentar lagi.';
+      return {
+        content: message,
+        workflow: decision.workflow,
+        comboTier: decision.comboTier,
+        routeSource: 'gemini-direct',
+        routeLabel: 'Layanan Gambar',
+        lightTaskSubtype: decision.lightTaskSubtype,
+        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'image'),
+        thinkingSummary: 'Gagal membuat gambar',
+        isError: true,
+      };
     }
   }
 
-  // 0b. Wave 2 — Live Web Search & Verified Citations via BFF
+  // 0c. Live Web Search & Verified Citations via BFF
   if (params.toolMode === 'research') {
     try {
+      params.onStepProgress?.(1, 'Menelusuri referensi terverifikasi');
       const research = await bffClient.researchSearch(params.prompt);
+      params.onStepProgress?.(2, 'Menyusun ringkasan beserta kutipan');
       return {
         content: research.summary,
         workflow: decision.workflow,
@@ -683,7 +940,7 @@ export async function sendChatViaOmniRoute(params: {
             ? `Riset Web · ${research.citations.length} sumber terverifikasi`
             : 'Riset Mendalam',
         lightTaskSubtype: decision.lightTaskSubtype,
-        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments),
+        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'research'),
         thinkingSummary: `Riset selesai (${research.citations.length} sumber)`,
         citations: research.citations,
       };

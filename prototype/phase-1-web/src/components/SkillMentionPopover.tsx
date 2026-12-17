@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   FileText,
+  Film,
   Globe,
   Hammer,
   Image as ImageIcon,
@@ -35,6 +36,14 @@ export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
     description: 'Buat atau sunting ilustrasi visual',
     toolMode: 'image',
     icon: <ImageIcon className="w-4 h-4" />,
+  },
+  {
+    id: 'buat-video',
+    tag: 'BuatVideo',
+    label: 'Buat Video',
+    description: 'Hasilkan klip video AI dari deskripsi',
+    toolMode: 'video',
+    icon: <Film className="w-4 h-4" />,
   },
   {
     id: 'buat-pdf',

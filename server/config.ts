@@ -56,13 +56,30 @@ export const serverConfig = {
   s3AccessKeyId: getEnv('S3_ACCESS_KEY_ID', ''),
   s3SecretAccessKey: getEnv('S3_SECRET_ACCESS_KEY', ''),
 
+  cloudflareAccountId: getEnv('CLOUDFLARE_ACCOUNT_ID', ''),
+  cloudflareApiToken: getEnv('CLOUDFLARE_API_TOKEN', ''),
+  cloudflareImageModel: getEnv('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell'),
+
+  videoApiBaseUrl: getEnv('VIDEO_API_BASE_URL', '').replace(/\/+$/, ''),
+  videoApiKey: getEnv('VIDEO_API_KEY', ''),
+  videoModel: getEnv('VIDEO_MODEL', ''),
+
   rateLimitPerMinute: Math.max(5, Number(process.env.RATE_LIMIT_PER_MINUTE) || 30),
   dailyChatQuota: Math.max(10, Number(process.env.DAILY_CHAT_QUOTA) || 200),
   dailyImageQuota: Math.max(5, Number(process.env.DAILY_IMAGE_QUOTA) || 25),
+  dailyVideoQuota: Math.max(1, Number(process.env.DAILY_VIDEO_QUOTA) || 10),
   dailyDocQuota: Math.max(5, Number(process.env.DAILY_DOC_QUOTA) || 40),
   maxUploadBytes: Math.max(1024 * 1024, Number(process.env.MAX_UPLOAD_BYTES) || 15 * 1024 * 1024),
 };
 
 export function hasRealOmniRouteKey(): boolean {
   return Boolean(serverConfig.omniRouteApiKey && serverConfig.omniRouteBaseUrl);
+}
+
+export function hasCloudflareImageConfig(): boolean {
+  return Boolean(serverConfig.cloudflareAccountId && serverConfig.cloudflareApiToken);
+}
+
+export function hasVideoProviderConfig(): boolean {
+  return Boolean(serverConfig.videoApiBaseUrl && serverConfig.videoApiKey);
 }

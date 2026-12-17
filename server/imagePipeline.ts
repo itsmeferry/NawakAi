@@ -1,4 +1,4 @@
-import { serverConfig } from './config.ts';
+import { hasCloudflareImageConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
 
@@ -10,65 +10,215 @@ export interface GeneratedImageArtifact {
   sizeLabel: string;
   downloadUrl: string;
   previewUrl: string;
-  routeSource: 'omniroute' | 'local-render';
+  routeSource: 'cloudflare-workers-ai' | 'omniroute';
   prompt: string;
 }
 
-function escapeXml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+export class ImageGenerationError extends Error {
+  readonly code: string;
+  readonly statusCode: number;
+
+  constructor(code: string, message: string, statusCode = 502) {
+    super(message);
+    this.name = 'ImageGenerationError';
+    this.code = code;
+    this.statusCode = statusCode;
+  }
 }
 
-function buildFallbackArtworkSvg(prompt: string): Buffer {
-  const safePrompt = escapeXml(prompt.slice(0, 96));
-  const hueA = Math.abs(prompt.split('').reduce((a, c) => a + c.charCodeAt(0) * 13, 0)) % 360;
-  const hueB = (hueA + 52) % 360;
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="hsl(${hueA}, 72%, 24%)" />
-      <stop offset="55%" stop-color="hsl(${hueB}, 68%, 36%)" />
-      <stop offset="100%" stop-color="#0B1220" />
-    </linearGradient>
-    <radialGradient id="glow" cx="68%" cy="32%" r="55%">
-      <stop offset="0%" stop-color="hsl(${hueB}, 90%, 72%)" stop-opacity="0.72" />
-      <stop offset="100%" stop-color="hsl(${hueA}, 80%, 30%)" stop-opacity="0" />
-    </radialGradient>
-  </defs>
-  <rect width="1024" height="768" fill="url(#bg)" />
-  <rect width="1024" height="768" fill="url(#glow)" />
-  <circle cx="690" cy="260" r="165" fill="rgba(255,255,255,0.12)" />
-  <circle cx="690" cy="260" r="112" fill="rgba(255,255,255,0.18)" />
-  <rect x="64" y="544" width="896" height="156" rx="28" fill="rgba(9,13,22,0.52)" stroke="rgba(255,255,255,0.18)" />
-  <text x="100" y="600" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#E2E8F0">NawakAi Visual Studio</text>
-  <text x="100" y="644" font-family="system-ui, -apple-system, sans-serif" font-size="24" fill="#FFFFFF">${safePrompt}</text>
-</svg>`;
-  return Buffer.from(svg, 'utf8');
+const MAX_REMOTE_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024;
+
+function isAllowedExternalUrl(rawUrl: string, trustedBase?: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (trustedBase) {
+      try {
+        if (new URL(trustedBase).origin === parsed.origin) return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch {
+        // Ignore invalid trustedBase
+      }
+    }
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host === '0.0.0.0' ||
+      host.endsWith('.local') ||
+      /^10\./.test(host) ||
+      /^127\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export async function generateOrEditImage(params: {
-  userId: string;
+function decodeBase64Image(raw?: string): { buffer: Buffer; mimeType: string } | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+  const mimeType = match?.[1] || 'image/png';
+  const b64 = match?.[2] || trimmed;
+  try {
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length === 0 || buf.length > MAX_INPUT_IMAGE_BYTES) return null;
+    return { buffer: buf, mimeType };
+  } catch {
+    return null;
+  }
+}
+
+async function generateViaCloudflare(params: {
   prompt: string;
-  conversationId?: string | null;
-  mode?: 'generate' | 'edit';
-}): Promise<GeneratedImageArtifact> {
-  const start = Date.now();
-  let imageBuffer: Buffer | null = null;
-  let mimeType = 'image/svg+xml';
-  let ext = 'svg';
-  let routeSource: GeneratedImageArtifact['routeSource'] = 'local-render';
+  mode: 'generate' | 'edit';
+  referenceImage?: { buffer: Buffer; mimeType: string } | null;
+}): Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }> {
+  const accountId = serverConfig.cloudflareAccountId;
+  const apiToken = serverConfig.cloudflareApiToken;
+  const defaultModel = serverConfig.cloudflareImageModel || '@cf/black-forest-labs/flux-1-schnell';
 
-  // 1. Try OmniRoute image generation endpoint if configured
-  if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
+  const runCfModel = async (
+    modelId: string,
+    payload: Record<string, unknown>
+  ): Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }> => {
+    const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${modelId}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 38000);
+
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 18000);
-      const res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/generations`, {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          'Content-Type': 'application/json',
+        },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => '');
+        let cfMessage = `Cloudflare Workers AI HTTP ${res.status}`;
+        try {
+          const parsed = JSON.parse(errBody) as { errors?: Array<{ message?: string }> };
+          if (parsed.errors?.[0]?.message) {
+            cfMessage = parsed.errors[0].message;
+          }
+        } catch {
+          if (errBody) cfMessage = errBody.slice(0, 180);
+        }
+        throw new ImageGenerationError('CLOUDFLARE_IMAGE_FAILED', cfMessage, res.status >= 500 ? 502 : 400);
+      }
+
+      if (contentType.includes('application/json')) {
+        const json = (await res.json()) as {
+          success?: boolean;
+          result?: { image?: string };
+          errors?: Array<{ message?: string }>;
+        };
+        const b64 = json.result?.image;
+        if (!b64) {
+          const msg = json.errors?.[0]?.message || 'Cloudflare tidak mengembalikan data gambar.';
+          throw new ImageGenerationError('CLOUDFLARE_IMAGE_EMPTY', msg, 502);
+        }
+        const buffer = Buffer.from(b64, 'base64');
+        return { buffer, mimeType: 'image/png', ext: 'png', model: modelId };
+      }
+
+      const ab = await res.arrayBuffer();
+      const buffer = Buffer.from(ab);
+      if (buffer.length === 0) {
+        throw new ImageGenerationError('CLOUDFLARE_IMAGE_EMPTY', 'Respons biner gambar kosong.', 502);
+      }
+      const mimeType = contentType.startsWith('image/') ? contentType.split(';')[0] : 'image/png';
+      const ext = mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('webp') ? 'webp' : 'png';
+      return { buffer, mimeType, ext, model: modelId };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  if (params.mode === 'edit' && params.referenceImage) {
+    try {
+      return await runCfModel('@cf/runwayml/stable-diffusion-v1-5-img2img', {
+        prompt: params.prompt.slice(0, 1200),
+        image: Array.from(params.referenceImage.buffer),
+        strength: 0.72,
+        num_steps: 20,
+      });
+    } catch {
+      // Fallback to primary Flux text-to-image if img2img is unavailable on account
+    }
+  }
+
+  return await runCfModel(defaultModel, {
+    prompt: params.prompt.slice(0, 1200),
+    steps: 6,
+  });
+}
+
+async function generateViaOmniRoute(params: {
+  prompt: string;
+  mode: 'generate' | 'edit';
+  referenceImage?: { buffer: Buffer; mimeType: string } | null;
+}): Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 32000);
+
+  try {
+    let res: Response;
+    if (params.mode === 'edit' && params.referenceImage) {
+      const form = new FormData();
+      const imgBytes = new Uint8Array(params.referenceImage.buffer);
+      const blob = new Blob([imgBytes], { type: params.referenceImage.mimeType });
+      const inExt = params.referenceImage.mimeType.includes('jpeg') ? 'jpg' : 'png';
+      form.append('image', blob, `source.${inExt}`);
+      form.append('prompt', params.prompt.slice(0, 1200));
+      form.append('n', '1');
+      form.append('size', '1024x1024');
+      form.append('response_format', 'b64_json');
+
+      res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/edits`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
+          'X-Nawak-Agent': serverConfig.omniRouteAgentId,
+        },
+        signal: controller.signal,
+        body: form,
+      });
+
+      if (res.status === 404 || res.status === 405 || res.status === 501) {
+        res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/generations`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
+            'X-Nawak-Agent': serverConfig.omniRouteAgentId,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            prompt: params.prompt.slice(0, 1200),
+            n: 1,
+            size: '1024x1024',
+            response_format: 'b64_json',
+          }),
+        });
+      }
+    } else {
+      res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/generations`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -83,71 +233,161 @@ export async function generateOrEditImage(params: {
           response_format: 'b64_json',
         }),
       });
-      clearTimeout(timer);
+    }
 
-      if (res.ok) {
-        const json = (await res.json()) as {
-          data?: Array<{ b64_json?: string; url?: string }>;
-        };
-        const b64 = json.data?.[0]?.b64_json;
-        const remoteUrl = json.data?.[0]?.url;
-        if (b64) {
-          imageBuffer = Buffer.from(b64, 'base64');
-          mimeType = 'image/png';
-          ext = 'png';
-          routeSource = 'omniroute';
-        } else if (remoteUrl) {
-          const imgRes = await fetch(remoteUrl);
-          if (imgRes.ok) {
-            const ab = await imgRes.arrayBuffer();
-            imageBuffer = Buffer.from(ab);
-            mimeType = imgRes.headers.get('content-type') || 'image/png';
-            ext = mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('webp') ? 'webp' : 'png';
-            routeSource = 'omniroute';
-          }
-        }
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new ImageGenerationError(
+        'OMNIROUTE_IMAGE_FAILED',
+        `Layanan gambar mengembalikan status ${res.status}${errText ? `: ${errText.slice(0, 140)}` : ''}`,
+        res.status >= 500 ? 502 : 400
+      );
+    }
+
+    const json = (await res.json()) as {
+      data?: Array<{ b64_json?: string; url?: string }>;
+    };
+    const b64 = json.data?.[0]?.b64_json;
+    const remoteUrl = json.data?.[0]?.url;
+
+    if (b64) {
+      return {
+        buffer: Buffer.from(b64, 'base64'),
+        mimeType: 'image/png',
+        ext: 'png',
+        model: 'omniroute-image',
+      };
+    }
+
+    if (remoteUrl) {
+      if (!isAllowedExternalUrl(remoteUrl, serverConfig.omniRouteBaseUrl)) {
+        throw new ImageGenerationError('INVALID_MEDIA_URL', 'URL gambar dari provider tidak valid.', 502);
       }
-    } catch {
-      // Fallback below
+      const imgRes = await fetch(remoteUrl, { signal: controller.signal });
+      if (!imgRes.ok) {
+        throw new ImageGenerationError('REMOTE_IMAGE_FETCH_FAILED', `Gagal mengunduh gambar (${imgRes.status}).`, 502);
+      }
+      const ab = await imgRes.arrayBuffer();
+      if (ab.byteLength === 0 || ab.byteLength > MAX_REMOTE_IMAGE_BYTES) {
+        throw new ImageGenerationError('REMOTE_IMAGE_SIZE_INVALID', 'Ukuran file gambar di luar batas wajar.', 502);
+      }
+      const mimeType = (imgRes.headers.get('content-type') || 'image/png').split(';')[0];
+      const ext = mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('webp') ? 'webp' : 'png';
+      return {
+        buffer: Buffer.from(ab),
+        mimeType,
+        ext,
+        model: 'omniroute-image',
+      };
+    }
+
+    throw new ImageGenerationError('OMNIROUTE_IMAGE_EMPTY', 'Respons layanan gambar tidak berisi aset visual.', 502);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function generateOrEditImage(params: {
+  userId: string;
+  prompt: string;
+  conversationId?: string | null;
+  mode?: 'generate' | 'edit';
+  imageBase64?: string;
+  imageMimeType?: string;
+}): Promise<GeneratedImageArtifact> {
+  const start = Date.now();
+  const mode = params.mode === 'edit' ? 'edit' : 'generate';
+  const referenceImage = decodeBase64Image(params.imageBase64);
+  if (referenceImage && params.imageMimeType?.startsWith('image/')) {
+    referenceImage.mimeType = params.imageMimeType;
+  }
+
+  const cfConfigured = hasCloudflareImageConfig();
+  const omniConfigured = Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey);
+
+  if (!cfConfigured && !omniConfigured) {
+    throw new ImageGenerationError(
+      'IMAGE_PROVIDER_UNCONFIGURED',
+      'Layanan pembuat gambar belum dikonfigurasi di server. Atur CLOUDFLARE_ACCOUNT_ID & CLOUDFLARE_API_TOKEN (gratis 10.000 Neurons/hari) atau kunci gateway AI di environment server.',
+      503
+    );
+  }
+
+  let output: { buffer: Buffer; mimeType: string; ext: string; model: string } | null = null;
+  let routeSource: GeneratedImageArtifact['routeSource'] = 'cloudflare-workers-ai';
+  let lastError: Error | null = null;
+
+  // 1. Primary free tier: Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell)
+  if (cfConfigured) {
+    try {
+      output = await generateViaCloudflare({ prompt: params.prompt, mode, referenceImage });
+      routeSource = 'cloudflare-workers-ai';
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
     }
   }
 
-  if (!imageBuffer) {
-    imageBuffer = buildFallbackArtworkSvg(params.prompt);
-    mimeType = 'image/svg+xml';
-    ext = 'svg';
-    routeSource = 'local-render';
+  // 2. Secondary provider: OmniRoute image endpoint
+  if (!output && omniConfigured) {
+    try {
+      output = await generateViaOmniRoute({ prompt: params.prompt, mode, referenceImage });
+      routeSource = 'omniroute';
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
   }
 
-  const fileName = `nawak-image-${Date.now()}.${ext}`;
+  if (!output) {
+    await dataStore.addAuditLog({
+      user_id: params.userId,
+      job_id: null,
+      operation: mode === 'edit' ? 'image.edit' : 'image.generate',
+      route_source: cfConfigured ? 'cloudflare-workers-ai' : 'omniroute',
+      model_name: serverConfig.cloudflareImageModel,
+      latency_ms: Date.now() - start,
+      status: 'error',
+      error_code: lastError instanceof ImageGenerationError ? lastError.code : 'IMAGE_PROVIDER_FAILED',
+    });
+
+    if (lastError instanceof ImageGenerationError) {
+      throw lastError;
+    }
+    throw new ImageGenerationError(
+      'IMAGE_PROVIDER_FAILED',
+      lastError?.message || 'Gagal menghasilkan gambar dari layanan AI saat ini. Coba beberapa saat lagi.',
+      502
+    );
+  }
+
+  const fileName = `nawak-image-${Date.now()}.${output.ext}`;
   const { attachment, downloadUrl } = await putObjectBuffer({
     userId: params.userId,
     originalName: fileName,
-    mimeType,
-    buffer: imageBuffer,
+    mimeType: output.mimeType,
+    buffer: output.buffer,
     conversationId: params.conversationId ?? null,
     kind: 'image',
-    metadata: { prompt: params.prompt.slice(0, 400), mode: params.mode || 'generate', routeSource },
+    metadata: { prompt: params.prompt.slice(0, 400), mode, routeSource, model: output.model },
   });
 
   await dataStore.incrementQuota(params.userId, { image_count: 1 });
   await dataStore.addAuditLog({
     user_id: params.userId,
     job_id: null,
-    operation: params.mode === 'edit' ? 'image.edit' : 'image.generate',
+    operation: mode === 'edit' ? 'image.edit' : 'image.generate',
     route_source: routeSource,
-    model_name: routeSource === 'omniroute' ? 'omniroute-image' : 'studio-vector-fallback',
+    model_name: output.model,
     latency_ms: Date.now() - start,
-    status: routeSource === 'omniroute' ? 'ok' : 'fallback',
+    status: 'ok',
     error_code: null,
   });
 
-  const kb = (imageBuffer.length / 1024).toFixed(1);
+  const kb = (output.buffer.length / 1024).toFixed(1);
   return {
     id: attachment.id,
     title: fileName,
-    mimeType,
-    sizeBytes: imageBuffer.length,
+    mimeType: output.mimeType,
+    sizeBytes: output.buffer.length,
     sizeLabel: `${kb} KB`,
     downloadUrl,
     previewUrl: downloadUrl,

@@ -30,7 +30,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { DynamicSuggestionPills } from './DynamicSuggestionPills';
-import { useApp } from '../state/AppContext';
+import { deriveSmartTitle, useApp } from '../state/AppContext';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
 import { StudioWorkspaceView, type StudioWorkspaceActions } from './StudioWorkspaceView';
 import type { AttachmentItem, StudioProjectStatus, StudioProjectType } from '../types/nawakai';
@@ -238,7 +238,7 @@ export const StudioView: React.FC = () => {
               ? 'import'
               : 'web');
     const matchedType = projectTypes.find((pt) => pt.id === detectedType) ?? projectTypes[0];
-    const cleanTitle = trimmed.replace(/\s+/g, ' ').slice(0, 32);
+    const cleanTitle = deriveSmartTitle(trimmed, 'Workspace Studio', 36);
     const createdId = createStudioProject({
       name: cleanTitle,
       type: matchedType.id,

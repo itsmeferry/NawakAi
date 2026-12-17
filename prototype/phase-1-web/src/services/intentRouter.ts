@@ -45,7 +45,7 @@ const STUDIO_PATTERNS = [
 ];
 
 const NGOBROL_PATTERNS = [
-  /\b(caption|instagram|sosmed|artikel|tulis|write|ringkas|summarize|summary|pdf|dokumen|document|poster|gambar|image|ilustrasi|brainstorm|riset|research|jelaskan|explain|email draft|terjemahkan|translate)\b/i,
+  /\b(caption|instagram|sosmed|artikel|tulis|write|ringkas|summarize|summary|pdf|dokumen|document|poster|gambar|image|ilustrasi|video|klip|animasi|brainstorm|riset|research|jelaskan|explain|email draft|terjemahkan|translate)\b/i,
 ];
 
 const AMBIGUOUS_PATTERNS = [
@@ -72,6 +72,7 @@ function resolveDualModePlan(params: {
     params.toolMode === 'research' || /\b(riset mendalam|deep research)\b/i.test(params.textLower);
   const isSingleToolFast =
     params.toolMode === 'image' ||
+    params.toolMode === 'video' ||
     params.toolMode === 'canvas' ||
     /\b(ekspor|export)\s+(pdf|docx|xlsx|csv)\b/i.test(params.textLower);
 
@@ -309,8 +310,8 @@ export function buildBffDispatchPayload(
   };
 }
 
-export const APP_CURRENT_VERSION = '0.11.16-beta';
-export const APP_VERSION_CODE = 49;
+export const APP_CURRENT_VERSION = '0.11.17-beta';
+export const APP_VERSION_CODE = 50;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {
@@ -383,30 +384,44 @@ export function buildThinkingSteps(params: {
   steps.push({
     id: 'step-1',
     kind: 'intent',
-    title: 'Memahami maksud & tujuan permintaan',
-    detail: `Menganalisis pesan "${clean.slice(0, 56)}${clean.length > 56 ? '…' : ''}" untuk menentukan struktur jawaban terbaik.`,
+    title: 'Memahami permintaan',
+    detail: `Menangkap inti pesan "${clean.slice(0, 56)}${clean.length > 56 ? '…' : ''}".`,
   });
 
   if (atts.length > 0) {
     steps.push({
       id: 'step-2',
       kind: 'context',
-      title: `Memeriksa ${atts.length} lampiran tersemat`,
-      detail: `Mengambil ringkasan dari ${atts.map((a) => a.name).join(', ')}.`,
+      title: `Memeriksa ${atts.length} lampiran`,
+      detail: `Menelaah konteks dari ${atts.map((a) => a.name).join(', ')}.`,
+    });
+  } else if (params.toolMode === 'image') {
+    steps.push({
+      id: 'step-2',
+      kind: 'context',
+      title: 'Menyesuaikan konsep & gaya visual',
+      detail: 'Memetakan komposisi, pencahayaan, dan detail utama gambar.',
+    });
+  } else if (params.toolMode === 'video') {
+    steps.push({
+      id: 'step-2',
+      kind: 'context',
+      title: 'Merencanakan adegan & gerakan video',
+      detail: 'Menentukan transisi visual, durasi, dan framing video.',
     });
   } else if (params.personalIntelligence) {
     steps.push({
       id: 'step-2',
       kind: 'context',
-      title: 'Menyelaraskan dengan Smart Nawak Agent lokal',
-      detail: `Menggunakan gaya ringkas & preferensi lokal untuk ${params.nickname || 'Nawak'}.`,
+      title: 'Menalar & memeriksa konteks',
+      detail: `Menyesuaikan jawaban dengan preferensi percakapan untuk ${params.nickname || 'Nawak'}.`,
     });
   } else {
     steps.push({
       id: 'step-2',
       kind: 'context',
-      title: 'Mengorganisasi poin penting & referensi lokal',
-      detail: 'Menentukan langkah kerja yang relevan tanpa klaim model eksternal.',
+      title: 'Menalar & memeriksa konteks',
+      detail: 'Menghubungkan poin penting dan alur percakapan sebelumnya.',
     });
   }
 
@@ -414,36 +429,43 @@ export function buildThinkingSteps(params: {
     steps.push({
       id: 'step-3',
       kind: 'tool',
-      title: 'Merancang konsep visual & komposisi warna',
-      detail: 'Menyesuaikan palet tema Material You & tata letak fokus visual.',
+      title: 'Menghasilkan gambar',
+      detail: 'Memproses render gambar resolusi tinggi dan menyiapkannya di obrolan.',
+    });
+  } else if (params.toolMode === 'video') {
+    steps.push({
+      id: 'step-3',
+      kind: 'tool',
+      title: 'Merender & menyiapkan video',
+      detail: 'Memproses klip video dan menyematkan pemutar di obrolan.',
     });
   } else if (params.toolMode === 'canvas') {
     steps.push({
       id: 'step-3',
       kind: 'tool',
-      title: 'Menyiapkan struktur Canvas & kode awal',
-      detail: 'Membentuk draf artifact yang bisa langsung dilanjutkan ke NawakStudio.',
+      title: 'Menyiapkan struktur Canvas',
+      detail: 'Membentuk draf kode atau tulisan yang bisa dilanjutkan ke Studio.',
     });
   } else if (params.toolMode === 'research') {
     steps.push({
       id: 'step-3',
       kind: 'tool',
-      title: 'Menyusun laporan Deep Research terstruktur',
-      detail: 'Memecah topik menjadi ringkasan eksekutif, temuan inti, dan rekomendasi.',
+      title: 'Menyusun ringkasan riset',
+      detail: 'Merangkum temuan utama dan referensi yang relevan.',
     });
   } else if (params.toolMode === 'learning') {
     steps.push({
       id: 'step-3',
       kind: 'tool',
-      title: 'Menyusun panduan pembelajaran bertahap',
-      detail: 'Membagi materi menjadi konsep dasar, contoh konkret, dan latihan singkat.',
+      title: 'Menyusun panduan belajar bertahap',
+      detail: 'Memecah topik menjadi penjelasan singkat, contoh, dan latihan.',
     });
   } else {
     steps.push({
       id: 'step-3',
       kind: 'compose',
-      title: 'Merapikan draf jawaban & tindak lanjut',
-      detail: 'Memformat hasil ke poin terstruktur agar mudah dibaca, disalin, atau dibacakan.',
+      title: 'Menyusun jawaban',
+      detail: 'Merapikan kalimat agar jelas, ringkas, dan siap dibaca.',
     });
   }
 
