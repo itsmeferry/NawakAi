@@ -114,21 +114,8 @@ function scorePack(prompt: string, keywords: string[]): number {
     const matched = normalized.includes(' ')
       ? prompt.includes(normalized)
       : normalized === 'react'
-        ? /\\breact(?![\\s-]*native)\\b/.test(prompt)
-        : normalized.length <= 3
-          ? tokens.has(normalized)
-          : new RegExp(\\`\\\\b${normalized.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\function scorePack(prompt: string, keywords: string[]): number {
-  const tokens = new Set(prompt.match(/[a-z0-9+#./-]+/g) ?? []);
-  return keywords.reduce((score, keyword) => {
-    const normalized = keyword.toLowerCase();
-    const matched = normalized.includes(' ')
-      ? prompt.includes(normalized)
-      : normalized.length <= 3
-        ? tokens.has(normalized)
-        : prompt.includes(normalized);
-    return score + (matched ? (normalized.includes(' ') ? 3 : 2) : 0);
-  }, 0);
-}')}\\\\b\\`).test(prompt);
+        ? /\breact(?![\s-]*native)\b/.test(prompt)
+        : tokens.has(normalized);
     return score + (matched ? (normalized.includes(' ') ? 3 : 2) : 0);
   }, 0);
 }
