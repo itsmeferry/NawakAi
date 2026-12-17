@@ -174,11 +174,24 @@ async function fetchSkillText(url: string, fetcher: FetchLike): Promise<string> 
   const contentLength = Number(response.headers.get('content-length') ?? 0);
   if (contentLength > MAX_SKILL_BYTES) throw new Error('AAS skill exceeds the allowed byte limit.');
 
-  const content = await response.text();
-  if (!content.trim()) throw new Error('AAS skill content is empty.');
-  if (new TextEncoder().encode(content).byteLength > MAX_SKILL_BYTES) {
-    throw new Error('AAS skill exceeds the allowed byte limit.');
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('AAS skill response has no readable body.');
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let receivedBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    receivedBytes += value.byteLength;
+    if (receivedBytes > MAX_SKILL_BYTES) {
+      await reader.cancel();
+      throw new Error('AAS skill exceeds the allowed byte limit.');
+    }
+    chunks.push(decoder.decode(value, { stream: true }));
   }
+  chunks.push(decoder.decode());
+  const content = chunks.join('');
+  if (!content.trim()) throw new Error('AAS skill content is empty.');
   return content.slice(0, MAX_SINGLE_SKILL_CHARS);
 }
 
