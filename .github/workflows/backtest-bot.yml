@@ -41,6 +41,7 @@ jobs:
         id: run_backtest
         env:
           NAWAK_BACKTEST_BASE_URL: ${{ vars.NAWAK_BACKTEST_BASE_URL || 'https://nawakai.onrender.com' }}
+          NODE_PATH: ${{ github.workspace }}/prototype/phase-1-web/node_modules
         run: |
           SAMPLE_SIZE="${{ inputs.sample_size || '10' }}"
           SKIP_FLAG=""
