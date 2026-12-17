@@ -75,9 +75,15 @@ const DEFAULT_PACK_BY_INTENT: Record<SkillActivationPlan['taskIntent'], string> 
 };
 
 function scorePack(prompt: string, keywords: string[]): number {
+  const tokens = new Set(prompt.match(/[a-z0-9+#./-]+/g) ?? []);
   return keywords.reduce((score, keyword) => {
     const normalized = keyword.toLowerCase();
-    return score + (prompt.includes(normalized) ? (normalized.includes(' ') ? 3 : 2) : 0);
+    const matched = normalized.includes(' ')
+      ? prompt.includes(normalized)
+      : normalized.length <= 3
+        ? tokens.has(normalized)
+        : prompt.includes(normalized);
+    return score + (matched ? (normalized.includes(' ') ? 3 : 2) : 0);
   }, 0);
 }
 
