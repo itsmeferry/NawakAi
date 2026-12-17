@@ -36,16 +36,67 @@ export interface BffDispatchPayload {
   };
 }
 
+const CLIENT_REGIONAL_LEXICON: ReadonlyArray<[RegExp, string]> = [
+  [/\bkucinh\b/gi, 'kucing'],
+  [/\bsmut\b/gi, 'semut'],
+  [/\bgmbr\b/gi, 'gambar'],
+  [/\bvidio\b/gi, 'video'],
+  [/\btlg\b/gi, 'tolong'],
+  [/\btulung\b/gi, 'tolong'],
+  [/\bbikinin\b/gi, 'buatkan'],
+  [/\bcariin\b/gi, 'carikan'],
+  [/\brangkumin\b/gi, 'rangkumkan'],
+  [/\bringkesin\b/gi, 'ringkaskan'],
+  [/\bsam\b/gi, 'mas'],
+  [/\bnawak\b/gi, 'kawan'],
+  [/\bkera\b/gi, 'anak'],
+  [/\bngalam\b/gi, 'malang'],
+  [/\bayas\b/gi, 'saya'],
+  [/\bumak\b/gi, 'kamu'],
+  [/\bkadit\b/gi, 'tidak'],
+  [/\butab\b/gi, 'batu'],
+  [/\bkane\b/gi, 'enak'],
+  [/\bipok\b/gi, 'kopi'],
+  [/\bnakam\b/gi, 'makan'],
+  [/\bolib\b/gi, 'beli'],
+  [/\bhalokes\b/gi, 'sekolah'],
+  [/\bhelom\b/gi, 'pulang'],
+  [/\butub\b/gi, 'butuh'],
+  [/\bgawekno\b/gi, 'buatkan'],
+  [/\bgawekan\b/gi, 'buatkan'],
+  [/\bgolekno\b/gi, 'carikan'],
+  [/\bringkesno\b/gi, 'ringkaskan'],
+  [/\brangkumno\b/gi, 'rangkumkan'],
+  [/\bpengen\b/gi, 'ingin'],
+  [/\bpiye\b/gi, 'bagaimana'],
+  [/\biso\s+ora\b/gi, 'bisa tidak'],
+  [/\bsinau\b/gi, 'belajar'],
+  [/\bdino\b/gi, 'hari'],
+  [/\bnyieunkeun\b/gi, 'buatkan'],
+  [/\bpangneangankeun\b/gi, 'carikan'],
+  [/\bringkeskeun\b/gi, 'ringkaskan'],
+  [/\bhayang\b/gi, 'ingin'],
+  [/\bkumaha\b/gi, 'bagaimana'],
+];
+
+export function normalizeClientRegionalPrompt(text: string): string {
+  let out = text.replace(/\s+/g, ' ').trim();
+  for (const [pattern, replacement] of CLIENT_REGIONAL_LEXICON) {
+    out = out.replace(pattern, replacement);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 const HIGH_IMPACT_PATTERNS = [
   /\b(publish|deploy|release|hapus permanen|delete all|drop table|transfer|bayar|spend|kirim email|send message|push to main|merge main)\b/i,
 ];
 
 const STUDIO_PATTERNS = [
-  /\b(aplikasi android|android app|apk|jetpack compose|kotlin|website|web app|toko online|e-commerce|portofolio|portfolio|game|platformer|multi-?file|perbaiki bug|fix bug|debug|scaffold|dashboard app|kode project|code workspace|nawak\s*clone|replica|klon\s*aplikasi|duplikasi\s*ui|clone\s*ui)\b/i,
+  /\b(aplikasi android|aplikasi kasir|buatkan aplikasi|buatkan apk|android app|apk|jetpack compose|kotlin|website|web app|toko online|e-commerce|portofolio|portfolio|game|platformer|multi-?file|perbaiki bug|fix bug|debug|scaffold|dashboard app|kode project|code workspace|nawak\s*clone|replica|klon\s*aplikasi|duplikasi\s*ui|clone\s*ui)\b/i,
 ];
 
 const NGOBROL_PATTERNS = [
-  /\b(caption|instagram|sosmed|artikel|tulis|write|ringkas|summarize|summary|pdf|dokumen|document|poster|gambar|image|ilustrasi|video|klip|animasi|brainstorm|riset|research|jelaskan|explain|email draft|terjemahkan|translate)\b/i,
+  /\b(caption|instagram|sosmed|artikel|tulis|write|ringkas|ringkaskan|rangkum|rangkumkan|summarize|summary|pdf|dokumen|document|poster|gambar|image|ilustrasi|video|klip|animasi|brainstorm|riset|research|carikan|jelaskan|explain|email draft|terjemahkan|translate|rencana|resep)\b/i,
 ];
 
 const AMBIGUOUS_PATTERNS = [
@@ -116,7 +167,8 @@ function resolveDualModePlan(params: {
 
 export function routeIntent(input: RoutingInput): RoutingResult {
   const cleanText = input.text.trim();
-  const lower = cleanText.toLowerCase();
+  const normalizedText = normalizeClientRegionalPrompt(cleanText);
+  const lower = normalizedText.toLowerCase();
   const hasCodeAttachment = (input.attachments ?? []).some((a) => a.type === 'code');
   const channel = inferInputChannel(input);
   const memoryOptIn = Boolean(input.memoryOptIn);
@@ -310,8 +362,8 @@ export function buildBffDispatchPayload(
   };
 }
 
-export const APP_CURRENT_VERSION = '0.11.20-beta';
-export const APP_VERSION_CODE = 53;
+export const APP_CURRENT_VERSION = '0.11.21-beta';
+export const APP_VERSION_CODE = 54;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {

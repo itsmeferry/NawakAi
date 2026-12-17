@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.20-beta` (Build `53`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.21-beta` (Build `54`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.20-beta` / Build `53`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.21-beta` / Build `54`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,10 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.21-beta (Build 54)
+- **Bahasa Walikan Malangan & Bahasa Daerah Nusantara (`server/reasoningEngine.ts`, `server/promptEngine.ts`, `server/orchestrator.ts`, `intentRouter.ts`, `workflowRouter.ts`, `demoData.ts`):** Pemahaman & normalisasi otomatis untuk Bahasa Walikan Malangan (`nawak`, `sam`, `kera`, `ngalam`, `ayas`, `umak`, `kadit`, `utab`, `kane`, `ipok`, `nakam`, `olib`, `halokes`, `helom`, `utub`), Jawa sehari-hari (`gawekno`, `golekno`, `ringkesno`, `sinau`, `dino`, `piye`), Sunda (`nyieunkeun`, `pangneangankeun`), dan Betawi/gaul (`bikinin`, `cariin`), lengkap dengan kartu **Bahasa Daerah & Walikan** di **Skills**.
+- **NawakAi Automated Backtest Bot (`server/evalSuite.ts`, `server/scripts/runBacktest.ts`, `.github/workflows/backtest-bot.yml`):** Bot uji otomatis harian (`08:00 WIB`) & CLI `npm run backtest` untuk memvalidasi `/health`, `/reasoning/plan` (`source != heuristic`), `/orchestrator/run` (`routeSource != local-safe`, bebas kebocoran *env*), variasi typo/Walikan/daerah/`@` skills, dan maks 1 gambar `@BuatGambar` PNG, lengkap dengan laporan Markdown `docs/reports/backtest-latest.md`, `$GITHUB_STEP_SUMMARY`, artefak 30 hari, serta notifikasi Telegram opsional.
 
 ## Pembaruan Terbaru v0.11.20-beta (Build 53)
 - **Koneksi LLM Server, Reasoning Anti-Typo & Audit `prompts.chat` (`server/config.ts`, `server/omnirouteClient.ts`, `server/reasoningEngine.ts`, `server/orchestrator.ts`, `server.ts`):** Dukungan `GEMINI_MODEL` (default `gemini-2.5-flash`) dengan fallback berurutan ke model Flash aktif, timeout gateway `4,5 detik` + log HTTP ter-sanitasi, normalisasi typo Indonesia & *toolPrompt* bahasa Inggris untuk gambar/video oleh *reasoning planner*, audit `template_slug`, serta status koneksi jujur + tombol **Coba lagi** (tanpa balasan template palsu).
@@ -576,8 +580,10 @@ NawakAi/
 │       └── vite.config.ts
 ├── server/
 │   ├── bffRouter.ts
+│   ├── evalSuite.ts
 │   ├── promptEngine.ts
 │   └── scripts/
+│       ├── runBacktest.ts       # NawakAi Automated Backtest Bot CLI (`npm run backtest`)
 │       └── syncPromptsCsv.ts    # Manual prompt-template sync CLI
 ├── server.ts                    # Canonical Express/BFF + Vite/API server entry
 ├── build.gradle.kts

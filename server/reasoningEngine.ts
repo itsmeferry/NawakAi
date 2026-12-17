@@ -104,6 +104,70 @@ const INTENT_SEARCH_KEYWORD: Record<ReasoningIntent, string> = {
   learning: 'jelaskan ringkas',
 };
 
+export const REGIONAL_AND_WALIKAN_LEXICON: ReadonlyArray<[RegExp, string]> = [
+  // Common daily Indonesian & visual typos
+  [/\bkucinh\b/gi, 'kucing'],
+  [/\bsmut\b/gi, 'semut'],
+  [/\bgmbr\b/gi, 'gambar'],
+  [/\bvidio\b/gi, 'video'],
+  [/\btlg\b/gi, 'tolong'],
+  [/\btulung\b/gi, 'tolong'],
+  [/\bbikinin\b/gi, 'buatkan'],
+  [/\bcariin\b/gi, 'carikan'],
+  [/\brangkumin\b/gi, 'rangkumkan'],
+  [/\bringkesin\b/gi, 'ringkaskan'],
+  // Bahasa Walikan Malangan
+  [/\bsam\b/gi, 'mas'],
+  [/\bnawak\b/gi, 'kawan'],
+  [/\bkera\b/gi, 'anak'],
+  [/\bngalam\b/gi, 'malang'],
+  [/\bayas\b/gi, 'saya'],
+  [/\bumak\b/gi, 'kamu'],
+  [/\bkadit\b/gi, 'tidak'],
+  [/\butab\b/gi, 'batu'],
+  [/\bkane\b/gi, 'enak'],
+  [/\bipok\b/gi, 'kopi'],
+  [/\bnakam\b/gi, 'makan'],
+  [/\bolib\b/gi, 'beli'],
+  [/\bhalokes\b/gi, 'sekolah'],
+  [/\bhelom\b/gi, 'pulang'],
+  [/\butub\b/gi, 'butuh'],
+  [/\bledug\b/gi, 'gedul'],
+  // Bahasa Jawa sehari-hari
+  [/\bgawekno\b/gi, 'buatkan'],
+  [/\bgawekan\b/gi, 'buatkan'],
+  [/\bgolekno\b/gi, 'carikan'],
+  [/\bringkesno\b/gi, 'ringkaskan'],
+  [/\brangkumno\b/gi, 'rangkumkan'],
+  [/\bpengen\b/gi, 'ingin'],
+  [/\bpiye\b/gi, 'bagaimana'],
+  [/\biso\s+ora\b/gi, 'bisa tidak'],
+  [/\bsinau\b/gi, 'belajar'],
+  [/\bdino\b/gi, 'hari'],
+  [/\bsampek\b/gi, 'sampai'],
+  // Bahasa Sunda sehari-hari
+  [/\bnyieunkeun\b/gi, 'buatkan'],
+  [/\bpangneangankeun\b/gi, 'carikan'],
+  [/\bringkeskeun\b/gi, 'ringkaskan'],
+  [/\bhayang\b/gi, 'ingin'],
+  [/\bkumaha\b/gi, 'bagaimana'],
+];
+
+const REGIONAL_MARKER_REGEX =
+  /\b(nawak|sam|kera|ngalam|ayas|umak|kadit|utab|kane|ipok|nakam|olib|halokes|helom|utub|gawekno|golekno|ringkesno|piye|iso\s+ora|sinau|dino|nyieunkeun|pangneangankeun|ringkeskeun|bikinin|cariin|tulung)\b/i;
+
+export function hasRegionalOrWalikanMarkers(text: string): boolean {
+  return REGIONAL_MARKER_REGEX.test(text);
+}
+
+export function normalizeRegionalAndTypoPrompt(text: string): string {
+  let out = text.replace(/\s+/g, ' ').trim();
+  for (const [pattern, replacement] of REGIONAL_AND_WALIKAN_LEXICON) {
+    out = out.replace(pattern, replacement);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 function scoreTemplateForQuery(
   tpl: PromptTemplateRecord,
   queryLower: string,
@@ -114,6 +178,9 @@ function scoreTemplateForQuery(
     score += 2;
   }
   const cat = tpl.category.toLowerCase();
+  if (cat === 'language' && hasRegionalOrWalikanMarkers(queryLower) && intent !== 'studio') {
+    score += 7;
+  }
   if (
     (intent === 'summarize' || intent === 'pdf') &&
     (cat === 'summary' || tpl.slug.includes('rangkum'))
@@ -244,38 +311,59 @@ function buildDefaultThinkingPlan(intent: ReasoningIntent, prompt: string): stri
   }
 }
 
-function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
+export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
+  const mentionMatch = input.prompt.match(/@(RisetWeb|BuatGambar|BuatVideo|BuatPDF|RingkasDokumen|StudioBuilder|RencanaTugas)\b/i);
+  const mentionToken = mentionMatch?.[1]?.toLowerCase() ?? '';
+  const mentionIntentMap: Record<string, ReasoningIntent> = {
+    risetweb: 'research',
+    buatgambar: 'image',
+    buatvideo: 'video',
+    buatpdf: 'pdf',
+    ringkasdokumen: 'summarize',
+    studiobuilder: 'studio',
+    rencanatugas: 'task_plan',
+  };
+
   const cleanPrompt = input.prompt
     .replace(/(?:^|\s)@[a-z0-9_-]+\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  const lower = cleanPrompt.toLowerCase();
+  const normalizedPrompt = normalizeRegionalAndTypoPrompt(cleanPrompt);
+  const lower = normalizedPrompt.toLowerCase();
 
   let intent: ReasoningIntent = 'chat';
   if (input.activeSkill && VALID_INTENTS.has(input.activeSkill as ReasoningIntent)) {
     intent = input.activeSkill as ReasoningIntent;
+  } else if (mentionToken && mentionIntentMap[mentionToken]) {
+    intent = mentionIntentMap[mentionToken];
   } else if (/\b(video|klip|animasi|mp4|cinematic clip)\b/i.test(lower) && /\b(buat|buatkan|bikin|generate|render)\b/i.test(lower)) {
     intent = 'video';
   } else if (
     /\b(gambar|foto|ilustrasi|poster|logo|avatar|artwork|lukisan)\b/i.test(lower) &&
     /\b(buat|buatkan|bikin|gambarkan|render|edit|ubah|ganti)\b/i.test(lower) &&
-    !/\b(website|web app|html|aplikasi|android)\b/i.test(lower)
+    !/\b(website|web app|html|aplikasi|android|apk)\b/i.test(lower)
   ) {
     intent = 'image';
   } else if (/\b(pdf|ekspor pdf|buatkan pdf|jadikan pdf)\b/i.test(lower)) {
     intent = 'pdf';
   } else if (
-    /\b(ringkas|rangkum|ringkasan|intisari|summarize|tldr)\b/i.test(lower) ||
+    /\b(ringkas|ringkaskan|rangkum|rangkumkan|ringkasan|intisari|summarize|tldr)\b/i.test(lower) ||
     ((input.attachments?.length ?? 0) > 0 && /\b(baca|cek|jelaskan|inti)\b/i.test(lower))
   ) {
     intent = 'summarize';
-  } else if (/\b(to-?do|checklist|daftar tugas|rencana kerja|action items)\b/i.test(lower)) {
+  } else if (
+    /\b(to-?do|checklist|daftar tugas|rencana kerja|rencana belajar|rencana\s+\w+\s+\d+\s+hari|jadwal harian|action items)\b/i.test(lower)
+  ) {
     intent = 'task_plan';
-  } else if (/\b(riset|cari di web|berita terbaru|harga hari ini|sumber valid|cek fakta)\b/i.test(lower)) {
+  } else if (
+    /\b(riset|cari di web|carikan\s+(?:info|informasi|wisata|tempat|berita|referensi)|berita terbaru|harga hari ini|sumber valid|cek fakta)\b/i.test(
+      lower
+    )
+  ) {
     intent = 'research';
   } else if (
     input.surface === 'STUDIO' ||
-    /\b(aplikasi android|apk|jetpack compose|web app|buatkan website|game 2d|nawak\s*clone|clone\s*ui|refactor kode)\b/i.test(
+    /\b(aplikasi android|aplikasi kasir|apk|jetpack compose|web app|buatkan website|buatkan apk|buatkan aplikasi|game 2d|nawak\s*clone|clone\s*ui|refactor kode)\b/i.test(
       lower
     )
   ) {
@@ -283,8 +371,8 @@ function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
   }
 
   const isGreetingOrTooShort =
-    !cleanPrompt ||
-    (/^(tolong|bantu|bantu saya|cek|mulai|test|\?+)$/i.test(cleanPrompt) &&
+    !normalizedPrompt ||
+    (/^(tolong|bantu|bantu saya|cek|mulai|test|\?+)$/i.test(normalizedPrompt) &&
       (input.attachments?.length ?? 0) === 0 &&
       !input.activeSkill);
 
@@ -295,18 +383,18 @@ function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
 
   const toolPrompt =
     intent === 'image' || intent === 'video'
-      ? cleanPrompt.replace(/^(tolong\s+|coba\s+|buatkan\s+|buat\s+|bikin\s+|gambarkan\s+)/i, '').trim() ||
-        cleanPrompt
-      : cleanPrompt;
+      ? normalizedPrompt.replace(/^(tolong\s+|coba\s+|buatkan\s+|buat\s+|bikin\s+|gambarkan\s+)/i, '').trim() ||
+        normalizedPrompt
+      : normalizedPrompt;
 
   return {
-    normalizedPrompt: cleanPrompt || input.prompt.trim(),
+    normalizedPrompt: normalizedPrompt || input.prompt.trim(),
     intent,
-    confidence: input.activeSkill ? 0.98 : isGreetingOrTooShort ? 0.45 : 0.82,
-    toolPrompt: toolPrompt || cleanPrompt,
+    confidence: input.activeSkill || mentionToken ? 0.96 : isGreetingOrTooShort ? 0.45 : 0.84,
+    toolPrompt: toolPrompt || normalizedPrompt,
     clarificationNeeded: isGreetingOrTooShort,
     clarificationQuestion: isGreetingOrTooShort ? clarificationQuestion : '',
-    thinkingPlan: buildDefaultThinkingPlan(intent, cleanPrompt),
+    thinkingPlan: buildDefaultThinkingPlan(intent, normalizedPrompt),
     suggestedTemplateSlug: null,
     source: 'heuristic',
   };
@@ -344,17 +432,25 @@ async function runLlmPlannerWithBudget(
 
   const plannerPrompt = [
     `Pesan pengguna terbaru: "${input.prompt.slice(0, 900)}"`,
+    `Pra-normalisasi bahasa/typo lokal: "${fallback.normalizedPrompt.slice(0, 900)}"`,
     input.activeSkill ? `Skill aktif eksplisit: ${input.activeSkill}` : '',
     recentTurns ? `Riwayat singkat sebelumnya:\n${recentTurns}` : '',
     attSummary ? `Lampiran: ${attSummary}` : '',
     '',
-    'Tugasmu: Klasifikasikan maksud pengguna dan perbaiki salah ketik (typo) ke dalam JSON persis:',
-    '{"normalizedPrompt":"pesan pengguna yang sudah diperbaiki typo & ejaannya dalam bahasa asli tanpa mengubah maksud (mis. kucinh -> kucing, smut -> semut)","intent":"chat|research|image|video|pdf|summarize|studio|task_plan|canvas|learning","confidence":0.0-1.0,"toolPrompt":"...","clarificationNeeded":false,"clarificationQuestion":"","thinkingPlan":["langkah 1...","langkah 2..."]}',
+    'Tugasmu: Klasifikasikan maksud pengguna serta perbaiki salah ketik (typo), singkatan, bahasa daerah (Jawa/Sunda/Betawi), dan Bahasa Walikan Malangan ke dalam JSON persis:',
+    '{"normalizedPrompt":"pesan pengguna yang sudah dipahami & dinormalisasi jelas dalam bahasa Indonesia tanpa mengubah maksud","intent":"chat|research|image|video|pdf|summarize|studio|task_plan|canvas|learning","confidence":0.0-1.0,"toolPrompt":"...","clarificationNeeded":false,"clarificationQuestion":"","thinkingPlan":["langkah 1...","langkah 2..."]}',
     'Aturan wajib:',
-    '1) Jika ada salah ketik (Indonesia/Inggris), perbaiki secara akurat di normalizedPrompt (contoh: "buatkan gambar kucinh lagi kejar smut" -> "Buatkan gambar kucing sedang mengejar semut").',
-    '2) Jika intent adalah "image" atau "video", tulis toolPrompt dalam bahasa Inggris yang bersih, deskriptif visual, dan bebas typo.',
+    '1) Perbaiki typo, singkatan (gmbr->gambar, apk->aplikasi), dan kosakata daerah/Walikan Malangan secara akurat di normalizedPrompt:',
+    '   - Walikan Malangan: nawak=kawan, sam=mas, kera=anak/arek, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli, halokes=sekolah, helom=pulang, utub=butuh.',
+    '   - Jawa: gawekno=buatkan, golekno=carikan, ringkesno=ringkaskan, pengen=ingin, piye=bagaimana, iso ora=bisa tidak, sinau=belajar, dino=hari.',
+    '   - Sunda/Betawi: nyieunkeun=buatkan, pangneangankeun=carikan, bikinin=buatkan, cariin=carikan, tulung=tolong.',
+    '   - Contoh: "gawekno gambar kera ngalam ngopi" -> normalizedPrompt: "Buatkan gambar anak Malang sedang minum kopi", intent: "image", toolPrompt: "A young person from Malang enjoying a warm cup of Indonesian coffee at a cozy street-side cafe, natural photography".',
+    '   - Contoh: "tulung golekno info wisata utab" -> normalizedPrompt: "Tolong carikan informasi wisata Kota Batu", intent: "research".',
+    '   - Contoh: "bikinin apk kasir dong" -> normalizedPrompt: "Buatkan aplikasi kasir", intent: "studio".',
+    '   - Contoh: "gawekno rencana sinau 7 dino" -> normalizedPrompt: "Buatkan rencana belajar 7 hari", intent: "task_plan".',
+    '2) Jika intent adalah "image" atau "video", wajib tulis toolPrompt dalam bahasa Inggris yang bersih, deskriptif visual, dan bebas typo.',
     '3) Jika intent selain image/video, tulis toolPrompt dalam bahasa Indonesia yang lengkap, bebas typo, dan merujuk konteks riwayat jika ada rujukan (mis. "yang tadi", "ubah jadi").',
-    '4) Jika ada "Skill aktif eksplisit", pertahankan intent tersebut kecuali bertentangan keras.',
+    '4) Jika ada "Skill aktif eksplisit" atau mention @RisetWeb/@BuatGambar/@BuatVideo/@BuatPDF/@RingkasDokumen/@StudioBuilder/@RencanaTugas, pertahankan intent tersebut kecuali bertentangan keras.',
     '5) Jika pesan sangat kabur tanpa konteks atau lampiran (misal cuma "tolong" / "bantu" / "?"), set clarificationNeeded: true dengan pertanyaan singkat ramah bahasa Indonesia.',
   ]
     .filter(Boolean)

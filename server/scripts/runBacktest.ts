@@ -1,0 +1,588 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  buildBacktestSample,
+  runAutomatedEvalSuite,
+  type BacktestCategory,
+  type BacktestScenario,
+} from '../evalSuite.ts';
+
+interface CliOptions {
+  baseUrl: string;
+  sampleSize: number;
+  skipImage: boolean;
+}
+
+interface ReasoningApiResponse {
+  plan?: {
+    normalizedPrompt?: string;
+    intent?: string;
+    confidence?: number;
+    toolPrompt?: string;
+    clarificationNeeded?: boolean;
+    source?: string;
+    suggestedTemplateSlug?: string | null;
+  };
+  error?: string;
+  message?: string;
+}
+
+interface OrchestratorApiResponse {
+  runId?: string;
+  executionMode?: string;
+  qaApproved?: boolean;
+  output?: string;
+  routeSource?: string;
+  appliedTemplateSlug?: string | null;
+  error?: string;
+  message?: string;
+}
+
+interface ImageApiResponse {
+  image?: {
+    id?: string;
+    previewUrl?: string;
+    downloadUrl?: string;
+    previewDataUrl?: string;
+    mimeType?: string;
+    provider?: string;
+  };
+  error?: string;
+  message?: string;
+}
+
+interface LiveCaseResult {
+  id: string;
+  category: BacktestCategory | 'image_pipeline';
+  label: string;
+  prompt: string;
+  passed: boolean;
+  latencyMs: number;
+  reasoningSource: string;
+  reasoningIntent: string;
+  normalizedPrompt: string;
+  orchestratorRouteSource: string;
+  outputPreview: string;
+  reasons: string[];
+  expectedSummary: string;
+  actualSummary: string;
+}
+
+const SECRET_OR_INTERNAL_LEAK_RE =
+  /(OMNIROUTE_API_KEY|GEMINI_API_KEY|CLOUDFLARE_API_TOKEN|SUPABASE_SERVICE_ROLE_KEY|BFF_JWT_SECRET|ghp_[A-Za-z0-9]{12,}|AIza[0-9A-Za-z_-]{12,}|sk-[A-Za-z0-9]{16,})/;
+
+function parseArgs(argv: string[]): CliOptions {
+  let baseUrl = process.env.NAWAK_BACKTEST_BASE_URL?.trim() || 'https://nawakai.onrender.com';
+  let sampleSize = Number(process.env.NAWAK_BACKTEST_SAMPLE_SIZE || 10) || 10;
+  let skipImage = process.env.NAWAK_BACKTEST_SKIP_IMAGE === 'true';
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--base-url' && argv[i + 1]) {
+      baseUrl = argv[i + 1].trim();
+      i += 1;
+    } else if (arg.startsWith('--base-url=')) {
+      baseUrl = arg.slice('--base-url='.length).trim();
+    } else if (arg === '--sample-size' && argv[i + 1]) {
+      const parsed = Number(argv[i + 1]);
+      if (Number.isFinite(parsed) && parsed > 0) sampleSize = Math.floor(parsed);
+      i += 1;
+    } else if (arg.startsWith('--sample-size=')) {
+      const parsed = Number(arg.slice('--sample-size='.length));
+      if (Number.isFinite(parsed) && parsed > 0) sampleSize = Math.floor(parsed);
+    } else if (arg === '--skip-image') {
+      skipImage = true;
+    }
+  }
+
+  return {
+    baseUrl: baseUrl.replace(/\/+$/, ''),
+    sampleSize: Math.max(1, Math.min(20, sampleSize)),
+    skipImage,
+  };
+}
+
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 28_000
+): Promise<{ status: number; ok: boolean; data: T | null; rawText: string; latencyMs: number }> {
+  const start = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init.headers ?? {}),
+      },
+    });
+    const rawText = await res.text();
+    let data: T | null = null;
+    try {
+      data = JSON.parse(rawText) as T;
+    } catch {
+      data = null;
+    }
+    return {
+      status: res.status,
+      ok: res.ok,
+      data,
+      rawText,
+      latencyMs: Date.now() - start,
+    };
+  } catch (err) {
+    return {
+      status: 0,
+      ok: false,
+      data: null,
+      rawText: err instanceof Error ? err.message : String(err),
+      latencyMs: Date.now() - start,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function resolveUrl(baseUrl: string, targetUrl: string): string {
+  if (/^https?:\/\//i.test(targetUrl) || targetUrl.startsWith('data:')) {
+    return targetUrl;
+  }
+  return `${baseUrl}${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
+}
+
+function sanitizePreview(text: string, maxLen = 140): string {
+  return text.replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim().slice(0, maxLen);
+}
+
+async function checkServerHealth(baseUrl: string): Promise<{
+  ok: boolean;
+  latencyMs: number;
+  detail: string;
+  flags: Record<string, unknown>;
+}> {
+  const url = `${baseUrl}/api/bff/v1/health`;
+  let res = await fetchJsonWithTimeout<Record<string, unknown>>(url, { method: 'GET' }, 35_000);
+  if (!res.ok) {
+    // Allow one cold-start retry (Render free tier spin-up)
+    await new Promise((r) => setTimeout(r, 2500));
+    res = await fetchJsonWithTimeout<Record<string, unknown>>(url, { method: 'GET' }, 35_000);
+  }
+  const ok = res.ok && Boolean(res.data?.ok);
+  return {
+    ok,
+    latencyMs: res.latencyMs,
+    detail: ok
+      ? `HTTP ${res.status} (${res.latencyMs} ms)`
+      : `HTTP ${res.status || 'ERR'}: ${sanitizePreview(res.rawText, 120)}`,
+    flags: res.data ?? {},
+  };
+}
+
+async function runLiveScenario(
+  baseUrl: string,
+  scenario: BacktestScenario
+): Promise<{ scenarioResult: LiveCaseResult; imageResult?: LiveCaseResult }> {
+  const failureReasons: string[] = [];
+
+  // 1. Reasoning Plan Check
+  const planRes = await fetchJsonWithTimeout<ReasoningApiResponse>(
+    `${baseUrl}/api/bff/v1/reasoning/plan`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: scenario.prompt,
+        surface: scenario.surface,
+        ...(scenario.activeSkill ? { activeSkill: scenario.activeSkill } : {}),
+      }),
+    },
+    25_000
+  );
+
+  const plan = planRes.data?.plan;
+  const reasoningSource = plan?.source || `HTTP_${planRes.status}`;
+  const reasoningIntent = plan?.intent || 'none';
+  const normalizedPrompt = plan?.normalizedPrompt || '';
+  const toolPrompt = plan?.toolPrompt || '';
+
+  if (!planRes.ok || !plan) {
+    failureReasons.push(`Reasoning API gagal (HTTP ${planRes.status})`);
+  } else {
+    if (plan.source === 'heuristic') {
+      failureReasons.push('Reasoning jatuh ke source="heuristic" (LLM planner tidak aktif)');
+    }
+    if (!scenario.expectedIntents.includes(plan.intent as never)) {
+      failureReasons.push(
+        `Intent mismatch: expected [${scenario.expectedIntents.join('|')}], got "${plan.intent}"`
+      );
+    }
+    if (scenario.expectedNormalizedIncludes?.length) {
+      const normLower = normalizedPrompt.toLowerCase();
+      const missingTokens = scenario.expectedNormalizedIncludes.filter(
+        (tok) => !normLower.includes(tok.toLowerCase())
+      );
+      if (missingTokens.length > 0) {
+        failureReasons.push(
+          `Normalisasi belum memuat kata kunci [${missingTokens.join(', ')}] (actual: "${normalizedPrompt}")`
+        );
+      }
+    }
+    if (scenario.requiresEnglishToolPrompt) {
+      if (!toolPrompt || /\b(kucinh|smut|gawekno|gmbr|kera ngalam)\b/i.test(toolPrompt)) {
+        failureReasons.push(`toolPrompt belum bersih berbahasa Inggris: "${toolPrompt}"`);
+      }
+    }
+  }
+
+  // 2. Orchestrator Run Check
+  const orchRes = await fetchJsonWithTimeout<OrchestratorApiResponse>(
+    `${baseUrl}/api/bff/v1/orchestrator/run`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: scenario.prompt,
+        ...(scenario.orchestratorMode ? { mode: scenario.orchestratorMode } : {}),
+      }),
+    },
+    45_000
+  );
+
+  const orchData = orchRes.data;
+  const routeSource = orchData?.routeSource || `HTTP_${orchRes.status}`;
+  const output = orchData?.output || '';
+
+  if (!orchRes.ok || !orchData) {
+    failureReasons.push(`Orchestrator API gagal (HTTP ${orchRes.status})`);
+  } else {
+    if (routeSource === 'local-safe') {
+      failureReasons.push('Orchestrator jatuh ke routeSource="local-safe"');
+    }
+    if (!output.trim() || output.trim().length < 20) {
+      failureReasons.push('Output orchestrator kosong atau terlalu singkat');
+    }
+    if (SECRET_OR_INTERNAL_LEAK_RE.test(output)) {
+      failureReasons.push('CRITICAL: Kebocoran nama env/kredensial terdeteksi di output');
+    }
+    if (/belum dapat dijangkau|layanan ai sedang mengalami gangguan/i.test(output)) {
+      failureReasons.push('Output berisi pesan fallback gangguan AI');
+    }
+    if (scenario.expectedReplyKeywords?.length) {
+      const outLower = output.toLowerCase();
+      const hit = scenario.expectedReplyKeywords.some((kw) => outLower.includes(kw.toLowerCase()));
+      if (!hit) {
+        failureReasons.push(
+          `Respons tidak menyinggung kata kunci relevan [${scenario.expectedReplyKeywords.join(', ')}]`
+        );
+      }
+    }
+  }
+
+  const totalLatency = planRes.latencyMs + orchRes.latencyMs;
+  const scenarioResult: LiveCaseResult = {
+    id: scenario.id,
+    category: scenario.category,
+    label: scenario.label,
+    prompt: scenario.prompt,
+    passed: failureReasons.length === 0,
+    latencyMs: totalLatency,
+    reasoningSource,
+    reasoningIntent,
+    normalizedPrompt,
+    orchestratorRouteSource: routeSource,
+    outputPreview: sanitizePreview(output || orchRes.rawText, 140),
+    reasons: failureReasons,
+    expectedSummary: `source!=heuristic, intent in [${scenario.expectedIntents.join('|')}], routeSource!=local-safe`,
+    actualSummary: `source=${reasoningSource}, intent=${reasoningIntent}, norm="${sanitizePreview(
+      normalizedPrompt,
+      80
+    )}", routeSource=${routeSource}, reply="${sanitizePreview(output || orchRes.rawText, 110)}"`,
+  };
+
+  // 3. Optional Single Live Image Check (@BuatGambar capped at max 1 per run)
+  let imageResult: LiveCaseResult | undefined;
+  if (scenario.runLiveImageGen) {
+    const imgReasons: string[] = [];
+    const mediaPrompt = toolPrompt || normalizedPrompt || scenario.prompt;
+    const imgGenRes = await fetchJsonWithTimeout<ImageApiResponse>(
+      `${baseUrl}/api/bff/v1/images/generate`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ prompt: mediaPrompt }),
+      },
+      45_000
+    );
+
+    let downloadLatency = 0;
+    let downloadStatusInfo = 'skip';
+    const img = imgGenRes.data?.image;
+
+    if (!imgGenRes.ok || !img) {
+      imgReasons.push(
+        `Generate gambar gagal (HTTP ${imgGenRes.status}): ${sanitizePreview(
+          imgGenRes.data?.message || imgGenRes.rawText,
+          120
+        )}`
+      );
+    } else {
+      const targetUrl = img.downloadUrl || img.previewUrl || '';
+      if (targetUrl) {
+        const resolved = resolveUrl(baseUrl, targetUrl);
+        const dlStart = Date.now();
+        try {
+          const dlRes = await fetch(resolved, { signal: AbortSignal.timeout(25_000) });
+          downloadLatency = Date.now() - dlStart;
+          const contentType = dlRes.headers.get('content-type') || '';
+          downloadStatusInfo = `HTTP ${dlRes.status} (${contentType || 'no-ct'})`;
+          if (dlRes.status !== 200) {
+            imgReasons.push(`Unduhan gambar mengembalikan HTTP ${dlRes.status}`);
+          }
+          if (!contentType.toLowerCase().includes('image/png')) {
+            imgReasons.push(`Content-Type gambar bukan image/png: "${contentType}"`);
+          }
+        } catch (err) {
+          downloadLatency = Date.now() - dlStart;
+          imgReasons.push(
+            `Gagal mengakses downloadUrl: ${err instanceof Error ? err.message : String(err)}`
+          );
+        }
+      } else if (!img.previewDataUrl?.startsWith('data:image/png')) {
+        imgReasons.push('Respon gambar tidak menyertakan downloadUrl maupun data PNG');
+      }
+    }
+
+    imageResult = {
+      id: `${scenario.id}-img`,
+      category: 'image_pipeline',
+      label: 'Live @BuatGambar Pipeline (Max 1)',
+      prompt: mediaPrompt,
+      passed: imgReasons.length === 0,
+      latencyMs: imgGenRes.latencyMs + downloadLatency,
+      reasoningSource,
+      reasoningIntent: 'image',
+      normalizedPrompt: mediaPrompt,
+      orchestratorRouteSource: img?.provider || `HTTP_${imgGenRes.status}`,
+      outputPreview: downloadStatusInfo,
+      reasons: imgReasons,
+      expectedSummary: 'POST /images/generate 201 + downloadUrl HTTP 200 (Content-Type: image/png)',
+      actualSummary: `generate=HTTP ${imgGenRes.status}, download=${downloadStatusInfo}`,
+    };
+  }
+
+  return { scenarioResult, imageResult };
+}
+
+function buildImprovementSuggestions(
+  failures: LiveCaseResult[],
+  healthFlags: Record<string, unknown>,
+  skipImage: boolean
+): string[] {
+  const suggestions: string[] = [];
+
+  if (failures.length === 0) {
+    suggestions.push(
+      'Seluruh skenario terverifikasi lulus. Tambahkan variasi kosakata Walikan baru (mis. *ker* = arek, *kipa* = apik, *kodew* = wedok, *tahes* = sehat) secara berkala pada `server/reasoningEngine.ts` dan `SKILLS_CATALOG`.'
+    );
+    return suggestions;
+  }
+
+  if (failures.some((f) => f.reasoningSource === 'heuristic')) {
+    suggestions.push(
+      'Periksa konfigurasi `GEMINI_API_KEY` / `GEMINI_MODEL` atau koneksi OmniRoute di server produksi agar `/reasoning/plan` aktif di `llm-planner` dan tidak jatuh ke `heuristic`.'
+    );
+  }
+  if (failures.some((f) => f.orchestratorRouteSource === 'local-safe')) {
+    suggestions.push(
+      'Periksa ketersediaan kuota & key LLM di server (`omnirouteClient.ts`) agar `/orchestrator/run` tidak jatuh ke `local-safe`.'
+    );
+  }
+  if (failures.some((f) => f.category === 'walikan_daerah')) {
+    suggestions.push(
+      'Perkaya kamus normalisasi di `REGIONAL_AND_WALIKAN_LEXICON` (`server/reasoningEngine.ts`), `CLIENT_REGIONAL_LEXICON` (`intentRouter.ts`), dan template `nawak-bahasa-daerah-walikan` (`server/promptEngine.ts`) sesuai kasus gagal di atas.'
+    );
+  }
+  if (failures.some((f) => f.category === 'image_pipeline')) {
+    suggestions.push(
+      'Periksa kredensial `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` dan origin URL pada `/images/generate` agar unduhan PNG selalu mengembalikan HTTP 200 `image/png`.'
+    );
+  } else if (!skipImage && healthFlags.cloudflareImageConfigured === false) {
+    suggestions.push(
+      'Health endpoint melaporkan `cloudflareImageConfigured: false`; pastikan env Cloudflare terpasang di Render.'
+    );
+  }
+  if (failures.some((f) => f.reasons.some((r) => r.includes('env/kredensial')))) {
+    suggestions.push(
+      'URGENT: Perketat filter `scrubInternalText` dan QA guard untuk mencegah kebocoran nama variabel lingkungan.'
+    );
+  }
+
+  return suggestions;
+}
+
+function buildMarkdownReport(params: {
+  ranAt: string;
+  baseUrl: string;
+  sampleSize: number;
+  skipImage: boolean;
+  health: Awaited<ReturnType<typeof checkServerHealth>>;
+  localEval: ReturnType<typeof runAutomatedEvalSuite>;
+  results: LiveCaseResult[];
+}): string {
+  const { ranAt, baseUrl, sampleSize, skipImage, health, localEval, results } = params;
+  const totalLive = results.length;
+  const passedLive = results.filter((r) => r.passed).length;
+  const passRate = totalLive > 0 ? Math.round((passedLive / totalLive) * 100) : 0;
+  const avgLatency =
+    totalLive > 0 ? Math.round(results.reduce((s, r) => s + r.latencyMs, 0) / totalLive) : 0;
+  const failures = results.filter((r) => !r.passed);
+
+  const categories: Array<{ key: LiveCaseResult['category']; title: string }> = [
+    { key: 'typo_slang', title: 'Typo & Singkatan Harian' },
+    { key: 'walikan_daerah', title: 'Bahasa Walikan & Daerah (`walikan_daerah`)' },
+    { key: 'skill_mention', title: '7 `@` Skills NawakAi' },
+    { key: 'image_pipeline', title: 'Live `@BuatGambar` PNG Check' },
+  ];
+
+  const categoryRows = categories
+    .map(({ key, title }) => {
+      const subset = results.filter((r) => r.category === key);
+      if (subset.length === 0) return null;
+      const okCount = subset.filter((r) => r.passed).length;
+      const pct = Math.round((okCount / subset.length) * 100);
+      const catLatency = Math.round(subset.reduce((s, r) => s + r.latencyMs, 0) / subset.length);
+      return `| ${title} | ${okCount}/${subset.length} (${pct}%) | ${catLatency} ms |`;
+    })
+    .filter(Boolean)
+    .join('\n');
+
+  const detailRows = results
+    .map((r) => {
+      const badge = r.passed ? 'PASS' : 'FAIL';
+      const note = r.passed
+        ? `intent=\`${r.reasoningIntent}\`, route=\`${r.orchestratorRouteSource}\``
+        : sanitizePreview(r.reasons.join('; '), 150);
+      return `| \`${r.id}\` | ${r.category} | **${badge}** | \`${r.reasoningSource}\` / \`${r.reasoningIntent}\` | \`${r.orchestratorRouteSource}\` | ${r.latencyMs} ms | ${note} |`;
+    })
+    .join('\n');
+
+  const failureSection =
+    failures.length === 0
+      ? '_Tidak ada kegagalan pada run ini._'
+      : failures
+          .map(
+            (f) =>
+              `- **\`${f.id}\` (${f.label})**\n  - **Input:** \`${f.prompt}\`\n  - **Expected:** ${f.expectedSummary}\n  - **Actual:** ${f.actualSummary}\n  - **Alasan:** ${f.reasons.join(' | ')}`
+          )
+          .join('\n');
+
+  const suggestions = buildImprovementSuggestions(failures, health.flags, skipImage)
+    .map((s) => `- ${s}`)
+    .join('\n');
+
+  return `# NawakAi Automated Backtest Report
+
+- **Waktu Jalan (UTC):** \`${ranAt}\`
+- **Target Server:** \`${baseUrl}\`
+- **Sample Size:** \`${sampleSize}\` skenario (${skipImage ? 'image check dilewati' : 'maks 1 live @BuatGambar'})
+- **Server Health:** ${health.ok ? 'SEHAT' : 'GAGAL'} — ${health.detail}
+- **Local Eval Suite (termasuk \`walikan_daerah\`):** ${localEval.passed}/${localEval.total} (${localEval.scorePercent}%)
+- **Skor Live Backtest:** **${passedLive}/${totalLive} (${passRate}%)**
+- **Rata-rata Latensi Live:** **${avgLatency} ms**
+
+## Skor per Kategori
+
+| Kategori | Skor Lulus | Rata-rata Latensi |
+| :--- | :--- | :--- |
+${categoryRows || '| Belum ada hasil live | 0/0 | 0 ms |'}
+
+## Rincian Eksekusi Skenario
+
+| ID | Kategori | Status | Planner (\`source\` / \`intent\`) | Orchestrator (\`routeSource\`) | Latensi | Catatan |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+${detailRows || '| - | - | FAIL | - | - | 0 ms | Tidak ada skenario dijalankan |'}
+
+## Daftar Kasus Gagal (Input → Actual)
+
+${failureSection}
+
+## Saran Perbaikan Skill & Memory
+
+${suggestions}
+`;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const ranAt = new Date().toISOString();
+  const __filename = fileURLToPath(import.meta.url);
+  const __dirname = path.dirname(__filename);
+  const repoRoot = path.resolve(__dirname, '../..');
+  const reportPath = path.join(repoRoot, 'docs', 'reports', 'backtest-latest.md');
+
+  console.log(`[NawakAi Backtest Bot] Target: ${opts.baseUrl} | Sample: ${opts.sampleSize} | SkipImage: ${opts.skipImage}`);
+
+  const localEval = runAutomatedEvalSuite();
+  const health = await checkServerHealth(opts.baseUrl);
+  const scenarios = buildBacktestSample(opts.sampleSize, opts.skipImage);
+
+  const liveResults: LiveCaseResult[] = [];
+  if (health.ok) {
+    for (const scenario of scenarios) {
+      const { scenarioResult, imageResult } = await runLiveScenario(opts.baseUrl, scenario);
+      liveResults.push(scenarioResult);
+      if (imageResult) {
+        liveResults.push(imageResult);
+      }
+    }
+  } else {
+    liveResults.push({
+      id: 'health-check',
+      category: 'typo_slang',
+      label: 'Server Health Check',
+      prompt: 'GET /api/bff/v1/health',
+      passed: false,
+      latencyMs: health.latencyMs,
+      reasoningSource: 'unreachable',
+      reasoningIntent: 'none',
+      normalizedPrompt: '',
+      orchestratorRouteSource: 'unreachable',
+      outputPreview: health.detail,
+      reasons: [`Health endpoint tidak merespons sehat: ${health.detail}`],
+      expectedSummary: 'HTTP 200 ok: true',
+      actualSummary: health.detail,
+    });
+  }
+
+  const reportMd = buildMarkdownReport({
+    ranAt,
+    baseUrl: opts.baseUrl,
+    sampleSize: opts.sampleSize,
+    skipImage: opts.skipImage,
+    health,
+    localEval,
+    results: liveResults,
+  });
+
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+  fs.writeFileSync(reportPath, reportMd, 'utf8');
+
+  console.log('\n' + reportMd);
+  console.log(`[NawakAi Backtest Bot] Report tersimpan di ${path.relative(repoRoot, reportPath)}`);
+
+  const passedLive = liveResults.filter((r) => r.passed).length;
+  const allLivePassed = liveResults.length > 0 && passedLive === liveResults.length;
+  const hasSecretLeak = liveResults.some((r) =>
+    r.reasons.some((reason) => reason.includes('Kebocoran'))
+  );
+
+  if (!health.ok || !localEval.allGreen || !allLivePassed || hasSecretLeak) {
+    process.exitCode = 1;
+  }
+}
+
+main().catch((err) => {
+  console.error('[NawakAi Backtest Bot] Fatal error:', err instanceof Error ? err.message : String(err));
+  process.exitCode = 1;
+});

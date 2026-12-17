@@ -652,6 +652,19 @@ export const SKILLS_CATALOG: SkillItem[] = [
     iconName: 'PenLine',
   },
   {
+    id: 'skill-bahasa-daerah-walikan',
+    name: 'Bahasa Daerah & Walikan',
+    shortDescription: 'Pahami Bahasa Walikan Malangan, Jawa, Sunda, Betawi, & bahasa santai.',
+    fullDescription:
+      'Memahami kosakata Bahasa Walikan Malangan (nawak, sam, ayas, kera ngalam, kadit, utab, kane, ipok, nakam), bahasa Jawa sehari-hari (gawekno, golekno, ringkesno, sinau), Sunda (nyieunkeun, pangneangankeun), dan Betawi/slang secara alami tanpa kaku.',
+    category: 'Writing & Communication',
+    availability: 'Built-in',
+    targetSurface: 'ngobrol',
+    samplePrompt: 'Sam nawak, ayas pengen ngerti resep ipok kane khas Ngalam.',
+    iconName: 'Languages',
+    badge: 'Lokal Nusantara',
+  },
+  {
     id: 'skill-doc-writer',
     name: 'Structured Document Drafter',
     shortDescription: 'Ubah catatan mentah menjadi proposal, memo, atau dokumen rapi.',

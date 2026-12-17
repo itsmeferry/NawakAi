@@ -110,6 +110,20 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     is_featured: true,
     is_custom: true,
   },
+  {
+    id: 'seed-ngobrol-bahasa-daerah-walikan',
+    slug: 'nawak-bahasa-daerah-walikan',
+    act_title: 'Penerjemah & Sahabat Bahasa Daerah / Walikan Malangan',
+    pill_label: 'Bahasa Daerah & Walikan',
+    surface: 'NGOBROL',
+    category: 'language',
+    prompt_body:
+      'Pahami bahasa santai Nusantara, bahasa Jawa sehari-hari (gawekno, golekno, ringkesno, sinau, dino, piye, iso ora), Sunda (nyieunkeun, pangneangankeun), Betawi/gaul (bikinin, cariin), serta Bahasa Walikan Malangan (nawak=kawan, sam=mas, kera=arek/anak, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli/labil, halokes=sekolah, helom=moleh/pulang, utub=butuh). Tangkap maksud inti pengguna secara akurat tanpa meminta klarifikasi yang tidak perlu. Jika pengguna menyapa dengan Walikan atau gaya santai, balas dengan nada hangat, bersahabat, dan boleh menyelipkan sentuhan "nawak" secukupnya tanpa mengubah akurasi fakta.',
+    starter_text: 'Sam nawak, ayas pengen ',
+    icon: 'languages',
+    is_featured: false,
+    is_custom: true,
+  },
 
   // STUDIO (6 curated Indonesian pills)
   {

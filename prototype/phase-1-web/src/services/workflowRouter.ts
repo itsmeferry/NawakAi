@@ -7,6 +7,7 @@ import type {
   RoutingStrategy,
   WorkflowType,
 } from '../types/nawakai';
+import { normalizeClientRegionalPrompt } from './intentRouter';
 
 export interface WorkflowRouteDecision {
   workflow: WorkflowType;
@@ -28,16 +29,16 @@ export interface ClassifyWorkflowOptions {
 }
 
 const STUDIO_HANDOFF_REGEX =
-  /\b(aplikasi android|android app|apk|jetpack compose|kotlin|website|web app|landing page|komponen web|komponen react|react component|game 2d|platformer|prototipe|prototype|buat skrip|buat script|tulis script|scaffold|dashboard app|api endpoint|refactor kode|perbaiki bug|fix bug|debug kode|multi-?file|tailwind)\b/i;
+  /\b(aplikasi android|aplikasi kasir|buatkan aplikasi|buatkan apk|android app|apk|jetpack compose|kotlin|website|web app|landing page|komponen web|komponen react|react component|game 2d|platformer|prototipe|prototype|buat skrip|buat script|tulis script|scaffold|dashboard app|api endpoint|refactor kode|perbaiki bug|fix bug|debug kode|multi-?file|tailwind)\b/i;
 
 const EXPLANATION_ONLY_REGEX =
   /\b(apa itu|jelaskan|perbedaan|cara kerja|arti dari|explain|what is|difference between)\b/i;
 
 const TODO_REGEX =
-  /\b(to-?do|checklist|daftar tugas|daftar kerja|action items|rencana kerja|jadwal harian|task list|buat tugas|langkah-langkah)\b/i;
+  /\b(to-?do|checklist|daftar tugas|daftar kerja|action items|rencana kerja|rencana belajar|rencana\s+\w+\s+\d+\s+hari|jadwal harian|task list|buat tugas|langkah-langkah)\b/i;
 
 const SUMMARIZE_REGEX =
-  /\b(ringkas|rangkum|ringkasan|rangkuman|summarize|summary|intisari|kesimpulan|tldr|tl;dr|catatan rapat|poin penting)\b/i;
+  /\b(ringkas|ringkaskan|rangkum|rangkumkan|ringkasan|rangkuman|summarize|summary|intisari|kesimpulan|tldr|tl;dr|catatan rapat|poin penting)\b/i;
 
 const DRAFT_REGEX =
   /\b(draf|draft|pesan whatsapp|chat wa|whatsapp|email|surat|caption|pengumuman|balasan pesan|tulis pesan|copywriting|komentar sopan)\b/i;
@@ -65,7 +66,8 @@ export function classifyWorkflow(
   options: ClassifyWorkflowOptions = {}
 ): WorkflowRouteDecision {
   const clean = inputText.trim();
-  const lower = clean.toLowerCase();
+  const normalized = normalizeClientRegionalPrompt(clean);
+  const lower = normalized.toLowerCase();
   const strategy: RoutingStrategy = options.routingStrategy ?? 'auto-combo';
   const lang: ResolvedLanguageCode = options.language ?? 'id';
   const isEn = lang === 'en';
@@ -171,7 +173,7 @@ export function classifyWorkflow(
   const comboTier = applyRoutingStrategy('combo-fast', strategy);
   const systemPrompt = isEn
     ? `You are NawakAi: humble, fun, cheerful, friendly, and approachable. Help ${nickname} with clear, helpful, natural answers without unnecessary fluff.`
-    : `Kamu adalah NawakAi: asisten pribadi yang rendah hati, fun, ceria, ramah, hangat, dan menggemaskan tanpa berlebihan. Bantu ${nickname} dengan bahasa Indonesia yang natural, jernih, ringkas, dan langsung menjawab inti pertanyaan.`;
+    : `Kamu adalah NawakAi: asisten pribadi yang rendah hati, fun, ceria, ramah, dan hangat. Pahami bahasa Indonesia santai, typo ringan, bahasa daerah (Jawa, Sunda, Betawi), maupun Bahasa Walikan Malangan (nawak, sam, ayas, umak, ngalam, kera, kadit, utab, kane, ipok, nakam). Jika pengguna menyapa dengan gaya Walikan atau santai, balas dengan nada hangat dan boleh menyelipkan sapaan "nawak" secukupnya tanpa berlebihan atau mengorbankan ketepatan jawaban untuk ${nickname}.`;
 
   return {
     workflow: 'casual_chat',

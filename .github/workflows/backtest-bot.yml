@@ -1,0 +1,98 @@
+name: NawakAi Automated Backtest Bot
+
+on:
+  schedule:
+    # 08:00 WIB (UTC+7) = 01:00 UTC setiap hari
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      sample_size:
+        description: "Jumlah variasi skenario uji per run (1-20)"
+        required: false
+        default: "10"
+        type: string
+      skip_image:
+        description: "Lewati uji generate gambar @BuatGambar untuk hemat kuota"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: prototype/phase-1-web/package-lock.json
+
+      - name: Install dependencies for backtest CLI
+        run: npm --prefix prototype/phase-1-web ci --no-audit --no-fund
+
+      - name: Run NawakAi Automated Backtest Bot
+        id: run_backtest
+        env:
+          NAWAK_BACKTEST_BASE_URL: ${{ vars.NAWAK_BACKTEST_BASE_URL || 'https://nawakai.onrender.com' }}
+        run: |
+          SAMPLE_SIZE="${{ inputs.sample_size || '10' }}"
+          SKIP_FLAG=""
+          if [ "${{ inputs.skip_image }}" = "true" ]; then
+            SKIP_FLAG="--skip-image"
+          fi
+          npm --prefix prototype/phase-1-web run backtest -- --base-url "$NAWAK_BACKTEST_BASE_URL" --sample-size "$SAMPLE_SIZE" $SKIP_FLAG
+
+      - name: Publish Markdown summary to GitHub Step Summary
+        if: always()
+        run: |
+          if [ -f docs/reports/backtest-latest.md ]; then
+            cat docs/reports/backtest-latest.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Backtest Report tidak ditemukan" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload backtest report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nawakai-backtest-report
+          path: docs/reports/backtest-latest.md
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Optional Telegram notification (if secrets configured)
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BACKTEST_OUTCOME: ${{ steps.run_backtest.outcome }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID belum diset; notifikasi Telegram dilewati dengan aman."
+            exit 0
+          fi
+
+          SCORE_LINE=$(grep -E "Skor Live Backtest:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 || echo "Skor tidak tersedia")
+          LATENCY_LINE=$(grep -E "Rata-rata Latensi Live:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 || echo "-")
+          STATUS_TEXT="Lulus"
+          if [ "$BACKTEST_OUTCOME" != "success" ]; then
+            STATUS_TEXT="Ada Gagal"
+          fi
+
+          MESSAGE=$(printf "NawakAi Backtest Bot: %s\n%s\n%s\nRun: https://github.com/%s/actions/runs/%s" \
+            "$STATUS_TEXT" \
+            "$SCORE_LINE" \
+            "$LATENCY_LINE" \
+            "$GITHUB_REPOSITORY" \
+            "$GITHUB_RUN_ID")
+
+          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${MESSAGE}" >/dev/null || echo "Gagal mengirim notifikasi Telegram (non-fatal)."

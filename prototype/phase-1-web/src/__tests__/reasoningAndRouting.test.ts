@@ -185,3 +185,47 @@ describe('NawakAi honest offline fallback', () => {
     assert.equal(/server AI NawakAi/i.test(reply.content), true);
   });
 });
+
+import { routeIntent, normalizeClientRegionalPrompt } from '../services/intentRouter';
+import { SKILLS_CATALOG } from '../data/demoData';
+
+describe('NawakAi Bahasa Walikan Malangan & Bahasa Daerah routing', () => {
+  it('normalizes Walikan Malangan, Javanese, Sundanese, Betawi, and daily typos accurately', () => {
+    const walikanImg = normalizeClientRegionalPrompt('gawekno gambar kera ngalam ngopi');
+    assert.equal(walikanImg.toLowerCase().includes('buatkan'), true);
+    assert.equal(walikanImg.toLowerCase().includes('malang'), true);
+
+    const walikanBatu = normalizeClientRegionalPrompt('tulung golekno info wisata utab');
+    assert.equal(walikanBatu.toLowerCase().includes('batu'), true);
+
+    const sunda = normalizeClientRegionalPrompt('pangneangankeun tempat wisata bandung');
+    assert.equal(sunda.toLowerCase().includes('carikan'), true);
+  });
+
+  it('routes regional studio and task prompts to accurate workflows and destinations', () => {
+    const jawaTask = classifyWorkflow('gawekno rencana sinau 7 dino buat belajar typescript', {
+      language: 'id',
+    });
+    assert.equal(jawaTask.workflow, 'light_task');
+    assert.equal(jawaTask.lightTaskSubtype, 'todo_list');
+
+    const betawiStudio = routeIntent({
+      text: 'bikinin apk kasir dong',
+      originSurface: 'Ngobrol',
+    });
+    assert.equal(betawiStudio.destination, 'STUDIO');
+
+    const walikanChat = routeIntent({
+      text: 'sam nawak, ayas pengen ngerti resep ipok kane',
+      originSurface: 'Ngobrol',
+    });
+    assert.equal(walikanChat.destination, 'NGOBROL');
+  });
+
+  it('includes Bahasa Daerah & Walikan in SKILLS_CATALOG', () => {
+    const skill = SKILLS_CATALOG.find((s) => s.id === 'skill-bahasa-daerah-walikan');
+    assert.ok(skill);
+    assert.equal(skill?.name, 'Bahasa Daerah & Walikan');
+    assert.equal(skill?.iconName, 'Languages');
+  });
+});

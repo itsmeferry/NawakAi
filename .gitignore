@@ -17,3 +17,6 @@ capacitor-cordova-android-plugins/
 .env
 .env.*
 !.env.example
+
+# Generated automated backtest reports
+docs/reports/

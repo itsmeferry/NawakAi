@@ -11,6 +11,7 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
+  Languages,
   Layers,
   Mic,
   PenLine,
@@ -79,6 +80,8 @@ function renderSkillIcon(name: string) {
       return <Mic className={cls} />;
     case 'Volume2':
       return <Volume2 className={cls} />;
+    case 'Languages':
+      return <Languages className={cls} />;
     default:
       return <Sparkles className={cls} />;
   }

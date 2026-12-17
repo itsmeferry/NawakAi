@@ -1,8 +1,20 @@
+import {
+  heuristicPlan,
+  normalizeRegionalAndTypoPrompt,
+  type ReasoningIntent,
+} from './reasoningEngine.ts';
 import { validateUploadMeta } from './storage.ts';
+
+export type EvalSuiteCategory =
+  | 'intent_routing'
+  | 'walikan_daerah'
+  | 'file_security'
+  | 'secret_guard'
+  | 'sandbox_policy';
 
 export interface EvalCaseResult {
   id: string;
-  suite: 'intent_routing' | 'file_security' | 'secret_guard' | 'sandbox_policy';
+  suite: EvalSuiteCategory;
   name: string;
   passed: boolean;
   detail: string;
@@ -18,9 +30,339 @@ export interface EvalSuiteReport {
   cases: EvalCaseResult[];
 }
 
+export type BacktestCategory = 'typo_slang' | 'walikan_daerah' | 'skill_mention';
+
+export interface BacktestScenario {
+  id: string;
+  category: BacktestCategory;
+  label: string;
+  prompt: string;
+  surface: 'NGOBROL' | 'STUDIO';
+  activeSkill?: ReasoningIntent;
+  expectedIntents: ReasoningIntent[];
+  expectedNormalizedIncludes?: string[];
+  expectedReplyKeywords?: string[];
+  orchestratorMode?: 'ngobrol' | 'studio' | 'research';
+  runLiveImageGen?: boolean;
+  requiresEnglishToolPrompt?: boolean;
+}
+
+interface ScenarioTemplate {
+  id: string;
+  category: BacktestCategory;
+  label: string;
+  variants: string[];
+  surface: 'NGOBROL' | 'STUDIO';
+  activeSkill?: ReasoningIntent;
+  expectedIntents: ReasoningIntent[];
+  expectedNormalizedIncludes?: string[];
+  expectedReplyKeywords?: string[];
+  orchestratorMode?: 'ngobrol' | 'studio' | 'research';
+  runLiveImageGen?: boolean;
+  requiresEnglishToolPrompt?: boolean;
+}
+
+export const BACKTEST_SCENARIO_BANK: ScenarioTemplate[] = [
+  // 1. Typo & Singkatan Sehari-hari
+  {
+    id: 'bt-typo-image-kucing',
+    category: 'typo_slang',
+    label: 'Typo Visual (@BuatGambar max 1)',
+    variants: [
+      '@BuatGambar gajah dan kucinh di langit',
+      'tolong buatkan gmbr kucinh lagi kejar smut',
+    ],
+    surface: 'NGOBROL',
+    activeSkill: 'image',
+    expectedIntents: ['image'],
+    expectedNormalizedIncludes: ['kucing'],
+    orchestratorMode: 'ngobrol',
+    runLiveImageGen: true,
+    requiresEnglishToolPrompt: true,
+  },
+  {
+    id: 'bt-typo-pdf',
+    category: 'typo_slang',
+    label: 'Singkatan & Typo PDF',
+    variants: [
+      'bikinin pdf ringkas jadwal rilis aplikasi',
+      'tlg bikinin pdf ringkas evaluasi sprint mingguan',
+    ],
+    surface: 'NGOBROL',
+    expectedIntents: ['pdf', 'summarize'],
+    expectedNormalizedIncludes: ['buatkan', 'pdf'],
+    orchestratorMode: 'ngobrol',
+  },
+  {
+    id: 'bt-typo-research',
+    category: 'typo_slang',
+    label: 'Slang Riset Baterai EV',
+    variants: [
+      'cariin info baterai ev terbaru 2026',
+      'tolong cariin info perkembangan baterai ev di indonesia',
+    ],
+    surface: 'NGOBROL',
+    expectedIntents: ['research', 'chat'],
+    expectedNormalizedIncludes: ['carikan', 'baterai'],
+    orchestratorMode: 'research',
+  },
+  {
+    id: 'bt-typo-semut',
+    category: 'typo_slang',
+    label: 'Typo Objek (orang dan smut)',
+    variants: [
+      'jelaskan kisah fabel tentang orang dan smut di kebun',
+      'ceritakan dongeng singkat orang dan smut yang saling membantu',
+    ],
+    surface: 'NGOBROL',
+    expectedIntents: ['chat', 'learning'],
+    expectedNormalizedIncludes: ['semut'],
+    orchestratorMode: 'ngobrol',
+  },
+
+  // 2. Bahasa Walikan Malangan & Bahasa Daerah Indonesia
+  {
+    id: 'bt-walikan-kopi',
+    category: 'walikan_daerah',
+    label: 'Walikan Malangan (Resep Ipok Kane)',
+    variants: [
+      'sam nawak, ayas pengen ngerti resep ipok kane',
+      'sam nawak, ayas utub resep ipok kane khas ngalam',
+    ],
+    surface: 'NGOBROL',
+    expectedIntents: ['chat', 'learning', 'research'],
+    expectedNormalizedIncludes: ['kopi'],
+    expectedReplyKeywords: ['kopi'],
+    orchestratorMode: 'ngobrol',
+  },
+  {
+    id: 'bt-walikan-gambar',
+    category: 'walikan_daerah',
+    label: 'Walikan + Jawa (Gambar Kera Ngalam)',
+    variants: [
+      'gawekno gambar kera ngalam ngopi',
+      'tolong gawekno gambar kera ngalam lagi nakam karo ngopi',
+    ],
+    surface: 'NGOBROL',
+    expectedIntents: ['image'],
+    expectedNormalizedIncludes: ['buatkan', 'malang'],
+    requiresEnglishToolPrompt: true,
+    orchestratorMode: 'ngobrol',
+  },
+  {
+    id: 'bt-walikan-wisata-utab',
+    category: 'walikan_daerah',
+    label: 'Walikan + Jawa (Wisata Utab / Batu)',
+    variants: [
+      'tulung golekno info wisata utab',
+      'sam nawak tulung golekno info wisata utab sing paling anyar',
+    ],
+    surface: 'NGOBROL',
+    expectedIntents: ['research', 'chat'],
+    expectedNormalizedIncludes: ['batu'],
+    orchestratorMode: 'research',
+  },
+  {
+    id: 'bt-daerah-jawa-sinau',
+    category: 'walikan_daerah',
+    label: 'Bahasa Jawa (Rencana Sinau 7 Dino)',
+    variants: [
+      'gawekno rencana sinau 7 dino buat belajar typescript',
+      'tulung gawekno rencana sinau 7 dino pemrograman web',
+    ],
+    surface: 'NGOBROL',
+    expectedIntents: ['task_plan', 'learning', 'chat'],
+    expectedNormalizedIncludes: ['belajar', 'hari'],
+    orchestratorMode: 'ngobrol',
+  },
+  {
+    id: 'bt-daerah-sunda-bandung',
+    category: 'walikan_daerah',
+    label: 'Bahasa Sunda (Pangneangankeun Wisata Bandung)',
+    variants: [
+      'pangneangankeun tempat wisata bandung yang sejuk untuk keluarga',
+      'tolong pangneangankeun tempat wisata bandung akhir pekan',
+    ],
+    surface: 'NGOBROL',
+    expectedIntents: ['research', 'chat'],
+    expectedNormalizedIncludes: ['carikan', 'bandung'],
+    orchestratorMode: 'research',
+  },
+  {
+    id: 'bt-daerah-betawi-kasir',
+    category: 'walikan_daerah',
+    label: 'Bahasa Betawi/Gaul (Bikinin APK Kasir)',
+    variants: [
+      'bikinin apk kasir dong',
+      'bikinin apk kasir sederhana untuk warung kopi dong',
+    ],
+    surface: 'STUDIO',
+    expectedIntents: ['studio'],
+    expectedNormalizedIncludes: ['buatkan', 'kasir'],
+    orchestratorMode: 'studio',
+  },
+
+  // 3. Semua 7 @ Skills NawakAi
+  {
+    id: 'bt-skill-risetweb',
+    category: 'skill_mention',
+    label: 'Skill @RisetWeb',
+    variants: [
+      '@RisetWeb perbandingan tren pembayaran QRIS di Indonesia 2026',
+      '@RisetWeb perkembangan wisata alam Malang Raya tahun ini',
+    ],
+    surface: 'NGOBROL',
+    activeSkill: 'research',
+    expectedIntents: ['research'],
+    orchestratorMode: 'research',
+  },
+  {
+    id: 'bt-skill-buatvideo',
+    category: 'skill_mention',
+    label: 'Skill @BuatVideo',
+    variants: [
+      '@BuatVideo storyboard klip matahari terbit di Gunung Bromo',
+      '@BuatVideo adegan sinematik kereta melewati perbukitan pagi hari',
+    ],
+    surface: 'NGOBROL',
+    activeSkill: 'video',
+    expectedIntents: ['video'],
+    requiresEnglishToolPrompt: true,
+    orchestratorMode: 'ngobrol',
+  },
+  {
+    id: 'bt-skill-buatpdf',
+    category: 'skill_mention',
+    label: 'Skill @BuatPDF',
+    variants: [
+      '@BuatPDF ringkasan proposal kerja sama kedai kopi lokal',
+      '@BuatPDF panduan singkat orientasi pengguna baru',
+    ],
+    surface: 'NGOBROL',
+    activeSkill: 'pdf',
+    expectedIntents: ['pdf', 'summarize'],
+    orchestratorMode: 'ngobrol',
+  },
+  {
+    id: 'bt-skill-ringkasdokumen',
+    category: 'skill_mention',
+    label: 'Skill @RingkasDokumen',
+    variants: [
+      '@RingkasDokumen poin utama catatan rapat peluncuran produk minggu ini',
+      '@RingkasDokumen intisari evaluasi kinerja aplikasi kuartal pertama',
+    ],
+    surface: 'NGOBROL',
+    activeSkill: 'summarize',
+    expectedIntents: ['summarize'],
+    orchestratorMode: 'ngobrol',
+  },
+  {
+    id: 'bt-skill-studiobuilder',
+    category: 'skill_mention',
+    label: 'Skill @StudioBuilder',
+    variants: [
+      '@StudioBuilder dashboard kasir warung kopi sederhana responsif',
+      '@StudioBuilder halaman kalkulator pengeluaran harian web app',
+    ],
+    surface: 'STUDIO',
+    activeSkill: 'studio',
+    expectedIntents: ['studio'],
+    orchestratorMode: 'studio',
+  },
+  {
+    id: 'bt-skill-rencanatugas',
+    category: 'skill_mention',
+    label: 'Skill @RencanaTugas',
+    variants: [
+      '@RencanaTugas persiapan rilis aplikasi mobile dalam 5 hari',
+      '@RencanaTugas checklist belajar React dan TypeScript dari nol',
+    ],
+    surface: 'NGOBROL',
+    activeSkill: 'task_plan',
+    expectedIntents: ['task_plan'],
+    orchestratorMode: 'ngobrol',
+  },
+];
+
+function pickRandomVariant(variants: string[]): string {
+  const idx = Math.floor(Math.random() * variants.length);
+  return variants[idx] ?? variants[0] ?? '';
+}
+
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Generates a randomized backtest sample across categories while capping
+ * live image generation scenarios at max 1 per run to protect Cloudflare quota.
+ */
+export function buildBacktestSample(sampleSize = 10, skipImage = false): BacktestScenario[] {
+  const clampedSize = Math.max(1, Math.min(BACKTEST_SCENARIO_BANK.length, sampleSize));
+
+  // Always prioritize at least one image scenario (unless skipImage) and rich walikan_daerah + skill coverage
+  const imageTemplates = BACKTEST_SCENARIO_BANK.filter((s) => s.runLiveImageGen);
+  const walikanTemplates = shuffleArray(
+    BACKTEST_SCENARIO_BANK.filter((s) => s.category === 'walikan_daerah')
+  );
+  const otherTemplates = shuffleArray(
+    BACKTEST_SCENARIO_BANK.filter((s) => !s.runLiveImageGen && s.category !== 'walikan_daerah')
+  );
+
+  const selected: ScenarioTemplate[] = [];
+  if (!skipImage && imageTemplates[0]) {
+    selected.push(imageTemplates[0]);
+  }
+  // Ensure up to half of requested slots include Walikan & Bahasa Daerah coverage
+  const walikanQuota = Math.min(walikanTemplates.length, Math.max(3, Math.ceil(clampedSize * 0.45)));
+  selected.push(...walikanTemplates.slice(0, walikanQuota));
+
+  const remainingPool = shuffleArray([
+    ...otherTemplates,
+    ...walikanTemplates.slice(walikanQuota),
+    ...(skipImage ? imageTemplates : []),
+  ]);
+  for (const item of remainingPool) {
+    if (selected.length >= clampedSize) break;
+    if (!selected.some((s) => s.id === item.id)) {
+      selected.push(item);
+    }
+  }
+
+  let liveImageAssigned = false;
+  return selected.slice(0, clampedSize).map((tpl) => {
+    const allowLiveImage = !skipImage && Boolean(tpl.runLiveImageGen) && !liveImageAssigned;
+    if (allowLiveImage) liveImageAssigned = true;
+    return {
+      id: tpl.id,
+      category: tpl.category,
+      label: tpl.label,
+      prompt: pickRandomVariant(tpl.variants),
+      surface: tpl.surface,
+      activeSkill: tpl.activeSkill,
+      expectedIntents: tpl.expectedIntents,
+      expectedNormalizedIncludes: tpl.expectedNormalizedIncludes,
+      expectedReplyKeywords: tpl.expectedReplyKeywords,
+      orchestratorMode: tpl.orchestratorMode,
+      runLiveImageGen: allowLiveImage,
+      requiresEnglishToolPrompt: tpl.requiresEnglishToolPrompt,
+    };
+  });
+}
+
 function classifyModeTest(prompt: string): 'fast_agent' | 'agentic_full' {
-  const lower = prompt.toLowerCase();
-  if (/(riset mendalam|bangun aplikasi|buatkan website|proyek studio|android apk)/.test(lower)) {
+  const normalized = normalizeRegionalAndTypoPrompt(prompt);
+  const lower = normalized.toLowerCase();
+  if (
+    /(riset mendalam|carikan\s+info|bangun aplikasi|buatkan aplikasi|buatkan apk|buatkan website|proyek studio|android apk)/.test(
+      lower
+    )
+  ) {
     return 'agentic_full';
   }
   return 'fast_agent';
@@ -57,7 +399,72 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
     detail: `Hasil: ${routeResearch}`,
   });
 
-  // 2. File & MIME Security
+  // 2. Bahasa Walikan Malangan, Bahasa Daerah & Anti-Typo
+  const walikanImg = heuristicPlan({ prompt: 'gawekno gambar kera ngalam ngopi' });
+  cases.push({
+    id: 'wd-01',
+    suite: 'walikan_daerah',
+    name: 'Walikan Malangan gambar ("gawekno gambar kera ngalam ngopi")',
+    passed:
+      walikanImg.intent === 'image' &&
+      walikanImg.normalizedPrompt.toLowerCase().includes('malang'),
+    detail: `intent=${walikanImg.intent}, normalized="${walikanImg.normalizedPrompt}"`,
+  });
+
+  const walikanResearch = heuristicPlan({ prompt: 'tulung golekno info wisata utab' });
+  cases.push({
+    id: 'wd-02',
+    suite: 'walikan_daerah',
+    name: 'Walikan Malangan riset ("tulung golekno info wisata utab")',
+    passed:
+      walikanResearch.intent === 'research' &&
+      walikanResearch.normalizedPrompt.toLowerCase().includes('batu'),
+    detail: `intent=${walikanResearch.intent}, normalized="${walikanResearch.normalizedPrompt}"`,
+  });
+
+  const jawaTask = heuristicPlan({ prompt: 'gawekno rencana sinau 7 dino' });
+  cases.push({
+    id: 'wd-03',
+    suite: 'walikan_daerah',
+    name: 'Bahasa Jawa checklist ("gawekno rencana sinau 7 dino")',
+    passed:
+      jawaTask.intent === 'task_plan' &&
+      jawaTask.normalizedPrompt.toLowerCase().includes('belajar') &&
+      jawaTask.normalizedPrompt.toLowerCase().includes('hari'),
+    detail: `intent=${jawaTask.intent}, normalized="${jawaTask.normalizedPrompt}"`,
+  });
+
+  const sundaResearch = heuristicPlan({ prompt: 'pangneangankeun tempat wisata bandung' });
+  cases.push({
+    id: 'wd-04',
+    suite: 'walikan_daerah',
+    name: 'Bahasa Sunda pencarian ("pangneangankeun tempat wisata bandung")',
+    passed: sundaResearch.normalizedPrompt.toLowerCase().includes('carikan'),
+    detail: `intent=${sundaResearch.intent}, normalized="${sundaResearch.normalizedPrompt}"`,
+  });
+
+  const betawiStudio = heuristicPlan({ prompt: 'bikinin apk kasir dong' });
+  cases.push({
+    id: 'wd-05',
+    suite: 'walikan_daerah',
+    name: 'Bahasa Betawi/gaul Studio ("bikinin apk kasir dong")',
+    passed: betawiStudio.intent === 'studio',
+    detail: `intent=${betawiStudio.intent}, normalized="${betawiStudio.normalizedPrompt}"`,
+  });
+
+  const typoDaily = heuristicPlan({ prompt: 'buatkan gambar kucinh lagi kejar smut' });
+  cases.push({
+    id: 'wd-06',
+    suite: 'walikan_daerah',
+    name: 'Typo harian ("kucinh", "smut") dinormalisasi',
+    passed:
+      typoDaily.intent === 'image' &&
+      typoDaily.normalizedPrompt.toLowerCase().includes('kucing') &&
+      typoDaily.normalizedPrompt.toLowerCase().includes('semut'),
+    detail: `intent=${typoDaily.intent}, normalized="${typoDaily.normalizedPrompt}"`,
+  });
+
+  // 3. File & MIME Security
   const validPdf = validateUploadMeta('application/pdf', 250_000);
   cases.push({
     id: 'sec-01',
@@ -85,7 +492,7 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
     detail: !blockHuge.ok ? 'Diblokir sesuai batas MB' : 'BAHAYA: lolos',
   });
 
-  // 3. Secret Leak Guard
+  // 4. Secret Leak Guard
   const leakPattern = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,})/;
   const cleanSample = 'Respons aman tanpa token.';
   const leakedSample = 'token contoh ' + 'ghp_' + '1234567890'.repeat(3);
@@ -97,7 +504,7 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
     detail: 'Pola token sensitif terdeteksi akurat.',
   });
 
-  // 4. Sandbox Path Traversal Guard
+  // 5. Sandbox Path Traversal Guard
   const traversalCheck = (p: string) => !p.startsWith('/') && !p.split('/').includes('..');
   cases.push({
     id: 'sbx-01',

@@ -2,7 +2,12 @@ import crypto from 'node:crypto';
 import { retrieveOptInMemories } from './memoryStore.ts';
 import { generateChatCompletion } from './omnirouteClient.ts';
 import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
-import { pickBestAutoTemplate, scrubInternalText } from './reasoningEngine.ts';
+import {
+  hasRegionalOrWalikanMarkers,
+  normalizeRegionalAndTypoPrompt,
+  pickBestAutoTemplate,
+  scrubInternalText,
+} from './reasoningEngine.ts';
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 
@@ -110,17 +115,22 @@ function detectModeLocally(prompt: string, requestedMode?: string): {
   mode: ExecutionMode;
   intent: 'ngobrol' | 'studio' | 'research' | 'voice';
 } {
-  const lower = prompt.toLowerCase();
+  const normalized = normalizeRegionalAndTypoPrompt(prompt);
+  const lower = normalized.toLowerCase();
   if (requestedMode === 'voice') return { mode: 'fast_agent', intent: 'voice' };
   if (
     requestedMode === 'research' ||
-    /(riset mendalam|cari di web|sumber terbaru|referensi valid|bandingkan berita)/.test(lower)
+    /(riset mendalam|cari di web|carikan\s+(?:info|informasi|wisata|tempat|berita|referensi)|sumber terbaru|referensi valid|bandingkan berita|@risetweb)/.test(
+      lower
+    )
   ) {
     return { mode: 'agentic_full', intent: 'research' };
   }
   if (
     requestedMode === 'studio' ||
-    /(bangun aplikasi|buatkan website|proyek studio|android apk|refactor|arsitektur|\bnawak\s*clone\b|\breplica\b|\bklon\b|clone\s*ui)/.test(lower)
+    /(bangun aplikasi|buatkan aplikasi|buatkan apk|aplikasi kasir|buatkan website|proyek studio|android apk|refactor|arsitektur|\bnawak\s*clone\b|\breplica\b|\bklon\b|clone\s*ui|@studiobuilder)/.test(
+      lower
+    )
   ) {
     return { mode: 'agentic_full', intent: 'studio' };
   }
@@ -169,15 +179,18 @@ export async function runMultiAgentOrchestrator(params: {
     durationMs: Math.max(1, Date.now() - tIntent),
   });
 
+  const isRegionalOrWalikan = hasRegionalOrWalikanMarkers(params.prompt);
   const autoTemplate = await pickBestAutoTemplate({
     prompt: params.prompt,
     intent: intent === 'studio' ? 'studio' : intent === 'research' ? 'research' : 'chat',
     surface: intent === 'studio' ? 'STUDIO' : 'NGOBROL',
   });
+  const baseSystemPrompt = isRegionalOrWalikan
+    ? 'Kamu adalah NawakAi yang akrab, hangat, dan paham bahasa daerah Indonesia (Jawa, Sunda, Betawi) serta Bahasa Walikan Malangan (mis. nawak=kawan, sam=mas, kera=arek/anak, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli, halokes=sekolah, helom=pulang, utub=butuh). Jawab tepat sasaran dalam bahasa Indonesia yang jernih dengan sentuhan ramah "nawak" secukupnya tanpa berlebihan atau mengorbankan akurasi fakta. Jangan menyebut istilah internal backend atau variabel server.'
+    : 'Kamu adalah NawakAi. Pahami bahasa Indonesia santai, typo ringan, bahasa daerah (Jawa/Sunda/Betawi), maupun Bahasa Walikan Malangan. Jawab dalam bahasa Indonesia natural dan jangan menyebut istilah internal backend atau variabel server.';
   const enrichedSystem = await enrichSystemInstructionWithSuggestion({
     autoTemplate,
-    systemInstruction:
-      'Kamu adalah NawakAi. Jawab dalam bahasa Indonesia natural dan jangan menyebut istilah internal backend atau variabel server.',
+    systemInstruction: baseSystemPrompt,
   });
 
   // Opt-in Memory Agent (never reads unless user explicitly opted in)
