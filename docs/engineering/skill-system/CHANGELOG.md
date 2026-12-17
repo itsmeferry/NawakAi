@@ -1,3 +1,13 @@
+## Skill Intelligence & Quality Layer
+
+- Added task-stack detection for native Android, React Native, Flutter, React web, Python, multi-stack and unknown tasks.
+- Added compatibility filtering before upstream retrieval; React Native/Expo-only and Python-only guidance is excluded from incompatible tasks.
+- Added detection for contradictory mandatory package-manager and frontend-framework directives. Conflicting skill context is withheld from model injection.
+- Added a quality report with stack, relevance percentage, exclusions, conflict count and pass/warning/degraded status.
+- Added privacy-minimal usage telemetry containing skill IDs and counts only; no prompt body or raw skill text is stored.
+- Added deterministic backtest cases for Android-native, React Native, Python mismatch, instruction conflicts, graceful upstream failure and telemetry privacy.
+- Added Planner and QA Reviewer diagnostics to orchestrator traces. No new agent, permission, database table, provider route or persistent telemetry store was introduced.
+
 # Changelog
 
 ## 2026-12-17 — Initial AAS integration
