@@ -1,6 +1,6 @@
 # NawakAi 9-Agent × AAS Skill Pack Mapping
 
-**Status:** Proposed routing map for the existing 9-agent system  
+**Status:** Implemented task-scoped mapping and on-demand skill resolution
 **AAS source pin:** v22.5.0  
 **Scope:** All 21 AAS Recommended Specialized Plugin packs  
 **Rule:** Add capabilities to existing agents. Do not create extra agents for AAS packs.
@@ -119,9 +119,11 @@ Activation rules:
 
 ## Runtime implementation status
 
-Pack-level task routing is now implemented in `server/skillActivation.ts` and connected to `server/orchestrator.ts` and `server/promptEngine.ts`. The runtime selects up to four relevant pack references, records the primary/supporting agent mapping, injects a bounded routing context into the active system instruction, and returns the activation plan in the orchestrator result.
+Pack-level task routing is implemented in `server/skillActivation.ts`; individual skill selection and retrieval are implemented in `server/aasSkillResolver.ts`. The runtime selects up to four relevant packs, ranks individual skills using the task text and pinned metadata, and retrieves at most three matching `SKILL.md` entrypoints from AAS v22.5.0. Loaded IDs, source URLs, risk labels, content size and fetch failures are returned in the orchestrator's `skillActivation` result.
 
-This is not yet individual-skill loading: `individualSkillIds` remains empty and `contentLoaded` remains false until a separately approved upstream `SKILL.md` retrieval adapter is implemented. The existing nine agent definitions, database schema, tool permissions, and OmniRoute responsibilities remain unchanged.
+The resolver uses an exact upstream host/release allowlist, validates catalog paths, rejects redirects, applies request timeouts and streaming size limits, truncates per-skill and total prompt content, and caches successful content in memory for a bounded period. Retrieved text is treated as untrusted third-party guidance. Linked resources, scripts, dependencies and external services are not fetched or executed. Skill instructions do not grant tools or permissions.
+
+The existing nine agent definitions, database schema, tool permissions, and OmniRoute responsibilities remain unchanged.
 
 ## Source references
 
