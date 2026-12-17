@@ -470,7 +470,7 @@ async function runLlmPlannerWithBudget(
 
   const errorParts: string[] = [];
 
-  // 1. Primary Planner: Fast OmniRoute Railway (nawak-auto -> groq/llama-3.3-70b-versatile, <= 5s)
+  // 1. Primary Planner: Fast OmniRoute Railway (nawak-auto -> groq/openai/gpt-oss-120b, <= 5s)
   if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
     const omniOut = await callOmniRouteChatCompletion({
       temperature: 0.15,
@@ -511,10 +511,10 @@ async function runLlmPlannerWithBudget(
     errorParts.push('omniroute:NOT_CONFIGURED');
   }
 
-  // 2. Secondary Planner: Valid free-tier Gemini API (GEMINI_MODEL, default gemini-2.5-flash)
+  // 2. Secondary Planner: Valid free-tier Gemini API (GEMINI_MODEL, default gemini-3.5-flash-lite)
   if (serverConfig.geminiApiKey) {
     const geminiCtrl = new AbortController();
-    const geminiTimer = setTimeout(() => geminiCtrl.abort(), 7000);
+    const geminiTimer = setTimeout(() => geminiCtrl.abort(), 13000);
     try {
       const res = await callGeminiTextWithFallback({
         apiKey: serverConfig.geminiApiKey,
@@ -524,7 +524,7 @@ async function runLlmPlannerWithBudget(
         responseMimeType: 'application/json',
         temperature: 0.15,
         signal: geminiCtrl.signal,
-        perModelTimeoutMs: 4500,
+        perModelTimeoutMs: 12000,
       });
       const parsed = parseJsonObjectSafe(res.text);
       if (parsed) {

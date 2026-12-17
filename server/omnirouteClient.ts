@@ -169,12 +169,28 @@ export async function callGeminiTextWithFallback(params: {
     { role: 'user', parts: [{ text: params.prompt.slice(0, 12000) }] },
   ];
 
-  const perModelTimeoutMs = Math.max(1500, Math.min(12000, params.perModelTimeoutMs ?? 6000));
-  let lastError: unknown = null;
+  const perModelTimeoutMs = Math.max(1500, Math.min(20000, params.perModelTimeoutMs ?? 12000));
+  let primaryError: unknown = null;
+  let primaryErrorCode: string | null = null;
+
+  const recordPrimaryGeminiError = (
+    model: string,
+    status: number | null,
+    errForDiag: unknown,
+    code: string
+  ) => {
+    if (!primaryErrorCode || (primaryErrorCode === 'HTTP_404' && code !== 'HTTP_404')) {
+      primaryError = errForDiag;
+      primaryErrorCode = code;
+      recordLlmDiagnosticError('gemini-fallback', model, status, errForDiag);
+    }
+  };
 
   for (const model of serverConfig.geminiFallbackModels) {
     if (params.signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
+      throw primaryError instanceof Error
+        ? primaryError
+        : new DOMException('Aborted', 'AbortError');
     }
 
     const modelCtrl = new AbortController();
@@ -199,14 +215,15 @@ export async function callGeminiTextWithFallback(params: {
         return { text, model };
       }
       console.warn('[gemini] empty text response model=%s', model);
-      recordLlmDiagnosticError('gemini-fallback', model, null, 'EMPTY_RESPONSE');
-      lastError = new Error('EMPTY_RESPONSE');
+      recordPrimaryGeminiError(model, null, new Error('EMPTY_RESPONSE'), 'INVALID_RESPONSE');
     } catch (genErr) {
       const status = extractHttpStatus(genErr);
       const isOuterAborted = Boolean(params.signal?.aborted);
       const isModelTimeout = !isOuterAborted && modelCtrl.signal.aborted;
       const errForDiag = isModelTimeout ? new Error(`TIMEOUT after ${perModelTimeoutMs}ms`) : genErr;
-      const code = recordLlmDiagnosticError('gemini-fallback', model, status, errForDiag);
+      const code = classifyLlmErrorCode(status, errForDiag);
+
+      recordPrimaryGeminiError(model, status, errForDiag, code);
 
       console.warn(
         '[gemini] generateContent failed model=%s code=%s status=%s timeoutMs=%d reason=%s',
@@ -217,13 +234,12 @@ export async function callGeminiTextWithFallback(params: {
         sanitizeLogError(errForDiag)
       );
 
-      lastError = errForDiag;
       if (isOuterAborted) {
-        throw genErr;
+        throw primaryError instanceof Error ? primaryError : genErr;
       }
       // Abort remaining models on auth/permission error (401/403), continue on 404/429/5xx/timeout
       if (status === 401 || status === 403) {
-        throw genErr;
+        throw primaryError instanceof Error ? primaryError : genErr;
       }
     } finally {
       clearTimeout(modelTimer);
@@ -231,7 +247,7 @@ export async function callGeminiTextWithFallback(params: {
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('All Gemini fallback models failed');
+  throw primaryError instanceof Error ? primaryError : new Error('All Gemini fallback models failed');
 }
 
 export interface LlmAttemptResult {
@@ -264,8 +280,20 @@ export async function callOmniRouteChatCompletion(params: {
     Math.max(1500, params.timeoutMs ?? serverConfig.omniRouteTimeoutMs)
   );
 
-  let lastErrorCode = 'REQUEST_FAILED';
-  let lastErrorSummary = 'omniroute:REQUEST_FAILED';
+  let primaryErrorCode: string | null = null;
+  let primaryErrorSummary: string | null = null;
+  const recordPrimaryOmniError = (
+    model: string,
+    status: number | null,
+    errOrReason: unknown,
+    code: string
+  ) => {
+    if (!primaryErrorCode || (primaryErrorCode === 'HTTP_404' && code !== 'HTTP_404')) {
+      primaryErrorCode = code;
+      primaryErrorSummary = `omniroute:${code}`;
+      recordLlmDiagnosticError('omniroute', model, status, errOrReason);
+    }
+  };
 
   for (const model of serverConfig.omniRouteFallbackModels) {
     if (params.signal?.aborted) {
@@ -305,15 +333,14 @@ export async function callOmniRouteChatCompletion(params: {
             choices?: Array<{ message?: { content?: string }; text?: string }>;
           };
         } catch (jsonErr) {
-          const code = recordLlmDiagnosticError('omniroute', model, res.status, jsonErr);
+          const code = classifyLlmErrorCode(res.status, jsonErr);
+          recordPrimaryOmniError(model, res.status, jsonErr, code);
           console.warn(
             '[omniroute] invalid JSON response model=%s status=%d reason=%s',
             model,
             res.status,
             sanitizeLogError(jsonErr)
           );
-          lastErrorCode = code;
-          lastErrorSummary = `omniroute:${code}`;
           continue;
         }
 
@@ -324,10 +351,9 @@ export async function callOmniRouteChatCompletion(params: {
           return { ok: true, text, model: usedModel };
         }
 
-        const code = recordLlmDiagnosticError('omniroute', model, res.status, 'EMPTY_RESPONSE');
+        const code = classifyLlmErrorCode(res.status, 'EMPTY_RESPONSE');
+        recordPrimaryOmniError(model, res.status, 'EMPTY_RESPONSE', code);
         console.warn('[omniroute] empty completion model=%s status=%d', model, res.status);
-        lastErrorCode = code;
-        lastErrorSummary = `omniroute:${code}`;
       } else {
         const errSnippet = await res.text().catch((readErr) => {
           console.warn(
@@ -339,7 +365,8 @@ export async function callOmniRouteChatCompletion(params: {
           return '';
         });
         const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
-        const code = recordLlmDiagnosticError('omniroute', model, res.status, reason);
+        const code = classifyLlmErrorCode(res.status, reason);
+        recordPrimaryOmniError(model, res.status, reason, code);
         console.warn(
           '[omniroute] http failure model=%s status=%d code=%s reason=%s',
           model,
@@ -347,8 +374,6 @@ export async function callOmniRouteChatCompletion(params: {
           code,
           reason
         );
-        lastErrorCode = code;
-        lastErrorSummary = `omniroute:${code}`;
         if (res.status === 401 || res.status === 403) {
           stopModelLoop = true;
         }
@@ -357,7 +382,8 @@ export async function callOmniRouteChatCompletion(params: {
       const status = extractHttpStatus(err);
       const isTimeout = controller.signal.aborted && !params.signal?.aborted;
       const errForDiag = isTimeout ? new Error(`TIMEOUT after ${effectiveTimeoutMs}ms`) : err;
-      const code = recordLlmDiagnosticError('omniroute', model, status, errForDiag);
+      const code = classifyLlmErrorCode(status, errForDiag);
+      recordPrimaryOmniError(model, status, errForDiag, code);
       console.warn(
         '[omniroute] request error model=%s code=%s status=%s timeoutMs=%d reason=%s',
         model,
@@ -366,8 +392,6 @@ export async function callOmniRouteChatCompletion(params: {
         effectiveTimeoutMs,
         sanitizeLogError(errForDiag)
       );
-      lastErrorCode = code;
-      lastErrorSummary = `omniroute:${code}`;
       // Timeout or connection failure hits the same Railway host — stop retrying same host
       stopModelLoop = true;
     } finally {
@@ -382,8 +406,8 @@ export async function callOmniRouteChatCompletion(params: {
 
   return {
     ok: false,
-    errorCode: lastErrorCode,
-    errorSummary: lastErrorSummary,
+    errorCode: primaryErrorCode ?? 'REQUEST_FAILED',
+    errorSummary: primaryErrorSummary ?? 'omniroute:REQUEST_FAILED',
   };
 }
 
@@ -405,8 +429,20 @@ export async function callOpenAiChatCompletion(params: {
   }
 
   const effectiveTimeoutMs = Math.max(2000, Math.min(12000, params.timeoutMs ?? 8000));
-  let lastErrorCode = 'REQUEST_FAILED';
-  let lastErrorSummary = 'openai:REQUEST_FAILED';
+  let primaryErrorCode: string | null = null;
+  let primaryErrorSummary: string | null = null;
+  const recordPrimaryOpenAiError = (
+    model: string,
+    status: number | null,
+    errOrReason: unknown,
+    code: string
+  ) => {
+    if (!primaryErrorCode || (primaryErrorCode === 'HTTP_404' && code !== 'HTTP_404')) {
+      primaryErrorCode = code;
+      primaryErrorSummary = `openai:${code}`;
+      recordLlmDiagnosticError('openai-fallback', model, status, errOrReason);
+    }
+  };
 
   for (const model of serverConfig.openaiFallbackModels) {
     if (params.signal?.aborted) {
@@ -446,15 +482,14 @@ export async function callOpenAiChatCompletion(params: {
             choices?: Array<{ message?: { content?: string }; text?: string }>;
           };
         } catch (jsonErr) {
-          const code = recordLlmDiagnosticError('openai-fallback', model, res.status, jsonErr);
+          const code = classifyLlmErrorCode(res.status, jsonErr);
+          recordPrimaryOpenAiError(model, res.status, jsonErr, code);
           console.warn(
             '[openai] invalid JSON response model=%s status=%d reason=%s',
             model,
             res.status,
             sanitizeLogError(jsonErr)
           );
-          lastErrorCode = code;
-          lastErrorSummary = `openai:${code}`;
           continue;
         }
 
@@ -465,10 +500,9 @@ export async function callOpenAiChatCompletion(params: {
           return { ok: true, text, model: usedModel };
         }
 
-        const code = recordLlmDiagnosticError('openai-fallback', model, res.status, 'EMPTY_RESPONSE');
+        const code = classifyLlmErrorCode(res.status, 'EMPTY_RESPONSE');
+        recordPrimaryOpenAiError(model, res.status, 'EMPTY_RESPONSE', code);
         console.warn('[openai] empty completion model=%s status=%d', model, res.status);
-        lastErrorCode = code;
-        lastErrorSummary = `openai:${code}`;
       } else {
         const errSnippet = await res.text().catch((readErr) => {
           console.warn(
@@ -480,7 +514,8 @@ export async function callOpenAiChatCompletion(params: {
           return '';
         });
         const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
-        const code = recordLlmDiagnosticError('openai-fallback', model, res.status, reason);
+        const code = classifyLlmErrorCode(res.status, reason);
+        recordPrimaryOpenAiError(model, res.status, reason, code);
         console.warn(
           '[openai] http failure model=%s status=%d code=%s reason=%s',
           model,
@@ -488,8 +523,6 @@ export async function callOpenAiChatCompletion(params: {
           code,
           reason
         );
-        lastErrorCode = code;
-        lastErrorSummary = `openai:${code}`;
         if (res.status === 401 || res.status === 403) {
           stopModelLoop = true;
         }
@@ -498,7 +531,8 @@ export async function callOpenAiChatCompletion(params: {
       const status = extractHttpStatus(err);
       const isTimeout = controller.signal.aborted && !params.signal?.aborted;
       const errForDiag = isTimeout ? new Error(`TIMEOUT after ${effectiveTimeoutMs}ms`) : err;
-      const code = recordLlmDiagnosticError('openai-fallback', model, status, errForDiag);
+      const code = classifyLlmErrorCode(status, errForDiag);
+      recordPrimaryOpenAiError(model, status, errForDiag, code);
       console.warn(
         '[openai] request error model=%s code=%s status=%s timeoutMs=%d reason=%s',
         model,
@@ -507,8 +541,6 @@ export async function callOpenAiChatCompletion(params: {
         effectiveTimeoutMs,
         sanitizeLogError(errForDiag)
       );
-      lastErrorCode = code;
-      lastErrorSummary = `openai:${code}`;
       stopModelLoop = true;
     } finally {
       clearTimeout(timer);
@@ -522,8 +554,8 @@ export async function callOpenAiChatCompletion(params: {
 
   return {
     ok: false,
-    errorCode: lastErrorCode,
-    errorSummary: lastErrorSummary,
+    errorCode: primaryErrorCode ?? 'REQUEST_FAILED',
+    errorSummary: primaryErrorSummary ?? 'openai:REQUEST_FAILED',
   };
 }
 
@@ -550,7 +582,7 @@ export async function generateChatCompletion(params: {
   }
   messages.push({ role: 'user', content: params.prompt.slice(0, 12000) });
 
-  // 1. Primary Execution Plane: OmniRoute Railway (nawak-auto -> groq/llama-3.3-70b-versatile, <= 5s)
+  // 1. Primary Execution Plane: OmniRoute Railway (nawak-auto -> groq/openai/gpt-oss-120b, <= 5s)
   const omniOut = await callOmniRouteChatCompletion({
     messages,
     temperature,
@@ -581,11 +613,11 @@ export async function generateChatCompletion(params: {
     omniOut.errorCode || 'FAILED'
   );
 
-  // 2. Secondary Fallback: Server-Side Gemini API (GEMINI_MODEL, default gemini-2.5-flash)
+  // 2. Secondary Fallback: Server-Side Gemini API (GEMINI_MODEL, default gemini-3.5-flash-lite)
   const geminiKey = serverConfig.geminiApiKey;
   if (geminiKey) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
+    const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const geminiResult = await callGeminiTextWithFallback({
         apiKey: geminiKey,
@@ -594,7 +626,7 @@ export async function generateChatCompletion(params: {
         history: params.history,
         temperature,
         signal: controller.signal,
-        perModelTimeoutMs: 6000,
+        perModelTimeoutMs: 12000,
       });
       const latencyMs = Date.now() - start;
       await dataStore.addAuditLog({

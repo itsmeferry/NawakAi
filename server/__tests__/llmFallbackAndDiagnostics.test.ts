@@ -1,10 +1,13 @@
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_OPENAI_MODEL,
   OMNIROUTE_DEFAULT_TIMEOUT_MS,
   OMNIROUTE_MAX_TIMEOUT_MS,
+  VALID_FREE_TIER_GEMINI_MODELS,
   VERIFIED_OMNIROUTE_MODELS,
   hasOpenAiFallbackConfig,
   resolveGeminiFallbackModels,
@@ -50,26 +53,21 @@ afterEach(() => {
 });
 
 describe('server/config valid Gemini, OmniRoute & OpenAI models + timeout', () => {
-  it('defaults GEMINI_MODEL to active free-tier gemini-2.5-flash and rejects gemini-4-hydrogen', () => {
+  it('defaults GEMINI_MODEL to gemini-3.5-flash-lite and keeps only valid free-tier model', () => {
     delete process.env.GEMINI_MODEL;
-    assert.equal(serverConfig.geminiFallbackModel, DEFAULT_GEMINI_MODEL);
-    assert.deepEqual(serverConfig.geminiFallbackModels, [
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-    ]);
-    assert.equal(resolveGeminiModel('gemini-4-hydrogen'), 'gemini-2.5-flash');
-    assert.deepEqual(resolveGeminiFallbackModels('gemini-4-hydrogen'), [
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-    ]);
+    assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash-lite');
+    assert.deepEqual(VALID_FREE_TIER_GEMINI_MODELS, ['gemini-3.5-flash-lite']);
+    assert.equal(serverConfig.geminiFallbackModel, 'gemini-3.5-flash-lite');
+    assert.deepEqual(serverConfig.geminiFallbackModels, ['gemini-3.5-flash-lite']);
+    assert.equal(resolveGeminiModel('gemini-4-hydrogen'), 'gemini-3.5-flash-lite');
+    assert.deepEqual(resolveGeminiFallbackModels('gemini-4-hydrogen'), ['gemini-3.5-flash-lite']);
     assert.deepEqual(resolveGeminiFallbackModels('gemini-2.5-pro'), [
       'gemini-2.5-pro',
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
+      'gemini-3.5-flash-lite',
     ]);
   });
 
-  it('uses verified Railway OmniRoute models and caps timeout <= 5000ms', () => {
+  it('uses verified OmniRoute nawak-auto -> groq/openai/gpt-oss-120b and caps timeout <= 5000ms', () => {
     assert.equal(resolveOmniRouteTimeoutMs(undefined), OMNIROUTE_DEFAULT_TIMEOUT_MS);
     assert.equal(resolveOmniRouteTimeoutMs('30000'), OMNIROUTE_MAX_TIMEOUT_MS);
     assert.equal(resolveOmniRouteTimeoutMs('500'), 2000);
@@ -79,7 +77,7 @@ describe('server/config valid Gemini, OmniRoute & OpenAI models + timeout', () =
     assert.equal(serverConfig.omniRouteTimeoutMs, 5000);
 
     assert.equal(VERIFIED_OMNIROUTE_MODELS.includes('nawak-auto'), true);
-    assert.equal(VERIFIED_OMNIROUTE_MODELS.includes('groq/llama-3.3-70b-versatile'), true);
+    assert.equal(VERIFIED_OMNIROUTE_MODELS.includes('groq/openai/gpt-oss-120b'), true);
     assert.equal(
       (VERIFIED_OMNIROUTE_MODELS as readonly string[]).includes('gemini/gemini-2.5-flash'),
       false
@@ -87,7 +85,13 @@ describe('server/config valid Gemini, OmniRoute & OpenAI models + timeout', () =
 
     const omniModels = resolveOmniRouteFallbackModels('gemini/gemini-2.5-flash');
     assert.equal(omniModels.includes('gemini/gemini-2.5-flash'), false);
-    assert.deepEqual(omniModels, ['nawak-auto', 'groq/llama-3.3-70b-versatile']);
+    assert.equal(omniModels.includes('groq/llama-3.3-70b-versatile'), false);
+    assert.deepEqual(omniModels, ['nawak-auto', 'groq/openai/gpt-oss-120b']);
+
+    assert.deepEqual(resolveOmniRouteFallbackModels('groq/llama-3.3-70b-versatile'), [
+      'nawak-auto',
+      'groq/openai/gpt-oss-120b',
+    ]);
   });
 
   it('resolves OpenAI fallback config and defaults OPENAI_MODEL to gpt-4o-mini', () => {
@@ -108,7 +112,7 @@ describe('server/config valid Gemini, OmniRoute & OpenAI models + timeout', () =
   });
 });
 
-describe('server/omnirouteClient 3-tier routing, sanitization & diagnostics', () => {
+describe('server/omnirouteClient 3-tier routing, sanitization & error preservation', () => {
   it('scrubs bearer tokens and API keys from error logs', () => {
     const cleaned = sanitizeLogError(
       new Error(
@@ -119,6 +123,32 @@ describe('server/omnirouteClient 3-tier routing, sanitization & diagnostics', ()
     assert.equal(cleaned.includes('AIzaSyDummySecretKey'), false);
     assert.equal(cleaned.includes('ghp_abcdef'), false);
     assert.equal(cleaned.includes('[REDACTED]'), true);
+  });
+
+  it('does not overwrite initial HTTP_429 / HTTP_400 error with HTTP_404 from subsequent model', async () => {
+    process.env.OMNIROUTE_API_KEY = 'sk-secret-omniroute-key-should-never-appear';
+    console.warn = () => {};
+
+    let callCount = 0;
+    globalThis.fetch = async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        return new Response('Rate limit reached', { status: 429, statusText: 'Too Many Requests' });
+      }
+      return new Response('Model not found', { status: 404, statusText: 'Not Found' });
+    };
+
+    const res = await callOmniRouteChatCompletion({
+      messages: [{ role: 'user', content: 'halo' }],
+      temperature: 0.2,
+    });
+
+    assert.equal(callCount, 2);
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'HTTP_429');
+    assert.equal(res.errorSummary, 'omniroute:HTTP_429');
+    assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, 'HTTP_429');
+    assert.equal(getLlmDiagnostics().lastLlmErrorCode, 'HTTP_429');
   });
 
   it('logs sanitized HTTP errors without exposing API keys and updates diagnostics snapshot', async () => {
@@ -216,7 +246,7 @@ describe('server/omnirouteClient 3-tier routing, sanitization & diagnostics', ()
     assert.equal(out.routeSource, 'openai-fallback');
     assert.equal(out.model, 'gpt-4o-mini');
     assert.equal(out.text, 'Halo dari OpenAI fallback!');
-    assert.deepEqual(calledModels, ['nawak-auto', 'groq/llama-3.3-70b-versatile', 'gpt-4o-mini']);
+    assert.deepEqual(calledModels, ['nawak-auto', 'groq/openai/gpt-oss-120b', 'gpt-4o-mini']);
     assert.ok(calledUrls.some((u) => u.includes('api.openai.com/v1/chat/completions')));
     assert.ok(warnings.some((w) => w.includes('503')));
     assert.equal(warnings.some((w) => w.includes('sk-proj-secret-openai')), false);
@@ -251,7 +281,7 @@ describe('server/omnirouteClient 3-tier routing, sanitization & diagnostics', ()
   });
 });
 
-describe('server/reasoningEngine & webSearch planner 3-tier fallback & diagnostics', () => {
+describe('server/reasoningEngine, webSearch & runBacktest spacing', () => {
   it('succeeds via OpenAI fallback planner when OmniRoute fails and Gemini is unset', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-valid-shape-test-key-1234567890';
     delete process.env.GEMINI_API_KEY;
@@ -321,5 +351,19 @@ describe('server/reasoningEngine & webSearch planner 3-tier fallback & diagnosti
     assert.ok(warnings.some((w) => w.includes('[omniroute-search]') && w.includes('502')));
     assert.equal(getLlmDiagnostics().lastOpenAiErrorCode, 'HTTP_429');
     assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, 'HTTP_502');
+  });
+
+  it('includes 3000ms delay between scenarios in runBacktest.ts and 12000ms default Gemini timeout', () => {
+    const btSource = fs.readFileSync(
+      path.resolve(path.dirname(new URL(import.meta.url).pathname), '../scripts/runBacktest.ts'),
+      'utf8'
+    );
+    assert.equal(btSource.includes('setTimeout(resolve, 3000)'), true);
+
+    const omniSource = fs.readFileSync(
+      path.resolve(path.dirname(new URL(import.meta.url).pathname), '../omnirouteClient.ts'),
+      'utf8'
+    );
+    assert.equal(omniSource.includes('params.perModelTimeoutMs ?? 12000'), true);
   });
 });

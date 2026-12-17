@@ -529,7 +529,11 @@ async function main() {
 
   const liveResults: LiveCaseResult[] = [];
   if (health.ok) {
-    for (const scenario of scenarios) {
+    for (let i = 0; i < scenarios.length; i += 1) {
+      if (i > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+      const scenario = scenarios[i];
       const { scenarioResult, imageResult } = await runLiveScenario(opts.baseUrl, scenario);
       liveResults.push(scenarioResult);
       if (imageResult) {

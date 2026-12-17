@@ -14,20 +14,18 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 const ephemeralJwtSecret = crypto.randomBytes(32).toString('hex');
 const ephemeralSignedUrlSecret = crypto.randomBytes(32).toString('hex');
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const VALID_FREE_TIER_GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite',
 ] as const;
 
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
 export const VERIFIED_OMNIROUTE_MODELS = [
   'nawak-auto',
-  'groq/llama-3.3-70b-versatile',
+  'groq/openai/gpt-oss-120b',
   'groq/qwen/qwen3-32b',
   'groq/meta-llama/llama-4-maverick-17b-128e-instruct',
-  'groq/openai/gpt-oss-120b',
 ] as const;
 
 export const OMNIROUTE_MIN_TIMEOUT_MS = 2000;
@@ -75,15 +73,19 @@ export function resolveGeminiFallbackModels(primaryModel?: string): string[] {
 
 export function resolveOmniRouteFallbackModels(primaryModel?: string): string[] {
   const candidate = (primaryModel ?? '').trim();
-  if (candidate === 'gemini/gemini-2.5-flash') {
+  const deprecatedOmniModels = new Set([
+    'gemini/gemini-2.5-flash',
+    'groq/llama-3.3-70b-versatile',
+  ]);
+  if (candidate && deprecatedOmniModels.has(candidate)) {
     console.warn(
-      '[config] Ignoring unavailable OMNIROUTE_MODEL=%s; using nawak-auto',
+      '[config] Ignoring deprecated/unavailable OMNIROUTE_MODEL=%s; using nawak-auto',
       candidate
     );
   }
   const safePrimary =
-    candidate && candidate !== 'gemini/gemini-2.5-flash' ? candidate : 'nawak-auto';
-  return Array.from(new Set([safePrimary, 'nawak-auto', 'groq/llama-3.3-70b-versatile']));
+    candidate && !deprecatedOmniModels.has(candidate) ? candidate : 'nawak-auto';
+  return Array.from(new Set([safePrimary, 'nawak-auto', 'groq/openai/gpt-oss-120b']));
 }
 
 export function resolveOpenAiModel(raw?: string): string {
