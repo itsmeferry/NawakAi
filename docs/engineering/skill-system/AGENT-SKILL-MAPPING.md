@@ -16,6 +16,10 @@
 - **QA Reviewer** independently checks outputs and evidence.
 - **Memory & Context Agent** may retain user-approved preferences/context; it is not a general-purpose skill executor.
 
+## Source-of-truth note
+
+The nine-agent roster in this mapping follows the current `AgentRole` union and the nine-role panel in `TasksView.tsx`, corroborated by the nine agent labels in the server orchestrator trace. The broader list in `docs/architecture/agent-orchestration.md` describes an earlier/general specialist capability taxonomy; it should not be interpreted as nine-plus additional runtime agents. Keep those capabilities under the existing nine roles unless the owner explicitly approves a future agent architecture change.
+
 ## Existing nine agents
 
 | Agent | Existing responsibility | AAS relationship |
