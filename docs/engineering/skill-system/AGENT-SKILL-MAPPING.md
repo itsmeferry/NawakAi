@@ -117,9 +117,11 @@ Activation rules:
 7. Memory & Context Agent must respect opt-in, retention and privacy policy; do not persist third-party skill text as user memory.
 8. Voice Interface Agent should delegate non-voice specialist work rather than becoming an additional general coding/research agent.
 
-## Implementation boundary
+## Runtime implementation status
 
-This document defines the mapping and routing design only. It does not change the existing nine agent definitions, runtime code, database schema, or tool permissions. Runtime skill loading/activation is a separate implementation step and must be tested against the existing orchestrator contracts.
+Pack-level task routing is now implemented in `server/skillActivation.ts` and connected to `server/orchestrator.ts` and `server/promptEngine.ts`. The runtime selects up to four relevant pack references, records the primary/supporting agent mapping, injects a bounded routing context into the active system instruction, and returns the activation plan in the orchestrator result.
+
+This is not yet individual-skill loading: `individualSkillIds` remains empty and `contentLoaded` remains false until a separately approved upstream `SKILL.md` retrieval adapter is implemented. The existing nine agent definitions, database schema, tool permissions, and OmniRoute responsibilities remain unchanged.
 
 ## Source references
 
