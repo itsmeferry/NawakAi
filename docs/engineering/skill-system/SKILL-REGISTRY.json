@@ -1,0 +1,198 @@
+{
+  "schema_version": "1.0.0",
+  "system": "NawakAi Engineering Skill System",
+  "upstream": {
+    "name": "Agentic Awesome Skills",
+    "repository": "https://github.com/sickn33/agentic-awesome-skills",
+    "release": "v22.5.0",
+    "catalog_url": "https://github.com/sickn33/agentic-awesome-skills/blob/v22.5.0/CATALOG.md",
+    "index_url": "https://github.com/sickn33/agentic-awesome-skills/blob/v22.5.0/skills_index.json",
+    "specialized_plugins_url": "https://aaskills.tech/plugins/",
+    "catalog_skill_count": 3823,
+    "registry_snapshot": "2026-12-16",
+    "note": "Skill count is the upstream catalog snapshot count; pack counts are per-pack and may overlap."
+  },
+  "integration": {
+    "target": "Google AI Studio / Gemini task-context adaptation",
+    "native_ai_studio_installer": false,
+    "content_strategy": "reference upstream skills and retrieve selected SKILL.md on demand; do not vendor the entire catalog",
+    "activation": "task-scoped"
+  },
+  "packs": [
+    {
+      "id": "aas-web-app-builder",
+      "name": "AAS Web App Builder",
+      "skill_count": 19,
+      "description": "Web/PWA, React, TypeScript, Vite, frontend",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-product-design-studio",
+      "name": "AAS Product Design Studio",
+      "skill_count": 17,
+      "description": "Product UX, interface design, design systems, visual assets",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-security-engineer",
+      "name": "AAS Security Engineer",
+      "skill_count": 12,
+      "description": "Authorized security review, threat modeling, vulnerability analysis, hardening",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-secure-app-builder",
+      "name": "AAS Secure App Builder",
+      "skill_count": 12,
+      "description": "Secure-by-design implementation and feature-level security",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-documents-presentations",
+      "name": "AAS Documents & Presentations",
+      "skill_count": 7,
+      "description": "Technical documentation, reports, office documents and presentations",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-data-analytics-bi",
+      "name": "AAS Data Analytics & Business Intelligence",
+      "skill_count": 16,
+      "description": "Product analytics, SQL, dashboards and experiments",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-agent-mcp-builder",
+      "name": "AAS Agent & MCP Builder",
+      "skill_count": 17,
+      "description": "Agent architecture, MCP, RAG and tool workflows",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-qa-test-automation",
+      "name": "AAS QA & Test Automation",
+      "skill_count": 14,
+      "description": "Unit, integration, E2E and regression testing",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-devops-cloud",
+      "name": "AAS DevOps & Cloud",
+      "skill_count": 18,
+      "description": "CI/CD, cloud infrastructure, build and deployment",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-marketing-seo-growth",
+      "name": "AAS Marketing, SEO & Growth",
+      "skill_count": 17,
+      "description": "Positioning, content, SEO and growth",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-automation-builder",
+      "name": "AAS Automation Builder",
+      "skill_count": 20,
+      "description": "Workflow automation, integrations and triggers",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-observability-incident-response",
+      "name": "AAS Observability & Incident Response",
+      "skill_count": 12,
+      "description": "Logs, metrics, traces, incidents and postmortems",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-python-development",
+      "name": "AAS Python Development",
+      "skill_count": 13,
+      "description": "Python tooling, services, scripts and tests",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-mobile-app-builder",
+      "name": "AAS Mobile App Builder",
+      "skill_count": 19,
+      "description": "Mobile engineering; native Kotlin/Compose compatibility must be checked per skill",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-accessibility-inclusive-ux",
+      "name": "AAS Accessibility & Inclusive UX",
+      "skill_count": 10,
+      "description": "Accessibility and inclusive interaction",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-backend-api-platform",
+      "name": "AAS Backend & API Platform",
+      "skill_count": 19,
+      "description": "API design, backend, auth, contracts and reliability",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-saas-launch-revenue",
+      "name": "AAS SaaS Launch & Revenue",
+      "skill_count": 17,
+      "description": "Packaging, pricing, monetization and launch",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-ai-product-evaluation-ops",
+      "name": "AAS AI Product & Evaluation Ops",
+      "skill_count": 13,
+      "description": "AI feature quality, evaluation, prompt testing and model operations",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-data-engineering-platform",
+      "name": "AAS Data Engineering Platform",
+      "skill_count": 11,
+      "description": "Data pipelines, transformations, embeddings and RAG foundations",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-privacy-compliance-engineering",
+      "name": "AAS Privacy & Compliance Engineering",
+      "skill_count": 6,
+      "description": "Privacy engineering, governance and compliance",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    },
+    {
+      "id": "aas-localization-international-growth",
+      "name": "AAS Localization & International Growth",
+      "skill_count": 12,
+      "description": "Localization, multilingual UX and international growth",
+      "source": "AAS v22.5.0",
+      "activation": "on-demand"
+    }
+  ],
+  "governance": {
+    "preserve_nawakai_architecture": true,
+    "load_all_skills_in_every_prompt": false,
+    "inspect_scripts_before_execution": true,
+    "retain_upstream_attribution": true,
+    "owner_approval_required_for_destructive_or_external_side_effects": true
+  }
+}
