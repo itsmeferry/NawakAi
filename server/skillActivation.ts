@@ -33,13 +33,24 @@ export interface SkillActivationSelection {
   score: number;
 }
 
+export interface SkillActivationResolvedSkill {
+  id: string;
+  name: string;
+  risk: string;
+  packIds: string[];
+  sourceUrl: string;
+  contentChars: number;
+}
+
 export interface SkillActivationPlan {
   sourceVersion: 'v22.5.0';
   taskIntent: 'ngobrol' | 'studio' | 'research' | 'voice';
   activationMode: 'task-scoped';
   selectedPacks: SkillActivationSelection[];
   individualSkillIds: string[];
-  contentLoaded: false;
+  contentLoaded: boolean;
+  resolvedSkills?: SkillActivationResolvedSkill[];
+  failedSkillIds?: string[];
   note: string;
 }
 
