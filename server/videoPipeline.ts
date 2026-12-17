@@ -123,7 +123,17 @@ export async function generateVideoArtifact(params: {
   if (serverConfig.videoModel) {
     payload.model = serverConfig.videoModel;
   }
-  if (params.imageBase64 && /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(params.imageBase64)) {
+  if (params.imageBase64) {
+    const match = params.imageBase64.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
+    const encoded = match?.[2] || '';
+    if (!match || !isStrictBase64(encoded) || encoded.length > Math.ceil(10 * 1024 * 1024 * 4 / 3) + 4) {
+      throw new VideoGenerationError('INVALID_REFERENCE_IMAGE', 'Gambar referensi harus berupa PNG, JPEG, WebP, atau GIF valid dan maksimal 10 MB.', 400);
+    }
+    const referenceBuffer = Buffer.from(encoded, 'base64');
+    const detected = detectImageMimeType(referenceBuffer);
+    if (!detected || detected !== match[1].toLowerCase()) {
+      throw new VideoGenerationError('IMAGE_MIME_MISMATCH', 'Tipe gambar referensi tidak sesuai dengan isi berkas.', 400);
+    }
     payload.image = params.imageBase64;
   }
 
