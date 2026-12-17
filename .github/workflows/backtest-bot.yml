@@ -79,14 +79,20 @@ jobs:
             exit 0
           fi
 
-          SCORE_LINE=$(grep -E "Skor Live Backtest:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 || echo "Skor tidak tersedia")
-          LATENCY_LINE=$(grep -E "Rata-rata Latensi Live:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 || echo "-")
+          SCORE_LINE=$(grep -E "Skor Live Backtest:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 | sed 's/\*//g' || true)
+          LATENCY_LINE=$(grep -E "Rata-rata Latensi Live:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 | sed 's/\*//g' || true)
+          [ -z "$SCORE_LINE" ] && SCORE_LINE="Skor: cek detail di link run"
+          [ -z "$LATENCY_LINE" ] && LATENCY_LINE="Latensi: -"
+
+          STATUS_ICON="✅"
           STATUS_TEXT="Lulus"
           if [ "$BACKTEST_OUTCOME" != "success" ]; then
+            STATUS_ICON="⚠️"
             STATUS_TEXT="Ada Gagal"
           fi
 
-          MESSAGE=$(printf "NawakAi Backtest Bot: %s\n%s\n%s\nRun: https://github.com/%s/actions/runs/%s" \
+          MESSAGE=$(printf "%s NawakAi Backtest Bot: %s\n%s\n%s\nRun: https://github.com/%s/actions/runs/%s" \
+            "$STATUS_ICON" \
             "$STATUS_TEXT" \
             "$SCORE_LINE" \
             "$LATENCY_LINE" \
