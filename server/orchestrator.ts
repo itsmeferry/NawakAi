@@ -188,6 +188,25 @@ export async function runMultiAgentOrchestrator(params: {
     status: 'done',
     durationMs: Math.max(1, Date.now() - tIntent),
   });
+  if (skillActivation.telemetry && skillActivation.quality) {
+    const { telemetry, quality } = skillActivation;
+    trace.push({
+      agent: 'Planner',
+      action: `Skill Intelligence: stack=${quality.stack}; selected=${telemetry.selectedCount}; loaded=${telemetry.loadedCount}; failed=${telemetry.failedCount}; excluded=${telemetry.excludedCount}; conflicts=${telemetry.conflictCount}; relevance=${quality.relevanceScore}%.`,
+      status: quality.status === 'degraded' ? 'retried' : 'done',
+      durationMs: 1,
+    });
+    trace.push({
+      agent: 'QA Reviewer',
+      action: quality.conflicts.length > 0
+        ? `Skill guidance ditahan karena konflik instruksi: ${quality.conflicts.join(' ')}`
+        : quality.excludedSkillIds.length > 0
+          ? `QA skill compatibility mengecualikan: ${quality.excludedSkillIds.join(', ')}.`
+          : 'QA skill compatibility dan batasan aktivasi lolos pemeriksaan.',
+      status: quality.status === 'warning' ? 'retried' : quality.status === 'degraded' ? 'skipped' : 'done',
+      durationMs: 1,
+    });
+  }
 
   const isRegionalOrWalikan = hasRegionalOrWalikanMarkers(params.prompt);
   const autoTemplate = await pickBestAutoTemplate({
