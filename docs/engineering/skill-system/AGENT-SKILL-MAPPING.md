@@ -119,7 +119,7 @@ Activation rules:
 
 ## Runtime implementation status
 
-Pack-level task routing is implemented in `server/skillActivation.ts`; individual skill selection and retrieval are implemented in `server/aasSkillResolver.ts`. The runtime selects up to four relevant packs, ranks individual skills using the task text and pinned metadata, and retrieves at most three matching `SKILL.md` entrypoints from AAS v22.5.0. Loaded IDs, source URLs, risk labels, content size and fetch failures are returned in the orchestrator's `skillActivation` result.
+Pack-level task routing is implemented in `server/skillActivation.ts`; individual skill selection and retrieval are implemented in `server/aasSkillResolver.ts`; stack compatibility, conflict detection, quality evaluation and privacy-minimal telemetry are implemented in `server/skillIntelligence.ts`. The runtime selects up to four relevant packs, ranks individual skills using task text and pinned metadata, checks stack compatibility before retrieval, and retrieves at most three matching `SKILL.md` entrypoints from AAS v22.5.0. Loaded IDs, source URLs, risk labels, content size, excluded IDs, quality status and fetch failures are returned in the orchestrator's `skillActivation` result.
 
 The resolver uses an exact upstream host/release allowlist, validates catalog paths, rejects redirects, applies request timeouts and streaming size limits, truncates per-skill and total prompt content, and caches successful content in memory for a bounded period. Retrieved text is treated as untrusted third-party guidance. Linked resources, scripts, dependencies and external services are not fetched or executed. Skill instructions do not grant tools or permissions.
 
