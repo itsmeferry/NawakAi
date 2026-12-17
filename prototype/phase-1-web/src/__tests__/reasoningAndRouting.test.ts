@@ -7,6 +7,12 @@ import { scrubClientInternalTerms, stripMediaMentionPrefix } from '../services/o
 import type { LibraryItem } from '../types/nawakai';
 import { planSkillActivation } from '../../../../server/skillActivation.ts';
 import { resolveIndividualSkills } from '../../../../server/aasSkillResolver.ts';
+import {
+  assessSkillCompatibility,
+  createSkillUsageTelemetry,
+  detectSkillInstructionConflicts,
+  inferSkillStack,
+} from '../../../../server/skillIntelligence.ts';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -315,5 +321,74 @@ describe('NawakAi Bahasa Walikan Malangan & Bahasa Daerah routing', () => {
     assert.ok(skill);
     assert.equal(skill?.name, 'Bahasa Daerah & Walikan');
     assert.equal(skill?.iconName, 'Languages');
+  });
+});
+
+
+describe('NawakAi Skill Intelligence & Quality Layer', () => {
+  it('detects native Android stack and excludes React Native-only architecture guidance', async () => {
+    const prompt = 'Build native Android Kotlin Jetpack Compose app with navigation and Material 3';
+    const plan = planSkillActivation(prompt, 'studio');
+    const requestedUrls: string[] = [];
+    const mockFetch: typeof fetch = async (input) => {
+      requestedUrls.push(String(input));
+      return new Response('Use platform-native architecture and validate UI state.', {
+        status: 200,
+        headers: { 'content-type': 'text/plain' },
+      });
+    };
+    const resolved = await resolveIndividualSkills(plan, prompt, mockFetch);
+    assert.equal(resolved.plan.quality?.stack, 'android-native');
+    assert.equal(resolved.plan.quality?.excludedSkillIds.includes('react-native-architecture'), true);
+    assert.equal(requestedUrls.some((url) => url.includes('/react-native-architecture/')), false);
+    assert.equal(resolved.plan.quality?.status, 'warning');
+    assert.equal(resolved.plan.telemetry?.excludedCount, 1);
+  });
+
+  it('keeps React Native and Expo guidance for a React Native task without misclassifying it as web React', async () => {
+    const prompt = 'Build a React Native app with Expo navigation and offline-first state';
+    assert.equal(inferSkillStack(prompt), 'react-native');
+    const plan = planSkillActivation(prompt, 'studio');
+    const requestedUrls: string[] = [];
+    const mockFetch: typeof fetch = async (input) => {
+      requestedUrls.push(String(input));
+      return new Response('Use Expo navigation and native modules.', { status: 200 });
+    };
+    const resolved = await resolveIndividualSkills(plan, prompt, mockFetch);
+    assert.equal(resolved.plan.quality?.stack, 'react-native');
+    assert.equal(requestedUrls.some((url) => url.includes('/react-native-architecture/')), true);
+  });
+
+  it('rejects Python-only and React frontend skills from a native Android task', () => {
+    const stack = inferSkillStack('Implement an Android Kotlin Jetpack Compose screen');
+    assert.equal(stack, 'android-native');
+    assert.equal(assessSkillCompatibility({ id: 'python-pro' }, stack).compatible, false);
+    assert.equal(assessSkillCompatibility({ id: 'frontend-developer' }, stack).compatible, false);
+    assert.equal(assessSkillCompatibility({ id: 'mobile-developer' }, stack).compatible, true);
+  });
+
+  it('detects conflicting mandatory instructions before skill context is injected', () => {
+    const conflicts = detectSkillInstructionConflicts([
+      { id: 'skill-a', content: 'Always use npm for package installation.' },
+      { id: 'skill-b', content: 'You must use pnpm for package installation.' },
+    ]);
+    assert.equal(conflicts.length, 1);
+    assert.match(conflicts[0], /Conflicting package manager directives/);
+  });
+
+  it('deduplicates usage telemetry and stores no prompt or raw skill content', () => {
+    const telemetry = createSkillUsageTelemetry({
+      selectedSkillIds: ['mobile-developer', 'mobile-developer', 'test-driven-development'],
+      loadedSkillIds: ['mobile-developer'],
+      failedSkillIds: ['test-driven-development'],
+      excludedSkillIds: ['react-native-architecture'],
+      conflictCount: 0,
+    });
+    assert.equal(telemetry.selectedCount, 2);
+    assert.equal(telemetry.loadedCount, 1);
+    assert.equal(telemetry.failedCount, 1);
+    assert.equal(telemetry.excludedCount, 1);
+    assert.equal('prompt' in telemetry, false);
+    assert.equal('content' in telemetry, false);
   });
 });
