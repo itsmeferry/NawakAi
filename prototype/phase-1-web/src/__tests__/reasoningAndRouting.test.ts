@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.23-beta Android 17 HD Splash & Creative Hubs', () => {
-  it('exposes bumped v0.11.23-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.23-beta');
-    assert.equal(APP_VERSION_CODE, 56);
+describe('NawakAi v0.11.24-beta Zero-Lag GPU Splash & Full-Screen Android 17', () => {
+  it('exposes bumped v0.11.24-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.24-beta');
+    assert.equal(APP_VERSION_CODE, 57);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });

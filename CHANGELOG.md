@@ -26,6 +26,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.24-beta] - 2026-12-18
+
+### Fixed & Changed
+- **Eliminasi Lag/Stuck Android WebView pada Splash Screen (`SplashBoot.tsx`):** Mengganti redraw `<canvas>` 1129×1080 + zoom `14.5x` menjadi komposisi layer GPU `<img>` terpisah (`mascot_eyeless_ultra_hd.png`, `eye_patch_open.png`, `eye_patch_closed.png`) dengan preload + `img.decode()` tuntas sebelum frame 0, skala awal dibatasi maks. `4.5x`, serta crossfade `opacity` + `translate3d()` / `scaleY()` mulus 60/120Hz tanpa bezier CPU redraw.
+- **Urutan Mata Jelas & Perbaikan Overlap `"awakAi"` (`SplashBoot.tsx`):** Memperbaiki urutan menjadi **lirik kanan (`0.00–0.65s`) → lirik kiri (`0.65–1.45s`) → kembali tengah (`1.45–1.85s`) → baru kedip 2× (`1880ms`, jeda `180ms`, `2260ms`) → zoom-out & glow (`2.60–3.30s`) → maskot geser ke kiri penuh sebelum wordmark `NawakAi` tampil dari kanan (`3.20–3.70s`) → loading bar `2.5px` (`3.65–4.70s`) → fade-out `350ms`**.
+- **Full-Screen Mode Sejati Android 17 (`SplashBoot.tsx`, `app/src/main/res/values/styles.xml`, `values-night/styles.xml`, `values-v31/styles.xml`, `nawakai_v4_palette.xml`):** Root splash `fixed inset-0 w-screen h-[100dvh] bg-[#000000] z-[9999]` serta `windowBackground` & `windowSplashScreenBackground` disamakan ke `#000000`.
+- **Versioning (`package.json`, `package-lock.json`, `app/build.gradle.kts`, `intentRouter.ts`, `tokens.ts`, `reasoningAndRouting.test.ts`):** Bumped serentak ke `v0.11.24-beta` (`versionCode = 57`).
+
 ## [0.11.23-beta] - 2026-12-18
 
 ### Added & Changed
