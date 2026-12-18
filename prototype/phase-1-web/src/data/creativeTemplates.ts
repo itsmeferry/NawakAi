@@ -100,7 +100,7 @@ export const STYLE_PRESET_OPTIONS: StylePresetOption[] = [
 
 export interface ImageTemplateItem {
   id: string;
-  category: Exclude<ImageCategory, 'Unggulan'>;
+  category: ImageCategory;
   featured?: boolean;
   title: string;
   styleTag: string;
@@ -132,7 +132,7 @@ export interface ImageTemplateItem {
 export const IMAGE_TEMPLATES: ImageTemplateItem[] = [
   {
     id: 'img-starter-idea',
-    category: 'Desain',
+    category: 'Unggulan',
     featured: true,
     title: 'Mulai dengan sebuah ide atau foto',
     styleTag: 'bebas',
@@ -592,4 +592,67 @@ export function buildFallbackCinematicPrompt(
     `[AUDIO & RITME]`,
     `Ambience ruang halus, transisi ritmis tiap 1.8 detik, diakhiri hold bersih 0.8 detik untuk teks/CTA.`,
   ].join('\n');
+}
+
+export interface OrderedImageCarousel {
+  items: ImageTemplateItem[];
+  categoryStartIndices: Record<ImageCategory, number>;
+  categoryCounts: Record<ImageCategory, number>;
+}
+
+export function buildOrderedImageCarousel(
+  templates: readonly ImageTemplateItem[] = IMAGE_TEMPLATES,
+  categories: readonly ImageCategory[] = IMAGE_CATEGORIES
+): OrderedImageCarousel {
+  const items: ImageTemplateItem[] = [];
+  const categoryStartIndices = {} as Record<ImageCategory, number>;
+  const categoryCounts = {} as Record<ImageCategory, number>;
+
+  for (const cat of categories) {
+    const matching = templates.filter((item) => item.category === cat);
+    categoryStartIndices[cat] = items.length;
+    categoryCounts[cat] = matching.length;
+    items.push(...matching);
+  }
+
+  for (const item of templates) {
+    if (!items.some((existing) => existing.id === item.id)) {
+      items.push(item);
+    }
+  }
+
+  return { items, categoryStartIndices, categoryCounts };
+}
+
+export function getImageCategoryProgress(
+  carousel: OrderedImageCarousel,
+  cardIndex: number
+): { category: ImageCategory; indexInCategory: number; categoryTotal: number } {
+  const clampedIdx = Math.max(0, Math.min(carousel.items.length - 1, cardIndex));
+  const card = carousel.items[clampedIdx];
+  if (!card) {
+    return { category: 'Unggulan', indexInCategory: 0, categoryTotal: 1 };
+  }
+  const category = card.category;
+  const start = carousel.categoryStartIndices[category] ?? 0;
+  const total = Math.max(1, carousel.categoryCounts[category] ?? 1);
+  return {
+    category,
+    indexInCategory: Math.max(0, clampedIdx - start),
+    categoryTotal: total,
+  };
+}
+
+export function stepCategoryBySwipe<T extends string>(
+  categories: readonly T[],
+  current: T,
+  direction: 'prev' | 'next'
+): T {
+  const idx = categories.indexOf(current);
+  if (idx === -1) return categories[0];
+  const nextIdx =
+    direction === 'next'
+      ? Math.min(categories.length - 1, idx + 1)
+      : Math.max(0, idx - 1);
+  return categories[nextIdx];
 }

@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.28-beta` (Build `61`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.29-beta` (Build `62`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.28-beta` / Build `61`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.29-beta` / Build `62`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,11 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.29-beta (Build 62)
+
+- **Penambatan Chatbox Bawah & Stabilitas Keyboard Global (`MainActivity.kt`, `capacitor.config.ts`, `useAndroid17System.ts`, `App.tsx`, `AppShell.tsx`, `NgobrolView.tsx`, `StudioView.tsx`, `StudioWorkspaceView.tsx`, `SettingsViews.tsx`):** Memastikan wrapper root mengisi penuh tinggi viewport (`h-full`) dan `.nawak-composer-dock` tersusun *in-flow* agar chatbox selalu tertambat rapi di dasar layar saat *idle* (tanpa area kosong bawah), mengembalikan fungsionalitas `SystemBars` IME resize tanpa menimpa listener `decorView`, menyingkirkan sementara pill `[Ngobrol | Studio]` saat mengetik, serta menggulirkan *suggestion pills* ke posisi aman tepat di atas chatbox dan keyboard.
+- **Sinkronisasi Swipe Kategori Koleksi Desain & Video (`creativeTemplates.ts`, `ImagesHubView.tsx`, `VideosHubView.tsx`):** Menggabungkan karusel template **Images** ke lintasan berurutan per kategori dan menambahkan gestur swipe lintas kategori di **Videos** sehingga geser kanan/kiri otomatis berpindah kategori dan menggulirkan menu kategori di bagian atas secara sinkron.
 
 ## Pembaruan Terbaru v0.11.28-beta (Build 61)
 

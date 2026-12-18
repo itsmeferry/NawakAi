@@ -28,6 +28,7 @@ import {
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
+import { useKeyboardOpen } from '../hooks/useAndroid17System';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { deriveSmartTitle, useApp } from '../state/AppContext';
@@ -104,8 +105,10 @@ export const StudioView: React.FC = () => {
   const pillMode: 'ngobrol' | 'studio' = pendingMode ?? (route === 'studio' ? 'studio' : 'ngobrol');
   const [selectedCapabilityId, setSelectedCapabilityId] = useState<StudioProjectType | null>(null);
   const studioTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const studioPillsContainerRef = useRef<HTMLDivElement | null>(null);
   const studioLastFocusAtRef = useRef<number>(0);
   const studioManualKeyboardDismissedRef = useRef<boolean>(false);
+  const isKeyboardOpen = useKeyboardOpen();
   const studioBoxRef = useRef<HTMLDivElement | null>(null);
   const capabilityScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -171,20 +174,21 @@ export const StudioView: React.FC = () => {
   useEffect(() => {
     const vv = window.visualViewport;
     let maxSeenHeight = vv?.height ?? window.innerHeight;
-    let lastHeight = maxSeenHeight;
+    let hadShrunkWhileFocused = false;
     const onViewportResize = () => {
       const nextHeight = vv?.height ?? window.innerHeight;
       if (nextHeight > maxSeenHeight) maxSeenHeight = nextHeight;
-      const grewBackBy = nextHeight - lastHeight;
-      if (
-        grewBackBy > 100 &&
-        nextHeight >= maxSeenHeight - 40 &&
-        document.activeElement === studioTextareaRef.current
-      ) {
+      const focusedTextarea = document.activeElement === studioTextareaRef.current;
+      if (focusedTextarea && nextHeight <= maxSeenHeight - 100) {
+        hadShrunkWhileFocused = true;
+      } else if (!focusedTextarea) {
+        hadShrunkWhileFocused = false;
+      }
+      if (hadShrunkWhileFocused && nextHeight >= maxSeenHeight - 40 && focusedTextarea) {
+        hadShrunkWhileFocused = false;
         studioManualKeyboardDismissedRef.current = true;
         studioTextareaRef.current?.blur();
       }
-      lastHeight = nextHeight;
     };
     vv?.addEventListener('resize', onViewportResize);
     window.addEventListener('resize', onViewportResize);
@@ -942,7 +946,7 @@ export const StudioView: React.FC = () => {
           backgroundColor: 'var(--md-background)',
           color: 'var(--md-on-background)',
         }}
-        className="relative flex-1 min-h-0 h-[100dvh] max-h-full overflow-hidden flex flex-col"
+        className="relative flex-1 min-h-0 h-full overflow-hidden flex flex-col"
       >
         {/* Subtle top ambient tint matching NgobrolView */}
         <div
@@ -960,9 +964,10 @@ export const StudioView: React.FC = () => {
           onClick={() => {
             if (openStudioMenu) setOpenStudioMenu(false);
           }}
+          style={{ scrollPaddingBottom: '16px' }}
           className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz nawak-scroll-region"
         >
-          <div className="nawak-chat-column px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)] sm:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+72px)] pb-[calc(11rem+var(--nawak-keyboard-height,0px))] space-y-6">
+          <div className="nawak-chat-column px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)] sm:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+72px)] pb-5 space-y-6">
             {/* Clean Greeting Subtitle */}
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -1067,7 +1072,7 @@ export const StudioView: React.FC = () => {
             </section>
 
             {/* Single Unified Studio Pills Row (Capabilities + Dynamic Pills, Follows Active Theme) */}
-            <div data-no-drawer-swipe="true" className="pt-1 nawak-hide-in-pip">
+            <div ref={studioPillsContainerRef} data-no-drawer-swipe="true" className="pt-1 nawak-hide-in-pip">
               <DynamicSuggestionPills
                 surface="STUDIO"
                 selectedId={activeStudioSuggestionId}
@@ -1103,6 +1108,12 @@ export const StudioView: React.FC = () => {
                         el.setSelectionRange(cap.prompt.length, cap.prompt.length);
                       }
                     });
+                    window.setTimeout(() => {
+                      studioPillsContainerRef.current?.scrollIntoView({
+                        block: 'nearest',
+                        behavior: reducedMotion ? 'auto' : 'smooth',
+                      });
+                    }, 150);
                   },
                 }))}
                 onSelect={(pill) => {
@@ -1120,6 +1131,12 @@ export const StudioView: React.FC = () => {
                       el.setSelectionRange(pill.starterText.length, pill.starterText.length);
                     }
                   });
+                  window.setTimeout(() => {
+                    studioPillsContainerRef.current?.scrollIntoView({
+                      block: 'nearest',
+                      behavior: reducedMotion ? 'auto' : 'smooth',
+                    });
+                  }, 150);
                 }}
               />
             </div>
@@ -1178,8 +1195,15 @@ export const StudioView: React.FC = () => {
             />
 
             <div className="nawak-gpu-layer">
-              {/* Stable Mode Switcher Pill: Ngobrol | Studio (Tidak unmount saat input fokus) */}
-              <div className="flex justify-center mb-2.5">
+              {/* Stable Mode Switcher Pill: Ngobrol | Studio (Menyingkir mulus saat keyboard aktif agar pill saran tidak tertindih) */}
+              <div
+                aria-hidden={isStudioFocused || isKeyboardOpen}
+                className={`flex justify-center transition-[max-height,opacity,margin] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isStudioFocused || isKeyboardOpen
+                    ? 'max-h-0 opacity-0 mb-0 overflow-hidden pointer-events-none'
+                    : 'max-h-12 opacity-100 mb-2.5'
+                }`}
+              >
                 <motion.div
                   role="tablist"
                   aria-label="Ngobrol / Studio"
@@ -1213,6 +1237,7 @@ export const StudioView: React.FC = () => {
                         type="button"
                         role="tab"
                         aria-selected={isActive}
+                        tabIndex={isStudioFocused || isKeyboardOpen ? -1 : 0}
                         onClick={() => handleSelectStudioPillMode(tab.id)}
                         style={{ color: 'var(--md-on-surface)' }}
                         className={`relative z-10 px-3.5 py-1 rounded-full text-[12.5px] font-medium tracking-[0.01em] text-center transition-opacity duration-150 touch-manipulation ${

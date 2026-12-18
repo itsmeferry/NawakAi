@@ -57,6 +57,7 @@ import {
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/demoData';
+import { useKeyboardOpen } from '../hooks/useAndroid17System';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { routeIntent } from '../services/intentRouter';
 import { resolveBffMediaUrl } from '../services/bffClient';
@@ -381,12 +382,14 @@ export const NgobrolView: React.FC = () => {
   const chatSearchInputRef = useRef<HTMLInputElement | null>(null);
 
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
+  const pillsContainerRef = useRef<HTMLDivElement | null>(null);
   const userScrolledUpRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerBoxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lastFocusAtRef = useRef<number>(0);
   const manualKeyboardDismissedRef = useRef<boolean>(false);
+  const isKeyboardOpen = useKeyboardOpen();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -461,6 +464,7 @@ export const NgobrolView: React.FC = () => {
   const greetingName = onboarding.nickname || 'Nawak';
   const hasDraftInput = Boolean(inputText.trim() || attachments.length > 0);
   const showModePill = !hasMessages;
+  const collapseModePillForKeyboard = isComposerFocused || isKeyboardOpen;
 
   useEffect(() => {
     setPendingMode(null);
@@ -522,20 +526,21 @@ export const NgobrolView: React.FC = () => {
   useEffect(() => {
     const vv = window.visualViewport;
     let maxSeenHeight = vv?.height ?? window.innerHeight;
-    let lastHeight = maxSeenHeight;
+    let hadShrunkWhileFocused = false;
     const onViewportResize = () => {
       const nextHeight = vv?.height ?? window.innerHeight;
       if (nextHeight > maxSeenHeight) maxSeenHeight = nextHeight;
-      const grewBackBy = nextHeight - lastHeight;
-      if (
-        grewBackBy > 100 &&
-        nextHeight >= maxSeenHeight - 40 &&
-        document.activeElement === textareaRef.current
-      ) {
+      const focusedTextarea = document.activeElement === textareaRef.current;
+      if (focusedTextarea && nextHeight <= maxSeenHeight - 100) {
+        hadShrunkWhileFocused = true;
+      } else if (!focusedTextarea) {
+        hadShrunkWhileFocused = false;
+      }
+      if (hadShrunkWhileFocused && nextHeight >= maxSeenHeight - 40 && focusedTextarea) {
+        hadShrunkWhileFocused = false;
         manualKeyboardDismissedRef.current = true;
         textareaRef.current?.blur();
       }
-      lastHeight = nextHeight;
     };
     vv?.addEventListener('resize', onViewportResize);
     window.addEventListener('resize', onViewportResize);
@@ -1116,7 +1121,7 @@ export const NgobrolView: React.FC = () => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="relative flex-1 min-h-0 flex flex-col h-[100dvh] max-h-full w-full overflow-hidden"
+      className="relative flex-1 min-h-0 flex flex-col h-full w-full overflow-hidden"
     >
       {/* Subtle top ambient tint */}
       <div
@@ -1497,8 +1502,8 @@ export const NgobrolView: React.FC = () => {
           if (openMoreMsgId) setOpenMoreMsgId(null);
           if (mediaCardMenuId) setMediaCardMenuId(null);
         }}
-        style={{ scrollPaddingBottom: 'calc(176px + var(--nawak-keyboard-height, 0px))' }}
-        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-[calc(11rem+var(--nawak-keyboard-height,0px))] nawak-scroll-160hz nawak-scroll-region"
+        style={{ scrollPaddingBottom: '16px' }}
+        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-4 nawak-scroll-160hz nawak-scroll-region"
       >
         {!hasMessages ? (
           /* Clean Empty Home: Centered Greeting + 2x2 Bento Grid of Recent Chats + '+ Obrolan Baru' */
@@ -1603,6 +1608,7 @@ export const NgobrolView: React.FC = () => {
             {/* Single Unified Dynamic Suggestion Pills Row (Empty Home Only, Follows Active Theme) */}
             {showLightTaskChips && (
               <div
+                ref={pillsContainerRef}
                 data-no-drawer-swipe="true"
                 className="pt-1 nawak-hide-in-pip transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
@@ -1625,6 +1631,12 @@ export const NgobrolView: React.FC = () => {
                         el.setSelectionRange(len, len);
                       }
                     });
+                    window.setTimeout(() => {
+                      pillsContainerRef.current?.scrollIntoView({
+                        block: 'nearest',
+                        behavior: reducedMotion ? 'auto' : 'smooth',
+                      });
+                    }, 150);
                   }}
                 />
               </div>
@@ -3484,12 +3496,12 @@ export const NgobrolView: React.FC = () => {
         {hasMessages && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 nawak-bottom-fade"
+            className="pointer-events-none absolute inset-x-0 -top-8 bottom-0 nawak-bottom-fade"
           />
         )}
         <div
           data-expanded={isComposerExpanded ? 'true' : 'false'}
-          className="nawak-composer-shell nawak-chat-column relative"
+          className="nawak-composer-shell nawak-chat-column relative z-10"
         >
           {/* Floating Scroll-to-Bottom Button anchored smoothly above composer */}
           {hasMessages && (
@@ -3575,9 +3587,16 @@ export const NgobrolView: React.FC = () => {
           />
 
           <div className="nawak-gpu-layer">
-            {/* Stable Mode Switcher Pill: Ngobrol | Studio (Tidak unmount & transparan tanpa fade penghalang) */}
+            {/* Stable Mode Switcher Pill: Ngobrol | Studio (Menyingkir mulus saat keyboard aktif agar pill saran tidak tertindih) */}
             {showModePill && (
-              <div className="flex justify-center mb-2.5">
+              <div
+                aria-hidden={collapseModePillForKeyboard}
+                className={`flex justify-center transition-[max-height,opacity,margin] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  collapseModePillForKeyboard
+                    ? 'max-h-0 opacity-0 mb-0 overflow-hidden pointer-events-none'
+                    : 'max-h-12 opacity-100 mb-2.5'
+                }`}
+              >
                 <motion.div
                   role="tablist"
                   aria-label="Ngobrol / Studio"
@@ -3611,6 +3630,7 @@ export const NgobrolView: React.FC = () => {
                         type="button"
                         role="tab"
                         aria-selected={isActive}
+                        tabIndex={collapseModePillForKeyboard ? -1 : 0}
                         onClick={() => handleSelectPillMode(tab.id)}
                         style={{ color: 'var(--md-on-surface)' }}
                         className={`relative z-10 px-3.5 py-1 rounded-full text-[12.5px] font-medium tracking-[0.01em] text-center transition-opacity duration-150 touch-manipulation ${

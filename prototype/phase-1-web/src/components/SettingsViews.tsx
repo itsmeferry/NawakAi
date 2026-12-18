@@ -3407,7 +3407,7 @@ export const SettingsView: React.FC = () => {
             style={{
               background:
                 'linear-gradient(to top, var(--md-background) 65%, transparent 100%)',
-              bottom: 'var(--nawak-keyboard-height, 0px)',
+              bottom: 'var(--kb-inset, var(--nawak-keyboard-height, 0px))',
               paddingBottom:
                 'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.85rem)',
             }}

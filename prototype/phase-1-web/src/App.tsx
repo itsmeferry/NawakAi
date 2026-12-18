@@ -66,7 +66,7 @@ const NawakRoot: React.FC = () => {
 
   if (!onboarding.completed) {
     return (
-      <div className="nawak-app-reveal min-h-[100dvh] w-full flex flex-col">
+      <div className="nawak-app-reveal h-full w-full flex flex-col overflow-y-auto">
         <OnboardingFlow />
       </div>
     );
@@ -136,7 +136,7 @@ const NawakRoot: React.FC = () => {
     !isCompanionSplitActive && (route === 'ngobrol' || route === 'studio');
 
   return (
-    <div className="nawak-app-reveal min-h-[100dvh] w-full flex flex-col">
+    <div className="nawak-app-reveal h-full w-full flex flex-col overflow-hidden">
       <AppShell>
         <motion.div
           key={isCompanionSplitActive ? 'companion-split' : route}
@@ -155,7 +155,7 @@ const NawakRoot: React.FC = () => {
                 ? { duration: 0.065, ease: [0.2, 0, 0, 1] }
                 : { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
           }
-          className="flex-1 flex flex-col min-w-0 min-h-0 will-change-[opacity,transform]"
+          className="flex-1 h-full flex flex-col min-w-0 min-h-0 will-change-[opacity,transform]"
         >
           <ErrorBoundary key={`eb-${route}`} onResetRoute={() => navigate('home')}>
             {renderActiveRoute()}

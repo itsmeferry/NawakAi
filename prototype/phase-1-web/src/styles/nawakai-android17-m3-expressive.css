@@ -250,11 +250,11 @@ a.nawak-card-surface:active {
   will-change: transform;
 }
 
-/* Transparent Composer Dock aman di atas Edge-to-Edge Nav Bar */
+/* Transparent In-Flow Composer Dock aman di atas Edge-to-Edge Nav Bar & Keyboard */
 .nawak-composer-dock {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
   z-index: 30;
   pointer-events: none;
   background: transparent;

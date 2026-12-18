@@ -47,6 +47,29 @@ export function hideKeyboardIfOpen(): boolean {
   return true;
 }
 
+export function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    return document.documentElement.dataset.keyboardOpen === 'true';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sync = (evt?: Event) => {
+      if (evt instanceof CustomEvent && typeof evt.detail === 'boolean') {
+        setOpen(evt.detail);
+      } else {
+        setOpen(document.documentElement.dataset.keyboardOpen === 'true');
+      }
+    };
+    sync();
+    window.addEventListener('nawakai:keyboardchange', sync);
+    return () => window.removeEventListener('nawakai:keyboardchange', sync);
+  }, []);
+
+  return open;
+}
+
 export function useAndroid17System(options: UseAndroid17Options = {}): Android17SystemState {
   const isNative = Capacitor.isNativePlatform();
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
@@ -92,11 +115,10 @@ export function useAndroid17System(options: UseAndroid17Options = {}): Android17
       const vvTop = vv ? vv.offsetTop : 0;
       const rawVvOverlap = vv ? Math.max(0, Math.round(curH - vv.height - vv.offsetTop)) : 0;
 
-      if (reportedNativeKbHeight === 0 && rawVvOverlap <= 20 && curH > baselineLayoutHeight) {
-        baselineLayoutHeight = curH;
-      } else if (reportedNativeKbHeight === 0 && rawVvOverlap <= 20 && curH > 0) {
-        // Saat rotasi/split-screen mengecil tanpa keyboard aktif
-        baselineLayoutHeight = Math.max(baselineLayoutHeight, curH);
+      if (reportedNativeKbHeight === 0 && rawVvOverlap <= 20 && curH > 0) {
+        if (curH > baselineLayoutHeight || !lastOpenFlag) {
+          baselineLayoutHeight = curH;
+        }
       }
 
       const effectiveKbInset = computeEffectiveKeyboardInset({
@@ -124,6 +146,7 @@ export function useAndroid17System(options: UseAndroid17Options = {}): Android17
       if (anyKbVisible !== lastOpenFlag) {
         lastOpenFlag = anyKbVisible;
         document.documentElement.dataset.keyboardOpen = anyKbVisible ? 'true' : 'false';
+        window.dispatchEvent(new CustomEvent('nawakai:keyboardchange', { detail: anyKbVisible }));
         setIsKeyboardOpen(anyKbVisible);
       }
     };
@@ -180,12 +203,10 @@ export function useAndroid17System(options: UseAndroid17Options = {}): Android17
 
     const unsubscribeNativeInsets = subscribeNativeSystemEvents({
       onWindowInsets: (insets) => {
-        if (isNative && insets.imeBottom > 0 && reportedNativeKbHeight === 0) {
-          reportedNativeKbHeight = Math.max(0, Math.round(insets.imeBottom));
-        } else if (isNative && insets.imeBottom === 0) {
-          reportedNativeKbHeight = 0;
+        if (isNative) {
+          reportedNativeKbHeight = Math.max(0, Math.round(insets.imeBottom || 0));
+          scheduleMeasure();
         }
-        scheduleMeasure();
       },
     });
 

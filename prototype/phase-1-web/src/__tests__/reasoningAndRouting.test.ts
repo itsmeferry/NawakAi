@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.28-beta Splash CSS GPU Bundle & Android 17 Stabilization', () => {
-  it('exposes bumped v0.11.28-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.28-beta');
-    assert.equal(APP_VERSION_CODE, 61);
+describe('NawakAi v0.11.29-beta Keyboard Insets, In-Flow Composer & Category Swipe Sync', () => {
+  it('exposes bumped v0.11.29-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.29-beta');
+    assert.equal(APP_VERSION_CODE, 62);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -290,13 +290,18 @@ describe('NawakAi v0.11.28-beta Splash CSS GPU Bundle & Android 17 Stabilization
 });
 
 import {
+  IMAGE_CATEGORIES,
   IMAGE_TEMPLATES,
+  VIDEO_CATEGORIES,
   VIDEO_TEMPLATES,
   STYLE_PRESET_OPTIONS,
+  buildOrderedImageCarousel,
   formatTemplateBadge,
   buildStructuredTemplatePrompt,
   formatPinCoordinateInstruction,
   buildFallbackCinematicPrompt,
+  getImageCategoryProgress,
+  stepCategoryBySwipe,
 } from '../data/creativeTemplates';
 
 describe('NawakAi Creative Hub templates, pin coordinates & fallback cinematic prompt', () => {
@@ -334,6 +339,30 @@ describe('NawakAi Creative Hub templates, pin coordinates & fallback cinematic p
     const fallback = buildFallbackCinematicPrompt('Kopi tubruk mengepul di meja kayu', '9:16', 'mp4');
     assert.equal(fallback.includes('9:16'), true);
     assert.equal(fallback.includes('60fps'), true);
+  });
+
+  it('orders Koleksi Desain templates cleanly by category and syncs progress + swipe transitions', () => {
+    const carousel = buildOrderedImageCarousel();
+    assert.equal(carousel.items.length, IMAGE_TEMPLATES.length);
+
+    const uniqueIds = new Set(carousel.items.map((item) => item.id));
+    assert.equal(uniqueIds.size, IMAGE_TEMPLATES.length);
+
+    const startUnggulan = getImageCategoryProgress(carousel, 0);
+    assert.equal(startUnggulan.category, 'Unggulan');
+    assert.equal(startUnggulan.indexInCategory, 0);
+
+    const desainStart = carousel.categoryStartIndices['Desain'];
+    const desainFirst = getImageCategoryProgress(carousel, desainStart);
+    assert.equal(desainFirst.category, 'Desain');
+    assert.equal(desainFirst.indexInCategory, 0);
+    assert.equal(desainFirst.categoryTotal, carousel.categoryCounts['Desain']);
+
+    assert.equal(stepCategoryBySwipe(IMAGE_CATEGORIES, 'Unggulan', 'next'), 'Ubah Gaya');
+    assert.equal(stepCategoryBySwipe(IMAGE_CATEGORIES, 'Unggulan', 'prev'), 'Unggulan');
+    assert.equal(stepCategoryBySwipe(VIDEO_CATEGORIES, 'Semua', 'next'), 'Gaya');
+    assert.equal(stepCategoryBySwipe(VIDEO_CATEGORIES, 'Kreator', 'next'), 'Kreator');
+    assert.equal(stepCategoryBySwipe(VIDEO_CATEGORIES, 'Gaya', 'prev'), 'Semua');
   });
 });
 

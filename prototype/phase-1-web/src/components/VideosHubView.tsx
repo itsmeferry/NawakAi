@@ -26,6 +26,8 @@ import {
   VIDEO_TEMPLATES,
   buildStructuredTemplatePrompt,
   formatTemplateBadge,
+  stepCategoryBySwipe,
+  type VideoCategory,
   type VideoTemplateItem,
 } from '../data/creativeTemplates';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
@@ -132,7 +134,11 @@ export const VideosHubView: React.FC = () => {
   const t = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
 
-  const activeCategory = videosHubDraft.activeCategory || 'Semua';
+  const activeCategory: VideoCategory = VIDEO_CATEGORIES.includes(
+    videosHubDraft.activeCategory as VideoCategory
+  )
+    ? (videosHubDraft.activeCategory as VideoCategory)
+    : 'Semua';
   const promptText = videosHubDraft.draftPrompt || '';
   const aspectRatio = videosHubDraft.aspectRatio || '9:16';
   const outputFormat = videosHubDraft.outputFormat || 'mp4';
@@ -211,10 +217,27 @@ export const VideosHubView: React.FC = () => {
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
+    el.style.transition = 'none';
+    el.style.height = '40px';
     const next = Math.min(132, Math.max(40, el.scrollHeight));
     el.style.height = `${next}px`;
   }, [promptText]);
+
+  const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const categoryTabRefs = useRef<Partial<Record<VideoCategory, HTMLButtonElement | null>>>({});
+  const stageSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const btn = categoryTabRefs.current[activeCategory];
+    if (btn) {
+      btn.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+    stageScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeCategory, reducedMotion]);
 
   const filteredTemplates = useMemo(() => {
     if (activeCategory === 'Semua') return VIDEO_TEMPLATES;
@@ -477,7 +500,11 @@ export const VideosHubView: React.FC = () => {
             return (
               <button
                 key={cat}
+                ref={(node) => {
+                  categoryTabRefs.current[cat] = node;
+                }}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   void triggerHapticLight(reducedMotion);
                   updateVideosHubDraft({ activeCategory: cat });
@@ -495,8 +522,41 @@ export const VideosHubView: React.FC = () => {
         </div>
       </header>
 
-      {/* Scrollable Bento Stage */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-52 px-3.5 sm:px-6 pt-4">
+      {/* Scrollable Bento Stage (Supports horizontal swipe across categories) */}
+      <div
+        ref={stageScrollRef}
+        onTouchStart={(e) => {
+          if (e.touches.length !== 1) return;
+          const t0 = e.touches[0];
+          if (t0.clientX <= 28) {
+            stageSwipeStartRef.current = null;
+            return;
+          }
+          stageSwipeStartRef.current = { x: t0.clientX, y: t0.clientY };
+        }}
+        onTouchEnd={(e) => {
+          const start = stageSwipeStartRef.current;
+          stageSwipeStartRef.current = null;
+          if (!start || e.changedTouches.length !== 1) return;
+          const t1 = e.changedTouches[0];
+          const dx = t1.clientX - start.x;
+          const dy = t1.clientY - start.y;
+          if (Math.abs(dx) < 54 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+          const nextCat = stepCategoryBySwipe(
+            VIDEO_CATEGORIES,
+            activeCategory,
+            dx < 0 ? 'next' : 'prev'
+          );
+          if (nextCat !== activeCategory) {
+            void triggerHapticLight(reducedMotion);
+            updateVideosHubDraft({ activeCategory: nextCat });
+          }
+        }}
+        onTouchCancel={() => {
+          stageSwipeStartRef.current = null;
+        }}
+        className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-5 px-3.5 sm:px-6 pt-4"
+      >
         <div className="max-w-6xl mx-auto space-y-5">
           {/* Asymmetric Bento Grid (1 wide 16:9 + 2 portrait 4:5 repeating, 3-4 cols at >=840px) */}
           <div className="grid grid-cols-2 nawak-bento-creative-grid gap-3">

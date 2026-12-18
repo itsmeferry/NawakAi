@@ -1207,7 +1207,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="flex h-full overflow-hidden overflow-x-clip"
+      className="flex flex-1 min-h-0 h-full w-full overflow-hidden overflow-x-clip"
     >
       {/* Tablet/Desktop Persistent Navigation Rail (>= 840px) */}
       {route !== 'voice' && (

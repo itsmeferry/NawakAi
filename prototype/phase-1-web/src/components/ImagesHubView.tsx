@@ -23,8 +23,11 @@ import {
   IMAGE_CATEGORIES,
   IMAGE_TEMPLATES,
   STYLE_PRESET_OPTIONS,
+  buildOrderedImageCarousel,
   buildStructuredTemplatePrompt,
   formatTemplateBadge,
+  getImageCategoryProgress,
+  type ImageCategory,
   type ImageTemplateItem,
 } from '../data/creativeTemplates';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
@@ -188,7 +191,11 @@ export const ImagesHubView: React.FC = () => {
   const t = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
 
-  const activeCategory = imagesHubDraft.activeCategory || 'Unggulan';
+  const activeCategory: ImageCategory = IMAGE_CATEGORIES.includes(
+    imagesHubDraft.activeCategory as ImageCategory
+  )
+    ? (imagesHubDraft.activeCategory as ImageCategory)
+    : 'Unggulan';
   const promptText = imagesHubDraft.draftPrompt || '';
   const aspectRatio = imagesHubDraft.aspectRatio || '1:1';
   const outputFormat = imagesHubDraft.outputFormat || 'image';
@@ -212,20 +219,20 @@ export const ImagesHubView: React.FC = () => {
   const [aspectSheetOpen, setAspectSheetOpen] = useState(false);
   const [formatSheetOpen, setFormatSheetOpen] = useState(false);
 
+  const orderedCarousel = useMemo(() => buildOrderedImageCarousel(), []);
+  const visibleTemplates = orderedCarousel.items;
+
   const carouselRef = useRef<HTMLDivElement | null>(null);
+  const categoryTabRefs = useRef<Partial<Record<ImageCategory, HTMLButtonElement | null>>>({});
+  const activeCategoryRef = useRef<ImageCategory>(activeCategory);
+  activeCategoryRef.current = activeCategory;
+  const activeCardIndexRef = useRef<number>(activeCardIndex);
+  activeCardIndexRef.current = activeCardIndex;
+  const programmaticScrollLockUntilRef = useRef<number>(0);
+  const scrollSyncRafRef = useRef<number | null>(null);
+  const initialSyncedRef = useRef<boolean>(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
-
-  const visibleTemplates = useMemo(() => {
-    if (activeCategory === 'Unggulan') {
-      return IMAGE_TEMPLATES.filter((item) => item.featured || item.id === 'img-starter-idea');
-    }
-    const starter = IMAGE_TEMPLATES[0];
-    const matching = IMAGE_TEMPLATES.filter(
-      (item) => item.id !== starter.id && item.category === activeCategory
-    );
-    return [starter, ...matching];
-  }, [activeCategory]);
 
   const activeTemplate = useMemo(() => {
     if (imagesHubDraft.activeTemplateId) {
@@ -235,6 +242,10 @@ export const ImagesHubView: React.FC = () => {
   }, [imagesHubDraft.activeTemplateId]);
 
   const activeCarouselCard = visibleTemplates[activeCardIndex] ?? visibleTemplates[0] ?? IMAGE_TEMPLATES[0];
+  const categoryProgress = useMemo(
+    () => getImageCategoryProgress(orderedCarousel, activeCardIndex),
+    [orderedCarousel, activeCardIndex]
+  );
 
   // Sync structured chips when active template changes
   useEffect(() => {
@@ -281,19 +292,20 @@ export const ImagesHubView: React.FC = () => {
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
+    el.style.transition = 'none';
+    el.style.height = '40px';
     const nextHeight = Math.min(132, Math.max(40, el.scrollHeight));
     el.style.height = `${nextHeight}px`;
   }, [promptText]);
 
-  const scrollToCard = useCallback((idx: number) => {
+  const scrollToCard = useCallback((idx: number, instant = false) => {
     const el = carouselRef.current;
     if (!el) return;
     const clamped = Math.max(0, Math.min(visibleTemplates.length - 1, idx));
     const card = el.children[clamped] as HTMLElement | undefined;
     if (card) {
       card.scrollIntoView({
-        behavior: reducedMotion ? 'auto' : 'smooth',
+        behavior: instant || reducedMotion ? 'auto' : 'smooth',
         inline: 'center',
         block: 'nearest',
       });
@@ -301,32 +313,72 @@ export const ImagesHubView: React.FC = () => {
     setActiveCardIndex(clamped);
   }, [visibleTemplates.length, reducedMotion]);
 
+  const handleSelectCategoryTab = useCallback((cat: ImageCategory) => {
+    void triggerHapticLight(reducedMotion);
+    programmaticScrollLockUntilRef.current = Date.now() + (reducedMotion ? 80 : 520);
+    updateImagesHubDraft({ activeCategory: cat });
+    const targetIdx = orderedCarousel.categoryStartIndices[cat] ?? 0;
+    scrollToCard(targetIdx, false);
+  }, [orderedCarousel, reducedMotion, scrollToCard, updateImagesHubDraft]);
+
   const handleCarouselScroll = () => {
-    const el = carouselRef.current;
-    if (!el || visibleTemplates.length === 0) return;
-    const center = el.scrollLeft + el.clientWidth / 2;
-    let bestIdx = 0;
-    let bestDist = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < el.children.length; i += 1) {
-      const child = el.children[i] as HTMLElement;
-      const childCenter = child.offsetLeft + child.offsetWidth / 2;
-      const dist = Math.abs(childCenter - center);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
+    if (scrollSyncRafRef.current !== null) return;
+    scrollSyncRafRef.current = window.requestAnimationFrame(() => {
+      scrollSyncRafRef.current = null;
+      const el = carouselRef.current;
+      if (!el || visibleTemplates.length === 0) return;
+      const center = el.scrollLeft + el.clientWidth / 2;
+      let bestIdx = 0;
+      let bestDist = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < el.children.length; i += 1) {
+        const child = el.children[i] as HTMLElement;
+        const childCenter = child.offsetLeft + child.offsetWidth / 2;
+        const dist = Math.abs(childCenter - center);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
       }
-    }
-    if (bestIdx !== activeCardIndex) {
-      setActiveCardIndex(bestIdx);
-    }
+      if (bestIdx !== activeCardIndexRef.current) {
+        setActiveCardIndex(bestIdx);
+      }
+      if (Date.now() >= programmaticScrollLockUntilRef.current) {
+        const nextCat = getImageCategoryProgress(orderedCarousel, bestIdx).category;
+        if (nextCat !== activeCategoryRef.current) {
+          updateImagesHubDraft({ activeCategory: nextCat });
+        }
+      }
+    });
   };
 
   useEffect(() => {
-    setActiveCardIndex(0);
-    if (carouselRef.current) {
-      carouselRef.current.scrollTo({ left: 0, behavior: 'auto' });
+    return () => {
+      if (scrollSyncRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollSyncRafRef.current);
+      }
+    };
+  }, []);
+
+  // Align carousel on first mount if draft restored a non-default category
+  useEffect(() => {
+    if (initialSyncedRef.current) return;
+    initialSyncedRef.current = true;
+    const startIdx = orderedCarousel.categoryStartIndices[activeCategory] ?? 0;
+    if (startIdx > 0) {
+      window.requestAnimationFrame(() => scrollToCard(startIdx, true));
     }
-  }, [activeCategory]);
+  }, [activeCategory, orderedCarousel, scrollToCard]);
+
+  // Smoothly scroll top category pill bar to follow the active category
+  useEffect(() => {
+    const btn = categoryTabRefs.current[activeCategory];
+    if (!btn) return;
+    btn.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [activeCategory, reducedMotion]);
 
   const handleConfirmPickedPhoto = useCallback((photo: PickedPhotoResult) => {
     setAttachedImage({
@@ -619,11 +671,12 @@ export const ImagesHubView: React.FC = () => {
             return (
               <button
                 key={cat}
-                type="button"
-                onClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  updateImagesHubDraft({ activeCategory: cat });
+                ref={(node) => {
+                  categoryTabRefs.current[cat] = node;
                 }}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSelectCategoryTab(cat)}
                 style={{
                   backgroundColor: active ? 'var(--md-primary-container)' : 'transparent',
                   color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)',
@@ -638,7 +691,7 @@ export const ImagesHubView: React.FC = () => {
       </header>
 
       {/* Main Scrollable Stage */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-52">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-5">
         <div className="max-w-6xl mx-auto pt-4 space-y-5">
           {/* Horizontal Snap Carousel with ~12% Side Peek */}
           <div className="space-y-2.5">
@@ -653,7 +706,7 @@ export const ImagesHubView: React.FC = () => {
                 style={{ color: 'var(--md-on-surface-variant)' }}
                 className="text-[11px] font-mono tabular-nums"
               >
-                {activeCardIndex + 1} / {visibleTemplates.length}
+                {categoryProgress.indexInCategory + 1} / {categoryProgress.categoryTotal}
               </span>
             </div>
 

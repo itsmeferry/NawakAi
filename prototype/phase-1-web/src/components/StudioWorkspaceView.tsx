@@ -1632,7 +1632,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="relative flex-1 flex flex-col min-h-0 h-[100dvh] max-h-full overflow-hidden"
+      className="relative flex-1 flex flex-col min-h-0 h-full overflow-hidden"
     >
       {/* Floating Transparent On-Chat Studio Header: [Menu] left + [Files | More] frosted capsule right */}
       <header
@@ -1809,8 +1809,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             <div
               ref={scrollRef}
               onScroll={handleScrollViewport}
-              style={{ scrollPaddingBottom: 'calc(176px + var(--nawak-keyboard-height, 0px))' }}
-              className="relative z-10 flex-1 min-h-0 overflow-y-auto pb-[calc(11rem+var(--nawak-keyboard-height,0px))] nawak-scroll-160hz"
+              style={{ scrollPaddingBottom: '16px' }}
+              className="relative z-10 flex-1 min-h-0 overflow-y-auto pb-4 nawak-scroll-160hz"
             >
               <WorkspaceMessageList
                 messages={messages}
@@ -1869,12 +1869,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               {messages.length > 0 && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-32 nawak-bottom-fade"
+                  className="pointer-events-none absolute inset-x-0 -top-8 bottom-0 nawak-bottom-fade"
                 />
               )}
               <div
                 data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
-                className="nawak-composer-shell nawak-chat-column relative"
+                className="nawak-composer-shell nawak-chat-column relative z-10"
               >
                 {messages.length > 0 && (
                   <button

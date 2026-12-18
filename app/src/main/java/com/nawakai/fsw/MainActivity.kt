@@ -191,13 +191,16 @@ class MainActivity : BridgeActivity() {
     }
 
     private fun attachWindowInsetsBridge() {
+        val webView = bridge?.webView ?: return
         val density = resources.displayMetrics.density.coerceAtLeast(1f)
-        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
-            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { _, insets ->
+            val rootInsets = ViewCompat.getRootWindowInsets(window.decorView) ?: insets
+            val sysBars = rootInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val imeVisible = rootInsets.isVisible(WindowInsetsCompat.Type.ime())
+            val ime = rootInsets.getInsets(WindowInsetsCompat.Type.ime())
             val topDp = (sysBars.top / density).roundToInt()
-            val bottomDp = (sysBars.bottom / density).roundToInt()
-            val imeBottomDp = ((ime.bottom - sysBars.bottom).coerceAtLeast(0) / density).roundToInt()
+            val bottomDp = if (imeVisible) 0 else (sysBars.bottom / density).roundToInt()
+            val imeBottomDp = if (imeVisible) (ime.bottom / density).roundToInt() else 0
             (bridge?.getPlugin("NawakSystemBridge")?.instance as? NawakSystemPlugin)
                 ?.emitWindowInsets(topDp, bottomDp, imeBottomDp)
             insets
