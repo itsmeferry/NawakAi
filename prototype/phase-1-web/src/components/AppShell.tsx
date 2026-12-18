@@ -37,8 +37,14 @@ import type { RouteId } from '../types/nawakai';
 import { downloadArtifactToDevice } from '../utils/downloadArtifact';
 import { COPY, SPEECH_LOCALES } from '../utils/i18n';
 import { copyTextSafely, triggerHapticLight } from '../utils/nativeBridge';
+import {
+  shouldHandleDrawerOpenSwipe,
+  type DrawerSwipeCheckInput,
+} from '../utils/android17Stabilization';
 import { NawakAppIcon } from './MascotAvatar';
 import { OfflineIndicator } from './PWAInstallBanner';
+
+export { shouldHandleDrawerOpenSwipe, type DrawerSwipeCheckInput };
 
 interface GlobalSearchSpeechRecognition {
   lang: string;
@@ -262,29 +268,37 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   }, [drawerOpen]);
 
   const shouldIgnoreDrawerSwipe = (clientX: number, target: EventTarget | null): boolean => {
-    if (!(target instanceof HTMLElement)) return false;
+  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 390;
+  let inIgnoredTarget = false;
+  if (target instanceof HTMLElement) {
     if (
       target.closest(
-        'input, textarea, select, [contenteditable="true"], [data-no-drawer-swipe="true"]'
+        'input, textarea, select, [contenteditable="true"], [role="dialog"], [aria-modal="true"], [data-no-drawer-swipe="true"], .nawak-snap-carousel, [role="tablist"]'
       )
     ) {
-      return true;
-    }
-    if (clientX <= 44) return false;
-    let node: HTMLElement | null = target;
-    while (node) {
-      const style = window.getComputedStyle(node);
-      if (
-        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
-        node.scrollWidth > node.clientWidth + 4 &&
-        node.scrollLeft > 2
-      ) {
-        return true;
+      inIgnoredTarget = true;
+    } else {
+      let node: HTMLElement | null = target;
+      while (node) {
+        const style = window.getComputedStyle(node);
+        if (
+          (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+          node.scrollWidth > node.clientWidth + 4
+        ) {
+          inIgnoredTarget = true;
+          break;
+        }
+        node = node.parentElement;
       }
-      node = node.parentElement;
     }
-    return false;
-  };
+  }
+  return !shouldHandleDrawerOpenSwipe({
+    clientX,
+    viewportWidth: viewportW,
+    maxEdgePx: 28,
+    inIgnoredTarget,
+  });
+};
 
   const beginOpenSwipe = (clientX: number, clientY: number, target: EventTarget | null) => {
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
@@ -1258,7 +1272,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         onTouchEnd={endSwipe}
         onTouchCancel={endSwipe}
         onPointerDown={(e) => {
-          if (e.pointerType === 'mouse' && e.button === 0 && e.clientX <= 72) {
+          if (e.pointerType === 'mouse' && e.button === 0 && e.clientX <= 28) {
             beginOpenSwipe(e.clientX, e.clientY, e.target);
           }
         }}
@@ -2011,7 +2025,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 background:
                   'linear-gradient(to top, var(--md-background) 65%, transparent 100%)',
                 paddingBottom:
-                  'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.85rem)',
+                  'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)) + 0.85rem)',
               }}
               className="shrink-0 px-4 pt-4"
             >

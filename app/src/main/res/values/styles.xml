@@ -12,5 +12,7 @@
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="p">shortEdges</item>
         <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/nawakai_splash_black</item>
         <item name="android:windowSplashScreenIconBackgroundColor" tools:targetApi="s">@color/nawakai_splash_black</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="s">@drawable/splash_empty_icon</item>
+        <item name="android:windowSplashScreenBrandingImage" tools:targetApi="s">@null</item>
     </style>
 </resources>

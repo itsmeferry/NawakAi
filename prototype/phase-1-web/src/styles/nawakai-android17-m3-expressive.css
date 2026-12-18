@@ -9,6 +9,7 @@
   --nawak-inset-bottom: env(safe-area-inset-bottom, 0px);
   --nawak-inset-left: env(safe-area-inset-left, 0px);
   --nawak-inset-right: env(safe-area-inset-right, 0px);
+  --kb-inset: 0px;
   --nawak-keyboard-height: 0px;
 
   /* Material 3 Expressive Spring-Physics Curves (GPU transform/opacity only) */
@@ -263,7 +264,7 @@ a.nawak-card-surface:active {
 .nawak-composer-shell {
   padding-left: calc(14px + var(--nawak-inset-left));
   padding-right: calc(14px + var(--nawak-inset-right));
-  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--nawak-keyboard-height, 0px)) + 12px);
+  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, var(--nawak-keyboard-height, 0px))) + 12px);
 }
 
 .nawak-composer-capsule {
@@ -407,6 +408,7 @@ a.nawak-card-surface:active {
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
   overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }

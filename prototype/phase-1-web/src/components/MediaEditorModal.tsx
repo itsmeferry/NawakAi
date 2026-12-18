@@ -555,7 +555,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
           <div
             style={{
               paddingBottom:
-                'calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)))',
+                'calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)))',
             }}
             className="w-full min-[840px]:w-[360px] shrink-0 flex flex-col gap-3"
           >

@@ -1707,7 +1707,13 @@ export const VoiceView: React.FC = () => {
       </main>
 
       {/* Persistent Bottom Composer */}
-      <footer className="relative z-20 w-full px-4 sm:px-6 pb-3 pt-1 shrink-0">
+      <footer
+        style={{
+          paddingBottom:
+            'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)) + 0.75rem)',
+        }}
+        className="relative z-20 w-full px-4 sm:px-6 pt-1 shrink-0"
+      >
         <div className="max-w-2xl mx-auto space-y-2">
           {cameraAttachment && (
             <div className="flex items-center">

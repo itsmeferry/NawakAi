@@ -301,6 +301,8 @@ export const NgobrolView: React.FC = () => {
     toggleChecklistItemInMessage,
     draftComposerText,
     setDraftComposerText,
+    draftAttachments: attachments,
+    setDraftAttachments: setAttachments,
     activeToolMode,
     setActiveToolMode,
     generatingByConvId,
@@ -321,9 +323,22 @@ export const NgobrolView: React.FC = () => {
     showToast,
   } = useApp();
 
-  const [inputText, setInputText] = useState('');
+  const [inputText, setInputText] = useState<string>(() => {
+    try {
+      return localStorage.getItem('nawakai_ngobrol_draft_text_v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  useEffect(() => {
+    try {
+      if (inputText) localStorage.setItem('nawakai_ngobrol_draft_text_v1', inputText);
+      else localStorage.removeItem('nawakai_ngobrol_draft_text_v1');
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [inputText]);
   const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
-  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [attachSheetOpen, setAttachSheetOpen] = useState(false);
   const [attachSubPanel, setAttachSubPanel] = useState<'none' | 'library'>('none');
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);

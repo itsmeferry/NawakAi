@@ -29,7 +29,17 @@ class MainActivity : BridgeActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                splashScreen.setOnExitAnimationListener { splashScreenView ->
+                    splashScreenView.remove()
+                }
+            } catch (_: Exception) {
+                // Fallback gracefully on OEM skins without standard SplashScreen exit hooks
+            }
+        }
         enableEdgeToEdge()
+        window.setBackgroundDrawableResource(R.color.nawakai_splash_black)
         registerPlugin(NawakSystemPlugin::class.java)
         registerPlugin(NawakVoicePlugin::class.java)
         super.onCreate(savedInstanceState)

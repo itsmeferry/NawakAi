@@ -5,6 +5,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { AppShell } from './components/AppShell';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { HistoryView, LibraryView } from './components/HistoryLibraryView';
 import { HomeView } from './components/HomeView';
 import { ImagesHubView } from './components/ImagesHubView';
@@ -155,7 +156,9 @@ const NawakRoot: React.FC = () => {
           }
           className="flex-1 flex flex-col min-w-0 min-h-0 will-change-[opacity,transform]"
         >
-          {renderActiveRoute()}
+          <ErrorBoundary key={`eb-${route}`} onResetRoute={() => navigate('home')}>
+            {renderActiveRoute()}
+          </ErrorBoundary>
         </motion.div>
       </AppShell>
       {splashOverlay}

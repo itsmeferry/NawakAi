@@ -200,8 +200,36 @@ export const PhotoPickerModal: React.FC<PhotoPickerModalProps> = ({
             </div>
           </div>
 
-          {/* Scrollable Body (Zero backdrop-filter inside scroll area) */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-4 nawak-scroll-160hz">
+          {/* Scrollable Body (Zero backdrop-filter inside scroll area; supports swipe Foto <-> Koleksi) */}
+          <div
+            data-no-drawer-swipe="true"
+            style={{ touchAction: 'pan-y' }}
+            onTouchStart={(e) => {
+              if (e.touches.length !== 1) return;
+              const target = e.currentTarget;
+              target.dataset.tabSwipeX = String(e.touches[0].clientX);
+              target.dataset.tabSwipeY = String(e.touches[0].clientY);
+            }}
+            onTouchEnd={(e) => {
+              if (e.changedTouches.length !== 1) return;
+              const target = e.currentTarget;
+              const sx = Number(target.dataset.tabSwipeX ?? 'NaN');
+              const sy = Number(target.dataset.tabSwipeY ?? 'NaN');
+              if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+              const dx = e.changedTouches[0].clientX - sx;
+              const dy = e.changedTouches[0].clientY - sy;
+              if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+                if (dx < 0 && activeTab === 'foto') {
+                  void triggerHapticLight(reducedMotion);
+                  setActiveTab('koleksi');
+                } else if (dx > 0 && activeTab === 'koleksi') {
+                  void triggerHapticLight(reducedMotion);
+                  setActiveTab('foto');
+                }
+              }
+            }}
+            className="flex-1 min-h-0 overflow-y-auto px-5 pb-4 nawak-scroll-160hz"
+          >
             {activeTab === 'foto' ? (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-2.5">

@@ -194,12 +194,13 @@ export const ImagesHubView: React.FC = () => {
   const outputFormat = imagesHubDraft.outputFormat || 'image';
 
   const [activeCardIndex, setActiveCardIndex] = useState(0);
-  const [attachedImage, setAttachedImage] = useState<{
-    name: string;
-    base64: string;
-    mimeType: string;
-    previewUrl: string;
-  } | null>(null);
+  const attachedImage = imagesHubDraft.attachedImage ?? null;
+  const setAttachedImage = useCallback(
+    (next: typeof attachedImage) => {
+      updateImagesHubDraft({ attachedImage: next });
+    },
+    [updateImagesHubDraft]
+  );
   const [subjectChip, setSubjectChip] = useState<string>('kartu');
   const [styleChipTag, setStyleChipTag] = useState<string>('wrappedup');
   const [isComposerFocused, setIsComposerFocused] = useState(false);
@@ -337,7 +338,7 @@ export const ImagesHubView: React.FC = () => {
     setPhotoPickerOpen(false);
     setCameraModalOpen(false);
     showToast(`Foto "${photo.name}" terpasang.`);
-  }, [showToast]);
+  }, [setAttachedImage, showToast]);
 
   const handleSelectCameraFile = useCallback((file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -624,22 +625,11 @@ export const ImagesHubView: React.FC = () => {
                   updateImagesHubDraft({ activeCategory: cat });
                 }}
                 style={{
+                  backgroundColor: active ? 'var(--md-primary-container)' : 'transparent',
                   color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)',
                 }}
-                className="relative min-h-[38px] px-3.5 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 touch-manipulation transition-colors duration-150"
+                className="relative min-h-[38px] px-3.5 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 touch-manipulation transition-[background-color,color,transform] duration-150 active:scale-95"
               >
-                {active && (
-                  <motion.span
-                    layoutId="images-category-pill"
-                    transition={
-                      reducedMotion
-                        ? { duration: 0 }
-                        : { type: 'spring', stiffness: 420, damping: 32 }
-                    }
-                    style={{ backgroundColor: 'var(--md-primary-container)' }}
-                    className="absolute inset-0 rounded-full"
-                  />
-                )}
                 <span className="relative z-10">{cat}</span>
               </button>
             );
@@ -648,7 +638,7 @@ export const ImagesHubView: React.FC = () => {
       </header>
 
       {/* Main Scrollable Stage */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden nawak-scroll-160hz pb-52">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-52">
         <div className="max-w-6xl mx-auto pt-4 space-y-5">
           {/* Horizontal Snap Carousel with ~12% Side Peek */}
           <div className="space-y-2.5">

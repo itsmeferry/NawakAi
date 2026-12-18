@@ -829,7 +829,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
               paddingTop:
                 'calc(0.75rem + max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)))',
               paddingBottom:
-                'calc(1.25rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)))',
+                'calc(1.25rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)))',
             }}
             className="w-full max-w-[400px] h-full rounded-l-[28px] border-l shadow-2xl flex flex-col overflow-hidden"
           >

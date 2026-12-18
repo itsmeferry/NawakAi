@@ -137,12 +137,13 @@ export const VideosHubView: React.FC = () => {
   const aspectRatio = videosHubDraft.aspectRatio || '9:16';
   const outputFormat = videosHubDraft.outputFormat || 'mp4';
 
-  const [attachedKeyframe, setAttachedKeyframe] = useState<{
-    name: string;
-    base64: string;
-    mimeType: string;
-    previewUrl: string;
-  } | null>(null);
+  const attachedKeyframe = videosHubDraft.attachedKeyframe ?? null;
+  const setAttachedKeyframe = useCallback(
+    (next: typeof attachedKeyframe) => {
+      updateVideosHubDraft({ attachedKeyframe: next });
+    },
+    [updateVideosHubDraft]
+  );
   const [subjectChip, setSubjectChip] = useState<string>('klip sinematik');
   const [styleChipTag, setStyleChipTag] = useState<string>('anime-sinematik');
   const [isComposerFocused, setIsComposerFocused] = useState(false);
@@ -232,7 +233,7 @@ export const VideosHubView: React.FC = () => {
       setCameraModalOpen(false);
       showToast(`Keyframe "${photo.name}" dipasang.`);
     },
-    [showToast]
+    [setAttachedKeyframe, showToast]
   );
 
   const handleSelectCameraFile = useCallback(
@@ -482,22 +483,11 @@ export const VideosHubView: React.FC = () => {
                   updateVideosHubDraft({ activeCategory: cat });
                 }}
                 style={{
+                  backgroundColor: active ? 'var(--md-primary-container)' : 'transparent',
                   color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)',
                 }}
-                className="relative min-h-[38px] px-3.5 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 touch-manipulation transition-colors duration-150"
+                className="relative min-h-[38px] px-3.5 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 touch-manipulation transition-[background-color,color,transform] duration-150 active:scale-95"
               >
-                {active && (
-                  <motion.span
-                    layoutId="videos-category-pill"
-                    transition={
-                      reducedMotion
-                        ? { duration: 0 }
-                        : { type: 'spring', stiffness: 420, damping: 32 }
-                    }
-                    style={{ backgroundColor: 'var(--md-primary-container)' }}
-                    className="absolute inset-0 rounded-full"
-                  />
-                )}
                 <span className="relative z-10">{cat}</span>
               </button>
             );
@@ -506,7 +496,7 @@ export const VideosHubView: React.FC = () => {
       </header>
 
       {/* Scrollable Bento Stage */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden nawak-scroll-160hz pb-52 px-3.5 sm:px-6 pt-4">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-52 px-3.5 sm:px-6 pt-4">
         <div className="max-w-6xl mx-auto space-y-5">
           {/* Asymmetric Bento Grid (1 wide 16:9 + 2 portrait 4:5 repeating, 3-4 cols at >=840px) */}
           <div className="grid grid-cols-2 nawak-bento-creative-grid gap-3">
@@ -514,20 +504,9 @@ export const VideosHubView: React.FC = () => {
               const isHeroWide = idx % 3 === 0;
               const isSelected = videosHubDraft.activeTemplateId === item.id;
               return (
-                <motion.button
+                <button
                   key={item.id}
                   type="button"
-                  initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={
-                    reducedMotion
-                      ? { duration: 0 }
-                      : {
-                          duration: 0.24,
-                          delay: Math.min(idx, 8) * 0.035,
-                          ease: [0.22, 1, 0.36, 1],
-                        }
-                  }
                   onClick={() => handleApplyTemplate(item)}
                   style={{
                     background: item.cardBg,
@@ -561,7 +540,7 @@ export const VideosHubView: React.FC = () => {
                       {item.subtitle} · {item.recommendedRatio}
                     </div>
                   </div>
-                </motion.button>
+                </button>
               );
             })}
           </div>

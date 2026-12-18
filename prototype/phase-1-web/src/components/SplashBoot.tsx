@@ -1,9 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
+import {
+  computeSplashLayoutMetrics,
+  type SplashLayoutInput,
+  type SplashLayoutMetrics,
+} from '../utils/android17Stabilization';
 
-const DURATION = 4900;
-const EXIT_HOLD_MS = 120;
-const EXIT_FADE_MS = 350;
+export { computeSplashLayoutMetrics, type SplashLayoutInput, type SplashLayoutMetrics };
+
+const DURATION = 4600;
+const EXIT_HOLD_MS = 60;
+const EXIT_FADE_MS = 260;
 
 const easeInCubic = (t: number) => t * t * t;
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -14,9 +21,9 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 function sampleBlink(ms: number): number {
-  const closeMs = 95;
-  const holdMs = 80;
-  const openMs = 125;
+  const closeMs = 90;
+  const holdMs = 75;
+  const openMs = 120;
   const total = closeMs + holdMs + openMs;
   if (ms < 0 || ms > total) return 0;
   if (ms < closeMs) return easeInCubic(ms / closeMs);
@@ -32,12 +39,16 @@ function decodeImageElement(img: HTMLImageElement | null): Promise<void> {
         img.addEventListener('load', () => resolve(), { once: true });
         img.addEventListener('error', () => resolve(), { once: true });
       });
-  return readyWait.then(() => {
+  const decoded = readyWait.then(() => {
     if (typeof img.decode === 'function') {
       return img.decode().catch(() => undefined);
     }
     return undefined;
   });
+  return Promise.race([
+    decoded,
+    new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
+  ]);
 }
 
 export const SplashBoot: React.FC = () => {
@@ -74,7 +85,7 @@ export const SplashBoot: React.FC = () => {
       () => {
         if (!cancelled) triggerExit();
       },
-      reducedMotion ? 1200 : 6800
+      reducedMotion ? 900 : 5500
     );
 
     const startSplash = async () => {
@@ -105,7 +116,7 @@ export const SplashBoot: React.FC = () => {
         const fontReadyPromise = document.fonts?.ready
           ? Promise.race([
               document.fonts.ready.catch(() => undefined),
-              new Promise<void>((resolve) => window.setTimeout(resolve, 450)),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 150)),
             ])
           : Promise.resolve();
 
@@ -134,29 +145,25 @@ export const SplashBoot: React.FC = () => {
             bottomLoaderWrap.style.transform = 'translate3d(-50%, 0px, 0)';
             loaderFill.style.transform = 'scaleX(1) translateZ(0)';
           }
-          holdTimer = window.setTimeout(triggerExit, 550);
+          holdTimer = window.setTimeout(triggerExit, 420);
           return;
         }
 
         // Cache layout measurements once on init and viewport resize (zero forced reflow inside rAF)
-        let w = 74;
-        let h = 70.8;
-        let rootW = window.innerWidth;
-        let rootH = window.innerHeight;
-        let marginL = 12;
-        let wmW = 138;
-        let introScale = 11.5;
+        let introScale = 7.4;
         let cx = 75;
 
         const measureLayout = () => {
-          w = mascotActor.offsetWidth || 74;
-          h = mascotActor.offsetHeight || 70.8;
-          rootW = splashRoot.clientWidth || window.innerWidth;
-          rootH = splashRoot.clientHeight || window.innerHeight;
-          marginL = parseFloat(getComputedStyle(wordmarkActor).marginLeft) || 12;
-          wmW = wordmarkActor.offsetWidth || 138;
-          introScale = Math.max(11.5, rootW / (w * 0.56), rootH / (h * 0.58));
-          cx = (wmW + marginL) / 2;
+          const metrics = computeSplashLayoutMetrics({
+            rootW: splashRoot.clientWidth || window.innerWidth,
+            rootH: splashRoot.clientHeight || window.innerHeight,
+            mascotW: mascotActor.offsetWidth || 74,
+            mascotH: mascotActor.offsetHeight || 70.8,
+            wordmarkW: wordmarkActor.offsetWidth || 138,
+            marginLeft: parseFloat(getComputedStyle(wordmarkActor).marginLeft) || 12,
+          });
+          introScale = metrics.introScale;
+          cx = metrics.centerShiftX;
         };
 
         measureLayout();
@@ -182,27 +189,27 @@ export const SplashBoot: React.FC = () => {
           let sc = introScale;
           let rot = 0;
 
-          if (elapsed < 650) {
-            const k = easeInOutSine(elapsed / 650);
+          if (elapsed < 600) {
+            const k = easeInOutSine(elapsed / 600);
             rot = lerp(0, 1.8, k);
             ty = lerp(0, -3, k);
-          } else if (elapsed < 1450) {
-            const k = easeInOutSine((elapsed - 650) / 800);
+          } else if (elapsed < 1340) {
+            const k = easeInOutSine((elapsed - 600) / 740);
             rot = lerp(1.8, -1.8, k);
             ty = lerp(-3, 2, k);
-          } else if (elapsed < 1850) {
-            const k = easeInOutSine((elapsed - 1450) / 400);
+          } else if (elapsed < 1720) {
+            const k = easeInOutSine((elapsed - 1340) / 380);
             rot = lerp(-1.8, 0, k);
             ty = lerp(2, 0, k);
-          } else if (elapsed < 2600) {
+          } else if (elapsed < 2450) {
             rot = 0;
             ty = 0;
-          } else if (elapsed < 3200) {
-            const k = easeOutExpoish((elapsed - 2600) / 600);
+          } else if (elapsed < 3020) {
+            const k = easeOutExpoish((elapsed - 2450) / 570);
             sc = lerp(introScale, 1.0, k);
-            rot = lerp(0, 3.8, Math.sin(k * Math.PI));
-          } else if (elapsed < 3680) {
-            const k = easeOutExpoish((elapsed - 3200) / 480);
+            rot = lerp(0, 3.6, Math.sin(k * Math.PI));
+          } else if (elapsed < 3460) {
+            const k = easeOutExpoish((elapsed - 3020) / 440);
             tx = lerp(cx, 0, k);
             sc = 1.0;
             rot = 0;
@@ -214,36 +221,36 @@ export const SplashBoot: React.FC = () => {
 
           let gxPct = 0;
           let gyPct = 0;
-          if (elapsed < 350) {
-            const k = easeInOutSine(elapsed / 350);
+          if (elapsed < 330) {
+            const k = easeInOutSine(elapsed / 330);
             gxPct = lerp(0, 6.2, k);
             gyPct = lerp(0, -0.6, k);
-          } else if (elapsed < 680) {
+          } else if (elapsed < 630) {
             gxPct = 6.2;
             gyPct = -0.6;
-          } else if (elapsed < 1100) {
-            const k = easeInOutSine((elapsed - 680) / 420);
+          } else if (elapsed < 1030) {
+            const k = easeInOutSine((elapsed - 630) / 400);
             gxPct = lerp(6.2, -6.2, k);
             gyPct = lerp(-0.6, 0.5, k);
-          } else if (elapsed < 1460) {
+          } else if (elapsed < 1360) {
             gxPct = -6.2;
             gyPct = 0.5;
-          } else if (elapsed < 1780) {
-            const k = easeInOutSine((elapsed - 1460) / 320);
+          } else if (elapsed < 1680) {
+            const k = easeInOutSine((elapsed - 1360) / 320);
             gxPct = lerp(-6.2, 0, k);
             gyPct = lerp(0.5, 0, k);
           }
 
           const blinkT = Math.max(
-            sampleBlink(elapsed - 1860),
-            sampleBlink(elapsed - 2300)
+            sampleBlink(elapsed - 1750),
+            sampleBlink(elapsed - 2160)
           );
 
           let wmOpacity = 0;
           let wmX = 12;
           let wmScale = 0.96;
-          if (elapsed >= 3420) {
-            const k = easeOutExpoish(clamp01((elapsed - 3420) / 420));
+          if (elapsed >= 3220) {
+            const k = easeOutExpoish(clamp01((elapsed - 3220) / 400));
             wmOpacity = k;
             wmX = lerp(12, 0, k);
             wmScale = lerp(0.96, 1, k);
@@ -251,12 +258,12 @@ export const SplashBoot: React.FC = () => {
 
           let glowOp = 0;
           let glowScale = 0.86;
-          if (elapsed >= 2550 && elapsed < 3300) {
-            const k = easeInOutSine((elapsed - 2550) / 750);
+          if (elapsed >= 2420 && elapsed < 3120) {
+            const k = easeInOutSine((elapsed - 2420) / 700);
             glowOp = lerp(0, 0.92, k);
             glowScale = lerp(0.86, 1.05, k);
-          } else if (elapsed >= 3300) {
-            const k = easeInOutSine(clamp01((elapsed - 3300) / 1000));
+          } else if (elapsed >= 3120) {
+            const k = easeInOutSine(clamp01((elapsed - 3120) / 960));
             glowOp = lerp(0.92, 0.72, k);
             glowScale = lerp(1.05, 1.0, k);
           }
@@ -264,11 +271,11 @@ export const SplashBoot: React.FC = () => {
           let loaderOpacity = 0;
           let loaderY = 6;
           let loaderScaleX = 0;
-          if (elapsed >= 3760) {
-            const fadeK = easeOutCubic(clamp01((elapsed - 3760) / 240));
+          if (elapsed >= 3520) {
+            const fadeK = easeOutCubic(clamp01((elapsed - 3520) / 220));
             loaderOpacity = fadeK;
             loaderY = lerp(6, 0, fadeK);
-            loaderScaleX = easeInOutCubic(clamp01((elapsed - 3820) / 1020));
+            loaderScaleX = easeInOutCubic(clamp01((elapsed - 3580) / 960));
           }
 
           mascotActor.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
@@ -445,7 +452,8 @@ export const SplashBoot: React.FC = () => {
         ref={bottomLoaderWrapRef}
         aria-hidden="true"
         style={{
-          bottom: 'max(48px, calc(env(safe-area-inset-bottom, 0px) + 32px))',
+          bottom:
+            'max(68px, calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 56px))',
           transform: 'translate3d(-50%, 6px, 0)',
           width: 'clamp(132px, 36vw, 178px)',
           opacity: 0,

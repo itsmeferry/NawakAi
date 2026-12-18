@@ -877,7 +877,7 @@ export const LibraryView: React.FC = () => {
                         loading="lazy"
                         className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
                       />
-                      <span className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md text-white inline-flex items-center justify-center">
+                      <span className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/75 text-white inline-flex items-center justify-center">
                         <Maximize2 className="w-3.5 h-3.5" />
                       </span>
                     </button>
@@ -905,7 +905,7 @@ export const LibraryView: React.FC = () => {
                           })
                         }
                         aria-label="Perbesar video"
-                        className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md text-white inline-flex items-center justify-center"
+                        className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/75 text-white inline-flex items-center justify-center"
                       >
                         <Maximize2 className="w-3.5 h-3.5" />
                       </button>

@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.25-beta Full-Bleed GPU Splash & Zero-Lag Android 17', () => {
-  it('exposes bumped v0.11.25-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.25-beta');
-    assert.equal(APP_VERSION_CODE, 58);
+describe('NawakAi v0.11.26-beta Master Audit & Android 17 Stabilization', () => {
+  it('exposes bumped v0.11.26-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.26-beta');
+    assert.equal(APP_VERSION_CODE, 59);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -336,3 +336,87 @@ describe('NawakAi Creative Hub templates, pin coordinates & fallback cinematic p
     assert.equal(fallback.includes('60fps'), true);
   });
 });
+
+import {
+  computeEffectiveKeyboardInset,
+  computeSplashLayoutMetrics,
+  shouldHandleDrawerOpenSwipe,
+} from '../utils/android17Stabilization';
+
+describe('NawakAi Android 17 stabilization pure helpers', () => {
+  it('computes splash introScale so outer eye corners never clip on narrow 360px portrait viewports', () => {
+    const metrics = computeSplashLayoutMetrics({
+      rootW: 360,
+      rootH: 800,
+      mascotW: 70.2,
+      mascotH: 67.15,
+      wordmarkW: 136,
+      marginLeft: 12,
+    });
+    const eyeBoxWidthPx = 70.2 * 0.564216 * metrics.introScale;
+    assert.equal(metrics.introScale >= 3.2, true);
+    assert.equal(eyeBoxWidthPx <= 360 * 0.84 + 0.5, true);
+    assert.equal(metrics.centerShiftX, 74);
+  });
+
+  it('computes keyboard inset without double-jump on native adjustResize and handles edge-to-edge overlap', () => {
+    // When native adjustResize already resized window by 300px matching 300px IME, residual must be 0
+    assert.equal(
+      computeEffectiveKeyboardInset({
+        isNative: true,
+        reportedNativeKbHeight: 300,
+        baselineLayoutHeight: 800,
+        windowInnerHeight: 500,
+        visualViewportHeight: 500,
+        visualViewportOffsetTop: 0,
+      }),
+      0
+    );
+
+    // When edge-to-edge WebView did not resize innerHeight while IME is 310px, residual compensates cleanly
+    assert.equal(
+      computeEffectiveKeyboardInset({
+        isNative: true,
+        reportedNativeKbHeight: 310,
+        baselineLayoutHeight: 800,
+        windowInnerHeight: 800,
+        visualViewportHeight: 800,
+        visualViewportOffsetTop: 0,
+      }),
+      310
+    );
+
+    // Web/PWA fallback via visualViewport
+    assert.equal(
+      computeEffectiveKeyboardInset({
+        isNative: false,
+        reportedNativeKbHeight: 0,
+        baselineLayoutHeight: 800,
+        windowInnerHeight: 800,
+        visualViewportHeight: 520,
+        visualViewportOffsetTop: 0,
+      }),
+      280
+    );
+  });
+
+  it('restricts drawer open swipe strictly to left edge <= 28px and respects Predictive Back / ignored targets', () => {
+    assert.equal(
+      shouldHandleDrawerOpenSwipe({ clientX: 18, viewportWidth: 390, inIgnoredTarget: false }),
+      true
+    );
+    assert.equal(
+      shouldHandleDrawerOpenSwipe({ clientX: 120, viewportWidth: 390, inIgnoredTarget: false }),
+      false
+    );
+    assert.equal(
+      shouldHandleDrawerOpenSwipe({ clientX: 14, viewportWidth: 390, inIgnoredTarget: true }),
+      false
+    );
+    assert.equal(
+      shouldHandleDrawerOpenSwipe({ clientX: 375, viewportWidth: 390, inIgnoredTarget: false }),
+      false
+    );
+  });
+});
+

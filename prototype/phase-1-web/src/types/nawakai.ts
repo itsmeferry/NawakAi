@@ -149,12 +149,20 @@ export type RouteId =
   | 'profile'
   | 'about';
 
+export interface HubAttachedMedia {
+  name: string;
+  base64: string;
+  mimeType: string;
+  previewUrl: string;
+}
+
 export interface ImagesHubDraftState {
   activeCategory: string;
   draftPrompt: string;
   activeTemplateId: string | null;
   aspectRatio: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
   outputFormat: 'image' | 'webp_anim';
+  attachedImage?: HubAttachedMedia | null;
 }
 
 export interface VideosHubDraftState {
@@ -163,6 +171,7 @@ export interface VideosHubDraftState {
   activeTemplateId: string | null;
   aspectRatio: '16:9' | '9:16' | '1:1';
   outputFormat: 'mp4' | 'webp_clip';
+  attachedKeyframe?: HubAttachedMedia | null;
 }
 
 export type SettingsSection =

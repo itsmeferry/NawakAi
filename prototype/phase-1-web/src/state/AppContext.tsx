@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   INITIAL_CONVERSATIONS,
   INITIAL_LIBRARY,
@@ -14,6 +14,7 @@ import {
   compareSemVer,
   generateLocalAssistantPayload,
 } from '../services/intentRouter';
+import { hideKeyboardIfOpen } from '../hooks/useAndroid17System';
 import { idbGet, idbSet } from '../services/idbStore';
 import {
   MCP_TOOLS_CATALOG,
@@ -460,6 +461,8 @@ interface AppContextValue {
 
   draftComposerText: string;
   setDraftComposerText: (text: string) => void;
+  draftAttachments: AttachmentItem[];
+  setDraftAttachments: React.Dispatch<React.SetStateAction<AttachmentItem[]>>;
   activeToolMode: ComposerToolMode | null;
   setActiveToolMode: (mode: ComposerToolMode | null) => void;
   generatingByConvId: Record<string, boolean>;
@@ -580,6 +583,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studioViewMode, setStudioViewMode] = useState<'list' | 'workspace'>('list');
   const [splashDone, setSplashDone] = useState(false);
   const [draftComposerText, setDraftComposerText] = useState('');
+  const [draftAttachments, setDraftAttachments] = useState<AttachmentItem[]>([]);
   const [activeToolMode, setActiveToolMode] = useState<ComposerToolMode | null>(null);
   const [generatingByConvId, setGeneratingByConvId] = useState<Record<string, boolean>>({});
   const [generatingToolModeByConvId, setGeneratingToolModeByConvId] = useState<
@@ -667,7 +671,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   });
 
+  // Defer heavy IndexedDB reads until splash screen finishes so startup stays 60/120fps
   useEffect(() => {
+    if (!splashDone) return;
     let active = true;
     void idbGet<ImagesHubDraftState>('creative_images_draft_v1').then((stored) => {
       if (active && stored) {
@@ -688,13 +694,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       active = false;
     };
-  }, []);
+  }, [splashDone]);
 
-  const updateImagesHubDraft = (patch: Partial<ImagesHubDraftState>) => {
+  const updateImagesHubDraft = useCallback((patch: Partial<ImagesHubDraftState>) => {
     setImagesHubDraft((prev) => {
       const next = { ...prev, ...patch };
       try {
-        localStorage.setItem('nawakai_images_draft_v1', JSON.stringify(next));
+        const compact: ImagesHubDraftState = {
+          activeCategory: next.activeCategory,
+          draftPrompt: next.draftPrompt,
+          activeTemplateId: next.activeTemplateId,
+          aspectRatio: next.aspectRatio,
+          outputFormat: next.outputFormat,
+        };
+        localStorage.setItem('nawakai_images_draft_v1', JSON.stringify(compact));
       } catch {
         // Ignore storage errors
       }
@@ -707,13 +720,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }, 350);
       return next;
     });
-  };
+  }, []);
 
-  const updateVideosHubDraft = (patch: Partial<VideosHubDraftState>) => {
+  const updateVideosHubDraft = useCallback((patch: Partial<VideosHubDraftState>) => {
     setVideosHubDraft((prev) => {
       const next = { ...prev, ...patch };
       try {
-        localStorage.setItem('nawakai_videos_draft_v1', JSON.stringify(next));
+        const compact: VideosHubDraftState = {
+          activeCategory: next.activeCategory,
+          draftPrompt: next.draftPrompt,
+          activeTemplateId: next.activeTemplateId,
+          aspectRatio: next.aspectRatio,
+          outputFormat: next.outputFormat,
+        };
+        localStorage.setItem('nawakai_videos_draft_v1', JSON.stringify(compact));
       } catch {
         // Ignore storage errors
       }
@@ -726,7 +746,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }, 350);
       return next;
     });
-  };
+  }, []);
 
   const registerBackInterceptor = (handler: () => boolean) => {
     backInterceptorsRef.current.add(handler);
@@ -849,8 +869,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // 1) Lightweight native listeners registered immediately (insets, deep links, resume)
   useEffect(() => {
+    const unsubscribeNative = subscribeNativeSystemEvents({
+      onDynamicColor: (colors) => {
+        if (colors.available && colors.seedHex) {
+          setNativeDynamicSeedHex(colors.seedHex);
+        }
+      },
+      onWindowInsets: (insets) => {
+        document.documentElement.style.setProperty('--native-nav-top', `${insets.top}px`);
+        document.documentElement.style.setProperty('--native-nav-bottom', `${insets.bottom}px`);
+        document.documentElement.style.setProperty('--native-ime-bottom', `${insets.imeBottom}px`);
+      },
+      onOtaProgress: (evt) => {
+        setOtaProgress(evt);
+        if (evt.status === 'downloading') {
+          setIsDownloadingUpdate(true);
+        } else if (
+          evt.status === 'installing' ||
+          evt.status === 'permission_required' ||
+          evt.status === 'error'
+        ) {
+          setIsDownloadingUpdate(false);
+        }
+      },
+    });
+
+    const unsubscribeVoiceShortcut = subscribeVoiceHardwareEvents({
+      onVoiceShortcutLaunched: () => {
+        setDrawerOpen(false);
+        setAccountSheetOpen(false);
+        setSettingsDetailOpen(false);
+        setRoute('voice');
+      },
+    });
+
+    const unsubscribeAppResume = subscribeAppResume(() => {
+      void warmUpServer();
+    });
+
+    return () => {
+      unsubscribeNative();
+      unsubscribeVoiceShortcut();
+      unsubscribeAppResume();
+    };
+  }, []);
+
+  // 2) Heavy background pre-warming (IDB cache, Monet sync, OmniRoute, BFF) deferred until splash finishes
+  useEffect(() => {
+    if (!splashDone) return;
     let cancelled = false;
+
     void loadCachedOmniRouteState().then((cached) => {
       if (!cancelled) setOmniRouteState(cached);
     });
@@ -873,41 +943,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
-    const unsubscribeNative = subscribeNativeSystemEvents({
-      onDynamicColor: (colors) => {
-        if (colors.available && colors.seedHex) {
-          setNativeDynamicSeedHex(colors.seedHex);
-        }
-      },
-      onWindowInsets: (insets) => {
-        document.documentElement.style.setProperty('--native-nav-top', `${insets.top}px`);
-        document.documentElement.style.setProperty('--native-nav-bottom', `${insets.bottom}px`);
-        document.documentElement.style.setProperty('--native-ime-bottom', `${insets.imeBottom}px`);
-      },
-      onOtaProgress: (evt) => {
-        setOtaProgress(evt);
-        if (evt.status === 'downloading') {
-          setIsDownloadingUpdate(true);
-        } else if (evt.status === 'installing' || evt.status === 'permission_required' || evt.status === 'error') {
-          setIsDownloadingUpdate(false);
-        }
-      },
-    });
-
-    const unsubscribeVoiceShortcut = subscribeVoiceHardwareEvents({
-      onVoiceShortcutLaunched: () => {
-        setDrawerOpen(false);
-        setAccountSheetOpen(false);
-        setSettingsDetailOpen(false);
-        setRoute('voice');
-      },
-    });
-
-    // Silent warm-up immediately on app open & every foreground resume
     void warmUpServer(true);
-    const unsubscribeAppResume = subscribeAppResume(() => {
-      void warmUpServer();
-    });
 
     const win =
       typeof window !== 'undefined'
@@ -921,23 +957,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const idleId = win.requestIdleCallback(() => void runIdleWarmup());
       return () => {
         cancelled = true;
-        unsubscribeNative();
-        unsubscribeVoiceShortcut();
-        unsubscribeAppResume();
         win.cancelIdleCallback?.(idleId);
       };
     }
 
-    const tid = globalThis.setTimeout(() => void runIdleWarmup(), 800);
+    const tid = globalThis.setTimeout(() => void runIdleWarmup(), 300);
     return () => {
       cancelled = true;
-      unsubscribeNative();
-      unsubscribeVoiceShortcut();
-      unsubscribeAppResume();
       globalThis.clearTimeout(tid);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [splashDone]);
 
   const activeThemeResolved: 'light' | 'dark' =
     persisted.onboarding.themeMode === 'system'
@@ -1065,6 +1095,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const goBack = (): boolean => {
+    if (hideKeyboardIfOpen()) {
+      return true;
+    }
     const interceptors = Array.from(backInterceptorsRef.current);
     for (let i = interceptors.length - 1; i >= 0; i -= 1) {
       if (interceptors[i]()) {
@@ -3284,6 +3317,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         bumpHabitSignal,
         draftComposerText,
         setDraftComposerText,
+        draftAttachments,
+        setDraftAttachments,
         activeToolMode,
         setActiveToolMode,
         generatingByConvId,

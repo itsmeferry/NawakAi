@@ -153,8 +153,30 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
           )}
         </div>
 
-        {/* Center Media Canvas */}
-        <div className="flex-1 min-h-0 flex items-center justify-center px-4 py-2 overflow-hidden">
+        {/* Center Media Canvas (supports vertical swipe to dismiss & native pinch-zoom) */}
+        <div
+          style={{ touchAction: 'pan-y pinch-zoom' }}
+          onTouchStart={(e) => {
+            if (e.touches.length !== 1) return;
+            const target = e.currentTarget;
+            target.dataset.touchStartX = String(e.touches[0].clientX);
+            target.dataset.touchStartY = String(e.touches[0].clientY);
+          }}
+          onTouchEnd={(e) => {
+            if (e.changedTouches.length !== 1) return;
+            const target = e.currentTarget;
+            const sx = Number(target.dataset.touchStartX ?? 'NaN');
+            const sy = Number(target.dataset.touchStartY ?? 'NaN');
+            if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+            const dx = e.changedTouches[0].clientX - sx;
+            const dy = e.changedTouches[0].clientY - sy;
+            if (Math.abs(dy) > 76 && Math.abs(dy) > Math.abs(dx) * 1.35) {
+              void triggerHapticLight(reducedMotion);
+              onClose();
+            }
+          }}
+          className="flex-1 min-h-0 flex items-center justify-center px-4 py-2 overflow-hidden"
+        >
           {isVideo ? (
             <motion.video
               initial={reducedMotion ? false : { scale: 0.95, opacity: 0 }}
