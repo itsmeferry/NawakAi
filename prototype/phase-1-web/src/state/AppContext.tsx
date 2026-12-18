@@ -424,7 +424,24 @@ interface AppContextValue {
     attachments?: AttachmentItem[],
     simulateError?: boolean,
     toolMode?: ComposerToolMode | null,
-    suggestionId?: string
+    suggestionId?: string,
+    options?: {
+      templateBadge?: string;
+      referenceThumbnailUrl?: string;
+      aspectRatio?: '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
+      outputFormat?: 'image' | 'webp_anim' | 'mp4' | 'webp_clip';
+    }
+  ) => void;
+  updateChatMessageImage: (
+    conversationId: string,
+    messageId: string,
+    update: {
+      url: string;
+      downloadUrl: string;
+      previewDataUrl?: string;
+      title?: string;
+      aspectRatio?: string;
+    }
   ) => void;
   retryLastMessage: (conversationId: string) => void;
   regenerateAssistantMessage: (conversationId: string, messageId: string) => void;
@@ -446,6 +463,7 @@ interface AppContextValue {
   activeToolMode: ComposerToolMode | null;
   setActiveToolMode: (mode: ComposerToolMode | null) => void;
   generatingByConvId: Record<string, boolean>;
+  generatingToolMode: ComposerToolMode | null;
   isGeneratingReply: boolean;
   liveThinkingSteps: ThinkingStep[];
   activeThinkingStepIndex: number;
@@ -564,6 +582,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [draftComposerText, setDraftComposerText] = useState('');
   const [activeToolMode, setActiveToolMode] = useState<ComposerToolMode | null>(null);
   const [generatingByConvId, setGeneratingByConvId] = useState<Record<string, boolean>>({});
+  const [generatingToolModeByConvId, setGeneratingToolModeByConvId] = useState<
+    Record<string, ComposerToolMode | null>
+  >({});
   const [thinkingStepsByConvId, setThinkingStepsByConvId] = useState<Record<string, ThinkingStep[]>>({});
   const [activeStepIdxByConvId, setActiveStepIdxByConvId] = useState<Record<string, number>>({});
   const [habitVersion, setHabitVersion] = useState(0);
@@ -578,6 +599,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const replyAbortByConvRef = useRef<Record<string, AbortController>>({});
   const cloneTimersRef = useRef<number[]>([]);
   const toastTimerRef = useRef<number | null>(null);
+  const imagesDraftTimerRef = useRef<number | null>(null);
+  const videosDraftTimerRef = useRef<number | null>(null);
   const guardPushedRef = useRef<boolean>(false);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -675,7 +698,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch {
         // Ignore storage errors
       }
-      void idbSet('creative_images_draft_v1', next);
+      if (imagesDraftTimerRef.current !== null) {
+        window.clearTimeout(imagesDraftTimerRef.current);
+      }
+      imagesDraftTimerRef.current = window.setTimeout(() => {
+        imagesDraftTimerRef.current = null;
+        void idbSet('creative_images_draft_v1', next);
+      }, 350);
       return next;
     });
   };
@@ -688,7 +717,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch {
         // Ignore storage errors
       }
-      void idbSet('creative_videos_draft_v1', next);
+      if (videosDraftTimerRef.current !== null) {
+        window.clearTimeout(videosDraftTimerRef.current);
+      }
+      videosDraftTimerRef.current = window.setTimeout(() => {
+        videosDraftTimerRef.current = null;
+        void idbSet('creative_videos_draft_v1', next);
+      }, 350);
       return next;
     });
   };
@@ -726,6 +761,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       delete next[convId];
       return next;
     });
+    setGeneratingToolModeByConvId((prev) => {
+      if (!(convId in prev)) return prev;
+      const next = { ...prev };
+      delete next[convId];
+      return next;
+    });
     setThinkingStepsByConvId((prev) => {
       if (!(convId in prev)) return prev;
       const next = { ...prev };
@@ -758,6 +799,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       replyAbortByConvRef.current = {};
       clearCloneTimers();
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (imagesDraftTimerRef.current !== null) window.clearTimeout(imagesDraftTimerRef.current);
+      if (videosDraftTimerRef.current !== null) window.clearTimeout(videosDraftTimerRef.current);
     };
   }, []);
 
@@ -1576,6 +1619,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     replaceMessageId?: string;
     historyOverride?: { role: 'user' | 'assistant'; content: string }[];
     suggestionId?: string;
+    aspectRatio?: '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
+    outputFormat?: 'image' | 'webp_anim' | 'mp4' | 'webp_clip';
   }) => {
     const convId = params.conversationId;
     clearConvReplyTimers(convId);
@@ -1594,6 +1639,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setThinkingStepsByConvId((prev) => ({ ...prev, [convId]: liveSteps }));
     setActiveStepIdxByConvId((prev) => ({ ...prev, [convId]: 0 }));
+    setGeneratingToolModeByConvId((prev) => ({ ...prev, [convId]: params.toolMode ?? null }));
     setGeneratingByConvId((prev) => ({ ...prev, [convId]: true }));
 
     const stepDelay = reducedMotion ? 140 : 420;
@@ -1669,6 +1715,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           history: historyTurns,
           attachments: params.attachments,
           toolMode: params.toolMode,
+          aspectRatio: params.aspectRatio,
+          outputFormat: params.outputFormat,
           settings: persisted.settings,
           language: resolveLanguage(persisted.onboarding.language),
           nickname: persisted.onboarding.nickname,
@@ -1720,6 +1768,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           generatedVideoUrl: result.generatedVideoUrl,
           generatedVideoDownloadUrl: result.generatedVideoDownloadUrl,
           generatedVideoPosterUrl: result.generatedVideoPosterUrl,
+          mediaAspectRatio: result.mediaAspectRatio || params.aspectRatio,
+          mediaOutputFormat: result.mediaOutputFormat || params.outputFormat,
+          cinematicPromptCard: result.cinematicPromptCard,
           citations: result.citations,
           isPreview: result.routeSource === 'local-offline',
           isError: Boolean(result.isError),
@@ -1841,7 +1892,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     attachments: AttachmentItem[] = [],
     simulateError = false,
     toolMode?: ComposerToolMode | null,
-    suggestionId?: string
+    suggestionId?: string,
+    options?: {
+      templateBadge?: string;
+      referenceThumbnailUrl?: string;
+      aspectRatio?: '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
+      outputFormat?: 'image' | 'webp_anim' | 'mp4' | 'webp_clip';
+    }
   ) => {
     const SKILL_MAP: Record<string, ComposerToolMode> = {
       risetweb: 'research',
@@ -1874,6 +1931,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .filter((m) => !m.isError)
       .slice(-6)
       .map((m) => ({ role: m.role, content: m.content }));
+    const autoRefThumb =
+      options?.referenceThumbnailUrl ||
+      attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl))?.previewDataUrl;
 
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}-u`,
@@ -1882,6 +1942,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: now,
       attachments: attachments.length > 0 ? attachments : undefined,
       toolMode: effectiveTool ?? null,
+      templateBadge: options?.templateBadge,
+      referenceThumbnailUrl: autoRefThumb,
+      mediaAspectRatio: options?.aspectRatio,
+      mediaOutputFormat: options?.outputFormat,
     };
 
     setPersisted((prev) => ({
@@ -1913,7 +1977,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       simulateError,
       historyOverride: priorHistory,
       suggestionId,
+      aspectRatio: options?.aspectRatio,
+      outputFormat: options?.outputFormat,
     });
+  };
+
+  const updateChatMessageImage: AppContextValue['updateChatMessageImage'] = (
+    conversationId,
+    messageId,
+    update
+  ) => {
+    setPersisted((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) =>
+        c.id !== conversationId
+          ? c
+          : {
+              ...c,
+              updatedAt: 'Baru saja',
+              messages: c.messages.map((m) =>
+                m.id !== messageId
+                  ? m
+                  : {
+                      ...m,
+                      generatedImageUrl: update.url,
+                      generatedImageDownloadUrl: update.downloadUrl,
+                      generatedImagePreviewDataUrl:
+                        update.previewDataUrl ?? m.generatedImagePreviewDataUrl,
+                      imagePreviewLabel: update.title ?? m.imagePreviewLabel,
+                      mediaAspectRatio: update.aspectRatio ?? m.mediaAspectRatio,
+                    }
+              ),
+            }
+      ),
+    }));
   };
 
   const cancelReplyGeneration = (conversationId?: string) => {
@@ -3177,6 +3274,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteConversation,
         deleteConversations,
         sendMessageToConversation,
+        updateChatMessageImage,
         retryLastMessage,
         regenerateAssistantMessage,
         editUserMessageAndResend,
@@ -3189,6 +3287,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeToolMode,
         setActiveToolMode,
         generatingByConvId,
+        generatingToolMode: persisted.activeConversationId
+          ? (generatingToolModeByConvId[persisted.activeConversationId] ?? null)
+          : null,
         isGeneratingReply: Boolean(
           persisted.activeConversationId && generatingByConvId[persisted.activeConversationId]
         ),

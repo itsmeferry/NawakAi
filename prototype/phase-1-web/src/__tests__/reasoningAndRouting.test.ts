@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.24-beta Zero-Lag GPU Splash & Full-Screen Android 17', () => {
-  it('exposes bumped v0.11.24-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.24-beta');
-    assert.equal(APP_VERSION_CODE, 57);
+describe('NawakAi v0.11.25-beta Full-Bleed GPU Splash & Zero-Lag Android 17', () => {
+  it('exposes bumped v0.11.25-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.25-beta');
+    assert.equal(APP_VERSION_CODE, 58);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -289,3 +289,50 @@ describe('NawakAi v0.11.24-beta Zero-Lag GPU Splash & Full-Screen Android 17', (
   });
 });
 
+import {
+  IMAGE_TEMPLATES,
+  VIDEO_TEMPLATES,
+  STYLE_PRESET_OPTIONS,
+  formatTemplateBadge,
+  buildStructuredTemplatePrompt,
+  formatPinCoordinateInstruction,
+  buildFallbackCinematicPrompt,
+} from '../data/creativeTemplates';
+
+describe('NawakAi Creative Hub templates, pin coordinates & fallback cinematic prompt', () => {
+  it('formats template badges and structured prompts consistently', () => {
+    assert.equal(formatTemplateBadge('Ubah gaya foto', '@wrappedup'), 'Ubah gaya foto dengan @wrappedup');
+    assert.equal(formatTemplateBadge('Buat', 'bebas'), 'Buat');
+
+    const prompt = buildStructuredTemplatePrompt({
+      actionVerb: 'Ubah gaya foto',
+      subjectType: 'potret',
+      styleTag: 'wrappedup',
+      detailText: 'latar kafe sore',
+    });
+    assert.equal(prompt.includes('@wrappedup'), true);
+    assert.equal(prompt.includes('potret'), true);
+    assert.equal(prompt.includes('latar kafe sore'), true);
+  });
+
+  it('maps every template and style preset skillId to a real skill in SKILLS_CATALOG', () => {
+    const validIds = new Set(SKILLS_CATALOG.map((s) => s.id));
+    for (const preset of STYLE_PRESET_OPTIONS) {
+      assert.equal(validIds.has(preset.skillId), true, `Missing skillId: ${preset.skillId}`);
+    }
+    for (const tmpl of [...IMAGE_TEMPLATES, ...VIDEO_TEMPLATES]) {
+      assert.equal(validIds.has(tmpl.skillId), true, `Missing skillId: ${tmpl.skillId}`);
+    }
+  });
+
+  it('appends clamped pin coordinates and builds 9:16 60fps fallback cinematic prompts', () => {
+    const withPins = formatPinCoordinateInstruction('Hapus objek di belakang', [
+      { id: 'p1', xPct: 42.4, yPct: 108 },
+    ]);
+    assert.equal(withPins.includes('Titik #1 (X:42%, Y:100%)'), true);
+
+    const fallback = buildFallbackCinematicPrompt('Kopi tubruk mengepul di meja kayu', '9:16', 'mp4');
+    assert.equal(fallback.includes('9:16'), true);
+    assert.equal(fallback.includes('60fps'), true);
+  });
+});

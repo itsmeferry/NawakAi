@@ -1,10 +1,10 @@
 :root {
   --bg-base: #000000;
-  --glow-color-1: rgba(99, 102, 241, 0.24);
-  --glow-color-2: rgba(6, 182, 212, 0.12);
-  --mascot-size: clamp(64px, min(18.97vw, 9.024dvh), 92px);
-  --wordmark-size: calc(var(--mascot-size) * 0.44);
-  --wordmark-gap: calc(var(--mascot-size) * 0.155);
+  --glow-color-1: rgba(99, 102, 241, 0.25);
+  --glow-color-2: rgba(6, 182, 212, 0.13);
+  --mascot-size: clamp(68px, min(19.5vw, 9.5dvh), 92px);
+  --wordmark-size: calc(var(--mascot-size) * 0.445);
+  --wordmark-gap: calc(var(--mascot-size) * 0.165);
   --wordmark-font: 'Plus Jakarta Sans', 'Google Sans', 'Segoe UI', system-ui, sans-serif;
 }
 
@@ -14,7 +14,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--bg-base);
+  background: #000000;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
@@ -23,12 +23,15 @@ html, body {
 .splash-root {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100dvh;
   background: var(--bg-base);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   contain: layout style paint;
+  z-index: 9999;
   transition: opacity 0.35s cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -43,7 +46,7 @@ html, body {
   pointer-events: none;
   opacity: 0;
   will-change: opacity, transform;
-  transform: translate3d(0, 0, 0) scale(0.85);
+  transform: translate3d(0, 0, 0) scale(0.86);
   background: radial-gradient(circle at 50% 50%, var(--glow-color-1) 0%, var(--glow-color-2) 34%, rgba(0, 0, 0, 0) 68%);
 }
 
@@ -65,15 +68,34 @@ html, body {
   transform-origin: center center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  z-index: 3;
 }
 
-.mascot-canvas {
+.mascot-layer {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  pointer-events: none;
   display: block;
-  image-rendering: high-quality;
-  transform: translateZ(0);
+  -webkit-user-drag: none;
 }
+
+.eye-patch-layer {
+  position: absolute;
+  left: 22.7635%;
+  top: 26.6667%;
+  width: 56.4216%;
+  height: 41.6667%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform-origin: center center;
+}
+
+.eye-closed { opacity: 0; }
 
 .wordmark-actor {
   margin-left: var(--wordmark-gap);
@@ -90,6 +112,7 @@ html, body {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   font-feature-settings: "ss01" 1, "cv01" 1;
+  z-index: 2;
 }
 
 .bottom-loader-wrap {
@@ -97,8 +120,8 @@ html, body {
   left: 50%;
   bottom: max(48px, calc(env(safe-area-inset-bottom, 0px) + 32px));
   transform: translate3d(-50%, 6px, 0);
-  z-index: 3;
-  width: clamp(128px, 36vw, 176px);
+  z-index: 4;
+  width: clamp(132px, 36vw, 178px);
   pointer-events: none;
   opacity: 0;
   will-change: opacity, transform;
@@ -118,7 +141,7 @@ html, body {
   height: 100%;
   border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.48);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
   transform-origin: left center;
   transform: scaleX(0) translateZ(0);
   will-change: transform;

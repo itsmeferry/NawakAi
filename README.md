@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.24-beta` (Build `57`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.25-beta` (Build `58`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.24-beta` / Build `57`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.25-beta` / Build `58`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,13 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.25-beta (Build 58)
+
+- **Alur Media Seamless Hub → Thread Chat (`ImagesHubView.tsx`, `VideosHubView.tsx`, `NgobrolView.tsx`, `AppContext.tsx`):** Pengiriman prompt dari menu **Images** dan **Videos** kini langsung membuka thread **NawakNgobrol** lengkap dengan *user bubble* berisi *thumbnail* foto referensi + *badge* template gaya (`Ubah gaya foto dengan @wrappedup`), kartu *shimmer* GPU progresif, serta pill aksi **`Buat Animasi / Klip`** dan **`Edit`** di bawah hasil gambar.
+- **Prompt Chip Terstruktur & Pemilih Foto 2-Tab (`creativeTemplates.ts`, `PhotoPickerModal.tsx`):** Menghadirkan kapsul komposer bebas-border dengan tombol `+` terpisah, pill mode dapat ditutup (`[Gambar ×]` / `[Video ×]`), *inline token* `[subjek ▾]` dan `[@gaya ▾]` yang memicu lembaran pilihan, serta modal pemilih foto 2 tab (**Foto** & **Koleksi**) lengkap dengan pratinjau.
+- **Editor Gambar Interaktif & Penampil Media (`MediaEditorModal.tsx`, `MediaLightboxViewer.tsx`, `imageEncoding.ts`, `server/bffRouter.ts`):** Menambahkan editor gambar layar penuh berlatar warna dominan dengan 4 tab (**Deskripsikan**, **Ubah gaya**, **Pilih** koordinat *tap-to-pin*, **Ubah ukuran** `16:9`–`9:16`), riwayat *Undo/Redo*, sinkronisasi otomatis ke **Pustaka** & thread aktif, kartu overlay 2-tombol (**⬇** & **⋮**), **MediaLightboxViewer** 3 aksi (**Bagikan · Salin · Simpan**), serta kartu *fallback* sutradara video (`9:16 / 60fps`) saat penyedia render belum aktif.
+- **Splash Screen GPU 3-Layer Final (`SplashBoot.tsx`, `public/splash/`):** Mengkonsolidasikan koreografi 3 layer `<img>` GPU murni dengan pembesaran mulus dan transisi *fade* bersih.
 
 ## Pembaruan Terbaru v0.11.24-beta (Build 57)
 

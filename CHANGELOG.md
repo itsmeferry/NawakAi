@@ -26,6 +26,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.25-beta] - 2026-12-18
+
+### Added & Changed
+- **Alur Media Seamless Hub → Thread & Prompt Chip Terstruktur (`ImagesHubView.tsx`, `VideosHubView.tsx`, `NgobrolView.tsx`, `creativeTemplates.ts`, `AppContext.tsx`):** Submit dari **Images** / **Videos** langsung masuk thread **NawakNgobrol** dengan thumbnail referensi, *badge* template gaya, placeholder *shimmer* GPU progresif, tombol **`Buat Animasi / Klip`** & **`Edit`**, pill `[Gambar ×]` / `[Video ×]` dapat ditutup, *inline chips* (`[subjek ▾]`, `[@gaya ▾]`), dan `PhotoPickerModal` 2 tab (**Foto** & **Koleksi**).
+- **Interactive Image Editor & Media Output Viewer (`MediaEditorModal.tsx`, `MediaLightboxViewer.tsx`, `imageEncoding.ts`, `server/bffRouter.ts`):** Editor gambar layar penuh (4 tab: **Deskripsikan**, **Ubah gaya**, **Pilih** pin koordinat, **Ubah ukuran**, *Undo/Redo*, pintasan `Ctrl/Cmd+Z`, `Esc`, dan `registerBackInterceptor`), kartu overlay 2-tombol (**⬇** & **⋮**), lightbox 3-aksi (**Bagikan · Salin · Simpan**), serta kartu *cinematic prompt* `9:16 / 60fps` jika video provider belum aktif.
+- **Splash Screen GPU 3-Layer Final (`SplashBoot.tsx`, `public/splash/`):** Finalisasi koreografi splash 3-layer GPU murni 4,9 detik + penyesuaian *viewport* responsif.
+- **Versioning (`package.json`, `package-lock.json`, `app/build.gradle.kts`, `intentRouter.ts`, `tokens.ts`, `reasoningAndRouting.test.ts`):** Bumped serentak ke `v0.11.25-beta` (`versionCode = 58`).
+
 ## [0.11.24-beta] - 2026-12-18
 
 ### Fixed & Changed

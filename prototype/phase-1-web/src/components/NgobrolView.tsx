@@ -7,10 +7,12 @@ import {
   ArrowUp,
   AudioLines,
   BookOpen,
+  BookmarkPlus,
   Camera,
   Check,
   ChevronDown,
   ChevronRight,
+  Clapperboard,
   Code2,
   Compass,
   Copy,
@@ -49,6 +51,7 @@ import {
   ThumbsUp,
   Trash2,
   Volume2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
@@ -61,6 +64,7 @@ import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
 import { COPY, SPEECH_LOCALES } from '../utils/i18n';
+import { copyMediaToClipboard, shareMediaAsset } from '../utils/imageEncoding';
 import {
   copyTextSafely,
   ensureCameraPermission,
@@ -73,6 +77,9 @@ import { AttachmentPill } from './AttachmentPill';
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { DictationWaveformBar } from './DictationWaveformBar';
 import { GeminiCodeBlock, GeminiRichContent } from './GeminiRichContent';
+import { MediaEditorModal, type MediaEditorTarget } from './MediaEditorModal';
+import { MediaLightboxViewer, type LightboxMediaPayload } from './MediaLightboxViewer';
+import { PhotoPickerModal, type PickedPhotoResult } from './PhotoPickerModal';
 import { SkillMentionPopover, type MentionSkillItem } from './SkillMentionPopover';
 import { downloadArtifactToDevice } from '../utils/downloadArtifact';
 
@@ -286,6 +293,7 @@ export const NgobrolView: React.FC = () => {
     archiveConversation,
     deleteConversation,
     sendMessageToConversation,
+    updateChatMessageImage,
     retryLastMessage,
     regenerateAssistantMessage,
     editUserMessageAndResend,
@@ -296,6 +304,7 @@ export const NgobrolView: React.FC = () => {
     activeToolMode,
     setActiveToolMode,
     generatingByConvId,
+    generatingToolMode,
     liveThinkingSteps,
     activeThinkingStepIndex,
     cancelReplyGeneration,
@@ -303,10 +312,12 @@ export const NgobrolView: React.FC = () => {
     createRoutedTask,
     createStudioProject,
     library,
+    addLibraryItem,
     settings,
     updateSettings,
     route,
     navigate,
+    registerBackInterceptor,
     showToast,
   } = useApp();
 
@@ -315,15 +326,13 @@ export const NgobrolView: React.FC = () => {
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [attachSheetOpen, setAttachSheetOpen] = useState(false);
   const [attachSubPanel, setAttachSubPanel] = useState<'none' | 'library'>('none');
+  const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [expandedThinkingMap, setExpandedThinkingMap] = useState<Record<string, boolean>>({});
   const [liveThinkingExpanded, setLiveThinkingExpanded] = useState(true);
-  const [previewImageModal, setPreviewImageModal] = useState<{
-    name: string;
-    url: string;
-    downloadUrl?: string;
-    type?: 'image' | 'video';
-  } | null>(null);
+  const [lightboxMedia, setLightboxMedia] = useState<LightboxMediaPayload | null>(null);
+  const [editorTarget, setEditorTarget] = useState<MediaEditorTarget | null>(null);
+  const [mediaCardMenuId, setMediaCardMenuId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [openHeaderMenu, setOpenHeaderMenu] = useState(false);
@@ -625,20 +634,79 @@ export const NgobrolView: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!attachSheetOpen && !openHeaderMenu && !openMoreMsgId && !previewImageModal && !userBubbleMenu) return;
+    return registerBackInterceptor(() => {
+      if (cameraModalOpen) {
+        setCameraModalOpen(false);
+        return true;
+      }
+      if (renameModalOpen) {
+        setRenameModalOpen(false);
+        return true;
+      }
+      if (deleteConfirmOpen) {
+        setDeleteConfirmOpen(false);
+        return true;
+      }
+      if (mediaCardMenuId) {
+        setMediaCardMenuId(null);
+        return true;
+      }
+      if (openMoreMsgId) {
+        setOpenMoreMsgId(null);
+        return true;
+      }
+      if (openHeaderMenu) {
+        setOpenHeaderMenu(false);
+        return true;
+      }
+      if (userBubbleMenu) {
+        setUserBubbleMenu(null);
+        return true;
+      }
+      if (attachSheetOpen) {
+        if (attachSubPanel !== 'none') {
+          setAttachSubPanel('none');
+        } else {
+          setAttachSheetOpen(false);
+        }
+        return true;
+      }
+      if (chatSearchOpen) {
+        setChatSearchOpen(false);
+        setChatSearchQuery('');
+        return true;
+      }
+      return false;
+    });
+  }, [
+    registerBackInterceptor,
+    cameraModalOpen,
+    renameModalOpen,
+    deleteConfirmOpen,
+    mediaCardMenuId,
+    openMoreMsgId,
+    openHeaderMenu,
+    userBubbleMenu,
+    attachSheetOpen,
+    attachSubPanel,
+    chatSearchOpen,
+  ]);
+
+  useEffect(() => {
+    if (!attachSheetOpen && !openHeaderMenu && !openMoreMsgId && !mediaCardMenuId && !userBubbleMenu) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAttachSheetOpen(false);
         setAttachSubPanel('none');
         setOpenHeaderMenu(false);
         setOpenMoreMsgId(null);
-        setPreviewImageModal(null);
+        setMediaCardMenuId(null);
         setUserBubbleMenu(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [attachSheetOpen, openHeaderMenu, openMoreMsgId, previewImageModal, userBubbleMenu]);
+  }, [attachSheetOpen, openHeaderMenu, openMoreMsgId, mediaCardMenuId, userBubbleMenu]);
 
   useEffect(() => {
     return () => {
@@ -1412,6 +1480,7 @@ export const NgobrolView: React.FC = () => {
         onClick={() => {
           if (openHeaderMenu) setOpenHeaderMenu(false);
           if (openMoreMsgId) setOpenMoreMsgId(null);
+          if (mediaCardMenuId) setMediaCardMenuId(null);
         }}
         style={{ scrollPaddingBottom: 'calc(176px + var(--nawak-keyboard-height, 0px))' }}
         className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-[calc(11rem+var(--nawak-keyboard-height,0px))] nawak-scroll-160hz nawak-scroll-region"
@@ -1583,9 +1652,10 @@ export const NgobrolView: React.FC = () => {
                                       key={att.id}
                                       type="button"
                                       onClick={() =>
-                                        setPreviewImageModal({
+                                        setLightboxMedia({
                                           name: att.name,
                                           url: att.previewDataUrl!,
+                                          type: 'image',
                                         })
                                       }
                                       style={{
@@ -1651,16 +1721,60 @@ export const NgobrolView: React.FC = () => {
                           );
                         })()}
 
-                        {msg.toolMode && (
-                          <span
-                            style={{
-                              backgroundColor: 'var(--md-secondary-container)',
-                              color: 'var(--md-on-secondary-container)',
-                            }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
-                          >
-                            {toolModeMeta[msg.toolMode].label}
-                          </span>
+                        {msg.referenceThumbnailUrl &&
+                          !(msg.attachments ?? []).some(
+                            (att) => att.type === 'image' && Boolean(att.previewDataUrl)
+                          ) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightboxMedia({
+                                  name: 'Foto referensi',
+                                  url: msg.referenceThumbnailUrl!,
+                                  type: 'image',
+                                })
+                              }
+                              style={{
+                                borderColor:
+                                  'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+                              }}
+                              className="w-24 h-24 sm:w-28 sm:h-28 rounded-[18px] overflow-hidden border m3-pressable touch-manipulation"
+                            >
+                              <img
+                                src={msg.referenceThumbnailUrl}
+                                alt="Foto referensi"
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            </button>
+                          )}
+
+                        {(msg.templateBadge || msg.toolMode) && (
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {msg.templateBadge && (
+                              <span
+                                style={{
+                                  backgroundColor: 'var(--md-primary-container)',
+                                  color: 'var(--md-on-primary-container)',
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                              >
+                                <Sparkles className="w-3 h-3" />
+                                <span>{msg.templateBadge}</span>
+                              </span>
+                            )}
+                            {msg.toolMode && !msg.templateBadge && (
+                              <span
+                                style={{
+                                  backgroundColor: 'var(--md-secondary-container)',
+                                  color: 'var(--md-on-secondary-container)',
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                              >
+                                {toolModeMeta[msg.toolMode].label}
+                              </span>
+                            )}
+                          </div>
                         )}
 
                         {/* Gemini Soft Tonal Right-Aligned User Capsule */}
@@ -1786,7 +1900,7 @@ export const NgobrolView: React.FC = () => {
                               onToast={showToast}
                             />
 
-                            {/* Edge-to-Edge AI Image with Corner Enlarge, Regenerate & Download Controls */}
+                            {/* Interactive AI Image with 2 Frosted Corner Controls (Download + Menu) & Tap-to-Edit */}
                             {(msg.generatedImageUrl || msg.generatedImagePreviewDataUrl) && (() => {
                               const remoteImgUrl = resolveBffMediaUrl(msg.generatedImageUrl);
                               const primaryImgUrl = msg.generatedImagePreviewDataUrl || remoteImgUrl;
@@ -1794,54 +1908,53 @@ export const NgobrolView: React.FC = () => {
                                 resolveBffMediaUrl(
                                   msg.generatedImageDownloadUrl || msg.generatedImageUrl
                                 ) || msg.generatedImagePreviewDataUrl;
+                              const imgMenuKey = `img-${msg.id}`;
+                              const openImgMenu = mediaCardMenuId === imgMenuKey;
+                              const editorRatio = (
+                                ['16:9', '4:3', '1:1', '3:4', '9:16'].includes(
+                                  msg.mediaAspectRatio || ''
+                                )
+                                  ? msg.mediaAspectRatio
+                                  : '1:1'
+                              ) as '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
+
                               return (
-                              <div className="space-y-1.5">
-                                <div className="relative w-full rounded-[20px] overflow-hidden">
-                                  <img
-                                    src={primaryImgUrl}
-                                    alt={msg.imagePreviewLabel || 'Gambar buatan NawakAi'}
-                                    className="w-full h-auto block object-cover"
-                                    loading="lazy"
-                                    onError={(e) => {
-                                      if (remoteImgUrl && e.currentTarget.src !== remoteImgUrl) {
-                                        e.currentTarget.src = remoteImgUrl;
-                                      }
+                              <div className="space-y-2.5">
+                                <div className="relative w-full rounded-[22px] overflow-hidden border border-[var(--md-outline-variant)]/50 shadow-sm">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void triggerHapticLight(reducedMotion);
+                                      setEditorTarget({
+                                        conversationId: activeConv!.id,
+                                        messageId: msg.id,
+                                        title: msg.imagePreviewLabel || 'Gambar NawakAi',
+                                        imageUrl: primaryImgUrl,
+                                        downloadUrl: downloadImgUrl,
+                                        aspectRatio: editorRatio,
+                                      });
                                     }}
-                                  />
-                                  <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      disabled={isActiveConvGenerating}
-                                      onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
-                                      aria-label="Buat ulang gambar"
-                                      title="Buat ulang gambar"
-                                      style={{
-                                        backgroundColor: 'rgba(12, 16, 24, 0.64)',
-                                        color: '#FFFFFF',
+                                    aria-label="Ketuk untuk membuka editor gambar interaktif"
+                                    className="block w-full text-left focus:outline-none"
+                                  >
+                                    <img
+                                      src={primaryImgUrl}
+                                      alt={msg.imagePreviewLabel || 'Gambar buatan NawakAi'}
+                                      className="w-full h-auto max-h-[460px] block object-cover"
+                                      loading="lazy"
+                                      onError={(e) => {
+                                        if (remoteImgUrl && e.currentTarget.src !== remoteImgUrl) {
+                                          e.currentTarget.src = remoteImgUrl;
+                                        }
                                       }}
-                                      className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation disabled:opacity-40"
-                                    >
-                                      <RefreshCw className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setPreviewImageModal({
-                                          name: msg.imagePreviewLabel || 'Gambar buatan NawakAi',
-                                          url: primaryImgUrl,
-                                          downloadUrl: downloadImgUrl,
-                                          type: 'image',
-                                        })
-                                      }
-                                      aria-label="Perbesar gambar"
-                                      style={{
-                                        backgroundColor: 'rgba(12, 16, 24, 0.64)',
-                                        color: '#FFFFFF',
-                                      }}
-                                      className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
-                                    >
-                                      <Maximize2 className="w-4 h-4" />
-                                    </button>
+                                    />
+                                  </button>
+
+                                  {/* Exactly 2 Frosted Round Corner Controls: Download + ⋮ */}
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="absolute top-3 right-3 flex items-center gap-1.5"
+                                  >
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1854,28 +1967,192 @@ export const NgobrolView: React.FC = () => {
                                       }
                                       aria-label="Unduh gambar"
                                       style={{
-                                        backgroundColor: 'rgba(12, 16, 24, 0.64)',
+                                        backgroundColor: 'rgba(12, 16, 24, 0.62)',
+                                        backdropFilter: 'blur(14px)',
+                                        WebkitBackdropFilter: 'blur(14px)',
                                         color: '#FFFFFF',
                                       }}
-                                      className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
+                                      className="w-10 h-10 rounded-full inline-flex items-center justify-center border border-white/15 hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
                                     >
                                       <Download className="w-4 h-4" />
                                     </button>
+                                    <div className="relative">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          void triggerHapticLight(reducedMotion);
+                                          setMediaCardMenuId(openImgMenu ? null : imgMenuKey);
+                                        }}
+                                        aria-label="Opsi media lainnya"
+                                        aria-expanded={openImgMenu}
+                                        style={{
+                                          backgroundColor: 'rgba(12, 16, 24, 0.62)',
+                                          backdropFilter: 'blur(14px)',
+                                          WebkitBackdropFilter: 'blur(14px)',
+                                          color: '#FFFFFF',
+                                        }}
+                                        className="w-10 h-10 rounded-full inline-flex items-center justify-center border border-white/15 hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
+                                      >
+                                        <MoreVertical className="w-4 h-4" />
+                                      </button>
+
+                                      <AnimatePresence>
+                                        {openImgMenu && (
+                                          <motion.div
+                                            initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: -4 }}
+                                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                                            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: -4 }}
+                                            transition={{ duration: reducedMotion ? 0 : 0.14 }}
+                                            style={{
+                                              backgroundColor: 'rgba(18, 20, 28, 0.95)',
+                                              borderColor: 'rgba(255, 255, 255, 0.14)',
+                                              color: '#FFFFFF',
+                                            }}
+                                            className="absolute right-0 top-11 z-30 w-44 rounded-2xl border p-1.5 shadow-2xl space-y-0.5 origin-top-right"
+                                          >
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                setMediaCardMenuId(null);
+                                                const res = await copyMediaToClipboard({
+                                                  url: primaryImgUrl,
+                                                  fallbackText: downloadImgUrl || primaryImgUrl,
+                                                });
+                                                showToast(
+                                                  res === 'image'
+                                                    ? 'Gambar disalin ke clipboard.'
+                                                    : res === 'text'
+                                                      ? 'Tautan gambar disalin ke clipboard.'
+                                                      : 'Tidak dapat menyalin gambar.'
+                                                );
+                                              }}
+                                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2 hover:bg-white/10"
+                                            >
+                                              <Copy className="w-3.5 h-3.5" />
+                                              <span>Salin</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                setMediaCardMenuId(null);
+                                                const res = await shareMediaAsset({
+                                                  url: downloadImgUrl || primaryImgUrl,
+                                                  title: msg.imagePreviewLabel || 'Gambar NawakAi',
+                                                  mimeType: 'image/png',
+                                                });
+                                                if (res === 'copied') {
+                                                  showToast('Tautan gambar disalin untuk dibagikan.');
+                                                }
+                                              }}
+                                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2 hover:bg-white/10"
+                                            >
+                                              <Share2 className="w-3.5 h-3.5" />
+                                              <span>Bagikan</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setMediaCardMenuId(null);
+                                                setLightboxMedia({
+                                                  name: msg.imagePreviewLabel || 'Gambar buatan NawakAi',
+                                                  url: primaryImgUrl,
+                                                  downloadUrl: downloadImgUrl,
+                                                  type: 'image',
+                                                  ratioLabel: msg.mediaAspectRatio,
+                                                });
+                                              }}
+                                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2 hover:bg-white/10"
+                                            >
+                                              <Maximize2 className="w-3.5 h-3.5" />
+                                              <span>Perbesar</span>
+                                            </button>
+                                          </motion.div>
+                                        )}
+                                      </AnimatePresence>
+                                    </div>
                                   </div>
                                 </div>
-                                {msg.imagePreviewLabel && (
-                                  <p
-                                    style={{ color: 'var(--md-on-surface-variant)' }}
-                                    className="text-xs px-0.5 truncate"
-                                  >
-                                    {msg.imagePreviewLabel}
-                                  </p>
-                                )}
+
+                                {/* Beneath generated image: Buat Animasi / Klip + Edit + Ratio badge */}
+                                <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={isActiveConvGenerating}
+                                      onClick={() => {
+                                        void triggerHapticLight(reducedMotion);
+                                        sendMessageToConversation(
+                                          activeConv!.id,
+                                          `Animasikan gambar "${msg.imagePreviewLabel || 'karya ini'}" menjadi klip gerakan halus sinematik`,
+                                          [
+                                            {
+                                              id: `anim-kf-${msg.id}`,
+                                              name: msg.imagePreviewLabel || 'keyframe.png',
+                                              type: 'image',
+                                              mimeType: 'image/png',
+                                              sizeLabel: 'Keyframe',
+                                              previewSummary: 'Gambar hasil AI untuk dianimasikan',
+                                              previewDataUrl: primaryImgUrl,
+                                            },
+                                          ],
+                                          false,
+                                          'video',
+                                          undefined,
+                                          {
+                                            templateBadge: 'Animasikan gambar',
+                                            referenceThumbnailUrl: primaryImgUrl,
+                                            aspectRatio: '9:16',
+                                            outputFormat: 'mp4',
+                                          }
+                                        );
+                                      }}
+                                      style={{
+                                        backgroundColor: 'var(--md-primary-container)',
+                                        color: 'var(--md-on-primary-container)',
+                                      }}
+                                      className="min-h-[36px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 m3-pressable touch-manipulation disabled:opacity-45"
+                                    >
+                                      <Film className="w-3.5 h-3.5" />
+                                      <span>Buat Animasi / Klip</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        void triggerHapticLight(reducedMotion);
+                                        setEditorTarget({
+                                          conversationId: activeConv!.id,
+                                          messageId: msg.id,
+                                          title: msg.imagePreviewLabel || 'Gambar NawakAi',
+                                          imageUrl: primaryImgUrl,
+                                          downloadUrl: downloadImgUrl,
+                                          aspectRatio: editorRatio,
+                                        });
+                                      }}
+                                      style={{
+                                        backgroundColor: 'var(--md-surface-container-high)',
+                                        color: 'var(--md-on-surface)',
+                                      }}
+                                      className="min-h-[36px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 m3-pressable touch-manipulation"
+                                    >
+                                      <Wand2 className="w-3.5 h-3.5" />
+                                      <span>Edit</span>
+                                    </button>
+                                  </div>
+
+                                  {msg.mediaAspectRatio && (
+                                    <span
+                                      style={{ color: 'var(--md-on-surface-variant)' }}
+                                      className="text-[11px] font-mono"
+                                    >
+                                      {msg.mediaAspectRatio}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               );
                             })()}
 
-                            {/* AI Video Player with Download & Regenerate */}
+                            {/* AI Video / HD WebP Clip Output with 2 Frosted Corner Controls */}
                             {msg.generatedVideoUrl && (() => {
                               const resolvedVideoSrc = resolveBffMediaUrl(msg.generatedVideoUrl);
                               const resolvedPosterSrc = msg.generatedVideoPosterUrl
@@ -1884,86 +2161,271 @@ export const NgobrolView: React.FC = () => {
                               const resolvedVideoDownload = resolveBffMediaUrl(
                                 msg.generatedVideoDownloadUrl || msg.generatedVideoUrl
                               );
+                              const isWebpClip =
+                                msg.mediaOutputFormat === 'webp_clip' ||
+                                /\.webp(\?|$)/i.test(resolvedVideoSrc);
+                              const vidMenuKey = `vid-${msg.id}`;
+                              const openVidMenu = mediaCardMenuId === vidMenuKey;
                               return (
                               <div className="space-y-2">
-                                <div className="relative w-full rounded-[20px] overflow-hidden bg-black/90">
-                                  <video
-                                    src={resolvedVideoSrc}
-                                    poster={resolvedPosterSrc}
-                                    controls
-                                    playsInline
-                                    preload="metadata"
-                                    className="w-full max-h-[420px] block object-contain"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setPreviewImageModal({
-                                        name: msg.imagePreviewLabel || 'Video buatan NawakAi',
-                                        url: resolvedVideoSrc,
-                                        downloadUrl: resolvedVideoDownload,
-                                        type: 'video',
-                                      })
-                                    }
-                                    aria-label="Perbesar video"
-                                    style={{
-                                      backgroundColor: 'rgba(12, 16, 24, 0.64)',
-                                      color: '#FFFFFF',
-                                    }}
-                                    className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
+                                <div className="relative w-full rounded-[22px] overflow-hidden bg-black/90 border border-[var(--md-outline-variant)]/40">
+                                  {isWebpClip ? (
+                                    <img
+                                      src={resolvedVideoSrc}
+                                      alt={msg.imagePreviewLabel || 'Klip animasi HD NawakAi'}
+                                      className="w-full max-h-[420px] block object-contain mx-auto"
+                                    />
+                                  ) : (
+                                    <video
+                                      src={resolvedVideoSrc}
+                                      poster={resolvedPosterSrc}
+                                      controls
+                                      playsInline
+                                      loop
+                                      preload="metadata"
+                                      className="w-full max-h-[420px] block object-contain"
+                                    />
+                                  )}
+
+                                  {/* Exactly 2 Frosted Corner Controls: Download + ⋮ */}
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="absolute top-3 right-3 flex items-center gap-1.5"
                                   >
-                                    <Maximize2 className="w-4 h-4" />
-                                  </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void downloadArtifactToDevice({
+                                          url: resolvedVideoDownload,
+                                          fileName:
+                                            msg.imagePreviewLabel ||
+                                            (isWebpClip ? 'nawak-clip.webp' : 'nawak-video.mp4'),
+                                          mimeType: isWebpClip ? 'image/webp' : 'video/mp4',
+                                          onToast: showToast,
+                                        })
+                                      }
+                                      aria-label="Unduh video"
+                                      style={{
+                                        backgroundColor: 'rgba(12, 16, 24, 0.62)',
+                                        backdropFilter: 'blur(14px)',
+                                        WebkitBackdropFilter: 'blur(14px)',
+                                        color: '#FFFFFF',
+                                      }}
+                                      className="w-10 h-10 rounded-full inline-flex items-center justify-center border border-white/15 hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
+                                    >
+                                      <Download className="w-4 h-4" />
+                                    </button>
+                                    <div className="relative">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          void triggerHapticLight(reducedMotion);
+                                          setMediaCardMenuId(openVidMenu ? null : vidMenuKey);
+                                        }}
+                                        aria-label="Opsi video lainnya"
+                                        aria-expanded={openVidMenu}
+                                        style={{
+                                          backgroundColor: 'rgba(12, 16, 24, 0.62)',
+                                          backdropFilter: 'blur(14px)',
+                                          WebkitBackdropFilter: 'blur(14px)',
+                                          color: '#FFFFFF',
+                                        }}
+                                        className="w-10 h-10 rounded-full inline-flex items-center justify-center border border-white/15 hover:bg-black/80 m3-transition m3-pressable touch-manipulation"
+                                      >
+                                        <MoreVertical className="w-4 h-4" />
+                                      </button>
+
+                                      <AnimatePresence>
+                                        {openVidMenu && (
+                                          <motion.div
+                                            initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: -4 }}
+                                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                                            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: -4 }}
+                                            transition={{ duration: reducedMotion ? 0 : 0.14 }}
+                                            style={{
+                                              backgroundColor: 'rgba(18, 20, 28, 0.95)',
+                                              borderColor: 'rgba(255, 255, 255, 0.14)',
+                                              color: '#FFFFFF',
+                                            }}
+                                            className="absolute right-0 top-11 z-30 w-44 rounded-2xl border p-1.5 shadow-2xl space-y-0.5 origin-top-right"
+                                          >
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                setMediaCardMenuId(null);
+                                                const res = await copyMediaToClipboard({
+                                                  url: resolvedVideoSrc,
+                                                  fallbackText: resolvedVideoDownload || resolvedVideoSrc,
+                                                  isVideo: !isWebpClip,
+                                                });
+                                                showToast(
+                                                  res !== 'failed'
+                                                    ? 'Tautan media disalin ke clipboard.'
+                                                    : 'Tidak dapat menyalin tautan.'
+                                                );
+                                              }}
+                                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2 hover:bg-white/10"
+                                            >
+                                              <Copy className="w-3.5 h-3.5" />
+                                              <span>Salin</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                setMediaCardMenuId(null);
+                                                const res = await shareMediaAsset({
+                                                  url: resolvedVideoDownload || resolvedVideoSrc,
+                                                  title: msg.imagePreviewLabel || 'Klip NawakAi',
+                                                  mimeType: isWebpClip ? 'image/webp' : 'video/mp4',
+                                                });
+                                                if (res === 'copied') {
+                                                  showToast('Tautan klip disalin untuk dibagikan.');
+                                                }
+                                              }}
+                                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2 hover:bg-white/10"
+                                            >
+                                              <Share2 className="w-3.5 h-3.5" />
+                                              <span>Bagikan</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setMediaCardMenuId(null);
+                                                setLightboxMedia({
+                                                  name: msg.imagePreviewLabel || 'Video buatan NawakAi',
+                                                  url: resolvedVideoSrc,
+                                                  downloadUrl: resolvedVideoDownload,
+                                                  posterUrl: resolvedPosterSrc,
+                                                  type: isWebpClip ? 'image' : 'video',
+                                                  mimeType: isWebpClip ? 'image/webp' : 'video/mp4',
+                                                  ratioLabel: msg.mediaAspectRatio,
+                                                });
+                                              }}
+                                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2 hover:bg-white/10"
+                                            >
+                                              <Maximize2 className="w-3.5 h-3.5" />
+                                              <span>Perbesar</span>
+                                            </button>
+                                          </motion.div>
+                                        )}
+                                      </AnimatePresence>
+                                    </div>
+                                  </div>
                                 </div>
                                 <div className="flex items-center justify-between gap-2 px-0.5">
                                   <span
                                     style={{ color: 'var(--md-on-surface-variant)' }}
                                     className="text-xs truncate"
                                   >
-                                    Video AI · Siap diputar
+                                    {isWebpClip ? 'Klip HD WebP' : 'Video AI · 60fps'}
                                   </span>
-                                  <div className="flex items-center gap-1.5 shrink-0">
-                                    <button
-                                      type="button"
-                                      disabled={isActiveConvGenerating}
-                                      onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
-                                      aria-label="Buat ulang video"
-                                      style={{
-                                        backgroundColor: 'var(--md-surface-container-high)',
-                                        color: 'var(--md-on-surface)',
-                                      }}
-                                      className="min-h-[30px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 m3-pressable touch-manipulation disabled:opacity-40"
-                                    >
-                                      <RefreshCw className="w-3 h-3" />
-                                      <span>Buat ulang</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        void downloadArtifactToDevice({
-                                          url: resolvedVideoDownload,
-                                          fileName: msg.imagePreviewLabel || 'nawak-video.mp4',
-                                          mimeType: 'video/mp4',
-                                          onToast: showToast,
-                                        })
-                                      }
-                                      aria-label="Unduh video"
-                                      style={{
-                                        backgroundColor: 'var(--md-primary)',
-                                        color: 'var(--md-on-primary)',
-                                      }}
-                                      className="min-h-[30px] px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 m3-pressable touch-manipulation"
-                                    >
-                                      <Download className="w-3 h-3" />
-                                      <span>Unduh</span>
-                                    </button>
-                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={isActiveConvGenerating}
+                                    onClick={() => regenerateAssistantMessage(activeConv!.id, msg.id)}
+                                    style={{
+                                      backgroundColor: 'var(--md-surface-container-high)',
+                                      color: 'var(--md-on-surface)',
+                                    }}
+                                    className="min-h-[30px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 m3-pressable touch-manipulation disabled:opacity-40"
+                                  >
+                                    <RefreshCw className="w-3 h-3" />
+                                    <span>Buat ulang</span>
+                                  </button>
                                 </div>
                               </div>
                               );
                             })()}
 
-                            {!msg.generatedImageUrl && !msg.generatedImagePreviewDataUrl && msg.imagePreviewLabel && (
+                            {/* Cinematic Director Prompt Card Fallback (when videoProviderConfigured === false) */}
+                            {msg.cinematicPromptCard && (
+                              <div
+                                style={{
+                                  backgroundColor: 'var(--md-surface-container)',
+                                  borderColor: 'var(--md-outline-variant)',
+                                }}
+                                className="rounded-[24px] border p-4 space-y-3 shadow-sm"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span
+                                      style={{
+                                        backgroundColor: 'var(--md-primary-container)',
+                                        color: 'var(--md-on-primary-container)',
+                                      }}
+                                      className="w-9 h-9 rounded-2xl inline-flex items-center justify-center shrink-0"
+                                    >
+                                      <Clapperboard className="w-4 h-4" />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <div className="font-display font-bold text-sm truncate">
+                                        {msg.cinematicPromptCard.title}
+                                      </div>
+                                      <div
+                                        style={{ color: 'var(--md-on-surface-variant)' }}
+                                        className="text-[11px] font-mono"
+                                      >
+                                        {msg.cinematicPromptCard.aspectRatio} · {msg.cinematicPromptCard.fpsSpec}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div
+                                  style={{
+                                    backgroundColor: 'var(--md-surface-container-low)',
+                                    borderColor: 'var(--md-outline-variant)',
+                                  }}
+                                  className="rounded-2xl border p-3 text-xs leading-relaxed whitespace-pre-wrap select-text"
+                                >
+                                  {msg.cinematicPromptCard.promptText}
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      void triggerHapticLight(reducedMotion);
+                                      const ok = await copyTextSafely(msg.cinematicPromptCard!.promptText);
+                                      if (ok) showToast('Prompt sutradara disalin ke clipboard.');
+                                    }}
+                                    style={{
+                                      backgroundColor: 'var(--md-surface-container-high)',
+                                      color: 'var(--md-on-surface)',
+                                    }}
+                                    className="min-h-[38px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 m3-pressable"
+                                  >
+                                    <Copy className="w-3.5 h-3.5" />
+                                    <span>Salin</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void triggerHapticLight(reducedMotion);
+                                      addLibraryItem({
+                                        title: `Prompt Video: ${msg.cinematicPromptCard!.title}`,
+                                        kind: 'brief',
+                                        sourceSurface: 'Ngobrol',
+                                        sizeLabel: `${msg.cinematicPromptCard!.aspectRatio} · ${msg.cinematicPromptCard!.fpsSpec}`,
+                                        content: msg.cinematicPromptCard!.promptText,
+                                        conversationId: activeConv?.id,
+                                      });
+                                      showToast('Prompt sutradara disimpan ke Pustaka.');
+                                    }}
+                                    style={{
+                                      backgroundColor: 'var(--md-primary)',
+                                      color: 'var(--md-on-primary)',
+                                    }}
+                                    className="min-h-[38px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 m3-pressable"
+                                  >
+                                    <BookmarkPlus className="w-3.5 h-3.5" />
+                                    <span>Simpan</span>
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {!msg.generatedImageUrl && !msg.generatedImagePreviewDataUrl && !msg.generatedVideoUrl && msg.imagePreviewLabel && (
                               <div className="py-1 flex items-center gap-2 bg-transparent">
                                 <ImageIcon
                                   style={{ color: 'var(--md-primary)' }}
@@ -2350,7 +2812,37 @@ export const NgobrolView: React.FC = () => {
                     const revealedSteps = liveThinkingSteps.slice(0, safeActiveIdx + 1);
 
                     return (
-                      <div className="space-y-2">
+                      <div className="space-y-3">
+                        {(generatingToolMode === 'image' || generatingToolMode === 'video') && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-xs sm:text-[13px] font-semibold">
+                              <Sparkles
+                                style={{ color: 'var(--md-primary)' }}
+                                className={`w-4 h-4 shrink-0 ${reducedMotion ? '' : 'animate-pulse'}`}
+                              />
+                              <span>
+                                {activeThinkingStepIndex <= 0
+                                  ? 'Menentukan pendekatan visual...'
+                                  : generatingToolMode === 'video'
+                                    ? 'Membuat klip animasi Anda...'
+                                    : 'Membuat gambar Anda...'}
+                              </span>
+                            </div>
+                            <div
+                              style={{ borderColor: 'var(--md-outline-variant)' }}
+                              className="nawak-media-shimmer w-full max-w-sm aspect-[4/3] rounded-[24px] border flex flex-col justify-end p-4"
+                            >
+                              <div className="relative z-10 flex items-center gap-2 text-xs font-medium opacity-75">
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <span>
+                                  {generatingToolMode === 'video'
+                                    ? 'Merender klip & pencahayaan 60fps...'
+                                    : 'Menyusun piksel & detail warna...'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                         <button
                           type="button"
                           aria-expanded={liveThinkingExpanded}
@@ -2439,77 +2931,68 @@ export const NgobrolView: React.FC = () => {
         )}
       </div>
 
-      {/* Borderless Blurred Fullscreen Media Lightbox */}
-      <AnimatePresence>
-        {previewImageModal && (
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.16 }}
-            onClick={() => setPreviewImageModal(null)}
-            className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-2xl flex items-center justify-center p-4"
-          >
-            <div
-              style={{
-                top: 'max(env(safe-area-inset-top, 0px), 1rem)',
-              }}
-              onClick={(e) => e.stopPropagation()}
-              className="fixed right-4 z-10 flex items-center gap-2"
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  void downloadArtifactToDevice({
-                    url: previewImageModal.downloadUrl || previewImageModal.url,
-                    fileName: previewImageModal.name,
-                    mimeType:
-                      previewImageModal.type === 'video' ? 'video/mp4' : 'image/png',
-                    onToast: showToast,
-                  })
-                }
-                aria-label="Unduh media"
-                className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white inline-flex items-center justify-center hover:bg-white/25 m3-transition m3-pressable"
-              >
-                <Download className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewImageModal(null)}
-                aria-label="Tutup pratinjau media"
-                className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white inline-flex items-center justify-center hover:bg-white/25 m3-transition m3-pressable"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            {previewImageModal.type === 'video' ? (
-              <motion.video
-                initial={reducedMotion ? false : { scale: 0.94, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={reducedMotion ? undefined : { scale: 0.94, opacity: 0 }}
-                transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-                src={previewImageModal.url}
-                controls
-                autoPlay
-                playsInline
-                onClick={(e) => e.stopPropagation()}
-                className="max-h-[82vh] max-w-full rounded-2xl object-contain"
-              />
-            ) : (
-              <motion.img
-                initial={reducedMotion ? false : { scale: 0.94, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={reducedMotion ? undefined : { scale: 0.94, opacity: 0 }}
-                transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-                src={previewImageModal.url}
-                alt={previewImageModal.name}
-                onClick={(e) => e.stopPropagation()}
-                className="max-h-[84vh] max-w-full rounded-2xl object-contain"
-              />
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Unified Fullscreen Media Lightbox Viewer & Interactive Image Editor */}
+      <MediaLightboxViewer
+        media={lightboxMedia}
+        onClose={() => setLightboxMedia(null)}
+        onOpenEditor={
+          lightboxMedia && lightboxMedia.type === 'image' && activeConv
+            ? () => {
+                const targetUrl = lightboxMedia.url;
+                const matchedMsg = activeConv.messages.find(
+                  (m) =>
+                    m.generatedImagePreviewDataUrl === targetUrl ||
+                    resolveBffMediaUrl(m.generatedImageUrl) === targetUrl
+                );
+                setLightboxMedia(null);
+                setEditorTarget({
+                  conversationId: activeConv.id,
+                  messageId: matchedMsg?.id,
+                  title: lightboxMedia.name,
+                  imageUrl: targetUrl,
+                  downloadUrl: lightboxMedia.downloadUrl,
+                });
+              }
+            : undefined
+        }
+      />
+
+      <MediaEditorModal
+        target={editorTarget}
+        onClose={() => setEditorTarget(null)}
+        onImageUpdated={(updated) => {
+          if (editorTarget?.conversationId && editorTarget?.messageId) {
+            updateChatMessageImage(editorTarget.conversationId, editorTarget.messageId, updated);
+          }
+        }}
+      />
+
+      <PhotoPickerModal
+        open={photoPickerOpen}
+        title="Pilih Foto & Koleksi"
+        onClose={() => setPhotoPickerOpen(false)}
+        onConfirm={(photo: PickedPhotoResult) => {
+          const item: AttachmentItem = {
+            id: `pick-${Date.now()}`,
+            name: photo.name,
+            type: 'image',
+            mimeType: photo.mimeType,
+            sizeLabel: 'Foto',
+            previewSummary: 'Gambar lampiran',
+            previewDataUrl: photo.dataUrl,
+          };
+          setAttachments((prev) => [...prev, item]);
+          setPhotoPickerOpen(false);
+          window.setTimeout(() => {
+            lastFocusAtRef.current = Date.now();
+            textareaRef.current?.focus({ preventScroll: true });
+          }, 60);
+        }}
+        onOpenCamera={() => {
+          setPhotoPickerOpen(false);
+          void handleOpenCamera();
+        }}
+      />
 
       {/* In-View Rename Chat Modal */}
       <AnimatePresence>
@@ -2808,7 +3291,11 @@ export const NgobrolView: React.FC = () => {
                         {
                           label: t.attachPhoto,
                           icon: <ImageIcon className="w-5 h-5" />,
-                          onClick: () => photoInputRef.current?.click(),
+                          onClick: () => {
+                            setAttachSheetOpen(false);
+                            setAttachSubPanel('none');
+                            setPhotoPickerOpen(true);
+                          },
                         },
                         {
                           label: t.attachCamera,
@@ -3305,7 +3792,9 @@ export const NgobrolView: React.FC = () => {
                           onRemove={() =>
                             setAttachments((prev) => prev.filter((a) => a.id !== att.id))
                           }
-                          onPreviewImage={(name, url) => setPreviewImageModal({ name, url })}
+                          onPreviewImage={(name, url) =>
+                            setLightboxMedia({ name, url, type: 'image' })
+                          }
                         />
                       ))}
                     </div>

@@ -918,12 +918,17 @@ export function createBffRouter(): express.Router {
       : undefined;
     const rawFormat = typeof req.body?.format === 'string' ? req.body.format : '';
     const format = rawFormat === 'webp_anim' ? 'webp_anim' : rawFormat === 'image' ? 'image' : undefined;
+    const rawImageBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
+    const rawMimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : 'image/png';
+    const hasInputImage = Boolean(rawImageBase64);
     try {
       const image = await generateOrEditImage({
         userId,
         prompt,
         conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
-        mode: 'generate',
+        mode: hasInputImage ? 'edit' : 'generate',
+        imageBase64: hasInputImage ? rawImageBase64 : undefined,
+        imageMimeType: hasInputImage ? rawMimeType : undefined,
         aspectRatio,
         format,
         baseOrigin: resolveRequestOrigin(req),

@@ -2,17 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import {
   ArrowUp,
-  BookmarkPlus,
-  Camera,
   Check,
-  Clapperboard,
-  Copy,
-  Download,
+  ChevronDown,
   Film,
-  FolderOpen,
   Layers,
   Library,
-  Loader2,
   Menu,
   Mic,
   Play,
@@ -26,18 +20,21 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import {
+  STYLE_PRESET_OPTIONS,
+  VIDEO_CATEGORIES,
+  VIDEO_TEMPLATES,
+  buildStructuredTemplatePrompt,
+  formatTemplateBadge,
+  type VideoTemplateItem,
+} from '../data/creativeTemplates';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
-import { BffApiError, bffClient, type BffVideoArtifact } from '../services/bffClient';
 import { useApp } from '../state/AppContext';
-import type { VideosHubDraftState } from '../types/nawakai';
-import { downloadArtifactToDevice } from '../utils/downloadArtifact';
+import type { AttachmentItem, VideosHubDraftState } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
-import { copyTextSafely, triggerHapticLight } from '../utils/nativeBridge';
+import { triggerHapticLight } from '../utils/nativeBridge';
 import { CameraCaptureModal } from './CameraCaptureModal';
-
-type VideoCategory = 'Semua' | 'Gaya' | 'Klip WebP' | 'Perayaan' | 'Kreator';
-
-const VIDEO_CATEGORIES: VideoCategory[] = ['Semua', 'Gaya', 'Klip WebP', 'Perayaan', 'Kreator'];
+import { PhotoPickerModal, type PickedPhotoResult } from './PhotoPickerModal';
 
 const VIDEO_ASPECT_OPTIONS: Array<{
   id: VideosHubDraftState['aspectRatio'];
@@ -56,113 +53,6 @@ const VIDEO_FORMAT_OPTIONS: Array<{
 }> = [
   { id: 'mp4', label: 'Video (MP4)', desc: 'Video H.264 60fps dengan audio visual penuh' },
   { id: 'webp_clip', label: 'Klip HD (WebP)', desc: 'Klip loop ringan berkualitas tinggi & tajam' },
-];
-
-interface VideoTemplateItem {
-  id: string;
-  category: Exclude<VideoCategory, 'Semua'>;
-  title: string;
-  subtitle: string;
-  promptTemplate: string;
-  recommendedRatio: VideosHubDraftState['aspectRatio'];
-  recommendedFormat: VideosHubDraftState['outputFormat'];
-  durationLabel: string;
-  cardBg: string;
-  accentHex: string;
-  artworkKind:
-    | 'cinema_drone'
-    | 'neon_cyber'
-    | 'webp_pulse'
-    | 'festive_lantern'
-    | 'creator_unbox'
-    | 'rain_coffee';
-}
-
-const VIDEO_TEMPLATES: VideoTemplateItem[] = [
-  {
-    id: 'vid-drone-bali',
-    category: 'Gaya',
-    title: 'Drone Sinematik Pagi Tropis',
-    subtitle: 'Dolly-in lambat · kabut emas',
-    promptTemplate:
-      'Bidik drone sinematik meluncur rendah di atas terasering sawah berkabut saat matahari terbit keemasan, pergerakan kamera mulus, cahaya hangat menyinari embun',
-    recommendedRatio: '16:9',
-    recommendedFormat: 'mp4',
-    durationLabel: '0:06',
-    cardBg: 'linear-gradient(150deg, #064E3B 0%, #0D9488 48%, #D97706 100%)',
-    accentHex: '#FBBF24',
-    artworkKind: 'cinema_drone',
-  },
-  {
-    id: 'vid-style-cyber',
-    category: 'Gaya',
-    title: 'Neon Hujan Kota Malam',
-    subtitle: 'Tracking shot · pantulan aspal',
-    promptTemplate:
-      'Kamera mengikuti subjek berjalan di jalan kota metropolitan basah oleh hujan malam, pantulan lampu neon cyan dan magenta di genangan air, bokeh anamorfik',
-    recommendedRatio: '9:16',
-    recommendedFormat: 'mp4',
-    durationLabel: '0:05',
-    cardBg: 'linear-gradient(160deg, #0F172A 0%, #4C1D95 55%, #0891B2 100%)',
-    accentHex: '#22D3EE',
-    artworkKind: 'neon_cyber',
-  },
-  {
-    id: 'vid-webp-loop',
-    category: 'Klip WebP',
-    title: 'Loop Gelombang Kaca Cair',
-    subtitle: '60fps seamless loop',
-    promptTemplate:
-      'Gelombang kaca cair iridescent berputar halus dalam loop tak terputus, kilau cahaya prismatik lembut di latar gelap elegan',
-    recommendedRatio: '1:1',
-    recommendedFormat: 'webp_clip',
-    durationLabel: 'Loop HD',
-    cardBg: 'linear-gradient(155deg, #1E1B4B 0%, #312E81 48%, #0EA5E9 100%)',
-    accentHex: '#38BDF8',
-    artworkKind: 'webp_pulse',
-  },
-  {
-    id: 'vid-celebrate-lantern',
-    category: 'Perayaan',
-    title: 'Lentera Langit Malam Perayaan',
-    subtitle: 'Crane-up · partikel hangat',
-    promptTemplate:
-      'Ratusan lentera bercahaya keemasan melayang naik perlahan ke langit malam berbintang di tepi danau tenang, kamera crane bergerak naik halus penuh kehangatan',
-    recommendedRatio: '16:9',
-    recommendedFormat: 'mp4',
-    durationLabel: '0:06',
-    cardBg: 'linear-gradient(155deg, #1C1917 0%, #7C2D12 52%, #EA580C 100%)',
-    accentHex: '#FDBA74',
-    artworkKind: 'festive_lantern',
-  },
-  {
-    id: 'vid-creator-showcase',
-    category: 'Kreator',
-    title: 'Showcase Produk Meja Studio',
-    subtitle: 'Orbit 45° · pencahayaan rim',
-    promptTemplate:
-      'Orbit kamera halus 45 derajat mengelilingi perangkat gadget flagship di meja kayu gelap minimalis, cahaya rim biru lembut menonjolkan tepi aluminium presisi',
-    recommendedRatio: '9:16',
-    recommendedFormat: 'mp4',
-    durationLabel: '0:05',
-    cardBg: 'linear-gradient(160deg, #18181B 0%, #3F3F46 48%, #2563EB 100%)',
-    accentHex: '#93C5FD',
-    artworkKind: 'creator_unbox',
-  },
-  {
-    id: 'vid-webp-coffee',
-    category: 'Klip WebP',
-    title: 'Uap Kopi Pagi Slow-Motion',
-    subtitle: 'Makro 120fps · hangat',
-    promptTemplate:
-      'Bidik makro gerakan lambat uap kopi panas mengepul lembut dari cangkir keramik artisan di samping jendela berhujan, pencahayaan pagi alami',
-    recommendedRatio: '9:16',
-    recommendedFormat: 'webp_clip',
-    durationLabel: 'Loop HD',
-    cardBg: 'linear-gradient(155deg, #27272A 0%, #78350F 55%, #B45309 100%)',
-    accentHex: '#FDE68A',
-    artworkKind: 'rain_coffee',
-  },
 ];
 
 function renderVideoArtwork(kind: VideoTemplateItem['artworkKind'], accentHex: string) {
@@ -223,38 +113,15 @@ function renderVideoArtwork(kind: VideoTemplateItem['artworkKind'], accentHex: s
   }
 }
 
-function buildFallbackCinematicPrompt(
-  prompt: string,
-  aspectRatio: VideosHubDraftState['aspectRatio'],
-  outputFormat: VideosHubDraftState['outputFormat']
-): string {
-  const fpsSpec = outputFormat === 'webp_clip' ? 'Seamless 60fps Loop · HD WebP' : '60fps · Ultra-HD MP4';
-  return [
-    `[JUDUL KONSEP]`,
-    prompt.slice(0, 72),
-    ``,
-    `[SPESIFIKASI FRAME & FORMAT]`,
-    `Rasio ${aspectRatio} / ${fpsSpec} · Depth of Field Sinematik (f/2.0)`,
-    ``,
-    `[ADegan UTAMA & GERAK KAMERA]`,
-    `${prompt}. Kamera bergerak halus (smooth dolly-in & parallax ringan), fokus tajam pada subjek utama dengan latar belakang bergerak natural.`,
-    ``,
-    `[PENCAHAYAAN & WARNA]`,
-    `Key light lembut dengan rim light kontras hangat-dingin, gradasi warna filmic modern tanpa grain berlebih.`,
-    ``,
-    `[AUDIO & RITME]`,
-    `Ambience ruang halus, transisi ritmis tiap 1.8 detik, diakhiri hold bersih 0.8 detik untuk teks/CTA.`,
-  ].join('\n');
-}
-
 export const VideosHubView: React.FC = () => {
   const {
     activeLanguage,
     reducedMotion,
     setDrawerOpen,
     navigate,
-    library,
-    addLibraryItem,
+    createNewChat,
+    sendMessageToConversation,
+    setActiveToolMode,
     settings,
     videosHubDraft,
     updateVideosHubDraft,
@@ -270,55 +137,55 @@ export const VideosHubView: React.FC = () => {
   const aspectRatio = videosHubDraft.aspectRatio || '9:16';
   const outputFormat = videosHubDraft.outputFormat || 'mp4';
 
-  const [videoConfigured, setVideoConfigured] = useState<boolean | null>(null);
   const [attachedKeyframe, setAttachedKeyframe] = useState<{
     name: string;
     base64: string;
+    mimeType: string;
     previewUrl: string;
   } | null>(null);
+  const [subjectChip, setSubjectChip] = useState<string>('klip sinematik');
+  const [styleChipTag, setStyleChipTag] = useState<string>('anime-sinematik');
   const [isComposerFocused, setIsComposerFocused] = useState(false);
-  const [attachSheetOpen, setAttachSheetOpen] = useState(false);
+
+  const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
-  const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
+  const [subjectSheetOpen, setSubjectSheetOpen] = useState(false);
+  const [styleSheetOpen, setStyleSheetOpen] = useState(false);
   const [aspectSheetOpen, setAspectSheetOpen] = useState(false);
   const [formatSheetOpen, setFormatSheetOpen] = useState(false);
 
-  const [isWorking, setIsWorking] = useState(false);
-  const [jobProgress, setJobProgress] = useState(0);
-  const [generatedVideo, setGeneratedVideo] = useState<BffVideoArtifact | null>(null);
-  const [cinematicPromptCard, setCinematicPromptCard] = useState<{
-    title: string;
-    promptSpec: string;
-    specBadge: string;
-  } | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Check BFF /health capabilities cleanly without exposing server config names
+  const activeTemplate = useMemo(
+    () =>
+      videosHubDraft.activeTemplateId
+        ? VIDEO_TEMPLATES.find((item) => item.id === videosHubDraft.activeTemplateId) ?? null
+        : null,
+    [videosHubDraft.activeTemplateId]
+  );
+
+  // Sync structured chips when template changes
   useEffect(() => {
-    let active = true;
-    void bffClient.checkHealth().then((health) => {
-      if (active) {
-        setVideoConfigured(Boolean(health.videoProviderConfigured));
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (activeTemplate) {
+      setSubjectChip(activeTemplate.defaultSubject);
+      setStyleChipTag(activeTemplate.styleTag);
+    }
+  }, [activeTemplate]);
 
-  // Predictive Back closes modals & bottom sheets cleanly
+  // Predictive Back closes sub-sheets in LIFO order
   useEffect(() => {
     return registerBackInterceptor(() => {
       if (cameraModalOpen) {
         setCameraModalOpen(false);
         return true;
       }
-      if (libraryPickerOpen) {
-        setLibraryPickerOpen(false);
+      if (subjectSheetOpen) {
+        setSubjectSheetOpen(false);
+        return true;
+      }
+      if (styleSheetOpen) {
+        setStyleSheetOpen(false);
         return true;
       }
       if (aspectSheetOpen) {
@@ -329,19 +196,15 @@ export const VideosHubView: React.FC = () => {
         setFormatSheetOpen(false);
         return true;
       }
-      if (attachSheetOpen) {
-        setAttachSheetOpen(false);
-        return true;
-      }
       return false;
     });
   }, [
     registerBackInterceptor,
     cameraModalOpen,
-    libraryPickerOpen,
+    subjectSheetOpen,
+    styleSheetOpen,
     aspectSheetOpen,
     formatSheetOpen,
-    attachSheetOpen,
   ]);
 
   useEffect(() => {
@@ -352,18 +215,27 @@ export const VideosHubView: React.FC = () => {
     el.style.height = `${next}px`;
   }, [promptText]);
 
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, []);
-
   const filteredTemplates = useMemo(() => {
     if (activeCategory === 'Semua') return VIDEO_TEMPLATES;
     return VIDEO_TEMPLATES.filter((item) => item.category === activeCategory);
   }, [activeCategory]);
 
-  const handleSelectKeyframe = useCallback(
+  const handleConfirmPickedPhoto = useCallback(
+    (photo: PickedPhotoResult) => {
+      setAttachedKeyframe({
+        name: photo.name,
+        base64: photo.dataUrl,
+        mimeType: photo.mimeType || 'image/png',
+        previewUrl: photo.dataUrl,
+      });
+      setPhotoPickerOpen(false);
+      setCameraModalOpen(false);
+      showToast(`Keyframe "${photo.name}" dipasang.`);
+    },
+    [showToast]
+  );
+
+  const handleSelectCameraFile = useCallback(
     (file: File) => {
       if (!file.type.startsWith('image/')) {
         showToast('Pilih gambar keyframe (PNG/JPG/WebP).');
@@ -373,22 +245,24 @@ export const VideosHubView: React.FC = () => {
       reader.onload = () => {
         const res = typeof reader.result === 'string' ? reader.result : '';
         if (!res) return;
-        setAttachedKeyframe({ name: file.name, base64: res, previewUrl: res });
-        setAttachSheetOpen(false);
-        setCameraModalOpen(false);
-        setLibraryPickerOpen(false);
-        showToast(`Keyframe "${file.name}" dipasang.`);
+        handleConfirmPickedPhoto({
+          name: file.name || `keyframe-${Date.now()}.jpg`,
+          dataUrl: res,
+          mimeType: file.type || 'image/jpeg',
+        });
       };
       reader.readAsDataURL(file);
     },
-    [showToast]
+    [handleConfirmPickedPhoto, showToast]
   );
 
   const handleApplyTemplate = (item: VideoTemplateItem) => {
     void triggerHapticLight(reducedMotion);
+    setSubjectChip(item.defaultSubject);
+    setStyleChipTag(item.styleTag);
     updateVideosHubDraft({
       activeTemplateId: item.id,
-      draftPrompt: item.promptTemplate,
+      draftPrompt: '',
       aspectRatio: item.recommendedRatio,
       outputFormat: item.recommendedFormat,
     });
@@ -398,140 +272,85 @@ export const VideosHubView: React.FC = () => {
     }, 45);
   };
 
-  const handleGenerateOrPlanVideo = useCallback(
-    async (overrideText?: string) => {
-      const cleanPrompt = (overrideText ?? promptText).trim();
-      if (!cleanPrompt || isWorking) return;
+  const canSubmit = Boolean(promptText.trim() || activeTemplate || attachedKeyframe);
+
+  // Seamless hub -> NgobrolView thread submit
+  const handleSubmitToThread = useCallback(
+    (overrideText?: string) => {
+      const typed = (overrideText ?? promptText).trim();
+      const tpl = activeTemplate;
+      const finalPrompt = typed
+        ? tpl
+          ? buildStructuredTemplatePrompt({
+              actionVerb: tpl.actionVerb,
+              subjectType: subjectChip,
+              styleTag: styleChipTag,
+              detailText: typed,
+              basePromptTemplate: tpl.promptTemplate,
+            })
+          : typed
+        : tpl
+          ? buildStructuredTemplatePrompt({
+              actionVerb: tpl.actionVerb,
+              subjectType: subjectChip,
+              styleTag: styleChipTag,
+              detailText: '',
+              basePromptTemplate: tpl.promptTemplate,
+            })
+          : attachedKeyframe
+            ? `Animasikan foto keyframe "${attachedKeyframe.name}" menjadi ${subjectChip} berdurasi 5 detik`
+            : '';
+
+      if (!finalPrompt) return;
 
       void triggerHapticLight(reducedMotion);
-      setIsWorking(true);
-      setErrorMsg(null);
-      setJobProgress(8);
-
-      abortRef.current?.abort();
-      const ctrl = new AbortController();
-      abortRef.current = ctrl;
-
-      try {
-        let canRenderVideo = videoConfigured;
-        if (canRenderVideo === null) {
-          const health = await bffClient.checkHealth();
-          canRenderVideo = Boolean(health.videoProviderConfigured);
-          setVideoConfigured(canRenderVideo);
-        }
-
-        if (canRenderVideo) {
-          setGeneratedVideo(null);
-          const created = await bffClient.generateVideo(
+      const threadAttachments: AttachmentItem[] = attachedKeyframe
+        ? [
             {
-              prompt: cleanPrompt,
-              durationSec: 5,
-              aspectRatio,
-              imageBase64: attachedKeyframe?.base64,
+              id: `vid-kf-${Date.now()}`,
+              name: attachedKeyframe.name,
+              type: 'image',
+              mimeType: attachedKeyframe.mimeType,
+              sizeLabel: 'Keyframe',
+              previewSummary: 'Keyframe gambar awal video',
+              previewDataUrl: attachedKeyframe.base64,
             },
-            ctrl.signal
-          );
+          ]
+        : [];
 
-          const jobId = created.job.id;
-          for (let poll = 0; poll < 36; poll += 1) {
-            if (ctrl.signal.aborted) return;
-            await new Promise((resolve) => window.setTimeout(resolve, 1800));
-            const status = await bffClient.getVideoStatus(jobId, ctrl.signal);
-            setJobProgress(Math.max(12, status.progress || 20));
-            if (status.status === 'completed' && status.video) {
-              setGeneratedVideo(status.video);
-              setCinematicPromptCard(null);
-              const vidUrl = bffClient.resolveDownloadUrl(status.video.videoUrl);
-              const dlUrl = bffClient.resolveDownloadUrl(status.video.downloadUrl);
-              addLibraryItem({
-                title: `Video: ${cleanPrompt.slice(0, 42)}`,
-                kind: 'video',
-                sourceSurface: 'Ngobrol',
-                sizeLabel: `${status.video.sizeLabel} · ${aspectRatio}`,
-                content: cleanPrompt,
-                previewUrl: status.video.posterUrl
-                  ? bffClient.resolveDownloadUrl(status.video.posterUrl)
-                  : vidUrl,
-                downloadUrl: dlUrl,
-                mimeType: status.video.mimeType,
-              });
-              showToast('Video berhasil dirender & disimpan ke Pustaka.');
-              return;
-            }
-            if (status.status === 'failed' || status.status === 'cancelled') {
-              throw new Error(status.errorMessage || 'Render video dibatalkan.');
-            }
-          }
-          throw new Error('Waktu render video melebihi batas. Coba lagi sebentar lagi.');
+      const templateBadge = tpl ? formatTemplateBadge(tpl.actionVerb, styleChipTag) : undefined;
+      const targetConvId = createNewChat();
+      sendMessageToConversation(
+        targetConvId,
+        finalPrompt,
+        threadAttachments,
+        false,
+        'video',
+        undefined,
+        {
+          templateBadge,
+          referenceThumbnailUrl: attachedKeyframe?.previewUrl,
+          aspectRatio,
+          outputFormat,
         }
-
-        // Fallback Cerdas: Generate ready-to-use structured 9:16 / 60fps cinematic prompt via reasoning + completion
-        setGeneratedVideo(null);
-        setJobProgress(45);
-        let structuredText = '';
-        try {
-          const [planRes, chatRes] = await Promise.allSettled([
-            bffClient.planReasoning(
-              {
-                prompt: `Susun arahan prompt video sinematik ${aspectRatio} 60fps (${outputFormat === 'webp_clip' ? 'Klip WebP Loop' : 'Video MP4'}) untuk: ${cleanPrompt}`,
-                surface: 'NGOBROL',
-              },
-              ctrl.signal
-            ),
-            bffClient.chatCompletion({
-              prompt: `Ubah ide video berikut menjadi Prompt Produksi Video Siap Pakai (${aspectRatio} / 60fps, format ${outputFormat === 'webp_clip' ? 'Klip HD WebP Loop' : 'Video MP4'}).\nSertakan bagian: 1) Gerak Kamera & Komposisi, 2) Aksi & Subjek Detail, 3) Pencahayaan & Color Grading, 4) Audio & Ritme.\n\nIde user: "${cleanPrompt}"`,
-              systemInstruction:
-                'Kamu adalah sutradara sinematografi AI. Tulis prompt produksi video yang langsung bisa disalin ke generator video AI, ringkas namun sangat visual.',
-              comboTier: 'combo-structured',
-              surface: 'NGOBROL',
-              signal: ctrl.signal,
-            }),
-          ]);
-
-          if (chatRes.status === 'fulfilled' && chatRes.value.text?.trim()) {
-            structuredText = chatRes.value.text.trim();
-          } else if (planRes.status === 'fulfilled' && planRes.value.plan?.toolPrompt) {
-            structuredText = `${planRes.value.plan.toolPrompt}\n\n${buildFallbackCinematicPrompt(cleanPrompt, aspectRatio, outputFormat)}`;
-          }
-        } catch {
-          // Use clean offline cinematic scaffold below
-        }
-
-        if (!structuredText) {
-          structuredText = buildFallbackCinematicPrompt(cleanPrompt, aspectRatio, outputFormat);
-        }
-
-        setJobProgress(100);
-        setCinematicPromptCard({
-          title: cleanPrompt.slice(0, 64),
-          promptSpec: structuredText,
-          specBadge: `${aspectRatio} · 60fps · ${outputFormat === 'webp_clip' ? 'Klip WebP' : 'MP4'}`,
-        });
-        showToast('Prompt produksi video siap pakai selesai disusun.');
-      } catch (err) {
-        if ((err as Error).name === 'AbortError') return;
-        const msg =
-          err instanceof BffApiError
-            ? err.message
-            : err instanceof Error
-              ? err.message
-              : 'Gagal memproses permintaan video.';
-        setErrorMsg(msg);
-        showToast(msg);
-      } finally {
-        setIsWorking(false);
-      }
+      );
+      setAttachedKeyframe(null);
+      updateVideosHubDraft({ draftPrompt: '' });
+      navigate('ngobrol');
     },
     [
       promptText,
-      isWorking,
+      activeTemplate,
+      subjectChip,
+      styleChipTag,
+      attachedKeyframe,
       reducedMotion,
-      videoConfigured,
+      createNewChat,
+      sendMessageToConversation,
       aspectRatio,
       outputFormat,
-      attachedKeyframe,
-      addLibraryItem,
-      showToast,
+      updateVideosHubDraft,
+      navigate,
     ]
   );
 
@@ -554,17 +373,16 @@ export const VideosHubView: React.FC = () => {
     onSendCommit: (captured) => {
       if (captured.trim()) {
         const next = promptText ? `${promptText.trim()} ${captured.trim()}` : captured.trim();
-        updateVideosHubDraft({ draftPrompt: next });
-        void handleGenerateOrPlanVideo(next);
+        handleSubmitToThread(next);
       }
     },
     onInfoToast: showToast,
   });
 
-  const libraryImages = useMemo(
-    () => library.filter((item) => item.kind === 'image' && (item.previewUrl || item.downloadUrl)),
-    [library]
-  );
+  const activeSubjectOptions =
+    activeTemplate?.subjectOptions && activeTemplate.subjectOptions.length > 0
+      ? activeTemplate.subjectOptions
+      : ['klip sinematik', 'klip WebP', 'aerial shot', 'slow-motion'];
 
   return (
     <div
@@ -612,15 +430,12 @@ export const VideosHubView: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {(promptText.length > 0 || generatedVideo || cinematicPromptCard || attachedKeyframe) && (
+            {(promptText.length > 0 || attachedKeyframe || videosHubDraft.activeTemplateId) && (
               <button
                 type="button"
                 onClick={() => {
                   void triggerHapticLight(reducedMotion);
                   setAttachedKeyframe(null);
-                  setGeneratedVideo(null);
-                  setCinematicPromptCard(null);
-                  setErrorMsg(null);
                   updateVideosHubDraft({ draftPrompt: '', activeTemplateId: null });
                 }}
                 aria-label="Reset draf video"
@@ -690,218 +505,10 @@ export const VideosHubView: React.FC = () => {
         </div>
       </header>
 
-      {/* Scrollable Bento Stage + Result Area */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden nawak-scroll-160hz pb-44 px-3.5 sm:px-6 pt-4">
+      {/* Scrollable Bento Stage */}
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden nawak-scroll-160hz pb-52 px-3.5 sm:px-6 pt-4">
         <div className="max-w-6xl mx-auto space-y-5">
-          {/* Active Render / Result / Smart Prompt Fallback Card */}
-          {(isWorking || generatedVideo || cinematicPromptCard || errorMsg) && (
-            <div className="max-w-2xl mx-auto">
-              {isWorking ? (
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-surface-container)',
-                    borderColor: 'var(--md-outline-variant)',
-                  }}
-                  className="rounded-[24px] border p-4 flex items-center gap-4"
-                >
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-primary-container)',
-                      color: 'var(--md-on-primary-container)',
-                    }}
-                    className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
-                  >
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold">
-                      {videoConfigured
-                        ? `Merender video (${jobProgress}%)...`
-                        : 'Menyusun Prompt Sutradara Sinematik...'}
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-black/10 dark:bg-white/10 mt-2 overflow-hidden">
-                      <div
-                        style={{
-                          width: `${Math.max(12, jobProgress)}%`,
-                          backgroundColor: 'var(--md-primary)',
-                        }}
-                        className="h-full rounded-full transition-all duration-300"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : errorMsg ? (
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-error-container)',
-                    color: 'var(--md-on-error-container)',
-                  }}
-                  className="rounded-[24px] p-4 flex items-center justify-between gap-3"
-                >
-                  <span className="text-xs sm:text-sm font-medium">{errorMsg}</span>
-                  <button
-                    type="button"
-                    onClick={() => void handleGenerateOrPlanVideo()}
-                    className="min-h-[38px] px-3.5 rounded-full bg-black/15 text-xs font-semibold shrink-0"
-                  >
-                    Ulangi
-                  </button>
-                </div>
-              ) : generatedVideo ? (
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-surface-container)',
-                    borderColor: 'var(--md-outline-variant)',
-                  }}
-                  className="rounded-[24px] border overflow-hidden shadow-md"
-                >
-                  <video
-                    controls
-                    playsInline
-                    loop
-                    poster={
-                      generatedVideo.posterUrl
-                        ? bffClient.resolveDownloadUrl(generatedVideo.posterUrl)
-                        : undefined
-                    }
-                    src={bffClient.resolveDownloadUrl(generatedVideo.videoUrl)}
-                    className="w-full max-h-[380px] bg-black"
-                  />
-                  <div className="p-3.5 flex items-center justify-between gap-3">
-                    <p
-                      style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="text-xs line-clamp-2 flex-1"
-                    >
-                      {generatedVideo.prompt}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void downloadArtifactToDevice({
-                          url: bffClient.resolveDownloadUrl(generatedVideo.downloadUrl),
-                          fileName: generatedVideo.title,
-                          mimeType: generatedVideo.mimeType,
-                        });
-                        showToast('Mengunduh video ke perangkat...');
-                      }}
-                      style={{
-                        backgroundColor: 'var(--md-primary)',
-                        color: 'var(--md-on-primary)',
-                      }}
-                      className="min-h-[40px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Unduh</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                cinematicPromptCard && (
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-surface-container)',
-                      borderColor: 'var(--md-outline-variant)',
-                    }}
-                    className="rounded-[24px] border p-4 space-y-3 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          style={{
-                            backgroundColor: 'var(--md-primary-container)',
-                            color: 'var(--md-on-primary-container)',
-                          }}
-                          className="w-9 h-9 rounded-2xl inline-flex items-center justify-center shrink-0"
-                        >
-                          <Clapperboard className="w-4 h-4" />
-                        </span>
-                        <div>
-                          <div className="font-display font-bold text-sm">Prompt Siap Pakai</div>
-                          <div
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-[11px]"
-                          >
-                            {cinematicPromptCard.specBadge}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setCinematicPromptCard(null)}
-                        aria-label="Tutup kartu"
-                        className="w-9 h-9 rounded-full inline-flex items-center justify-center"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <p
-                      style={{
-                        backgroundColor: 'var(--md-secondary-container)',
-                        color: 'var(--md-on-secondary-container)',
-                      }}
-                      className="text-xs px-3 py-2 rounded-xl leading-relaxed"
-                    >
-                      Render video otomatis sedang antre kapasitas server. Anda dapat langsung menyalin atau menyimpan arahan sinematik di bawah ini.
-                    </p>
-
-                    <div
-                      style={{
-                        backgroundColor: 'var(--md-surface-container-low)',
-                        borderColor: 'var(--md-outline-variant)',
-                      }}
-                      className="rounded-2xl border p-3 text-xs leading-relaxed whitespace-pre-wrap select-text"
-                    >
-                      {cinematicPromptCard.promptSpec}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          void triggerHapticLight(reducedMotion);
-                          const ok = await copyTextSafely(cinematicPromptCard.promptSpec);
-                          if (ok) showToast('Prompt sinematik disalin ke clipboard.');
-                        }}
-                        style={{
-                          backgroundColor: 'var(--md-surface-container-high)',
-                          color: 'var(--md-on-surface)',
-                        }}
-                        className="min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 m3-pressable"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Salin Prompt</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void triggerHapticLight(reducedMotion);
-                          addLibraryItem({
-                            title: `Prompt Video: ${cinematicPromptCard.title}`,
-                            kind: 'brief',
-                            sourceSurface: 'Ngobrol',
-                            sizeLabel: cinematicPromptCard.specBadge,
-                            content: cinematicPromptCard.promptSpec,
-                          });
-                          showToast('Disimpan ke Pustaka.');
-                        }}
-                        style={{
-                          backgroundColor: 'var(--md-primary)',
-                          color: 'var(--md-on-primary)',
-                        }}
-                        className="min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 m3-pressable"
-                      >
-                        <BookmarkPlus className="w-3.5 h-3.5" />
-                        <span>Simpan ke Pustaka</span>
-                      </button>
-                    </div>
-                  </div>
-                )
-              )}
-            </div>
-          )}
-
-          {/* Asymmetric Bento Grid (1 wide 16:9 + 2 portrait 4:5 repeating, responsive 3-4 cols at 840px+) */}
+          {/* Asymmetric Bento Grid (1 wide 16:9 + 2 portrait 4:5 repeating, 3-4 cols at >=840px) */}
           <div className="grid grid-cols-2 nawak-bento-creative-grid gap-3">
             {filteredTemplates.map((item, idx) => {
               const isHeroWide = idx % 3 === 0;
@@ -961,11 +568,79 @@ export const VideosHubView: React.FC = () => {
         </div>
       </div>
 
-      {/* Floating Bottom Prompt Capsule (v4) */}
+      {/* Floating Bottom Prompt Capsule (v4) + Structured Video Chips */}
       <div className="nawak-composer-dock">
         <div className="nawak-composer-shell max-w-3xl mx-auto flex flex-col gap-2">
+          {/* Structured Inline Prompt Chips Bar when template is selected */}
+          {activeTemplate && (
+            <div
+              data-no-drawer-swipe="true"
+              style={{
+                backgroundColor: 'var(--md-surface-container)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="pointer-events-auto rounded-2xl border px-3 py-2 flex flex-wrap items-center gap-1.5 text-xs shadow-sm"
+            >
+              <span className="font-medium opacity-80">{activeTemplate.actionVerb}</span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setSubjectSheetOpen(true);
+                }}
+                style={{
+                  backgroundColor: 'var(--md-primary-container)',
+                  color: 'var(--md-on-primary-container)',
+                }}
+                className="min-h-[30px] px-2.5 rounded-full font-semibold inline-flex items-center gap-1 m3-pressable touch-manipulation"
+              >
+                <span>{subjectChip}</span>
+                <ChevronDown className="w-3 h-3" />
+              </button>
+
+              <span className="opacity-80">gaya</span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setStyleSheetOpen(true);
+                }}
+                style={{
+                  backgroundColor: 'var(--md-secondary-container)',
+                  color: 'var(--md-on-secondary-container)',
+                }}
+                className="min-h-[30px] px-2.5 rounded-full font-semibold inline-flex items-center gap-1 m3-pressable touch-manipulation"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>@{styleChipTag}</span>
+                <ChevronDown className="w-3 h-3" />
+              </button>
+
+              {!attachedKeyframe && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setPhotoPickerOpen(true);
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-highest)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="min-h-[30px] px-2.5 rounded-full font-semibold inline-flex items-center gap-1 m3-pressable touch-manipulation"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>tambahkan keyframe</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Aspect Ratio & Format Pills */}
-          {(isComposerFocused || promptText.length > 0 || attachedKeyframe !== null) && (
+          {(isComposerFocused || promptText.length > 0 || attachedKeyframe !== null || activeTemplate !== null) && (
             <div className="pointer-events-auto flex items-center gap-2 overflow-x-auto no-scrollbar px-1">
               <button
                 type="button"
@@ -1014,11 +689,11 @@ export const VideosHubView: React.FC = () => {
               type="button"
               onClick={() => {
                 void triggerHapticLight(reducedMotion);
-                setAttachSheetOpen((prev) => !prev);
+                setPhotoPickerOpen(true);
               }}
               aria-label="Tambahkan keyframe video"
               style={
-                attachSheetOpen
+                photoPickerOpen
                   ? {
                       backgroundColor: 'var(--md-primary-container)',
                       color: 'var(--md-on-primary-container)',
@@ -1029,7 +704,7 @@ export const VideosHubView: React.FC = () => {
             >
               <Plus
                 style={{
-                  transform: attachSheetOpen ? 'rotate(45deg)' : 'rotate(0deg)',
+                  transform: photoPickerOpen ? 'rotate(45deg)' : 'rotate(0deg)',
                   transition: reducedMotion ? 'none' : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
                 className="w-6 h-6 stroke-[1.9]"
@@ -1049,7 +724,7 @@ export const VideosHubView: React.FC = () => {
               style={{ color: 'var(--md-on-surface)' }}
               className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 flex flex-col justify-center overflow-hidden"
             >
-              {/* [Video ×] + Optional Keyframe Chip */}
+              {/* Removable [Video ×] Mode Pill & Keyframe Chip */}
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5">
                 <span
                   style={{
@@ -1062,8 +737,13 @@ export const VideosHubView: React.FC = () => {
                   <span>Video</span>
                   <button
                     type="button"
-                    onClick={() => updateVideosHubDraft({ activeTemplateId: null })}
-                    aria-label="Reset template video"
+                    onClick={() => {
+                      void triggerHapticLight(reducedMotion);
+                      updateVideosHubDraft({ activeTemplateId: null });
+                      setActiveToolMode(null);
+                      navigate('ngobrol');
+                    }}
+                    aria-label="Kembali ke mode chat biasa"
                     className="w-4 h-4 rounded-full hover:bg-black/10 inline-flex items-center justify-center"
                   >
                     <X className="w-3 h-3" />
@@ -1104,7 +784,11 @@ export const VideosHubView: React.FC = () => {
                       className="nawak-composer-placeholder pointer-events-none absolute overflow-hidden"
                     >
                       <span className="block w-full truncate">
-                        {isEn ? 'Describe your video scene or motion...' : 'Deskripsikan adegan video atau klip gerak...'}
+                        {activeTemplate
+                          ? `dengan ${activeTemplate.detailPlaceholder}...`
+                          : isEn
+                            ? 'Describe your video scene or motion...'
+                            : 'Deskripsikan adegan video atau klip gerak...'}
                       </span>
                     </span>
                   )}
@@ -1119,7 +803,7 @@ export const VideosHubView: React.FC = () => {
                         ((e.ctrlKey || e.metaKey) && e.key === 'Enter')
                       ) {
                         e.preventDefault();
-                        void handleGenerateOrPlanVideo();
+                        handleSubmitToThread();
                       }
                     }}
                     placeholder=""
@@ -1147,46 +831,24 @@ export const VideosHubView: React.FC = () => {
                     <Mic className="w-[19px] h-[19px]" />
                   </button>
 
-                  {isWorking ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        abortRef.current?.abort();
-                        setIsWorking(false);
-                      }}
-                      aria-label="Hentikan"
-                      style={{
-                        backgroundColor: 'var(--md-primary)',
-                        color: 'var(--md-on-primary)',
-                      }}
-                      className="w-[42px] h-[42px] rounded-full inline-flex items-center justify-center shadow-sm m3-pressable"
-                    >
-                      <Square className="w-3.5 h-3.5 fill-current" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!promptText.trim()}
-                      onClick={() => {
-                        if (isDictating) cancelDictation();
-                        void handleGenerateOrPlanVideo();
-                      }}
-                      aria-label="Buat video atau prompt"
-                      style={{
-                        backgroundColor: promptText.trim()
-                          ? 'var(--md-primary)'
-                          : 'var(--md-surface-container-highest)',
-                        color: promptText.trim() ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
-                      }}
-                      className="w-[42px] h-[42px] rounded-full inline-flex items-center justify-center shadow-sm disabled:opacity-50 m3-pressable touch-manipulation"
-                    >
-                      {videoConfigured === false ? (
-                        <Sparkles className="w-4 h-4" />
-                      ) : (
-                        <ArrowUp className="w-5 h-5 stroke-[2.25]" />
-                      )}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={!canSubmit}
+                    onClick={() => {
+                      if (isDictating) cancelDictation();
+                      handleSubmitToThread();
+                    }}
+                    aria-label="Buat video atau konsep di obrolan"
+                    style={{
+                      backgroundColor: canSubmit
+                        ? 'var(--md-primary)'
+                        : 'var(--md-surface-container-highest)',
+                      color: canSubmit ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
+                    }}
+                    className="w-[42px] h-[42px] rounded-full inline-flex items-center justify-center shadow-sm disabled:opacity-50 m3-pressable touch-manipulation"
+                  >
+                    <ArrowUp className="w-5 h-5 stroke-[2.25]" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -1194,15 +856,29 @@ export const VideosHubView: React.FC = () => {
         </div>
       </div>
 
+      {/* Hidden camera fallback input */}
       <input
-        ref={fileInputRef}
+        ref={cameraFallbackInputRef}
         type="file"
         accept="image/*"
+        capture="environment"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) handleSelectKeyframe(f);
+          if (f) handleSelectCameraFile(f);
           e.target.value = '';
+        }}
+      />
+
+      {/* Unified 2-Tab Photo Picker (Foto & Koleksi with Pratinjau & Selesai) */}
+      <PhotoPickerModal
+        open={photoPickerOpen}
+        title="Pilih Keyframe Video"
+        onClose={() => setPhotoPickerOpen(false)}
+        onConfirm={handleConfirmPickedPhoto}
+        onOpenCamera={() => {
+          setPhotoPickerOpen(false);
+          setCameraModalOpen(true);
         }}
       />
 
@@ -1218,20 +894,20 @@ export const VideosHubView: React.FC = () => {
           close: t.closeLabel,
         }}
         onClose={() => setCameraModalOpen(false)}
-        onCaptureFile={handleSelectKeyframe}
-        onFallbackInput={() => fileInputRef.current?.click()}
+        onCaptureFile={handleSelectCameraFile}
+        onFallbackInput={() => cameraFallbackInputRef.current?.click()}
       />
 
       {typeof document !== 'undefined' &&
         createPortal(
           <AnimatePresence>
-            {attachSheetOpen && (
+            {subjectSheetOpen && (
               <motion.div
-                key="vid-attach-backdrop"
+                key="vid-subject-backdrop"
                 initial={reducedMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                onClick={() => setAttachSheetOpen(false)}
+                onClick={() => setSubjectSheetOpen(false)}
                 style={{ backgroundColor: 'var(--md-scrim)' }}
                 className="fixed inset-0 z-[115] flex items-end justify-center p-0 sm:p-4"
               >
@@ -1246,55 +922,118 @@ export const VideosHubView: React.FC = () => {
                     paddingBottom:
                       'calc(1.25rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)))',
                   }}
-                  className="w-full max-w-md rounded-t-[28px] sm:rounded-[28px] p-5 shadow-2xl space-y-3"
+                  className="w-full max-w-md rounded-t-[28px] sm:rounded-[28px] p-5 shadow-2xl space-y-2.5"
                 >
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-display font-bold text-base">Tambah Keyframe Awal</h3>
+                  <div className="flex items-center justify-between pb-1">
+                    <h3 className="font-display font-bold text-base">Pilih Format Adegan</h3>
                     <button
                       type="button"
-                      onClick={() => setAttachSheetOpen(false)}
+                      onClick={() => setSubjectSheetOpen(false)}
                       className="w-10 h-10 rounded-full inline-flex items-center justify-center"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="flex flex-wrap gap-2">
+                    {activeSubjectOptions.map((sub) => {
+                      const selected = subjectChip === sub;
+                      return (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            setSubjectChip(sub);
+                            setSubjectSheetOpen(false);
+                          }}
+                          style={{
+                            backgroundColor: selected
+                              ? 'var(--md-primary-container)'
+                              : 'var(--md-surface-container)',
+                            color: selected
+                              ? 'var(--md-on-primary-container)'
+                              : 'var(--md-on-surface)',
+                          }}
+                          className="min-h-[42px] px-4 rounded-full text-xs font-semibold m3-pressable"
+                        >
+                          {sub}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+
+            {styleSheetOpen && (
+              <motion.div
+                key="vid-style-backdrop"
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setStyleSheetOpen(false)}
+                style={{ backgroundColor: 'var(--md-scrim)' }}
+                className="fixed inset-0 z-[115] flex items-end justify-center p-0 sm:p-4"
+              >
+                <motion.div
+                  initial={reducedMotion ? false : { y: 36 }}
+                  animate={{ y: 0 }}
+                  exit={{ y: 36 }}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    color: 'var(--md-on-surface)',
+                    paddingBottom:
+                      'calc(1.25rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)))',
+                  }}
+                  className="w-full max-w-md max-h-[72vh] rounded-t-[28px] sm:rounded-[28px] p-5 shadow-2xl flex flex-col gap-2.5"
+                >
+                  <div className="flex items-center justify-between pb-1 shrink-0">
+                    <h3 className="font-display font-bold text-base">Pilih Gaya Sinematik</h3>
                     <button
                       type="button"
-                      onClick={() => {
-                        setAttachSheetOpen(false);
-                        fileInputRef.current?.click();
-                      }}
-                      style={{ backgroundColor: 'var(--md-surface-container)' }}
-                      className="min-h-[84px] rounded-2xl p-3 flex flex-col items-center justify-center gap-2 text-xs font-semibold m3-pressable"
+                      onClick={() => setStyleSheetOpen(false)}
+                      className="w-10 h-10 rounded-full inline-flex items-center justify-center"
                     >
-                      <FolderOpen className="w-5 h-5" />
-                      <span>Galeri</span>
+                      <X className="w-4 h-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAttachSheetOpen(false);
-                        setCameraModalOpen(true);
-                      }}
-                      style={{ backgroundColor: 'var(--md-surface-container)' }}
-                      className="min-h-[84px] rounded-2xl p-3 flex flex-col items-center justify-center gap-2 text-xs font-semibold m3-pressable"
-                    >
-                      <Camera className="w-5 h-5" />
-                      <span>Kamera</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAttachSheetOpen(false);
-                        setLibraryPickerOpen(true);
-                      }}
-                      style={{ backgroundColor: 'var(--md-surface-container)' }}
-                      className="min-h-[84px] rounded-2xl p-3 flex flex-col items-center justify-center gap-2 text-xs font-semibold m3-pressable"
-                    >
-                      <Library className="w-5 h-5" />
-                      <span>Pustaka</span>
-                    </button>
+                  </div>
+                  <div className="flex-1 overflow-y-auto space-y-2">
+                    {STYLE_PRESET_OPTIONS.map((preset) => {
+                      const selected = styleChipTag === preset.tag;
+                      return (
+                        <button
+                          key={preset.tag}
+                          type="button"
+                          onClick={() => {
+                            void triggerHapticLight(reducedMotion);
+                            setStyleChipTag(preset.tag);
+                            setStyleSheetOpen(false);
+                          }}
+                          style={{
+                            backgroundColor: selected
+                              ? 'var(--md-primary-container)'
+                              : 'var(--md-surface-container)',
+                            color: selected
+                              ? 'var(--md-on-primary-container)'
+                              : 'var(--md-on-surface)',
+                          }}
+                          className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left m3-pressable"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              style={{ backgroundColor: preset.accentHex }}
+                              className="w-3.5 h-3.5 rounded-full shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold truncate">@{preset.tag}</div>
+                              <div className="text-[11px] opacity-75 truncate">{preset.label}</div>
+                            </div>
+                          </div>
+                          {selected && <Check className="w-4 h-4 shrink-0" />}
+                        </button>
+                      );
+                    })}
                   </div>
                 </motion.div>
               </motion.div>
@@ -1428,78 +1167,6 @@ export const VideosHubView: React.FC = () => {
                       </button>
                     );
                   })}
-                </motion.div>
-              </motion.div>
-            )}
-
-            {libraryPickerOpen && (
-              <motion.div
-                key="vid-library-backdrop"
-                initial={reducedMotion ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setLibraryPickerOpen(false)}
-                style={{ backgroundColor: 'var(--md-scrim)' }}
-                className="fixed inset-0 z-[115] flex items-end justify-center p-0 sm:p-4"
-              >
-                <motion.div
-                  initial={reducedMotion ? false : { y: 36 }}
-                  animate={{ y: 0 }}
-                  exit={{ y: 36 }}
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-low)',
-                    color: 'var(--md-on-surface)',
-                    paddingBottom:
-                      'calc(1.25rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)))',
-                  }}
-                  className="w-full max-w-md max-h-[70vh] rounded-t-[28px] sm:rounded-[28px] p-5 shadow-2xl flex flex-col gap-3"
-                >
-                  <div className="flex items-center justify-between shrink-0">
-                    <h3 className="font-display font-bold text-base">Pilih Keyframe dari Pustaka</h3>
-                    <button
-                      type="button"
-                      onClick={() => setLibraryPickerOpen(false)}
-                      className="w-10 h-10 rounded-full inline-flex items-center justify-center"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="flex-1 overflow-y-auto grid grid-cols-2 gap-2.5">
-                    {libraryImages.length === 0 ? (
-                      <p
-                        style={{ color: 'var(--md-on-surface-variant)' }}
-                        className="col-span-2 text-xs text-center py-8"
-                      >
-                        Belum ada gambar di Pustaka.
-                      </p>
-                    ) : (
-                      libraryImages.map((item) => {
-                        const src = item.previewUrl || bffClient.resolveDownloadUrl(item.downloadUrl || '');
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setAttachedKeyframe({
-                                name: item.title,
-                                base64: src,
-                                previewUrl: src,
-                              });
-                              setLibraryPickerOpen(false);
-                              showToast(`Keyframe "${item.title}" dipasang.`);
-                            }}
-                            className="rounded-2xl overflow-hidden border border-[var(--md-outline-variant)] aspect-square relative text-left"
-                          >
-                            <img src={src} alt={item.title} className="w-full h-full object-cover" />
-                            <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 to-transparent text-white text-[11px] truncate">
-                              {item.title}
-                            </div>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
                 </motion.div>
               </motion.div>
             )}

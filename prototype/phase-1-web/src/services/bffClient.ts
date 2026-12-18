@@ -655,6 +655,8 @@ export const bffClient = {
   async generateImage(
     params: {
       prompt: string;
+      imageBase64?: string;
+      mimeType?: string;
       aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
       format?: 'image' | 'webp_anim';
       conversationId?: string | null;

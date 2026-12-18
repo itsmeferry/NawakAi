@@ -248,6 +248,30 @@ export interface VerifiedWebCitation {
   verified: boolean;
 }
 
+export interface EditorPinPoint {
+  id: string;
+  xPct: number;
+  yPct: number;
+  note?: string;
+}
+
+export interface ImageRevisionItem {
+  id: string;
+  url: string;
+  prompt: string;
+  aspectRatio: '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
+  createdAt: string;
+}
+
+export interface CinematicPromptCardData {
+  title: string;
+  aspectRatio: string;
+  fpsSpec: string;
+  promptText: string;
+  notes?: string;
+  sourceImageUrl?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -257,6 +281,11 @@ export interface ChatMessage {
   thinkingSteps?: ThinkingStep[];
   thinkingSummary?: string;
   toolMode?: ComposerToolMode | null;
+  templateBadge?: string;
+  referenceThumbnailUrl?: string;
+  mediaAspectRatio?: string;
+  mediaOutputFormat?: string;
+  cinematicPromptCard?: CinematicPromptCardData;
   codeBlock?: {
     language: string;
     code: string;

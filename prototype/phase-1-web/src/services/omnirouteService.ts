@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type {
   ArtifactSummary,
   AttachmentItem,
+  CinematicPromptCardData,
   ComboTier,
   ComposerToolMode,
   ResolvedLanguageCode,
@@ -10,6 +11,7 @@ import type {
   SettingsState,
   ThinkingStep,
 } from '../types/nawakai';
+import { buildFallbackCinematicPrompt } from '../data/creativeTemplates';
 import { generateLocalAssistantPayload } from './intentRouter';
 import {
   BffApiError,
@@ -88,6 +90,9 @@ export interface OmniRouteChatResult {
   generatedVideoUrl?: string;
   generatedVideoDownloadUrl?: string;
   generatedVideoPosterUrl?: string;
+  mediaAspectRatio?: string;
+  mediaOutputFormat?: string;
+  cinematicPromptCard?: CinematicPromptCardData;
   citations?: BffCitation[];
   isError?: boolean;
 }
@@ -697,6 +702,8 @@ export async function sendChatViaOmniRoute(params: {
   history?: ChatTurnMessage[];
   attachments?: AttachmentItem[];
   toolMode?: ComposerToolMode | null;
+  aspectRatio?: '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
+  outputFormat?: 'image' | 'webp_anim' | 'mp4' | 'webp_clip';
   settings?: Partial<SettingsState>;
   language?: ResolvedLanguageCode;
   nickname?: string;
@@ -828,11 +835,70 @@ export async function sendChatViaOmniRoute(params: {
     (!effectiveToolMode && isVideoGenerationIntent(promptLower))
   ) {
     const cleanVideoPrompt = stripMediaMentionPrefix(resolvedToolPrompt) || cleanPrompt;
+    const requestedVideoRatio: '16:9' | '9:16' | '1:1' =
+      params.aspectRatio === '16:9' || params.aspectRatio === '1:1' ? params.aspectRatio : '9:16';
+    const requestedVideoFormat: 'mp4' | 'webp_clip' =
+      params.outputFormat === 'webp_clip' ? 'webp_clip' : 'mp4';
+
+    const createCinematicDirectorFallback = async (): Promise<OmniRouteChatResult> => {
+      params.onStepProgress?.(1, 'Menyusun skrip kamera & pencahayaan 60fps');
+      let promptBody = buildFallbackCinematicPrompt(
+        cleanVideoPrompt,
+        requestedVideoRatio,
+        requestedVideoFormat
+      );
+      try {
+        const comp = await bffClient.chatCompletion({
+          prompt: `Susun Blueprint Sutradara Video AI siap pakai dalam Bahasa Indonesia untuk konsep: "${cleanVideoPrompt}". Sertakan [SPESIFIKASI FRAME & FORMAT] (${requestedVideoRatio} / 60fps), [ADEGAN UTAMA & GERAK KAMERA], [PENCAHAYAAN & WARNA], dan [AUDIO & RITME] yang ringkas dan praktis.`,
+          comboTier: 'combo-structured',
+          surface: 'NGOBROL',
+          signal: params.signal,
+        });
+        if (comp?.text?.trim()) {
+          promptBody = scrubClientInternalTerms(comp.text.trim());
+        }
+      } catch (fallbackErr) {
+        if (fallbackErr instanceof Error && fallbackErr.name === 'AbortError' && params.signal?.aborted) {
+          throw fallbackErr;
+        }
+      }
+      params.onStepProgress?.(2, 'Menyiapkan kartu prompt sutradara');
+      const card: CinematicPromptCardData = {
+        title: cleanVideoPrompt.slice(0, 72) || 'Konsep Video Sinematik',
+        aspectRatio: requestedVideoRatio,
+        fpsSpec: requestedVideoFormat === 'webp_clip' ? '60fps · HD WebP Loop' : '60fps · Ultra-HD MP4',
+        promptText: promptBody,
+        notes: 'Siap disalin ke generator video eksternal atau disimpan ke Pustaka.',
+      };
+      return {
+        content: `Konsep sutradara **${card.aspectRatio} / 60fps** untuk "${cleanVideoPrompt.slice(0, 100)}" sudah siap disalin atau disimpan.`,
+        workflow: decision.workflow,
+        comboTier: decision.comboTier,
+        routeSource: 'gemini-direct',
+        routeLabel: `Sutradara Video · ${card.aspectRatio} / 60fps`,
+        lightTaskSubtype: decision.lightTaskSubtype,
+        thinkingSteps: applyPlanSteps(
+          buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video')
+        ),
+        thinkingSummary: `Prompt sutradara siap (${card.aspectRatio})`,
+        mediaAspectRatio: requestedVideoRatio,
+        mediaOutputFormat: requestedVideoFormat,
+        cinematicPromptCard: card,
+        isError: false,
+      };
+    };
+
     try {
+      const health = await bffClient.checkHealth();
+      if (health.ok && health.videoProviderConfigured === false) {
+        return await createCinematicDirectorFallback();
+      }
+
       params.onStepProgress?.(1, 'Menjalankan render video AI');
       const created = await bffClient.generateVideo(
         {
           prompt: cleanVideoPrompt,
+          aspectRatio: requestedVideoRatio,
           imageBase64: imageAtt?.previewDataUrl,
         },
         params.signal
@@ -845,7 +911,6 @@ export async function sendChatViaOmniRoute(params: {
         sizeLabel: string;
         title: string;
       };
-      let failureMessage = '';
 
       for (let poll = 0; poll < 55; poll += 1) {
         if (params.signal?.aborted) {
@@ -861,9 +926,6 @@ export async function sendChatViaOmniRoute(params: {
           break;
         }
         if (status.job.status === 'failed' || status.job.status === 'cancelled') {
-          failureMessage =
-            status.job.error_message ||
-            'Pembuatan video gagal di server. Coba ubah deskripsi lalu ulangi.';
           break;
         }
       }
@@ -877,7 +939,7 @@ export async function sendChatViaOmniRoute(params: {
           completedVideo.downloadUrl || completedVideo.videoUrl
         );
         return {
-          content: `Video untuk "${cleanVideoPrompt.slice(0, 120)}" berhasil dibuat.`,
+          content: `Klip video untuk "${cleanVideoPrompt.slice(0, 120)}" berhasil dibuat.`,
           workflow: decision.workflow,
           comboTier: decision.comboTier,
           routeSource: 'gemini-direct',
@@ -890,43 +952,23 @@ export async function sendChatViaOmniRoute(params: {
           generatedVideoPosterUrl: completedVideo.posterUrl
             ? resolveBffMediaUrl(completedVideo.posterUrl)
             : undefined,
+          mediaAspectRatio: requestedVideoRatio,
+          mediaOutputFormat: requestedVideoFormat,
         };
       }
 
-      return {
-        content:
-          failureMessage ||
-          'Waktu tunggu pembuatan video habis. Coba ulangi dengan prompt yang lebih ringkas.',
-        workflow: decision.workflow,
-        comboTier: decision.comboTier,
-        routeSource: 'gemini-direct',
-        routeLabel: 'Layanan Video',
-        lightTaskSubtype: decision.lightTaskSubtype,
-        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video'),
-        thinkingSummary: 'Pembuatan video belum selesai',
-        isError: true,
-      };
+      return await createCinematicDirectorFallback();
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
         throw err;
       }
-      const message =
-        err instanceof BffApiError
-          ? err.message
-          : err instanceof Error && err.message
-            ? err.message
-            : 'Layanan pembuatan video belum dapat dijangkau saat ini.';
-      return {
-        content: message,
-        workflow: decision.workflow,
-        comboTier: decision.comboTier,
-        routeSource: 'gemini-direct',
-        routeLabel: 'Layanan Video',
-        lightTaskSubtype: decision.lightTaskSubtype,
-        thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video'),
-        thinkingSummary: 'Gagal membuat video',
-        isError: true,
-      };
+      if (
+        err instanceof BffApiError &&
+        (err.code === 'VIDEO_PROVIDER_UNCONFIGURED' || err.status === 503)
+      ) {
+        return await createCinematicDirectorFallback();
+      }
+      return await createCinematicDirectorFallback();
     }
   }
 
@@ -936,6 +978,8 @@ export async function sendChatViaOmniRoute(params: {
     (!effectiveToolMode && isImageGenerationIntent(promptLower, Boolean(imageAtt)))
   ) {
     const cleanImagePrompt = stripMediaMentionPrefix(resolvedToolPrompt) || cleanPrompt;
+    const requestedRatio = params.aspectRatio || '1:1';
+    const requestedFormat = params.outputFormat === 'webp_anim' ? 'webp_anim' : 'image';
     try {
       params.onStepProgress?.(1, 'Merender gambar beresolusi tinggi');
       const { image } = imageAtt?.previewDataUrl
@@ -944,10 +988,19 @@ export async function sendChatViaOmniRoute(params: {
               prompt: cleanImagePrompt,
               imageBase64: imageAtt.previewDataUrl,
               mimeType: imageAtt.mimeType,
+              aspectRatio: requestedRatio,
+              format: requestedFormat,
             },
             params.signal
           )
-        : await bffClient.generateImage({ prompt: cleanImagePrompt }, params.signal);
+        : await bffClient.generateImage(
+            {
+              prompt: cleanImagePrompt,
+              aspectRatio: requestedRatio,
+              format: requestedFormat,
+            },
+            params.signal
+          );
 
       params.onStepProgress?.(2, 'Menyiapkan pratinjau & unduhan');
       const resolvedPreviewUrl =
@@ -969,6 +1022,8 @@ export async function sendChatViaOmniRoute(params: {
         generatedImageUrl: resolvedPreviewUrl,
         generatedImagePreviewDataUrl: image.previewDataUrl,
         generatedImageDownloadUrl: resolvedDownloadUrl,
+        mediaAspectRatio: requestedRatio,
+        mediaOutputFormat: requestedFormat,
       };
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {

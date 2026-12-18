@@ -205,7 +205,7 @@ async function buildXlsxBuffer(title: string, rows: string[][]): Promise<Buffer>
       added.font = { bold: true };
     }
   });
-  sheet.columns.forEach((col) => {
+  sheet.columns.forEach((col: Partial<ExcelJS.Column>) => {
     col.width = 24;
   });
   const ab = await workbook.xlsx.writeBuffer();
