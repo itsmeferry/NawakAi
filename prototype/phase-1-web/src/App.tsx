@@ -60,14 +60,15 @@ const NawakRoot: React.FC = () => {
     },
   });
 
-  const splashOverlay = !splashDone ? <SplashBoot /> : null;
+  if (!splashDone) {
+    return <SplashBoot />;
+  }
 
   if (!onboarding.completed) {
     return (
-      <>
+      <div className="nawak-app-reveal min-h-[100dvh] w-full flex flex-col">
         <OnboardingFlow />
-        {splashOverlay}
-      </>
+      </div>
     );
   }
 
@@ -135,7 +136,7 @@ const NawakRoot: React.FC = () => {
     !isCompanionSplitActive && (route === 'ngobrol' || route === 'studio');
 
   return (
-    <>
+    <div className="nawak-app-reveal min-h-[100dvh] w-full flex flex-col">
       <AppShell>
         <motion.div
           key={isCompanionSplitActive ? 'companion-split' : route}
@@ -161,8 +162,7 @@ const NawakRoot: React.FC = () => {
           </ErrorBoundary>
         </motion.div>
       </AppShell>
-      {splashOverlay}
-    </>
+    </div>
   );
 };
 

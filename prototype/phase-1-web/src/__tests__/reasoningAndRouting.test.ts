@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.26-beta Master Audit & Android 17 Stabilization', () => {
-  it('exposes bumped v0.11.26-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.26-beta');
-    assert.equal(APP_VERSION_CODE, 59);
+describe('NawakAi v0.11.27-beta Master Audit & Zero-Lag GPU Splash', () => {
+  it('exposes bumped v0.11.27-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.27-beta');
+    assert.equal(APP_VERSION_CODE, 60);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -344,19 +344,17 @@ import {
 } from '../utils/android17Stabilization';
 
 describe('NawakAi Android 17 stabilization pure helpers', () => {
-  it('computes splash introScale so outer eye corners never clip on narrow 360px portrait viewports', () => {
+  it('computes scale-down splash metrics so outer eye corners never clip on narrow 360px portrait viewports', () => {
     const metrics = computeSplashLayoutMetrics({
       rootW: 360,
       rootH: 800,
-      mascotW: 70.2,
-      mascotH: 67.15,
       wordmarkW: 136,
-      marginLeft: 12,
     });
-    const eyeBoxWidthPx = 70.2 * 0.564216 * metrics.introScale;
-    assert.equal(metrics.introScale >= 3.2, true);
+    const eyeBoxWidthPx = metrics.fullMascotW * 0.564216;
+    assert.equal(metrics.finalScale > 0 && metrics.finalScale < 1, true);
     assert.equal(eyeBoxWidthPx <= 360 * 0.84 + 0.5, true);
-    assert.equal(metrics.centerShiftX, 74);
+    assert.equal(Math.abs(metrics.fullMascotW * metrics.finalScale - metrics.logoSize) <= 0.1, true);
+    assert.equal(metrics.finalMascotTx < 0, true);
   });
 
   it('computes keyboard inset without double-jump on native adjustResize and handles edge-to-edge overlap', () => {

@@ -9,42 +9,60 @@ const EYE_BOX_HEIGHT_RATIO = 0.416667;
 export interface SplashLayoutInput {
   rootW: number;
   rootH: number;
-  mascotW: number;
-  mascotH: number;
-  wordmarkW: number;
-  marginLeft: number;
+  wordmarkW?: number;
 }
 
 export interface SplashLayoutMetrics {
-  introScale: number;
-  centerShiftX: number;
+  logoSize: number;
+  logoHeight: number;
+  fullMascotW: number;
+  fullMascotH: number;
+  finalScale: number;
+  wordmarkGap: number;
+  wordmarkFontSize: number;
+  finalMascotTx: number;
+  wordmarkLeftOffset: number;
 }
+
+const MASCOT_ASPECT_RATIO = 1129 / 1080;
 
 export function computeSplashLayoutMetrics(input: SplashLayoutInput): SplashLayoutMetrics {
   const safeRootW = Math.max(240, input.rootW || 360);
   const safeRootH = Math.max(360, input.rootH || 800);
-  const safeMascotW = Math.max(48, input.mascotW || 74);
-  const safeMascotH = Math.max(44, input.mascotH || 70.8);
-  const safeWordmarkW = Math.max(60, input.wordmarkW || 138);
-  const safeMarginLeft = Math.max(4, input.marginLeft || 12);
 
-  // Jaga lebar kotak mata <= 84% lebar viewport sehingga lirik kiri/kanan (+/-6.2%) tidak terpotong
-  const maxSafeEyeScale = (safeRootW * 0.84) / (safeMascotW * EYE_BOX_WIDTH_RATIO);
-  const maxSafeVertScale = (safeRootH * 0.72) / (safeMascotH * EYE_BOX_HEIGHT_RATIO);
-  const desiredFillScale = Math.max(
-    6.2,
-    Math.min(safeRootW / (safeMascotW * 0.62), safeRootH / (safeMascotH * 0.52))
-  );
+  const logoSize = Math.max(68, Math.min(92, Math.min(safeRootW * 0.195, safeRootH * 0.095)));
+  const logoHeight = logoSize / MASCOT_ASPECT_RATIO;
+  const wordmarkGap = logoSize * 0.165;
+  const wordmarkFontSize = logoSize * 0.445;
+  const safeWordmarkW = Math.max(60, input.wordmarkW || wordmarkFontSize * 4.45);
 
-  const introScale = Math.max(
-    3.2,
-    Math.min(desiredFillScale, maxSafeEyeScale, maxSafeVertScale)
+  // Render full-face mascot at crisp large pixel dimensions and scale DOWN via GPU transform
+  // Keep eye patch width <= 84% viewport width and height <= 72% viewport height so outer eye corners never clip
+  const maxMascotWByWidth = (safeRootW * 0.84) / EYE_BOX_WIDTH_RATIO;
+  const maxMascotWByHeight = ((safeRootH * 0.72) / EYE_BOX_HEIGHT_RATIO) * MASCOT_ASPECT_RATIO;
+  const desiredMascotW = Math.min(safeRootW * 1.42, safeRootH * 0.82);
+
+  const fullMascotW = Math.max(
+    logoSize * 2.4,
+    Math.min(desiredMascotW, maxMascotWByWidth, maxMascotWByHeight)
   );
-  const centerShiftX = (safeWordmarkW + safeMarginLeft) / 2;
+  const fullMascotH = fullMascotW / MASCOT_ASPECT_RATIO;
+  const finalScale = logoSize / fullMascotW;
+
+  // Center lockup [logo + gap + wordmark] horizontally around viewport 0
+  const finalMascotTx = -((safeWordmarkW + wordmarkGap) / 2);
+  const wordmarkLeftOffset = (logoSize + wordmarkGap - safeWordmarkW) / 2;
 
   return {
-    introScale: Number(introScale.toFixed(4)),
-    centerShiftX: Number(centerShiftX.toFixed(2)),
+    logoSize: Number(logoSize.toFixed(2)),
+    logoHeight: Number(logoHeight.toFixed(2)),
+    fullMascotW: Number(fullMascotW.toFixed(2)),
+    fullMascotH: Number(fullMascotH.toFixed(2)),
+    finalScale: Number(finalScale.toFixed(5)),
+    wordmarkGap: Number(wordmarkGap.toFixed(2)),
+    wordmarkFontSize: Number(wordmarkFontSize.toFixed(2)),
+    finalMascotTx: Number(finalMascotTx.toFixed(2)),
+    wordmarkLeftOffset: Number(wordmarkLeftOffset.toFixed(2)),
   };
 }
 

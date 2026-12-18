@@ -26,6 +26,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.27-beta] - 2026-12-18
+
+### Fixed
+- **Zero-Lag Pure CSS GPU Splash Screen (`SplashBoot.tsx`, `nawakai-android17-m3-expressive.css`, `android17Stabilization.ts`):**
+  - Menghapus seluruh animasi lirik kanan/kiri dan loop JS `requestAnimationFrame` per-frame pada splash screen; memindahkan seluruh koreografi `3.2s` ke **pure CSS `@keyframes`** (`transform` dan `opacity` saja, *ambient glow* strictly `opacity` tanpa animasi `scale`) agar berjalan langsung di GPU Compositor Thread pada 60/120fps konstan.
+  - Menerapkan geometri **anti-lag scale-down**: merender kontainer maskot penuh dalam ukuran besar tajam (`fullMascotW`, sudut mata tetap aman `<= 84%` lebar viewport) lalu melakukan zoom-out (`finalScale < 1`) ke ukuran logo final, menjaga kedip 2× jernih di `220–500ms` dan `580–860ms`, geser ke lockup kiri (`1000–1620ms`), munculnya wordmark `NawakAi` (`1500–1920ms`), *loading bar* `2.5px` di bawah (`1850–3000ms`), serta *fade-out* `240ms` bersih sebelum Home tampil.
+- **Cold-Boot Main-Thread Isolation (`App.tsx`):** Menunda mounting `<AppShell>`, `<HomeView>`, dan `<OnboardingFlow>` hingga `splashDone === true` sehingga main thread tidak terbebani saat animasi splash berlangsung dan tidak terjadi *ghosting* teks di atas UI Home.
+
 ## [0.11.26-beta] - 2026-12-18
 
 ### Fixed & Improved (Master Audit, Bugfix & Performance Stabilization — Android 17 / API 37)
