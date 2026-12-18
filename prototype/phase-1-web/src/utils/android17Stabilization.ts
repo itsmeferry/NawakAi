@@ -72,9 +72,10 @@ export interface DrawerSwipeCheckInput {
 
 export function shouldHandleDrawerOpenSwipe(input: DrawerSwipeCheckInput): boolean {
   if (input.inIgnoredTarget) return false;
-  const edgeLimit = input.maxEdgePx ?? 28;
   if (!Number.isFinite(input.clientX) || input.clientX < 0) return false;
-  if (input.clientX > edgeLimit) return false;
   if (input.viewportWidth > 0 && input.clientX >= input.viewportWidth - 28) return false;
+  if (typeof input.maxEdgePx === 'number' && Number.isFinite(input.maxEdgePx)) {
+    return input.clientX <= input.maxEdgePx;
+  }
   return true;
 }

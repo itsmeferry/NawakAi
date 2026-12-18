@@ -250,10 +250,11 @@ a.nawak-card-surface:active {
   will-change: transform;
 }
 
-/* Transparent In-Flow Composer Dock aman di atas Edge-to-Edge Nav Bar & Keyboard */
+/* Transparent Floating Composer Dock aman di atas Edge-to-Edge Nav Bar & Keyboard */
 .nawak-composer-dock {
-  position: relative;
-  flex-shrink: 0;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
   width: 100%;
   z-index: 30;
   pointer-events: none;
@@ -273,7 +274,7 @@ a.nawak-card-surface:active {
   border-radius: 28px;
   padding: 8px 10px 8px 20px;
   border: none;
-  background-color: color-mix(in srgb, var(--md-surface-container-high) 88%, transparent);
+  background-color: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent);
   backdrop-filter: blur(22px) saturate(155%);
   -webkit-backdrop-filter: blur(22px) saturate(155%);
   box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.36);
@@ -288,7 +289,7 @@ a.nawak-card-surface:active {
   height: 54px;
   border-radius: 9999px;
   border: none;
-  background-color: color-mix(in srgb, var(--md-surface-container-high) 88%, transparent);
+  background-color: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent);
   backdrop-filter: blur(22px) saturate(155%);
   -webkit-backdrop-filter: blur(22px) saturate(155%);
   box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.36);

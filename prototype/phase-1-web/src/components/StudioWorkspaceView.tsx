@@ -996,7 +996,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   }, [activeLanguage, isDictating, onToast, reducedMotion]);
 
   const isWorkspaceExpanded = isWorkspaceMultiline;
-  const showModePill = hasPreviewableOutput && !isGenerating;
+
+  useEffect(() => {
+    if (!previewReadyToast || pane !== 'chat') return;
+    const timer = window.setTimeout(() => {
+      setPreviewReadyToast(false);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [previewReadyToast, pane]);
 
   useLayoutEffect(() => {
     const el = composerTextareaRef.current;
@@ -1584,10 +1591,13 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     <div className="flex justify-center">
       <div
         style={{
-          backgroundColor: 'var(--md-surface-container-high)',
-          borderColor: 'var(--md-outline-variant)',
+          backgroundColor: 'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+          backdropFilter: 'blur(20px) saturate(155%)',
+          WebkitBackdropFilter: 'blur(20px) saturate(155%)',
+          boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.28)',
         }}
-        className="pointer-events-auto inline-flex items-center p-1 rounded-full border gap-1 shadow-xs"
+        className="pointer-events-auto inline-flex items-center p-1 rounded-full border gap-1"
       >
         <button
           type="button"
@@ -1678,6 +1688,20 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             }}
             className="pointer-events-auto h-10 px-1 rounded-full inline-flex items-center gap-0.5"
           >
+            {hasPreviewableOutput && pane === 'chat' && !isGenerating && (
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setPreviewReadyToast(false);
+                  setPane('preview');
+                }}
+                aria-label={activeLanguage === 'en' ? 'Open Preview' : 'Buka Preview'}
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
+              >
+                <Eye className="w-[18px] h-[18px]" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -1720,6 +1744,22 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                 <div className="text-xs font-medium opacity-65 px-3 py-1.5 truncate">
                   {project.name}
                 </div>
+                {hasPreviewableOutput && pane === 'chat' && !isGenerating && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudioMenuOpen(false);
+                      setPreviewReadyToast(false);
+                      setPane('preview');
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                  >
+                    <Eye style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
+                    <span className="truncate">
+                      {activeLanguage === 'en' ? 'Open Preview' : 'Buka Preview'}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -1809,8 +1849,11 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             <div
               ref={scrollRef}
               onScroll={handleScrollViewport}
-              style={{ scrollPaddingBottom: '16px' }}
-              className="relative z-10 flex-1 min-h-0 overflow-y-auto pb-4 nawak-scroll-160hz"
+              style={{
+                scrollPaddingBottom:
+                  'calc(152px + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)))',
+              }}
+              className="relative z-10 flex-1 min-h-0 overflow-y-auto pb-[calc(9.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] nawak-scroll-160hz"
             >
               <WorkspaceMessageList
                 messages={messages}
@@ -1842,36 +1885,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               )}
             </div>
 
-            {/* 1-Tap Preview Ready Chip */}
-            {previewReadyToast && (
-              <div className="px-4 pb-2 flex justify-center shrink-0 transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    setPreviewReadyToast(false);
-                    setPane('preview');
-                  }}
-                  style={{
-                    backgroundColor: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)',
-                  }}
-                  className="px-4 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm m3-pressable"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>Siap dicoba · Ketuk Preview</span>
-                </button>
-              </div>
-            )}
-
-            {/* Bottom Composer Area (fade rendered ONLY when messages exist) */}
+            {/* Bottom Floating Transparent Composer Area */}
             <div className="nawak-composer-dock">
-              {messages.length > 0 && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 -top-8 bottom-0 nawak-bottom-fade"
-                />
-              )}
               <div
                 data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
                 className="nawak-composer-shell nawak-chat-column relative z-10"
@@ -1896,7 +1911,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     tabIndex={showScrollToBottom ? 0 : -1}
                     style={{
                       backgroundColor:
-                        'color-mix(in srgb, var(--md-surface-container-high) 88%, transparent)',
+                        'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
                       color: 'var(--md-on-surface)',
                       backdropFilter: 'blur(22px) saturate(155%)',
                       WebkitBackdropFilter: 'blur(22px) saturate(155%)',
@@ -1914,9 +1929,26 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                   </button>
                 )}
 
-                {showModePill && (
-                  <div className="mb-2.5">
-                    {renderModeTogglePill()}
+                {/* 1-Tap Preview Ready Chip (Auto-hides after 4.5s, never overlapped by ↓ arrow) */}
+                {previewReadyToast && (
+                  <div className="mb-2.5 flex justify-center pointer-events-none">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void triggerHapticLight(reducedMotion);
+                        setPreviewReadyToast(false);
+                        setPane('preview');
+                      }}
+                      style={{
+                        backgroundColor: 'var(--md-primary)',
+                        color: 'var(--md-on-primary)',
+                        boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.34)',
+                      }}
+                      className="pointer-events-auto px-4 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 m3-pressable touch-manipulation"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Siap dicoba · Ketuk Preview</span>
+                    </button>
                   </div>
                 )}
 

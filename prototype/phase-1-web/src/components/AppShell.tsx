@@ -268,40 +268,40 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   }, [drawerOpen]);
 
   const shouldIgnoreDrawerSwipe = (clientX: number, target: EventTarget | null): boolean => {
-  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 390;
-  let inIgnoredTarget = false;
-  if (target instanceof HTMLElement) {
-    if (
-      target.closest(
-        'input, textarea, select, [contenteditable="true"], [role="dialog"], [aria-modal="true"], [data-no-drawer-swipe="true"], .nawak-snap-carousel, [role="tablist"]'
-      )
-    ) {
-      inIgnoredTarget = true;
-    } else {
-      let node: HTMLElement | null = target;
-      while (node) {
-        const style = window.getComputedStyle(node);
-        if (
-          (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
-          node.scrollWidth > node.clientWidth + 4
-        ) {
-          inIgnoredTarget = true;
-          break;
+    const viewportW = typeof window !== 'undefined' ? window.innerWidth : 390;
+    let inIgnoredTarget = false;
+    if (target instanceof HTMLElement) {
+      if (
+        target.closest(
+          'input, textarea, select, [contenteditable="true"], [role="dialog"], [aria-modal="true"], [data-no-drawer-swipe="true"], .nawak-snap-carousel, [role="tablist"]'
+        )
+      ) {
+        inIgnoredTarget = true;
+      } else {
+        let node: HTMLElement | null = target;
+        while (node) {
+          const style = window.getComputedStyle(node);
+          if (
+            (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+            node.scrollWidth > node.clientWidth + 4 &&
+            node.scrollLeft > 2
+          ) {
+            inIgnoredTarget = true;
+            break;
+          }
+          node = node.parentElement;
         }
-        node = node.parentElement;
       }
     }
-  }
-  return !shouldHandleDrawerOpenSwipe({
-    clientX,
-    viewportWidth: viewportW,
-    maxEdgePx: 28,
-    inIgnoredTarget,
-  });
-};
+    return !shouldHandleDrawerOpenSwipe({
+      clientX,
+      viewportWidth: viewportW,
+      inIgnoredTarget,
+    });
+  };
 
   const beginOpenSwipe = (clientX: number, clientY: number, target: EventTarget | null) => {
-    if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
+    if (typeof window !== 'undefined' && window.innerWidth >= 840) return;
     if (drawerOpen) return;
     if (shouldIgnoreDrawerSwipe(clientX, target)) return;
     swipeStateRef.current = {
@@ -316,7 +316,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   };
 
   const beginCloseSwipe = (clientX: number, clientY: number) => {
-    if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
+    if (typeof window !== 'undefined' && window.innerWidth >= 840) return;
     if (!drawerOpen) return;
     swipeStateRef.current = {
       active: true,
@@ -337,14 +337,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     st.lastX = clientX;
 
     if (st.mode === 'pending') {
-      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx) * 0.9) {
+      if (Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx) * 1.15) {
         st.mode = 'ignored';
         return;
       }
-      if (st.direction === 'open' && dx > 8 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+      if (st.direction === 'open' && dx > 10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
         st.mode = 'dragging';
         setIsDraggingDrawer(true);
-      } else if (st.direction === 'close' && dx < -8 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+      } else if (st.direction === 'close' && dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
         st.mode = 'dragging';
         setIsDraggingDrawer(true);
       }
@@ -1272,7 +1272,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         onTouchEnd={endSwipe}
         onTouchCancel={endSwipe}
         onPointerDown={(e) => {
-          if (e.pointerType === 'mouse' && e.button === 0 && e.clientX <= 28) {
+          if (e.pointerType === 'mouse' && e.button === 0) {
             beginOpenSwipe(e.clientX, e.clientY, e.target);
           }
         }}

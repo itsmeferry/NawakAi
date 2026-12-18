@@ -222,19 +222,9 @@
 }
 
 
-/* Soft radial halo + bottom edge fade behind floating prompt pill */
+/* Transparent bottom dock area so floating frosted composer blends smoothly everywhere */
 .nawak-bottom-fade {
-  background: radial-gradient(
-      ellipse 68% 58% at 50% 82%,
-      color-mix(in srgb, var(--md-primary) 12%, transparent) 0%,
-      transparent 70%
-    ),
-    linear-gradient(
-      to top,
-      var(--md-background) 58%,
-      color-mix(in srgb, var(--md-background) 78%, transparent) 84%,
-      transparent 100%
-    );
+  background: transparent;
 }
 
 .nawak-voice-orb-idle {

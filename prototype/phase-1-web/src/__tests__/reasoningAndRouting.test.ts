@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.29-beta Keyboard Insets, In-Flow Composer & Category Swipe Sync', () => {
-  it('exposes bumped v0.11.29-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.29-beta');
-    assert.equal(APP_VERSION_CODE, 62);
+describe('NawakAi v0.11.30-beta Transparent Chatbox, Studio Preview Auto-Hide & Drawer Swipe', () => {
+  it('exposes bumped v0.11.30-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.30-beta');
+    assert.equal(APP_VERSION_CODE, 63);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -434,13 +434,17 @@ describe('NawakAi Android 17 stabilization pure helpers', () => {
     );
   });
 
-  it('restricts drawer open swipe strictly to left edge <= 28px and respects Predictive Back / ignored targets', () => {
+  it('supports full-area drawer open swipe outside Predictive Back right-edge and ignored targets', () => {
     assert.equal(
       shouldHandleDrawerOpenSwipe({ clientX: 18, viewportWidth: 390, inIgnoredTarget: false }),
       true
     );
     assert.equal(
       shouldHandleDrawerOpenSwipe({ clientX: 120, viewportWidth: 390, inIgnoredTarget: false }),
+      true
+    );
+    assert.equal(
+      shouldHandleDrawerOpenSwipe({ clientX: 120, viewportWidth: 390, maxEdgePx: 28, inIgnoredTarget: false }),
       false
     );
     assert.equal(

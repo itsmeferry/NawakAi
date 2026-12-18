@@ -964,10 +964,13 @@ export const StudioView: React.FC = () => {
           onClick={() => {
             if (openStudioMenu) setOpenStudioMenu(false);
           }}
-          style={{ scrollPaddingBottom: '16px' }}
+          style={{
+            scrollPaddingBottom:
+              'calc(152px + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)))',
+          }}
           className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz nawak-scroll-region"
         >
-          <div className="nawak-chat-column px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)] sm:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+72px)] pb-5 space-y-6">
+          <div className="nawak-chat-column px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)] sm:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+72px)] pb-[calc(9.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] space-y-6">
             {/* Clean Greeting Subtitle */}
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}

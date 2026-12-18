@@ -26,6 +26,19 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.30-beta] - 2026-12-18
+
+### Fixed
+- **Keselarasan Latar Chatbox Transparan & Blur Frosted (`nawakai-android17-m3-expressive.css`, `index.css`, `NgobrolView.tsx`, `StudioView.tsx`, `StudioWorkspaceView.tsx`, `ImagesHubView.tsx`, `VideosHubView.tsx`):**
+  - Mengembalikan `.nawak-composer-dock` menjadi *floating overlay* transparan di atas area gulir (`position: absolute; inset-inline: 0; bottom: 0`) dan menghapus panel gradasi/latar belakang `.nawak-bottom-fade` sehingga tampilan *idle*, *in-chat* **NawakNgobrol**, dan **NawakStudio** seragam—hanya kapsul input dan tombol `+` yang menampilkan efek *frosted blur* lembut di atas konten.
+  - Menambahkan *bottom scroll clearance* dinamis pada setiap viewport gulir agar kartu, *suggestion pills*, dan pesan terakhir tetap dapat digulir bersih di atas komposer maupun *keyboard*.
+- **Pill Preview & Tombol Switcher Studio (`StudioWorkspaceView.tsx`):**
+  - Mengatur chip `Siap dicoba · Ketuk Preview` agar muncul hanya setelah proses pengerjaan Studio selesai, otomatis menghilang (*auto-hide*) setelah 4,5 detik, dan posisinya dipisahkan dari tombol gulir ke bawah (`↓`) agar tidak lagi bertumpukan.
+  - Menampilkan pill switcher `Chat | Preview` khusus saat pengguna masuk ke mode **Preview**, serta menambahkan akses cepat ikon **Preview** di kapsul kanan atas & menu `⋯` saat di mode **Chat**.
+- **Gestur Swipe Buka App Drawer (`AppShell.tsx`, `android17Stabilization.ts`, `VideosHubView.tsx`):**
+  - Menghapus pembatasan gestur buka drawer di tepi `<= 28px` yang terbentur gestur navigasi sistem Android 17 dan memulihkan pengabaian `overflow-x-auto` hanya saat sudah digeser (`scrollLeft > 2`), sehingga gestur swipe pada aplikasi kembali membuka *App Drawer* dengan mulus tanpa mengganggu karusel atau *chip* horizontal.
+- **Versioning (`package.json`, `package-lock.json`, `app/build.gradle.kts`, `intentRouter.ts`, `tokens.ts`, `reasoningAndRouting.test.ts`):** Bumped serentak ke `v0.11.30-beta` (`versionCode = 63`).
+
 ## [0.11.29-beta] - 2026-12-18
 
 ### Fixed

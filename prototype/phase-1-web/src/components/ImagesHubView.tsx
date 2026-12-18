@@ -691,7 +691,7 @@ export const ImagesHubView: React.FC = () => {
       </header>
 
       {/* Main Scrollable Stage */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-5">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-[calc(10rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))]">
         <div className="max-w-6xl mx-auto pt-4 space-y-5">
           {/* Horizontal Snap Carousel with ~12% Side Peek */}
           <div className="space-y-2.5">

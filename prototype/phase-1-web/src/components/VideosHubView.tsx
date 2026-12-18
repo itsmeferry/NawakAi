@@ -525,6 +525,7 @@ export const VideosHubView: React.FC = () => {
       {/* Scrollable Bento Stage (Supports horizontal swipe across categories) */}
       <div
         ref={stageScrollRef}
+        data-no-drawer-swipe={activeCategory !== VIDEO_CATEGORIES[0] ? 'true' : undefined}
         onTouchStart={(e) => {
           if (e.touches.length !== 1) return;
           const t0 = e.touches[0];
@@ -555,7 +556,7 @@ export const VideosHubView: React.FC = () => {
         onTouchCancel={() => {
           stageSwipeStartRef.current = null;
         }}
-        className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-5 px-3.5 sm:px-6 pt-4"
+        className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-[calc(10rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] px-3.5 sm:px-6 pt-4"
       >
         <div className="max-w-6xl mx-auto space-y-5">
           {/* Asymmetric Bento Grid (1 wide 16:9 + 2 portrait 4:5 repeating, 3-4 cols at >=840px) */}

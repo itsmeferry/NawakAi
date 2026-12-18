@@ -1502,8 +1502,11 @@ export const NgobrolView: React.FC = () => {
           if (openMoreMsgId) setOpenMoreMsgId(null);
           if (mediaCardMenuId) setMediaCardMenuId(null);
         }}
-        style={{ scrollPaddingBottom: '16px' }}
-        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-4 nawak-scroll-160hz nawak-scroll-region"
+        style={{
+          scrollPaddingBottom:
+            'calc(152px + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)))',
+        }}
+        className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 pb-[calc(9.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] nawak-scroll-160hz nawak-scroll-region"
       >
         {!hasMessages ? (
           /* Clean Empty Home: Centered Greeting + 2x2 Bento Grid of Recent Chats + '+ Obrolan Baru' */
@@ -3491,14 +3494,8 @@ export const NgobrolView: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Bottom Gemini-Style Dynamic Chatbox (fade rendered ONLY when messages exist) */}
+      {/* Bottom Gemini-Style Dynamic Chatbox (transparent floating frosted surface everywhere) */}
       <div className="nawak-composer-dock">
-        {hasMessages && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 -top-8 bottom-0 nawak-bottom-fade"
-          />
-        )}
         <div
           data-expanded={isComposerExpanded ? 'true' : 'false'}
           className="nawak-composer-shell nawak-chat-column relative z-10"
