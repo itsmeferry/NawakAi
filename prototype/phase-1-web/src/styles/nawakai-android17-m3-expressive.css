@@ -250,6 +250,34 @@ a.nawak-card-surface:active {
   will-change: transform;
 }
 
+/* In-Chat Pure OLED Black Canvas (Dark Mode Only, Preserves All Material You Accent Tokens) */
+.dark .nawak-inchat-oled,
+[data-theme="dark"] .nawak-inchat-oled {
+  --md-background: #000000;
+  --md-surface-container-lowest: #090b10;
+  background-color: #000000;
+}
+
+/* Floating Header Anti-Text-Bleed Gradient Scrim */
+.nawak-header-scrim {
+  background: linear-gradient(
+    to bottom,
+    var(--md-background) 0%,
+    color-mix(in srgb, var(--md-background) 84%, transparent) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.dark .nawak-inchat-oled .nawak-header-scrim,
+[data-theme="dark"] .nawak-inchat-oled .nawak-header-scrim {
+  background: linear-gradient(
+    to bottom,
+    #000000 0%,
+    rgba(0, 0, 0, 0.84) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
 /* Transparent Floating Composer Dock aman di atas Edge-to-Edge Nav Bar & Keyboard */
 .nawak-composer-dock {
   position: absolute;
@@ -262,6 +290,29 @@ a.nawak-card-surface:active {
   padding-bottom: 0;
 }
 
+/* Smooth Upward Scrim behind Composer Dock in active In-Chat streams (prevents code/HTML bleed) */
+.nawak-composer-dock-scrim {
+  padding-top: 22px;
+  background: linear-gradient(
+    to top,
+    var(--md-background) 0%,
+    var(--md-background) 28%,
+    color-mix(in srgb, var(--md-background) 84%, transparent) 66%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.dark .nawak-inchat-oled .nawak-composer-dock-scrim,
+[data-theme="dark"] .nawak-inchat-oled .nawak-composer-dock-scrim {
+  background: linear-gradient(
+    to top,
+    #000000 0%,
+    #000000 28%,
+    rgba(0, 0, 0, 0.84) 66%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
 .nawak-composer-shell {
   padding-left: calc(14px + var(--nawak-inset-left));
   padding-right: calc(14px + var(--nawak-inset-right));
@@ -270,8 +321,8 @@ a.nawak-card-surface:active {
 
 .nawak-composer-capsule {
   position: relative;
-  min-height: 56px;
-  border-radius: 28px;
+  min-height: 58px;
+  border-radius: 29px;
   padding: 8px 10px 8px 20px;
   border: none;
   background-color: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent);
@@ -285,8 +336,8 @@ a.nawak-card-surface:active {
 }
 
 .nawak-plus-detached {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   border-radius: 9999px;
   border: none;
   background-color: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent);
@@ -304,9 +355,9 @@ a.nawak-card-surface:active {
 .nawak-composer-textarea {
   font-size: 16px;
   line-height: 24px;
-  min-height: 40px;
-  max-height: 140px;
-  padding: 8px 0;
+  min-height: 42px;
+  max-height: 132px;
+  padding: 9px 0;
 }
 
 .nawak-composer-placeholder {

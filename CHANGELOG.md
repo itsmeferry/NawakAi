@@ -26,6 +26,19 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.31-beta] - 2026-12-18
+
+### Fixed
+- **Perbaikan Tombol Enter pada Keyboard Sentuh Android & IME (`composerKeyHandler.ts`, `android17Stabilization.ts`, `NgobrolView.tsx`, `ImagesHubView.tsx`, `VideosHubView.tsx`, `StudioView.tsx`, `StudioWorkspaceView.tsx`):**
+  - Menetapkan `enterKeyHint="enter"` pada seluruh `<textarea>` komposer agar Gboard / Samsung Keyboard menampilkan tombol baris baru (`↵`), serta mengabaikan submit selama komposisi IME (`isComposing` / `keyCode === 229`).
+  - Memastikan tombol `Enter` pada perangkat sentuh / Capacitor Android selalu membuat baris baru (`\n`) dan hanya mengirim saat mengetuk `↑` atau `Ctrl+Enter` / `Cmd+Enter`, sementara desktop non-sentuh tetap mendukung `Enter` untuk kirim dan `Shift+Enter` untuk baris baru.
+- **Auto-Resize Komposer Multi-Baris Stabil (`nawakai-android17-m3-expressive.css`):** Menyamakan tinggi kapsul `58px` hingga `148px` (textarea `42px`–`132px`), tombol `+` terpisah `56px`, dan perataan `items-end` agar tombol `+`, Mikrofon, dan Kirim tetap rapi di dasar saat teks melebar multi-baris lalu langsung menyusut kembali ke 1 baris setelah terkirim.
+
+### Changed
+- **Kanvas In-Chat OLED Hitam Murni & Gradient Scrim Anti-Teks-Tembus (`nawakai-android17-m3-expressive.css`, `NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `GeminiRichContent.tsx`):**
+  - Menerapkan permukaan OLED `#000000` pada mode gelap *in-chat* **NawakNgobrol** dan **NawakStudio** tanpa mengurangi keterbacaan gelembung pengguna maupun seluruh 13 palet Material You.
+  - Menambahkan *gradient scrim* atas (`.nawak-header-scrim`) dan bawah (`.nawak-composer-dock-scrim`) `pointer-events: none` agar blok kode dan konten panjang meredup halus di balik header mengambang dan komposer tanpa *blur* pada item daftar gulir.
+
 ## [0.11.30-beta] - 2026-12-18
 
 ### Fixed

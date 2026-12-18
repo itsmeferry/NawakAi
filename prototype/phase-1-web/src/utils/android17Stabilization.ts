@@ -79,3 +79,30 @@ export function shouldHandleDrawerOpenSwipe(input: DrawerSwipeCheckInput): boole
   }
   return true;
 }
+
+export interface ComposerKeyDownEvalInput {
+  key: string;
+  keyCode?: number;
+  isComposing?: boolean;
+  shiftKey?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  isMobileOrTouch: boolean;
+  enterToSend?: boolean;
+}
+
+/**
+ * Determines whether a `<textarea>` Enter keydown should submit the composer.
+ * - Never submits during IME composition (`isComposing` or `keyCode === 229`).
+ * - On mobile / touch / native Capacitor devices, regular Enter ALWAYS inserts `\n`.
+ * - `Ctrl+Enter` / `Cmd+Enter` submits on physical/external keyboards across all devices.
+ * - On non-touch desktop, submits on `Enter` without `Shift` when `enterToSend` is enabled.
+ */
+export function shouldComposerSendOnEnter(input: ComposerKeyDownEvalInput): boolean {
+  if (input.isComposing || input.keyCode === 229) return false;
+  if (input.key !== 'Enter') return false;
+  if (input.ctrlKey || input.metaKey) return true;
+  if (input.isMobileOrTouch) return false;
+  return input.enterToSend !== false && !input.shiftKey;
+}
+

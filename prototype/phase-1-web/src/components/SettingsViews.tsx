@@ -1308,8 +1308,8 @@ export const SettingsView: React.FC = () => {
                   </div>
                   <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
                     {isEn
-                      ? 'Use Shift+Enter for new line on physical keyboards.'
-                      : 'Aktifkan untuk langsung kirim saat tekan Enter (Shift+Enter untuk baris baru).'}
+                      ? 'Desktop: Enter sends (Shift+Enter for new line). Mobile touch keyboards always insert a new line.'
+                      : 'Desktop: tekan Enter untuk kirim (Shift+Enter baris baru). Di HP/layar sentuh, Enter selalu membuat baris baru.'}
                   </div>
                 </div>
               </div>

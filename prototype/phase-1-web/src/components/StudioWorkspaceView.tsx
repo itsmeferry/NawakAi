@@ -41,6 +41,7 @@ import { triggerHapticLight } from '../utils/nativeBridge';
 import { GeminiRichContent } from './GeminiRichContent';
 import { StudioPreviewStage } from './StudioPreviewStage';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
+import { handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 
 interface ThinkingStep {
   label: string;
@@ -580,7 +581,7 @@ const WorkspaceMessageList = memo(
     };
 
     return (
-      <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+56px)] pb-6 space-y-5">
+      <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+64px)] pb-6 space-y-5">
         {messages.map((msg, msgIdx) => {
           if (msg.role === 'user') {
             const isMulti = msg.text.includes('\n') || msg.text.length > 42;
@@ -830,7 +831,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   onRunBuild,
   onToast,
 }) => {
-  const { setDrawerOpen } = useApp();
+  const { setDrawerOpen, settings } = useApp();
   const [studioMenuOpen, setStudioMenuOpen] = useState(false);
   const [pane, setPane] = useState<'chat' | 'preview'>('chat');
   const [filesDrawerOpen, setFilesDrawerOpen] = useState(false);
@@ -1009,11 +1010,11 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     const el = composerTextareaRef.current;
     if (!el) return;
     el.style.transition = 'none';
-    el.style.height = '40px';
+    el.style.height = '42px';
     const scrollH = el.scrollHeight;
-    const nextMultiline = composerText.includes('\n') || scrollH > 46;
+    const nextMultiline = composerText.includes('\n') || scrollH > 48;
     setIsWorkspaceMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
-    const nextHeight = Math.min(Math.max(scrollH, 40), 140);
+    const nextHeight = Math.min(Math.max(scrollH, 42), 132);
     el.style.height = `${nextHeight}px`;
   }, [composerText]);
 
@@ -1642,17 +1643,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="relative flex-1 flex flex-col min-h-0 h-full overflow-hidden"
+      className="nawak-inchat-oled relative flex-1 flex flex-col min-h-0 h-full overflow-hidden"
     >
-      {/* Floating Transparent On-Chat Studio Header: [Menu] left + [Files | More] frosted capsule right */}
+      {/* Floating Transparent On-Chat Studio Header with Anti-Text-Bleed Gradient Scrim */}
       <header
         style={{
-          background:
-            'linear-gradient(to bottom, var(--md-background) 38%, color-mix(in srgb, var(--md-background) 72%, transparent) 72%, transparent 100%)',
           paddingTop:
             'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
         }}
-        className="pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-4 flex items-center justify-between gap-2"
+        className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 flex items-center justify-between gap-2"
       >
         <div className="flex items-center justify-start">
           <button
@@ -1885,8 +1884,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               )}
             </div>
 
-            {/* Bottom Floating Transparent Composer Area */}
-            <div className="nawak-composer-dock">
+            {/* Bottom Floating Transparent Composer Area with Upward Gradient Scrim */}
+            <div className="nawak-composer-dock nawak-composer-dock-scrim">
               <div
                 data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
                 className="nawak-composer-shell nawak-chat-column relative z-10"
@@ -1978,11 +1977,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     style={{ color: 'var(--md-on-surface)' }}
                     className="pointer-events-auto nawak-composer-capsule flex-1 min-w-0 flex flex-col justify-center overflow-hidden"
                   >
-                    <div
-                      className={`flex gap-1.5 w-full min-w-0 ${
-                        isWorkspaceMultiline ? 'items-end' : 'items-center'
-                      }`}
-                    >
+                    <div className="flex items-end gap-1.5 w-full min-w-0">
                       <div className="relative flex-1 min-w-0">
                         {composerText.length === 0 && (
                           <span
@@ -1999,29 +1994,26 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                         <textarea
                           ref={composerTextareaRef}
                           rows={1}
-                          enterKeyHint="send"
+                          enterKeyHint="enter"
                           value={composerText}
                           onFocus={() => setComposerFocused(true)}
                           onBlur={() => setComposerFocused(false)}
                           onChange={(e) => setComposerText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
-                              e.preventDefault();
-                              handleSend();
-                            }
-                          }}
+                          onKeyDown={(e) =>
+                            handleComposerTextareaKeyDown(e, handleSend, settings.enterToSend)
+                          }
                           placeholder=""
                           aria-label={
                             activeLanguage === 'en'
                               ? 'Describe a change or feature...'
                               : 'Tulis revisi atau fitur baru...'
                           }
-                          style={{ height: '40px' }}
-                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[40px] max-h-[140px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                          style={{ height: '42px' }}
+                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                         />
                       </div>
 
-                      <div className="flex items-center shrink-0 pb-[1px]">
+                      <div className="flex items-center shrink-0">
                         {isGenerating ? (
                           <button
                             type="button"

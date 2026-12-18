@@ -246,7 +246,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     bluetoothAutoRoute: true,
     assistantAudioFocus: true,
     companionSplitEnabled: false,
-    enterToSend: false,
+    enterToSend: true,
     nawakCloneEnabled: false,
     omniRouteEnabled: true,
     omniRouteBaseUrl: getDefaultOmniRouteBaseUrl(),

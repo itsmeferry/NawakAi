@@ -83,6 +83,7 @@ import { MediaLightboxViewer, type LightboxMediaPayload } from './MediaLightboxV
 import { PhotoPickerModal, type PickedPhotoResult } from './PhotoPickerModal';
 import { SkillMentionPopover, type MentionSkillItem } from './SkillMentionPopover';
 import { downloadArtifactToDevice } from '../utils/downloadArtifact';
+import { handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 
 function getChecklistStats(text: string): { total: number; done: number } {
   const lines = text.split('\n');
@@ -597,11 +598,11 @@ export const NgobrolView: React.FC = () => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.transition = 'none';
-    el.style.height = '40px';
+    el.style.height = '42px';
     const scrollH = el.scrollHeight;
-    const nextMultiline = inputText.includes('\n') || scrollH > 46;
+    const nextMultiline = inputText.includes('\n') || scrollH > 48;
     setIsMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
-    const nextHeight = Math.min(Math.max(scrollH, 40), 140);
+    const nextHeight = Math.min(Math.max(scrollH, 42), 132);
     el.style.height = `${nextHeight}px`;
   }, [inputText, attachments.length, activeToolMode]);
 
@@ -1121,16 +1122,18 @@ export const NgobrolView: React.FC = () => {
         backgroundColor: 'var(--md-background)',
         color: 'var(--md-on-background)',
       }}
-      className="relative flex-1 min-h-0 flex flex-col h-full w-full overflow-hidden"
+      className="nawak-inchat-oled relative flex-1 min-h-0 flex flex-col h-full w-full overflow-hidden"
     >
-      {/* Subtle top ambient tint */}
+      {/* Subtle top ambient tint (softened in active OLED chats) */}
       <div
         aria-hidden="true"
         style={{
           background:
             'radial-gradient(ellipse 80% 45% at 50% 0%, var(--md-primary-container) 0%, transparent 72%)',
         }}
-        className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-35"
+        className={`pointer-events-none absolute inset-x-0 top-0 h-72 ${
+          hasMessages ? 'opacity-15' : 'opacity-35'
+        }`}
       />
 
       {/* Temporary Streaming Ambient Background Glow (fades smoothly when complete) */}
@@ -1141,15 +1144,13 @@ export const NgobrolView: React.FC = () => {
         }`}
       />
 
-      {/* Floating Transparent On-Chat Header: [Menu] left + [NawakVoice | More] frosted capsule right */}
+      {/* Floating Transparent On-Chat Header with Anti-Text-Bleed Gradient Scrim */}
       <header
         style={{
-          background:
-            'linear-gradient(to bottom, var(--md-background) 38%, color-mix(in srgb, var(--md-background) 72%, transparent) 72%, transparent 100%)',
           paddingTop:
             'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
         }}
-        className="pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-4 flex items-center justify-between gap-2"
+        className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 flex items-center justify-between gap-2"
       >
         <div className="flex items-center justify-start">
           <button
@@ -1647,7 +1648,7 @@ export const NgobrolView: React.FC = () => {
           </div>
         ) : (
           /* Gemini-Style Virtualized Chat Stream: contain: layout style paint + GPU opacity */
-          <div className="nawak-chat-column nawak-message-list pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+56px)] space-y-6 min-w-0">
+          <div className="nawak-chat-column nawak-message-list pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+64px)] space-y-6 min-w-0">
             <div
               style={{ height: `${messageVirtualizer.getTotalSize()}px` }}
               className="relative w-full min-w-0 nawak-message-list"
@@ -3494,8 +3495,8 @@ export const NgobrolView: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Bottom Gemini-Style Dynamic Chatbox (transparent floating frosted surface everywhere) */}
-      <div className="nawak-composer-dock">
+      {/* Bottom Gemini-Style Dynamic Chatbox (with upward OLED gradient scrim during active chat) */}
+      <div className={`nawak-composer-dock ${hasMessages ? 'nawak-composer-dock-scrim' : ''}`}>
         <div
           data-expanded={isComposerExpanded ? 'true' : 'false'}
           className="nawak-composer-shell nawak-chat-column relative z-10"
@@ -3832,12 +3833,8 @@ export const NgobrolView: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Single Horizontal Inline Row: Auto-grow Textarea + [Mic] [Send/Voice/Stop] */}
-                  <div
-                    className={`flex gap-1.5 w-full min-w-0 ${
-                      isMultiline ? 'items-end' : 'items-center'
-                    }`}
-                  >
+                  {/* Single Horizontal Inline Row: Auto-grow Textarea + [Mic/Send/Stop] anchored at bottom */}
+                  <div className="flex items-end gap-1.5 w-full min-w-0">
                     <div className="relative flex-1 min-w-0">
                       {inputText.length === 0 && (
                         <span
@@ -3850,7 +3847,7 @@ export const NgobrolView: React.FC = () => {
                       <textarea
                         ref={textareaRef}
                         rows={1}
-                        enterKeyHint={settings.enterToSend ? 'send' : 'enter'}
+                        enterKeyHint="enter"
                         value={inputText}
                         onPointerDown={() => {
                           manualKeyboardDismissedRef.current = false;
@@ -3876,23 +3873,17 @@ export const NgobrolView: React.FC = () => {
                           }
                           setInputText(nextVal);
                         }}
-                        onKeyDown={(e) => {
-                          if (settings.enterToSend && e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSend();
-                          } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                            e.preventDefault();
-                            handleSend();
-                          }
-                        }}
+                        onKeyDown={(e) =>
+                          handleComposerTextareaKeyDown(e, handleSend, settings.enterToSend)
+                        }
                         placeholder=""
                         aria-label={t.composerPlaceholder}
-                        style={{ height: '40px' }}
-                        className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[40px] max-h-[140px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                        style={{ height: '42px' }}
+                        className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                       />
                     </div>
 
-                    <div className="flex items-center shrink-0 pb-[1px]">
+                    <div className="flex items-center shrink-0">
                       {isActiveConvGenerating ? (
                         <button
                           type="button"

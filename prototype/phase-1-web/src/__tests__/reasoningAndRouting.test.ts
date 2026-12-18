@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.30-beta Transparent Chatbox, Studio Preview Auto-Hide & Drawer Swipe', () => {
-  it('exposes bumped v0.11.30-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.30-beta');
-    assert.equal(APP_VERSION_CODE, 63);
+describe('NawakAi v0.11.31-beta OLED In-Chat Scrims & Mobile Enter Newline Fix', () => {
+  it('exposes bumped v0.11.31-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.31-beta');
+    assert.equal(APP_VERSION_CODE, 64);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -369,6 +369,7 @@ describe('NawakAi Creative Hub templates, pin coordinates & fallback cinematic p
 import {
   computeEffectiveKeyboardInset,
   computeSplashCssVars,
+  shouldComposerSendOnEnter,
   shouldHandleDrawerOpenSwipe,
 } from '../utils/android17Stabilization';
 
@@ -456,5 +457,85 @@ describe('NawakAi Android 17 stabilization pure helpers', () => {
       false
     );
   });
+
+  it('keeps Enter inserting newline on mobile/Capacitor & during IME composition while allowing Ctrl/Cmd+Enter and desktop Enter', () => {
+    // IME composition (Android Gboard / CJK) must NEVER submit even on desktop
+    assert.equal(
+      shouldComposerSendOnEnter({
+        key: 'Enter',
+        isComposing: true,
+        isMobileOrTouch: false,
+        enterToSend: true,
+      }),
+      false
+    );
+    assert.equal(
+      shouldComposerSendOnEnter({
+        key: 'Enter',
+        keyCode: 229,
+        isMobileOrTouch: false,
+        enterToSend: true,
+      }),
+      false
+    );
+
+    // Mobile / Touch / Capacitor: regular Enter ALWAYS inserts newline even if enterToSend=true
+    assert.equal(
+      shouldComposerSendOnEnter({
+        key: 'Enter',
+        isMobileOrTouch: true,
+        enterToSend: true,
+      }),
+      false
+    );
+
+    // Hardware keyboard Ctrl+Enter / Cmd+Enter submits anywhere
+    assert.equal(
+      shouldComposerSendOnEnter({
+        key: 'Enter',
+        ctrlKey: true,
+        isMobileOrTouch: true,
+        enterToSend: false,
+      }),
+      true
+    );
+    assert.equal(
+      shouldComposerSendOnEnter({
+        key: 'Enter',
+        metaKey: true,
+        isMobileOrTouch: false,
+        enterToSend: false,
+      }),
+      true
+    );
+
+    // Desktop fine pointer: Enter submits when enabled, Shift+Enter makes newline, disabled enterToSend inserts newline
+    assert.equal(
+      shouldComposerSendOnEnter({
+        key: 'Enter',
+        isMobileOrTouch: false,
+        enterToSend: true,
+      }),
+      true
+    );
+    assert.equal(
+      shouldComposerSendOnEnter({
+        key: 'Enter',
+        shiftKey: true,
+        isMobileOrTouch: false,
+        enterToSend: true,
+      }),
+      false
+    );
+    assert.equal(
+      shouldComposerSendOnEnter({
+        key: 'Enter',
+        isMobileOrTouch: false,
+        enterToSend: false,
+      }),
+      false
+    );
+  });
 });
+
 

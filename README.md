@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.30-beta` (Build `63`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.31-beta` (Build `64`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.30-beta` / Build `63`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.31-beta` / Build `64`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,11 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.31-beta (Build 64)
+
+- **Fix Tombol Enter Baris Baru & Auto-Resize Komposer (`composerKeyHandler.ts`, `android17Stabilization.ts`, `NgobrolView.tsx`, `ImagesHubView.tsx`, `VideosHubView.tsx`, `StudioView.tsx`, `StudioWorkspaceView.tsx`):** Memasang `enterKeyHint="enter"`, proteksi IME `isComposing`/`229`, dan pembedaan perangkat sentuh vs desktop sehingga menekan **Enter** di HP selalu membuat baris baru (`↵`) sementara kirim hanya lewat tombol `↑` atau `Ctrl/Cmd+Enter`, lengkap dengan perataan `items-end` dan *auto-resize* kapsul `58px`–`148px`.
+- **In-Chat OLED Hitam Murni & Gradient Scrim Anti-Bleed (`nawakai-android17-m3-expressive.css`, `NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `GeminiRichContent.tsx`):** Menghadirkan latar in-chat `#000000` pada mode gelap, *gradient scrim* lembut di balik header atas dan komposer bawah saat obrolan aktif agar kode dan teks tidak bertabrakan, serta penyempurnaan blok kode dan tipografi berlatar OLED tanpa efek blur di dalam daftar gulir.
 
 ## Pembaruan Terbaru v0.11.30-beta (Build 63)
 

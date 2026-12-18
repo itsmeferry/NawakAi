@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUp,
@@ -35,6 +35,7 @@ import { useApp } from '../state/AppContext';
 import type { AttachmentItem, VideosHubDraftState } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import { triggerHapticLight } from '../utils/nativeBridge';
+import { handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { PhotoPickerModal, type PickedPhotoResult } from './PhotoPickerModal';
 
@@ -214,12 +215,12 @@ export const VideosHubView: React.FC = () => {
     formatSheetOpen,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.transition = 'none';
-    el.style.height = '40px';
-    const next = Math.min(132, Math.max(40, el.scrollHeight));
+    el.style.height = '42px';
+    const next = Math.min(132, Math.max(42, el.scrollHeight));
     el.style.height = `${next}px`;
   }, [promptText]);
 
@@ -835,21 +836,16 @@ export const VideosHubView: React.FC = () => {
                   <textarea
                     ref={textareaRef}
                     rows={1}
+                    enterKeyHint="enter"
                     value={isDictating ? liveTranscript || promptText : promptText}
                     onChange={(e) => updateVideosHubDraft({ draftPrompt: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (
-                        (settings.enterToSend && e.key === 'Enter' && !e.shiftKey) ||
-                        ((e.ctrlKey || e.metaKey) && e.key === 'Enter')
-                      ) {
-                        e.preventDefault();
-                        handleSubmitToThread();
-                      }
-                    }}
+                    onKeyDown={(e) =>
+                      handleComposerTextareaKeyDown(e, handleSubmitToThread, settings.enterToSend)
+                    }
                     placeholder=""
                     aria-label="Prompt video"
-                    style={{ height: '40px' }}
-                    className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[40px] max-h-[132px] overflow-y-auto focus:outline-none"
+                    style={{ height: '42px' }}
+                    className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                   />
                 </div>
 

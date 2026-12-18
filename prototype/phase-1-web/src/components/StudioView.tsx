@@ -45,6 +45,7 @@ import {
 import { AttachmentPill } from './AttachmentPill';
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { DictationWaveformBar } from './DictationWaveformBar';
+import { handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 
 export const StudioView: React.FC = () => {
   const {
@@ -207,11 +208,11 @@ export const StudioView: React.FC = () => {
     const el = studioTextareaRef.current;
     if (!el) return;
     el.style.transition = 'none';
-    el.style.height = '40px';
+    el.style.height = '42px';
     const scrollH = el.scrollHeight;
-    const nextMultiline = studioPrompt.includes('\n') || scrollH > 46;
+    const nextMultiline = studioPrompt.includes('\n') || scrollH > 48;
     setIsStudioMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
-    const nextHeight = Math.min(Math.max(scrollH, 40), 140);
+    const nextHeight = Math.min(Math.max(scrollH, 42), 132);
     el.style.height = `${nextHeight}px`;
   }, [studioPrompt, selectedCapabilityId, studioAttachments.length]);
 
@@ -1401,11 +1402,7 @@ export const StudioView: React.FC = () => {
                       </div>
                     )}
 
-                    <div
-                      className={`flex gap-1.5 w-full min-w-0 ${
-                        isStudioMultiline ? 'items-end' : 'items-center'
-                      }`}
-                    >
+                    <div className="flex items-end gap-1.5 w-full min-w-0">
                       <div className="relative flex-1 min-w-0">
                         {studioPrompt.length === 0 && (
                           <span
@@ -1418,26 +1415,27 @@ export const StudioView: React.FC = () => {
                         <textarea
                           ref={studioTextareaRef}
                           rows={1}
-                          enterKeyHint="send"
+                          enterKeyHint="enter"
                           value={studioPrompt}
                           onPointerDown={() => {
                             studioManualKeyboardDismissedRef.current = false;
                           }}
                           onChange={(e) => setStudioPrompt(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
-                              e.preventDefault();
-                              handleStudioComposerSend();
-                            }
-                          }}
+                          onKeyDown={(e) =>
+                            handleComposerTextareaKeyDown(
+                              e,
+                              handleStudioComposerSend,
+                              settings.enterToSend
+                            )
+                          }
                           placeholder=""
                           aria-label={t.studioPlaceholder}
-                          style={{ height: '40px' }}
-                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[40px] max-h-[140px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                          style={{ height: '42px' }}
+                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                         />
                       </div>
 
-                      <div className="flex items-center shrink-0 pb-[1px]">
+                      <div className="flex items-center shrink-0">
                         {studioPrompt.trim().length > 0 || studioAttachments.length > 0 ? (
                           <button
                             type="button"

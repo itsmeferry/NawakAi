@@ -30,17 +30,17 @@ export const GeminiCodeBlock: React.FC<GeminiCodeBlockProps> = ({
   return (
     <div
       data-no-drawer-swipe="true"
-      className="my-2.5 rounded-[18px] overflow-hidden border border-white/10 bg-[#11151d] text-[#e6edf3] nawak-card-surface"
+      className="my-2.5 rounded-[18px] overflow-hidden border border-white/10 bg-[#0b0e14] text-[#e6edf3] nawak-card-surface"
       style={{
-        backgroundColor: '#11151d',
-        borderColor: 'rgba(148, 163, 184, 0.22)',
+        backgroundColor: '#0b0e14',
+        borderColor: 'rgba(148, 163, 184, 0.2)',
       }}
     >
       <div
         className="px-3.5 py-2 border-b flex items-center justify-between gap-3 text-xs"
         style={{
-          backgroundColor: '#191f2b',
-          borderColor: 'rgba(148, 163, 184, 0.16)',
+          backgroundColor: '#131822',
+          borderColor: 'rgba(148, 163, 184, 0.14)',
           color: '#b6c2d6',
         }}
       >
@@ -57,7 +57,7 @@ export const GeminiCodeBlock: React.FC<GeminiCodeBlockProps> = ({
           <span>{copied ? 'Tersalin' : 'Salin'}</span>
         </button>
       </div>
-      <pre className="px-3.5 py-3 text-[12.5px] font-mono overflow-x-auto leading-[1.6] text-[#e6edf3] touch-pan-x">
+      <pre className="px-3.5 py-3 text-[12.5px] font-mono overflow-x-auto leading-[1.62] text-[#e6edf3] touch-pan-x">
         <code>{code}</code>
       </pre>
     </div>
@@ -319,7 +319,7 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
   return (
     <div
       style={{ color: 'var(--md-on-background)' }}
-      className="w-full min-w-0 text-[15px] leading-[1.72] space-y-3 bg-transparent"
+      className="w-full min-w-0 text-[15px] leading-[1.72] tracking-[-0.004em] space-y-3 bg-transparent"
     >
       {blocks.map((block, bIdx) => {
         if (block.kind === 'code') {
@@ -505,10 +505,11 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
             <blockquote
               key={`bq-${bIdx}`}
               style={{
-                borderColor: 'var(--md-primary)',
+                backgroundColor: 'color-mix(in srgb, var(--md-surface-container-low) 78%, transparent)',
+                borderColor: 'color-mix(in srgb, var(--md-primary) 55%, transparent)',
                 color: 'var(--md-on-surface-variant)',
               }}
-              className="pl-3.5 py-0.5 border-l-2 space-y-1 text-[14.5px] leading-relaxed"
+              className="px-3.5 py-2.5 rounded-2xl border space-y-1 text-[14px] leading-relaxed"
             >
               {block.lines.map((ql, qIdx) => (
                 <p key={qIdx} className="break-words [overflow-wrap:anywhere]">
