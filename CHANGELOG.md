@@ -26,6 +26,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.28-beta] - 2026-12-18
+
+### Changed
+- **Splash Screen Final — `NawakAi_Splash_CSS_GPU_Bundle.zip` (`src/styles/nawak-splash.css`, `SplashBoot.tsx`, `android17Stabilization.ts`):**
+  - Menerapkan `src/styles/nawak-splash.css` persis dari bundle final dengan koreografi 4.4 detik **pure CSS GPU Compositor** (kurva eksponensial 12 titik `nawakMascotZoomOut`, proporsi `--nawak-mascot-hd: min(272vw, 145dvh)`, glow indigo-cyan `opacity`-only, dan `opacity: 1` sejak Frame 0 — tanpa `<video>` dan tanpa loop `requestAnimationFrame`).
+  - Memasang markup exact `.nawak-splash-root` / `.nawak-splash-glow` / `.nawak-splash-lockup` / `.nawak-mascot-slot` / `.nawak-mascot-hd` / `.nawak-splash-loader`, kalkulasi `--nawak-end-scale` & `--nawak-center-dx` saat mount & `resize`, penundaan `is-playing` maksimal `450ms` hingga aset PNG ter-decode & font siap, transisi keluar `is-exiting` (`260ms` setelah `4400ms`), fallback timeout `5200ms`, serta dukungan penuh `reducedMotion`.
+  - Menghapus sisa `@keyframes` dan helper splash lama di `nawakai-android17-m3-expressive.css` dan `android17Stabilization.ts` sambil mempertahankan isolasi cold-boot (`App.tsx`) dan tema native solid `#000000`.
+
 ## [0.11.27-beta] - 2026-12-18
 
 ### Fixed

@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.27-beta Master Audit & Zero-Lag GPU Splash', () => {
-  it('exposes bumped v0.11.27-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.27-beta');
-    assert.equal(APP_VERSION_CODE, 60);
+describe('NawakAi v0.11.28-beta Splash CSS GPU Bundle & Android 17 Stabilization', () => {
+  it('exposes bumped v0.11.28-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.28-beta');
+    assert.equal(APP_VERSION_CODE, 61);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -339,22 +339,29 @@ describe('NawakAi Creative Hub templates, pin coordinates & fallback cinematic p
 
 import {
   computeEffectiveKeyboardInset,
-  computeSplashLayoutMetrics,
+  computeSplashCssVars,
   shouldHandleDrawerOpenSwipe,
 } from '../utils/android17Stabilization';
 
 describe('NawakAi Android 17 stabilization pure helpers', () => {
-  it('computes scale-down splash metrics so outer eye corners never clip on narrow 360px portrait viewports', () => {
-    const metrics = computeSplashLayoutMetrics({
-      rootW: 360,
-      rootH: 800,
-      wordmarkW: 136,
+  it('computes --nawak-end-scale and --nawak-center-dx cleanly from DOM box metrics', () => {
+    const vars = computeSplashCssVars({
+      slotWidth: 74,
+      hdWidth: 1061,
+      wordmarkWidth: 138,
+      marginLeft: 12,
     });
-    const eyeBoxWidthPx = metrics.fullMascotW * 0.564216;
-    assert.equal(metrics.finalScale > 0 && metrics.finalScale < 1, true);
-    assert.equal(eyeBoxWidthPx <= 360 * 0.84 + 0.5, true);
-    assert.equal(Math.abs(metrics.fullMascotW * metrics.finalScale - metrics.logoSize) <= 0.1, true);
-    assert.equal(metrics.finalMascotTx < 0, true);
+    assert.equal(vars.endScale, '0.0697');
+    assert.equal(vars.centerDx, '75.00px');
+
+    const fallbackVars = computeSplashCssVars({
+      slotWidth: 0,
+      hdWidth: 0,
+      wordmarkWidth: 0,
+      marginLeft: Number.NaN,
+    });
+    assert.equal(fallbackVars.endScale, '0.0697');
+    assert.equal(fallbackVars.centerDx, '75.00px');
   });
 
   it('computes keyboard inset without double-jump on native adjustResize and handles edge-to-edge overlap', () => {

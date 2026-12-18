@@ -1,0 +1,385 @@
+/* ==========================================================================
+   NawakAi Android 17 Splash Screen — Pure CSS GPU Compositor (v2)
+   Sequence (4.4s total — natural, calm, unhurried pace):
+     1. FULL Muka Mascot (0ms - 400ms) — full-bleed, tanpa lirik kanan/kiri
+     2. Kedip 1 (400ms - 880ms) & Kedip 2 (1056ms - 1540ms)
+     3. Zoom-out Scale-Down ke ukuran logo + geser ke kiri lockup (1716ms - 2508ms)
+     4. Glow indigo-cyan fade-in (opacity only, 1936ms - 2904ms)
+     5. Wordmark "NawakAi" (Plus Jakarta Sans Bold, 2332ms - 2992ms)
+     6. Loading bar putih tipis 2.5px (2904ms - 4180ms)
+   ZERO requestAnimationFrame loop · ZERO video · ZERO upscaling blur
+   ========================================================================== */
+
+:root {
+  --nawak-splash-bg: #000000;
+  --nawak-splash-duration: 4400ms;
+  --nawak-mascot-final: clamp(68px, min(19.5vw, 9.5dvh), 92px);
+  /* Edge-to-edge FULL Muka Mascot (zero black gap feel, both eyes uncropped) */
+  --nawak-mascot-hd: min(272vw, 145dvh);
+  /* Final scale = final / hd (updated by JS on mount/resize for pixel-exact match) */
+  --nawak-end-scale: 0.070;
+  /* Horizontal shift so mascot starts dead-center before sliding into lockup */
+  --nawak-center-dx: 74px;
+  --nawak-wm-size: calc(var(--nawak-mascot-final) * 0.445);
+  --nawak-wm-gap: calc(var(--nawak-mascot-final) * 0.165);
+  --nawak-wm-font: 'Plus Jakarta Sans', 'Google Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+.nawak-splash-root {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  background: var(--nawak-splash-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  z-index: 9999;
+  contain: layout style paint;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.nawak-splash-root.is-exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Soft ambient radial bloom — opacity ONLY (never scale radial-gradient!) */
+.nawak-splash-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(99, 102, 241, 0.24) 0%,
+    rgba(6, 182, 212, 0.12) 32%,
+    rgba(0, 0, 0, 0) 64%
+  );
+  will-change: opacity;
+}
+
+.nawak-splash-root.is-playing .nawak-splash-glow {
+  animation: nawakGlowIn var(--nawak-splash-duration) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Center lockup container: holds final Mascot + Wordmark positions */
+.nawak-splash-lockup {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Layout slot defining the exact final mascot footprint */
+.nawak-mascot-slot {
+  position: relative;
+  width: var(--nawak-mascot-final);
+  aspect-ratio: 1129 / 1080;
+  flex-shrink: 0;
+  z-index: 3;
+}
+
+/* High-res GPU mascot actor — starts visible (opacity: 1) & scales DOWN! */
+.nawak-mascot-hd {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--nawak-mascot-hd);
+  aspect-ratio: 1129 / 1080;
+  opacity: 1;
+  transform-origin: center center;
+  transform: translate3d(calc(-50% + var(--nawak-center-dx)), -50%, 0) scale(1);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+
+.nawak-splash-root.is-playing .nawak-mascot-hd {
+  animation: nawakMascotZoomOut var(--nawak-splash-duration) linear forwards;
+}
+
+.nawak-mascot-body {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Exact eye patch bbox [257, 288, 637, 450] over 1129 x 1080 */
+.nawak-eye-patch {
+  position: absolute;
+  left: 22.7635%;
+  top: 26.6667%;
+  width: 56.4216%;
+  height: 41.6667%;
+  display: block;
+  pointer-events: none;
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.nawak-eye-open {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+.nawak-eye-closed {
+  opacity: 0;
+}
+
+.nawak-splash-root.is-playing .nawak-eye-open {
+  animation: nawakEyeOpenBlink var(--nawak-splash-duration) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.nawak-splash-root.is-playing .nawak-eye-closed {
+  animation: nawakEyeClosedBlink var(--nawak-splash-duration) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* Wordmark: Plus Jakarta Sans Bold, zero overlap */
+.nawak-splash-wordmark {
+  position: relative;
+  z-index: 2;
+  margin-left: var(--nawak-wm-gap);
+  font-family: var(--nawak-wm-font);
+  font-weight: 700;
+  font-size: var(--nawak-wm-size);
+  line-height: 1;
+  letter-spacing: -0.032em;
+  font-feature-settings: "ss01" 1, "cv01" 1;
+  color: #ffffff;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate3d(14px, 0, 0) scale(0.96);
+  transform-origin: left center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.nawak-splash-root.is-playing .nawak-splash-wordmark {
+  animation: nawakWordmarkIn var(--nawak-splash-duration) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Thin white Material 3 Expressive bottom loading bar (2.5px) */
+.nawak-splash-loader {
+  position: absolute;
+  left: 50%;
+  bottom: max(68px, calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 56px));
+  width: clamp(132px, 36vw, 178px);
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, 6px, 0);
+  will-change: transform, opacity;
+}
+
+.nawak-splash-root.is-playing .nawak-splash-loader {
+  animation: nawakLoaderFadeIn var(--nawak-splash-duration) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.nawak-splash-loader-track {
+  position: relative;
+  width: 100%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.nawak-splash-loader-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+  transform-origin: left center;
+  transform: scaleX(0) translateZ(0);
+  will-change: transform;
+}
+
+.nawak-splash-root.is-playing .nawak-splash-loader-fill {
+  animation: nawakLoaderFill var(--nawak-splash-duration) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* ==========================================================================
+   KEYFRAMES — Strictly GPU transform & opacity (60/120Hz WebView locked)
+   Timeline percentages over 4400ms:
+     0%  -  9%   = 0ms    - 396ms  (Hold FULL Muka Mascot)
+     9%  - 20%   = 396ms  - 880ms  (Blink 1 — calm, natural)
+     24% - 35%   = 1056ms - 1540ms (Blink 2 — clear & cute)
+     39% - 57%   = 1716ms - 2508ms (Smooth zoom-out scale-down to lockup)
+     44% - 66%   = 1936ms - 2904ms (Glow indigo-cyan fade-in, opacity only)
+     53% - 68%   = 2332ms - 2992ms (Wordmark NawakAi fade & slide)
+     66% - 95%   = 2904ms - 4180ms (Thin white loading bar fades & fills)
+     95% - 100%  = 4180ms - 4400ms (Clean settle hold)
+   ========================================================================== */
+
+@keyframes nawakMascotZoomOut {
+  0%, 37% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx)), -50%, 0) scale(1);
+  }
+  39.1% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx)), -50%, 0) scale(0.9939);
+  }
+  41.2% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx)), -50%, 0) scale(0.9519);
+  }
+  43.2% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx) * 0.6401), -50%, 0) scale(0.8469);
+  }
+  45.3% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx) * 0.3552), -50%, 0) scale(0.6744);
+  }
+  47.4% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx) * 0.1822), -50%, 0) scale(0.4633);
+  }
+  49.5% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx) * 0.0843), -50%, 0) scale(0.2646);
+  }
+  51.6% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx) * 0.0339), -50%, 0) scale(0.1511);
+  }
+  53.7% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx) * 0.0111), -50%, 0) scale(0.1038);
+  }
+  55.8% {
+    transform: translate3d(calc(-50% + var(--nawak-center-dx) * 0.0026), -50%, 0) scale(0.0827);
+  }
+  57.8% {
+    transform: translate3d(-50%, -50%, 0) scale(0.0735);
+  }
+  59.9% {
+    transform: translate3d(-50%, -50%, 0) scale(calc(0.0704 * 0.556 + var(--nawak-end-scale) * 0.444));
+  }
+  62%, 100% {
+    transform: translate3d(-50%, -50%, 0) scale(var(--nawak-end-scale));
+  }
+}
+
+@keyframes nawakEyeOpenBlink {
+  0%, 9% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  12.5%, 16.5% {
+    opacity: 0;
+    transform: scaleY(0.42);
+  }
+  20%, 24% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  27.5%, 31.5% {
+    opacity: 0;
+    transform: scaleY(0.42);
+  }
+  35%, 100% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes nawakEyeClosedBlink {
+  0%, 10.5% {
+    opacity: 0;
+  }
+  12.8%, 16.2% {
+    opacity: 1;
+  }
+  18.5%, 25.5% {
+    opacity: 0;
+  }
+  27.8%, 31.2% {
+    opacity: 1;
+  }
+  33.5%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes nawakGlowIn {
+  0%, 42% {
+    opacity: 0;
+  }
+  66% {
+    opacity: 0.90;
+  }
+  100% {
+    opacity: 0.72;
+  }
+}
+
+@keyframes nawakWordmarkIn {
+  0%, 56% {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0) scale(0.96);
+  }
+  70%, 100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nawakLoaderFadeIn {
+  0%, 66% {
+    opacity: 0;
+    transform: translate3d(-50%, 6px, 0);
+  }
+  72%, 100% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes nawakLoaderFill {
+  0%, 68% {
+    transform: scaleX(0) translateZ(0);
+  }
+  95%, 100% {
+    transform: scaleX(1) translateZ(0);
+  }
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .nawak-mascot-hd,
+  .nawak-eye-open,
+  .nawak-eye-closed,
+  .nawak-splash-glow,
+  .nawak-splash-wordmark,
+  .nawak-splash-loader,
+  .nawak-splash-loader-fill {
+    animation: none !important;
+  }
+  .nawak-mascot-hd {
+    transform: translate3d(-50%, -50%, 0) scale(var(--nawak-end-scale));
+  }
+  .nawak-eye-open { opacity: 1; }
+  .nawak-eye-closed { opacity: 0; }
+  .nawak-splash-glow { opacity: 0.72; }
+  .nawak-splash-wordmark {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  .nawak-splash-loader {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
+  }
+  .nawak-splash-loader-fill {
+    transform: scaleX(1) translateZ(0);
+  }
+}
