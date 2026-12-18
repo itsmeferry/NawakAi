@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.22-beta` (Build `55`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.23-beta` (Build `56`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.22-beta` / Build `55`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.23-beta` / Build `56`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.23-beta (Build 56)
+
+- **Android 17 HD Splash Screen Bundle Zero-Lag 60/120Hz (`SplashBoot.tsx`, `public/splash/`, `App.tsx`, `index.html`):** Mengintegrasikan paket splash HD Android 17 (`mascot_eyeless_ultra_hd.png`, `eye_patch_open.png`, `eye_patch_closed.png`, `eye_contours.json`, plus `splash.css` & `splash.js`) dengan urutan koreografi **4,6 detik**: gerak mata **kanan → kiri → tengah** disertai **2× kedipan natural** (~460 ms & ~1480 ms), *zoom-out* kinetik + *ambient glow*, kemunculan *wordmark* **`NawakAi`** berfont **`Plus Jakarta Sans`** (`700`, `letter-spacing: -0.032em`), dan **loading bar putih tipis `2.5px`** di area aman bawah yang terisi mulus `0% → 100%` via GPU `transform: scaleX(...) translateZ(0)`.
+- **Optimasi Performa & Transisi Bebas Kilat Putih (`SplashBoot.tsx`, `App.tsx`, `vite.config.ts`):** Menambahkan *async pre-decode* `createImageBitmap`, *cache* ukuran layout di luar loop `requestAnimationFrame` (nol reflow per-frame), buffer kontur pra-alokasi, `canvas.getContext('2d', { alpha: true, desynchronized: true })`, `contain: layout style paint`, *skip-redraw* saat mata diam, dukungan `prefers-reduced-motion`, preload aset di `index.html`, Workbox precache JSON/PNG, dan *overlay fade-out* `350ms` langsung di atas layar aplikasi utama agar bebas kilat putih.
+- **Sinkronisasi Versi & Token Tema (`tokens.ts`, `intentRouter.ts`, `package.json`, `app/build.gradle.kts`):** Menyelaraskan `v0.11.23-beta` (`Build 56`) serta mengekspor konstanta versi rilis di `src/theme/tokens.ts`.
 
 ## Pembaruan Terbaru v0.11.22-beta (Build 55)
 

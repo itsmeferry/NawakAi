@@ -59,12 +59,15 @@ const NawakRoot: React.FC = () => {
     },
   });
 
-  if (!splashDone) {
-    return <SplashBoot />;
-  }
+  const splashOverlay = !splashDone ? <SplashBoot /> : null;
 
   if (!onboarding.completed) {
-    return <OnboardingFlow />;
+    return (
+      <>
+        <OnboardingFlow />
+        {splashOverlay}
+      </>
+    );
   }
 
   const isCompanionSplitActive =
@@ -131,29 +134,32 @@ const NawakRoot: React.FC = () => {
     !isCompanionSplitActive && (route === 'ngobrol' || route === 'studio');
 
   return (
-    <AppShell>
-      <motion.div
-        key={isCompanionSplitActive ? 'companion-split' : route}
-        initial={
-          reducedMotion
-            ? false
-            : isNgobrolStudioPair
-              ? { opacity: 0.94 }
-              : { opacity: 0, y: 12 }
-        }
-        animate={{ opacity: 1, y: 0 }}
-        transition={
-          reducedMotion
-            ? { duration: 0 }
-            : isNgobrolStudioPair
-              ? { duration: 0.065, ease: [0.2, 0, 0, 1] }
-              : { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
-        }
-        className="flex-1 flex flex-col min-w-0 min-h-0 will-change-[opacity,transform]"
-      >
-        {renderActiveRoute()}
-      </motion.div>
-    </AppShell>
+    <>
+      <AppShell>
+        <motion.div
+          key={isCompanionSplitActive ? 'companion-split' : route}
+          initial={
+            reducedMotion
+              ? false
+              : isNgobrolStudioPair
+                ? { opacity: 0.94 }
+                : { opacity: 0, y: 12 }
+          }
+          animate={{ opacity: 1, y: 0 }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : isNgobrolStudioPair
+                ? { duration: 0.065, ease: [0.2, 0, 0, 1] }
+                : { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
+          }
+          className="flex-1 flex flex-col min-w-0 min-h-0 will-change-[opacity,transform]"
+        >
+          {renderActiveRoute()}
+        </motion.div>
+      </AppShell>
+      {splashOverlay}
+    </>
   );
 };
 

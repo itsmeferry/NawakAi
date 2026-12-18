@@ -3,10 +3,17 @@ import { useApp } from '../state/AppContext';
 
 const BASE_W = 1129;
 const BASE_H = 1080;
-const DURATION = 1900;
+const DURATION = 4600;
+const EXIT_FADE_MS = 350;
 const PATCH_BBOX: readonly [number, number, number, number] = [257, 288, 637, 450];
+const PATCH_NX = PATCH_BBOX[0] / BASE_W;
+const PATCH_NY = PATCH_BBOX[1] / BASE_H;
+const PATCH_NW = PATCH_BBOX[2] / BASE_W;
+const PATCH_NH = PATCH_BBOX[3] / BASE_H;
 
 type Point = readonly [number, number];
+type MutablePoint = [number, number];
+type DecodedAsset = ImageBitmap | HTMLImageElement;
 
 const CONTOURS: {
   open_left: readonly Point[];
@@ -88,9 +95,13 @@ const CONTOURS: {
   ],
 };
 
+const LEFT_PTS: MutablePoint[] = CONTOURS.open_left.map(() => [0, 0]);
+const RIGHT_PTS: MutablePoint[] = CONTOURS.open_right.map(() => [0, 0]);
+
 const easeInCubic = (t: number) => t * t * t;
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOutExpoish = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t));
 const smoothstep = (e0: number, e1: number, x: number) => {
   const v = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -98,10 +109,25 @@ const smoothstep = (e0: number, e1: number, x: number) => {
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+function loadAndDecode(src: string): Promise<DecodedAsset> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
+    img.decoding = 'async';
+    img.onload = async () => {
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bmp = await createImageBitmap(img, {
+            premultiplyAlpha: 'premultiply',
+            resizeQuality: 'high',
+          });
+          resolve(bmp);
+          return;
+        } catch {
+          // Fallback to HTMLImageElement if ImageBitmap decode is unavailable
+        }
+      }
+      resolve(img);
+    };
     img.onerror = reject;
     img.src = src;
   });
@@ -109,7 +135,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 function traceSmoothClosedSpline(
   c: CanvasRenderingContext2D,
-  pts: Array<[number, number]>,
+  pts: MutablePoint[],
   ox = 0,
   oy = 0
 ) {
@@ -139,37 +165,39 @@ function drawMorphedContourEye(
   H: number,
   openPts: readonly Point[],
   closedPts: readonly Point[],
+  outPts: MutablePoint[],
   mt: number,
   gx: number,
   gy: number
 ) {
-  const pts: Array<[number, number]> = new Array(openPts.length);
   let minY = Infinity;
   let maxY = -Infinity;
   let cx = 0;
-  for (let i = 0; i < openPts.length; i++) {
+  const len = openPts.length;
+  for (let i = 0; i < len; i++) {
     const x = lerp(openPts[i][0], closedPts[i][0], mt) * W + gx;
     const y = lerp(openPts[i][1], closedPts[i][1], mt) * H + gy;
-    pts[i] = [x, y];
+    outPts[i][0] = x;
+    outPts[i][1] = y;
     cx += x;
     if (y < minY) minY = y;
     if (y > maxY) maxY = y;
   }
-  cx /= pts.length;
+  cx /= len;
 
   c.save();
-  traceSmoothClosedSpline(c, pts, 0, H * 0.0022);
+  traceSmoothClosedSpline(c, outPts, 0, H * 0.0022);
   c.lineWidth = H * 0.0055;
   c.strokeStyle = 'rgba(255, 255, 255, 0.82)';
   c.stroke();
-  traceSmoothClosedSpline(c, pts, 0, -H * 0.0018);
+  traceSmoothClosedSpline(c, outPts, 0, -H * 0.0018);
   c.lineWidth = H * 0.0042;
   c.strokeStyle = 'rgba(182, 194, 214, 0.45)';
   c.stroke();
   c.restore();
 
   c.save();
-  traceSmoothClosedSpline(c, pts, 0, 0);
+  traceSmoothClosedSpline(c, outPts, 0, 0);
   const grad = c.createLinearGradient(cx, minY, cx, maxY);
   grad.addColorStop(0, '#151e2b');
   grad.addColorStop(0.38, '#222f40');
@@ -178,7 +206,7 @@ function drawMorphedContourEye(
   c.fillStyle = grad;
   c.fill();
   c.clip();
-  traceSmoothClosedSpline(c, pts, 0, H * 0.0075);
+  traceSmoothClosedSpline(c, outPts, 0, H * 0.0075);
   c.lineWidth = H * 0.011;
   c.strokeStyle = 'rgba(9, 13, 20, 0.52)';
   c.stroke();
@@ -187,8 +215,8 @@ function drawMorphedContourEye(
 
 function sampleBlinkEnvelope(ms: number, speed = 1): number {
   const closeMs = 115 / speed;
-  const holdMs = 90 / speed;
-  const openMs = 150 / speed;
+  const holdMs = 95 / speed;
+  const openMs = 145 / speed;
   const total = closeMs + holdMs + openMs;
   if (ms < 0 || ms > total) return 0;
   if (ms < closeMs) return easeInCubic(ms / closeMs);
@@ -200,10 +228,12 @@ export const SplashBoot: React.FC = () => {
   const { dismissSplash, reducedMotion } = useApp();
   const [isDone, setIsDone] = useState(false);
 
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
   const mascotRef = useRef<HTMLDivElement | null>(null);
   const wordmarkRef = useRef<HTMLDivElement | null>(null);
   const glowRef = useRef<HTMLDivElement | null>(null);
+  const bottomLoaderWrapRef = useRef<HTMLDivElement | null>(null);
+  const loaderFillRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const exitedRef = useRef(false);
 
@@ -213,32 +243,39 @@ export const SplashBoot: React.FC = () => {
     setIsDone(true);
     window.setTimeout(() => {
       dismissSplash();
-    }, 220);
+    }, EXIT_FADE_MS);
   }, [dismissSplash]);
 
   useEffect(() => {
     let cancelled = false;
     let rafId = 0;
     let holdTimer: number | null = null;
+    const decodedBitmaps: DecodedAsset[] = [];
 
-    const fallbackTimer = window.setTimeout(() => {
-      if (!cancelled) triggerExit();
-    }, reducedMotion ? 600 : 2600);
+    const fallbackTimer = window.setTimeout(
+      () => {
+        if (!cancelled) triggerExit();
+      },
+      reducedMotion ? 1200 : 6200
+    );
 
     const startSplash = async () => {
       try {
-        if (document.fonts?.ready) {
-          await Promise.race([
-            document.fonts.ready,
-            new Promise((resolve) => window.setTimeout(resolve, 120)),
-          ]);
-        }
+        const fontReadyPromise = document.fonts?.ready
+          ? Promise.race([
+              document.fonts.ready.catch(() => undefined),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 450)),
+            ])
+          : Promise.resolve();
 
-        const [bodyImg, openPatch, closedPatch] = await Promise.all([
-          loadImage('/splash/assets/mascot_eyeless_ultra_hd.png'),
-          loadImage('/splash/assets/eye_patch_open.png'),
-          loadImage('/splash/assets/eye_patch_closed.png'),
+        const [bodyAsset, openAsset, closedAsset] = await Promise.all([
+          loadAndDecode('/splash/assets/mascot_eyeless_ultra_hd.png'),
+          loadAndDecode('/splash/assets/eye_patch_open.png'),
+          loadAndDecode('/splash/assets/eye_patch_closed.png'),
+          fontReadyPromise,
         ]);
+
+        decodedBitmaps.push(bodyAsset, openAsset, closedAsset);
 
         if (cancelled) return;
 
@@ -246,8 +283,12 @@ export const SplashBoot: React.FC = () => {
         const mascotActor = mascotRef.current;
         const wordmarkActor = wordmarkRef.current;
         const ambientGlow = glowRef.current;
+        const bottomLoaderWrap = bottomLoaderWrapRef.current;
+        const loaderFill = loaderFillRef.current;
         const canvas = canvasRef.current;
-        const ctx = canvas?.getContext('2d', { alpha: true });
+        const ctx =
+          canvas?.getContext('2d', { alpha: true, desynchronized: true }) ??
+          canvas?.getContext('2d', { alpha: true });
 
         if (!splashRoot || !mascotActor || !wordmarkActor || !ambientGlow || !canvas || !ctx) {
           triggerExit();
@@ -260,26 +301,26 @@ export const SplashBoot: React.FC = () => {
           ctx.clearRect(0, 0, W, H);
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(bodyImg, 0, 0, W, H);
+          ctx.drawImage(bodyAsset, 0, 0, W, H);
 
           const gxo = gx * W * (1 - mt * 0.65);
           const gyo = gy * H * (1 - mt * 0.65);
 
           if (mt > 0.005 && mt < 0.995) {
-            drawMorphedContourEye(ctx, W, H, CONTOURS.open_left, CONTOURS.closed_left, mt, gxo, gyo);
-            drawMorphedContourEye(ctx, W, H, CONTOURS.open_right, CONTOURS.closed_right, mt, gxo, gyo);
+            drawMorphedContourEye(ctx, W, H, CONTOURS.open_left, CONTOURS.closed_left, LEFT_PTS, mt, gxo, gyo);
+            drawMorphedContourEye(ctx, W, H, CONTOURS.open_right, CONTOURS.closed_right, RIGHT_PTS, mt, gxo, gyo);
           }
 
-          const px = (PATCH_BBOX[0] / BASE_W) * W + gxo;
-          const py = (PATCH_BBOX[1] / BASE_H) * H + gyo;
-          const pw = (PATCH_BBOX[2] / BASE_W) * W;
-          const ph = (PATCH_BBOX[3] / BASE_H) * H;
+          const px = PATCH_NX * W + gxo;
+          const py = PATCH_NY * H + gyo;
+          const pw = PATCH_NW * W;
+          const ph = PATCH_NH * H;
 
           const openAlpha = 1 - smoothstep(0.0, 0.14, mt);
           if (openAlpha > 0.001) {
             ctx.save();
             ctx.globalAlpha = openAlpha;
-            ctx.drawImage(openPatch, px, py, pw, ph);
+            ctx.drawImage(openAsset, px, py, pw, ph);
             ctx.restore();
           }
 
@@ -287,7 +328,7 @@ export const SplashBoot: React.FC = () => {
           if (closedAlpha > 0.001) {
             ctx.save();
             ctx.globalAlpha = closedAlpha;
-            ctx.drawImage(closedPatch, px, py, pw, ph);
+            ctx.drawImage(closedAsset, px, py, pw, ph);
             ctx.restore();
           }
         };
@@ -297,132 +338,182 @@ export const SplashBoot: React.FC = () => {
           mascotActor.style.transform = 'translate3d(0px, 0px, 0) scale(1) rotate(0deg)';
           wordmarkActor.style.opacity = '1';
           wordmarkActor.style.transform = 'translate3d(0px, 0, 0) scale(1)';
-          ambientGlow.style.opacity = '0.65';
-          ambientGlow.style.transform = 'scale(1)';
-          holdTimer = window.setTimeout(triggerExit, 500);
+          ambientGlow.style.opacity = '0.68';
+          ambientGlow.style.transform = 'translate3d(0, 0, 0) scale(1)';
+          if (bottomLoaderWrap && loaderFill) {
+            bottomLoaderWrap.style.opacity = '1';
+            bottomLoaderWrap.style.transform = 'translate3d(-50%, 0px, 0)';
+            loaderFill.style.transform = 'scaleX(1) translateZ(0)';
+          }
+          holdTimer = window.setTimeout(triggerExit, 550);
           return;
         }
 
+        // Cache layout metrics once and on viewport resize so animation frames cause zero layout reflow
+        let introScale = 14.5;
+        let cx = 82;
+        const measureLayout = () => {
+          const baseW = mascotActor.offsetWidth || 74;
+          const baseH = mascotActor.offsetHeight || 70.8;
+          const rootW = splashRoot.clientWidth || window.innerWidth;
+          const rootH = splashRoot.clientHeight || window.innerHeight;
+          introScale = Math.max(14.5, rootW / (baseW * 0.78), rootH / (baseH * 0.76));
+          const marginL = parseFloat(getComputedStyle(wordmarkActor).marginLeft) || 12;
+          cx = ((wordmarkActor.offsetWidth || 136) + marginL) / 2;
+        };
+
+        measureLayout();
+        window.addEventListener('resize', measureLayout, { passive: true });
+
+        let lastBlinkQ = -1;
+        let lastGxQ = -999;
+        let lastGyQ = -999;
         let splashStart: number | null = null;
         let completed = false;
 
+        const cleanupResize = () => {
+          window.removeEventListener('resize', measureLayout);
+        };
+
         const tick = (now: number) => {
-          if (cancelled) return;
+          if (cancelled) {
+            cleanupResize();
+            return;
+          }
           if (splashStart === null) splashStart = now;
           const elapsed = now - splashStart;
           const p = Math.min(1, elapsed / DURATION);
-
-          const vw = splashRoot.clientWidth || window.innerWidth;
-          const vh = splashRoot.clientHeight || window.innerHeight;
-          const baseW = mascotActor.offsetWidth || 74;
-          const baseH = mascotActor.offsetHeight || 70.8;
-          const introScale = Math.max(
-            15.2,
-            vw / (baseW * 0.76),
-            vh / (baseH * 0.74)
-          );
-          const marginL = parseFloat(getComputedStyle(wordmarkActor).marginLeft || '14');
-          const cx = (wordmarkActor.offsetWidth + marginL) / 2 || 82;
 
           let tx = cx;
           let ty = 0;
           let sc = introScale;
           let rot = 0;
 
-          if (p < 0.16) {
-            const k = easeInOutSine(p / 0.16);
+          if (p < 0.18) {
+            const k = easeInOutSine(p / 0.18);
             ty = lerp(0, -3, k);
             sc = lerp(introScale, introScale * 1.02, k);
-            rot = lerp(0, -2, k);
-          } else if (p < 0.34) {
-            const k = easeInOutSine((p - 0.16) / 0.18);
+            rot = lerp(0, 2.2, k);
+          } else if (p < 0.38) {
+            const k = easeInOutSine((p - 0.18) / 0.2);
             ty = lerp(-3, 2, k);
             sc = lerp(introScale * 1.02, introScale * 1.01, k);
-            rot = lerp(-2, 2, k);
-          } else if (p < 0.42) {
-            const k = easeInOutSine((p - 0.34) / 0.08);
+            rot = lerp(2.2, -2.2, k);
+          } else if (p < 0.48) {
+            const k = easeInOutSine((p - 0.38) / 0.1);
             ty = lerp(2, 0, k);
             sc = lerp(introScale * 1.01, introScale, k);
-            rot = lerp(2, 0, k);
-          } else if (p < 0.56) {
-            const k = easeOutExpoish((p - 0.42) / 0.14);
-            sc = lerp(introScale, 1.0, k);
-            rot = lerp(0, 5.5, k);
+            rot = lerp(-2.2, 0, k);
           } else if (p < 0.62) {
-            const k = easeInOutSine((p - 0.56) / 0.06);
+            const k = easeOutExpoish((p - 0.48) / 0.14);
+            sc = lerp(introScale, 1.0, k);
+            rot = lerp(0, 5.2, k);
+          } else if (p < 0.67) {
+            const k = easeInOutSine((p - 0.62) / 0.05);
             sc = 1.0;
-            rot = lerp(5.5, 0, k);
+            rot = lerp(5.2, 0, k);
           } else {
-            const k = easeOutExpoish((p - 0.62) / 0.38);
+            const k = easeOutExpoish((p - 0.67) / 0.14);
             tx = lerp(cx, 0, k);
             sc = 1.0;
             rot = 0;
           }
 
+          // Eyes move: center -> right (+0.022) -> left (-0.022) -> center (0)
           let gx = 0;
           let gy = 0;
-          if (p < 0.1) {
-            const k = easeInOutSine(p / 0.1);
-            gx = lerp(0, -0.016, k);
-            gy = lerp(0, -0.006, k);
+          if (p < 0.08) {
+            const k = easeInOutSine(p / 0.08);
+            gx = lerp(0, 0.022, k);
+            gy = lerp(0, -0.004, k);
           } else if (p < 0.2) {
-            gx = -0.016;
-            gy = -0.006;
-          } else if (p < 0.28) {
-            const k = easeInOutSine((p - 0.2) / 0.08);
-            gx = lerp(-0.016, 0.018, k);
-            gy = lerp(-0.006, 0.003, k);
+            gx = 0.022;
+            gy = -0.004;
+          } else if (p < 0.3) {
+            const k = easeInOutSine((p - 0.2) / 0.1);
+            gx = lerp(0.022, -0.022, k);
+            gy = lerp(-0.004, 0.003, k);
           } else if (p < 0.4) {
-            const k = easeInOutSine((p - 0.28) / 0.12);
-            gx = lerp(0.018, 0.004, k);
+            gx = -0.022;
+            gy = 0.003;
+          } else if (p < 0.49) {
+            const k = easeInOutSine((p - 0.4) / 0.09);
+            gx = lerp(-0.022, 0, k);
             gy = lerp(0.003, 0, k);
-          } else if (p < 0.5) {
-            const k = easeInOutSine((p - 0.4) / 0.1);
-            gx = lerp(0.004, 0, k);
-            gy = 0;
           }
 
+          // Two natural eye blinks (~460ms & ~1480ms)
           const blinkT = Math.max(
-            sampleBlinkEnvelope(elapsed - 200, 1.35),
-            sampleBlinkEnvelope(elapsed - 640, 1.4)
+            sampleBlinkEnvelope(elapsed - 460, 1.02),
+            sampleBlinkEnvelope(elapsed - 1480, 1.05)
           );
 
+          // Wordmark enters using Plus Jakarta Sans 700
           let wmOpacity = 0;
-          let wmX = -18;
+          let wmX = -16;
           let wmScale = 0.94;
-          if (p >= 0.62) {
-            const k = easeOutExpoish(Math.min(1, (p - 0.62) / 0.26));
+          if (p >= 0.66) {
+            const k = easeOutExpoish(Math.min(1, (p - 0.66) / 0.13));
             wmOpacity = k;
-            wmX = lerp(-18, 0, k);
+            wmX = lerp(-16, 0, k);
             wmScale = lerp(0.94, 1, k);
           }
 
+          // Ambient radial glow
           let glowOp = 0;
           let glowScale = 0.85;
-          if (p >= 0.42 && p < 0.62) {
-            const k = easeInOutSine((p - 0.42) / 0.2);
+          if (p >= 0.48 && p < 0.66) {
+            const k = easeInOutSine((p - 0.48) / 0.18);
             glowOp = lerp(0, 0.9, k);
-            glowScale = lerp(0.85, 1.04, k);
-          } else if (p >= 0.62) {
-            const k = easeInOutSine((p - 0.62) / 0.38);
-            glowOp = lerp(0.9, 0.65, k);
-            glowScale = lerp(1.04, 1.0, k);
+            glowScale = lerp(0.85, 1.05, k);
+          } else if (p >= 0.66) {
+            const k = easeInOutSine((p - 0.66) / 0.34);
+            glowOp = lerp(0.9, 0.68, k);
+            glowScale = lerp(1.05, 1.0, k);
+          }
+
+          // Thin 2.5px white bottom loader bar appears cleanly AFTER NawakAi text enters
+          let loaderOpacity = 0;
+          let loaderY = 6;
+          let loaderScaleX = 0;
+          if (p >= 0.74) {
+            const fadeK = easeOutCubic(Math.min(1, (p - 0.74) / 0.06));
+            loaderOpacity = fadeK;
+            loaderY = lerp(6, 0, fadeK);
+            const fillP = Math.min(1, (p - 0.75) / 0.24);
+            loaderScaleX = easeInOutCubic(fillP);
           }
 
           mascotActor.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
           wordmarkActor.style.opacity = wmOpacity.toFixed(3);
           wordmarkActor.style.transform = `translate3d(${wmX.toFixed(2)}px, 0, 0) scale(${wmScale.toFixed(4)})`;
           ambientGlow.style.opacity = glowOp.toFixed(3);
-          ambientGlow.style.transform = `scale(${glowScale.toFixed(4)})`;
+          ambientGlow.style.transform = `translate3d(0, 0, 0) scale(${glowScale.toFixed(4)})`;
 
-          const mt = easeInOutSine(Math.max(0, Math.min(1, blinkT)));
-          drawFrame(mt, gx, gy);
+          if (bottomLoaderWrap && loaderFill) {
+            bottomLoaderWrap.style.opacity = loaderOpacity.toFixed(3);
+            bottomLoaderWrap.style.transform = `translate3d(-50%, ${loaderY.toFixed(2)}px, 0)`;
+            loaderFill.style.transform = `scaleX(${loaderScaleX.toFixed(4)}) translateZ(0)`;
+          }
+
+          // Skip canvas redraw when quantized gaze & blink values haven't changed
+          const bq = Math.round(blinkT * 1000);
+          const gxq = Math.round(gx * 10000);
+          const gyq = Math.round(gy * 10000);
+          if (bq !== lastBlinkQ || gxq !== lastGxQ || gyq !== lastGyQ) {
+            lastBlinkQ = bq;
+            lastGxQ = gxq;
+            lastGyQ = gyq;
+            const mt = easeInOutSine(Math.max(0, Math.min(1, blinkT)));
+            drawFrame(mt, gx, gy);
+          }
 
           if (p < 1) {
             rafId = window.requestAnimationFrame(tick);
           } else if (!completed) {
             completed = true;
-            holdTimer = window.setTimeout(triggerExit, 40);
+            cleanupResize();
+            holdTimer = window.setTimeout(triggerExit, 120);
           }
         };
 
@@ -439,6 +530,15 @@ export const SplashBoot: React.FC = () => {
       window.clearTimeout(fallbackTimer);
       if (holdTimer !== null) window.clearTimeout(holdTimer);
       if (rafId) window.cancelAnimationFrame(rafId);
+      for (const asset of decodedBitmaps) {
+        if ('close' in asset && typeof asset.close === 'function') {
+          try {
+            asset.close();
+          } catch {
+            // Ignore bitmap cleanup error if already detached
+          }
+        }
+      }
     };
   }, [reducedMotion, triggerExit]);
 
@@ -449,9 +549,10 @@ export const SplashBoot: React.FC = () => {
       aria-label="NawakAi splash screen"
       style={{
         backgroundColor: '#000000',
-        transition: 'opacity 220ms ease',
+        contain: 'layout style paint',
+        transition: `opacity ${EXIT_FADE_MS}ms cubic-bezier(0.2, 0, 0, 1)`,
       }}
-      className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden select-none ${
+      className={`fixed inset-0 z-[120] flex items-center justify-center overflow-hidden select-none ${
         isDone ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
@@ -460,21 +561,24 @@ export const SplashBoot: React.FC = () => {
         aria-hidden="true"
         style={{
           opacity: 0,
+          transform: 'translate3d(0, 0, 0) scale(0.85)',
           background:
-            'radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.24) 0%, rgba(6, 182, 212, 0.11) 34%, rgba(0, 0, 0, 0) 68%)',
+            'radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.24) 0%, rgba(6, 182, 212, 0.12) 34%, rgba(0, 0, 0, 0) 68%)',
           willChange: 'opacity, transform',
         }}
         className="pointer-events-none absolute -inset-[30%]"
       />
 
-      <div className="relative z-10 flex items-center justify-center pointer-events-none">
+      <div className="relative z-[2] flex items-center justify-center pointer-events-none">
         <div
           ref={mascotRef}
           style={{
             width: 'clamp(64px, min(18.97vw, 9.024dvh), 92px)',
             aspectRatio: '1129 / 1080',
             transformOrigin: 'center center',
-            willChange: 'transform, opacity',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            willChange: 'transform',
           }}
           className="relative shrink-0"
         >
@@ -483,6 +587,10 @@ export const SplashBoot: React.FC = () => {
             width={BASE_W}
             height={BASE_H}
             aria-label="NawakAi"
+            style={{
+              imageRendering: 'auto',
+              transform: 'translateZ(0)',
+            }}
             className="block w-full h-full"
           />
         </div>
@@ -490,20 +598,58 @@ export const SplashBoot: React.FC = () => {
         <div
           ref={wordmarkRef}
           style={{
-            marginLeft: 'calc(clamp(64px, min(18.97vw, 9.024dvh), 92px) * 0.1622)',
-            fontFamily: "'Baloo 2', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
-            fontWeight: 800,
-            fontSize: 'calc(clamp(64px, min(18.97vw, 9.024dvh), 92px) * 0.4595)',
+            marginLeft: 'calc(clamp(64px, min(18.97vw, 9.024dvh), 92px) * 0.155)',
+            fontFamily: "'Plus Jakarta Sans', 'Google Sans', 'Segoe UI', system-ui, sans-serif",
+            fontWeight: 700,
+            fontSize: 'calc(clamp(64px, min(18.97vw, 9.024dvh), 92px) * 0.44)',
             lineHeight: 1,
-            letterSpacing: '-0.015em',
+            letterSpacing: '-0.032em',
+            fontFeatureSettings: '"ss01" 1, "cv01" 1',
             color: '#ffffff',
             opacity: 0,
             transformOrigin: 'left center',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
             willChange: 'transform, opacity',
           }}
           className="whitespace-nowrap"
         >
           NawakAi
+        </div>
+      </div>
+
+      <div
+        ref={bottomLoaderWrapRef}
+        aria-hidden="true"
+        style={{
+          bottom: 'max(48px, calc(env(safe-area-inset-bottom, 0px) + 32px))',
+          transform: 'translate3d(-50%, 6px, 0)',
+          width: 'clamp(128px, 36vw, 176px)',
+          opacity: 0,
+          willChange: 'opacity, transform',
+        }}
+        className="pointer-events-none absolute left-1/2 z-[3]"
+      >
+        <div
+          style={{
+            height: '2.5px',
+            borderRadius: '999px',
+            backgroundColor: 'rgba(255, 255, 255, 0.16)',
+          }}
+          className="relative w-full overflow-hidden"
+        >
+          <div
+            ref={loaderFillRef}
+            style={{
+              borderRadius: '999px',
+              backgroundColor: '#ffffff',
+              boxShadow: '0 0 10px rgba(255, 255, 255, 0.48)',
+              transformOrigin: 'left center',
+              transform: 'scaleX(0) translateZ(0)',
+              willChange: 'transform',
+            }}
+            className="h-full w-full"
+          />
         </div>
       </div>
     </main>

@@ -26,6 +26,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.23-beta] - 2026-12-18
+
+### Added & Changed
+- **Android 17 HD Splash Screen Bundle (`SplashBoot.tsx`, `public/splash/`, `App.tsx`, `index.html`, `vite.config.ts`):**
+  - Menyalin aset HD `mascot_eyeless_ultra_hd.png`, `eye_patch_open.png`, `eye_patch_closed.png`, `eye_contours.json`, serta `splash.css` & `splash.js` ke `prototype/phase-1-web/public/splash/`.
+  - Memperbarui `SplashBoot.tsx` mengikuti koreografi **4,6 detik**: gerak mata kanan → kiri → tengah dengan 2× kedipan natural (~460 ms & ~1480 ms), *zoom-out* kinetik + *ambient glow*, *wordmark* `NawakAi` memakai **`Plus Jakarta Sans`** (`wght 700`, `-0.032em`), dan **loading bar putih `2.5px`** di bagian bawah (`safe-area-inset-bottom`) yang muncul setelah teks `NawakAi` lalu terisi mulus `0% → 100%` via `transform: scaleX(...) translateZ(0)`.
+  - Menerapkan optimasi zero-lag 60/120Hz: `createImageBitmap` async pre-decode dengan cleanup unmount, *cache* metrik layout di luar rAF, buffer kontur pra-alokasi, `desynchronized: true`, `contain: layout style paint`, skip redraw saat mata diam, `document.fonts.ready` dengan batas aman, `prefers-reduced-motion`, serta overlay transisi keluar `350ms` tanpa kilat putih di `App.tsx`.
+- **Versioning & Parity (`package.json`, `package-lock.json`, `app/build.gradle.kts`, `intentRouter.ts`, `tokens.ts`, `reasoningAndRouting.test.ts`):**
+  - Bumped ke `v0.11.23-beta` (`versionCode = 56`) dengan paritas token tema di `src/theme/tokens.ts` serta unit test rilis yang lulus.
+
 ## [0.11.22-beta] - 2026-12-17
 
 ### Added & Changed

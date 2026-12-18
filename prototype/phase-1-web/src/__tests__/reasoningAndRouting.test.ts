@@ -235,6 +235,10 @@ import {
   APP_VERSION_CODE,
 } from '../services/intentRouter';
 import {
+  NAWAKAI_BUILD_CODE,
+  NAWAKAI_THEME_VERSION,
+} from '../theme/tokens';
+import {
   detectVoiceMcpAction,
   extractSpeakableChunks,
   getVoicePersonaConfig,
@@ -242,10 +246,12 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.22-beta Creative Hubs & Live Audio upgrades', () => {
-  it('exposes bumped v0.11.22-beta release metadata', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.22-beta');
-    assert.equal(APP_VERSION_CODE, 55);
+describe('NawakAi v0.11.23-beta Android 17 HD Splash & Creative Hubs', () => {
+  it('exposes bumped v0.11.23-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.23-beta');
+    assert.equal(APP_VERSION_CODE, 56);
+    assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
+    assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
 
   it('supports images, videos, and voice routes alongside live voice settings types', () => {

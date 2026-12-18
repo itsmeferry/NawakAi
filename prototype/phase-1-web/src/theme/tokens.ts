@@ -1437,3 +1437,6 @@ export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, s
   };
 }
 
+export const NAWAKAI_THEME_VERSION = '0.11.23-beta';
+export const NAWAKAI_BUILD_CODE = 56;
+
