@@ -219,6 +219,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
         </div>
         <textarea
           rows={2}
+          enterKeyHint="enter"
           value={settings.voiceSystemInstructions || ''}
           onChange={(e) => updateSettings({ voiceSystemInstructions: e.target.value })}
           placeholder={

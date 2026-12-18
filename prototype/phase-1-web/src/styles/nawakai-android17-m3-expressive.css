@@ -40,26 +40,71 @@
   --nawak-glass-bg: color-mix(in srgb, var(--md-composer-surface, #ffffff) 78%, transparent);
   --nawak-glass-border: color-mix(in srgb, var(--md-on-surface, #14171f) 11%, transparent);
   --nawak-glass-shadow: 0 10px 30px -10px rgba(18, 24, 40, 0.14);
+
+  /* Global Elevated Surface, Scrim, Typography & Code Tokens (Light Mode) */
+  --nawak-elevated-surface: var(--md-composer-surface, #ffffff);
+  --nawak-code-bg: color-mix(in srgb, var(--md-surface-container-low, #f0f3f8) 92%, #ffffff);
+  --nawak-border-subtle: color-mix(in srgb, var(--md-on-surface, #14171f) 10%, transparent);
+  --nawak-text-body: var(--md-on-surface, #1a1c22);
+  --nawak-text-heading: #0b0e14;
+  --nawak-text-muted: color-mix(in srgb, var(--md-on-surface, #1a1c22) 56%, transparent);
+  --nawak-accent-list: var(--md-primary, #0f5e83);
+  --nawak-inline-code-bg: color-mix(in srgb, var(--md-on-surface, #1a1c22) 8%, transparent);
+  --nawak-inline-code-fg: var(--md-on-surface, #111827);
+  --nawak-scroll-btn-bg: #ffffff;
+  --nawak-scroll-btn-border: color-mix(in srgb, var(--md-on-surface, #1a1c22) 12%, transparent);
+  --nawak-composer-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.16);
+  --nawak-scroll-btn-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
 }
 
-/* Soft Material You Dark Mode (Gemini-standard contrast) */
+/* Global Pure OLED Dark Mode (Preserves All Material You Accent Tokens) */
 .dark,
 [data-theme="dark"] {
-  --md-sys-color-surface: var(--md-surface, #101318);
-  --md-sys-color-surface-container-lowest: var(--md-surface-container-lowest, #0b0d12);
-  --md-sys-color-surface-container-low: var(--md-surface-container-low, #171b22);
-  --md-sys-color-surface-container: var(--md-surface-container, #1d222b);
-  --md-sys-color-surface-container-high: var(--md-surface-container-high, #252b36);
-  --md-sys-color-on-surface: var(--md-on-surface, #e8ecf2);
-  --md-sys-color-on-surface-variant: var(--md-on-surface-variant, #a4aec0);
-  --md-sys-color-outline-variant: var(--md-outline-variant, rgba(232, 236, 242, 0.10));
+  --md-background: #000000;
+  --md-surface: #000000;
+  --md-on-background: #e6e8ec;
+  --md-on-surface: #e6e8ec;
+  --md-on-surface-variant: rgba(230, 232, 236, 0.56);
+  --md-surface-container-lowest: #000000;
+  --md-surface-container-low: #121417;
+  --md-surface-container: #16181c;
+  --md-surface-container-high: #1c1e22;
+  --md-surface-container-highest: #23262b;
+  --md-chat-assistant-surface: #000000;
+  --md-composer-surface: rgba(28, 30, 34, 0.94);
+  --md-navigation-container: #0b0c0f;
+  --md-divider: rgba(255, 255, 255, 0.08);
+  --md-outline-variant: rgba(255, 255, 255, 0.08);
+  --md-sys-color-surface: #000000;
+  --md-sys-color-surface-container-lowest: #000000;
+  --md-sys-color-surface-container-low: #121417;
+  --md-sys-color-surface-container: #16181c;
+  --md-sys-color-surface-container-high: #1c1e22;
+  --md-sys-color-on-surface: #e6e8ec;
+  --md-sys-color-on-surface-variant: rgba(230, 232, 236, 0.56);
+  --md-sys-color-outline-variant: rgba(255, 255, 255, 0.08);
   --nawak-dynamic-primary: var(--md-primary, #8aa2ff);
   --nawak-dynamic-on-primary: var(--md-on-primary, #091747);
   --nawak-dynamic-primary-container: var(--md-primary-container, #1f3378);
   --nawak-dynamic-on-primary-container: var(--md-on-primary-container, #e3e8ff);
-  --nawak-glass-bg: color-mix(in srgb, var(--md-composer-surface, #171b26) 80%, transparent);
-  --nawak-glass-border: rgba(255, 255, 255, 0.12);
-  --nawak-glass-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.55);
+  --nawak-glass-bg: rgba(28, 30, 34, 0.90);
+  --nawak-glass-border: rgba(255, 255, 255, 0.08);
+  --nawak-glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+
+  /* Global OLED Elevated Surface, Scrim, Typography & Code Tokens */
+  --nawak-elevated-surface: rgba(28, 30, 34, 0.94);
+  --nawak-code-bg: #121417;
+  --nawak-border-subtle: rgba(255, 255, 255, 0.08);
+  --nawak-text-body: #e6e8ec;
+  --nawak-text-heading: #ffffff;
+  --nawak-text-muted: rgba(230, 232, 236, 0.56);
+  --nawak-accent-list: #5ab4ff;
+  --nawak-inline-code-bg: rgba(255, 255, 255, 0.09);
+  --nawak-inline-code-fg: #eef1f5;
+  --nawak-scroll-btn-bg: #1e2024;
+  --nawak-scroll-btn-border: rgba(255, 255, 255, 0.10);
+  --nawak-composer-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --nawak-scroll-btn-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 
 /* Mascot Palette Presets (data-nawak-palette on <html>) */
@@ -254,12 +299,14 @@ a.nawak-card-surface:active {
 .dark .nawak-inchat-oled,
 [data-theme="dark"] .nawak-inchat-oled {
   --md-background: #000000;
-  --md-surface-container-lowest: #090b10;
+  --md-surface: #000000;
+  --md-surface-container-lowest: #000000;
   background-color: #000000;
 }
 
 /* Floating Header Anti-Text-Bleed Gradient Scrim */
 .nawak-header-scrim {
+  pointer-events: none;
   background: linear-gradient(
     to bottom,
     var(--md-background) 0%,
@@ -268,12 +315,45 @@ a.nawak-card-surface:active {
   );
 }
 
-.dark .nawak-inchat-oled .nawak-header-scrim,
-[data-theme="dark"] .nawak-inchat-oled .nawak-header-scrim {
+.dark .nawak-header-scrim,
+[data-theme="dark"] .nawak-header-scrim {
   background: linear-gradient(
     to bottom,
     #000000 0%,
     rgba(0, 0, 0, 0.84) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+/* Keep child interactive controls inside headers clickable */
+.nawak-header-scrim > * {
+  pointer-events: auto;
+}
+
+/* Global Bottom Anti-Text-Bleed Gradient Scrim (for scrollable non-composer pages) */
+.nawak-bottom-scrim {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  height: calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 52px);
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    to top,
+    var(--md-background) 0%,
+    color-mix(in srgb, var(--md-background) 90%, transparent) 48%,
+    color-mix(in srgb, var(--md-background) 48%, transparent) 76%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.dark .nawak-bottom-scrim,
+[data-theme="dark"] .nawak-bottom-scrim {
+  background: linear-gradient(
+    to top,
+    #000000 0%,
+    rgba(0, 0, 0, 0.90) 48%,
+    rgba(0, 0, 0, 0.48) 76%,
     rgba(0, 0, 0, 0) 100%
   );
 }
@@ -290,25 +370,25 @@ a.nawak-card-surface:active {
   padding-bottom: 0;
 }
 
-/* Smooth Upward Scrim behind Composer Dock in active In-Chat streams (prevents code/HTML bleed) */
+/* Smooth Upward Scrim behind Composer Dock (prevents text/code/HTML bleed globally) */
 .nawak-composer-dock-scrim {
-  padding-top: 22px;
+  padding-top: 28px;
   background: linear-gradient(
     to top,
     var(--md-background) 0%,
-    var(--md-background) 28%,
-    color-mix(in srgb, var(--md-background) 84%, transparent) 66%,
+    color-mix(in srgb, var(--md-background) 90%, transparent) 48%,
+    color-mix(in srgb, var(--md-background) 48%, transparent) 76%,
     rgba(0, 0, 0, 0) 100%
   );
 }
 
-.dark .nawak-inchat-oled .nawak-composer-dock-scrim,
-[data-theme="dark"] .nawak-inchat-oled .nawak-composer-dock-scrim {
+.dark .nawak-composer-dock-scrim,
+[data-theme="dark"] .nawak-composer-dock-scrim {
   background: linear-gradient(
     to top,
     #000000 0%,
-    #000000 28%,
-    rgba(0, 0, 0, 0.84) 66%,
+    rgba(0, 0, 0, 0.90) 48%,
+    rgba(0, 0, 0, 0.48) 76%,
     rgba(0, 0, 0, 0) 100%
   );
 }
@@ -319,31 +399,34 @@ a.nawak-card-surface:active {
   padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, var(--nawak-keyboard-height, 0px))) + 12px);
 }
 
+/* Elevated non-glassy Composer Capsule (120Hz OLED performance, zero text bleed) */
 .nawak-composer-capsule {
   position: relative;
   min-height: 58px;
-  border-radius: 29px;
+  border-radius: 30px;
   padding: 8px 10px 8px 20px;
-  border: none;
-  background-color: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent);
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.36);
+  border: 1px solid var(--nawak-border-subtle);
+  background-color: var(--nawak-elevated-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--nawak-composer-shadow);
 }
 
 .nawak-composer-capsule[data-expanded="true"] {
   border-radius: 26px;
 }
 
+/* Detached circular + button (strictly 56px x 56px outside left of capsule) */
 .nawak-plus-detached {
   width: 56px;
   height: 56px;
+  flex-shrink: 0;
   border-radius: 9999px;
-  border: none;
-  background-color: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent);
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.36);
+  border: 1px solid var(--nawak-border-subtle);
+  background-color: var(--nawak-elevated-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--nawak-composer-shadow);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
@@ -352,19 +435,103 @@ a.nawak-card-surface:active {
   transform: scale(0.92);
 }
 
+/* Scroll-to-Bottom Floating Button */
+.nawak-scroll-bottom-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--nawak-scroll-btn-bg);
+  border: 1px solid var(--nawak-scroll-btn-border);
+  box-shadow: var(--nawak-scroll-btn-shadow);
+  color: var(--md-on-surface);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+  will-change: transform, opacity;
+}
+
+.nawak-scroll-bottom-btn:active {
+  transform: scale(0.92);
+}
+
 .nawak-composer-textarea {
   font-size: 16px;
   line-height: 24px;
   min-height: 42px;
-  max-height: 132px;
+  max-height: 148px;
   padding: 9px 0;
+}
+
+/* Global Response Typography, Inline Chips & Flat Elevated Code Blocks */
+.nawak-prose-body {
+  color: var(--nawak-text-body);
+  font-size: 15.5px;
+  line-height: 1.56;
+  letter-spacing: -0.008em;
+}
+
+.nawak-prose-heading {
+  color: var(--nawak-text-heading);
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.38;
+  letter-spacing: -0.015em;
+  margin-top: 24px;
+  margin-bottom: 8px;
+}
+
+.nawak-prose-ol-num {
+  color: var(--nawak-accent-list);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.nawak-inline-code {
+  display: inline;
+  border-radius: 9999px;
+  background-color: var(--nawak-inline-code-bg);
+  color: var(--nawak-inline-code-fg);
+  border: none;
+  padding: 1px 9px;
+  font-size: 0.84em;
+  font-family: var(--font-mono);
+  word-break: break-word;
+}
+
+.nawak-code-block {
+  border-radius: 22px;
+  background-color: var(--nawak-code-bg);
+  border: none;
+  overflow: hidden;
+}
+
+.nawak-code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 8px 18px;
+  background-color: transparent;
+  border-bottom: none;
+  color: var(--nawak-text-muted);
+}
+
+.nawak-code-block-pre {
+  padding: 6px 18px 16px;
+  margin: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: var(--nawak-text-body);
 }
 
 .nawak-composer-placeholder {
   font-size: 16px;
   line-height: 24px;
-  opacity: 0.7;
-  color: var(--md-on-surface);
+  opacity: 1;
+  color: var(--nawak-text-muted, var(--md-on-surface));
   top: 50%;
   transform: translateY(-50%);
   left: 0;

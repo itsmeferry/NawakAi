@@ -26,6 +26,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.32-beta] - 2026-12-18
+
+### Changed
+- **Global OLED Dark Mode (`tokens.ts`, `index.html`, `AppContext.tsx`, `nawakai-android17-m3-expressive.css`, `index.css`):** Memaksa permukaan dasar mode gelap ke `#000000` (kanvas/surface), `#121417` (code block & kartu rendah), `#1C1E22` (elevated surface), `#0B0C0F` (drawer), `rgba(28,30,34,0.94)` (composer), border halus `rgba(255,255,255,0.08)`, serta teks `#E6E8EC` / muted `rgba(230,232,236,0.56)` tanpa menghilangkan aksen warna Material You.
+- **Global Scrim Anti-Tembus & Tombol Scroll-to-Bottom (`AppShell`, `HomeView`, `NgobrolView`, `StudioView`, `StudioWorkspaceView`, `ImagesHubView`, `VideosHubView`, `VoiceView`, `SettingsViews`, `SkillsView`, `TasksView`, `HistoryLibraryView`):** Menyatukan gradient scrim atas `.nawak-header-scrim`, gradient scrim bawah `.nawak-bottom-scrim` / `.nawak-composer-dock-scrim`, padding bawah lebih lega, dan tombol `.nawak-scroll-bottom-btn` solid elevated (`40x40`).
+- **Composer Elevated & Mobile Enter = Baris Baru Global (`composerKeyHandler.ts`, `VoiceView`, `MediaEditorModal`, dan seluruh composer):** Menyamakan kapsul composer elevated non-glassy (`min-height: 58px`, `border-radius: 30px`, `shadow`), tombol `+` terpisah `56x56` di sisi kiri luar, tombol Voice tetap di header atas, konversi input `VoiceView` ke `<textarea enterKeyHint="enter">`, serta helper `autoResizeComposerTextarea` (`42px..148px`) & `resetComposerTextareaHeight`.
+- **Tipografi Respons & Code Block Flat Elevated (`GeminiRichContent.tsx`):** Menambahkan class global `.nawak-prose-body`, `.nawak-prose-heading`, `.nawak-prose-ol-num` (`#5AB4FF`, `tabular-nums`), inline code chip pill `.nawak-inline-code`, dan blok kode `.nawak-code-block` (`#121417`, `rounded-[22px]`, tanpa border keras).
+- **Release & Verifikasi:** Bump versi `0.11.31-beta` (`64`) -> `0.11.32-beta` (`65`) serta tambahan unit test untuk OLED tokens dan helper `composerKeyHandler`.
+
 ## [0.11.31-beta] - 2026-12-18
 
 ### Fixed

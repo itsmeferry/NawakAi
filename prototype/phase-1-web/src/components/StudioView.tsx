@@ -45,7 +45,7 @@ import {
 import { AttachmentPill } from './AttachmentPill';
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { DictationWaveformBar } from './DictationWaveformBar';
-import { handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
+import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 
 export const StudioView: React.FC = () => {
   const {
@@ -207,13 +207,9 @@ export const StudioView: React.FC = () => {
   useLayoutEffect(() => {
     const el = studioTextareaRef.current;
     if (!el) return;
-    el.style.transition = 'none';
-    el.style.height = '42px';
-    const scrollH = el.scrollHeight;
+    const scrollH = autoResizeComposerTextarea(el);
     const nextMultiline = studioPrompt.includes('\n') || scrollH > 48;
     setIsStudioMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
-    const nextHeight = Math.min(Math.max(scrollH, 42), 132);
-    el.style.height = `${nextHeight}px`;
   }, [studioPrompt, selectedCapabilityId, studioAttachments.length]);
 
   const handleSelectStudioPillMode = (mode: 'ngobrol' | 'studio') => {
@@ -696,12 +692,10 @@ export const StudioView: React.FC = () => {
   const renderStudioHeader = (_workspaceActions?: StudioWorkspaceActions) => (
     <header
       style={{
-        background:
-          'linear-gradient(to bottom, var(--md-background) 38%, color-mix(in srgb, var(--md-background) 72%, transparent) 72%, transparent 100%)',
         paddingTop:
           'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
       }}
-      className="pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-4 flex items-center justify-between gap-2"
+      className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 flex items-center justify-between gap-2"
     >
       <div className="flex items-center justify-start">
         <button
@@ -947,7 +941,7 @@ export const StudioView: React.FC = () => {
           backgroundColor: 'var(--md-background)',
           color: 'var(--md-on-background)',
         }}
-        className="relative flex-1 min-h-0 h-full overflow-hidden flex flex-col"
+        className="nawak-inchat-oled relative flex-1 min-h-0 h-full overflow-hidden flex flex-col"
       >
         {/* Subtle top ambient tint matching NgobrolView */}
         <div
@@ -971,7 +965,7 @@ export const StudioView: React.FC = () => {
           }}
           className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz nawak-scroll-region"
         >
-          <div className="nawak-chat-column px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)] sm:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+72px)] pb-[calc(9.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] space-y-6">
+          <div className="nawak-chat-column px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+60px)] sm:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+72px)] pb-[calc(10.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] space-y-6">
             {/* Clean Greeting Subtitle */}
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -1148,7 +1142,7 @@ export const StudioView: React.FC = () => {
         </div>
 
         {/* Transparent Bottom Gemini-Style Chatbox (Sejajar persis dengan NgobrolView, tanpa fade penghalang) */}
-        <div className="nawak-composer-dock">
+        <div className="nawak-composer-dock nawak-composer-dock-scrim">
           <div
             data-expanded={isStudioExpanded ? 'true' : 'false'}
             className="nawak-composer-shell nawak-chat-column relative"
@@ -1303,7 +1297,7 @@ export const StudioView: React.FC = () => {
                             color: 'var(--md-on-surface)',
                           }
                     }
-                    className="pointer-events-auto self-end nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
+                    className="pointer-events-auto self-end nawak-plus-detached inline-flex items-center justify-center shrink-0 touch-manipulation"
                   >
                     <Plus
                       style={{
@@ -1431,7 +1425,7 @@ export const StudioView: React.FC = () => {
                           placeholder=""
                           aria-label={t.studioPlaceholder}
                           style={{ height: '42px' }}
-                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                         />
                       </div>
 

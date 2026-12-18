@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.31-beta OLED In-Chat Scrims & Mobile Enter Newline Fix', () => {
-  it('exposes bumped v0.11.31-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.31-beta');
-    assert.equal(APP_VERSION_CODE, 64);
+describe('NawakAi v0.11.32-beta Global OLED Dark Mode, Composer, Scrims & Typography Upgrade', () => {
+  it('exposes bumped v0.11.32-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.32-beta');
+    assert.equal(APP_VERSION_CODE, 65);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -539,3 +539,94 @@ describe('NawakAi Android 17 stabilization pure helpers', () => {
 });
 
 
+
+
+import {
+  COMPOSER_TEXTAREA_MAX_HEIGHT,
+  COMPOSER_TEXTAREA_MIN_HEIGHT,
+  autoResizeComposerTextarea,
+  handleComposerKeyDown,
+  resetComposerTextareaHeight,
+} from '../utils/composerKeyHandler';
+import { OLED_DARK_SURFACE_OVERRIDES, applyGlobalOledDarkTokens } from '../theme/tokens';
+
+describe('NawakAi v0.11.32-beta Global OLED Tokens & Composer Key Helpers', () => {
+  it('forces pure OLED black surfaces in dark mode while preserving accent tokens', () => {
+    const sample = {
+      primary: '#7CB3FF',
+      onPrimary: '#06214F',
+      background: '#0F1522',
+      surface: '#111827',
+      onBackground: '#DBEafe',
+      onSurface: '#DBEafe',
+      onSurfaceVariant: '#94A3B8',
+      surfaceContainerLowest: '#090D16',
+      surfaceContainerLow: '#141B29',
+      surfaceContainer: '#1A2233',
+      surfaceContainerHigh: '#222C42',
+      surfaceContainerHighest: '#2B3752',
+      chatAssistantSurface: '#111827',
+      composerSurface: '#1D2638',
+      navigationContainer: '#0F1522',
+      divider: 'rgba(148,163,184,0.2)',
+      outlineVariant: 'rgba(148,163,184,0.2)',
+    } as Parameters<typeof applyGlobalOledDarkTokens>[0];
+
+    const oled = applyGlobalOledDarkTokens(sample);
+    assert.equal(oled.background, OLED_DARK_SURFACE_OVERRIDES.background);
+    assert.equal(oled.background, '#000000');
+    assert.equal(oled.surface, '#000000');
+    assert.equal(oled.chatAssistantSurface, '#000000');
+    assert.equal(oled.onBackground, '#E6E8EC');
+    assert.equal(oled.surfaceContainerLow, '#121417');
+    assert.equal(oled.surfaceContainerHigh, '#1C1E22');
+    assert.equal(oled.composerSurface, 'rgba(28, 30, 34, 0.94)');
+    assert.equal(oled.navigationContainer, '#0B0C0F');
+    assert.equal(oled.primary, '#7CB3FF');
+  });
+
+  it('auto-grows composer textarea up to 148px and resets cleanly back to 42px', () => {
+    const fakeEl = {
+      scrollHeight: 96,
+      style: { transition: 'height 100ms', height: '42px' },
+    } as unknown as HTMLTextAreaElement;
+
+    const measured = autoResizeComposerTextarea(fakeEl);
+    assert.equal(measured, 96);
+    assert.equal(fakeEl.style.height, '96px');
+    assert.equal(fakeEl.style.transition, 'none');
+
+    (fakeEl as unknown as { scrollHeight: number }).scrollHeight = 320;
+    autoResizeComposerTextarea(fakeEl);
+    assert.equal(fakeEl.style.height, `${COMPOSER_TEXTAREA_MAX_HEIGHT}px`);
+
+    resetComposerTextareaHeight(fakeEl);
+    assert.equal(fakeEl.style.height, `${COMPOSER_TEXTAREA_MIN_HEIGHT}px`);
+  });
+
+  it('keeps Enter inserting newline during Shift+Enter or IME composition and sends on Ctrl/Cmd+Enter', () => {
+    let sent = 0;
+    let prevented = 0;
+    const makeEvent = (overrides: Record<string, unknown>) =>
+      ({
+        key: 'Enter',
+        shiftKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        nativeEvent: { isComposing: false, keyCode: 13 },
+        preventDefault: () => {
+          prevented += 1;
+        },
+        ...overrides,
+      }) as unknown as Parameters<typeof handleComposerKeyDown>[0];
+
+    handleComposerKeyDown(makeEvent({ shiftKey: true }), () => { sent += 1; }, true);
+    handleComposerKeyDown(makeEvent({ nativeEvent: { isComposing: true, keyCode: 229 } }), () => { sent += 1; }, true);
+    assert.equal(sent, 0);
+    assert.equal(prevented, 0);
+
+    handleComposerKeyDown(makeEvent({ ctrlKey: true }), () => { sent += 1; }, false);
+    assert.equal(sent, 1);
+    assert.equal(prevented, 1);
+  });
+});

@@ -3158,12 +3158,10 @@ export const SettingsView: React.FC = () => {
       {/* Unified Floating Transparent Frosted Header + Top Gradient Fade */}
       <header
         style={{
-          background:
-            'linear-gradient(to bottom, var(--md-background) 42%, color-mix(in srgb, var(--md-background) 74%, transparent) 74%, transparent 100%)',
           paddingTop:
             'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
         }}
-        className="pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-4"
+        className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6"
       >
         <div className="w-full max-w-6xl mx-auto grid grid-cols-[40px_1fr_40px] items-center gap-2">
           <button
@@ -3220,7 +3218,7 @@ export const SettingsView: React.FC = () => {
         ref={settingsScrollRef}
         className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe"
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-8">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-24">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         {/* Category List + Bottom-Anchored Floating Search Bar */}
         <div
@@ -3672,6 +3670,7 @@ export const SettingsView: React.FC = () => {
 
                   <textarea
                     rows={4}
+                    enterKeyHint="enter"
                     autoFocus
                     value={feedbackText}
                     onChange={(e) => setFeedbackText(e.target.value)}
@@ -3951,12 +3950,10 @@ export const ProfileView: React.FC = () => {
         {/* Top Header: Floating frosted circular Back button on top left */}
         <header
           style={{
-            background:
-              'linear-gradient(to bottom, var(--md-background) 42%, color-mix(in srgb, var(--md-background) 74%, transparent) 74%, transparent 100%)',
             paddingTop:
               'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
           }}
-          className="pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-4"
+          className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6"
         >
           <div className="w-full max-w-3xl mx-auto flex items-center justify-start">
             <button
@@ -3982,7 +3979,7 @@ export const ProfileView: React.FC = () => {
         </header>
 
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe">
-          <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+68px)] pb-10 space-y-6">
+          <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+68px)] pb-24 space-y-6">
             {/* Centered Hero Avatar (80px) + Pencil Edit Badge + Centered Display Name */}
             <div className="flex flex-col items-center text-center gap-3.5 pt-2">
               <div className="relative inline-flex items-center justify-center">
@@ -4378,12 +4375,10 @@ export const ProfileView: React.FC = () => {
       {/* Unified Floating Transparent Frosted Header + Top Gradient Fade */}
       <header
         style={{
-          background:
-            'linear-gradient(to bottom, var(--md-background) 42%, color-mix(in srgb, var(--md-background) 74%, transparent) 74%, transparent 100%)',
           paddingTop:
             'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
         }}
-        className="pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-4"
+        className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6"
       >
         <div className="w-full max-w-3xl mx-auto grid grid-cols-[40px_1fr_40px] items-center gap-2">
           <button
@@ -4427,7 +4422,7 @@ export const ProfileView: React.FC = () => {
       </header>
 
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe">
-        <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-8 space-y-5">
+        <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-24 space-y-5">
 
       {/* Hero Card (56px avatar left, nickname + NawakAi · theme right) */}
       <div
@@ -4976,6 +4971,7 @@ export const AboutHelpView: React.FC = () => {
         </div>
         <textarea
           rows={3}
+          enterKeyHint="enter"
           value={feedbackText}
           onChange={(e) => setFeedbackText(e.target.value)}
           placeholder={

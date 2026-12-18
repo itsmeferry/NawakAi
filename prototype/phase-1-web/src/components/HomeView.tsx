@@ -121,12 +121,10 @@ export const HomeView: React.FC = () => {
       {/* Floating Transparent Header with Frosted Glass Pills + Auto-Hide on Scroll */}
       <header
         style={{
-          background:
-            'linear-gradient(to bottom, var(--md-background) 38%, color-mix(in srgb, var(--md-background) 72%, transparent) 72%, transparent 100%)',
           paddingTop:
             'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
         }}
-        className={`pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-4 transition-[transform,opacity] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6 transition-[transform,opacity] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           headerVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'
         }`}
       >
@@ -203,7 +201,7 @@ export const HomeView: React.FC = () => {
         onScroll={handleScroll}
         className="h-full overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe"
       >
-        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-7 space-y-5">
+        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-[calc(5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px)))] space-y-5">
         {/* Hero Headline */}
         <motion.section
           initial={reducedMotion ? false : { opacity: 0, y: 8 }}

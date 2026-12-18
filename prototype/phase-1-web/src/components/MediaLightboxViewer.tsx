@@ -107,7 +107,7 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
         exit={reducedMotion ? undefined : { opacity: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.18 }}
         onClick={onClose}
-        className="fixed inset-0 z-[126] bg-black/92 backdrop-blur-2xl flex flex-col justify-between"
+        className="fixed inset-0 z-[126] bg-black/95 backdrop-blur-2xl flex flex-col justify-between"
       >
         {/* Clean Header: Close (×) + subtle label + optional Edit icon */}
         <div
@@ -215,7 +215,8 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="px-4 pt-3 flex items-center justify-center shrink-0"
         >
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/12 border border-white/15 px-2.5 py-1.5 backdrop-blur-xl shadow-2xl">
+          <div style={{ backgroundColor: 'rgba(28, 30, 34, 0.94)', borderColor: 'rgba(255, 255, 255, 0.08)', boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)' }}
+          className="inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5">
             <button
               type="button"
               onClick={() => void handleShare()}

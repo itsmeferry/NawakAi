@@ -1,4 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  autoResizeComposerTextarea,
+  handleComposerKeyDown,
+  resetComposerTextareaHeight,
+} from '../utils/composerKeyHandler';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -85,12 +90,17 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
   onImageUpdated,
   onDeleteMedia,
 }) => {
-  const { addLibraryItem, reducedMotion, registerBackInterceptor, showToast } = useApp();
+  const { addLibraryItem, reducedMotion, registerBackInterceptor, settings, showToast } = useApp();
+  const editTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [revisions, setRevisions] = useState<ImageRevisionItem[]>([]);
   const [revIndex, setRevIndex] = useState(0);
   const [activeTab, setActiveTab] = useState<EditorTabId>('describe');
   const [editPrompt, setEditPrompt] = useState('');
+
+  useLayoutEffect(() => {
+    autoResizeComposerTextarea(editTextareaRef.current);
+  }, [editPrompt]);
   const [pins, setPins] = useState<EditorPinPoint[]>([]);
   const [dominantColor, setDominantColor] = useState('#173A5E');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -222,6 +232,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
         setRevIndex((prev) => prev + 1);
         setSelectedRatio(finalRatio);
         setEditPrompt('');
+        resetComposerTextareaHeight(editTextareaRef.current);
         setPins([]);
 
         addLibraryItem({
@@ -649,24 +660,35 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
             </div>
 
             {/* "Jelaskan yang ingin diedit" Input Capsule */}
-            <div className="rounded-[26px] bg-white/12 border border-white/16 backdrop-blur-xl px-3.5 py-2 flex items-end gap-2">
+            <div
+              style={{
+                backgroundColor: 'rgba(28, 30, 34, 0.94)',
+                borderColor: 'rgba(255, 255, 255, 0.08)',
+                boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
+              }}
+              className="nawak-composer-capsule flex items-end gap-2"
+            >
               <textarea
+                ref={editTextareaRef}
                 rows={1}
+                enterKeyHint="enter"
                 value={editPrompt}
                 onChange={(e) => setEditPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                    e.preventDefault();
-                    void applyEditInstruction(editPrompt);
-                  }
-                }}
+                onKeyDown={(e) =>
+                  handleComposerKeyDown(
+                    e,
+                    () => void applyEditInstruction(editPrompt),
+                    settings.enterToSend
+                  )
+                }
                 placeholder={
                   activeTab === 'select' && pins.length > 0
                     ? `Jelaskan perubahan di ${pins.length} titik terpilih...`
                     : 'Jelaskan yang ingin diedit'
                 }
                 aria-label="Jelaskan yang ingin diedit"
-                className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-white/55 resize-none min-h-[40px] max-h-[96px] py-2 focus:outline-none"
+                style={{ height: '42px', color: '#E6E8EC' }}
+                className="nawak-composer-textarea flex-1 min-w-0 bg-transparent text-white placeholder:text-white/55 resize-none min-h-[42px] max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
               />
               {pins.length > 0 && (
                 <button

@@ -30,34 +30,23 @@ export const GeminiCodeBlock: React.FC<GeminiCodeBlockProps> = ({
   return (
     <div
       data-no-drawer-swipe="true"
-      className="my-2.5 rounded-[18px] overflow-hidden border border-white/10 bg-[#0b0e14] text-[#e6edf3] nawak-card-surface"
-      style={{
-        backgroundColor: '#0b0e14',
-        borderColor: 'rgba(148, 163, 184, 0.2)',
-      }}
+      className="my-3 nawak-code-block nawak-card-surface"
     >
-      <div
-        className="px-3.5 py-2 border-b flex items-center justify-between gap-3 text-xs"
-        style={{
-          backgroundColor: '#131822',
-          borderColor: 'rgba(148, 163, 184, 0.14)',
-          color: '#b6c2d6',
-        }}
-      >
+      <div className="nawak-code-block-header text-xs">
         <span className="font-mono text-[11.5px] font-medium lowercase truncate">
           {langLabel}
         </span>
         <button
           type="button"
           onClick={() => void handleCopyCode()}
-          style={{ color: copied ? '#4ade80' : '#dbe5f5' }}
-          className="inline-flex items-center gap-1.5 px-2 py-1 -my-0.5 rounded-lg text-[11.5px] font-medium hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-150 shrink-0 touch-manipulation"
+          style={{ color: copied ? '#4ade80' : 'var(--nawak-text-muted)' }}
+          className="inline-flex items-center gap-1.5 px-2 py-1 -my-0.5 rounded-full text-[11.5px] font-medium hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-150 shrink-0 touch-manipulation"
         >
           {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
           <span>{copied ? 'Tersalin' : 'Salin'}</span>
         </button>
       </div>
-      <pre className="px-3.5 py-3 text-[12.5px] font-mono overflow-x-auto leading-[1.62] text-[#e6edf3] touch-pan-x">
+      <pre className="nawak-code-block-pre touch-pan-x">
         <code>{code}</code>
       </pre>
     </div>
@@ -74,7 +63,11 @@ export const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
         if (!part) return null;
         if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
           return (
-            <strong key={i} className="font-semibold [overflow-wrap:anywhere]">
+            <strong
+              key={i}
+              style={{ color: 'var(--nawak-text-heading)' }}
+              className="font-semibold [overflow-wrap:anywhere]"
+            >
               {part.slice(2, -2)}
             </strong>
           );
@@ -83,11 +76,7 @@ export const FormattedInlineText: React.FC<{ text: string }> = ({ text }) => {
           return (
             <code
               key={i}
-              style={{
-                backgroundColor: 'var(--md-surface-container-high)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="px-1.5 py-0.5 rounded-md font-mono text-[0.86em] break-words [overflow-wrap:anywhere]"
+              className="nawak-inline-code [overflow-wrap:anywhere]"
             >
               {part.slice(1, -1)}
             </code>
@@ -318,8 +307,7 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
 
   return (
     <div
-      style={{ color: 'var(--md-on-background)' }}
-      className="w-full min-w-0 text-[15px] leading-[1.72] tracking-[-0.004em] space-y-3 bg-transparent"
+      className="w-full min-w-0 nawak-prose-body space-y-3 bg-transparent"
     >
       {blocks.map((block, bIdx) => {
         if (block.kind === 'code') {
@@ -441,14 +429,14 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
         if (block.kind === 'heading') {
           const sizeClass =
             block.level === 1
-              ? 'text-[1.15rem] font-bold pt-1'
+              ? 'text-[1.15rem]'
               : block.level === 2
-                ? 'text-[1.04rem] font-bold pt-0.5'
-                : 'text-[0.97rem] font-semibold';
+                ? ''
+                : 'text-[0.98rem]';
           return (
             <div
               key={`hd-${bIdx}`}
-              className={`font-display tracking-tight leading-snug break-words [overflow-wrap:anywhere] ${sizeClass}`}
+              className={`font-display nawak-prose-heading break-words [overflow-wrap:anywhere] ${sizeClass}`}
             >
               <FormattedInlineText text={block.text} />
             </div>
@@ -485,10 +473,7 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
                   key={idx}
                   className="flex items-start gap-2.5 break-words [overflow-wrap:anywhere]"
                 >
-                  <span
-                    style={{ color: 'var(--md-primary)' }}
-                    className="font-semibold tabular-nums shrink-0 min-w-[1.25rem]"
-                  >
+                  <span className="nawak-prose-ol-num shrink-0 min-w-[1.25rem]">
                     {item.num}.
                   </span>
                   <span className="min-w-0 flex-1">
@@ -524,8 +509,8 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
           return (
             <hr
               key={`hr-${bIdx}`}
-              style={{ borderColor: 'var(--md-outline-variant)' }}
-              className="my-2 border-t opacity-70"
+              style={{ borderColor: 'var(--nawak-border-subtle)' }}
+              className="my-4 border-t opacity-20"
             />
           );
         }

@@ -1,4 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  autoResizeComposerTextarea,
+  handleComposerKeyDown,
+  resetComposerTextareaHeight,
+} from '../utils/composerKeyHandler';
 import {
   AlertTriangle,
   ArrowRight,
@@ -129,6 +134,7 @@ export const VoiceView: React.FC = () => {
     summary: string;
   } | null>(null);
   const [composerInput, setComposerInput] = useState('');
+  const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [speakingLevel, setSpeakingLevel] = useState(0);
   const [speakingBands, setSpeakingBands] = useState<[number, number, number]>([0, 0, 0]);
   const [playingTurnId, setPlayingTurnId] = useState<string | null>(null);
@@ -901,6 +907,7 @@ export const VoiceView: React.FC = () => {
         ? 'Look at the camera frame I just shared and give quick feedback.'
         : 'Lihat frame kamera yang baru saya bagikan dan berikan tanggapan singkat.');
     setComposerInput('');
+    resetComposerTextareaHeight(composerTextareaRef.current);
     cancelDictation();
     void triggerHapticLight(reducedMotion);
     void processVoiceQuery(promptToSend, cameraAttachment?.summary);
@@ -925,14 +932,18 @@ export const VoiceView: React.FC = () => {
 
   const showLiveStatusPill = isLiveActive || livePhase !== 'idle' || voiceState === 'PAUSED';
 
+  useLayoutEffect(() => {
+    autoResizeComposerTextarea(composerTextareaRef.current);
+  }, [composerInput]);
+
   const surfacePalette = isNightPersona
     ? {
-        bg: '#0E131D',
-        fg: '#E3EAF8',
-        muted: '#9AA9C6',
-        cardBg: '#161D2B',
-        cardBorder: 'rgba(148, 173, 224, 0.18)',
-        pillBg: '#1B2436',
+        bg: '#000000',
+        fg: '#E6E8EC',
+        muted: 'rgba(230, 232, 236, 0.56)',
+        cardBg: '#121417',
+        cardBorder: 'rgba(255, 255, 255, 0.08)',
+        pillBg: '#1C1E22',
         pillActiveBg: '#283550',
         pillActiveFg: '#DCE8FF',
       }
@@ -954,7 +965,7 @@ export const VoiceView: React.FC = () => {
         color: surfacePalette.fg,
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px))',
       }}
-      className="flex-1 min-h-0 flex flex-col justify-between relative overflow-hidden"
+      className="nawak-inchat-oled flex-1 min-h-0 flex flex-col justify-between relative overflow-hidden"
     >
       {/* Hidden gallery fallback for camera modal */}
       <input
@@ -983,7 +994,7 @@ export const VoiceView: React.FC = () => {
         style={{
           borderColor: surfacePalette.cardBorder,
         }}
-        className="relative z-20 w-full px-4 sm:px-6 pt-safe shrink-0"
+        className="nawak-header-scrim relative z-20 w-full px-4 sm:px-6 pt-safe pb-2 shrink-0"
       >
         <div className="max-w-3xl mx-auto py-2.5 flex items-center justify-between gap-2">
           <button
@@ -1712,7 +1723,7 @@ export const VoiceView: React.FC = () => {
           paddingBottom:
             'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)) + 0.75rem)',
         }}
-        className="relative z-20 w-full px-4 sm:px-6 pt-1 shrink-0"
+        className="nawak-composer-dock-scrim relative z-20 w-full px-4 sm:px-6 shrink-0"
       >
         <div className="max-w-2xl mx-auto space-y-2">
           {cameraAttachment && (
@@ -1749,11 +1760,15 @@ export const VoiceView: React.FC = () => {
 
           <form
             onSubmit={handleSendComposer}
-            style={{
-              backgroundColor: surfacePalette.cardBg,
-              borderColor: surfacePalette.cardBorder,
-            }}
-            className="nawak-composer-capsule flex items-center gap-1.5 px-2 py-1.5 rounded-[28px] border shadow-sm min-h-[54px]"
+            style={
+              isNightPersona
+                ? {
+                    backgroundColor: 'rgba(28, 30, 34, 0.94)',
+                    borderColor: 'rgba(255, 255, 255, 0.08)',
+                  }
+                : undefined
+            }
+            className="nawak-composer-capsule flex items-end gap-1.5"
           >
             <button
               type="button"
@@ -1771,18 +1786,23 @@ export const VoiceView: React.FC = () => {
               <Camera className="w-[18px] h-[18px]" />
             </button>
 
-            <input
-              type="text"
+            <textarea
+              ref={composerTextareaRef}
+              rows={1}
+              enterKeyHint="enter"
               value={composerInput}
               onChange={(e) => setComposerInput(e.target.value)}
+              onKeyDown={(e) =>
+                handleComposerKeyDown(e, () => handleSendComposer(), settings.enterToSend)
+              }
               placeholder={
                 isEn
                   ? 'Type or speak to NawakAi...'
                   : 'Ketik atau bicara dengan NawakAi...'
               }
               aria-label={t.voicePlaceholder}
-              style={{ color: surfacePalette.fg }}
-              className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-sm focus:outline-none"
+              style={{ color: surfacePalette.fg, height: '42px' }}
+              className="nawak-composer-textarea flex-1 min-w-0 bg-transparent px-1.5 resize-none min-h-[42px] max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
             />
 
             <button

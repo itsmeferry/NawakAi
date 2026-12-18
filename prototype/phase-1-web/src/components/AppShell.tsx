@@ -1296,12 +1296,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {!isImmersive && route !== 'home' && route !== 'settings' && route !== 'profile' && (
           <header
             style={{
-              background:
-                'linear-gradient(to bottom, var(--md-background) 0%, var(--md-background) 58%, color-mix(in srgb, var(--md-background) 88%, transparent) 82%, transparent 100%)',
               paddingTop:
                 'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
             }}
-            className="pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-4 flex items-center justify-between gap-2"
+            className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 flex items-center justify-between gap-2"
           >
             <div className="flex items-center gap-2 shrink-0">
               <button
@@ -1407,6 +1405,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           )}
           {children}
         </main>
+        {!isImmersive && (
+          <div aria-hidden="true" className="nawak-bottom-scrim" />
+        )}
       </div>
 
       {/* Global Artifact Preview Modal */}

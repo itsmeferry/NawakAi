@@ -83,7 +83,7 @@ import { MediaLightboxViewer, type LightboxMediaPayload } from './MediaLightboxV
 import { PhotoPickerModal, type PickedPhotoResult } from './PhotoPickerModal';
 import { SkillMentionPopover, type MentionSkillItem } from './SkillMentionPopover';
 import { downloadArtifactToDevice } from '../utils/downloadArtifact';
-import { handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
+import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 
 function getChecklistStats(text: string): { total: number; done: number } {
   const lines = text.split('\n');
@@ -597,13 +597,9 @@ export const NgobrolView: React.FC = () => {
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.transition = 'none';
-    el.style.height = '42px';
-    const scrollH = el.scrollHeight;
+    const scrollH = autoResizeComposerTextarea(el);
     const nextMultiline = inputText.includes('\n') || scrollH > 48;
     setIsMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
-    const nextHeight = Math.min(Math.max(scrollH, 42), 132);
-    el.style.height = `${nextHeight}px`;
   }, [inputText, attachments.length, activeToolMode]);
 
   useEffect(() => {
@@ -3496,7 +3492,7 @@ export const NgobrolView: React.FC = () => {
       </AnimatePresence>
 
       {/* Bottom Gemini-Style Dynamic Chatbox (with upward OLED gradient scrim during active chat) */}
-      <div className={`nawak-composer-dock ${hasMessages ? 'nawak-composer-dock-scrim' : ''}`}>
+      <div className="nawak-composer-dock nawak-composer-dock-scrim">
         <div
           data-expanded={isComposerExpanded ? 'true' : 'false'}
           className="nawak-composer-shell nawak-chat-column relative z-10"
@@ -3517,19 +3513,13 @@ export const NgobrolView: React.FC = () => {
               aria-hidden={!showScrollToBottom || attachSheetOpen}
               tabIndex={showScrollToBottom && !attachSheetOpen ? 0 : -1}
               style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--md-surface-container-high) 88%, transparent)',
-                color: 'var(--md-on-surface)',
-                backdropFilter: 'blur(22px) saturate(155%)',
-                WebkitBackdropFilter: 'blur(22px) saturate(155%)',
-                boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.34)',
                 transform:
                   showScrollToBottom && !attachSheetOpen
                     ? 'translate3d(-50%, 0, 0) scale(1)'
                     : 'translate3d(-50%, 10px, 0) scale(0.86)',
                 opacity: showScrollToBottom && !attachSheetOpen ? 1 : 0,
               }}
-              className={`absolute left-1/2 -top-12 z-30 w-[38px] h-[38px] rounded-full border-0 inline-flex items-center justify-center touch-manipulation transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
+              className={`nawak-scroll-bottom-btn absolute left-1/2 -top-12 z-30 touch-manipulation ${
                 showScrollToBottom && !attachSheetOpen
                   ? 'pointer-events-auto'
                   : 'pointer-events-none'
@@ -3747,7 +3737,7 @@ export const NgobrolView: React.FC = () => {
                           color: 'var(--md-on-surface)',
                         }
                   }
-                  className="pointer-events-auto self-end nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
+                  className="pointer-events-auto self-end nawak-plus-detached inline-flex items-center justify-center shrink-0 touch-manipulation"
                 >
                   <Plus
                     style={{
@@ -3879,7 +3869,7 @@ export const NgobrolView: React.FC = () => {
                         placeholder=""
                         aria-label={t.composerPlaceholder}
                         style={{ height: '42px' }}
-                        className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                        className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                       />
                     </div>
 

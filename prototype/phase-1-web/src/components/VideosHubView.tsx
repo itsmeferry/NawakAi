@@ -35,7 +35,7 @@ import { useApp } from '../state/AppContext';
 import type { AttachmentItem, VideosHubDraftState } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import { triggerHapticLight } from '../utils/nativeBridge';
-import { handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
+import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { PhotoPickerModal, type PickedPhotoResult } from './PhotoPickerModal';
 
@@ -218,10 +218,7 @@ export const VideosHubView: React.FC = () => {
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.transition = 'none';
-    el.style.height = '42px';
-    const next = Math.min(132, Math.max(42, el.scrollHeight));
-    el.style.height = `${next}px`;
+    autoResizeComposerTextarea(el);
   }, [promptText]);
 
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
@@ -412,7 +409,7 @@ export const VideosHubView: React.FC = () => {
   return (
     <div
       style={{ backgroundColor: 'var(--md-background)', color: 'var(--md-on-background)' }}
-      className="relative flex flex-col flex-1 h-full min-h-0 overflow-hidden select-none"
+      className="nawak-inchat-oled relative flex flex-col flex-1 h-full min-h-0 overflow-hidden select-none"
     >
       {/* Sticky Frosted Glass Header */}
       <header
@@ -420,7 +417,7 @@ export const VideosHubView: React.FC = () => {
           paddingTop: 'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.5rem)',
           borderColor: 'var(--md-outline-variant)',
         }}
-        className="nawak-gemini-glass relative z-30 shrink-0 px-3.5 sm:px-5 pb-3 border-b"
+        className="nawak-header-scrim relative z-30 shrink-0 px-3.5 sm:px-5 pb-3"
       >
         <div className="flex items-center justify-between gap-2 max-w-6xl mx-auto">
           <div className="flex items-center gap-2 min-w-0">
@@ -557,7 +554,7 @@ export const VideosHubView: React.FC = () => {
         onTouchCancel={() => {
           stageSwipeStartRef.current = null;
         }}
-        className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-[calc(10rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] px-3.5 sm:px-6 pt-4"
+        className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-[calc(10.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] px-3.5 sm:px-6 pt-4"
       >
         <div className="max-w-6xl mx-auto space-y-5">
           {/* Asymmetric Bento Grid (1 wide 16:9 + 2 portrait 4:5 repeating, 3-4 cols at >=840px) */}
@@ -610,7 +607,7 @@ export const VideosHubView: React.FC = () => {
       </div>
 
       {/* Floating Bottom Prompt Capsule (v4) + Structured Video Chips */}
-      <div className="nawak-composer-dock">
+      <div className="nawak-composer-dock nawak-composer-dock-scrim">
         <div className="nawak-composer-shell max-w-3xl mx-auto flex flex-col gap-2">
           {/* Structured Inline Prompt Chips Bar when template is selected */}
           {activeTemplate && (
@@ -845,7 +842,7 @@ export const VideosHubView: React.FC = () => {
                     placeholder=""
                     aria-label="Prompt video"
                     style={{ height: '42px' }}
-                    className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                    className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                   />
                 </div>
 

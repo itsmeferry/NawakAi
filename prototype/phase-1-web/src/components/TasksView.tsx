@@ -77,7 +77,7 @@ export const TasksView: React.FC = () => {
     filteredTasks.find((t) => t.id === activeTaskId) ?? filteredTasks[0] ?? null;
 
   return (
-    <div className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-7 pb-20 space-y-4">
+    <div className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-7 pb-24 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">

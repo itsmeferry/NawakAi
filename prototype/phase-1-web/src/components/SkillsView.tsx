@@ -526,6 +526,7 @@ export const SkillsView: React.FC = () => {
                       </label>
                       <textarea
                         rows={3}
+                        enterKeyHint="enter"
                         value={skillInstruction}
                         onChange={(e) => setSkillInstruction(e.target.value)}
                         placeholder="Ekstrak keputusan utama, PIC, tenggat waktu, dan daftar tindak lanjut secara rapi..."
@@ -572,7 +573,7 @@ export const SkillsView: React.FC = () => {
       : null;
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-5">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-24 space-y-5">
       <div className="space-y-1">
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Katalog kapabilitas NawakAi · Terhubung ke Ngobrol, Studio, &amp; Tugas Terpadu

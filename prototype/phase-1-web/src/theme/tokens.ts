@@ -1306,11 +1306,37 @@ export function generateMaterialYouTokens(seedHex: string, mode: 'light' | 'dark
   };
 }
 
+
+export const OLED_DARK_SURFACE_OVERRIDES = {
+  background: '#000000',
+  surface: '#000000',
+  onBackground: '#E6E8EC',
+  onSurface: '#E6E8EC',
+  onSurfaceVariant: 'rgba(230, 232, 236, 0.56)',
+  surfaceContainerLowest: '#08090B',
+  surfaceContainerLow: '#121417',
+  surfaceContainer: '#16181C',
+  surfaceContainerHigh: '#1C1E22',
+  surfaceContainerHighest: '#23262B',
+  outlineVariant: 'rgba(255, 255, 255, 0.08)',
+  divider: 'rgba(255, 255, 255, 0.08)',
+  chatAssistantSurface: '#000000',
+  composerSurface: 'rgba(28, 30, 34, 0.94)',
+  navigationContainer: '#0B0C0F',
+} as const;
+
+export function applyGlobalOledDarkTokens(tokens: SemanticTokenSet): SemanticTokenSet {
+  return {
+    ...tokens,
+    ...OLED_DARK_SURFACE_OVERRIDES,
+  };
+}
+
 export function buildMaterialYouTheme(seedHex: string): AppColorTheme {
   const cleanHex = /^#[0-9A-Fa-f]{6}$/.test(seedHex) ? seedHex.toUpperCase() : '#2563EB';
   const { h, s } = hexToHsl(cleanHex);
   const light = generateMaterialYouTokens(cleanHex, 'light');
-  const dark = generateMaterialYouTokens(cleanHex, 'dark');
+  const dark = applyGlobalOledDarkTokens(generateMaterialYouTokens(cleanHex, 'dark'));
   const mid = hslToHex(h, Math.max(45, s), 64);
   const tint = hslToHex((h + 48) % 360, Math.max(48, s), 62);
   return {
@@ -1339,7 +1365,11 @@ export function resolvePaletteTheme(id?: string, dynamicSeedHex?: string): AppCo
   if (mappedId === 'material_you') {
     return buildMaterialYouTheme(dynamicSeedHex || '#2563EB');
   }
-  return ALL_COLOR_THEMES.find((t) => t.id === mappedId) ?? ALL_COLOR_THEMES[0];
+  const found = ALL_COLOR_THEMES.find((t) => t.id === mappedId) ?? ALL_COLOR_THEMES[0];
+  return {
+    ...found,
+    dark: applyGlobalOledDarkTokens(found.dark),
+  };
 }
 
 export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, string> {
@@ -1437,6 +1467,6 @@ export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, s
   };
 }
 
-export const NAWAKAI_THEME_VERSION = '0.11.31-beta';
-export const NAWAKAI_BUILD_CODE = 64;
+export const NAWAKAI_THEME_VERSION = '0.11.32-beta';
+export const NAWAKAI_BUILD_CODE = 65;
 

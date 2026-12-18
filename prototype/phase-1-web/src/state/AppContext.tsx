@@ -1010,8 +1010,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const root = document.documentElement;
     if (activeThemeResolved === 'dark') {
       root.classList.add('dark');
+      root.dataset.theme = 'dark';
     } else {
       root.classList.remove('dark');
+      root.dataset.theme = 'light';
     }
     const vars = tokensToCssVariables(activeTokens);
     for (const [key, value] of Object.entries(vars)) {

@@ -41,7 +41,7 @@ import { triggerHapticLight } from '../utils/nativeBridge';
 import { GeminiRichContent } from './GeminiRichContent';
 import { StudioPreviewStage } from './StudioPreviewStage';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
-import { handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
+import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 
 interface ThinkingStep {
   label: string;
@@ -1009,13 +1009,9 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   useLayoutEffect(() => {
     const el = composerTextareaRef.current;
     if (!el) return;
-    el.style.transition = 'none';
-    el.style.height = '42px';
-    const scrollH = el.scrollHeight;
+    const scrollH = autoResizeComposerTextarea(el);
     const nextMultiline = composerText.includes('\n') || scrollH > 48;
     setIsWorkspaceMultiline((prev) => (prev === nextMultiline ? prev : nextMultiline));
-    const nextHeight = Math.min(Math.max(scrollH, 42), 132);
-    el.style.height = `${nextHeight}px`;
   }, [composerText]);
 
   useEffect(() => {
@@ -1909,18 +1905,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     aria-hidden={!showScrollToBottom}
                     tabIndex={showScrollToBottom ? 0 : -1}
                     style={{
-                      backgroundColor:
-                        'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
-                      color: 'var(--md-on-surface)',
-                      backdropFilter: 'blur(22px) saturate(155%)',
-                      WebkitBackdropFilter: 'blur(22px) saturate(155%)',
-                      boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.34)',
                       transform: showScrollToBottom
                         ? 'translate3d(-50%, 0, 0) scale(1)'
                         : 'translate3d(-50%, 10px, 0) scale(0.86)',
                       opacity: showScrollToBottom ? 1 : 0,
                     }}
-                    className={`absolute left-1/2 -top-12 z-30 w-[38px] h-[38px] rounded-full border-0 inline-flex items-center justify-center touch-manipulation transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
+                    className={`nawak-scroll-bottom-btn absolute left-1/2 -top-12 z-30 touch-manipulation ${
                       showScrollToBottom ? 'pointer-events-auto' : 'pointer-events-none'
                     }`}
                   >
@@ -1961,7 +1951,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     }}
                     aria-label="Lihat berkas proyek"
                     style={{ color: 'var(--md-on-surface)' }}
-                    className="pointer-events-auto self-end nawak-plus-detached border-0 inline-flex items-center justify-center shrink-0 touch-manipulation"
+                    className="pointer-events-auto self-end nawak-plus-detached inline-flex items-center justify-center shrink-0 touch-manipulation"
                   >
                     <Plus className="w-6 h-6 stroke-[1.9]" />
                   </button>
@@ -2009,7 +1999,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                               : 'Tulis revisi atau fitur baru...'
                           }
                           style={{ height: '42px' }}
-                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[132px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
+                          className="nawak-composer-textarea relative z-10 w-full block bg-transparent resize-none min-h-[42px] max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
                         />
                       </div>
 
@@ -2191,6 +2181,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               </div>
               {activeFile && (
                 <textarea
+                  enterKeyHint="enter"
                   value={activeFile.content}
                   onChange={(e) => onUpdateFile(project.id, activeFile.path, e.target.value)}
                   style={{
