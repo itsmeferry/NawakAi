@@ -79,6 +79,14 @@ import {
   type ReasoningIntent,
 } from './reasoningEngine.ts';
 import { buildAccountExportPayload, runSecurityAudit } from './securityAudit.ts';
+import {
+  computeShareRevokeToken,
+  generateShareId,
+  isValidShareId,
+  resolvePublicShareUrl,
+  sanitizeSharePayload,
+  verifyShareRevokeToken,
+} from './shareService.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 
 const SAFE_ORIGIN_RE = /^https?:\/\/[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
@@ -1528,6 +1536,166 @@ export function createBffRouter(): express.Router {
     }
     clearAllMemories(req.auth!.sub);
     res.json({ ok: true, deletedUserId: req.auth!.sub });
+  });
+
+  // -------------------------------------------------------------------------
+  // Public Read-Only Share Links (Ngobrol & NawakStudio)
+  // -------------------------------------------------------------------------
+  const createShareSchema = z.object({
+    surface: z.enum(['ngobrol', 'studio']).default('ngobrol'),
+    conversationId: z.string().max(160).nullable().optional(),
+    title: z.string().min(1).max(200),
+    messages: z
+      .array(
+        z.object({
+          role: z.enum(['user', 'assistant', 'system']).default('assistant'),
+          content: z.string().max(24_000),
+          createdAt: z.string().max(80).optional(),
+          previewUrl: z.string().max(2048).nullable().optional(),
+        })
+      )
+      .max(150),
+    files: z
+      .array(
+        z.object({
+          path: z.string().min(1).max(240),
+          language: z.string().max(40).optional(),
+          content: z.string().max(120_000),
+        })
+      )
+      .max(80)
+      .nullable()
+      .optional(),
+  });
+
+  router.post('/shares', optionalAuth, async (req: AuthedRequest, res) => {
+    const rateKey = req.auth?.sub || `share-ip:${req.ip || 'anon'}`;
+    const rl = checkRateLimit(rateKey);
+    if (!rl.allowed) {
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: `Terlalu banyak permintaan tautan bagikan. Coba lagi dalam ${rl.retryAfterSec} detik.`,
+        retryAfterSec: rl.retryAfterSec,
+      });
+      return;
+    }
+
+    const parsed = createShareSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'INVALID_SHARE_PAYLOAD',
+        message: 'Data obrolan atau proyek yang dibagikan tidak valid.',
+      });
+      return;
+    }
+
+    const sanitized = sanitizeSharePayload({
+      surface: parsed.data.surface,
+      title: parsed.data.title,
+      messages: parsed.data.messages,
+      files: parsed.data.files ?? null,
+    });
+
+    if (sanitized.messages.length === 0 && (!sanitized.files || sanitized.files.length === 0)) {
+      res.status(400).json({
+        error: 'EMPTY_SHARE_CONTENT',
+        message: 'Tidak ada isi obrolan atau berkas publik yang dapat dibagikan.',
+      });
+      return;
+    }
+
+    const shareId = generateShareId();
+    const ownerUserId = req.auth?.sub ?? null;
+    const saved = await dataStore.createSharedConversation({
+      id: shareId,
+      surface: parsed.data.surface,
+      owner_user_id: ownerUserId,
+      conversation_id: parsed.data.conversationId?.trim() || null,
+      title: sanitized.title,
+      messages: sanitized.messages,
+      files: sanitized.files,
+      created_at: new Date().toISOString(),
+      expires_at: null,
+      is_revoked: false,
+    });
+
+    const shareUrl = resolvePublicShareUrl(saved.id, resolveRequestOrigin(req));
+    const revokeToken = computeShareRevokeToken(saved.id, saved.owner_user_id);
+
+    res.status(201).json({
+      shareId: saved.id,
+      shareUrl,
+      revokeToken,
+      surface: saved.surface,
+      title: saved.title,
+      createdAt: saved.created_at,
+      messageCount: saved.messages.length,
+      fileCount: saved.files?.length ?? 0,
+    });
+  });
+
+  router.get('/shares/:shareId', async (req, res) => {
+    const shareId = String(req.params.shareId || '').trim();
+    if (!isValidShareId(shareId)) {
+      res.status(404).json({ error: 'SHARE_NOT_FOUND', message: 'Tautan tidak ditemukan.' });
+      return;
+    }
+
+    const share = await dataStore.getSharedConversation(shareId);
+    if (!share || share.is_revoked) {
+      res.status(404).json({ error: 'SHARE_NOT_FOUND', message: 'Tautan tidak tersedia atau telah dinonaktifkan.' });
+      return;
+    }
+    if (share.expires_at && new Date(share.expires_at).getTime() <= Date.now()) {
+      res.status(404).json({ error: 'SHARE_EXPIRED', message: 'Tautan sudah kedaluwarsa.' });
+      return;
+    }
+
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json({
+      id: share.id,
+      surface: share.surface,
+      title: share.title,
+      messages: share.messages,
+      files: share.surface === 'studio' ? share.files ?? [] : null,
+      createdAt: share.created_at,
+      expiresAt: share.expires_at,
+    });
+  });
+
+  router.delete('/shares/:shareId', optionalAuth, async (req: AuthedRequest, res) => {
+    const shareId = String(req.params.shareId || '').trim();
+    if (!isValidShareId(shareId)) {
+      res.status(404).json({ error: 'SHARE_NOT_FOUND', message: 'Tautan tidak ditemukan.' });
+      return;
+    }
+
+    const share = await dataStore.getSharedConversation(shareId);
+    if (!share) {
+      res.status(404).json({ error: 'SHARE_NOT_FOUND', message: 'Tautan tidak ditemukan.' });
+      return;
+    }
+
+    const providedRevokeToken = String(
+      req.headers['x-share-revoke-token'] ||
+        req.query.revokeToken ||
+        (typeof req.body?.revokeToken === 'string' ? req.body.revokeToken : '') ||
+        ''
+    ).trim();
+
+    const isOwner = Boolean(req.auth?.sub && share.owner_user_id && req.auth.sub === share.owner_user_id);
+    const hasValidToken = verifyShareRevokeToken(share.id, share.owner_user_id, providedRevokeToken);
+
+    if (!isOwner && !hasValidToken) {
+      res.status(403).json({
+        error: 'FORBIDDEN',
+        message: 'Anda tidak memiliki izin untuk menonaktifkan tautan ini.',
+      });
+      return;
+    }
+
+    await dataStore.revokeSharedConversation(share.id);
+    res.json({ ok: true, shareId: share.id, revoked: true });
   });
 
   return router;

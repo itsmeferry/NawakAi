@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.40-beta` (Build `73`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.41-beta` (Build `74`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.40-beta` / Build `73`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.41-beta` / Build `74`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,14 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.41-beta (Build 74)
+
+- **Sistem Share Link Publik Read-Only Bergaya ChatGPT & Gemini (`004_shared_conversations.sql`, `server/shareService.ts`, `server/store.ts`, `server/bffRouter.ts`, `server.ts`, `ShareLinkSheet.tsx`, `NgobrolView.tsx`, `StudioWorkspaceView.tsx`, `StudioView.tsx`, `bffClient.ts`, `nativeBridge.ts`):**
+  - Menambahkan tabel Supabase `shared_conversations` (dengan fallback in-memory otomatis jika migrasi belum dijalankan), endpoint REST `POST /api/bff/v1/shares`, `GET /api/bff/v1/shares/:shareId`, dan `DELETE /api/bff/v1/shares/:shareId`, serta halaman publik read-only `GET /s/:shareId` dan pratinjau sandbox terisolasi `GET /s/:shareId/preview` berdesain OLED `#000000` / `#1e1f20` dengan Open Graph meta, tombol *Salin Tautan*, *Coba di NawakAi*, Markdown + salin kode, serta tab *Obrolan* / *Berkas Proyek* / *Preview* khusus NawakStudio.
+  - Menyaring otomatis berkas sensitif (`.env`, keystore, kredensial, path traversal `..`) dan meredaksi token/kunci/email/nomor telepon sebelum snapshot disimpan; melindungi halaman publik dengan escaping teks penuh dan kebijakan CSP nonce per permintaan serta menonaktifkan tautan hanya bagi pemilik atau pemegang token pencabutan yang valid.
+  - Mengganti total keluaran mentah `nawakai://handoff` + JSON di **NawakNgobrol** dan **NawakStudio** dengan modal `ShareLinkSheet` (dukungan tombol `×` & LIFO swipe-back, tanpa Global Toast, salin transkrip rapi saat offline/gagal).
+  - **Penting (Migrasi Supabase):** Jalankan berkas `server/db/migrations/004_shared_conversations.sql` di **Supabase SQL Editor** agar tautan bagikan tersimpan permanen lintas restart server.
 
 ## Pembaruan Terbaru v0.11.40-beta (Build 73)
 

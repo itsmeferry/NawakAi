@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.40-beta About Redesign, Updates & LIFO Back Parity', () => {
-  it('exposes bumped v0.11.40-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.40-beta');
-    assert.equal(APP_VERSION_CODE, 73);
+describe('NawakAi v0.11.41-beta Public Share Links & Release Parity', () => {
+  it('exposes bumped v0.11.41-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.41-beta');
+    assert.equal(APP_VERSION_CODE, 74);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -1077,4 +1077,37 @@ describe('NawakAi v0.11.39-beta @style Tag Preservation & edit_image Detection',
     assert.equal(formatTemplateBadge('Buat', 'clay-3d'), 'Buat dengan @clay-3d');
   });
 });
+
+import {
+  formatReadableTranscript,
+  isClientSensitiveFilePath,
+} from '../utils/shareHelpers';
+
+describe('NawakAi v0.11.41-beta Public Share Link client helpers', () => {
+  it('filters sensitive Studio file paths and path traversal attempts', () => {
+    assert.equal(isClientSensitiveFilePath('.env'), true);
+    assert.equal(isClientSensitiveFilePath('server/.env.production'), true);
+    assert.equal(isClientSensitiveFilePath('android/release.keystore'), true);
+    assert.equal(isClientSensitiveFilePath('certs/server.pem'), true);
+    assert.equal(isClientSensitiveFilePath('../secrets.json'), true);
+    assert.equal(isClientSensitiveFilePath('local.properties'), true);
+    assert.equal(isClientSensitiveFilePath('config/api_key.ts'), true);
+    assert.equal(isClientSensitiveFilePath('src/App.tsx'), false);
+    assert.equal(isClientSensitiveFilePath('index.html'), false);
+    assert.equal(isClientSensitiveFilePath('src/styles/main.css'), false);
+  });
+
+  it('formats readable offline fallback transcript without raw JSON or nawakai://handoff', () => {
+    const out = formatReadableTranscript('Resep Kopi Aren', [
+      { role: 'user', content: 'Bagi resep kopi susu gula aren.' },
+      { role: 'assistant', content: 'Siapkan espresso, susu segar, dan gula aren cair.' },
+    ]);
+    assert.equal(out.startsWith('Judul: Resep Kopi Aren'), true);
+    assert.equal(out.includes('User:\nBagi resep kopi susu gula aren.'), true);
+    assert.equal(out.includes('NawakAi:\nSiapkan espresso, susu segar, dan gula aren cair.'), true);
+    assert.equal(out.includes('nawakai://handoff'), false);
+    assert.equal(out.includes('{'), false);
+  });
+});
+
 

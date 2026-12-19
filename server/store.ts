@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { serverConfig } from './config.ts';
+import type { SharedConversationRecord } from './shareService.ts';
 
 export type UserRole = 'member' | 'guest' | 'admin';
 
@@ -177,6 +178,7 @@ const mem = {
   jobs: new Map<string, DbJob>(),
   quotas: new Map<string, DbUsageQuota>(),
   auditLogs: [] as DbAuditLog[],
+  sharedConversations: new Map<string, SharedConversationRecord>(),
 };
 
 export const dataStore = {
@@ -779,5 +781,67 @@ export const dataStore = {
 
   async listAuditLogs(userId: string, limit = 40): Promise<DbAuditLog[]> {
     return mem.auditLogs.filter((l) => l.user_id === userId).slice(0, limit);
+  },
+
+  // SHARED CONVERSATIONS (public read-only snapshots with automatic memory fallback)
+  async createSharedConversation(record: SharedConversationRecord): Promise<SharedConversationRecord> {
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<SharedConversationRecord[]>('shared_conversations', {
+          method: 'POST',
+          body: JSON.stringify(record),
+        });
+        if (rows?.[0]) {
+          mem.sharedConversations.set(record.id, rows[0]);
+          return rows[0];
+        }
+      } catch (err) {
+        console.warn('[store] supabase createSharedConversation fallback:', (err as Error).message);
+      }
+    }
+    mem.sharedConversations.set(record.id, record);
+    return record;
+  },
+
+  async getSharedConversation(shareId: string): Promise<SharedConversationRecord | null> {
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<SharedConversationRecord[]>(
+          `shared_conversations?id=eq.${encodeURIComponent(shareId)}&limit=1`
+        );
+        if (rows?.[0]) {
+          return rows[0];
+        }
+      } catch (err) {
+        console.warn('[store] supabase getSharedConversation fallback:', (err as Error).message);
+      }
+    }
+    return mem.sharedConversations.get(shareId) ?? null;
+  },
+
+  async revokeSharedConversation(shareId: string): Promise<boolean> {
+    let updated = false;
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<SharedConversationRecord[]>(
+          `shared_conversations?id=eq.${encodeURIComponent(shareId)}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ is_revoked: true }),
+          }
+        );
+        if (rows && rows.length > 0) {
+          updated = true;
+        }
+      } catch (err) {
+        console.warn('[store] supabase revokeSharedConversation fallback:', (err as Error).message);
+      }
+    }
+    const existing = mem.sharedConversations.get(shareId);
+    if (existing) {
+      mem.sharedConversations.set(shareId, { ...existing, is_revoked: true });
+      updated = true;
+    }
+    return updated;
   },
 };

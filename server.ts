@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import express from 'express';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,13 @@ import {
   getSuggestionsBySurface,
   type PromptSurface,
 } from './server/promptEngine.ts';
+import {
+  isValidShareId,
+  renderNotFoundShareHtml,
+  renderSharedPageHtml,
+  renderSharedPreviewHtml,
+  resolvePublicShareUrl,
+} from './server/shareService.ts';
 import { dataStore } from './server/store.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -51,7 +59,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', '*');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Share-Revoke-Token');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -330,6 +338,77 @@ async function startServer() {
         res.end();
       }
     }
+  });
+
+  // Public read-only Share Link HTML pages (ChatGPT/Gemini-style)
+  const resolveShareOrigin = (req: express.Request): string => {
+    const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
+    const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || '')
+      .split(',')[0]
+      .trim();
+    if (rawHost && /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost)) {
+      return `${proto}://${rawHost}`;
+    }
+    return serverConfig.appUrl.trim().replace(/\/+$/, '');
+  };
+
+  app.get('/s/:shareId/preview', async (req, res) => {
+    const shareId = String(req.params.shareId || '').trim();
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader(
+      'Content-Security-Policy',
+      "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: https:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none';"
+    );
+    if (!isValidShareId(shareId)) {
+      res.status(404).type('text/plain').send('Preview tidak tersedia.');
+      return;
+    }
+    const share = await dataStore.getSharedConversation(shareId);
+    if (!share || share.is_revoked || (share.expires_at && new Date(share.expires_at).getTime() <= Date.now())) {
+      res.status(404).type('text/plain').send('Preview tidak tersedia.');
+      return;
+    }
+    const previewHtml = renderSharedPreviewHtml(share);
+    if (!previewHtml) {
+      res.status(404).type('text/plain').send('Tidak ada berkas HTML yang dapat dipratinjau.');
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).type('html').send(previewHtml);
+  });
+
+  app.get('/s/:shareId', async (req, res) => {
+    const shareId = String(req.params.shareId || '').trim();
+    const origin = resolveShareOrigin(req);
+    const appHomeUrl = origin || 'https://nawakai.onrender.com';
+    const nonce = crypto.randomBytes(16).toString('base64');
+
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src https: http: data: 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';`
+    );
+
+    if (!isValidShareId(shareId)) {
+      res.status(404).type('html').send(renderNotFoundShareHtml(appHomeUrl, nonce));
+      return;
+    }
+
+    const share = await dataStore.getSharedConversation(shareId);
+    if (!share || share.is_revoked || (share.expires_at && new Date(share.expires_at).getTime() <= Date.now())) {
+      res.status(404).type('html').send(renderNotFoundShareHtml(appHomeUrl, nonce));
+      return;
+    }
+
+    const canonicalUrl = resolvePublicShareUrl(share.id, origin);
+    res.status(200).type('html').send(renderSharedPageHtml(share, canonicalUrl, nonce));
   });
 
   if (process.env.NODE_ENV !== 'production') {

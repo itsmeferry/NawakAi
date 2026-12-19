@@ -812,7 +812,93 @@ export const bffClient = {
       { method: 'POST' }
     );
   },
+
+  // Public Read-Only Share Links (Ngobrol & NawakStudio)
+  async createShareLink(params: BffShareCreateParams): Promise<BffShareCreateResponse> {
+    return bffRequest<BffShareCreateResponse>(
+      '/shares',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      },
+      { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
+  },
+
+  async getShareLink(shareId: string): Promise<BffShareRecord> {
+    return bffRequest<BffShareRecord>(`/shares/${encodeURIComponent(shareId)}`);
+  },
+
+  async revokeShareLink(
+    shareId: string,
+    revokeToken?: string
+  ): Promise<{ ok: boolean; shareId: string; revoked: boolean }> {
+    const headers: Record<string, string> = {};
+    if (revokeToken) {
+      headers['X-Share-Revoke-Token'] = revokeToken;
+    }
+    return bffRequest<{ ok: boolean; shareId: string; revoked: boolean }>(
+      `/shares/${encodeURIComponent(shareId)}`,
+      {
+        method: 'DELETE',
+        headers,
+        body: revokeToken ? JSON.stringify({ revokeToken }) : undefined,
+      },
+      { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, retries: 0 }
+    );
+  },
 };
+
+export interface BffShareMessageInput {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  createdAt?: string;
+  previewUrl?: string | null;
+}
+
+export interface BffShareFileInput {
+  path: string;
+  language?: string;
+  content: string;
+}
+
+export interface BffShareCreateParams {
+  surface: 'ngobrol' | 'studio';
+  conversationId?: string | null;
+  title: string;
+  messages: BffShareMessageInput[];
+  files?: BffShareFileInput[] | null;
+}
+
+export interface BffShareCreateResponse {
+  shareId: string;
+  shareUrl: string;
+  revokeToken: string;
+  surface: 'ngobrol' | 'studio';
+  title: string;
+  createdAt: string;
+  messageCount: number;
+  fileCount: number;
+}
+
+export interface BffShareRecord {
+  id: string;
+  surface: 'ngobrol' | 'studio';
+  title: string;
+  messages: Array<{
+    role: 'user' | 'assistant';
+    content: string;
+    createdAt: string;
+    previewUrl?: string;
+  }>;
+  files: Array<{
+    path: string;
+    language: string;
+    content: string;
+  }> | null;
+  createdAt: string;
+  expiresAt: string | null;
+}
 
 export interface BffStudioBuildLog {
   seq: number;

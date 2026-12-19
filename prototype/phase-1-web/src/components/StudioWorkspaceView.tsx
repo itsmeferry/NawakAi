@@ -43,6 +43,7 @@ import { GeminiRichContent } from './GeminiRichContent';
 import { StudioPreviewStage } from './StudioPreviewStage';
 import { resolveStudioPreviewHtml } from '../utils/reactPreviewRunner';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
+import { isClientSensitiveFilePath, ShareLinkSheet } from './ShareLinkSheet';
 import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 import {
   buildActiveProjectContext,
@@ -69,6 +70,7 @@ interface WorkspaceMessage {
 
 export interface StudioWorkspaceActions {
   openFiles: () => void;
+  openShare: () => void;
   openBuild: () => void;
   openRename: () => void;
   openDelete: () => void;
@@ -837,6 +839,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [renameDraft, setRenameDraft] = useState(project.name);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [selectedFilePath, setSelectedFilePath] = useState(project.files[0]?.path ?? '');
   const [newFileModal, setNewFileModal] = useState(false);
   const [newFileName, setNewFileName] = useState('');
@@ -1704,6 +1707,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const workspaceActions = useMemo<StudioWorkspaceActions>(
     () => ({
       openFiles: () => setFilesDrawerOpen(true),
+      openShare: () => setShareSheetOpen(true),
       openBuild: () => {
         onRunBuild(project.id);
         setBuildModalOpen(true);
@@ -1902,6 +1906,20 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     {activeLanguage === 'en'
                       ? `Project files (${project.files.length})`
                       : `Lihat Berkas Proyek (${project.files.length})`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioMenuOpen(false);
+                    void triggerHapticLight(reducedMotion);
+                    setShareSheetOpen(true);
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                >
+                  <Share2 className="w-4 h-4 shrink-0 opacity-80" />
+                  <span className="truncate">
+                    {activeLanguage === 'en' ? 'Share Project' : 'Bagikan Proyek'}
                   </span>
                 </button>
                 <button
@@ -2556,6 +2574,27 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           </div>
         </div>
       )}
+
+      <ShareLinkSheet
+        open={shareSheetOpen}
+        onClose={() => setShareSheetOpen(false)}
+        surface="studio"
+        conversationId={project.id}
+        title={project.name}
+        messages={messages.map((m) => ({
+          role: m.role,
+          content: m.text,
+          createdAt: m.timestamp,
+        }))}
+        files={project.files
+          .filter((f) => !isClientSensitiveFilePath(f.path))
+          .map((f) => ({
+            path: f.path,
+            language: f.language,
+            content: f.content,
+          }))}
+        reducedMotion={reducedMotion}
+      />
     </div>
   );
 };

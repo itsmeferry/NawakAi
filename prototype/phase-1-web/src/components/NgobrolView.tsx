@@ -32,7 +32,6 @@ import {
   Menu,
   MessageCircle,
   Mic,
-  MonitorSmartphone,
   MoreHorizontal,
   MoreVertical,
   Paperclip,
@@ -69,7 +68,6 @@ import { copyMediaToClipboard, shareMediaAsset } from '../utils/imageEncoding';
 import {
   copyTextSafely,
   ensureCameraPermission,
-  handoffSessionToDevice,
   isNativeApp,
   openQuickChatBubble,
   triggerHapticLight,
@@ -81,6 +79,7 @@ import { GeminiCodeBlock, GeminiRichContent } from './GeminiRichContent';
 import { MediaEditorModal, type MediaEditorTarget } from './MediaEditorModal';
 import { MediaLightboxViewer, type LightboxMediaPayload } from './MediaLightboxViewer';
 import { PhotoPickerModal, type PickedPhotoResult } from './PhotoPickerModal';
+import { ShareLinkSheet } from './ShareLinkSheet';
 import { SkillMentionPopover, type MentionSkillItem } from './SkillMentionPopover';
 import { downloadArtifactToDevice } from '../utils/downloadArtifact';
 import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
@@ -355,6 +354,8 @@ export const NgobrolView: React.FC = () => {
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [renameDraft, setRenameDraft] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [shareSheetFocusMsgId, setShareSheetFocusMsgId] = useState<string | null>(null);
   const [openMoreMsgId, setOpenMoreMsgId] = useState<string | null>(null);
   const [userBubbleMenu, setUserBubbleMenu] = useState<{
     messageId: string;
@@ -945,23 +946,29 @@ export const NgobrolView: React.FC = () => {
     }
   };
 
-  const handleShare = async (text: string) => {
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: 'NawakAi', text });
-        return;
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return;
-        }
-      }
-    }
-    const copied = await copyTextSafely(text);
-    showToast(
-      copied
-        ? 'Respons disalin untuk dibagikan.'
-        : 'Berbagi tidak tersedia; silakan salin teks secara manual.'
-    );
+  const shareSheetMessages = useMemo(() => {
+    const source = activeConv?.messages ?? [];
+    const selected = shareSheetFocusMsgId
+      ? source.filter((m) => m.id === shareSheetFocusMsgId)
+      : source;
+    return selected.map((m) => {
+      const rawImg = m.generatedImageUrl || '';
+      const resolved = rawImg ? resolveBffMediaUrl(rawImg) : '';
+      const safePreview =
+        resolved && /^(https?:\/\/|\/api\/bff\/v1\/)/i.test(resolved) ? resolved : undefined;
+      return {
+        role: m.role,
+        content: m.content,
+        createdAt: m.createdAt,
+        ...(safePreview ? { previewUrl: safePreview } : {}),
+      };
+    });
+  }, [activeConv?.messages, shareSheetFocusMsgId]);
+
+  const openShareConversationSheet = (focusMsgId?: string) => {
+    void triggerHapticLight(reducedMotion);
+    setShareSheetFocusMsgId(focusMsgId ?? null);
+    setShareSheetOpen(true);
   };
 
   const handleReadAloud = (msgId: string, text: string) => {
@@ -1223,21 +1230,9 @@ export const NgobrolView: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={async () => {
+                  onClick={() => {
                     setOpenHeaderMenu(false);
-                    const res = await handoffSessionToDevice({
-                      surface: 'ngobrol',
-                      title: activeConv?.title || t.navNgobrol,
-                      data: {
-                        conversationId: activeConv?.id,
-                        messagesCount: activeConv?.messages.length ?? 0,
-                      },
-                    });
-                    showToast(
-                      res.ok
-                        ? 'Sesi obrolan dibagikan untuk Handoff lintas perangkat.'
-                        : 'Tautan obrolan disalin ke clipboard.'
-                    );
+                    openShareConversationSheet();
                   }}
                   className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                 >
@@ -2643,8 +2638,8 @@ export const NgobrolView: React.FC = () => {
 
                               <button
                                 type="button"
-                                onClick={() => void handleShare(msg.content)}
-                                aria-label="Bagikan balasan"
+                                onClick={() => openShareConversationSheet(msg.id)}
+                                aria-label="Bagikan tautan obrolan"
                                 style={{ color: 'var(--md-on-surface-variant)' }}
                                 className="w-9 h-9 rounded-full nawak-row-interactive inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
                               >
@@ -2713,29 +2708,17 @@ export const NgobrolView: React.FC = () => {
                                   >
                                     <button
                                       type="button"
-                                      onClick={async () => {
+                                      onClick={() => {
                                         setOpenMoreMsgId(null);
-                                        const res = await handoffSessionToDevice({
-                                          surface: 'ngobrol',
-                                          title: activeConv?.title || t.navNgobrol,
-                                          data: {
-                                            conversationId: activeConv?.id,
-                                            messageId: msg.id,
-                                          },
-                                        });
-                                        showToast(
-                                          res.ok
-                                            ? 'Sesi obrolan dikirim ke perangkat lain (Handoff PC).'
-                                            : 'Tautan Handoff disalin ke clipboard.'
-                                        );
+                                        openShareConversationSheet();
                                       }}
                                       className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium nawak-row-interactive flex items-center gap-2 m3-transition"
                                     >
-                                      <MonitorSmartphone
+                                      <Share2
                                         style={{ color: 'var(--md-primary)' }}
                                         className="w-4 h-4 shrink-0"
                                       />
-                                      <span className="truncate">Handoff ke PC / Perangkat</span>
+                                      <span className="truncate">Bagikan Tautan Obrolan</span>
                                     </button>
                                     <button
                                       type="button"
@@ -3986,6 +3969,19 @@ export const NgobrolView: React.FC = () => {
           </>
         )}
       </AnimatePresence>
+
+      <ShareLinkSheet
+        open={shareSheetOpen}
+        onClose={() => {
+          setShareSheetOpen(false);
+          setShareSheetFocusMsgId(null);
+        }}
+        surface="ngobrol"
+        conversationId={activeConv?.id ?? null}
+        title={activeConv?.title || t.navNgobrol}
+        messages={shareSheetMessages}
+        reducedMotion={reducedMotion}
+      />
     </div>
   );
 };

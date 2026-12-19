@@ -34,11 +34,11 @@ import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { deriveSmartTitle, useApp } from '../state/AppContext';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
 import { StudioWorkspaceView, type StudioWorkspaceActions } from './StudioWorkspaceView';
+import { isClientSensitiveFilePath, ShareLinkSheet } from './ShareLinkSheet';
 import type { AttachmentItem, StudioProjectStatus, StudioProjectType } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 import {
   ensureCameraPermission,
-  handoffSessionToDevice,
   isNativeApp,
   triggerHapticLight,
 } from '../utils/nativeBridge';
@@ -81,6 +81,7 @@ export const StudioView: React.FC = () => {
   const [wizardStep, setWizardStep] = useState(0);
   const [openStudioMenu, setOpenStudioMenu] = useState(false);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [newType, setNewType] = useState<StudioProjectType>('android');
   const [newName, setNewName] = useState('');
@@ -861,31 +862,22 @@ export const StudioView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={async () => {
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
                   setOpenStudioMenu(false);
-                  const res = await handoffSessionToDevice({
-                    surface: 'studio',
-                    title: activeProject?.name || t.navStudio,
-                    data: activeProject
-                      ? {
-                          projectId: activeProject.id,
-                          filesCount: activeProject.files.length,
-                        }
-                      : { surface: 'studio' },
-                  });
-                  showToast(
-                    res.ok
-                      ? 'Sesi Studio siap dilanjutkan di perangkat lain (Handoff).'
-                      : 'Tautan sesi disalin untuk dilanjutkan.'
-                  );
+                  if (_workspaceActions?.openShare) {
+                    _workspaceActions.openShare();
+                  } else if (activeProject) {
+                    setShareSheetOpen(true);
+                  } else {
+                    showToast('Pilih proyek Studio terlebih dahulu untuk membagikan tautan.');
+                  }
                 }}
                 className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
               >
                 <Share2 className="w-4 h-4 shrink-0 opacity-80" />
                 <span className="truncate">
-                  {activeLanguage === 'en'
-                    ? 'Continue on Another Device'
-                    : 'Lanjutkan di Perangkat Lain'}
+                  {activeLanguage === 'en' ? 'Share Project' : 'Bagikan Proyek'}
                 </span>
               </button>
 
@@ -1984,20 +1976,38 @@ export const StudioView: React.FC = () => {
 
   /* Studio Workspace (Chat | Preview) */
   return (
-    <StudioWorkspaceView
-      key={activeProject.id}
-      project={activeProject}
-      activeLanguage={activeLanguage}
-      reducedMotion={reducedMotion}
-      onBack={() => setViewMode('list')}
-      onUpdateFile={updateProjectFile}
-      onAddFile={addProjectFile}
-      onRenameProject={renameStudioProject}
-      onDeleteProject={deleteStudioProject}
-      onRunBuild={runSimulatedBuild}
-      onOpenVoice={() => navigate('voice')}
-      onToast={showToast}
-      onRenderHeader={(actions) => renderStudioHeader(actions)}
-    />
+    <>
+      <StudioWorkspaceView
+        key={activeProject.id}
+        project={activeProject}
+        activeLanguage={activeLanguage}
+        reducedMotion={reducedMotion}
+        onBack={() => setViewMode('list')}
+        onUpdateFile={updateProjectFile}
+        onAddFile={addProjectFile}
+        onRenameProject={renameStudioProject}
+        onDeleteProject={deleteStudioProject}
+        onRunBuild={runSimulatedBuild}
+        onOpenVoice={() => navigate('voice')}
+        onToast={showToast}
+        onRenderHeader={(actions) => renderStudioHeader(actions)}
+      />
+      <ShareLinkSheet
+        open={shareSheetOpen}
+        onClose={() => setShareSheetOpen(false)}
+        surface="studio"
+        conversationId={activeProject.id}
+        title={activeProject.name}
+        messages={[]}
+        files={activeProject.files
+          .filter((f) => !isClientSensitiveFilePath(f.path))
+          .map((f) => ({
+            path: f.path,
+            language: f.language,
+            content: f.content,
+          }))}
+        reducedMotion={reducedMotion}
+      />
+    </>
   );
 };

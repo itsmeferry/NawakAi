@@ -286,7 +286,7 @@ export async function handoffSessionToDevice(payload: {
     }
   }
 
-  const copied = await copyTextSafely(`nawakai://handoff?surface=${payload.surface}&title=${encodeURIComponent(payload.title)}`);
+  const copied = await copyTextSafely(`NawakAi — ${payload.title.trim() || 'Sesi Obrolan'}`);
   return { method: 'clipboard', ok: copied };
 }
 

@@ -26,6 +26,23 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.41-beta] - 2026-12-19
+
+### Added
+- **Sistem Share Link Publik Read-Only untuk NawakNgobrol & NawakStudio (`004_shared_conversations.sql`, `server/shareService.ts`, `server/store.ts`, `server/bffRouter.ts`, `server.ts`, `ShareLinkSheet.tsx`, `bffClient.ts`):**
+  - Migrasi SQL Supabase `server/db/migrations/004_shared_conversations.sql` untuk tabel `shared_conversations` (`id`, `surface`, `owner_user_id`, `conversation_id`, `title`, `messages`, `files`, `created_at`, `expires_at`, `is_revoked`) lengkap dengan indeks dan RLS, ditambah fallback in-memory otomatis di `server/store.ts` bila migrasi belum dijalankan.
+  - Endpoint REST `POST /api/bff/v1/shares`, `GET /api/bff/v1/shares/:shareId`, dan `DELETE /api/bff/v1/shares/:shareId` dengan validasi Zod, pembatasan laju permintaan, sanitasi teks/kredensial dan penyaringan berkas sensitif (`.env`, keystore, sertifikat, kredensial), serta otorisasi pencabutan via pemilik akun atau token HMAC `X-Share-Revoke-Token`.
+  - Halaman HTML publik read-only `GET /s/:shareId` bertema OLED `#000000` & `#1e1f20` lengkap dengan Open Graph meta, kebijakan CSP nonce per permintaan, escaping aman, Markdown + tombol *Salin Kode*, tombol *Salin Tautan* & *Coba di NawakAi*, serta tab *Obrolan*, *Berkas Proyek*, dan pratinjau sandbox terisolasi `GET /s/:shareId/preview` khusus NawakStudio.
+  - Komponen modal `ShareLinkSheet.tsx` dengan kotak pratinjau URL publik, tombol *Salin Tautan*, *Bagikan ke...* (`navigator.share`), *Nonaktifkan Tautan*, dukungan tombol `×` & LIFO swipe-back, tanpa Global Toast, serta fallback salin transkrip rapi (`Judul` + `User:`/`NawakAi:`) bila offline atau server gagal.
+  - Menambahkan aksi **`Bagikan Proyek`** di menu header `⋯` **NawakStudio** (`StudioWorkspaceView.tsx` & `StudioView.tsx`).
+
+### Changed
+- **Mengganti Total Output Mentah `nawakai://handoff` + JSON (`NgobrolView.tsx`, `StudioView.tsx`, `nativeBridge.ts`):**
+  - Tombol **Bagikan** di header `⋯`, ikon bagikan per pesan, dan item menu **Bagikan Tautan Obrolan** di **NawakNgobrol** kini membuka `ShareLinkSheet`.
+  - Fallback clipboard di `handoffSessionToDevice()` tidak lagi menyalin URI mentah `nawakai://handoff?...`.
+- **Release & Verifikasi:** Bump versi `0.11.40-beta` (`73`) -> `0.11.41-beta` (`74`) dengan tetap mempertahankan OLED `#000000`, `#1e1f20`, Voice di header atas, tanpa Global Toast, splash screen CSS GPU, dan konfigurasi R8 aman (`android.enableR8.fullMode=false`, `isShrinkResources=false`).
+- **Tindakan Diperlukan (Supabase):** Jalankan `server/db/migrations/004_shared_conversations.sql` di **Supabase SQL Editor** agar tautan bagikan tersimpan permanen lintas restart server.
+
 ## [0.11.40-beta] - 2026-12-19
 
 ### Changed
