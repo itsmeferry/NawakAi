@@ -172,6 +172,7 @@ export const SettingsView: React.FC = () => {
     submitBugReport,
     navigate,
     goBack,
+    registerBackInterceptor,
   } = useApp();
 
   const [confirmClearModal, setConfirmClearModal] = useState(false);
@@ -228,6 +229,49 @@ export const SettingsView: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [confirmClearModal, feedbackModalKind, notifConfirmSheet, priorityInfoModal]);
+
+  useEffect(() => {
+    if (
+      !confirmClearModal &&
+      !feedbackModalKind &&
+      !notifConfirmSheet &&
+      !priorityInfoModal &&
+      !settingsSearchMode
+    ) {
+      return;
+    }
+    return registerBackInterceptor(() => {
+      if (confirmClearModal) {
+        setConfirmClearModal(false);
+        return true;
+      }
+      if (feedbackModalKind) {
+        setFeedbackModalKind(null);
+        return true;
+      }
+      if (notifConfirmSheet) {
+        setNotifConfirmSheet(false);
+        return true;
+      }
+      if (priorityInfoModal) {
+        setPriorityInfoModal(false);
+        return true;
+      }
+      if (settingsSearchMode) {
+        setSettingsSearchMode(false);
+        setSettingsSearchQuery('');
+        return true;
+      }
+      return false;
+    });
+  }, [
+    confirmClearModal,
+    feedbackModalKind,
+    notifConfirmSheet,
+    priorityInfoModal,
+    settingsSearchMode,
+    registerBackInterceptor,
+  ]);
 
   const iconFilterPills: {
     id: typeof iconGroupFilter;
@@ -399,119 +443,236 @@ export const SettingsView: React.FC = () => {
 
   const cleanVersionLabel = `v${APP_CURRENT_VERSION.replace(/-beta$/i, '')} (Build ${APP_VERSION_CODE})`;
 
-  const renderVersionUpdaterCard = () => (
-    <div
-      style={{
-        backgroundColor: 'var(--md-surface-container-low)',
-        color: 'var(--md-on-surface)',
-      }}
-      className="rounded-[24px] p-5 sm:p-6 space-y-4"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={50} />
-          <div className="min-w-0 space-y-0.5">
-            <div className="font-display font-bold text-lg tracking-tight">NawakAi</div>
-            <div
+  const releaseNotesBullets = useMemo(() => {
+    if (updateInfo?.isNewer && updateInfo.notes?.trim()) {
+      const parsed = updateInfo.notes
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^[\s\-*•]+/, '').trim())
+        .filter((line) => line.length >= 6 && !line.startsWith('#') && !line.startsWith('http'))
+        .slice(0, 4);
+      if (parsed.length > 0) return parsed;
+    }
+    return isEn
+      ? [
+          'Clean About NawakAi redesign with live Android update notifications',
+          'Divider-free Settings cards with soft rounded press feedback',
+          'Centered Settings header & static in-flow search bar',
+          'Pinned Studio projects unified in Pinned & full LIFO swipe-back',
+        ]
+      : [
+          'Desain ulang Tentang NawakAi & notifikasi update APK di notification bar',
+          'Menu Pengaturan bersih tanpa garis pemisah dengan highlight membulat halus',
+          'Header Pengaturan simetris & search bar statis di dalam alur scroll',
+          'Proyek Studio tersemat masuk ke Disematkan & perbaikan LIFO swipe-back',
+        ];
+  }, [isEn, updateInfo]);
+
+  const lastCheckedDisplay = useMemo(() => {
+    const match = updateStatusLabel.match(/·\s*(.+)$/);
+    if (match?.[1]) return match[1].trim();
+    if (isCheckingUpdate) return isEn ? 'Checking...' : 'Memeriksa...';
+    return isEn ? 'Not checked yet' : 'Belum diperiksa';
+  }, [isCheckingUpdate, isEn, updateStatusLabel]);
+
+  const renderVersionUpdaterCard = () => {
+    const hasUpdate = Boolean(updateInfo?.isNewer);
+    const whatsNewVersion = hasUpdate && updateInfo
+      ? `v${updateInfo.latestVersion}`
+      : `v${APP_CURRENT_VERSION}`;
+
+    return (
+      <div className="space-y-4">
+        {/* Centered Header & Short Description (About NASHIRA style) */}
+        <div className="pt-2 pb-1 px-3 flex flex-col items-center text-center space-y-3">
+          <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
+          <div className="space-y-1">
+            <h2 className="font-display font-bold text-xl tracking-tight">NawakAi</h2>
+            <p
               style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-xs font-mono tabular-nums"
+              className="text-xs sm:text-[13px] leading-relaxed max-w-sm"
             >
-              {cleanVersionLabel}
-            </div>
-            <div
-              style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-[11px]"
-            >
-              Android 17 (API 37) · Material 3 Expressive
-            </div>
+              {isEn
+                ? 'Personal AI assistant & creative studio crafted for fast, calm, and responsive daily productivity.'
+                : 'Asisten AI pribadi dan ruang kreasi untuk percakapan, desain, serta pengembangan aplikasi yang ringan dan responsif.'}
+            </p>
           </div>
         </div>
-        {(isCheckingUpdate || isDownloadingUpdate || updateInfo) && (
-          <span
-            style={{
-              backgroundColor:
-                updateInfo?.isNewer || isDownloadingUpdate
-                  ? 'var(--md-primary-container)'
-                  : 'var(--md-surface-container-high)',
-              color:
-                updateInfo?.isNewer || isDownloadingUpdate
-                  ? 'var(--md-on-primary-container)'
-                  : 'var(--md-success)',
-            }}
-            className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
-          >
-            {isCheckingUpdate ? (
-              <>
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                <span>{isEn ? 'Checking...' : 'Memeriksa...'}</span>
-              </>
-            ) : isDownloadingUpdate && otaProgress ? (
-              <>
-                <Download className="w-3 h-3 animate-bounce" />
-                <span>{otaProgress.progress}%</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-3 h-3" />
-                <span>
-                  {updateInfo?.isNewer
-                    ? `v${updateInfo.latestVersion.replace(/-beta$/i, '')}`
-                    : copy.upToDateLabel}
-                </span>
-              </>
-            )}
-          </span>
-        )}
-      </div>
 
-      <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm leading-relaxed">
-        {isEn
-          ? 'NawakAi is an interactive AI & Kotlin Multi-Page productivity assistant with NawakNgobrol, NawakStudio multi-device builder, NawakVoice 120Hz, 11-stage Nawak Clone, and silent GitHub Releases APK OTA updates.'
-          : 'NawakAi adalah asisten AI produktivitas & pengembang aplikasi terpadu yang menggabungkan NawakNgobrol, NawakStudio multi-perangkat, NawakVoice 120Hz, Nawak Clone 11-tahap, serta pembaruan APK otomatis dari GitHub Releases.'}
-      </p>
-
-      {(isDownloadingUpdate || updateInfo?.isNewer) && (
+        {/* Compact 3-Row Info Card */}
         <div
           style={{
-            backgroundColor: 'var(--md-surface-container)',
+            backgroundColor: 'var(--md-surface-container-low)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-2xl p-3.5 flex items-center justify-between gap-3"
+          className="rounded-[26px] p-1.5 space-y-0.5"
         >
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="text-xs font-semibold truncate">
-              {isDownloadingUpdate && otaProgress
-                ? otaProgress.message || `v${updateInfo?.latestVersion ?? ''} (${otaProgress.progress}%)`
-                : `NawakAi v${updateInfo?.latestVersion.replace(/-beta$/i, '')} ${copy.updateAvailableOnGithub}`}
-            </div>
-            <div
+          <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
+            <span
               style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-[11px] truncate"
+              className="text-[13.5px] font-medium"
             >
-              {isDownloadingUpdate && otaProgress
-                ? isEn
-                  ? 'Downloading quietly in background...'
-                  : 'Mengunduh otomatis di latar belakang...'
-                : updateInfo && updateInfo.apkSizeBytes > 0
-                  ? `Release APK · ${Math.max(1, Math.round(updateInfo.apkSizeBytes / 1048576))} MB`
-                  : 'GitHub Releases APK'}
-            </div>
-            {isDownloadingUpdate && otaProgress && (
-              <div className="pt-0.5">
-                <div className="h-1.5 w-full rounded-full bg-black/15 overflow-hidden">
-                  <div
-                    style={{
-                      width: `${Math.max(4, otaProgress.progress)}%`,
-                      backgroundColor: 'var(--md-primary)',
-                    }}
-                    className="h-full rounded-full transition-all duration-200"
-                  />
-                </div>
-              </div>
-            )}
+              Version
+            </span>
+            <span className="text-[13.5px] font-mono font-semibold tabular-nums">
+              v{APP_CURRENT_VERSION} ({APP_VERSION_CODE})
+            </span>
           </div>
-          {updateInfo &&
-            (isNativeApp() ? (
+
+          <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
+            <span
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="text-[13.5px] font-medium"
+            >
+              Application ID
+            </span>
+            <span className="text-[13px] font-mono">com.nawakai.fsw</span>
+          </div>
+
+          <a
+            href="https://github.com/itsmeferry/NawakAi"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              if (isNativeApp()) {
+                e.preventDefault();
+                void openExternalUrl('https://github.com/itsmeferry/NawakAi');
+              }
+            }}
+            className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3 nawak-row-interactive touch-manipulation"
+          >
+            <span
+              style={{ color: 'var(--md-on-surface-variant)' }}
+              className="text-[13.5px] font-medium"
+            >
+              Owner
+            </span>
+            <span
+              style={{ color: 'var(--md-primary)' }}
+              className="text-[13.5px] font-semibold inline-flex items-center gap-1.5"
+            >
+              <span>itsmeferry</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </span>
+          </a>
+        </div>
+
+        {/* App Updates (Update APK) Card */}
+        <div
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="rounded-[26px] p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <div className="font-display font-semibold text-[15px]">
+                App Updates (Update APK)
+              </div>
+              <div
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-xs font-mono tabular-nums"
+              >
+                {cleanVersionLabel}
+              </div>
+            </div>
+            <span
+              style={{
+                backgroundColor:
+                  hasUpdate || isDownloadingUpdate
+                    ? 'var(--md-primary-container)'
+                    : 'var(--md-surface-container-high)',
+                color:
+                  hasUpdate || isDownloadingUpdate
+                    ? 'var(--md-on-primary-container)'
+                    : 'var(--md-success)',
+              }}
+              className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+            >
+              {isCheckingUpdate ? (
+                <>
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                  <span>{isEn ? 'Checking...' : 'Memeriksa...'}</span>
+                </>
+              ) : isDownloadingUpdate && otaProgress ? (
+                <>
+                  <Download className="w-3 h-3 animate-bounce" />
+                  <span>{otaProgress.progress}%</span>
+                </>
+              ) : hasUpdate ? (
+                <>
+                  <Download className="w-3 h-3" />
+                  <span>{isEn ? 'Update Available' : 'Update Tersedia'}</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Up to Date</span>
+                </>
+              )}
+            </span>
+          </div>
+
+          <div
+            style={{ color: 'var(--md-on-surface-variant)' }}
+            className="text-xs flex items-center justify-between gap-2"
+          >
+            <span>Last checked</span>
+            <span className="font-mono tabular-nums">{lastCheckedDisplay}</span>
+          </div>
+
+          {isDownloadingUpdate && otaProgress && (
+            <div className="space-y-1.5">
+              <div
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="text-[11px] flex items-center justify-between gap-2"
+              >
+                <span className="truncate">
+                  {otaProgress.message ||
+                    (isEn ? 'Downloading APK update...' : 'Mengunduh update APK...')}
+                </span>
+                <span className="font-mono tabular-nums shrink-0">{otaProgress.progress}%</span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-black/20 overflow-hidden">
+                <div
+                  style={{
+                    width: `${Math.max(4, otaProgress.progress)}%`,
+                    backgroundColor: 'var(--md-primary)',
+                  }}
+                  className="h-full rounded-full transition-all duration-200"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Compact Checklist Box: Apa yang Baru */}
+          <div
+            style={{ backgroundColor: 'var(--md-surface-container)' }}
+            className="rounded-2xl p-3.5 space-y-2"
+          >
+            <div className="text-xs font-semibold">
+              {isEn ? `What's New (${whatsNewVersion})` : `Apa yang Baru (${whatsNewVersion})`}
+            </div>
+            <ul className="space-y-1.5">
+              {releaseNotesBullets.map((item) => (
+                <li
+                  key={item}
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-[12px] leading-snug flex items-start gap-2"
+                >
+                  <Check
+                    style={{ color: 'var(--md-primary)' }}
+                    className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Single Full-Width Primary Pill Button */}
+          {hasUpdate && updateInfo ? (
+            isNativeApp() ? (
               <button
                 type="button"
                 disabled={isDownloadingUpdate}
@@ -520,11 +681,15 @@ export const SettingsView: React.FC = () => {
                   backgroundColor: 'var(--md-primary)',
                   color: 'var(--md-on-primary)',
                 }}
-                className="min-h-[36px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-opacity duration-150 active:opacity-80 disabled:opacity-60"
+                className="w-full min-h-[46px] px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity duration-150 active:opacity-80 disabled:opacity-60"
               >
-                <Download className={`w-3.5 h-3.5 ${isDownloadingUpdate ? 'animate-bounce' : ''}`} />
+                <Download className={`w-4 h-4 ${isDownloadingUpdate ? 'animate-bounce' : ''}`} />
                 <span>
-                  {isDownloadingUpdate ? `${otaProgress?.progress ?? 0}%` : copy.downloadAndInstall}
+                  {isDownloadingUpdate
+                    ? `${otaProgress?.progress ?? 0}%`
+                    : isEn
+                      ? 'Download & Install'
+                      : 'Unduh & Pasang'}
                 </span>
               </button>
             ) : (
@@ -536,66 +701,41 @@ export const SettingsView: React.FC = () => {
                   backgroundColor: 'var(--md-primary)',
                   color: 'var(--md-on-primary)',
                 }}
-                className="min-h-[36px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-opacity duration-150 active:opacity-80"
+                className="w-full min-h-[46px] px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity duration-150 active:opacity-80"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>{copy.downloadApk}</span>
+                <Download className="w-4 h-4" />
+                <span>{isEn ? 'Download & Install' : 'Unduh & Pasang'}</span>
               </a>
-            ))}
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={handleCheckUpdates}
+              disabled={isCheckingUpdate}
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+              className="w-full min-h-[46px] px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity duration-150 active:opacity-80 hover:opacity-95 disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+              <span>
+                {isCheckingUpdate
+                  ? isEn
+                    ? 'Checking for Updates...'
+                    : 'Memeriksa Update...'
+                  : isEn
+                    ? 'Check for Updates'
+                    : 'Periksa Update Sekarang'}
+              </span>
+            </button>
+          )}
         </div>
-      )}
 
-      <PWAInstallButton variant="card" />
-
-      <div
-        style={{
-          color: 'var(--md-on-surface-variant)',
-          borderColor: 'var(--md-divider)',
-        }}
-        className="text-xs flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t"
-      >
-        <span className="truncate">{updateStatusLabel}</span>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <a
-            href={updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => {
-              if (isNativeApp()) {
-                e.preventDefault();
-                void openExternalUrl(
-                  updateInfo?.releaseUrl || 'https://github.com/itsmeferry/NawakAi/releases'
-                );
-              }
-            }}
-            style={{
-              backgroundColor: 'var(--md-surface-container-high)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="min-h-[38px] px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-opacity duration-150 active:opacity-80"
-          >
-            <span>GitHub Releases</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-          <button
-            type="button"
-            onClick={handleCheckUpdates}
-            disabled={isCheckingUpdate}
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
-            }}
-            className="min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity duration-150 active:opacity-80 hover:opacity-95 disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`}
-            />
-            <span>{isCheckingUpdate ? copy.checkingUpdate : copy.checkUpdate}</span>
-          </button>
-        </div>
+        <PWAInstallButton variant="card" />
       </div>
-    </div>
-  );
+    );
+  };
 
   const themeModeDisplayLabel =
     onboarding.themeMode === 'system'
@@ -1022,10 +1162,7 @@ export const SettingsView: React.FC = () => {
             </AnimatePresence>
 
             {/* Mascot Dynamic Palette Selector (sets data-nawak-palette on <html>) */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="pt-4 border-t space-y-2.5"
-            >
+            <div className="pt-2 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm font-semibold">
@@ -1218,10 +1355,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {/* Haptic Feedback Toggle */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="flex items-center justify-between gap-3 pt-3 border-t"
-            >
+            <div className="flex items-center justify-between gap-3 pt-1">
               <div>
                 <div className="text-sm font-medium">
                   {isEn ? 'Haptic Touch Feedback' : 'Getar Sentuhan (Haptic Feedback)'}
@@ -1243,10 +1377,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {/* Reduced Motion Accessibility Toggle */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="flex items-center justify-between gap-3 pt-3 border-t"
-            >
+            <div className="flex items-center justify-between gap-3 pt-1">
               <div>
                 <div className="text-sm font-medium">
                   {isEn ? 'Reduce Motion' : 'Kurangi Gerakan (Reduced Motion)'}
@@ -1268,10 +1399,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {/* Companion Split-Screen Toggle */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="flex items-center justify-between gap-3 pt-3 border-t"
-            >
+            <div className="flex items-center justify-between gap-3 pt-1">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Columns2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
                 <div>
@@ -1296,10 +1424,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {/* Physical Keyboard Enter-to-Send Toggle */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="flex items-center justify-between gap-3 pt-3 border-t"
-            >
+            <div className="flex items-center justify-between gap-3 pt-1">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Keyboard style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
                 <div>
@@ -1761,9 +1886,9 @@ export const SettingsView: React.FC = () => {
               backgroundColor: 'var(--md-surface-container-low)',
               color: 'var(--md-on-surface)',
             }}
-            className="rounded-[24px] overflow-hidden isolate"
+            className="rounded-[26px] p-1.5 space-y-0.5 isolate"
           >
-            <div className="px-4 py-3.5 flex items-center justify-between gap-4">
+            <div className="px-3.5 py-3 rounded-2xl flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="text-sm font-medium">
                   {isEn ? 'Bluetooth Auto-Route (SCO / BLE)' : 'Auto-Route Headset Bluetooth (SCO / BLE)'}
@@ -1784,10 +1909,7 @@ export const SettingsView: React.FC = () => {
               />
             </div>
 
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="px-4 py-3.5 border-t flex items-center justify-between gap-4"
-            >
+            <div className="px-3.5 py-3 rounded-2xl flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="text-sm font-medium">
                   {isEn
@@ -1879,15 +2001,12 @@ export const SettingsView: React.FC = () => {
                 backgroundColor: 'var(--md-surface-container-low)',
                 color: 'var(--md-on-surface)',
               }}
-              className="rounded-[24px] overflow-hidden isolate"
+              className="rounded-[26px] p-1.5 space-y-0.5 isolate"
             >
-              {systemNotifRows.map((row, idx) => (
+              {systemNotifRows.map((row) => (
                 <div
                   key={row.id}
-                  style={{ borderColor: 'var(--md-divider)' }}
-                  className={`px-4 py-3.5 flex items-center justify-between gap-3 ${
-                    idx > 0 ? 'border-t' : ''
-                  }`}
+                  className="px-3.5 py-3 rounded-2xl flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     <span
@@ -1925,7 +2044,7 @@ export const SettingsView: React.FC = () => {
                 backgroundColor: 'var(--md-surface-container-low)',
                 color: 'var(--md-on-surface)',
               }}
-              className="rounded-[24px] overflow-hidden isolate"
+              className="rounded-[26px] p-1.5 space-y-0.5 isolate"
             >
               <button
                 type="button"
@@ -1933,7 +2052,7 @@ export const SettingsView: React.FC = () => {
                   void triggerHapticLight(reducedMotion);
                   setPriorityInfoModal(true);
                 }}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+                className="w-full px-3.5 py-3 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <span
@@ -1961,8 +2080,7 @@ export const SettingsView: React.FC = () => {
                   void triggerHapticLight(reducedMotion);
                   navigate('history');
                 }}
-                style={{ borderColor: 'var(--md-divider)' }}
-                className="w-full px-4 py-3.5 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+                className="w-full px-3.5 py-3 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <span
@@ -1990,8 +2108,8 @@ export const SettingsView: React.FC = () => {
                   void triggerHapticLight(reducedMotion);
                   setConfirmClearModal(true);
                 }}
-                style={{ borderColor: 'var(--md-divider)', color: 'var(--md-error)' }}
-                className="w-full px-4 py-3.5 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+                style={{ color: 'var(--md-error)' }}
+                className="w-full px-3.5 py-3 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <span
@@ -2054,8 +2172,7 @@ export const SettingsView: React.FC = () => {
           <button
             type="button"
             onClick={replayOnboarding}
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="w-full pt-4 border-t flex items-center justify-between gap-3 text-left group m3-pressable"
+            className="w-full px-3 py-2.5 -mx-3 rounded-2xl flex items-center justify-between gap-3 text-left group nawak-row-interactive"
           >
             <div className="flex items-center gap-3 min-w-0">
               <RotateCcw style={{ color: 'var(--md-success)' }} className="w-4 h-4 shrink-0" />
@@ -2075,8 +2192,7 @@ export const SettingsView: React.FC = () => {
           <button
             type="button"
             onClick={handleDownloadExport}
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="w-full pt-4 border-t flex items-center justify-between gap-3 text-left group m3-pressable"
+            className="w-full px-3 py-2.5 -mx-3 rounded-2xl flex items-center justify-between gap-3 text-left group nawak-row-interactive"
           >
             <div className="flex items-center gap-3 min-w-0">
               <Download style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
@@ -2097,10 +2213,7 @@ export const SettingsView: React.FC = () => {
             />
           </button>
 
-          <div
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="pt-4 border-t flex items-center justify-between gap-3"
-          >
+          <div className="pt-1 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <Trash2 style={{ color: 'var(--md-error)' }} className="w-4 h-4 shrink-0" />
               <div className="min-w-0">
@@ -2168,10 +2281,7 @@ export const SettingsView: React.FC = () => {
             />
           </div>
 
-          <div
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="flex items-center justify-between gap-4 pt-4 border-t"
-          >
+          <div className="flex items-center justify-between gap-4 pt-1">
             <div>
               <div className="text-sm font-semibold">
                 {isEn ? 'Files, Gallery & Camera Access' : 'Izin Kamera, Galeri & Pemilih Berkas'}
@@ -2192,10 +2302,7 @@ export const SettingsView: React.FC = () => {
             />
           </div>
 
-          <div
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="pt-4 border-t flex items-center justify-between gap-3"
-          >
+          <div className="pt-1 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <ShieldCheck style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
               <div className="min-w-0">
@@ -2319,10 +2426,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {/* Routing Strategy Selector */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="pt-4 border-t space-y-2.5"
-            >
+            <div className="pt-1 space-y-2.5">
               <div className="text-xs font-semibold">
                 {isEn ? 'Routing Strategy' : 'Strategi Routing'}
               </div>
@@ -2364,10 +2468,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {/* Show Route Info Toggle */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="flex items-center justify-between gap-4 pt-4 border-t"
-            >
+            <div className="flex items-center justify-between gap-4 pt-1">
               <div>
                 <div className="text-sm font-semibold">
                   {isEn ? 'Show AI Path Info' : 'Tampilkan Info Jalur AI'}
@@ -2387,10 +2488,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {/* Connection Test Button + Live Status Badge */}
-            <div
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="pt-4 border-t flex flex-wrap items-center justify-between gap-3"
-            >
+            <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 {omniTestResult ? (
                   <div className="flex flex-wrap items-center gap-2">
@@ -2604,93 +2702,12 @@ export const SettingsView: React.FC = () => {
       );
     }
 
-    const featuredHighlights = isEn
-      ? [
-          {
-            title: 'NawakNgobrol & Smart Agent',
-            desc: 'Responsive conversational workspace with Thinking Steps, file/camera attachments, and instant artifact drafts.',
-          },
-          {
-            title: 'NawakStudio Multi-Device',
-            desc: 'Interactive Kotlin/Web code workspace with floating HP, Foldable, iPad, and Desktop 16:10 live preview stage.',
-          },
-          {
-            title: 'NawakVoice 120Hz',
-            desc: 'Full-duplex real-time voice sessions with SpeechRecognizer, audio focus, and Bluetooth SCO routing.',
-          },
-          {
-            title: 'Nawak Clone (11-Stage Pipeline)',
-            desc: 'Sequential 11-stage automation from Recon, Architect, Build, Test to Deploy in the background.',
-          },
-          {
-            title: 'Material 3 Expressive & Silent OTA',
-            desc: 'Android 17 (API 37) dynamic color palettes, 34 icon styles, 10 smart languages, and background APK updates.',
-          },
-        ]
-      : [
-          {
-            title: 'NawakNgobrol & Smart Agent',
-            desc: 'Percakapan responsif dengan Thinking Steps, lampiran kamera/berkas, serta draf artifact instan.',
-          },
-          {
-            title: 'NawakStudio Multi-Perangkat',
-            desc: 'Workspace kode Android Kotlin & Web lengkap dengan panggung pratinjau HP, Fold, iPad, dan Laptop 16:10.',
-          },
-          {
-            title: 'NawakVoice 120Hz',
-            desc: 'Sesi suara real-time dengan SpeechRecognizer, kontrol kecepatan bicara, dan auto-route Bluetooth.',
-          },
-          {
-            title: 'Nawak Clone (11 Tahap Otomatis)',
-            desc: 'Pipeline otomatis 11 tahap berurutan dari Recon, Architect, Build, Test hingga Deploy di latar belakang.',
-          },
-          {
-            title: 'Material 3 Expressive & Silent OTA',
-            desc: 'Tema warna dinamis Android 17 (API 37), 34 gaya ikon, 10 Bahasa Pintar, dan update APK otomatis.',
-          },
-        ];
-
     return (
       <div className="space-y-4">
-        {/* Card 1: Tentang NawakAi + APK / PWA Updater */}
+        {/* Clean About NASHIRA Style: Intro + 3-Row Info + App Updates */}
         {renderVersionUpdaterCard()}
 
-        {/* Card 2: Kapabilitas & Fitur Unggulan NawakAi */}
-        <div
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="rounded-[24px] p-5 sm:p-6 space-y-3.5"
-        >
-          <div className="flex items-center gap-2.5">
-            <Layers style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-            <h3
-              style={{ color: 'var(--md-primary)' }}
-              className="font-display font-semibold text-sm"
-            >
-              {copy.featuredCapabilities}
-            </h3>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {featuredHighlights.map((feat) => (
-              <div
-                key={feat.title}
-                style={{
-                  backgroundColor: 'var(--md-surface-container)',
-                }}
-                className="p-3.5 rounded-2xl space-y-1"
-              >
-                <div className="text-xs font-semibold">{feat.title}</div>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px] leading-relaxed">
-                  {feat.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Card 3: Clean FEEDBACK Menu (Report a bug & Send feedback rows) */}
+        {/* Clean FEEDBACK Menu (Report a bug & Send feedback rows) */}
         <div className="space-y-2 pt-1">
           <div
             style={{ color: 'var(--md-on-surface-variant)' }}
@@ -2703,7 +2720,7 @@ export const SettingsView: React.FC = () => {
               backgroundColor: 'var(--md-surface-container-low)',
               color: 'var(--md-on-surface)',
             }}
-            className="rounded-[24px] overflow-hidden isolate"
+            className="rounded-[26px] p-1.5 space-y-0.5 isolate"
           >
             <button
               type="button"
@@ -2714,7 +2731,7 @@ export const SettingsView: React.FC = () => {
                 setBugCategory('UI / Tampilan');
                 setFeedbackModalKind('bug');
               }}
-              className="w-full min-h-[58px] px-4 py-3 text-left flex items-center justify-between gap-3 first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              className="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive touch-manipulation"
             >
               <div className="flex items-center gap-3.5 min-w-0">
                 <span
@@ -2760,8 +2777,7 @@ export const SettingsView: React.FC = () => {
                 setFeedbackText('');
                 setFeedbackModalKind('feedback');
               }}
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="w-full min-h-[58px] px-4 py-3 text-left flex items-center justify-between gap-3 border-t first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              className="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive touch-manipulation"
             >
               <div className="flex items-center gap-3.5 min-w-0">
                 <span
@@ -2806,8 +2822,7 @@ export const SettingsView: React.FC = () => {
                 void triggerHapticLight(reducedMotion);
                 replayOnboarding();
               }}
-              style={{ borderColor: 'var(--md-divider)' }}
-              className="w-full min-h-[58px] px-4 py-3 text-left flex items-center justify-between gap-3 border-t first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              className="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive touch-manipulation"
             >
               <div className="flex items-center gap-3.5 min-w-0">
                 <span
@@ -3163,7 +3178,7 @@ export const SettingsView: React.FC = () => {
         }}
         className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6"
       >
-        <div className="w-full max-w-6xl mx-auto grid grid-cols-[40px_1fr_40px] items-center gap-2">
+        <div className="w-full max-w-6xl mx-auto grid grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -3200,9 +3215,9 @@ export const SettingsView: React.FC = () => {
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',
               boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.2)',
             }}
-            className="pointer-events-auto justify-self-center h-9 px-3.5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
+            className="pointer-events-auto justify-self-center h-9 px-4 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
           >
-            <h1 className="font-display font-semibold text-[15px] tracking-tight text-center truncate">
+            <h1 className="font-display font-semibold text-[15px] tracking-tight text-center truncate whitespace-nowrap">
               <span className="md:hidden">
                 {mobileDetailOpen ? activeCategoryMeta.label : copy.settingsTitle}
               </span>
@@ -3218,11 +3233,11 @@ export const SettingsView: React.FC = () => {
         ref={settingsScrollRef}
         className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe"
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-24">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-10">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-        {/* Category List + Bottom-Anchored Floating Search Bar */}
+        {/* Category List + Static In-Flow Search Bar */}
         <div
-          className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} md:col-span-5 pb-24 md:pb-0 space-y-5`}
+          className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} md:col-span-5 space-y-5`}
         >
           {settingsSearchMode && settingsSearchQuery.trim() ? (
             filteredGranularSettings.length === 0 ? (
@@ -3256,9 +3271,9 @@ export const SettingsView: React.FC = () => {
                     backgroundColor: 'var(--md-surface-container-low)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="rounded-[24px] overflow-hidden isolate"
+                  className="rounded-[26px] p-1.5 space-y-0.5 isolate"
                 >
-                  {filteredGranularSettings.map((item, idx) => {
+                  {filteredGranularSettings.map((item) => {
                     const active = activeSection === item.section && mobileDetailOpen;
                     return (
                       <button
@@ -3271,12 +3286,9 @@ export const SettingsView: React.FC = () => {
                           item.onOpen?.();
                         }}
                         style={{
-                          borderColor: 'var(--md-divider)',
                           color: 'var(--md-on-surface)',
                         }}
-                        className={`w-full min-h-[60px] px-4 py-3 text-left flex items-center justify-between gap-3 first:rounded-t-[24px] last:rounded-b-[24px] transition-colors duration-150 active:opacity-80 nawak-row-interactive nawak-settings-row touch-manipulation ${
-                          idx > 0 ? 'border-t' : ''
-                        }`}
+                        className="w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive nawak-settings-row touch-manipulation"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
                           <span
@@ -3328,9 +3340,9 @@ export const SettingsView: React.FC = () => {
                     backgroundColor: 'var(--md-surface-container-low)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="rounded-[24px] overflow-hidden isolate"
+                  className="rounded-[26px] p-1.5 space-y-0.5 isolate"
                 >
-                  {group.ids.map((id, idx) => {
+                  {group.ids.map((id) => {
                     const cat = categories.find((c) => c.id === id);
                     if (!cat) return null;
                     const active = activeSection === cat.id;
@@ -3345,12 +3357,9 @@ export const SettingsView: React.FC = () => {
                           handleSelectCategory(cat.id);
                         }}
                         style={{
-                          borderColor: 'var(--md-divider)',
                           color: 'var(--md-on-surface)',
                         }}
-                        className={`w-full min-h-[60px] px-4 py-3 text-left flex items-center justify-between gap-3 first:rounded-t-[24px] last:rounded-b-[24px] transition-colors duration-150 active:opacity-80 nawak-row-interactive nawak-settings-row touch-manipulation ${
-                          idx > 0 ? 'border-t' : ''
-                        }`}
+                        className="w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive nawak-settings-row touch-manipulation"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
                           <span
@@ -3400,17 +3409,8 @@ export const SettingsView: React.FC = () => {
             ))
           )}
 
-          {/* Bottom-Anchored Floating Settings Search Pill */}
-          <div
-            style={{
-              background:
-                'linear-gradient(to top, var(--md-background) 65%, transparent 100%)',
-              bottom: 'var(--kb-inset, var(--nawak-keyboard-height, 0px))',
-              paddingBottom:
-                'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 0.85rem)',
-            }}
-            className="fixed inset-x-0 z-30 px-4 pt-4 md:sticky md:bottom-0 md:px-0 md:pt-3"
-          >
+          {/* Static In-Flow Settings Search Pill */}
+          <div className="pt-1 pb-2">
             {!settingsSearchMode ? (
               <button
                 type="button"
@@ -3853,6 +3853,7 @@ export const ProfileView: React.FC = () => {
     setSettingsDetailOpen,
     reducedMotion,
     activeLanguage,
+    registerBackInterceptor,
   } = useApp();
 
   const copy = COPY[activeLanguage];
@@ -3863,6 +3864,29 @@ export const ProfileView: React.FC = () => {
   const [editFieldModal, setEditFieldModal] = useState<'name' | 'email' | 'phone' | 'age' | null>(null);
   const [fieldDraft, setFieldDraft] = useState('');
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (!editFieldModal && !logoutConfirmOpen && !manageProfileOpen && !palettePickerOpen) return;
+    return registerBackInterceptor(() => {
+      if (editFieldModal) {
+        setEditFieldModal(null);
+        return true;
+      }
+      if (logoutConfirmOpen) {
+        setLogoutConfirmOpen(false);
+        return true;
+      }
+      if (manageProfileOpen) {
+        setManageProfileOpen(false);
+        return true;
+      }
+      if (palettePickerOpen) {
+        setPalettePickerOpen(false);
+        return true;
+      }
+      return false;
+    });
+  }, [editFieldModal, logoutConfirmOpen, manageProfileOpen, palettePickerOpen, registerBackInterceptor]);
 
   const userInitials = useMemo(() => {
     const trimmed = onboarding.nickname.trim();
@@ -4021,13 +4045,13 @@ export const ProfileView: React.FC = () => {
                 backgroundColor: 'var(--md-surface-container-low)',
                 color: 'var(--md-on-surface)',
               }}
-              className="rounded-[24px] overflow-hidden isolate"
+              className="rounded-[26px] p-1.5 space-y-0.5 isolate"
             >
               {/* 1. Email */}
               <button
                 type="button"
                 onClick={() => openProfileFieldEditor('email')}
-                className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+                className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <CircleUser
@@ -4048,8 +4072,7 @@ export const ProfileView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openProfileFieldEditor('phone')}
-                style={{ borderColor: 'var(--md-divider)' }}
-                className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+                className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <Phone
@@ -4072,8 +4095,7 @@ export const ProfileView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openProfileFieldEditor('age')}
-                style={{ borderColor: 'var(--md-divider)' }}
-                className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+                className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <User
@@ -4093,10 +4115,7 @@ export const ProfileView: React.FC = () => {
               </button>
 
               {/* 4. Langganan */}
-              <div
-                style={{ borderColor: 'var(--md-divider)' }}
-                className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 first:rounded-t-[24px] last:rounded-b-[24px]"
-              >
+              <div className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <SquarePlus
                     style={{ color: 'var(--md-on-surface)' }}
@@ -4125,8 +4144,7 @@ export const ProfileView: React.FC = () => {
                       : 'Login dengan Google akan segera hadir di pembaruan berikutnya.'
                   );
                 }}
-                style={{ borderColor: 'var(--md-divider)' }}
-                className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+                className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <Plus
@@ -4518,7 +4536,7 @@ export const ProfileView: React.FC = () => {
             backgroundColor: 'var(--md-surface-container-low)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-[24px] overflow-hidden isolate"
+          className="rounded-[26px] p-1.5 space-y-0.5 isolate"
         >
           <button
             type="button"
@@ -4526,7 +4544,7 @@ export const ProfileView: React.FC = () => {
               void triggerHapticLight(reducedMotion);
               setManageProfileOpen(true);
             }}
-            className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -4551,8 +4569,7 @@ export const ProfileView: React.FC = () => {
           <button
             type="button"
             onClick={() => openSettingsSection('privacy')}
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -4577,8 +4594,7 @@ export const ProfileView: React.FC = () => {
           <button
             type="button"
             onClick={() => openSettingsSection('notifications')}
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -4603,8 +4619,7 @@ export const ProfileView: React.FC = () => {
           <button
             type="button"
             onClick={() => openSettingsSection('language')}
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -4649,12 +4664,12 @@ export const ProfileView: React.FC = () => {
             backgroundColor: 'var(--md-surface-container-low)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-[24px] overflow-hidden isolate"
+          className="rounded-[26px] p-1.5 space-y-0.5 isolate"
         >
           <button
             type="button"
             onClick={() => openSettingsSection('personalization')}
-            className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -4684,17 +4699,14 @@ export const ProfileView: React.FC = () => {
             </div>
           </button>
 
-          <div
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="border-t"
-          >
+          <div>
             <button
               type="button"
               onClick={() => {
                 void triggerHapticLight(reducedMotion);
                 setPalettePickerOpen((v) => !v);
               }}
-              className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+              className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
             >
               <div className="flex items-center gap-3.5 min-w-0">
                 <span
@@ -4766,8 +4778,7 @@ export const ProfileView: React.FC = () => {
               void triggerHapticLight(reducedMotion);
               replayOnboarding();
             }}
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -4804,7 +4815,7 @@ export const ProfileView: React.FC = () => {
             backgroundColor: 'var(--md-surface-container-low)',
             color: 'var(--md-on-surface)',
           }}
-          className="rounded-[24px] overflow-hidden isolate"
+          className="rounded-[26px] p-1.5 space-y-0.5 isolate"
         >
           <button
             type="button"
@@ -4812,7 +4823,7 @@ export const ProfileView: React.FC = () => {
               void triggerHapticLight(reducedMotion);
               navigate('settings');
             }}
-            className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -4837,8 +4848,7 @@ export const ProfileView: React.FC = () => {
           <button
             type="button"
             onClick={() => openSettingsSection('about')}
-            style={{ borderColor: 'var(--md-divider)' }}
-            className="w-full min-h-[56px] px-4 py-3 border-t flex items-center justify-between gap-3 text-left first:rounded-t-[24px] last:rounded-b-[24px] nawak-row-interactive transition-colors duration-150 active:opacity-80 touch-manipulation"
+            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -4874,47 +4884,81 @@ export const ProfileView: React.FC = () => {
 };
 
 export const AboutHelpView: React.FC = () => {
-  const { settings, submitFeedback, submitBugReport, replayOnboarding, activeLanguage } = useApp();
+  const { onboarding, settings, submitFeedback, submitBugReport, replayOnboarding, activeLanguage } = useApp();
   const [feedbackText, setFeedbackText] = useState('');
   const [mode, setMode] = useState<'feedback' | 'bug'>('feedback');
   const copy = COPY[activeLanguage];
+  const isEn = activeLanguage === 'en';
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      <div className="hidden lg:block">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-          {copy.navAbout}
-        </h1>
-        <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
-          NawakAi v{APP_CURRENT_VERSION} · Android 17 Material You &amp; Material 3 Expressive.
-        </p>
+    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+      <div className="pt-2 pb-1 px-3 flex flex-col items-center text-center space-y-3">
+        <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl font-bold tracking-tight">NawakAi</h1>
+          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm max-w-md leading-relaxed">
+            {isEn
+              ? 'Personal AI assistant & creative studio crafted for fast, calm, and responsive daily productivity.'
+              : 'Asisten AI pribadi dan ruang kreasi untuk percakapan, desain, serta pengembangan aplikasi yang ringan dan responsif.'}
+          </p>
+        </div>
       </div>
 
       <div
         style={{
           backgroundColor: 'var(--md-surface-container-low)',
-          borderColor: 'var(--md-outline-variant)',
           color: 'var(--md-on-surface)',
         }}
-        className="p-6 rounded-[28px] border space-y-4 nawak-card-surface"
+        className="rounded-[26px] p-1.5 space-y-0.5"
       >
-        <h2 className="font-display font-bold text-base">Fitur Unggulan NawakAi</h2>
-        <ul
-          style={{ color: 'var(--md-on-surface-variant)' }}
-          className="space-y-2 text-sm list-disc pl-5"
+        <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
+          <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-[13.5px] font-medium">
+            Version
+          </span>
+          <span className="text-[13.5px] font-mono font-semibold tabular-nums">
+            v{APP_CURRENT_VERSION} ({APP_VERSION_CODE})
+          </span>
+        </div>
+        <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
+          <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-[13.5px] font-medium">
+            Application ID
+          </span>
+          <span className="text-[13px] font-mono">com.nawakai.fsw</span>
+        </div>
+        <a
+          href="https://github.com/itsmeferry/NawakAi"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            if (isNativeApp()) {
+              e.preventDefault();
+              void openExternalUrl('https://github.com/itsmeferry/NawakAi');
+            }
+          }}
+          className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3 nawak-row-interactive touch-manipulation"
         >
-          <li>NawakNgobrol, NawakStudio multi-file, dan NawakVoice 120Hz terintegrasi.</li>
-          <li>Nawak Clone dengan pipeline 11-tahap otomatis dari Recon hingga Deploy.</li>
-          <li>Material You Dynamic Color Android 17 (API 37), 34 gaya ikon &amp; 10 Bahasa Pintar.</li>
-        </ul>
+          <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-[13.5px] font-medium">
+            Owner
+          </span>
+          <span
+            style={{ color: 'var(--md-primary)' }}
+            className="text-[13.5px] font-semibold inline-flex items-center gap-1.5"
+          >
+            <span>itsmeferry</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </span>
+        </a>
+      </div>
+
+      <div className="flex justify-center">
         <button
           type="button"
           onClick={replayOnboarding}
           style={{
-            borderColor: 'var(--md-outline-variant)',
+            backgroundColor: 'var(--md-surface-container-low)',
             color: 'var(--md-on-surface)',
           }}
-          className="min-h-[42px] px-4 rounded-xl border text-xs font-medium nawak-row-interactive m3-transition m3-pressable"
+          className="min-h-[42px] px-5 rounded-full text-xs font-semibold nawak-row-interactive m3-transition m3-pressable"
         >
           {copy.onboardingReplayTitle}
         </button>

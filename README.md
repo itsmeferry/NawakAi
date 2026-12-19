@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.39-beta` (Build `72`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.40-beta` (Build `73`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.39-beta` / Build `72`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.40-beta` / Build `73`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,10 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.40-beta (Build 73)
+
+- **Redesign Tentang NawakAi, Notifikasi Update Android & Perbaikan Navigasi LIFO (`SettingsViews.tsx`, `NawakSystemPlugin.kt`, `nativeBridge.ts`, `AppContext.tsx`, `AppShell.tsx`, `StudioWorkspaceView.tsx`, `StudioView.tsx`, `index.css`):** Meredesain halaman **Tentang NawakAi** bergaya bersih tanpa daftar kartu *Fitur Unggulan NawakAi* (deskripsi terpusat, kartu info ringkas 3 baris `Version` / `Application ID: com.nawakai.fsw` / `Owner: itsmeferry`, kartu **App Updates** lengkap dengan checklist *Apa yang Baru* & tombol penuh), mengirim notifikasi Android OS tray saat update terdeteksi plus progres unduhan APK real-time `0%–100%` di notification bar (`CHANNEL_APP_UPDATES`), menghapus garis pemisah antar item di kartu Pengaturan & Profil dengan sudut membulat lembut, menjaga header **Pengaturan** tetap simetris di tengah, mengubah searchbar **Cari pengaturan** menjadi statis di dalam alur scroll, memindahkan proyek Studio yang disematkan ke bagian **Disematkan** tanpa duplikasi, menghapus popup toast global, serta mengaudit **LIFO swipe-back / tombol Back** di seluruh modal, sheet, drawer, dan preview.
 
 ## Pembaruan Terbaru v0.11.39-beta (Build 72)
 

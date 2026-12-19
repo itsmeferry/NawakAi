@@ -1035,14 +1035,58 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     setUndoStackCount((undoStackByProjectRef.current[project.id] ?? []).length);
   }, [project.id]);
 
-  // Predictive Back returns smoothly from full-screen Preview to Chat (restoring header)
+  // Strict LIFO Predictive Back: close topmost modal/sheet/drawer/menu before returning from Preview to Chat
   useEffect(() => {
-    if (pane !== 'preview') return;
+    const hasOverlay =
+      newFileModal ||
+      renameModalOpen ||
+      deleteConfirmOpen ||
+      buildModalOpen ||
+      filesDrawerOpen ||
+      studioMenuOpen ||
+      pane === 'preview';
+    if (!hasOverlay) return;
     return registerBackInterceptor(() => {
-      setPane('chat');
-      return true;
+      if (newFileModal) {
+        setNewFileModal(false);
+        return true;
+      }
+      if (renameModalOpen) {
+        setRenameModalOpen(false);
+        return true;
+      }
+      if (deleteConfirmOpen) {
+        setDeleteConfirmOpen(false);
+        return true;
+      }
+      if (buildModalOpen) {
+        setBuildModalOpen(false);
+        return true;
+      }
+      if (filesDrawerOpen) {
+        setFilesDrawerOpen(false);
+        return true;
+      }
+      if (studioMenuOpen) {
+        setStudioMenuOpen(false);
+        return true;
+      }
+      if (pane === 'preview') {
+        setPane('chat');
+        return true;
+      }
+      return false;
     });
-  }, [pane, registerBackInterceptor]);
+  }, [
+    newFileModal,
+    renameModalOpen,
+    deleteConfirmOpen,
+    buildModalOpen,
+    filesDrawerOpen,
+    studioMenuOpen,
+    pane,
+    registerBackInterceptor,
+  ]);
 
   const handleUndoLastFileEdit = useCallback(() => {
     const stack = undoStackByProjectRef.current[project.id] ?? [];

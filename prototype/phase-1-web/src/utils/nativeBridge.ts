@@ -38,6 +38,11 @@ interface NawakSystemBridgePlugin {
     version: string;
     expectedBytes?: number;
   }): Promise<{ started: boolean; status: string }>;
+  notifyAppUpdateAvailable(opts: {
+    version: string;
+    title?: string;
+    body?: string;
+  }): Promise<{ posted: boolean }>;
   startSpeechDictation(opts: { lang: string }): Promise<{ started: boolean; reason?: string }>;
   stopSpeechDictation(): Promise<{ stopped: boolean }>;
   speakText(opts: {
@@ -407,6 +412,38 @@ export async function triggerHapticLight(disabled = false): Promise<void> {
   } catch {
     // Ignore haptic failures on devices without vibrator
   }
+}
+
+export async function notifyAppUpdateAvailable(opts: {
+  version: string;
+  title?: string;
+  body?: string;
+}): Promise<boolean> {
+  const cleanVer = opts.version.trim().replace(/^v/i, '');
+  const title = opts.title?.trim() || `Update NawakAi v${cleanVer} tersedia`;
+  const body =
+    opts.body?.trim() || 'Ketuk untuk mengunduh & memasang APK terbaru dari GitHub Releases.';
+  if (isNativeApp()) {
+    try {
+      const res = await NawakSystemBridge.notifyAppUpdateAvailable({
+        version: cleanVer,
+        title,
+        body,
+      });
+      return Boolean(res?.posted);
+    } catch {
+      return false;
+    }
+  }
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 export async function downloadAndInstallUpdateApk(opts: {

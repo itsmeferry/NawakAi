@@ -98,11 +98,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     setDraftComposerText,
     previewArtifact,
     setPreviewArtifact,
-    toastMessage,
     tasks,
     showToast,
     settings,
     updateSettings,
+    registerBackInterceptor,
   } = useApp();
 
   const [pinnedExpanded, setPinnedExpanded] = useState(false);
@@ -250,6 +250,26 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     window.addEventListener('keydown', onLocalEscape);
     return () => window.removeEventListener('keydown', onLocalEscape);
   }, [renameModal, convMenu, globalSearchOpen]);
+
+  useEffect(() => {
+    if (!renameModal && !convMenu && !globalSearchOpen) return;
+    return registerBackInterceptor(() => {
+      if (renameModal) {
+        setRenameModal(null);
+        return true;
+      }
+      if (convMenu) {
+        setConvMenu(null);
+        return true;
+      }
+      if (globalSearchOpen) {
+        setGlobalSearchOpen(false);
+        setGlobalSearchQuery('');
+        return true;
+      }
+      return false;
+    });
+  }, [renameModal, convMenu, globalSearchOpen, registerBackInterceptor]);
 
   useEffect(() => {
     if (!globalSearchOpen) {
@@ -428,9 +448,25 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     [activeConversations]
   );
 
-  const visiblePinnedConversations = useMemo(
-    () => (pinnedExpanded ? pinnedConversations : pinnedConversations.slice(0, 3)),
-    [pinnedConversations, pinnedExpanded]
+  const pinnedStudioProjects = useMemo(
+    () =>
+      projects.filter(
+        (p) => !p.archived && p.pinned && (p.files.length > 0 || p.goal.trim().length > 0)
+      ),
+    [projects]
+  );
+
+  const pinnedItems = useMemo(
+    () => [
+      ...pinnedConversations.map((conv) => ({ kind: 'conv' as const, id: conv.id, conv })),
+      ...pinnedStudioProjects.map((proj) => ({ kind: 'studio' as const, id: proj.id, proj })),
+    ],
+    [pinnedConversations, pinnedStudioProjects]
+  );
+
+  const visiblePinnedItems = useMemo(
+    () => (pinnedExpanded ? pinnedItems : pinnedItems.slice(0, 3)),
+    [pinnedItems, pinnedExpanded]
   );
 
   const recentConversations = useMemo(
@@ -441,8 +477,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const recentStudioProjects = useMemo(
     () =>
       projects
-        .filter((p) => !p.archived && (p.files.length > 0 || p.goal.trim().length > 0))
-        .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+        .filter((p) => !p.archived && !p.pinned && (p.files.length > 0 || p.goal.trim().length > 0))
         .slice(0, 12),
     [projects]
   );
@@ -905,8 +940,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           })}
         </nav>
 
-        {/* Disematkan (Pinned Conversations — Collapsible Max 3) */}
-        {pinnedConversations.length > 0 && (
+        {/* Disematkan (Pinned Conversations & Studio Projects — Collapsible Max 3) */}
+        {pinnedItems.length > 0 && (
           <div
             style={{ borderColor: 'var(--md-divider)' }}
             className="pt-4 border-t space-y-1"
@@ -918,12 +953,81 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               {t.pinnedSection}
             </div>
             <div className="space-y-0.5">
-              {visiblePinnedConversations.map((conv) => {
+              {visiblePinnedItems.map((entry) => {
+                if (entry.kind === 'studio') {
+                  const proj = entry.proj;
+                  const isSelected =
+                    route === 'studio' &&
+                    studioViewMode === 'workspace' &&
+                    activeProjectId === proj.id;
+                  return (
+                    <button
+                      key={`studio:${proj.id}`}
+                      type="button"
+                      onPointerDown={(e) =>
+                        startLongPress(e, { id: proj.id, title: proj.name, pinned: true }, 'studio')
+                      }
+                      onPointerMove={moveLongPress}
+                      onPointerUp={clearLongPressTimer}
+                      onPointerCancel={clearLongPressTimer}
+                      onPointerLeave={clearLongPressTimer}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const vh = window.innerHeight || 800;
+                        const placeAbove = rect.bottom > vh - 260;
+                        void triggerHapticLight(reducedMotion);
+                        setConvMenu({
+                          kind: 'studio',
+                          id: proj.id,
+                          title: proj.name,
+                          pinned: true,
+                          top: placeAbove ? Math.max(16, rect.top - 8) : Math.min(vh - 240, rect.bottom + 6),
+                          left: Math.max(12, Math.min(rect.left + 8, Math.max(12, drawerWidth - 236))),
+                          placeAbove,
+                        });
+                      }}
+                      onClick={() => {
+                        if (longPressTriggeredRef.current) {
+                          longPressTriggeredRef.current = false;
+                          return;
+                        }
+                        void triggerHapticLight(reducedMotion);
+                        setActiveProjectId(proj.id);
+                        navigate('studio');
+                        setStudioViewMode('workspace');
+                      }}
+                      style={
+                        isSelected
+                          ? {
+                              backgroundColor: 'var(--md-surface-container-highest)',
+                              color: 'var(--md-on-surface)',
+                              fontWeight: 500,
+                            }
+                          : { color: 'var(--md-on-surface)' }
+                      }
+                      className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
+                        isSelected ? '' : 'nawak-row-interactive'
+                      } ${longPressConvId === `studio:${proj.id}` ? 'nawak-longpress-active' : ''}`}
+                    >
+                      <Layers
+                        style={{ color: 'var(--md-primary)' }}
+                        className="w-3.5 h-3.5 shrink-0 opacity-85"
+                      />
+                      <span className="truncate flex-1">{proj.name}</span>
+                      <Pin
+                        aria-label={t.pinLabel}
+                        className="w-3 h-3 shrink-0 opacity-55"
+                      />
+                    </button>
+                  );
+                }
+                const conv = entry.conv;
                 const isSelected = route === 'ngobrol' && activeConversationId === conv.id;
                 const isGenerating = Boolean(generatingByConvId[conv.id]);
                 return (
                   <button
-                    key={conv.id}
+                    key={`conv:${conv.id}`}
                     type="button"
                     onPointerDown={(e) => startLongPress(e, conv)}
                     onPointerMove={moveLongPress}
@@ -982,7 +1086,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 );
               })}
 
-              {pinnedConversations.length > 3 && (
+              {pinnedItems.length > 3 && (
                 <button
                   type="button"
                   onClick={() => setPinnedExpanded((prev) => !prev)}
@@ -995,8 +1099,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                         ? 'Show less'
                         : 'Tampilkan lebih sedikit'
                       : isEnUi
-                        ? `Show more (${pinnedConversations.length - 3})`
-                        : `Lihat selengkapnya (${pinnedConversations.length - 3})`}
+                        ? `Show more (${pinnedItems.length - 3})`
+                        : `Lihat selengkapnya (${pinnedItems.length - 3})`}
                   </span>
                 </button>
               )}
@@ -1164,12 +1268,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       className="w-3.5 h-3.5 shrink-0 opacity-85"
                     />
                     <span className="truncate flex-1">{proj.name}</span>
-                    {proj.pinned && (
-                      <Pin
-                        aria-label={t.pinLabel}
-                        className="w-3 h-3 shrink-0 opacity-55"
-                      />
-                    )}
                   </button>
                 );
               })}
@@ -2195,28 +2293,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 )}
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Global Toast */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            key={toastMessage}
-            role="status"
-            initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.96 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            style={{
-              backgroundColor: 'var(--md-inverse-surface)',
-              color: 'var(--md-inverse-on-surface)',
-              bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)',
-            }}
-            className="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-medium shadow-lg max-w-[90vw] text-center"
-          >
-            {toastMessage}
           </motion.div>
         )}
       </AnimatePresence>

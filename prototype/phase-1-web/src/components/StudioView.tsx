@@ -73,6 +73,7 @@ export const StudioView: React.FC = () => {
     route,
     navigate,
     showToast,
+    registerBackInterceptor,
   } = useApp();
 
   const t = COPY[activeLanguage];
@@ -141,6 +142,55 @@ export const StudioView: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [wizardOpen, newFileModal, studioSheetOpen, openStudioMenu]);
+
+  useEffect(() => {
+    if (
+      !openStudioMenu &&
+      !newFileModal &&
+      !studioSheetOpen &&
+      !wizardOpen &&
+      !archiveModalOpen &&
+      !cameraModalOpen
+    ) {
+      return;
+    }
+    return registerBackInterceptor(() => {
+      if (cameraModalOpen) {
+        setCameraModalOpen(false);
+        return true;
+      }
+      if (archiveModalOpen) {
+        setArchiveModalOpen(false);
+        return true;
+      }
+      if (openStudioMenu) {
+        setOpenStudioMenu(false);
+        return true;
+      }
+      if (newFileModal) {
+        setNewFileModal(false);
+        return true;
+      }
+      if (studioSheetOpen) {
+        setStudioSheetOpen(false);
+        setStudioSheetSubPanel('none');
+        return true;
+      }
+      if (wizardOpen) {
+        setWizardOpen(false);
+        return true;
+      }
+      return false;
+    });
+  }, [
+    openStudioMenu,
+    newFileModal,
+    studioSheetOpen,
+    wizardOpen,
+    archiveModalOpen,
+    cameraModalOpen,
+    registerBackInterceptor,
+  ]);
 
   useEffect(() => {
     if (draftComposerText) {

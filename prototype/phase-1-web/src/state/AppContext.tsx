@@ -74,6 +74,7 @@ import {
   queryAvailableAudioDevices,
   selectAudioOutputDevice,
   downloadAndInstallUpdateApk,
+  notifyAppUpdateAvailable,
   OtaDownloadProgressEvent,
   setHapticFeedbackEnabled,
   subscribeAppResume,
@@ -623,6 +624,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ]);
   const [selectedAudioDeviceId, setSelectedAudioDeviceId] = useState<string>('default-speaker');
   const backInterceptorsRef = useRef<Set<() => boolean>>(new Set());
+  const [backInterceptorCount, setBackInterceptorCount] = useState(0);
+  const routeHistoryRef = useRef<RouteId[]>([]);
 
   const [imagesHubDraft, setImagesHubDraft] = useState<ImagesHubDraftState>(() => {
     try {
@@ -753,8 +756,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const registerBackInterceptor = (handler: () => boolean) => {
     backInterceptorsRef.current.add(handler);
+    setBackInterceptorCount(backInterceptorsRef.current.size);
     return () => {
       backInterceptorsRef.current.delete(handler);
+      setBackInterceptorCount(backInterceptorsRef.current.size);
     };
   };
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
@@ -1077,15 +1082,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.clearTimeout(tid);
   }, [persisted]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  const showToast = (_msg: string) => {
+    // Global floating capsule toast disabled per v0.11.40-beta UX polish.
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
       toastTimerRef.current = null;
-      setToastMessage(null);
-    }, 2800);
+    }
+    setToastMessage(null);
   };
 
   const navigate = (nextRoute: RouteId) => {
@@ -1095,6 +1098,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (nextRoute === 'studio') {
       setStudioViewMode('list');
     }
+    if (nextRoute === 'home') {
+      routeHistoryRef.current = [];
+    } else if (nextRoute !== route) {
+      const stack = routeHistoryRef.current;
+      if (stack[stack.length - 1] !== route) {
+        stack.push(route);
+        if (stack.length > 24) {
+          stack.shift();
+        }
+      }
+    }
     setRoute(nextRoute);
     setDrawerOpen(false);
   };
@@ -1103,6 +1117,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (hideKeyboardIfOpen()) {
       return true;
     }
+    // 1. Active bottom sheet / modal / viewer / picker / lightbox (LIFO order)
     const interceptors = Array.from(backInterceptorsRef.current);
     for (let i = interceptors.length - 1; i >= 0; i -= 1) {
       if (interceptors[i]()) {
@@ -1117,6 +1132,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAccountSheetOpen(false);
       return true;
     }
+    // 2. App Drawer
     if (drawerOpen) {
       setDrawerOpen(false);
       return true;
@@ -1128,6 +1144,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return false;
     }
+    // 3. In-route sub-views (Settings detail, Studio workspace)
     if (route === 'settings' && settingsDetailOpen) {
       setSettingsDetailOpen(false);
       return true;
@@ -1136,6 +1153,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setStudioViewMode('list');
       return true;
     }
+    // 4. Return to previous route from history stack
+    while (routeHistoryRef.current.length > 0) {
+      const prevRoute = routeHistoryRef.current.pop()!;
+      if (prevRoute !== route) {
+        setRoute(prevRoute);
+        return true;
+      }
+    }
+    // 5. Fallback from sub-tab to Home root; only Home root exits app
     if (route !== 'home') {
       setRoute('home');
       return true;
@@ -1147,6 +1173,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   goBackRef.current = goBack;
 
   const isAtRoot =
+    backInterceptorCount === 0 &&
     !previewArtifact &&
     !accountSheetOpen &&
     !drawerOpen &&
@@ -1154,29 +1181,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? route === 'home' && !settingsDetailOpen && studioViewMode === 'list'
       : persisted.onboarding.currentStep === 0);
 
-  const navSnapshotRef = useRef({
-    isAtRoot,
-    previewArtifact,
-    accountSheetOpen,
-    drawerOpen,
-    onboardingCompleted: persisted.onboarding.completed,
-    onboardingStep: persisted.onboarding.currentStep,
-    route,
-    settingsDetailOpen,
-    studioViewMode,
-  });
-
-  navSnapshotRef.current = {
-    isAtRoot,
-    previewArtifact,
-    accountSheetOpen,
-    drawerOpen,
-    onboardingCompleted: persisted.onboarding.completed,
-    onboardingStep: persisted.onboarding.currentStep,
-    route,
-    settingsDetailOpen,
-    studioViewMode,
-  };
+  const isAtRootRef = useRef(isAtRoot);
+  isAtRootRef.current = isAtRoot;
 
   useEffect(() => {
     if (typeof window === 'undefined' || isNativeApp()) return;
@@ -1190,51 +1196,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (typeof window === 'undefined' || isNativeApp()) return;
 
     const handlePopState = () => {
-      const snap = navSnapshotRef.current;
-      if (snap.isAtRoot) {
-        guardPushedRef.current = false;
-        return;
-      }
-
-      let willStillHaveBack = false;
-      if (snap.previewArtifact) {
-        setPreviewArtifact(null);
-        willStillHaveBack =
-          snap.accountSheetOpen ||
-          snap.drawerOpen ||
-          (!snap.onboardingCompleted
-            ? snap.onboardingStep > 0
-            : snap.route !== 'home' || snap.settingsDetailOpen || snap.studioViewMode === 'workspace');
-      } else if (snap.accountSheetOpen) {
-        setAccountSheetOpen(false);
-        willStillHaveBack =
-          snap.drawerOpen ||
-          (!snap.onboardingCompleted
-            ? snap.onboardingStep > 0
-            : snap.route !== 'home' || snap.settingsDetailOpen || snap.studioViewMode === 'workspace');
-      } else if (snap.drawerOpen) {
-        setDrawerOpen(false);
-        willStillHaveBack = !snap.onboardingCompleted
-          ? snap.onboardingStep > 0
-          : snap.route !== 'home' || snap.settingsDetailOpen || snap.studioViewMode === 'workspace';
-      } else if (!snap.onboardingCompleted) {
-        if (snap.onboardingStep > 0) {
-          const nextStep = snap.onboardingStep - 1;
-          updateOnboarding({ currentStep: nextStep });
-          willStillHaveBack = nextStep > 0;
-        }
-      } else if (snap.route === 'settings' && snap.settingsDetailOpen) {
-        setSettingsDetailOpen(false);
-        willStillHaveBack = true;
-      } else if (snap.route === 'studio' && snap.studioViewMode === 'workspace') {
-        setStudioViewMode('list');
-        willStillHaveBack = true;
-      } else if (snap.route !== 'home') {
-        setRoute('home');
-        willStillHaveBack = false;
-      }
-
-      if (willStillHaveBack) {
+      const handled = goBackRef.current();
+      if (handled) {
         window.history.pushState({ nawakGuard: true }, '');
         guardPushedRef.current = true;
       } else {
@@ -1526,30 +1489,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       if (isNewer) {
         setUpdateBannerDismissed(false);
+        void notifyAppUpdateAvailable({
+          version: latestClean,
+          title: `Update NawakAi v${latestClean} tersedia`,
+          body: 'Ketuk untuk membuka aplikasi dan mengunduh APK terbaru dari GitHub Releases.',
+        });
         const willAutoDownloadSilently =
           !manual && isNativeApp() && Boolean(info.apkDownloadUrl);
         if (willAutoDownloadSilently && autoOtaStartedRef.current !== latestClean) {
           autoOtaStartedRef.current = latestClean;
           void triggerApkDownloadInstall(info, true);
-        } else if (manual) {
-          showToast(`Pembaruan NawakAi v${latestClean} tersedia!`);
         }
-        if (
-          !willAutoDownloadSilently &&
-          persisted.settings.notificationsEnabled &&
-          typeof Notification !== 'undefined' &&
-          Notification.permission === 'granted'
-        ) {
-          try {
-            new Notification(`Update NawakAi v${latestClean} tersedia`, {
-              body: 'Ketuk untuk mengunduh APK terbaru dari GitHub Releases.',
-            });
-          } catch {
-            // Ignore notification errors in restricted iframes
-          }
-        }
-      } else if (manual) {
-        showToast(`Anda sudah memakai versi terbaru (${APP_CURRENT_VERSION}).`);
       }
     } catch {
       setUpdateStatusLabel('Gagal memeriksa GitHub Releases');

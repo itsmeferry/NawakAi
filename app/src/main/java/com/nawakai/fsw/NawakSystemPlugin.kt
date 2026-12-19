@@ -116,16 +116,98 @@ class NawakSystemPlugin : Plugin() {
         progress: Int,
         downloadedBytes: Long = 0L,
         totalBytes: Long = 0L,
-        message: String = ""
+        message: String = "",
+        versionLabel: String = "",
+        installPendingIntent: PendingIntent? = null
     ) {
+        val clampedProgress = progress.coerceIn(0, 100)
         val data = JSObject().apply {
             put("status", status)
-            put("progress", progress.coerceIn(0, 100))
+            put("progress", clampedProgress)
             put("downloadedBytes", downloadedBytes)
             put("totalBytes", totalBytes)
             put("message", message)
         }
         notifyListeners("otaDownloadProgress", data)
+
+        val cleanVer = versionLabel.trim().removePrefix("v").ifEmpty { "terbaru" }
+        when (status) {
+            "downloading" -> {
+                val sizeInfo = if (totalBytes > 0L) {
+                    val dlMb = downloadedBytes / (1024.0 * 1024.0)
+                    val totalMb = totalBytes / (1024.0 * 1024.0)
+                    String.format(Locale.US, "%.1f / %.1f MB", dlMb, totalMb)
+                } else {
+                    message.ifEmpty { "Mengunduh pembaruan..." }
+                }
+                postNotification(
+                    id = OTA_NOTIFICATION_ID,
+                    channelId = CHANNEL_APP_UPDATES,
+                    title = "Mengunduh NawakAi v$cleanVer ($clampedProgress%)",
+                    body = sizeInfo,
+                    progress = clampedProgress,
+                    max = 100,
+                    ongoing = true,
+                    contentIntentOverride = installPendingIntent
+                )
+            }
+            "installing" -> {
+                postNotification(
+                    id = OTA_NOTIFICATION_ID,
+                    channelId = CHANNEL_APP_UPDATES,
+                    title = "NawakAi v$cleanVer siap dipasang (100%)",
+                    body = "Unduhan selesai. Ketuk untuk membuka pemasang aplikasi.",
+                    progress = 0,
+                    max = 0,
+                    ongoing = false,
+                    contentIntentOverride = installPendingIntent
+                )
+            }
+            "permission_required" -> {
+                postNotification(
+                    id = OTA_NOTIFICATION_ID,
+                    channelId = CHANNEL_APP_UPDATES,
+                    title = "NawakAi v$cleanVer selesai diunduh",
+                    body = "Izinkan pemasangan dari sumber ini untuk memasang APK.",
+                    progress = 0,
+                    max = 0,
+                    ongoing = false,
+                    contentIntentOverride = installPendingIntent
+                )
+            }
+            "error" -> {
+                postNotification(
+                    id = OTA_NOTIFICATION_ID,
+                    channelId = CHANNEL_APP_UPDATES,
+                    title = "Unduhan NawakAi v$cleanVer gagal",
+                    body = message.ifEmpty { "Terjadi gangguan jaringan saat mengunduh APK." },
+                    progress = 0,
+                    max = 0,
+                    ongoing = false
+                )
+            }
+        }
+    }
+
+    @PluginMethod
+    fun notifyAppUpdateAvailable(call: PluginCall) {
+        val rawVersion = call.getString("version")?.trim().orEmpty().removePrefix("v")
+        val title = call.getString("title")?.trim().orEmpty().ifEmpty {
+            if (rawVersion.isNotEmpty()) "Update NawakAi v$rawVersion tersedia" else "Update NawakAi tersedia"
+        }
+        val body = call.getString("body")?.trim().orEmpty().ifEmpty {
+            "Versi terbaru siap diunduh dan dipasang dari GitHub Releases."
+        }
+        val posted = postNotification(
+            id = OTA_AVAILABLE_NOTIFICATION_ID,
+            channelId = CHANNEL_APP_UPDATES,
+            title = title,
+            body = body,
+            progress = 0,
+            max = 0,
+            ongoing = false
+        )
+        call.resolve(JSObject().apply { put("posted", posted) })
     }
 
     @PluginMethod
@@ -157,7 +239,14 @@ class NawakSystemPlugin : Plugin() {
                         }
                     }
 
-                    emitOtaProgress("downloading", 0, 0L, expectedBytes, "Menghubungkan ke GitHub Releases...")
+                    emitOtaProgress(
+                        "downloading",
+                        0,
+                        0L,
+                        expectedBytes,
+                        "Menghubungkan ke GitHub Releases...",
+                        versionLabel
+                    )
 
                     var currentUrl = rawUrl
                     var conn: HttpURLConnection? = null
@@ -219,7 +308,8 @@ class NawakSystemPlugin : Plugin() {
                                             pct,
                                             downloaded,
                                             totalLen,
-                                            "Mengunduh pembaruan ($pct%)..."
+                                            "Mengunduh pembaruan ($pct%)...",
+                                            versionLabel
                                         )
                                     }
                                 }
@@ -253,7 +343,8 @@ class NawakSystemPlugin : Plugin() {
                         100,
                         targetFile.length(),
                         targetFile.length(),
-                        "Izinkan pemasangan dari sumber ini untuk memasang APK."
+                        "Izinkan pemasangan dari sumber ini untuk memasang APK.",
+                        versionLabel
                     )
                     if (act != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         act.runOnUiThread {
@@ -279,21 +370,30 @@ class NawakSystemPlugin : Plugin() {
                     targetFile
                 )
 
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(contentUri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val installPendingIntent = PendingIntent.getActivity(
+                    context,
+                    OTA_NOTIFICATION_ID,
+                    installIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+
                 emitOtaProgress(
                     "installing",
                     100,
                     targetFile.length(),
                     targetFile.length(),
-                    "Membuka pemasang aplikasi..."
+                    "Membuka pemasang aplikasi...",
+                    versionLabel,
+                    installPendingIntent
                 )
 
                 if (act != null) {
                     act.runOnUiThread {
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(contentUri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
                         act.startActivity(installIntent)
                     }
                 }
@@ -304,7 +404,7 @@ class NawakSystemPlugin : Plugin() {
                 })
             } catch (e: Exception) {
                 val msg = e.message ?: "Gagal mengunduh pembaruan APK."
-                emitOtaProgress("error", 0, 0L, 0L, msg)
+                emitOtaProgress("error", 0, 0L, 0L, msg, versionLabel)
                 call.reject(msg)
             }
         }
@@ -1026,8 +1126,17 @@ class NawakSystemPlugin : Plugin() {
         ).apply {
             description = "Pintasan percakapan mengambang NawakAi"
         }
+        val updatesChannel = NotificationChannel(
+            CHANNEL_APP_UPDATES,
+            "Pembaruan Aplikasi NawakAi",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Notifikasi rilis baru dan progres unduhan APK NawakAi"
+            setSound(null, null)
+        }
         manager.createNotificationChannel(liveChannel)
         manager.createNotificationChannel(bubbleChannel)
+        manager.createNotificationChannel(updatesChannel)
     }
 
     private fun postNotification(
@@ -1037,7 +1146,8 @@ class NawakSystemPlugin : Plugin() {
         body: String,
         progress: Int,
         max: Int,
-        ongoing: Boolean
+        ongoing: Boolean,
+        contentIntentOverride: PendingIntent? = null
     ): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -1049,15 +1159,17 @@ class NawakSystemPlugin : Plugin() {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return false
 
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val pendingIntent = contentIntentOverride ?: run {
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            PendingIntent.getActivity(
+                context,
+                id,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            id,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.nawakai_v4_mascot_tintable)
@@ -1250,6 +1362,9 @@ class NawakSystemPlugin : Plugin() {
     companion object {
         private const val CHANNEL_LIVE_UPDATES = "nawak_live_updates"
         private const val CHANNEL_BUBBLES = "nawak_chat_bubbles"
+        private const val CHANNEL_APP_UPDATES = "nawak_app_updates"
         private const val BUBBLE_NOTIFICATION_ID = 4200
+        private const val OTA_AVAILABLE_NOTIFICATION_ID = 4201
+        private const val OTA_NOTIFICATION_ID = 4202
     }
 }

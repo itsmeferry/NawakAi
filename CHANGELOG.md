@@ -26,6 +26,22 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.40-beta] - 2026-12-19
+
+### Changed
+- **Redesign Halaman Tentang NawakAi + Notifikasi Update APK Android (`SettingsViews.tsx`, `NawakSystemPlugin.kt`, `nativeBridge.ts`, `AppContext.tsx`):**
+  - Menyederhanakan tampilan **Tentang NawakAi** (termasuk `AboutHelpView`) meniru gaya bersih About NASHIRA: deskripsi singkat terpusat tanpa daftar kartu *Fitur Unggulan NawakAi*, kartu info ringkas 3 baris (`Version`, `Application ID: com.nawakai.fsw`, dan `Owner: itsmeferry` ke GitHub), serta 1 kartu **App Updates (Update APK)** berisi status pill, versi terpasang, waktu *Last checked*, kotak checklist *Apa yang Baru*, dan 1 tombol utama penuh (*Periksa Update Sekarang* / *Unduh & Pasang*).
+  - Mengirim notifikasi native Android OS tray (`CHANNEL_APP_UPDATES`) langsung saat update APK baru terdeteksi serta menampilkan progres unduhan real-time `0%–100%` hingga status siap pasang di notification bar HP.
+- **Menu Pengaturan Bersih, Header Simetris & Searchbar Statis (`SettingsViews.tsx`, `index.css`):**
+  - Menghapus seluruh garis pemisah (`border-t`) antar item di dalam kartu grup Pengaturan dan Profil, menggunakan padding lembut (`p-1.5 space-y-0.5`), sudut `rounded-2xl` / `rounded-[26px]`, dan efek tekan membulat halus.
+  - Menjaga judul pill **Pengaturan** tetap persis di tengah (`grid-cols-[40px_minmax(0,1fr)_40px]`, `whitespace-nowrap`) dan memindahkan searchbar **Cari pengaturan** menjadi statis di dalam alur scroll (menghapus `fixed inset-x-0` & `md:sticky md:bottom-0`).
+
+### Fixed
+- **Proyek Studio Tersemat Masuk ke "Disematkan" (`AppShell.tsx`):** Menggabungkan obrolan tersemat dan proyek Studio dengan `pinned === true` ke dalam bagian **Disematkan** (ikon `Layers` + menu long-press yang sama, batas lipat maksimal 3), serta mengecualikannya dari bagian **Studio** agar tidak duplikat.
+- **Audit Menyeluruh LIFO Swipe-Back / Tombol Back (`AppContext.tsx`, `AppShell.tsx`, `StudioWorkspaceView.tsx`, `StudioView.tsx`, `SettingsViews.tsx`):** Menambahkan stack riwayat rute (`routeHistoryRef`), menghubungkan `handlePopState` ke `goBack()`, dan mendaftarkan interceptor LIFO untuk seluruh modal/sheet/drawer/menu (termasuk **Berkas Proyek**, modal *Settings/Profile*, menu *Studio*, pencarian global, dan pratinjau penuh).
+- **Menghapus Global Toast Popup (`AppShell.tsx`, `AppContext.tsx`):** Menghapus kapsul `toastMessage` mengambang dari UI global dan mempertahankan `showToast` sebagai no-op aman.
+- **Release & Verifikasi:** Bump versi `0.11.39-beta` (`72`) -> `0.11.40-beta` (`73`) dengan tetap mempertahankan OLED `#000000`, `#1e1f20`, tombol `+` terpisah 56px, Voice di header atas, Enter = baris baru di HP, splash CSS GPU, dan konfigurasi R8 aman (`android.enableR8.fullMode=false`, `isShrinkResources=false`).
+
 ## [0.11.39-beta] - 2026-12-19
 
 ### Fixed

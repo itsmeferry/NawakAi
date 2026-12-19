@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.39-beta Image @style Routing, Payload & Release Parity', () => {
-  it('exposes bumped v0.11.39-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.39-beta');
-    assert.equal(APP_VERSION_CODE, 72);
+describe('NawakAi v0.11.40-beta About Redesign, Updates & LIFO Back Parity', () => {
+  it('exposes bumped v0.11.40-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.40-beta');
+    assert.equal(APP_VERSION_CODE, 73);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
