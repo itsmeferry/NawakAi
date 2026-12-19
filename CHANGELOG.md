@@ -26,6 +26,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.36-beta] - 2026-12-18
+
+### Fixed
+- **Live React JSX/TSX Studio Preview Runner (`reactPreviewRunner.ts`, `StudioPreviewStage.tsx`, `StudioWorkspaceView.tsx`, `studioContext.ts`):**
+  - Menghilangkan fallback mockup palsu (`KOMPONEN AKTIF / Pratinjau Interaktif`) saat Studio menghasilkan komponen React `.jsx`/`.tsx`/`.js`.
+  - Menambahkan helper `isCompleteHtmlDocument`, `isReactComponentCode`, `transformReactSourceForPreview`, `buildReactPreviewHtml`, dan `resolveStudioPreviewHtml` dengan shim `window.React`, abaikan import CSS, `Proxy` SVG placeholder untuk `lucide-react` & pustaka ikon umum, serta konversi semua pola `export default`.
+  - Membungkus `srcDoc` dengan Tailwind CSS CDN, React 18 UMD, ReactDOM 18 UMD, `@babel/standalone`, **`ErrorBoundary`** + listener `window.onerror` / `unhandledrejection` jujur (serta pesan offline jelas jika CDN gagal), tanpa background putih paksa sehingga warna tema asli aplikasi (mis. `bg-amber-950`) tampil penuh edge-to-edge.
+  - Prioritas preview: **HTML lengkap → React JSX/TSX → fragmen HTML → fallback mockup (hanya bila benar-benar belum ada kode)**, dilengkapi sandbox `allow-scripts allow-forms allow-modals allow-popups` dan fingerprint remount otomatis saat kode berubah pada revisi multi-turn.
+- **Release & Verifikasi:** Bump versi `0.11.35-beta` (`68`) -> `0.11.36-beta` (`69`), tambah unit test lengkap untuk `reactPreviewRunner`, dan pertahankan seluruh lock sebelumnya termasuk full-screen preview header bersih, histori multi-turn + edit inkremental, OLED `#000000`, dan R8 aman.
+
 ## [0.11.35-beta] - 2026-12-18
 
 ### Fixed

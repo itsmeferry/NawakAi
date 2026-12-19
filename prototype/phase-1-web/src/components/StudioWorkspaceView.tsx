@@ -41,6 +41,7 @@ import { SPEECH_LOCALES } from '../utils/i18n';
 import { triggerHapticLight } from '../utils/nativeBridge';
 import { GeminiRichContent } from './GeminiRichContent';
 import { StudioPreviewStage } from './StudioPreviewStage';
+import { resolveStudioPreviewHtml } from '../utils/reactPreviewRunner';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
 import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 import {
@@ -311,11 +312,7 @@ function extractAndroidScreens(project: StudioProject): AndroidScreenSpec[] {
 }
 
 function buildPreviewHtml(project: StudioProject): string | null {
-  const htmlFile = project.files.find(
-    (f) => f.path.toLowerCase().endsWith('.html') && /<html|<body|<canvas|<div|<main|<section/i.test(f.content)
-  );
-  if (htmlFile) return htmlFile.content;
-  return null;
+  return resolveStudioPreviewHtml(project.files, project.name).html;
 }
 
 async function copyTextSafe(text: string): Promise<boolean> {

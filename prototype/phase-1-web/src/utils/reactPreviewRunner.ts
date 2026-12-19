@@ -1,0 +1,499 @@
+import type { StudioFile } from '../types/nawakai';
+
+const COMPLETE_HTML_RE = /<!doctype\s+html\b|<html[\s>]|<body[\s>]/i;
+const REACT_IMPORT_RE =
+  /\bimport\s+(?:React|\{[^}]*\}|\*\s+as\s+React)\s*(?:,\s*\{[^}]*\})?\s*from\s+['"]react['"]/i;
+const EXPORT_DEFAULT_RE = /\bexport\s+default\b/;
+const JSX_RETURN_RE = /\breturn\s*\(\s*<[A-Za-z!>]/;
+const REACT_DOM_RE = /\bReactDOM\s*\.\s*(?:createRoot|render)\b/;
+
+export function isCompleteHtmlDocument(code: string): boolean {
+  if (!code || typeof code !== 'string') return false;
+  return COMPLETE_HTML_RE.test(code);
+}
+
+export function isReactComponentCode(code: string): boolean {
+  if (!code || typeof code !== 'string') return false;
+  if (isCompleteHtmlDocument(code)) return false;
+  const trimmed = code.trim();
+  if (!trimmed) return false;
+
+  if (REACT_IMPORT_RE.test(trimmed)) return true;
+  if (REACT_DOM_RE.test(trimmed)) return true;
+  if (
+    EXPORT_DEFAULT_RE.test(trimmed) &&
+    (/(?:function|const|class)\s+[A-Z]/.test(trimmed) ||
+      /<\s*[A-Za-z][^>]*>/.test(trimmed))
+  ) {
+    return true;
+  }
+  if (JSX_RETURN_RE.test(trimmed)) return true;
+  return false;
+}
+
+export interface ReactTransformResult {
+  transformedCode: string;
+  defaultExportName: string | null;
+  shimmedIconLibraries: string[];
+  ignoredModules: string[];
+}
+
+function parseNamedBindings(specifierBlock: string): string[] {
+  return specifierBlock
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .filter((part) => !/^type\s+/.test(part))
+    .map((part) => part.replace(/\s+as\s+/g, ': '))
+    .filter(Boolean);
+}
+
+function isIconLibrary(source: string): boolean {
+  return (
+    source === 'lucide-react' ||
+    source.startsWith('lucide-react/') ||
+    source.startsWith('react-icons') ||
+    source.startsWith('@heroicons/') ||
+    source.startsWith('@tabler/icons-react') ||
+    source.startsWith('phosphor-react')
+  );
+}
+
+/**
+ * Strips/shims ES module imports & exports so React JSX/TSX code runs directly
+ * inside a sandboxed iframe using React 18 UMD + @babel/standalone.
+ */
+export function transformReactSourceForPreview(rawCode: string): ReactTransformResult {
+  const shimmedIconLibraries: string[] = [];
+  const ignoredModules: string[] = [];
+  const iconBindings: string[] = [];
+  const reactHookBindings: string[] = [];
+  let defaultExportName: string | null = null;
+
+  let code = (rawCode || '').replace(/\r\n/g, '\n');
+
+  // 1. Handle side-effect imports (CSS, fonts, unknown)
+  code = code.replace(/^\s*import\s+['"]([^'"]+)['"]\s*;?\s*$/gm, (_m, mod: string) => {
+    if (!/\.css(\?.*)?$/i.test(mod)) {
+      ignoredModules.push(mod);
+    }
+    return `/* CSS/side-effect module '${mod}' skipped in preview */`;
+  });
+
+  // 2. Handle all `import ... from 'module'` (single or multi-line)
+  code = code.replace(
+    /^\s*import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?\s*$/gm,
+    (_m, typeOnly: string | undefined, clause: string, mod: string) => {
+      if (typeOnly) return '';
+      const cleanClause = clause.replace(/\s+/g, ' ').trim();
+
+      // CSS module imports
+      if (/\.(css|scss|sass|less)(\?.*)?$/i.test(mod)) {
+        return `/* CSS import '${mod}' handled by Tailwind CDN */`;
+      }
+
+      // React / ReactDOM imports
+      if (mod === 'react') {
+        const namedMatch = cleanClause.match(/\{([^}]*)\}/);
+        if (namedMatch) {
+          reactHookBindings.push(...parseNamedBindings(namedMatch[1]));
+        }
+        return `/* react import shimmed to window.React */`;
+      }
+      if (mod === 'react-dom' || mod === 'react-dom/client') {
+        return `/* react-dom import shimmed to window.ReactDOM */`;
+      }
+
+      // Icon libraries (lucide-react, heroicons, react-icons, etc.)
+      if (isIconLibrary(mod)) {
+        if (!shimmedIconLibraries.includes(mod)) {
+          shimmedIconLibraries.push(mod);
+        }
+        const namedMatch = cleanClause.match(/\{([^}]*)\}/);
+        if (namedMatch) {
+          const parsed = parseNamedBindings(namedMatch[1]);
+          for (const binding of parsed) {
+            const [imported, local] = binding.includes(':')
+              ? binding.split(':').map((s) => s.trim())
+              : [binding, binding];
+            iconBindings.push(
+              `const ${local} = window.__NAWAK_ICON_PROXY__[${JSON.stringify(imported)}];`
+            );
+          }
+        }
+        return `/* icon library '${mod}' shimmed with SVG placeholders */`;
+      }
+
+      // Unknown third-party imports — strip safely & record name
+      if (!ignoredModules.includes(mod)) {
+        ignoredModules.push(mod);
+      }
+      return `/* module '${mod}' omitted in sandbox preview */`;
+    }
+  );
+
+  // 3. Transform exports
+  // export default async function Name(
+  code = code.replace(
+    /\bexport\s+default\s+async\s+function\s+([A-Za-z_$][\w$]*)/,
+    (_m, name: string) => {
+      defaultExportName = name;
+      return `async function ${name}`;
+    }
+  );
+  // export default function Name(
+  code = code.replace(
+    /\bexport\s+default\s+function\s+([A-Za-z_$][\w$]*)/,
+    (_m, name: string) => {
+      defaultExportName = name;
+      return `function ${name}`;
+    }
+  );
+  // export default class Name
+  code = code.replace(
+    /\bexport\s+default\s+class\s+([A-Za-z_$][\w$]*)/,
+    (_m, name: string) => {
+      defaultExportName = name;
+      return `class ${name}`;
+    }
+  );
+  // export default function(  (anonymous)
+  code = code.replace(/\bexport\s+default\s+function\s*\(/, () => {
+    defaultExportName = '__NawakDefaultApp__';
+    return 'function __NawakDefaultApp__(';
+  });
+  // export default () => / export default (props) =>
+  code = code.replace(/\bexport\s+default\s+(\([^)]*\)\s*=>)/, (_m, arrow: string) => {
+    defaultExportName = '__NawakDefaultApp__';
+    return `const __NawakDefaultApp__ = ${arrow}`;
+  });
+  // export default Identifier;
+  code = code.replace(
+    /\bexport\s+default\s+([A-Za-z_$][\w$]*)\s*;?/g,
+    (_m, name: string) => {
+      defaultExportName = name;
+      return `window.__NAWAK_PREVIEW_APP__ = ${name};`;
+    }
+  );
+
+  // Strip remaining named `export` keywords
+  code = code.replace(
+    /^\s*export\s+(?=(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\b)/gm,
+    ''
+  );
+  // Remove `export { ... };` re-export lines
+  code = code.replace(/^\s*export\s*\{[^}]*\}\s*;?\s*$/gm, '');
+
+  // Ensure standard React hooks + any extra imported bindings are destructured once
+  const standardHooks = [
+    'useState',
+    'useEffect',
+    'useMemo',
+    'useRef',
+    'useCallback',
+    'useContext',
+    'useReducer',
+    'useLayoutEffect',
+    'createContext',
+    'Fragment',
+    'memo',
+    'forwardRef',
+  ];
+  const mergedHooks = Array.from(new Set([...standardHooks, ...reactHookBindings]));
+  const prelude = [
+    `const React = window.React;`,
+    `const { ${mergedHooks.join(', ')} } = React;`,
+    ...iconBindings,
+  ].join('\n');
+
+  const assignExport = defaultExportName
+    ? `\nwindow.__NAWAK_PREVIEW_APP__ = typeof ${defaultExportName} !== 'undefined' ? ${defaultExportName} : window.__NAWAK_PREVIEW_APP__;\n`
+    : `\nif (!window.__NAWAK_PREVIEW_APP__ && typeof App !== 'undefined') { window.__NAWAK_PREVIEW_APP__ = App; }\n`;
+
+  return {
+    transformedCode: `${prelude}\n\n${code}\n${assignExport}`,
+    defaultExportName,
+    shimmedIconLibraries,
+    ignoredModules,
+  };
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeJsonForInlineScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/<\/script/gi, '<\\/script')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+export function buildReactPreviewHtml(rawCode: string, title = 'NawakAi Studio Preview'): string {
+  const safeTitle = escapeHtml(title || 'NawakAi Studio Preview');
+  const transformed = transformReactSourceForPreview(rawCode);
+  const serializedSource = safeJsonForInlineScript(transformed.transformedCode);
+  const serializedIgnored = safeJsonForInlineScript(transformed.ignoredModules);
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    html, body, #root {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    .nawak-err-card {
+      margin: 16px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: #1a1112;
+      border: 1px solid rgba(248, 113, 113, 0.38);
+      color: #fecaca;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .nawak-err-title {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fca5a5;
+      margin-bottom: 8px;
+    }
+    .nawak-err-meta {
+      margin-top: 8px;
+      color: rgba(254, 202, 202, 0.72);
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      var rootEl = document.getElementById('root');
+
+      function showTechnicalError(title, detail, meta) {
+        if (!rootEl) return;
+        rootEl.innerHTML = '';
+        var card = document.createElement('div');
+        card.className = 'nawak-err-card';
+        var h = document.createElement('div');
+        h.className = 'nawak-err-title';
+        h.textContent = title || 'Kesalahan Render Preview React';
+        var body = document.createElement('div');
+        body.textContent = detail || 'Terjadi kesalahan saat menjalankan komponen React.';
+        card.appendChild(h);
+        card.appendChild(body);
+        if (meta) {
+          var m = document.createElement('div');
+          m.className = 'nawak-err-meta';
+          m.textContent = meta;
+          card.appendChild(m);
+        }
+        rootEl.appendChild(card);
+      }
+
+      window.addEventListener('error', function (evt) {
+        var loc = evt.lineno ? 'Baris ' + evt.lineno + (evt.colno ? ':' + evt.colno : '') : '';
+        showTechnicalError(
+          'Runtime Error pada Preview React',
+          (evt.error && evt.error.name ? evt.error.name + ': ' : '') + (evt.message || 'Unknown error'),
+          loc
+        );
+      });
+
+      window.addEventListener('unhandledrejection', function (evt) {
+        var reason = evt.reason;
+        showTechnicalError(
+          'Unhandled Promise Rejection',
+          reason && reason.message ? reason.message : String(reason || 'Promise gagal')
+        );
+      });
+
+      if (!window.React || !window.ReactDOM || !window.Babel) {
+        showTechnicalError(
+          'Runtime React Preview Tidak Dapat Dimuat',
+          'CDN React 18, ReactDOM, atau @babel/standalone gagal dimuat. Pastikan koneksi internet aktif lalu muat ulang preview.',
+          'Mode offline/jaringan terbatas — kode sumber tetap aman di tab Berkas/Chat.'
+        );
+        return;
+      }
+
+      // Lightweight SVG placeholder Proxy for lucide-react & common icon libraries
+      window.__NAWAK_ICON_PROXY__ = new Proxy({}, {
+        get: function (_target, iconName) {
+          if (iconName === '__esModule') return true;
+          return function NawakShimIcon(props) {
+            var p = props || {};
+            var size = p.size || 20;
+            var stroke = p.color || 'currentColor';
+            var sw = p.strokeWidth || 2;
+            var cls = p.className || '';
+            return window.React.createElement(
+              'svg',
+              {
+                width: size,
+                height: size,
+                viewBox: '0 0 24 24',
+                fill: 'none',
+                stroke: stroke,
+                strokeWidth: sw,
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
+                className: cls,
+                'aria-hidden': 'true',
+                'data-icon-shim': String(iconName),
+              },
+              window.React.createElement('circle', { cx: 12, cy: 12, r: 9, opacity: 0.35 }),
+              window.React.createElement('path', { d: 'M9 12h6M12 9v6' })
+            );
+          };
+        }
+      });
+
+      var ignoredModules = ${serializedIgnored};
+      if (ignoredModules && ignoredModules.length) {
+        console.info('[NawakAi Preview] Modul eksternal dilewati:', ignoredModules.join(', '));
+      }
+
+      class ErrorBoundary extends window.React.Component {
+        constructor(props) {
+          super(props);
+          this.state = { error: null };
+        }
+        static getDerivedStateFromError(error) {
+          return { error: error };
+        }
+        componentDidCatch(error) {
+          this.setState({ error: error });
+        }
+        render() {
+          if (this.state.error) {
+            var err = this.state.error;
+            return window.React.createElement(
+              'div',
+              { className: 'nawak-err-card' },
+              window.React.createElement('div', { className: 'nawak-err-title' }, 'ErrorBoundary · Gagal Merender Komponen'),
+              window.React.createElement('div', null, (err.name || 'Error') + ': ' + (err.message || String(err)))
+            );
+          }
+          return this.props.children;
+        }
+      }
+
+      var rawTransformed = ${serializedSource};
+      try {
+        var compiled = window.Babel.transform(rawTransformed, {
+          presets: [['react', { runtime: 'classic' }], 'typescript'],
+          filename: 'App.tsx',
+        }).code;
+
+        // eslint-disable-next-line no-new-func
+        new Function(compiled)();
+
+        var AppComponent =
+          window.__NAWAK_PREVIEW_APP__ ||
+          (typeof window.App !== 'undefined' ? window.App : null);
+
+        if (!AppComponent) {
+          showTechnicalError(
+            'Komponen Root Tidak Ditemukan',
+            'Pastikan kode memiliki export default function App() atau komponen utama yang diekspor.'
+          );
+          return;
+        }
+
+        var root = window.ReactDOM.createRoot(rootEl);
+        root.render(
+          window.React.createElement(
+            ErrorBoundary,
+            null,
+            window.React.createElement(AppComponent)
+          )
+        );
+      } catch (err) {
+        var msg = err && err.message ? err.message : String(err);
+        var lineMeta = err && err.loc && err.loc.line
+          ? 'Baris ' + err.loc.line + (err.loc.column ? ':' + err.loc.column : '')
+          : '';
+        showTechnicalError(
+          'Kesalahan Kompilasi JSX/TSX',
+          (err && err.name ? err.name + ': ' : '') + msg,
+          lineMeta
+        );
+      }
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+/**
+ * Resolves the highest-priority preview document for a Studio project:
+ * 1. Complete HTML document (.html)
+ * 2. React JSX/TSX/JS component -> live buildReactPreviewHtml
+ * 3. Partial HTML fragment inside .html
+ * 4. null (caller falls back to buildSynthesizedPreviewHtml)
+ */
+export function resolveStudioPreviewHtml(
+  files: StudioFile[],
+  projectName?: string
+): { html: string | null; kind: 'html' | 'react' | 'none' } {
+  const list = files ?? [];
+
+  // 1. Complete HTML document
+  const completeHtmlFile = list.find(
+    (f) => f.path.toLowerCase().endsWith('.html') && isCompleteHtmlDocument(f.content)
+  );
+  if (completeHtmlFile) {
+    return { html: completeHtmlFile.content, kind: 'html' };
+  }
+
+  // 2. React JSX / TSX / JS component
+  const reactFile = list.find((f) => {
+    const lower = f.path.toLowerCase();
+    const isCodeExt =
+      lower.endsWith('.tsx') || lower.endsWith('.jsx') || lower.endsWith('.js') || lower.endsWith('.ts');
+    return isCodeExt && isReactComponentCode(f.content);
+  });
+  if (reactFile) {
+    return {
+      html: buildReactPreviewHtml(reactFile.content, projectName || 'NawakAi Studio Preview'),
+      kind: 'react',
+    };
+  }
+
+  // 3. Partial HTML fragment
+  const partialHtmlFile = list.find(
+    (f) =>
+      f.path.toLowerCase().endsWith('.html') &&
+      /<canvas|<div|<main|<section/i.test(f.content)
+  );
+  if (partialHtmlFile) {
+    return { html: partialHtmlFile.content, kind: 'html' };
+  }
+
+  return { html: null, kind: 'none' };
+}

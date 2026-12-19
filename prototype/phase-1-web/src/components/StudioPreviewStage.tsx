@@ -9,6 +9,7 @@ import {
   Tablet,
 } from 'lucide-react';
 import type { StudioProject } from '../types/nawakai';
+import { isCompleteHtmlDocument, isReactComponentCode, buildReactPreviewHtml, resolveStudioPreviewHtml } from '../utils/reactPreviewRunner';
 
 export type PreviewDeviceMode = 'phone' | 'fold' | 'ipad' | 'laptop';
 
@@ -451,9 +452,29 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
   const frameHeight = Math.round(spec.virtualHeight * scale);
 
   const srcDoc = useMemo(() => {
+    // 1. Complete HTML document passed from parent
+    if (previewHtml && isCompleteHtmlDocument(previewHtml)) return previewHtml;
+    // 2. React JSX/TSX passed directly as previewHtml
+    if (previewHtml && isReactComponentCode(previewHtml)) {
+      return buildReactPreviewHtml(previewHtml, project.name);
+    }
+    // 3. Resolve from project.files (complete .html -> React .tsx/.jsx/.js -> partial .html)
+    const resolved = resolveStudioPreviewHtml(project.files, project.name);
+    if (resolved.html) return resolved.html;
     if (previewHtml) return previewHtml;
+    // 4. Synthesized mockup ONLY when project truly has zero HTML/JSX/TSX code
     return buildSynthesizedPreviewHtml(project, deviceMode, androidScreens, isGenerating);
   }, [androidScreens, deviceMode, isGenerating, previewHtml, project]);
+
+  const srcDocFingerprint = useMemo(() => {
+    let hash = 0;
+    const len = srcDoc.length;
+    const step = Math.max(1, Math.floor(len / 64));
+    for (let i = 0; i < len; i += step) {
+      hash = ((hash << 5) - hash + srcDoc.charCodeAt(i)) | 0;
+    }
+    return `${len}-${hash}`;
+  }, [srcDoc]);
 
   const projectSlug = useMemo(
     () =>
@@ -608,7 +629,7 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
               transform: `scale(${scale})`,
               transformOrigin: 'top left',
             }}
-            className="flex flex-col overflow-hidden bg-white"
+            className="flex flex-col overflow-hidden bg-[#0b0c0f]"
           >
             {/* Laptop Mandatory Browser Chrome Bar (3 dots + URL bar) */}
             {deviceMode === 'laptop' && (
@@ -650,11 +671,11 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
 
             {/* Live Sandboxed Project Viewport */}
             <iframe
-              key={`${project.id}-${deviceMode}-${reloadNonce}`}
+              key={`${project.id}-${deviceMode}-${reloadNonce}-${srcDocFingerprint}`}
               title={`Preview ${project.name} (${spec.label})`}
-              sandbox="allow-scripts"
+              sandbox="allow-scripts allow-forms allow-modals allow-popups"
               srcDoc={srcDoc}
-              className="w-full flex-1 min-h-0 border-0 bg-white block"
+              className="w-full flex-1 min-h-0 border-0 bg-transparent block"
             />
           </div>
 

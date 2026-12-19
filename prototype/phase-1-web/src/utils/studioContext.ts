@@ -88,8 +88,11 @@ export function buildActiveProjectContext(
   const primaryHtml = files.find(
     (f) => f.path.toLowerCase().endsWith('.html') && f.content.trim().length > 0
   );
+  const primaryReact = files.find(
+    (f) => /\.(tsx|jsx)$/i.test(f.path) && f.content.trim().length > 0
+  );
   const firstNonEmpty = files.find((f) => f.content.trim().length > 0);
-  const activeFile = byPreferred ?? primaryHtml ?? firstNonEmpty;
+  const activeFile = byPreferred ?? primaryHtml ?? primaryReact ?? firstNonEmpty;
   if (!activeFile) return null;
 
   return {

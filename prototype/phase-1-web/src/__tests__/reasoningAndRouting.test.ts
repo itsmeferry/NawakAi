@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.35-beta Incremental Studio Context & Full-Screen Preview', () => {
-  it('exposes bumped v0.11.35-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.35-beta');
-    assert.equal(APP_VERSION_CODE, 68);
+describe('NawakAi v0.11.36-beta Live React JSX/TSX Studio Preview Runner', () => {
+  it('exposes bumped v0.11.36-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.36-beta');
+    assert.equal(APP_VERSION_CODE, 69);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -777,5 +777,100 @@ describe('NawakAi v0.11.35-beta Studio Incremental Edit Intent & History Context
     assert.equal(lockedPrompt.includes('Warkop Paijo'), true);
     assert.equal(lockedPrompt.includes('Kopi Tubruk Rp 8.000'), true);
     assert.equal(lockedPrompt.includes('DILARANG keras'), true);
+  });
+});
+
+import {
+  buildReactPreviewHtml,
+  isCompleteHtmlDocument,
+  isReactComponentCode,
+  resolveStudioPreviewHtml,
+  transformReactSourceForPreview,
+} from '../utils/reactPreviewRunner';
+
+describe('NawakAi v0.11.36-beta Live React JSX/TSX Preview Runner', () => {
+  const sampleWarkopReact = [
+    "import React, { useState } from 'react';",
+    "import { Coffee, ShoppingCart } from 'lucide-react';",
+    "import './styles.css';",
+    "",
+    "export default function App() {",
+    "  const [count, setCount] = useState(0);",
+    "  return (",
+    '    <div className="min-h-screen bg-amber-950 text-amber-50 p-6">',
+    '      <Coffee className="w-6 h-6" />',
+    "      <h1>Warkop Paijo</h1>",
+    "      <button onClick={() => setCount(count + 1)}>",
+    '        <ShoppingCart className="w-4 h-4" /> Pesan ({count})',
+    "      </button>",
+    "    </div>",
+    "  );",
+    "}",
+  ].join('\n');
+
+  it('detects complete HTML documents vs React JSX/TSX components accurately', () => {
+    assert.equal(isCompleteHtmlDocument('<!doctype html><html><body>Hi</body></html>'), true);
+    assert.equal(isCompleteHtmlDocument('<html><head></head><body>OK</body></html>'), true);
+    assert.equal(isCompleteHtmlDocument(sampleWarkopReact), false);
+    assert.equal(isCompleteHtmlDocument('const x = 1;'), false);
+
+    assert.equal(isReactComponentCode(sampleWarkopReact), true);
+    assert.equal(
+      isReactComponentCode('export default function Demo() { return (<div>Halo</div>); }'),
+      true
+    );
+    assert.equal(isReactComponentCode('<!doctype html><html><body>Full</body></html>'), false);
+    assert.equal(isReactComponentCode('SELECT * FROM users;'), false);
+  });
+
+  it('transforms imports, lucide-react shim, CSS ignores, and export default safely', () => {
+    const out = transformReactSourceForPreview(sampleWarkopReact);
+    assert.equal(out.defaultExportName, 'App');
+    assert.deepEqual(out.shimmedIconLibraries, ['lucide-react']);
+    assert.equal(out.transformedCode.includes('const Coffee = window.__NAWAK_ICON_PROXY__["Coffee"];'), true);
+    assert.equal(out.transformedCode.includes('const ShoppingCart = window.__NAWAK_ICON_PROXY__["ShoppingCart"];'), true);
+    assert.equal(out.transformedCode.includes('export default function App'), false);
+    assert.equal(out.transformedCode.includes('function App()'), true);
+    assert.equal(out.transformedCode.includes('window.__NAWAK_PREVIEW_APP__'), true);
+    assert.equal(out.transformedCode.includes("import './styles.css'"), false);
+  });
+
+  it('wraps React code into sandboxed srcDoc HTML with Tailwind, React 18, Babel, and ErrorBoundary', () => {
+    const html = buildReactPreviewHtml(sampleWarkopReact, 'Warkop Paijo');
+    assert.equal(html.includes('https://cdn.tailwindcss.com'), true);
+    assert.equal(html.includes('react@18/umd/react.production.min.js'), true);
+    assert.equal(html.includes('react-dom@18/umd/react-dom.production.min.js'), true);
+    assert.equal(html.includes('@babel/standalone/babel.min.js'), true);
+    assert.equal(html.includes('class ErrorBoundary'), true);
+    assert.equal(html.includes('background: transparent;'), true);
+    assert.equal(html.includes('bg-amber-950'), true);
+    assert.equal(html.includes('KOMPONEN AKTIF'), false);
+    assert.equal(html.includes('Warkop Paijo'), true);
+  });
+
+  it('prioritizes complete HTML -> React JSX/TSX -> null fallback in resolveStudioPreviewHtml', () => {
+    const reactOnly = resolveStudioPreviewHtml(
+      [{ path: 'src/App.tsx', language: 'tsx', content: sampleWarkopReact }],
+      'Warkop Paijo'
+    );
+    assert.equal(reactOnly.kind, 'react');
+    assert.equal(Boolean(reactOnly.html && reactOnly.html.includes('ErrorBoundary')), true);
+
+    const htmlWins = resolveStudioPreviewHtml(
+      [
+        { path: 'src/App.tsx', language: 'tsx', content: sampleWarkopReact },
+        { path: 'index.html', language: 'html', content: '<!doctype html><html><body>Real HTML</body></html>' },
+      ],
+      'Warkop Paijo'
+    );
+    assert.equal(htmlWins.kind, 'html');
+    assert.equal(Boolean(htmlWins.html && htmlWins.html.includes('Real HTML')), true);
+
+    const none = resolveStudioPreviewHtml(
+      [{ path: 'schema.sql', language: 'sql', content: 'CREATE TABLE users(id INT);' }],
+      'DB'
+    );
+    assert.equal(none.kind, 'none');
+    assert.equal(none.html, null);
   });
 });
