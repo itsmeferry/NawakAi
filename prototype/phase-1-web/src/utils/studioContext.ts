@@ -26,29 +26,34 @@ export interface StudioFileUndoSnapshot {
 }
 
 const MAX_HISTORY_TURNS = 14;
-const MAX_HISTORY_TURN_CHARS = 2400;
+const MAX_HISTORY_TURN_CHARS = 8000;
+const MAX_LAST_ASSISTANT_TURN_CHARS = 24000;
 const MAX_EXISTING_CODE_CHARS = 26000;
 
 const EXPLICIT_START_OVER_RE =
   /\b(buat\s+baru\s+dari\s+awal|bikin\s+baru\s+dari\s+awal|mulai\s+(?:baru|ulang)\s+dari\s+(?:awal|nol)|ganti\s+total\s+(?:konsep|desain|website|tema|aplikasi)|reset\s+(?:total|proyek|website|aplikasi)|buang\s+semua|start\s+(?:over|fresh)|create\s+from\s+scratch|rebuild\s+from\s+scratch|brand\s+new\s+website)\b/i;
 
 const MODIFY_EXISTING_CUE_RE =
-  /\b(tambahkan|tambah|tambahin|ubah|ubahin|ganti|gantiin|edit|sunting|perbaiki|benahi|rapihkan|rapikan|hapus|hilangkan|kurangi|geser|pindahkan|perbesar|perkecil|sesuaikan|perbarui|update|revisi|modifikasi|poles|selaraskan|lanjutkan|lanjut|warna|font|tipografi|menu|navigasi|navbar|header|footer|hero|tombol|button|kartu|card|section|bagian|contact\s*us|kontak|form|formulir|harga|produk|item|tersebut|ini|sebelumnya|yang\s+tadi|di\s+atas|di\s+bawah|add|change|modify|fix|remove|delete|rename|restyle|keep|same)\b/i;
+  /\b(tambahkan|tambah|tambahin|ubah|ubahin|ganti|gantiin|edit|sunting|perbaiki|benahi|rapihkan|rapikan|hapus|hilangkan|kurangi|geser|pindahkan|perbesar|perkecil|sesuaikan|perbarui|update|revisi|modifikasi|poles|selaraskan|lanjutkan|lanjut|copad|copas|salin\s+ulang|format\s+ulang|markdown|warna|font|tipografi|menu|navigasi|navbar|header|footer|hero|tombol|button|kartu|card|section|bagian|contact\s*us|kontak|form|formulir|harga|produk|item|tersebut|ini|sebelumnya|yang\s+tadi|di\s+atas|di\s+bawah|add|change|modify|fix|remove|delete|rename|restyle|keep|same)\b/i;
 
 /**
  * Strips giant raw fenced code blocks from older assistant turns so token budget
- * prioritizes the locked activeProjectContext.existingCode while preserving full narrative context.
+ * prioritizes the locked activeProjectContext.existingCode while preserving the
+ * full last assistant turn for accurate verbatim reformat and follow-up edits.
  */
-function compactHistoryMessage(content: string): string {
-  const withoutHugeCode = content.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (match, lang, body) => {
-    if (typeof body === 'string' && body.length > 700) {
-      return `[Blok kode ${lang || 'text'} ${body.length} karakter — versi terbaru dikirim pada activeProjectContext.existingCode]`;
-    }
-    return match;
-  });
-  const trimmed = withoutHugeCode.trim();
-  if (trimmed.length <= MAX_HISTORY_TURN_CHARS) return trimmed;
-  return `${trimmed.slice(0, MAX_HISTORY_TURN_CHARS)}\n…[diringkas aman]`;
+function compactHistoryMessage(content: string, preserveFull = false): string {
+  const limit = preserveFull ? MAX_LAST_ASSISTANT_TURN_CHARS : MAX_HISTORY_TURN_CHARS;
+  const candidate = preserveFull
+    ? content
+    : content.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (match, lang, body) => {
+        if (typeof body === 'string' && body.length > 700) {
+          return `[Blok kode ${lang || 'text'} ${body.length} karakter — versi terbaru dikirim pada activeProjectContext.existingCode]`;
+        }
+        return match;
+      });
+  const trimmed = candidate.trim();
+  if (trimmed.length <= limit) return trimmed;
+  return `${trimmed.slice(0, limit)}\n…[diringkas aman]`;
 }
 
 export function buildStudioHistoryTurns(
@@ -68,9 +73,21 @@ export function buildStudioHistoryTurns(
       ? filtered.slice(0, -1)
       : filtered;
 
-  return withoutTrailingCurrent.slice(-cap).map((m) => ({
+  const sliced = withoutTrailingCurrent.slice(-cap);
+  let lastAssistantIdx = -1;
+  for (let i = sliced.length - 1; i >= 0; i -= 1) {
+    if (sliced[i].role === 'assistant') {
+      lastAssistantIdx = i;
+      break;
+    }
+  }
+
+  return sliced.map((m, idx) => ({
     role: m.role,
-    content: m.role === 'assistant' ? compactHistoryMessage(m.text) : m.text.trim().slice(0, MAX_HISTORY_TURN_CHARS),
+    content:
+      m.role === 'assistant'
+        ? compactHistoryMessage(m.text, idx === lastAssistantIdx)
+        : m.text.trim().slice(0, MAX_HISTORY_TURN_CHARS),
   }));
 }
 

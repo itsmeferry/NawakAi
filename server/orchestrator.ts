@@ -4,9 +4,11 @@ import { generateChatCompletion } from './omnirouteClient.ts';
 import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
 import {
   hasRegionalOrWalikanMarkers,
+  isReformatOrCopyRequest,
   normalizeRegionalAndTypoPrompt,
   pickBestAutoTemplate,
   scrubInternalText,
+  VERBATIM_REFORMAT_SYSTEM_RULE,
 } from './reasoningEngine.ts';
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
@@ -60,14 +62,15 @@ export interface OrchestratorRunResult {
 
 const SECRET_LEAK_REGEX = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})/;
 const MAX_HISTORY_TURNS = 14;
-const MAX_HISTORY_TURN_CHARS = 2800;
+const MAX_HISTORY_TURN_CHARS = 8000;
+const MAX_LAST_ASSISTANT_TURN_CHARS = 24000;
 const MAX_EXISTING_CODE_CHARS = 26000;
 
 const EXPLICIT_START_OVER_RE =
   /\b(buat\s+baru\s+dari\s+awal|bikin\s+baru\s+dari\s+awal|mulai\s+(?:baru|ulang)\s+dari\s+(?:awal|nol)|ganti\s+total\s+(?:konsep|desain|website|tema|aplikasi)|reset\s+(?:total|proyek|website|aplikasi)|buang\s+semua|start\s+(?:over|fresh)|create\s+from\s+scratch|rebuild\s+from\s+scratch|brand\s+new\s+website)\b/i;
 
 const MODIFY_EXISTING_CUE_RE =
-  /\b(tambahkan|tambah|tambahin|ubah|ubahin|ganti|gantiin|edit|sunting|perbaiki|benahi|rapihkan|rapikan|hapus|hilangkan|kurangi|geser|pindahkan|perbesar|perkecil|sesuaikan|perbarui|update|revisi|modifikasi|poles|selaraskan|lanjutkan|lanjut|warna|font|tipografi|menu|navigasi|navbar|header|footer|hero|tombol|button|kartu|card|section|bagian|contact\s*us|kontak|form|formulir|harga|produk|item|tersebut|ini|sebelumnya|yang\s+tadi|di\s+atas|di\s+bawah|add|change|modify|fix|remove|delete|rename|restyle|keep|same)\b/i;
+  /\b(tambahkan|tambah|tambahin|ubah|ubahin|ganti|gantiin|edit|sunting|perbaiki|benahi|rapihkan|rapikan|hapus|hilangkan|kurangi|geser|pindahkan|perbesar|perkecil|sesuaikan|perbarui|update|revisi|modifikasi|poles|selaraskan|lanjutkan|lanjut|copad|copas|format\s*ulang|salin\s*ulang|versi\s*markdown|buat\s+dalam\s+markdown|ubah\s+ke\s+markdown|warna|font|tipografi|menu|navigasi|navbar|header|footer|hero|tombol|button|kartu|card|section|bagian|contact\s*us|kontak|form|formulir|harga|produk|item|tersebut|ini|sebelumnya|yang\s+tadi|di\s+atas|di\s+bawah|add|change|modify|fix|remove|delete|rename|restyle|keep|same)\b/i;
 
 export function sanitizeConversationHistory(
   raw: unknown,
@@ -75,7 +78,7 @@ export function sanitizeConversationHistory(
 ): ConversationHistoryTurn[] {
   if (!Array.isArray(raw)) return [];
   const cap = Math.max(1, Math.min(20, maxTurns));
-  const out: ConversationHistoryTurn[] = [];
+  const valid: ConversationHistoryTurn[] = [];
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const role = (item as { role?: unknown }).role;
@@ -83,15 +86,26 @@ export function sanitizeConversationHistory(
     if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') continue;
     const trimmed = content.trim();
     if (!trimmed) continue;
-    out.push({
-      role,
-      content:
-        trimmed.length > MAX_HISTORY_TURN_CHARS
-          ? `${trimmed.slice(0, MAX_HISTORY_TURN_CHARS)}\n…[diringkas aman]`
-          : trimmed,
-    });
+    valid.push({ role, content: trimmed });
   }
-  return out.slice(-cap);
+  const sliced = valid.slice(-cap);
+  let lastAssistantIdx = -1;
+  for (let i = sliced.length - 1; i >= 0; i -= 1) {
+    if (sliced[i].role === 'assistant') {
+      lastAssistantIdx = i;
+      break;
+    }
+  }
+  return sliced.map((turn, idx) => {
+    const limit = idx === lastAssistantIdx ? MAX_LAST_ASSISTANT_TURN_CHARS : MAX_HISTORY_TURN_CHARS;
+    return {
+      role: turn.role,
+      content:
+        turn.content.length > limit
+          ? `${turn.content.slice(0, limit)}\n…[diringkas aman]`
+          : turn.content,
+    };
+  });
 }
 
 export function sanitizeActiveProjectContext(raw: unknown): ActiveProjectContext | null {
@@ -170,7 +184,8 @@ ATURAN WAJIB (TIDAK BOLEH DILANGGAR):
 2. WAJIB pertahankan 100% nama brand, judul, palet warna, tema gelap/terang, tipografi, struktur layout, navbar, item menu/produk, harga, dan seluruh fitur yang sudah ada.
 3. HANYA tambahkan atau ubah bagian yang diminta pengguna (contoh: bila diminta tambah "Contact Us", tambahkan link menu & section "Contact Us" dengan palet warna, font, dan gaya visual yang PERSIS SAMA dengan kode lama!).
 4. DILARANG KERAS mengganti seluruh website dengan template generik (seperti NawakStudio, landing page agency putih/ungu, atau contoh baru lainnya) karena pengguna tidak meminta membuat baru dari awal.
-5. Kembalikan KODE LENGKAP yang sudah diperbarui di dalam satu blok \`\`\`${fenceLang} agar live Preview Studio langsung ter-update mulus tanpa ada fitur lama yang hilang. Beri penjelasan singkat dalam bahasa Indonesia sebelum atau sesudah blok kode.
+5. Jangan mengubah label, urutan, fakta, atau isi fitur lama yang tidak diminta diubah (kunci verbatim).
+6. Kembalikan KODE LENGKAP yang sudah diperbarui di dalam satu blok \`\`\`${fenceLang} agar live Preview Studio langsung ter-update mulus tanpa ada fitur lama yang hilang. Beri penjelasan singkat dalam bahasa Indonesia sebelum atau sesudah blok kode.
 
 KODE LAMA TERKUNCI (\`${ctx.activeFilePath}\`):
 \`\`\`${fenceLang}
@@ -343,8 +358,9 @@ export async function runMultiAgentOrchestrator(params: {
   });
 
   const isRegionalOrWalikan = hasRegionalOrWalikanMarkers(params.prompt);
+  const isReformatTask = isReformatOrCopyRequest(params.prompt) && sanitizedHistory.some((h) => h.role === 'assistant');
   const autoTemplate =
-    editIntent === 'MODIFY_EXISTING'
+    editIntent === 'MODIFY_EXISTING' || isReformatTask
       ? null
       : await pickBestAutoTemplate({
           prompt: params.prompt,
@@ -354,10 +370,12 @@ export async function runMultiAgentOrchestrator(params: {
 
   const baseSystemPrompt =
     editIntent === 'MODIFY_EXISTING'
-      ? 'Kamu adalah NawakAi Studio Engineer spesialis edit inkremental. Ketika kode proyek aktif disediakan, WAJIB pertahankan 100% brand, palet warna, tema, tipografi, struktur, menu, harga, dan fitur lama; hanya ubah atau tambahkan bagian yang diminta pengguna. DILARANG mengganti proyek dengan template generik seperti NawakStudio. Jawab ringkas dalam bahasa Indonesia dan sertakan kode lengkap hasil pembaruan dalam satu code block.'
-      : isRegionalOrWalikan
-        ? 'Kamu adalah NawakAi yang akrab, hangat, dan paham bahasa daerah Indonesia (Jawa, Sunda, Betawi) serta Bahasa Walikan Malangan (mis. nawak=kawan, sam=mas, kera=arek/anak, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli, halokes=sekolah, helom=pulang, utub=butuh). Jawab tepat sasaran dalam bahasa Indonesia yang jernih dengan sentuhan ramah "nawak" secukupnya tanpa berlebihan atau mengorbankan akurasi fakta. Jangan menyebut istilah internal backend atau variabel server.'
-        : 'Kamu adalah NawakAi. Pahami bahasa Indonesia santai, typo ringan, bahasa daerah (Jawa/Sunda/Betawi), maupun Bahasa Walikan Malangan. Jawab dalam bahasa Indonesia natural dan jangan menyebut istilah internal backend atau variabel server.';
+      ? `Kamu adalah NawakAi Studio Engineer spesialis edit inkremental. Ketika kode proyek aktif disediakan, WAJIB pertahankan 100% brand, palet warna, tema, tipografi, struktur, menu, harga, dan fitur lama; hanya ubah atau tambahkan bagian yang diminta pengguna. DILARANG mengganti proyek dengan template generik seperti NawakStudio. Jawab ringkas dalam bahasa Indonesia dan sertakan kode lengkap hasil pembaruan dalam satu code block.${isReformatTask ? `\n\n${VERBATIM_REFORMAT_SYSTEM_RULE}` : ''}`
+      : isReformatTask
+        ? `Kamu adalah NawakAi yang patuh menjaga keutuhan teks pengguna.\n\n${VERBATIM_REFORMAT_SYSTEM_RULE}\n\nJangan menyebut istilah internal backend atau variabel server.`
+        : isRegionalOrWalikan
+          ? `Kamu adalah NawakAi yang akrab, hangat, dan paham bahasa daerah Indonesia (Jawa, Sunda, Betawi) serta Bahasa Walikan Malangan (mis. nawak=kawan, sam=mas, kera=arek/anak, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli, halokes=sekolah, helom=pulang, utub=butuh). Jawab tepat sasaran dalam bahasa Indonesia yang jernih dengan sentuhan ramah "nawak" secukupnya tanpa berlebihan atau mengorbankan akurasi fakta. Jangan menyebut istilah internal backend atau variabel server.\n\n${VERBATIM_REFORMAT_SYSTEM_RULE}`
+          : `Kamu adalah NawakAi. Pahami bahasa Indonesia santai, typo ringan, bahasa daerah (Jawa/Sunda/Betawi), maupun Bahasa Walikan Malangan. Jawab dalam bahasa Indonesia natural dan jangan menyebut istilah internal backend atau variabel server.\n\n${VERBATIM_REFORMAT_SYSTEM_RULE}`;
 
   const enrichedSystem = await enrichSystemInstructionWithSuggestion({
     autoTemplate,
@@ -382,18 +400,23 @@ export async function runMultiAgentOrchestrator(params: {
 
   if (mode === 'fast_agent') {
     const tSpec = Date.now();
+    const fastPrompt = isReformatTask
+      ? `${params.prompt}${memoryBlock}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nAmbil JAWABAN ASISTEN TERAKHIR di riwayat percakapan di atas secara UTUH. Pertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli (seperti "Versi 1/2/3" jangan diubah jadi "Pilihan 1/2/3"). Gabungkan seluruh hasilnya ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh agar siap disalin sekali klik.`
+      : `${params.prompt}${memoryBlock}`;
     const res = await generateChatCompletion({
       userId: params.userId,
-      prompt: `${params.prompt}${memoryBlock}`,
+      prompt: fastPrompt,
       history: sanitizedHistory,
       systemInstruction: enrichedSystem.systemInstruction || undefined,
-      comboTier: 'combo-fast',
+      comboTier: isReformatTask ? 'combo-structured' : 'combo-fast',
       templateSlug: enrichedSystem.appliedTemplateSlug,
     });
     const cleanText = scrubInternalText(res.text);
     trace.push({
       agent: 'Ngobrol Specialist',
-      action: `Eksekusi jalur cepat (histori ${sanitizedHistory.length} pesan).`,
+      action: isReformatTask
+        ? `Reformat verbatim 1 blok markdown (histori ${sanitizedHistory.length} pesan).`
+        : `Eksekusi jalur cepat (histori ${sanitizedHistory.length} pesan).`,
       status: 'done',
       durationMs: Math.max(1, Date.now() - tSpec),
     });

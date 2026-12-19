@@ -161,10 +161,17 @@ export async function callGeminiTextWithFallback(params: {
   });
 
   const safeHistory = (params.history ?? []).filter((t) => t.content.trim().length > 0).slice(-14);
+  let lastAssistantIdx = -1;
+  for (let i = safeHistory.length - 1; i >= 0; i -= 1) {
+    if (safeHistory[i].role === 'assistant') {
+      lastAssistantIdx = i;
+      break;
+    }
+  }
   const contents = [
-    ...safeHistory.map((turn) => ({
+    ...safeHistory.map((turn, idx) => ({
       role: turn.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: turn.content.slice(0, 4000) }],
+      parts: [{ text: turn.content.slice(0, idx === lastAssistantIdx ? 24000 : 8000) }],
     })),
     { role: 'user', parts: [{ text: params.prompt.slice(0, 36000) }] },
   ];
@@ -577,9 +584,20 @@ export async function generateChatCompletion(params: {
   if (params.systemInstruction?.trim()) {
     messages.push({ role: 'system', content: params.systemInstruction.trim() });
   }
-  for (const h of (params.history ?? []).slice(-14)) {
-    if (h.content.trim()) messages.push({ role: h.role, content: h.content.slice(0, 4000) });
+  const safeHistory = (params.history ?? []).filter((h) => h.content.trim()).slice(-14);
+  let lastAssistantIdx = -1;
+  for (let i = safeHistory.length - 1; i >= 0; i -= 1) {
+    if (safeHistory[i].role === 'assistant') {
+      lastAssistantIdx = i;
+      break;
+    }
   }
+  safeHistory.forEach((h, idx) => {
+    messages.push({
+      role: h.role,
+      content: h.content.slice(0, idx === lastAssistantIdx ? 24000 : 8000),
+    });
+  });
   messages.push({ role: 'user', content: params.prompt.slice(0, 36000) });
 
   // 1. Primary Execution Plane: OmniRoute Railway (nawak-auto -> groq/openai/gpt-oss-120b, <= 5s)

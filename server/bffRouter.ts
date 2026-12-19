@@ -73,9 +73,11 @@ import {
   sendPushNotification,
 } from './pushService.ts';
 import {
+  isReformatOrCopyRequest,
   pickBestAutoTemplate,
   planUserRequest,
   scrubInternalText,
+  VERBATIM_REFORMAT_SYSTEM_RULE,
   type ReasoningIntent,
 } from './reasoningEngine.ts';
 import { buildAccountExportPayload, runSecurityAudit } from './securityAudit.ts';
@@ -514,7 +516,7 @@ export function createBffRouter(): express.Router {
                 (h as { role?: unknown }).role === 'assistant') &&
               typeof (h as { content?: unknown }).content === 'string'
           )
-          .slice(-6)
+          .slice(-10)
       : [];
     const attachments = Array.isArray(req.body?.attachments)
       ? req.body.attachments
@@ -572,9 +574,11 @@ export function createBffRouter(): express.Router {
       return;
     }
 
+    const history = Array.isArray(req.body?.history) ? req.body.history : [];
+    const isReformatTask = isReformatOrCopyRequest(prompt);
     const intentHint =
       typeof req.body?.intent === 'string' ? (req.body.intent as ReasoningIntent) : 'chat';
-    const autoTemplate = !req.body?.suggestionId
+    const autoTemplate = !req.body?.suggestionId && !isReformatTask
       ? await pickBestAutoTemplate({
           prompt,
           intent: intentHint,
@@ -582,19 +586,30 @@ export function createBffRouter(): express.Router {
         })
       : null;
 
+    const baseSys =
+      typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : '';
     const enriched = await enrichSystemInstructionWithSuggestion({
       suggestionId: req.body?.suggestionId,
-      systemInstruction:
-        typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+      systemInstruction: isReformatTask
+        ? `${baseSys ? `${baseSys}\n\n` : ''}${VERBATIM_REFORMAT_SYSTEM_RULE}`
+        : baseSys || undefined,
       autoTemplate,
     });
 
+    const effectivePrompt = isReformatTask
+      ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
+      : prompt;
+
     const result = await generateChatCompletion({
       userId: req.auth?.sub,
-      prompt,
+      prompt: effectivePrompt,
       systemInstruction: enriched.systemInstruction || undefined,
-      history: Array.isArray(req.body?.history) ? req.body.history : [],
-      comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
+      history,
+      comboTier: isReformatTask
+        ? 'combo-structured'
+        : typeof req.body?.comboTier === 'string'
+          ? req.body.comboTier
+          : 'combo-fast',
       templateSlug: enriched.appliedTemplateSlug,
     });
 
@@ -619,26 +634,38 @@ export function createBffRouter(): express.Router {
     res.flushHeaders?.();
 
     try {
-      const autoTemplate = !req.body?.suggestionId
+      const isReformatTask = isReformatOrCopyRequest(prompt);
+      const autoTemplate = !req.body?.suggestionId && !isReformatTask
         ? await pickBestAutoTemplate({
             prompt,
             intent: 'chat',
             surface: req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL',
           })
         : null;
+      const baseSys =
+        typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : '';
       const enriched = await enrichSystemInstructionWithSuggestion({
         suggestionId: req.body?.suggestionId,
-        systemInstruction:
-          typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : undefined,
+        systemInstruction: isReformatTask
+          ? `${baseSys ? `${baseSys}\n\n` : ''}${VERBATIM_REFORMAT_SYSTEM_RULE}`
+          : baseSys || undefined,
         autoTemplate,
       });
 
+      const effectivePrompt = isReformatTask
+        ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
+        : prompt;
+
       const result = await generateChatCompletion({
         userId: req.auth?.sub,
-        prompt,
+        prompt: effectivePrompt,
         systemInstruction: enriched.systemInstruction || undefined,
         history: Array.isArray(req.body?.history) ? req.body.history : [],
-        comboTier: typeof req.body?.comboTier === 'string' ? req.body.comboTier : 'combo-fast',
+        comboTier: isReformatTask
+          ? 'combo-structured'
+          : typeof req.body?.comboTier === 'string'
+            ? req.body.comboTier
+            : 'combo-fast',
         templateSlug: enriched.appliedTemplateSlug,
       });
       const safeText = scrubInternalText(result.text);

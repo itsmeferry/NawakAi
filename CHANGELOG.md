@@ -26,6 +26,21 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.42-beta] - 2026-12-19
+
+### Fixed
+- **Kunci Verbatim & 1 Blok Markdown untuk Reformat Multi-Turn (`server/reasoningEngine.ts`, `server/orchestrator.ts`, `server/omnirouteClient.ts`, `server/bffRouter.ts`, `server.ts`, `AppContext.tsx`, `studioContext.ts`):**
+  - Mendeteksi perintah santai/typo Indonesia (`copad`, `copas`, `format ulang`, `buat dalam markdown`, `ubah ke markdown`, `salin ulang`, `versi markdown`) sebagai tugas reformat atas jawaban asisten terakhir, tanpa memicu template acak.
+  - Mengunci isi, urutan, fakta, caption, hashtag, dan label asli jawaban sebelumnya secara verbatim (`Versi 1/2/3` tidak diubah menjadi `Pilihan 1/2/3`), serta menyatukan hasil Markdown ke dalam satu blok kode Markdown utuh untuk salin sekali klik.
+  - Memperluas konteks multi-turn menjadi 10–14 turn (`AppContext.tsx`: `6 -> 12` turn; `server.ts`/`bffRouter.ts`/`reasoningEngine.ts`: hingga `10–14` turn) dan mempertahankan jawaban asisten terakhir secara penuh (`24.000` karakter) di Ngobrol maupun Studio.
+  - Mengunci kode/fitur lama pada revisi lanjutan NawakStudio (`MODIFY_EXISTING`) agar bagian yang tidak diminta diubah tidak terhapus.
+- **Open Graph Bersih & Tombol `Salin` di Halaman Publik `/s/:shareId` (`server/shareService.ts`):**
+  - Menambahkan helper `plainTextSnippet()` untuk membersihkan sintaks Markdown (`**`, `###`, `>`, backtick, tautan, fence kode, dan URL panjang), merapikan spasi, memotong rapi di batas kata, dan meng-escape aman untuk `og:title`, `og:description`, `twitter:title`, `twitter:description`, serta `<meta name="description">`.
+  - Memperbarui tombol ringkas **`Salin`** di pojok kanan atas setiap kartu `<pre><code>` (tab *Obrolan* Ngobrol & *Berkas Proyek* Studio) dengan tinggi sentuh mobile nyaman dan umpan balik singkat **`Tersalin`**.
+
+### Changed
+- **Release & Verifikasi:** Bump versi `0.11.41-beta` (`74`) -> `0.11.42-beta` (`75`) dengan tetap mempertahankan OLED `#000000`, `#1e1f20`, Voice di header atas, tanpa Global Toast, splash screen CSS GPU, dan konfigurasi R8 aman (`android.enableR8.fullMode=false`, `isShrinkResources=false`).
+
 ## [0.11.41-beta] - 2026-12-19
 
 ### Added

@@ -141,12 +141,20 @@ async function startServer() {
           typeof (item as ChatHistoryTurn).content === 'string' &&
           (item as ChatHistoryTurn).content.trim().length > 0
       )
-      .slice(-8);
+      .slice(-10);
+
+    let lastGenAssistantIdx = -1;
+    for (let i = safeHistory.length - 1; i >= 0; i -= 1) {
+      if (safeHistory[i].role === 'assistant') {
+        lastGenAssistantIdx = i;
+        break;
+      }
+    }
 
     const contents = [
-      ...safeHistory.map((turn) => ({
+      ...safeHistory.map((turn, idx) => ({
         role: turn.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: turn.content.slice(0, 4000) }],
+        parts: [{ text: turn.content.slice(0, idx === lastGenAssistantIdx ? 24000 : 8000) }],
       })),
       {
         role: 'user',
@@ -239,12 +247,20 @@ async function startServer() {
           typeof (item as ChatHistoryTurn).content === 'string' &&
           (item as ChatHistoryTurn).content.trim().length > 0
       )
-      .slice(-8);
+      .slice(-10);
+
+    let lastStreamAssistantIdx = -1;
+    for (let i = safeHistory.length - 1; i >= 0; i -= 1) {
+      if (safeHistory[i].role === 'assistant') {
+        lastStreamAssistantIdx = i;
+        break;
+      }
+    }
 
     const contents = [
-      ...safeHistory.map((turn) => ({
+      ...safeHistory.map((turn, idx) => ({
         role: turn.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: turn.content.slice(0, 4000) }],
+        parts: [{ text: turn.content.slice(0, idx === lastStreamAssistantIdx ? 24000 : 8000) }],
       })),
       {
         role: 'user',

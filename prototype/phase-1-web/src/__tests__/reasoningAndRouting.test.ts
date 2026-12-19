@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.41-beta Public Share Links & Release Parity', () => {
-  it('exposes bumped v0.11.41-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.41-beta');
-    assert.equal(APP_VERSION_CODE, 74);
+describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', () => {
+  it('exposes bumped v0.11.42-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.42-beta');
+    assert.equal(APP_VERSION_CODE, 75);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -1109,5 +1109,31 @@ describe('NawakAi v0.11.41-beta Public Share Link client helpers', () => {
     assert.equal(out.includes('{'), false);
   });
 });
+describe('NawakAi v0.11.42-beta Studio multi-turn history & reformat lock helpers', () => {
+  it('preserves the full last assistant turn including code fences while compacting older turns', () => {
+    const oldCode = '<div>'.repeat(250);
+    const latestCode = '<h1>Versi 1</h1>\n'.repeat(120);
+    const msgs = [
+      { role: 'user' as const, text: 'Buat draf pertama' },
+      { role: 'assistant' as const, text: `Draf lama:\n\`\`\`html\n${oldCode}\n\`\`\`` },
+      { role: 'user' as const, text: 'Revisi versi 1' },
+      { role: 'assistant' as const, text: `Hasil terbaru:\n\`\`\`markdown\n${latestCode}\n\`\`\`` },
+    ];
+    const turns = buildStudioHistoryTurns(msgs, 'copad dalam 1 markdown', 12);
+    assert.equal(turns.length, 4);
+    assert.equal(turns[1].content.includes('activeProjectContext.existingCode'), true);
+    assert.equal(turns[3].content.includes('<h1>Versi 1</h1>'), true);
+    assert.equal(turns[3].content.includes('activeProjectContext.existingCode'), false);
+  });
 
-
+  it('classifies casual Indonesian reformat cues against an active project as MODIFY_EXISTING', () => {
+    const ctx = {
+      projectTitle: 'Kopi Aren',
+      activeFilePath: 'index.html',
+      existingCode: '<!doctype html><html><body><h1>Kopi Aren</h1></body></html>',
+      fileList: ['index.html'],
+    };
+    assert.equal(classifyStudioEditIntent('copad biar gampang disalin', ctx), 'MODIFY_EXISTING');
+    assert.equal(classifyStudioEditIntent('format ulang dalam markdown', ctx), 'MODIFY_EXISTING');
+  });
+});

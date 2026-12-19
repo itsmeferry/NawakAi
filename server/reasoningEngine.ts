@@ -123,6 +123,7 @@ export const REGIONAL_AND_WALIKAN_LEXICON: ReadonlyArray<[RegExp, string]> = [
   [/\bcariin\b/gi, 'carikan'],
   [/\brangkumin\b/gi, 'rangkumkan'],
   [/\bringkesin\b/gi, 'ringkaskan'],
+  [/\bcopad\b/gi, 'copas'],
   // Bahasa Walikan Malangan
   [/\bsam\b/gi, 'mas'],
   [/\bnawak\b/gi, 'kawan'],
@@ -166,6 +167,18 @@ const REGIONAL_MARKER_REGEX =
 export function hasRegionalOrWalikanMarkers(text: string): boolean {
   return REGIONAL_MARKER_REGEX.test(text);
 }
+
+export const REFORMAT_OR_COPY_RE =
+  /\b(copad|copas|copy[\s-]*paste|salin\s*(?:ulang|semua|lagi|teks)|format\s*(?:ulang|kan|in)?|rapikan\s*format|ubah\s*(?:ke|jadi|dalam)\s*(?:format\s*)?markdown|buat\s*(?:ke|jadi|dalam)\s*(?:format\s*)?markdown|versi\s*markdown|bungkus\s*(?:ke|dalam)\s*markdown|jadikan\s*markdown|markdown\s*(?:utuh|saja|dong|nya)|siap\s*(?:copad|copas|salin))\b/i;
+
+export function isReformatOrCopyRequest(text: string): boolean {
+  return REFORMAT_OR_COPY_RE.test((text || '').trim());
+}
+
+export const VERBATIM_REFORMAT_SYSTEM_RULE = `[ATURAN WAJIB REFORMAT / SALIN ULANG VERBATIM]
+- Perintah santai/typo Indonesia seperti "copad", "copas", "format ulang", "buat dalam markdown", "ubah ke markdown", "salin ulang", "versi markdown" adalah tugas REFORMAT atas JAWABAN ASISTEN TERAKHIR di riwayat percakapan.
+- WAJIB pertahankan 100% isi, urutan, fakta, angka, caption, hashtag, dan label asli jawaban sebelumnya secara VERBATIM (contoh: "Versi 1/2/3" DILARANG diubah menjadi "Pilihan 1/2/3", isi kalimat/caption/hashtag DILARANG ditulis ulang tanpa diminta eksplisit).
+- Bila pengguna meminta format Markdown atau siap copas/copad/salin, gabungkan SELURUH hasil ke dalam SATU blok kode markdown utuh (\`\`\`markdown ... \`\`\`), BUKAN dipecah menjadi beberapa blok terpisah, agar dapat disalin sekali klik.`;
 
 export function normalizeRegionalAndTypoPrompt(text: string): string {
   let out = text.replace(/\s+/g, ' ').trim();
@@ -339,11 +352,14 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
   const normalizedPrompt = normalizeRegionalAndTypoPrompt(cleanPrompt);
   const lower = normalizedPrompt.toLowerCase();
 
+  const isReformatCue = isReformatOrCopyRequest(input.prompt);
   let intent: ReasoningIntent = 'chat';
   if (input.activeSkill && VALID_INTENTS.has(input.activeSkill as ReasoningIntent)) {
     intent = input.activeSkill as ReasoningIntent;
   } else if (mentionToken && mentionIntentMap[mentionToken]) {
     intent = mentionIntentMap[mentionToken];
+  } else if (isReformatCue && input.surface !== 'STUDIO' && (input.history?.length ?? 0) > 0) {
+    intent = 'chat';
   } else if (/\b(video|klip|animasi|mp4|cinematic clip)\b/i.test(lower) && /\b(buat|buatkan|bikin|generate|render)\b/i.test(lower)) {
     intent = 'video';
   } else if (
@@ -434,9 +450,19 @@ async function runLlmPlannerWithBudget(
   input: ReasoningPlanInput,
   fallback: ReasoningPlan
 ): Promise<LlmPlannerOutcome> {
-  const recentTurns = (input.history ?? [])
-    .slice(-5)
-    .map((h) => `${h.role === 'assistant' ? 'Asisten' : 'Pengguna'}: ${h.content.slice(0, 280)}`)
+  const plannerHistory = (input.history ?? []).slice(-10);
+  let lastAssistantIdx = -1;
+  for (let i = plannerHistory.length - 1; i >= 0; i -= 1) {
+    if (plannerHistory[i].role === 'assistant') {
+      lastAssistantIdx = i;
+      break;
+    }
+  }
+  const recentTurns = plannerHistory
+    .map((h, idx) => {
+      const cap = idx === lastAssistantIdx ? 2400 : 480;
+      return `${h.role === 'assistant' ? 'Asisten' : 'Pengguna'}: ${h.content.slice(0, cap)}`;
+    })
     .join('\n');
   const attSummary = (input.attachments ?? [])
     .map((a) => `${a.name} (${a.type})${a.previewSummary ? `: ${a.previewSummary.slice(0, 120)}` : ''}`)
@@ -463,7 +489,8 @@ async function runLlmPlannerWithBudget(
     '2) Jika intent adalah "image" atau "video", wajib tulis toolPrompt dalam bahasa Inggris yang bersih, deskriptif visual, dan bebas typo.',
     '3) Jika intent selain image/video, tulis toolPrompt dalam bahasa Indonesia yang lengkap, bebas typo, dan merujuk konteks riwayat jika ada rujukan (mis. "yang tadi", "ubah jadi").',
     '4) Jika ada "Skill aktif eksplisit" atau mention @RisetWeb/@BuatGambar/@BuatVideo/@BuatPDF/@RingkasDokumen/@StudioBuilder/@RencanaTugas, pertahankan intent tersebut kecuali bertentangan keras.',
-    '5) Jika pesan sangat kabur tanpa konteks atau lampiran (misal cuma "tolong" / "bantu" / "?"), set clarificationNeeded: true dengan pertanyaan singkat ramah bahasa Indonesia.',
+    '5) Perintah santai/typo seperti "copad", "copas", "format ulang", "buat dalam markdown", "ubah ke markdown", "salin ulang", atau "versi markdown" adalah tugas REFORMAT atas jawaban asisten terakhir (intent: "chat" pada Ngobrol, atau revisi proyek pada Studio) — bukan permintaan gambar/riset baru.',
+    '6) Jika pesan sangat kabur tanpa konteks atau lampiran (misal cuma "tolong" / "bantu" / "?"), set clarificationNeeded: true dengan pertanyaan singkat ramah bahasa Indonesia.',
   ]
     .filter(Boolean)
     .join('\n');

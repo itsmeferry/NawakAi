@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.41-beta` (Build `74`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.42-beta` (Build `75`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.41-beta` / Build `74`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.42-beta` / Build `75`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,14 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.42-beta (Build 75)
+
+- **Kunci Verbatim Reformat Multi-Turn, Riwayat Penuh & Perbaikan Halaman Publik `/s/:shareId` (`server/reasoningEngine.ts`, `server/orchestrator.ts`, `server/omnirouteClient.ts`, `server/bffRouter.ts`, `server.ts`, `server/shareService.ts`, `AppContext.tsx`, `studioContext.ts`):**
+  - Mengenali perintah santai/typo Indonesia (*copad*, *copas*, *format ulang*, *buat dalam markdown*, *ubah ke markdown*, *salin ulang*, *versi markdown*) sebagai tugas reformat atas jawaban asisten terakhir, dengan aturan penguncian verbatim agar urutan, label asli (*Versi 1/2/3*), isi caption, dan hashtag tidak berubah tanpa diminta.
+  - Menggabungkan hasil reformat Markdown/siap salin ke dalam satu blok kode Markdown utuh sehingga mudah disalin sekali klik, serta mengunci kode/fitur lama **NawakStudio** pada revisi lanjutan agar halaman tidak diganti total.
+  - Memperluas konteks percakapan multi-turn menjadi 10–14 turn (Ngobrol `12` turn di klien, Studio `14` turn, serta server menyimpan hingga `24.000` karakter untuk jawaban asisten terakhir agar reformat/revisi tidak kehilangan konteks).
+  - Membersihkan teks meta Open Graph (`og:title`, `og:description`, `twitter:title`, `twitter:description`, `meta description`) pada halaman publik `/s/:shareId` dari sintaks Markdown/URL panjang dengan `plainTextSnippet()` dan escaping aman, serta merapikan tombol ringkas **`Salin`** (dengan umpan balik **`Tersalin`**) pada setiap kartu kode di tab *Obrolan* dan *Berkas Proyek*.
 
 ## Pembaruan Terbaru v0.11.41-beta (Build 74)
 

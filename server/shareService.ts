@@ -232,6 +232,42 @@ function escapeAttr(str: string): string {
   return escapeHtml(str);
 }
 
+/**
+ * Cleans Markdown markers, fenced code syntax, quotes, backticks, and long URLs,
+ * normalizes whitespace, truncates safely on a word boundary, and strictly HTML-escapes
+ * for safe use inside <meta>, og:title, og:description, and twitter:description attributes.
+ */
+export function plainTextSnippet(text: string, maxLen = 160): string {
+  if (!text) return '';
+  let s = String(text);
+
+  // Strip fenced code block markers while preserving brief readable text if prose is empty
+  s = s.replace(/```[a-zA-Z0-9_+#.-]*\r?\n?/g, ' ');
+  s = s.replace(/```/g, ' ');
+  // Convert markdown images ![alt](url) -> alt, links [label](url) -> label
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+  s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  // Strip raw long URLs (keep short domain hint removed cleanly to avoid ugly previews)
+  s = s.replace(/https?:\/\/[^\s)>"']+/gi, '');
+  // Strip headings, blockquotes, horizontal rules, list markers, inline backticks, emphasis
+  s = s.replace(/^\s{0,3}#{1,6}\s+/gm, '');
+  s = s.replace(/^\s{0,3}>\s?/gm, '');
+  s = s.replace(/^\s*([-*•]|\d+\.)\s+/gm, '');
+  s = s.replace(/`+/g, '');
+  s = s.replace(/\*\*|__|~~|\*/g, '');
+  // Replace remaining straight quotes/angle brackets cleanly after collapse
+  s = s.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+  if (maxLen > 0 && s.length > maxLen) {
+    const slice = s.slice(0, maxLen);
+    const lastSpace = slice.lastIndexOf(' ');
+    const cut = lastSpace >= Math.floor(maxLen * 0.6) ? slice.slice(0, lastSpace) : slice;
+    s = `${cut.replace(/[,:;.\-–—\s]+$/g, '')}…`;
+  }
+
+  return escapeHtml(s);
+}
+
 function renderInlineMarkdown(escapedLine: string): string {
   let s = escapedLine;
   // Inline code first using placeholders
@@ -330,7 +366,7 @@ export function renderMarkdownSafe(raw: string): string {
     const lang = match[1] || 'kode';
     const code = match[2].replace(/\n$/, '');
     parts.push(
-      `<div class="code-card"><div class="code-head"><span class="code-lang">${lang}</span><button type="button" class="copy-code-btn" data-copy-code="1">Salin Kode</button></div><pre><code>${code}</code></pre></div>`
+      `<div class="code-card"><div class="code-head"><span class="code-lang">${lang}</span><button type="button" class="copy-code-btn" data-copy-code="1">Salin</button></div><pre><code>${code}</code></pre></div>`
     );
     lastIdx = fenceRe.lastIndex;
   }
@@ -391,11 +427,13 @@ export function renderSharedPageHtml(
   const files = isStudio ? share.files || [] : [];
   const previewFile = isStudio ? pickPreviewableHtmlFile(files) : null;
   const safeTitle = escapeHtml(share.title);
+  const ogTitle = plainTextSnippet(share.title, 100) || 'Obrolan NawakAi';
   const surfaceLabel = isStudio ? 'Proyek NawakStudio' : 'Obrolan NawakNgobrol';
   const firstAssistant = share.messages.find((m) => m.role === 'assistant')?.content || share.messages[0]?.content || '';
-  const ogDesc = escapeAttr(
-    `${surfaceLabel} (Hanya Lihat) — ${firstAssistant.replace(/\s+/g, ' ').trim().slice(0, 140) || 'Dibagikan dari NawakAi.'}`
-  );
+  const bodySnippet = plainTextSnippet(firstAssistant, 140);
+  const ogDesc = bodySnippet
+    ? `${escapeHtml(surfaceLabel)} — ${bodySnippet}`
+    : `${escapeHtml(surfaceLabel)} (Hanya Lihat) dibagikan dari NawakAi.`;
   const safeCanonical = escapeAttr(canonicalUrl);
   const dateLabel = escapeHtml(formatShareDate(share.created_at));
   const appHomeUrl = escapeAttr(canonicalUrl.replace(/\/s\/.*$/, '') || 'https://nawakai.onrender.com');
@@ -425,7 +463,7 @@ export function renderSharedPageHtml(
         <div class="code-card">
           <div class="code-head">
             <span class="code-lang">${escapeHtml(f.path)} · ${escapeHtml(f.language)}</span>
-            <button type="button" class="copy-code-btn" data-copy-code="1">Salin Kode</button>
+            <button type="button" class="copy-code-btn" data-copy-code="1">Salin</button>
           </div>
           <pre><code>${escapeHtml(f.content)}</code></pre>
         </div>
@@ -457,12 +495,12 @@ export function renderSharedPageHtml(
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>${safeTitle} — NawakAi</title>
   <meta name="description" content="${ogDesc}" />
-  <meta property="og:title" content="${safeTitle} — NawakAi" />
+  <meta property="og:title" content="${ogTitle} — NawakAi" />
   <meta property="og:description" content="${ogDesc}" />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="${safeCanonical}" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="${safeTitle} — NawakAi" />
+  <meta name="twitter:title" content="${ogTitle} — NawakAi" />
   <meta name="twitter:description" content="${ogDesc}" />
   <meta name="theme-color" content="#000000" />
   <style nonce="${nonce}">
@@ -677,13 +715,15 @@ export function renderSharedPageHtml(
     .copy-code-btn {
       border: 0;
       border-radius: 999px;
-      padding: 4px 10px;
+      min-height: 28px;
+      padding: 4px 11px;
       background: rgba(255, 255, 255, 0.08);
       color: #f1f3f4;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       flex-shrink: 0;
+      white-space: nowrap;
     }
     pre {
       margin: 0;

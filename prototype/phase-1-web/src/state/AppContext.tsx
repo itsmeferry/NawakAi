@@ -1921,7 +1921,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const existingConv = persisted.conversations.find((c) => c.id === conversationId);
     const priorHistory = (existingConv?.messages ?? [])
       .filter((m) => !m.isError)
-      .slice(-6)
+      .slice(-12)
       .map((m) => ({ role: m.role, content: m.content }));
     const autoRefThumb =
       options?.referenceThumbnailUrl ||
@@ -2048,7 +2048,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       historyOverride: conv.messages
         .slice(0, Math.max(0, conv.messages.findIndex((m) => m.id === precedingUser.id)))
         .filter((m) => !m.isError)
-        .slice(-6)
+        .slice(-12)
         .map((m) => ({ role: m.role, content: m.content })),
     });
     showToast('Membuat ulang respons lewat routing aktif...');
@@ -2081,7 +2081,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const priorHistory = conv.messages
       .slice(0, msgIdx)
       .filter((m) => !m.isError)
-      .slice(-6)
+      .slice(-12)
       .map((m) => ({ role: m.role, content: m.content }));
 
     const updatedUserMsg: ChatMessage = {
