@@ -943,9 +943,9 @@ export const VoiceView: React.FC = () => {
         muted: 'rgba(230, 232, 236, 0.56)',
         cardBg: '#121417',
         cardBorder: 'rgba(255, 255, 255, 0.08)',
-        pillBg: '#1C1E22',
-        pillActiveBg: '#283550',
-        pillActiveFg: '#DCE8FF',
+        pillBg: '#1E1F20',
+        pillActiveBg: '#1E1F20',
+        pillActiveFg: '#E6E8EC',
       }
     : {
         bg: 'var(--md-background)',
@@ -978,15 +978,6 @@ export const VoiceView: React.FC = () => {
           if (f) handleAttachCameraFile(f);
           e.target.value = '';
         }}
-      />
-
-      {/* Atmospheric background glow */}
-      <div
-        aria-hidden="true"
-        style={{
-          backgroundColor: isNightPersona ? 'rgba(99, 140, 232, 0.22)' : 'var(--md-voice-orb-glow)',
-        }}
-        className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[520px] h-[220px] rounded-full blur-3xl opacity-20"
       />
 
       {/* Sticky Top Header */}
@@ -1515,10 +1506,11 @@ export const VoiceView: React.FC = () => {
                         <div key={turn.id} className="flex justify-end">
                           <div
                             style={{
-                              backgroundColor: surfacePalette.pillActiveBg,
-                              color: surfacePalette.pillActiveFg,
+                              backgroundColor: 'var(--nawak-user-bubble-bg)',
+                              color: 'var(--nawak-user-bubble-fg)',
+                              border: 'none',
                             }}
-                            className="max-w-[86%] rounded-[20px] rounded-br-md px-4 py-2.5 text-sm leading-relaxed"
+                            className="max-w-[86%] rounded-[24px] px-[18px] py-[14px] border-0 text-sm leading-relaxed"
                           >
                             {turn.text}
                           </div>
@@ -1763,7 +1755,7 @@ export const VoiceView: React.FC = () => {
             style={
               isNightPersona
                 ? {
-                    backgroundColor: 'rgba(28, 30, 34, 0.94)',
+                    backgroundColor: 'rgba(30, 31, 32, 0.96)',
                     borderColor: 'rgba(255, 255, 255, 0.08)',
                   }
                 : undefined

@@ -574,16 +574,6 @@ export const ImagesHubView: React.FC = () => {
       style={{ backgroundColor: 'var(--md-background)', color: 'var(--md-on-background)' }}
       className="nawak-inchat-oled relative flex flex-col flex-1 h-full min-h-0 overflow-hidden select-none"
     >
-      {/* Dual-Layer GPU Ambient Color Backdrop */}
-      <div
-        aria-hidden="true"
-        style={{
-          background: `radial-gradient(circle at 50% 28%, ${activeCarouselCard.ambientFrom}, ${activeCarouselCard.ambientTo} 48%, transparent 78%)`,
-          opacity: 1,
-        }}
-        className="nawak-ambient-layer"
-      />
-
       {/* Sticky Frosted Glass Header */}
       <header
         style={{

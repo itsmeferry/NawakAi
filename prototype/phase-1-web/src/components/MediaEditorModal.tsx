@@ -358,7 +358,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
         <div
           aria-hidden="true"
           style={{
-            background: `radial-gradient(circle at 50% 38%, ${dominantColor}B8 0%, rgba(11,13,18,0.92) 70%, #090B10 100%)`,
+            background: '#000000',
           }}
           className="pointer-events-none absolute inset-0 transition-colors duration-500"
         />
@@ -662,9 +662,9 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
             {/* "Jelaskan yang ingin diedit" Input Capsule */}
             <div
               style={{
-                backgroundColor: 'rgba(28, 30, 34, 0.94)',
+                backgroundColor: 'rgba(30, 31, 32, 0.96)',
                 borderColor: 'rgba(255, 255, 255, 0.08)',
-                boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
+                boxShadow: '0 10px 28px rgba(0, 0, 0, 0.6)',
               }}
               className="nawak-composer-capsule flex items-end gap-2"
             >

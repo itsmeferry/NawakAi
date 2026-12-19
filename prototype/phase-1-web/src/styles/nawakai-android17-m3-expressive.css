@@ -55,6 +55,9 @@
   --nawak-scroll-btn-border: color-mix(in srgb, var(--md-on-surface, #1a1c22) 12%, transparent);
   --nawak-composer-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.16);
   --nawak-scroll-btn-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+  --nawak-user-bubble-bg: var(--md-surface-container-high, #e8eaed);
+  --nawak-user-bubble-fg: var(--md-on-surface, #1a1c22);
+  --nawak-thinking-fg: color-mix(in srgb, var(--md-on-surface, #1a1c22) 62%, transparent);
 }
 
 /* Global Pure OLED Dark Mode (Preserves All Material You Accent Tokens) */
@@ -67,19 +70,21 @@
   --md-on-surface-variant: rgba(230, 232, 236, 0.56);
   --md-surface-container-lowest: #000000;
   --md-surface-container-low: #121417;
-  --md-surface-container: #16181c;
-  --md-surface-container-high: #1c1e22;
-  --md-surface-container-highest: #23262b;
+  --md-surface-container: #17181a;
+  --md-surface-container-high: #1e1f20;
+  --md-surface-container-highest: #25272a;
   --md-chat-assistant-surface: #000000;
-  --md-composer-surface: rgba(28, 30, 34, 0.94);
+  --md-chat-user-bubble: #1e1f20;
+  --md-on-chat-user-bubble: #e6e8ec;
+  --md-composer-surface: rgba(30, 31, 32, 0.96);
   --md-navigation-container: #0b0c0f;
   --md-divider: rgba(255, 255, 255, 0.08);
   --md-outline-variant: rgba(255, 255, 255, 0.08);
   --md-sys-color-surface: #000000;
   --md-sys-color-surface-container-lowest: #000000;
   --md-sys-color-surface-container-low: #121417;
-  --md-sys-color-surface-container: #16181c;
-  --md-sys-color-surface-container-high: #1c1e22;
+  --md-sys-color-surface-container: #17181a;
+  --md-sys-color-surface-container-high: #1e1f20;
   --md-sys-color-on-surface: #e6e8ec;
   --md-sys-color-on-surface-variant: rgba(230, 232, 236, 0.56);
   --md-sys-color-outline-variant: rgba(255, 255, 255, 0.08);
@@ -87,12 +92,12 @@
   --nawak-dynamic-on-primary: var(--md-on-primary, #091747);
   --nawak-dynamic-primary-container: var(--md-primary-container, #1f3378);
   --nawak-dynamic-on-primary-container: var(--md-on-primary-container, #e3e8ff);
-  --nawak-glass-bg: rgba(28, 30, 34, 0.90);
+  --nawak-glass-bg: rgba(30, 31, 32, 0.96);
   --nawak-glass-border: rgba(255, 255, 255, 0.08);
-  --nawak-glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --nawak-glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
 
-  /* Global OLED Elevated Surface, Scrim, Typography & Code Tokens */
-  --nawak-elevated-surface: rgba(28, 30, 34, 0.94);
+  /* Global OLED Elevated Surface, Neutral Bubble, Scrim, Typography & Code Tokens */
+  --nawak-elevated-surface: rgba(30, 31, 32, 0.96);
   --nawak-code-bg: #121417;
   --nawak-border-subtle: rgba(255, 255, 255, 0.08);
   --nawak-text-body: #e6e8ec;
@@ -101,10 +106,13 @@
   --nawak-accent-list: #5ab4ff;
   --nawak-inline-code-bg: rgba(255, 255, 255, 0.09);
   --nawak-inline-code-fg: #eef1f5;
-  --nawak-scroll-btn-bg: #1e2024;
+  --nawak-scroll-btn-bg: #1e1f20;
   --nawak-scroll-btn-border: rgba(255, 255, 255, 0.10);
-  --nawak-composer-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-  --nawak-scroll-btn-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  --nawak-composer-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  --nawak-scroll-btn-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  --nawak-user-bubble-bg: #1e1f20;
+  --nawak-user-bubble-fg: #e6e8ec;
+  --nawak-thinking-fg: rgba(230, 232, 236, 0.62);
 }
 
 /* Mascot Palette Presets (data-nawak-palette on <html>) */
@@ -130,7 +138,8 @@
   --md-on-primary: #06214f;
   --md-primary-container: #183b75;
   --md-on-primary-container: #dbeafe;
-  --md-chat-user-bubble: #1d4ed8;
+  --md-chat-user-bubble: #1e1f20;
+  --md-on-chat-user-bubble: #e6e8ec;
   --md-navigation-selected: #183b75;
   --nawak-accent: #7cb3ff;
 }
@@ -157,7 +166,8 @@
   --md-on-primary: #4a0624;
   --md-primary-container: #701a45;
   --md-on-primary-container: #fce7f3;
-  --md-chat-user-bubble: #be185d;
+  --md-chat-user-bubble: #1e1f20;
+  --md-on-chat-user-bubble: #e6e8ec;
   --md-navigation-selected: #701a45;
   --nawak-accent: #f472b6;
 }
@@ -184,7 +194,8 @@
   --md-on-primary: #042f26;
   --md-primary-container: #115e4b;
   --md-on-primary-container: #d1fae5;
-  --md-chat-user-bubble: #047857;
+  --md-chat-user-bubble: #1e1f20;
+  --md-on-chat-user-bubble: #e6e8ec;
   --md-navigation-selected: #115e4b;
   --nawak-accent: #5eead4;
 }
@@ -211,7 +222,8 @@
   --md-on-primary: #3b1903;
   --md-primary-container: #6b3808;
   --md-on-primary-container: #fef3c7;
-  --md-chat-user-bubble: #b45309;
+  --md-chat-user-bubble: #1e1f20;
+  --md-on-chat-user-bubble: #e6e8ec;
   --md-navigation-selected: #6b3808;
   --nawak-accent: #fbbf24;
 }
@@ -238,7 +250,8 @@
   --md-on-primary: #270f59;
   --md-primary-container: #4c1d95;
   --md-on-primary-container: #ede9fe;
-  --md-chat-user-bubble: #6d28d9;
+  --md-chat-user-bubble: #1e1f20;
+  --md-on-chat-user-bubble: #e6e8ec;
   --md-navigation-selected: #4c1d95;
   --nawak-accent: #c4b5fd;
 }
@@ -455,6 +468,22 @@ a.nawak-card-surface:active {
   transform: scale(0.92);
 }
 
+/* Minimal Centered Sub-Page Header Pill (Riwayat, Tugas & Agen, Keahlian, Pustaka) */
+.nawak-subpage-header-pill {
+  background-color: var(--md-surface-container-high, #e8eaed);
+  border: 1px solid var(--md-outline-variant, rgba(26, 28, 34, 0.10));
+  color: var(--md-on-surface, #1a1c22);
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.14);
+}
+
+.dark .nawak-subpage-header-pill,
+[data-theme="dark"] .nawak-subpage-header-pill {
+  background-color: #1e1f20;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e6e8ec;
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+}
+
 .nawak-composer-textarea {
   font-size: 16px;
   line-height: 24px;
@@ -657,11 +686,9 @@ a.nawak-card-surface:active {
 }
 
 .nawak-ambient-layer {
-  position: absolute;
-  inset: 0;
+  display: none;
+  background: none;
   pointer-events: none;
-  transition: opacity 420ms cubic-bezier(0.2, 0, 0, 1);
-  will-change: opacity;
 }
 
 @media (max-height: 480px) and (max-width: 520px) {

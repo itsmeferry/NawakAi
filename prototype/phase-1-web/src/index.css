@@ -349,33 +349,6 @@ textarea::placeholder {
   animation: orbSpinThink 4.5s linear infinite;
 }
 
-/* Gemini-style subtle ambient glow while AI is actively streaming */
-@keyframes nawakStreamAmbientPulse {
-  0%, 100% {
-    opacity: 0.42;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    opacity: 0.72;
-    transform: translate3d(0, 8px, 0) scale(1.04);
-  }
-}
-
-.nawak-stream-ambient-glow {
-  background: radial-gradient(
-      ellipse 78% 46% at 22% 16%,
-      color-mix(in srgb, var(--md-primary-container) 70%, transparent) 0%,
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 72% 42% at 78% 26%,
-      color-mix(in srgb, var(--md-tertiary-container) 56%, transparent) 0%,
-      transparent 74%
-    );
-  will-change: transform, opacity;
-  animation: nawakStreamAmbientPulse 3.6s ease-in-out infinite;
-}
-
 @keyframes nawakMediaShimmerSweep {
   0% {
     transform: translate3d(-100%, 0, 0);
@@ -409,7 +382,6 @@ textarea::placeholder {
 @media (prefers-reduced-motion: reduce) {
   .orb-idle,
   .orb-thinking,
-  .nawak-stream-ambient-glow,
   .nawak-media-shimmer::after,
   .m3-transition,
   .motion-safe-animate {
@@ -420,7 +392,6 @@ textarea::placeholder {
 
 :root[data-reduced-motion="true"] .orb-idle,
 :root[data-reduced-motion="true"] .orb-thinking,
-:root[data-reduced-motion="true"] .nawak-stream-ambient-glow,
 :root[data-reduced-motion="true"] .nawak-media-shimmer::after,
 :root[data-reduced-motion="true"] .m3-transition,
 :root[data-reduced-motion="true"] .motion-safe-animate {

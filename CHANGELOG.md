@@ -26,6 +26,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.33-beta] - 2026-12-18
+
+### Changed
+- **Header Simetris Centered Title Pill (`AppShell.tsx`, `nawakai-android17-m3-expressive.css`):** Menghapus kapsul aksi kanan (toggle tema matahari + tombol biru `+ Baru`) khusus pada 4 menu (`Riwayat`, `Tugas & Agen`, `Keahlian`, `Pustaka`), dan menengahkan pill judul secara presisi via grid simetris `44px 1fr 44px` (`h-11`, `px-5`, `rounded-full`, `#1e1f20`, border `rgba(255,255,255,0.08)`, `#e6e8ec`, `font-semibold`, `whitespace-nowrap`). Header `HomeView`, `NgobrolView`, `StudioView`, `ImagesHubView`, `VideosHubView`, dan `VoiceView` tetap tidak berubah.
+- **Pure Flat `#000000` OLED Canvas & Zero Ambient Glow (`NgobrolView`, `StudioView`, `StudioWorkspaceView`, `ImagesHubView`, `VoiceView`, `MediaEditorModal`, `index.css`, `nawakai-android17-m3-expressive.css`):** Menghapus seluruh top ambient radial-gradient tint, `.nawak-stream-ambient-glow` / `nawakStreamAmbientPulse`, `.nawak-ambient-layer`, serta glow latar di VoiceView & MediaEditorModal agar latar chat datar murni `#000000` tanpa bias biru-ungu.
+- **Bubble Pesan User Netral `#1e1f20` & Thinking Label Tenang (`tokens.ts`, `NgobrolView`, `StudioWorkspaceView`, `VoiceView`, CSS):** Menyamakan bubble pesan user ke abu-abu gelap netral `#1e1f20`, teks `#e6e8ec`, `rounded-[24px]`, padding `14px 18px`, tanpa border di seluruh palette preset dark mode; meredupkan label `"Tampilkan proses berpikir"` ke `rgba(230,232,236,0.62)` dengan chevron tenang (`>` / `⌄`) tanpa ikon biru.
+- **Composer, `+` Terpisah & Scroll `↓` Lebih Pekat Anti-Tembus:** Menaikkan opacity kapsul input & tombol `+` terpisah (`56x56`) ke `rgba(30,31,32,0.96)` (border `rgba(255,255,255,0.08)`, shadow `0 10px 28px rgba(0,0,0,0.6)`), serta tombol Scroll-to-Bottom `↓` ke solid `#1e1f20` + border `rgba(255,255,255,0.10)`. Tombol Voice tetap di header atas.
+- **Release & Verifikasi:** Bump versi `0.11.32-beta` (`65`) -> `0.11.33-beta` (`66`), update unit test OLED netral, dan mempertahankan config R8 aman (`android.enableR8.fullMode=false`, `isShrinkResources=false`).
+
 ## [0.11.32-beta] - 2026-12-18
 
 ### Changed

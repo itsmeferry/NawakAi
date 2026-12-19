@@ -943,16 +943,6 @@ export const StudioView: React.FC = () => {
         }}
         className="nawak-inchat-oled relative flex-1 min-h-0 h-full overflow-hidden flex flex-col"
       >
-        {/* Subtle top ambient tint matching NgobrolView */}
-        <div
-          aria-hidden="true"
-          style={{
-            background:
-              'radial-gradient(ellipse 80% 45% at 50% 0%, var(--md-primary-container) 0%, transparent 72%)',
-          }}
-          className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-35"
-        />
-
         {renderStudioHeader()}
 
         <div

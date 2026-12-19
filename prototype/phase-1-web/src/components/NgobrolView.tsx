@@ -220,19 +220,15 @@ const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({
         if (onLongPress) e.preventDefault();
       }}
       style={{
-        backgroundColor:
-          'color-mix(in srgb, var(--md-surface-container-high) 84%, var(--md-primary-container))',
-        color: 'var(--md-on-surface)',
+        backgroundColor: 'var(--nawak-user-bubble-bg)',
+        color: 'var(--nawak-user-bubble-fg)',
+        border: 'none',
         WebkitTouchCallout: 'none',
         WebkitUserSelect: 'none',
         userSelect: 'none',
         boxShadow: isSelected ? '0 0 0 2px var(--md-primary)' : undefined,
       }}
-      className={`w-fit max-w-[85%] sm:max-w-[76%] min-w-0 select-none transition-[border-radius,box-shadow] duration-200 ${
-        isMultiLine || isCollapsible
-          ? 'rounded-[20px] px-4 pt-3 pb-2.5'
-          : 'rounded-[22px] px-4 py-2.5'
-      }`}
+      className="w-fit max-w-[85%] sm:max-w-[76%] min-w-0 select-none rounded-[24px] px-[18px] py-[14px] border-0 transition-[box-shadow] duration-200"
     >
       <div
         ref={textRef}
@@ -1120,26 +1116,6 @@ export const NgobrolView: React.FC = () => {
       }}
       className="nawak-inchat-oled relative flex-1 min-h-0 flex flex-col h-full w-full overflow-hidden"
     >
-      {/* Subtle top ambient tint (softened in active OLED chats) */}
-      <div
-        aria-hidden="true"
-        style={{
-          background:
-            'radial-gradient(ellipse 80% 45% at 50% 0%, var(--md-primary-container) 0%, transparent 72%)',
-        }}
-        className={`pointer-events-none absolute inset-x-0 top-0 h-72 ${
-          hasMessages ? 'opacity-15' : 'opacity-35'
-        }`}
-      />
-
-      {/* Temporary Streaming Ambient Background Glow (fades smoothly when complete) */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 top-0 h-[64%] transition-opacity duration-500 ease-out nawak-stream-ambient-glow ${
-          isActiveConvGenerating ? 'opacity-100' : 'opacity-0'
-        }`}
-      />
-
       {/* Floating Transparent On-Chat Header with Anti-Text-Bleed Gradient Scrim */}
       <header
         style={{
@@ -1874,21 +1850,17 @@ export const NgobrolView: React.FC = () => {
                                         [msg.id]: !prev[msg.id],
                                       }));
                                     }}
-                                    style={{ color: 'var(--md-on-surface-variant)' }}
-                                    className="inline-flex items-center gap-1.5 py-1 pr-2 rounded-lg text-xs font-medium hover:opacity-100 opacity-85 m3-transition touch-manipulation"
+                                    style={{ color: 'var(--nawak-thinking-fg)' }}
+                                    className="inline-flex items-center gap-1.5 py-1 pr-2 rounded-lg text-xs font-medium hover:opacity-100 opacity-95 m3-transition touch-manipulation"
                                   >
-                                    <Sparkles
-                                      style={{ color: 'var(--md-primary)' }}
-                                      className="w-3.5 h-3.5 shrink-0"
-                                    />
                                     <span>
                                       {isThinkingOpen
                                         ? 'Sembunyikan proses berpikir'
                                         : 'Tampilkan proses berpikir'}
                                     </span>
                                     <ChevronDown
-                                      className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
-                                        isThinkingOpen ? 'rotate-180' : 'rotate-0'
+                                      className={`w-3.5 h-3.5 shrink-0 opacity-80 transition-transform duration-200 ${
+                                        isThinkingOpen ? 'rotate-0' : '-rotate-90'
                                       }`}
                                     />
                                   </button>
@@ -2877,19 +2849,15 @@ export const NgobrolView: React.FC = () => {
                             void triggerHapticLight(reducedMotion);
                             setLiveThinkingExpanded((prev) => !prev);
                           }}
-                          style={{ color: 'var(--md-on-surface)' }}
-                          className="inline-flex items-center gap-2 py-1 pr-2 rounded-lg text-xs sm:text-[13px] font-semibold hover:opacity-85 transition-opacity touch-manipulation"
+                          style={{ color: 'var(--nawak-thinking-fg)' }}
+                          className="inline-flex items-center gap-2 py-1 pr-2 rounded-lg text-xs sm:text-[13px] font-medium hover:opacity-100 transition-opacity touch-manipulation"
                         >
-                          <Sparkles
-                            style={{ color: 'var(--md-primary)' }}
-                            className={`w-4 h-4 shrink-0 ${reducedMotion ? '' : 'animate-pulse'}`}
-                          />
                           <span className="truncate">
                             {activeStep?.title || 'Memahami permintaan...'}
                           </span>
                           <ChevronDown
-                            className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform duration-200 ${
-                              liveThinkingExpanded ? 'rotate-180' : 'rotate-0'
+                            className={`w-3.5 h-3.5 shrink-0 opacity-80 transition-transform duration-200 ${
+                              liveThinkingExpanded ? 'rotate-0' : '-rotate-90'
                             }`}
                           />
                         </button>

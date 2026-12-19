@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.32-beta Global OLED Dark Mode, Composer, Scrims & Typography Upgrade', () => {
-  it('exposes bumped v0.11.32-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.32-beta');
-    assert.equal(APP_VERSION_CODE, 65);
+describe('NawakAi v0.11.33-beta Pure Flat OLED & Neutral Bubble Polish', () => {
+  it('exposes bumped v0.11.33-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.33-beta');
+    assert.equal(APP_VERSION_CODE, 66);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -579,8 +579,10 @@ describe('NawakAi v0.11.32-beta Global OLED Tokens & Composer Key Helpers', () =
     assert.equal(oled.chatAssistantSurface, '#000000');
     assert.equal(oled.onBackground, '#E6E8EC');
     assert.equal(oled.surfaceContainerLow, '#121417');
-    assert.equal(oled.surfaceContainerHigh, '#1C1E22');
-    assert.equal(oled.composerSurface, 'rgba(28, 30, 34, 0.94)');
+    assert.equal(oled.surfaceContainerHigh, '#1E1F20');
+    assert.equal(oled.chatUserBubble, '#1E1F20');
+    assert.equal(oled.onChatUserBubble, '#E6E8EC');
+    assert.equal(oled.composerSurface, 'rgba(30, 31, 32, 0.96)');
     assert.equal(oled.navigationContainer, '#0B0C0F');
     assert.equal(oled.primary, '#7CB3FF');
   });

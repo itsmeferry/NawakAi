@@ -1313,15 +1313,17 @@ export const OLED_DARK_SURFACE_OVERRIDES = {
   onBackground: '#E6E8EC',
   onSurface: '#E6E8EC',
   onSurfaceVariant: 'rgba(230, 232, 236, 0.56)',
-  surfaceContainerLowest: '#08090B',
+  surfaceContainerLowest: '#000000',
   surfaceContainerLow: '#121417',
-  surfaceContainer: '#16181C',
-  surfaceContainerHigh: '#1C1E22',
-  surfaceContainerHighest: '#23262B',
+  surfaceContainer: '#17181A',
+  surfaceContainerHigh: '#1E1F20',
+  surfaceContainerHighest: '#25272A',
   outlineVariant: 'rgba(255, 255, 255, 0.08)',
   divider: 'rgba(255, 255, 255, 0.08)',
   chatAssistantSurface: '#000000',
-  composerSurface: 'rgba(28, 30, 34, 0.94)',
+  chatUserBubble: '#1E1F20',
+  onChatUserBubble: '#E6E8EC',
+  composerSurface: 'rgba(30, 31, 32, 0.96)',
   navigationContainer: '#0B0C0F',
 } as const;
 
@@ -1467,6 +1469,6 @@ export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, s
   };
 }
 
-export const NAWAKAI_THEME_VERSION = '0.11.32-beta';
-export const NAWAKAI_BUILD_CODE = 65;
+export const NAWAKAI_THEME_VERSION = '0.11.33-beta';
+export const NAWAKAI_BUILD_CODE = 66;
 

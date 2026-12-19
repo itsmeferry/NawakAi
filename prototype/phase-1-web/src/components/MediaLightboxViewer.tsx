@@ -215,7 +215,7 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="px-4 pt-3 flex items-center justify-center shrink-0"
         >
-          <div style={{ backgroundColor: 'rgba(28, 30, 34, 0.94)', borderColor: 'rgba(255, 255, 255, 0.08)', boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)' }}
+          <div style={{ backgroundColor: 'rgba(30, 31, 32, 0.96)', borderColor: 'rgba(255, 255, 255, 0.08)', boxShadow: '0 10px 28px rgba(0, 0, 0, 0.6)' }}
           className="inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5">
             <button
               type="button"

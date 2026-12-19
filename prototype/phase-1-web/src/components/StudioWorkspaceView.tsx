@@ -377,19 +377,15 @@ const ThinkingTimeline: React.FC<{
       <button
         type="button"
         onClick={onToggle}
-        style={{ color: 'var(--md-on-surface)' }}
-        className="inline-flex items-center gap-2 py-1 text-left text-xs font-semibold transition-[opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-85 touch-manipulation"
+        style={{ color: 'var(--nawak-thinking-fg)' }}
+        className="inline-flex items-center gap-1.5 py-1 text-left text-xs font-medium transition-[opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 touch-manipulation"
       >
-        <Sparkles
-          style={{ color: 'var(--md-primary)' }}
-          className={`w-4 h-4 shrink-0 ${isGenerating ? 'animate-pulse' : ''}`}
-        />
         <span className="truncate">{headerLabel}</span>
-        {isOpen ? (
-          <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-70" />
-        ) : (
-          <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
-        )}
+        <ChevronDown
+          className={`w-3.5 h-3.5 shrink-0 opacity-80 transition-transform duration-200 ${
+            isOpen ? 'rotate-0' : '-rotate-90'
+          }`}
+        />
       </button>
 
       {isOpen && (
@@ -584,7 +580,6 @@ const WorkspaceMessageList = memo(
       <div className="nawak-message-list max-w-3xl mx-auto px-4 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+64px)] pb-6 space-y-5">
         {messages.map((msg, msgIdx) => {
           if (msg.role === 'user') {
-            const isMulti = msg.text.includes('\n') || msg.text.length > 42;
             const isCollapsible = msg.text.length > 110 || msg.text.split('\n').length > 3;
             const isUserExpanded = Boolean(expandedUserIds[msg.id]);
 
@@ -592,13 +587,11 @@ const WorkspaceMessageList = memo(
               <div key={msg.id} className="flex justify-end">
                 <div
                   style={{
-                    backgroundColor:
-                      'color-mix(in srgb, var(--md-surface-container-high) 84%, var(--md-primary-container))',
-                    color: 'var(--md-on-surface)',
+                    backgroundColor: 'var(--nawak-user-bubble-bg)',
+                    color: 'var(--nawak-user-bubble-fg)',
+                    border: 'none',
                   }}
-                  className={`relative w-fit max-w-[85%] sm:max-w-[76%] min-w-0 text-sm sm:text-[15px] leading-[1.55] ${
-                    isMulti ? 'rounded-[20px] px-4 py-3' : 'rounded-[22px] px-4 py-2.5'
-                  }`}
+                  className="relative w-fit max-w-[85%] sm:max-w-[76%] min-w-0 rounded-[24px] px-[18px] py-[14px] border-0 text-sm sm:text-[15px] leading-[1.55]"
                 >
                   <div
                     className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${
@@ -1835,12 +1828,6 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">
         {pane === 'chat' ? (
           <>
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-0 top-0 h-[60%] transition-opacity duration-500 ease-out nawak-stream-ambient-glow ${
-                isGenerating ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
             <div
               ref={scrollRef}
               onScroll={handleScrollViewport}

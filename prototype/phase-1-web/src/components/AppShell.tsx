@@ -1200,6 +1200,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     route === 'videos';
   const isViewportLocked =
     isImmersive || route === 'home' || route === 'settings' || route === 'profile';
+  const isCenteredMinimalHeaderRoute =
+    route === 'history' || route === 'tasks' || route === 'skills' || route === 'library';
 
   return (
     <div
@@ -1294,21 +1296,83 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         className="relative flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden overflow-x-clip"
       >
         {!isImmersive && route !== 'home' && route !== 'settings' && route !== 'profile' && (
-          <header
-            style={{
-              paddingTop:
-                'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
-            }}
-            className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 flex items-center justify-between gap-2"
-          >
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  setDrawerOpen(true);
+          isCenteredMinimalHeaderRoute ? (
+            <header
+              style={{
+                paddingTop:
+                  'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+              }}
+              className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 grid grid-cols-[44px_1fr_44px] items-center gap-2"
+            >
+              <div className="w-11 h-11 flex items-center justify-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setDrawerOpen(true);
+                  }}
+                  aria-label={t.openNavMenu}
+                  className="nawak-subpage-header-pill min-[840px]:hidden pointer-events-auto w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="nawak-subpage-header-pill pointer-events-auto justify-self-center h-11 px-5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full">
+                <span className="font-display font-semibold text-[15px] whitespace-nowrap truncate">
+                  {subHeader ? subHeader.title : routeTitles[route]}
+                </span>
+              </div>
+
+              <div className="w-11 h-11 shrink-0" aria-hidden="true" />
+            </header>
+          ) : (
+            <header
+              style={{
+                paddingTop:
+                  'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+              }}
+              className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 flex items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setDrawerOpen(true);
+                  }}
+                  aria-label={t.openNavMenu}
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                    color: 'var(--md-on-surface)',
+                    backdropFilter: 'blur(24px) saturate(160%)',
+                    WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+                    boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
+                  }}
+                  className="min-[840px]:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div
+                style={{
+                  backgroundColor:
+                    'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                  color: 'var(--md-on-surface)',
+                  backdropFilter: 'blur(24px) saturate(160%)',
+                  WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+                  boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.2)',
                 }}
-                aria-label={t.openNavMenu}
+                className="pointer-events-auto h-9 px-3.5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
+              >
+                <span className="font-display font-semibold text-[15px] truncate">
+                  {subHeader ? subHeader.title : routeTitles[route]}
+                </span>
+              </div>
+
+              <div
                 style={{
                   backgroundColor:
                     'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
@@ -1317,76 +1381,40 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   WebkitBackdropFilter: 'blur(24px) saturate(160%)',
                   boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
                 }}
-                className="min-[840px]:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
+                className="pointer-events-auto h-10 p-1 rounded-full inline-flex items-center gap-1 shrink-0"
               >
-                <Menu className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
-                color: 'var(--md-on-surface)',
-                backdropFilter: 'blur(24px) saturate(160%)',
-                WebkitBackdropFilter: 'blur(24px) saturate(160%)',
-                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.2)',
-              }}
-              className="pointer-events-auto h-9 px-3.5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
-            >
-              <span className="font-display font-semibold text-[15px] truncate">
-                {subHeader ? subHeader.title : routeTitles[route]}
-              </span>
-            </div>
-
-            <div
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
-                color: 'var(--md-on-surface)',
-                backdropFilter: 'blur(24px) saturate(160%)',
-                WebkitBackdropFilter: 'blur(24px) saturate(160%)',
-                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
-              }}
-              className="pointer-events-auto h-10 p-1 rounded-full inline-flex items-center gap-1 shrink-0"
-            >
-              <button
-                type="button"
-                onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
-                aria-label={t.toggleTheme}
-                style={{ color: 'var(--md-on-surface)' }}
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
-              >
-                {activeThemeResolved === 'dark' ? (
-                  <Sun className="w-4 h-4" />
-                ) : (
-                  <Moon className="w-4 h-4" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  if (route === 'skills') {
-                    window.dispatchEvent(new CustomEvent('nawakai:open-add-skill'));
-                  } else {
+                <button
+                  type="button"
+                  onClick={() => setThemeMode(activeThemeResolved === 'dark' ? 'light' : 'dark')}
+                  aria-label={t.toggleTheme}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 active:scale-95 touch-manipulation"
+                >
+                  {activeThemeResolved === 'dark' ? (
+                    <Sun className="w-4 h-4" />
+                  ) : (
+                    <Moon className="w-4 h-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
                     createNewChat();
-                  }
-                }}
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 m3-transition m3-pressable hover:opacity-95 touch-manipulation"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span className="sm:hidden">{t.newButton}</span>
-                <span className="hidden sm:inline">
-                  {route === 'skills' ? t.newButton : t.newChat}
-                </span>
-              </button>
-            </div>
-          </header>
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 m3-transition m3-pressable hover:opacity-95 touch-manipulation"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span className="sm:hidden">{t.newButton}</span>
+                  <span className="hidden sm:inline">{t.newChat}</span>
+                </button>
+              </div>
+            </header>
+          )
         )}
 
         {(isImmersive || route === 'home' || route === 'settings' || route === 'profile') && (
