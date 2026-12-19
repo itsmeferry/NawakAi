@@ -362,8 +362,8 @@ export function buildBffDispatchPayload(
   };
 }
 
-export const APP_CURRENT_VERSION = '0.11.34-beta';
-export const APP_VERSION_CODE = 67;
+export const APP_CURRENT_VERSION = '0.11.35-beta';
+export const APP_VERSION_CODE = 68;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {

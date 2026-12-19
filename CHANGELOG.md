@@ -26,6 +26,17 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.35-beta] - 2026-12-18
+
+### Fixed
+- **Otak Revisi Inkremental & Histori Multi-Turn Studio/Obrolan (`server/orchestrator.ts`, `server/omnirouteClient.ts`, `server/bffRouter.ts`, `studioContext.ts`, `StudioWorkspaceView.tsx`, `AppContext.tsx`, `omnirouteService.ts`):**
+  - Menambahkan pengiriman `conversationHistory` (hingga 14 turn terakhir, merampingkan blok kode lama agar hemat token) di seluruh jalur `Studio` dan `Ngobrol`, serta menaikkan batas `history` dan `prompt` di `omnirouteClient.ts` (`36.000` karakter).
+  - Menambahkan `activeProjectContext` (`projectTitle`, `activeFilePath`, `existingCode`, `fileList`) ke `/orchestrator/stream`, `/orchestrator/run`, fallback Railway OmniRoute, dan `/api/gemini/stream`.
+  - Menambahkan klasifier intent **`CREATE_NEW` vs `MODIFY_EXISTING`** beserta aturan edit inkremental terkunci (mempertahankan 100% brand, palet warna, tema, tipografi, menu, harga, dan fitur lama; melarang penggantian ke template generik seperti `NawakStudio` kecuali user eksplisit meminta buat baru dari awal).
+  - Menambahkan backup **Undo stack** sebelum menimpa berkas di `StudioWorkspaceView.tsx` dengan tombol **`Urungkan revisi terakhir`** agar revisi mudah dibatalkan.
+- **Mode Preview Studio Full-Screen Bersih (`StudioWorkspaceView.tsx`, `StudioPreviewStage.tsx`):** Menyembunyikan tombol kiri atas Hamburger (`≡`) dan pill kanan atas Folder + Titik tiga (`📁 ⋮`) khusus saat mode `Preview` aktif agar `<iframe>` meluas edge-to-edge di atas kanvas OLED `#000000` (tetap menghormati `env(safe-area-inset-top)`), sementara pill `Chat | Preview`, device switcher, dan `Predictive Back` tetap berjalan mulus dan header normal kembali saat masuk ke mode `Chat`.
+- **Release & Verifikasi:** Bump versi `0.11.34-beta` (`67`) -> `0.11.35-beta` (`68`), tambah unit test `studioContext` (`CREATE_NEW` vs `MODIFY_EXISTING`, 14-turn history, penguncian `existingCode`), dan pertahankan config R8 aman (`android.enableR8.fullMode=false`, `isShrinkResources=false`).
+
 ## [0.11.34-beta] - 2026-12-18
 
 ### Fixed

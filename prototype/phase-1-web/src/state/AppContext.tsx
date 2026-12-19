@@ -1743,7 +1743,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       params.historyOverride ??
       (existingConv?.messages ?? [])
         .filter((m) => !m.isError)
-        .slice(-6)
+        .slice(-14)
         .map((m) => ({ role: m.role, content: m.content }));
 
     void (async () => {

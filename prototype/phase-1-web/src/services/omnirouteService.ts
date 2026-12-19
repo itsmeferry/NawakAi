@@ -745,7 +745,7 @@ export async function sendChatViaOmniRoute(params: {
       : '';
   const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
 
-  const safeHistory = (params.history ?? []).slice(-6);
+  const safeHistory = (params.history ?? []).slice(-14);
   const cleanPrompt = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
   const promptLower = cleanPrompt.toLowerCase();
   const imageAtt = attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl));

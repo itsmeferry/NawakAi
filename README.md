@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.34-beta` (Build `67`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.35-beta` (Build `68`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.34-beta` / Build `67`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.35-beta` / Build `68`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,12 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.35-beta (Build 68)
+
+- **Edit Inkremental & Histori Multi-Turn (`orchestrator.ts`, `StudioWorkspaceView.tsx`, `AppContext.tsx`):** Setiap revisi Studio dan lanjutan Obrolan kini membawa hingga 14 turn histori serta kode aktif terkunci (`activeProjectContext.existingCode`) dengan klasifikasi `CREATE_NEW` vs `MODIFY_EXISTING` sehingga brand, warna, menu, harga, dan fitur lama tidak pernah tertimpa template generik.
+- **Undo Revisi Berkas Studio:** Backup otomatis sebelum menimpa file proyek lengkap dengan tombol **`Urungkan revisi terakhir`**.
+- **Preview Studio Full-Screen Bersih:** Menyembunyikan tombol Hamburger (`≡`) dan Folder/Menu (`📁 ⋮`) khusus saat mode `Preview` aktif agar area pratinjau edge-to-edge OLED `#000000` lebih lega sambil mempertahankan `Chat | Preview`, device dock, dan `Predictive Back`.
 
 ## Pembaruan Terbaru v0.11.34-beta (Build 67)
 

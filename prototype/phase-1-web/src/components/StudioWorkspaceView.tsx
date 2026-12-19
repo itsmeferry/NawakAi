@@ -26,6 +26,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  Undo2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -42,6 +43,13 @@ import { GeminiRichContent } from './GeminiRichContent';
 import { StudioPreviewStage } from './StudioPreviewStage';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
 import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
+import {
+  buildActiveProjectContext,
+  buildIncrementalStudioPrompt,
+  buildStudioHistoryTurns,
+  classifyStudioEditIntent,
+  type StudioFileUndoSnapshot,
+} from '../utils/studioContext';
 
 interface ThinkingStep {
   label: string;
@@ -824,7 +832,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   onRunBuild,
   onToast,
 }) => {
-  const { setDrawerOpen, settings } = useApp();
+  const { setDrawerOpen, settings, registerBackInterceptor } = useApp();
   const [studioMenuOpen, setStudioMenuOpen] = useState(false);
   const [pane, setPane] = useState<'chat' | 'preview'>('chat');
   const [filesDrawerOpen, setFilesDrawerOpen] = useState(false);
@@ -853,6 +861,10 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const [isWorkspaceMultiline, setIsWorkspaceMultiline] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const [undoStackCount, setUndoStackCount] = useState(0);
+  const undoStackByProjectRef = useRef<Record<string, StudioFileUndoSnapshot[]>>({});
+  const projectRef = useRef(project);
+  projectRef.current = project;
 
   const [sessionState, setSessionState] = useState<{
     projectId: string;
@@ -1014,6 +1026,41 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     }
   }, [project.id, project.name, project.files, selectedFilePath]);
 
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+
+  useEffect(() => {
+    setUndoStackCount((undoStackByProjectRef.current[project.id] ?? []).length);
+  }, [project.id]);
+
+  // Predictive Back returns smoothly from full-screen Preview to Chat (restoring header)
+  useEffect(() => {
+    if (pane !== 'preview') return;
+    return registerBackInterceptor(() => {
+      setPane('chat');
+      return true;
+    });
+  }, [pane, registerBackInterceptor]);
+
+  const handleUndoLastFileEdit = useCallback(() => {
+    const stack = undoStackByProjectRef.current[project.id] ?? [];
+    if (stack.length === 0) return;
+    const latest = stack[stack.length - 1];
+    undoStackByProjectRef.current[project.id] = stack.slice(0, -1);
+    setUndoStackCount(undoStackByProjectRef.current[project.id].length);
+    void triggerHapticLight(reducedMotion);
+    latest.files.forEach((f) => {
+      if (f.existed) {
+        onUpdateFile(project.id, f.path, f.content);
+      }
+    });
+    onToast(
+      activeLanguage === 'en'
+        ? `Reverted to previous version (${latest.label}).`
+        : `Dikembalikan ke versi sebelumnya (${latest.label}).`
+    );
+  }, [activeLanguage, onToast, onUpdateFile, project.id, reducedMotion]);
+
   const handleScrollViewport = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -1041,20 +1088,44 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   }, [composerFocused, pane]);
 
   const applyExtractedFiles = useCallback(
-    (outputText: string) => {
+    (outputText: string, editLabel?: string) => {
       const blocks = extractCodeBlocks(outputText);
+      if (blocks.length === 0) return 0;
+      const currentProject = projectRef.current;
+      const backupEntries: StudioFileUndoSnapshot['files'] = blocks.map((b) => {
+        const existing = currentProject.files.find((f) => f.path === b.suggestedPath);
+        return {
+          path: b.suggestedPath,
+          lang: existing?.language || b.lang,
+          content: existing?.content ?? '',
+          existed: Boolean(existing),
+        };
+      });
+      if (backupEntries.some((entry) => entry.existed)) {
+        const prevStack = undoStackByProjectRef.current[currentProject.id] ?? [];
+        const nextStack: StudioFileUndoSnapshot[] = [
+          ...prevStack.slice(-9),
+          {
+            id: `undo-${Date.now()}`,
+            label: (editLabel || currentProject.name || 'revisi').slice(0, 32),
+            files: backupEntries,
+          },
+        ];
+        undoStackByProjectRef.current[currentProject.id] = nextStack;
+        setUndoStackCount(nextStack.length);
+      }
       blocks.forEach((b) => {
-        const existing = project.files.find((f) => f.path === b.suggestedPath);
+        const existing = currentProject.files.find((f) => f.path === b.suggestedPath);
         if (existing) {
-          onUpdateFile(project.id, b.suggestedPath, b.content);
+          onUpdateFile(currentProject.id, b.suggestedPath, b.content);
         } else {
-          onAddFile(project.id, b.suggestedPath, b.lang, b.content);
+          onAddFile(currentProject.id, b.suggestedPath, b.lang, b.content);
         }
         setSelectedFilePath(b.suggestedPath);
       });
       return blocks.length;
     },
-    [onAddFile, onUpdateFile, project.files, project.id]
+    [onAddFile, onUpdateFile]
   );
 
   const runStudioAgent = useCallback(
@@ -1072,6 +1143,20 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       };
       const route = routeIntent(routingInput);
       const dispatchPayload = buildBffDispatchPayload(routingInput, route);
+
+      // Multi-turn history + locked active project code for incremental edits
+      const currentProjectSnapshot = projectRef.current;
+      const conversationHistory = buildStudioHistoryTurns(messagesRef.current, promptText, 14);
+      const activeProjectContext = buildActiveProjectContext(
+        currentProjectSnapshot,
+        selectedFilePath
+      );
+      const studioEditIntent = classifyStudioEditIntent(promptText, activeProjectContext);
+      const incrementalPrompt = buildIncrementalStudioPrompt(
+        promptText,
+        activeProjectContext,
+        studioEditIntent
+      );
 
       const contextualLabels = buildContextualSteps(promptText);
       let currentSteps: ThinkingStep[] = contextualLabels.map((label, idx) => ({
@@ -1168,6 +1253,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           prompt: dispatchPayload.prompt,
           mode: 'studio',
           executionMode: isNawakCloneRun ? 'nawak_clone_11_stage' : 'agentic_full',
+          conversationHistory,
+          activeProjectContext,
           activeAgents: dispatchPayload.activeAgents,
           options: dispatchPayload.options,
         });
@@ -1263,6 +1350,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           prompt: dispatchPayload.prompt,
           mode: 'studio',
           executionMode: isNawakCloneRun ? 'nawak_clone_11_stage' : 'agentic_full',
+          conversationHistory,
+          activeProjectContext,
         });
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
@@ -1326,13 +1415,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         if (!finalOutput.trim()) {
           setConnectionStatus('Menghubungkan ke Studio AI...');
           const studioSystemInstruction =
-            'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.';
-          const studioPromptWithRules = `${promptText}\n\nBalas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html utuh dan interaktif. Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3.`;
+            studioEditIntent === 'MODIFY_EXISTING'
+              ? 'Kamu adalah Studio Engineer NawakAi spesialis edit inkremental. WAJIB pertahankan 100% nama brand, palet warna, tema, tipografi, menu, harga, dan fitur lama pada existingCode. Hanya ubah/tambahkan bagian yang diminta user. Dilarang mengganti dengan template generik seperti NawakStudio.'
+              : 'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.';
           try {
             const directRes = await requestOmniRouteChatCompletions({
               messages: [
                 { role: 'system', content: studioSystemInstruction },
-                { role: 'user', content: studioPromptWithRules },
+                ...conversationHistory.map((h) => ({ role: h.role, content: h.content })),
+                { role: 'user', content: incrementalPrompt },
               ],
               temperature: 0.35,
               signal: ctrl.signal,
@@ -1366,9 +1457,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  prompt: `${promptText}\n\nBalas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html utuh dan interaktif. Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3.`,
+                  prompt: incrementalPrompt,
+                  history: conversationHistory,
                   systemInstruction:
-                    'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.',
+                    studioEditIntent === 'MODIFY_EXISTING'
+                      ? 'Kamu adalah Studio Engineer NawakAi spesialis edit inkremental. Pertahankan 100% brand, palet warna, tema, menu, dan fitur lama. Hanya ubah bagian yang diminta user.'
+                      : 'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.',
                 }),
                 signal: geminiCtrl.signal,
               });
@@ -1425,7 +1519,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
         if (ctrl.signal.aborted || activeProjectIdRef.current !== runProjectId) return;
 
-        const extractedCount = applyExtractedFiles(finalOutput);
+        const extractedCount = applyExtractedFiles(finalOutput, promptText);
         const completedSteps: ThinkingStep[] = currentSteps.map((s) => ({
           ...s,
           status: 'done',
@@ -1482,7 +1576,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         }
       }
     },
-    [applyExtractedFiles, isPreviewIntent, project.id, updateProjectMessages]
+    [applyExtractedFiles, isPreviewIntent, project.id, selectedFilePath, updateProjectMessages]
   );
 
   // Hydrate persisted messages on project change & auto-dispatch ONLY once for brand-new projects
@@ -1634,7 +1728,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       }}
       className="nawak-inchat-oled relative flex-1 flex flex-col min-h-0 h-full overflow-hidden"
     >
-      {/* Floating Transparent On-Chat Studio Header with Anti-Text-Bleed Gradient Scrim */}
+      {/* Floating Transparent On-Chat Studio Header (hidden in full-screen Preview mode) */}
+      {pane === 'chat' && (
       <header
         style={{
           paddingTop:
@@ -1823,6 +1918,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           </AnimatePresence>
         </div>
       </header>
+      )}
 
       {/* Main Content Area: Chat OR Full-Screen Preview */}
       <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">
@@ -1873,6 +1969,27 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                 data-expanded={isWorkspaceExpanded ? 'true' : 'false'}
                 className="nawak-composer-shell nawak-chat-column relative z-10"
               >
+                {undoStackCount > 0 && !isGenerating && !previewReadyToast && (
+                  <div className="flex justify-center mb-2">
+                    <button
+                      type="button"
+                      onClick={handleUndoLastFileEdit}
+                      style={{
+                        backgroundColor: 'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                      className="h-8 px-3.5 rounded-full border text-[11.5px] font-medium inline-flex items-center gap-1.5 shadow-md m3-pressable touch-manipulation"
+                    >
+                      <Undo2 className="w-3.5 h-3.5 opacity-80" />
+                      <span>
+                        {activeLanguage === 'en'
+                          ? 'Undo last edit'
+                          : 'Urungkan revisi terakhir'}
+                      </span>
+                    </button>
+                  </div>
+                )}
                 {messages.length > 0 && (
                   <button
                     type="button"
@@ -2068,8 +2185,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             </div>
           </>
         ) : (
-          /* Studio Preview v2: Multi-Device Stage + Floating Left Device Dock + Pinned Chat | Preview Pill */
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          /* Studio Preview v2: Clean Full-Screen OLED Edge-to-Edge Stage (Header Hidden) */
+          <div
+            style={{
+              paddingTop: 'max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px))',
+              backgroundColor: '#000000',
+            }}
+            className="flex-1 min-h-0 flex flex-col overflow-hidden bg-black"
+          >
             <StudioPreviewStage
               project={project}
               previewHtml={previewHtml}

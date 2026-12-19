@@ -160,13 +160,13 @@ export async function callGeminiTextWithFallback(params: {
     httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
   });
 
-  const safeHistory = (params.history ?? []).filter((t) => t.content.trim().length > 0).slice(-8);
+  const safeHistory = (params.history ?? []).filter((t) => t.content.trim().length > 0).slice(-14);
   const contents = [
     ...safeHistory.map((turn) => ({
       role: turn.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: turn.content.slice(0, 4000) }],
     })),
-    { role: 'user', parts: [{ text: params.prompt.slice(0, 12000) }] },
+    { role: 'user', parts: [{ text: params.prompt.slice(0, 36000) }] },
   ];
 
   const perModelTimeoutMs = Math.max(1500, Math.min(20000, params.perModelTimeoutMs ?? 12000));
@@ -577,10 +577,10 @@ export async function generateChatCompletion(params: {
   if (params.systemInstruction?.trim()) {
     messages.push({ role: 'system', content: params.systemInstruction.trim() });
   }
-  for (const h of (params.history ?? []).slice(-8)) {
+  for (const h of (params.history ?? []).slice(-14)) {
     if (h.content.trim()) messages.push({ role: h.role, content: h.content.slice(0, 4000) });
   }
-  messages.push({ role: 'user', content: params.prompt.slice(0, 12000) });
+  messages.push({ role: 'user', content: params.prompt.slice(0, 36000) });
 
   // 1. Primary Execution Plane: OmniRoute Railway (nawak-auto -> groq/openai/gpt-oss-120b, <= 5s)
   const omniOut = await callOmniRouteChatCompletion({

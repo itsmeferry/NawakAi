@@ -503,7 +503,7 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
     : 'transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]';
 
   return (
-    <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+    <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden bg-black">
       {/* Floating Left Device Dock */}
       {!dockHidden ? (
         <aside
@@ -584,7 +584,7 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
       {/* Spacious Multi-Device Stage */}
       <div
         ref={stageWrapperRef}
-        className={`flex-1 min-h-0 flex items-center justify-center overflow-hidden px-3 py-3 ${
+        className={`flex-1 min-h-0 flex items-center justify-center overflow-hidden px-2.5 pt-2 pb-1 ${
           !dockHidden ? 'sm:pl-20' : ''
         }`}
       >

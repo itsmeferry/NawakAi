@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.34-beta Scroll, History Studio, Drawer & Media Intent Fixes', () => {
-  it('exposes bumped v0.11.34-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.34-beta');
-    assert.equal(APP_VERSION_CODE, 67);
+describe('NawakAi v0.11.35-beta Incremental Studio Context & Full-Screen Preview', () => {
+  it('exposes bumped v0.11.35-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.35-beta');
+    assert.equal(APP_VERSION_CODE, 68);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -701,5 +701,81 @@ describe('NawakAi v0.11.34-beta Media Intent, Dimensions & History Filter', () =
     ] as any;
     const outStudios = filterHistoryStudioProjects(studios, 'web');
     assert.deepEqual(outStudios.map((p: any) => p.id), ['s3', 's1']);
+  });
+});
+
+import {
+  buildActiveProjectContext,
+  buildIncrementalStudioPrompt,
+  buildStudioHistoryTurns,
+  classifyStudioEditIntent,
+} from '../utils/studioContext';
+
+describe('NawakAi v0.11.35-beta Studio Incremental Edit Intent & History Context', () => {
+  const warkopCode = '<!doctype html><html><head><title>Warkop Paijo</title></head><body style="background:#1a1410;color:#f5e6d3"><nav><a>Menu</a></nav><h1>Warkop Paijo</h1><p>Kopi Tubruk Rp 8.000</p></body></html>';
+  const warkopCtx = {
+    projectTitle: 'Warkop Paijo',
+    activeFilePath: 'index.html',
+    existingCode: warkopCode,
+    fileList: ['index.html'],
+  };
+
+  it('classifies revision prompts as MODIFY_EXISTING and explicit start-over prompts as CREATE_NEW', () => {
+    assert.equal(classifyStudioEditIntent('Buatkan website Warkop Paijo', null), 'CREATE_NEW');
+    assert.equal(
+      classifyStudioEditIntent('Tambahkan menu contact us pada website tersebut', warkopCtx),
+      'MODIFY_EXISTING'
+    );
+    assert.equal(
+      classifyStudioEditIntent('Ubah warna tombol menjadi lebih hangat', warkopCtx),
+      'MODIFY_EXISTING'
+    );
+    assert.equal(
+      classifyStudioEditIntent('Buat baru dari awal website toko bunga', warkopCtx),
+      'CREATE_NEW'
+    );
+    assert.equal(
+      classifyStudioEditIntent('Ganti total konsep jadi landing page studio musik', warkopCtx),
+      'CREATE_NEW'
+    );
+  });
+
+  it('builds multi-turn history up to 14 turns, skips errors, and compacts old huge code blocks', () => {
+    const hugeCode = '<div>'.repeat(250);
+    const msgs = Array.from({ length: 18 }, (_, i) => ({
+      role: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
+      text: i === 5 ? `Berikut kodenya:\n\`\`\`html\n${hugeCode}\n\`\`\`` : `Pesan #${i + 1}`,
+      isError: i === 2,
+    }));
+    const turns = buildStudioHistoryTurns(msgs, 'Pesan #18', 14);
+    assert.equal(turns.length, 14);
+    assert.equal(turns.some((t) => t.content.includes('Pesan #3')), false);
+    assert.equal(turns.some((t) => t.content.includes('activeProjectContext.existingCode')), true);
+  });
+
+  it('extracts active HTML project context and locks existingCode inside MODIFY_EXISTING prompt', () => {
+    const ctx = buildActiveProjectContext(
+      {
+        name: 'Warkop Paijo',
+        files: [
+          { path: 'README.md', language: 'markdown', content: '# Docs' },
+          { path: 'index.html', language: 'html', content: warkopCode },
+        ],
+      },
+      null
+    );
+    assert.equal(ctx?.activeFilePath, 'index.html');
+    assert.equal(ctx?.projectTitle, 'Warkop Paijo');
+    assert.deepEqual(ctx?.fileList, ['README.md', 'index.html']);
+
+    const lockedPrompt = buildIncrementalStudioPrompt(
+      'Tambahkan menu contact us pada website tersebut',
+      ctx,
+      'MODIFY_EXISTING'
+    );
+    assert.equal(lockedPrompt.includes('MODIFY_EXISTING'), true);
+    assert.equal(lockedPrompt.includes('Warkop Paijo'), true);
+    assert.equal(lockedPrompt.includes('Kopi Tubruk Rp 8.000'), true);
+    assert.equal(lockedPrompt.includes('DILARANG keras'), true);
   });
 });

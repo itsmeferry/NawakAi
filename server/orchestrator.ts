@@ -12,6 +12,19 @@ import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 
 export type ExecutionMode = 'fast_agent' | 'agentic_full' | 'nawak_clone_11_stage';
+export type StudioEditIntent = 'CREATE_NEW' | 'MODIFY_EXISTING';
+
+export interface ConversationHistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ActiveProjectContext {
+  projectTitle: string;
+  activeFilePath: string;
+  existingCode: string;
+  fileList: string[];
+}
 
 export interface OrchestratorStepTrace {
   agent:
@@ -32,6 +45,7 @@ export interface OrchestratorStepTrace {
 export interface OrchestratorRunResult {
   runId: string;
   executionMode: ExecutionMode;
+  editIntent?: StudioEditIntent;
   maxAgentLoops: number;
   loopsUsed: number;
   qaApproved: boolean;
@@ -45,12 +59,148 @@ export interface OrchestratorRunResult {
 }
 
 const SECRET_LEAK_REGEX = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})/;
+const MAX_HISTORY_TURNS = 14;
+const MAX_HISTORY_TURN_CHARS = 2800;
+const MAX_EXISTING_CODE_CHARS = 26000;
+
+const EXPLICIT_START_OVER_RE =
+  /\b(buat\s+baru\s+dari\s+awal|bikin\s+baru\s+dari\s+awal|mulai\s+(?:baru|ulang)\s+dari\s+(?:awal|nol)|ganti\s+total\s+(?:konsep|desain|website|tema|aplikasi)|reset\s+(?:total|proyek|website|aplikasi)|buang\s+semua|start\s+(?:over|fresh)|create\s+from\s+scratch|rebuild\s+from\s+scratch|brand\s+new\s+website)\b/i;
+
+const MODIFY_EXISTING_CUE_RE =
+  /\b(tambahkan|tambah|tambahin|ubah|ubahin|ganti|gantiin|edit|sunting|perbaiki|benahi|rapihkan|rapikan|hapus|hilangkan|kurangi|geser|pindahkan|perbesar|perkecil|sesuaikan|perbarui|update|revisi|modifikasi|poles|selaraskan|lanjutkan|lanjut|warna|font|tipografi|menu|navigasi|navbar|header|footer|hero|tombol|button|kartu|card|section|bagian|contact\s*us|kontak|form|formulir|harga|produk|item|tersebut|ini|sebelumnya|yang\s+tadi|di\s+atas|di\s+bawah|add|change|modify|fix|remove|delete|rename|restyle|keep|same)\b/i;
+
+export function sanitizeConversationHistory(
+  raw: unknown,
+  maxTurns = MAX_HISTORY_TURNS
+): ConversationHistoryTurn[] {
+  if (!Array.isArray(raw)) return [];
+  const cap = Math.max(1, Math.min(20, maxTurns));
+  const out: ConversationHistoryTurn[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const role = (item as { role?: unknown }).role;
+    const content = (item as { content?: unknown }).content;
+    if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') continue;
+    const trimmed = content.trim();
+    if (!trimmed) continue;
+    out.push({
+      role,
+      content:
+        trimmed.length > MAX_HISTORY_TURN_CHARS
+          ? `${trimmed.slice(0, MAX_HISTORY_TURN_CHARS)}\n…[diringkas aman]`
+          : trimmed,
+    });
+  }
+  return out.slice(-cap);
+}
+
+export function sanitizeActiveProjectContext(raw: unknown): ActiveProjectContext | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const existingCode = typeof obj.existingCode === 'string' ? obj.existingCode.trim() : '';
+  const activeFilePath = typeof obj.activeFilePath === 'string' ? obj.activeFilePath.trim() : '';
+  const projectTitle = typeof obj.projectTitle === 'string' ? obj.projectTitle.trim() : '';
+  const fileList = Array.isArray(obj.fileList)
+    ? obj.fileList
+        .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
+        .map((f) => f.trim().slice(0, 160))
+        .slice(0, 40)
+    : [];
+
+  if (!existingCode && !activeFilePath && !projectTitle) return null;
+  return {
+    projectTitle: projectTitle.slice(0, 120) || 'Proyek Studio',
+    activeFilePath: activeFilePath.slice(0, 160) || 'index.html',
+    existingCode: existingCode.slice(0, MAX_EXISTING_CODE_CHARS),
+    fileList,
+  };
+}
+
+export function classifyStudioEditIntent(
+  prompt: string,
+  activeProjectContext?: ActiveProjectContext | null
+): StudioEditIntent {
+  const cleaned = (prompt || '').trim();
+  if (EXPLICIT_START_OVER_RE.test(cleaned)) {
+    return 'CREATE_NEW';
+  }
+  const hasExistingCode = Boolean(activeProjectContext?.existingCode?.trim());
+  if (!hasExistingCode) {
+    return 'CREATE_NEW';
+  }
+  // When an active file with code already exists, treat revision cues — and any normal follow-up
+  // that doesn't explicitly ask to start over — as MODIFY_EXISTING so we never wipe out user work.
+  if (MODIFY_EXISTING_CUE_RE.test(cleaned) || hasExistingCode) {
+    return 'MODIFY_EXISTING';
+  }
+  return 'CREATE_NEW';
+}
+
+export function buildStudioPromptWithContext(params: {
+  prompt: string;
+  memoryBlock: string;
+  activeProjectContext?: ActiveProjectContext | null;
+  isNawakClone: boolean;
+  editIntent: StudioEditIntent;
+  isQaRetry: boolean;
+}): string {
+  const cloneGuidance = params.isNawakClone
+    ? '\n\n[Mode Nawak Clone 11 Tahap: Rangkum hasil 11 tahap (01 Recon, 02 Architect, 03 Design System, 04 Layout, 05 Components, 06 State & Flow, 07 Responsive, 08 Content, 09 QA Check, 10 Polish, 11 Deploy) lalu berikan implementasi aplikasi web lengkap dan interaktif dalam satu blok ```html (HTML + CSS + JS) agar langsung bisa dicoba di Preview, ditambah blok ```css atau ```js terpisah bila membantu struktur proyek.]'
+    : '';
+
+  const qaRetryNote = params.isQaRetry
+    ? '\n\n[Perbaikan QA: Sertakan struktur file atau kode lengkap yang utuh agar Preview langsung berjalan.]'
+    : '';
+
+  const ctx = params.activeProjectContext;
+  if (params.editIntent === 'MODIFY_EXISTING' && ctx && ctx.existingCode.trim().length > 0) {
+    const ext = ctx.activeFilePath.split('.').pop()?.toLowerCase() || 'html';
+    const fenceLang = ext === 'kt' ? 'kotlin' : ext === 'css' ? 'css' : ext === 'js' ? 'javascript' : 'html';
+    const fileListText = ctx.fileList.length > 0 ? ctx.fileList.join(', ') : ctx.activeFilePath;
+    return [
+      `PERMINTAAN REVISI PENGGUNA:\n${params.prompt}`,
+      params.memoryBlock.trim(),
+      `[MODE: MODIFY_EXISTING — EDIT INKREMENTAL TERKUNCI]
+Proyek Aktif: ${ctx.projectTitle}
+Berkas Aktif: ${ctx.activeFilePath}
+Daftar Berkas Proyek: ${fileListText}
+
+ATURAN WAJIB (TIDAK BOLEH DILANGGAR):
+1. Jadikan kode \`existingCode\` di bawah sebagai SUMBER KERJA YANG DIKUNCI.
+2. WAJIB pertahankan 100% nama brand, judul, palet warna, tema gelap/terang, tipografi, struktur layout, navbar, item menu/produk, harga, dan seluruh fitur yang sudah ada.
+3. HANYA tambahkan atau ubah bagian yang diminta pengguna (contoh: bila diminta tambah "Contact Us", tambahkan link menu & section "Contact Us" dengan palet warna, font, dan gaya visual yang PERSIS SAMA dengan kode lama!).
+4. DILARANG KERAS mengganti seluruh website dengan template generik (seperti NawakStudio, landing page agency putih/ungu, atau contoh baru lainnya) karena pengguna tidak meminta membuat baru dari awal.
+5. Kembalikan KODE LENGKAP yang sudah diperbarui di dalam satu blok \`\`\`${fenceLang} agar live Preview Studio langsung ter-update mulus tanpa ada fitur lama yang hilang. Beri penjelasan singkat dalam bahasa Indonesia sebelum atau sesudah blok kode.
+
+KODE LAMA TERKUNCI (\`${ctx.activeFilePath}\`):
+\`\`\`${fenceLang}
+${ctx.existingCode}
+\`\`\``,
+      cloneGuidance.trim(),
+      qaRetryNote.trim(),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+
+  const studioGuidance = `\n\n[Instruksi NawakStudio: Balas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html yang utuh dan interaktif (HTML + CSS + JS). Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3 dengan nama Composable dan layar nyata.]${cloneGuidance}`;
+
+  return `${params.prompt}${params.memoryBlock}${studioGuidance}${qaRetryNote}`;
+}
 
 export function buildContextualStudioSteps(
   prompt: string,
-  executionMode?: ExecutionMode
+  executionMode?: ExecutionMode,
+  editIntent?: StudioEditIntent
 ): string[] {
   const lower = prompt.toLowerCase();
+  if (editIntent === 'MODIFY_EXISTING') {
+    return [
+      'Membaca kode proyek aktif & histori percakapan...',
+      'Menerapkan revisi inkremental tanpa menghapus fitur lama...',
+      'Memeriksa konsistensi desain & kesiapan pratinjau...',
+    ];
+  }
   if (
     executionMode === 'nawak_clone_11_stage' ||
     /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/.test(lower)
@@ -160,10 +310,15 @@ export async function runMultiAgentOrchestrator(params: {
   prompt: string;
   requestedMode?: 'ngobrol' | 'studio' | 'research' | 'voice';
   executionMode?: ExecutionMode;
+  conversationHistory?: ConversationHistoryTurn[];
+  activeProjectContext?: ActiveProjectContext | null;
   onPhase?: (phase: 'orchestrator' | 'planner' | 'specialist' | 'qa') => void;
 }): Promise<OrchestratorRunResult> {
   const runId = `run_${crypto.randomUUID().slice(0, 10)}`;
   const trace: OrchestratorStepTrace[] = [];
+
+  const sanitizedHistory = sanitizeConversationHistory(params.conversationHistory, MAX_HISTORY_TURNS);
+  const sanitizedProjectCtx = sanitizeActiveProjectContext(params.activeProjectContext);
 
   const tIntent = Date.now();
   const localDetect = detectModeLocally(params.prompt, params.requestedMode);
@@ -172,22 +327,38 @@ export async function runMultiAgentOrchestrator(params: {
       ? 'nawak_clone_11_stage'
       : localDetect.mode;
   const intent = params.executionMode === 'nawak_clone_11_stage' ? 'studio' : localDetect.intent;
+  const editIntent: StudioEditIntent | undefined =
+    intent === 'studio'
+      ? classifyStudioEditIntent(params.prompt, sanitizedProjectCtx)
+      : undefined;
+
   trace.push({
     agent: intent === 'voice' ? 'Voice Interface Agent' : 'Intent Analyst',
-    action: `Klasifikasi lokal → mode ${mode} (${intent}).`,
+    action:
+      editIntent
+        ? `Klasifikasi lokal → mode ${mode} (${intent} · ${editIntent}, histori ${sanitizedHistory.length} pesan).`
+        : `Klasifikasi lokal → mode ${mode} (${intent}, histori ${sanitizedHistory.length} pesan).`,
     status: 'done',
     durationMs: Math.max(1, Date.now() - tIntent),
   });
 
   const isRegionalOrWalikan = hasRegionalOrWalikanMarkers(params.prompt);
-  const autoTemplate = await pickBestAutoTemplate({
-    prompt: params.prompt,
-    intent: intent === 'studio' ? 'studio' : intent === 'research' ? 'research' : 'chat',
-    surface: intent === 'studio' ? 'STUDIO' : 'NGOBROL',
-  });
-  const baseSystemPrompt = isRegionalOrWalikan
-    ? 'Kamu adalah NawakAi yang akrab, hangat, dan paham bahasa daerah Indonesia (Jawa, Sunda, Betawi) serta Bahasa Walikan Malangan (mis. nawak=kawan, sam=mas, kera=arek/anak, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli, halokes=sekolah, helom=pulang, utub=butuh). Jawab tepat sasaran dalam bahasa Indonesia yang jernih dengan sentuhan ramah "nawak" secukupnya tanpa berlebihan atau mengorbankan akurasi fakta. Jangan menyebut istilah internal backend atau variabel server.'
-    : 'Kamu adalah NawakAi. Pahami bahasa Indonesia santai, typo ringan, bahasa daerah (Jawa/Sunda/Betawi), maupun Bahasa Walikan Malangan. Jawab dalam bahasa Indonesia natural dan jangan menyebut istilah internal backend atau variabel server.';
+  const autoTemplate =
+    editIntent === 'MODIFY_EXISTING'
+      ? null
+      : await pickBestAutoTemplate({
+          prompt: params.prompt,
+          intent: intent === 'studio' ? 'studio' : intent === 'research' ? 'research' : 'chat',
+          surface: intent === 'studio' ? 'STUDIO' : 'NGOBROL',
+        });
+
+  const baseSystemPrompt =
+    editIntent === 'MODIFY_EXISTING'
+      ? 'Kamu adalah NawakAi Studio Engineer spesialis edit inkremental. Ketika kode proyek aktif disediakan, WAJIB pertahankan 100% brand, palet warna, tema, tipografi, struktur, menu, harga, dan fitur lama; hanya ubah atau tambahkan bagian yang diminta pengguna. DILARANG mengganti proyek dengan template generik seperti NawakStudio. Jawab ringkas dalam bahasa Indonesia dan sertakan kode lengkap hasil pembaruan dalam satu code block.'
+      : isRegionalOrWalikan
+        ? 'Kamu adalah NawakAi yang akrab, hangat, dan paham bahasa daerah Indonesia (Jawa, Sunda, Betawi) serta Bahasa Walikan Malangan (mis. nawak=kawan, sam=mas, kera=arek/anak, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli, halokes=sekolah, helom=pulang, utub=butuh). Jawab tepat sasaran dalam bahasa Indonesia yang jernih dengan sentuhan ramah "nawak" secukupnya tanpa berlebihan atau mengorbankan akurasi fakta. Jangan menyebut istilah internal backend atau variabel server.'
+        : 'Kamu adalah NawakAi. Pahami bahasa Indonesia santai, typo ringan, bahasa daerah (Jawa/Sunda/Betawi), maupun Bahasa Walikan Malangan. Jawab dalam bahasa Indonesia natural dan jangan menyebut istilah internal backend atau variabel server.';
+
   const enrichedSystem = await enrichSystemInstructionWithSuggestion({
     autoTemplate,
     systemInstruction: baseSystemPrompt,
@@ -214,6 +385,7 @@ export async function runMultiAgentOrchestrator(params: {
     const res = await generateChatCompletion({
       userId: params.userId,
       prompt: `${params.prompt}${memoryBlock}`,
+      history: sanitizedHistory,
       systemInstruction: enrichedSystem.systemInstruction || undefined,
       comboTier: 'combo-fast',
       templateSlug: enrichedSystem.appliedTemplateSlug,
@@ -221,7 +393,7 @@ export async function runMultiAgentOrchestrator(params: {
     const cleanText = scrubInternalText(res.text);
     trace.push({
       agent: 'Ngobrol Specialist',
-      action: 'Eksekusi jalur cepat (melewati Orchestrator & Planner).',
+      action: `Eksekusi jalur cepat (histori ${sanitizedHistory.length} pesan).`,
       status: 'done',
       durationMs: Math.max(1, Date.now() - tSpec),
     });
@@ -229,6 +401,7 @@ export async function runMultiAgentOrchestrator(params: {
     return {
       runId,
       executionMode: 'fast_agent',
+      editIntent,
       maxAgentLoops: 1,
       loopsUsed: 1,
       qaApproved: !SECRET_LEAK_REGEX.test(cleanText),
@@ -247,7 +420,10 @@ export async function runMultiAgentOrchestrator(params: {
   const tOrch = Date.now();
   trace.push({
     agent: 'Orchestrator',
-    action: `Memulai koordinasi multi-agen untuk tugas ${intent}.`,
+    action:
+      editIntent === 'MODIFY_EXISTING' && sanitizedProjectCtx
+        ? `Memulai revisi inkremental pada "${sanitizedProjectCtx.projectTitle}" (${sanitizedProjectCtx.activeFilePath}).`
+        : `Memulai koordinasi multi-agen untuk tugas ${intent}.`,
     status: 'done',
     durationMs: Math.max(1, Date.now() - tOrch),
   });
@@ -257,9 +433,11 @@ export async function runMultiAgentOrchestrator(params: {
   trace.push({
     agent: 'Planner',
     action:
-      intent === 'studio'
-        ? 'Menyusun rencana struktur file, verifikasi keamanan, dan build.'
-        : 'Menyusun rencana pencarian web, sintesis temuan, dan sitasi.',
+      editIntent === 'MODIFY_EXISTING'
+        ? 'Mengunci kode lama & merencanakan perubahan tepat sasaran sesuai permintaan.'
+        : intent === 'studio'
+          ? 'Menyusun rencana struktur file, verifikasi keamanan, dan build.'
+          : 'Menyusun rencana pencarian web, sintesis temuan, dan sitasi.',
     status: 'done',
     durationMs: Math.max(1, Date.now() - tPlan),
   });
@@ -290,18 +468,24 @@ export async function runMultiAgentOrchestrator(params: {
         durationMs: Math.max(1, Date.now() - tSpec),
       });
     } else {
-      const cloneGuidance = isNawakClone
-        ? '\n\n[Mode Nawak Clone 11 Tahap: Rangkum hasil 11 tahap (01 Recon, 02 Architect, 03 Design System, 04 Layout, 05 Components, 06 State & Flow, 07 Responsive, 08 Content, 09 QA Check, 10 Polish, 11 Deploy) lalu berikan implementasi aplikasi web lengkap dan interaktif dalam satu blok ```html (HTML + CSS + JS) agar langsung bisa dicoba di Preview, ditambah blok ```css atau ```js terpisah bila membantu struktur proyek.]'
-        : '';
-      const studioGuidance =
+      const composedPrompt =
         intent === 'studio'
-          ? `\n\n[Instruksi NawakStudio: Balas ringkas dalam bahasa Indonesia dan sertakan kode lengkap siap pakai dalam code block. Untuk Web/PWA/Game 2D sertakan satu blok \`\`\`html yang utuh dan interaktif (HTML + CSS + JS). Untuk Android sertakan blok \`\`\`kotlin Jetpack Compose Material 3 dengan nama Composable dan layar nyata.]${cloneGuidance}`
-          : '';
+          ? buildStudioPromptWithContext({
+              prompt: params.prompt,
+              memoryBlock,
+              activeProjectContext: sanitizedProjectCtx,
+              isNawakClone,
+              editIntent: editIntent || 'CREATE_NEW',
+              isQaRetry: loopsUsed > 1,
+            })
+          : `${params.prompt}${memoryBlock}${
+              loopsUsed > 1 ? '\n\n[Perbaikan QA: Sertakan detail dan langkah teknis konkret.]' : ''
+            }`;
+
       const res = await generateChatCompletion({
         userId: params.userId,
-        prompt: `${params.prompt}${memoryBlock}${studioGuidance}${
-          loopsUsed > 1 ? '\n\n[Perbaikan QA: Sertakan struktur file atau langkah teknis konkret.]' : ''
-        }`,
+        prompt: composedPrompt,
+        history: sanitizedHistory,
         systemInstruction: enrichedSystem.systemInstruction || undefined,
         comboTier: 'combo-builder',
         templateSlug: enrichedSystem.appliedTemplateSlug,
@@ -310,7 +494,10 @@ export async function runMultiAgentOrchestrator(params: {
       routeSource = res.routeSource;
       trace.push({
         agent: 'Studio Engineer',
-        action: `Penyusunan solusi teknis percobaan #${loopsUsed}.`,
+        action:
+          editIntent === 'MODIFY_EXISTING'
+            ? `Revisi inkremental percobaan #${loopsUsed} (histori ${sanitizedHistory.length} pesan).`
+            : `Penyusunan solusi teknis percobaan #${loopsUsed}.`,
         status: loopsUsed > 1 ? 'retried' : 'done',
         durationMs: Math.max(1, Date.now() - tSpec),
       });
@@ -332,7 +519,7 @@ export async function runMultiAgentOrchestrator(params: {
   await dataStore.addAuditLog({
     user_id: params.userId,
     job_id: null,
-    operation: `orchestrator.${mode}.${intent}`,
+    operation: `orchestrator.${mode}.${intent}${editIntent ? `.${editIntent.toLowerCase()}` : ''}`,
     route_source: routeSource,
     model_name: null,
     latency_ms: trace.reduce((sum, s) => sum + s.durationMs, 0),
@@ -345,6 +532,7 @@ export async function runMultiAgentOrchestrator(params: {
   return {
     runId,
     executionMode: mode,
+    editIntent,
     maxAgentLoops,
     loopsUsed,
     qaApproved: qaResult.approved,

@@ -66,7 +66,7 @@ import {
   setMemoryConsent,
   updateMemory,
 } from './memoryStore.ts';
-import { buildContextualStudioSteps, runMultiAgentOrchestrator, type ExecutionMode } from './orchestrator.ts';
+import { buildContextualStudioSteps, runMultiAgentOrchestrator, sanitizeActiveProjectContext, sanitizeConversationHistory, type ExecutionMode } from './orchestrator.ts';
 import {
   listNotificationHistory,
   registerPushDevice,
@@ -1284,11 +1284,18 @@ export function createBffRouter(): express.Router {
         : req.body?.executionMode === 'fast_agent' || req.body?.executionMode === 'agentic_full'
           ? req.body.executionMode
           : undefined;
+    const conversationHistory = sanitizeConversationHistory(
+      req.body?.conversationHistory ?? req.body?.history,
+      14
+    );
+    const activeProjectContext = sanitizeActiveProjectContext(req.body?.activeProjectContext);
     const result = await runMultiAgentOrchestrator({
       userId: req.auth?.sub || 'anon-preview',
       prompt,
       requestedMode,
       executionMode,
+      conversationHistory,
+      activeProjectContext,
     });
     res.json({
       ...result,
@@ -1337,12 +1344,19 @@ export function createBffRouter(): express.Router {
       }
     }, intervalMs);
 
+    const conversationHistory = sanitizeConversationHistory(
+      req.body?.conversationHistory ?? req.body?.history,
+      14
+    );
+    const activeProjectContext = sanitizeActiveProjectContext(req.body?.activeProjectContext);
     try {
       const result = await runMultiAgentOrchestrator({
         userId: req.auth?.sub || 'anon-preview',
         prompt,
         requestedMode,
         executionMode,
+        conversationHistory,
+        activeProjectContext,
         onPhase: (phase) => {
           if (phase === 'qa' && steps.length >= 2) {
             const qaIdx = steps.length - 1;
