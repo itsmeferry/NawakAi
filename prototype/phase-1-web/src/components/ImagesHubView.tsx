@@ -57,7 +57,11 @@ const FORMAT_OPTIONS: Array<{
   desc: string;
 }> = [
   { id: 'image', label: 'Gambar (PNG/WebP)', desc: 'Resolusi tinggi tajam tanpa kompresi berlebih' },
-  { id: 'webp_anim', label: 'Animasi WebP', desc: 'Estetika gerak dinamis prioritas WebP HD' },
+  {
+    id: 'webp_anim',
+    label: 'Efek Gerak (PNG)',
+    desc: 'Hasil berupa gambar PNG statis berestetika gerak dinamis (encoder WebP animasi belum aktif)',
+  },
 ];
 
 function renderTemplateArtwork(kind: ImageTemplateItem['artworkKind'], accentHex: string) {
@@ -209,8 +213,8 @@ export const ImagesHubView: React.FC = () => {
     },
     [updateImagesHubDraft]
   );
-  const [subjectChip, setSubjectChip] = useState<string>('kartu');
-  const [styleChipTag, setStyleChipTag] = useState<string>('wrappedup');
+  const [subjectChip, setSubjectChip] = useState<string>('gambar');
+  const [styleChipTag, setStyleChipTag] = useState<string>('bebas');
   const [isComposerFocused, setIsComposerFocused] = useState(false);
 
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
@@ -464,26 +468,39 @@ export const ImagesHubView: React.FC = () => {
     (overrideText?: string) => {
       const typed = (overrideText ?? promptText).trim();
       const tpl = activeTemplate && activeTemplate.id !== 'img-starter-idea' ? activeTemplate : null;
+      const hasExplicitStyle = Boolean(styleChipTag && styleChipTag !== 'bebas');
+      const effectiveActionVerb = tpl
+        ? tpl.actionVerb
+        : attachedImage
+          ? 'Ubah gaya foto'
+          : 'Buat';
       const finalPrompt = typed
-        ? tpl
+        ? tpl || hasExplicitStyle
           ? buildStructuredTemplatePrompt({
-              actionVerb: tpl.actionVerb,
+              actionVerb: effectiveActionVerb,
               subjectType: subjectChip,
               styleTag: styleChipTag,
               detailText: typed,
-              basePromptTemplate: tpl.promptTemplate,
+              basePromptTemplate: tpl?.promptTemplate,
             })
           : typed
         : tpl
           ? buildStructuredTemplatePrompt({
-              actionVerb: tpl.actionVerb,
+              actionVerb: effectiveActionVerb,
               subjectType: subjectChip,
               styleTag: styleChipTag,
               detailText: '',
               basePromptTemplate: tpl.promptTemplate,
             })
           : attachedImage
-            ? `Buat ulang & sempurnakan foto ${attachedImage.name} dengan gaya ${styleChipTag}`
+            ? hasExplicitStyle
+              ? buildStructuredTemplatePrompt({
+                  actionVerb: effectiveActionVerb,
+                  subjectType: subjectChip,
+                  styleTag: styleChipTag,
+                  detailText: `sempurnakan foto ${attachedImage.name}`,
+                })
+              : `Buat ulang & sempurnakan foto ${attachedImage.name}`
             : '';
 
       if (!finalPrompt) return;
@@ -503,7 +520,8 @@ export const ImagesHubView: React.FC = () => {
           ]
         : [];
 
-      const templateBadge = tpl ? formatTemplateBadge(tpl.actionVerb, styleChipTag) : undefined;
+      const templateBadge =
+        tpl || hasExplicitStyle ? formatTemplateBadge(effectiveActionVerb, styleChipTag) : undefined;
       const targetConvId = createNewChat();
       sendMessageToConversation(
         targetConvId,
@@ -619,6 +637,8 @@ export const ImagesHubView: React.FC = () => {
                 onClick={() => {
                   void triggerHapticLight(reducedMotion);
                   setAttachedImage(null);
+                  setSubjectChip('gambar');
+                  setStyleChipTag('bebas');
                   updateImagesHubDraft({ draftPrompt: '', activeTemplateId: null });
                 }}
                 aria-label="Reset draf gambar"
@@ -748,7 +768,7 @@ export const ImagesHubView: React.FC = () => {
                       </span>
                       {item.recommendedFormat === 'webp_anim' && (
                         <span className="px-2 py-0.5 rounded-full bg-teal-400/25 border border-teal-200/30 text-[10px] font-semibold">
-                          WebP
+                          Efek Gerak
                         </span>
                       )}
                     </div>
@@ -896,7 +916,7 @@ export const ImagesHubView: React.FC = () => {
                 className="min-h-[36px] px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 shadow-xs m3-pressable touch-manipulation"
               >
                 <Layers className="w-3.5 h-3.5" />
-                <span>{outputFormat === 'webp_anim' ? 'Animasi WebP' : 'Gambar HD'}</span>
+                <span>{outputFormat === 'webp_anim' ? 'Efek Gerak (PNG)' : 'Gambar HD'}</span>
               </button>
             </div>
           )}

@@ -87,7 +87,7 @@ const VIDEO_INTENT_RE =
 const REFRAME_CUE_RE =
   /\b(rasio|aspect\s*ratio|ratio|reframe|resize|crop|potong|bingkai|frame|bingkainya|sesuaikan\s+(?:komposisi|bingkai|ukuran|rasio)|ubah\s+(?:ukuran|dimensi|rasio|bingkai|orientasi)|ganti\s+(?:ukuran|dimensi|rasio|orientasi)|jadikan\s+(?:ukuran|rasio|vertikal|portrait|landscape|horizontal|persegi|kotak|square|story|reel|reels|shorts|wallpaper)|9\s*[:/x]\s*16|16\s*[:/x]\s*9|3\s*[:/x]\s*4|4\s*[:/x]\s*3|1\s*[:/x]\s*1)\b/i;
 const SEMANTIC_EDIT_RE =
-  /\b(ganti\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya)|ubah\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya|style|pencahayaan|suasana)|hapus|hilangkan|remove|erase|delete|tambah|tambahkan|sisipkan|add|restyle|filter|kartun|anime|cyberpunk|realistis|cat\s+air|watercolor|hitam\s+putih|monokrom|senyum|perbaiki\s+(?:wajah|warna|cahaya|noise|blur)|upscale|inpaint|@[a-z0-9_]+)\b/i;
+  /\b(ganti\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya)|ubah\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya|style|pencahayaan|suasana)|hapus|hilangkan|remove|erase|delete|tambah|tambahkan|sisipkan|add|restyle|filter|kartun|anime|cyberpunk|realistis|cat\s+air|watercolor|hitam\s+putih|monokrom|senyum|perbaiki\s+(?:wajah|warna|cahaya|noise|blur)|upscale|inpaint)\b|(?:^|\s)@[a-z0-9][a-z0-9_-]*\b/i;
 const GENERAL_EDIT_VERB_RE =
   /\b(edit|sunting|ubah|ganti|hapus|hilangkan|tambah|tambahkan|perbaiki|restyle|modifikasi|poles)\b/i;
 
@@ -232,10 +232,19 @@ async function generateViaCloudflare(params: {
         } catch {
           if (errBody) cfMessage = errBody.slice(0, 180);
         }
+        const safeSnippet = cfMessage
+          .replace(apiToken ? new RegExp(apiToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') : /$^/, '[redacted]')
+          .replace(accountId ? new RegExp(accountId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') : /$^/, '[redacted]')
+          .slice(0, 180);
+        console.warn(`[imagePipeline] Cloudflare ${modelId} HTTP ${res.status}: ${safeSnippet}`);
         throw new ImageGenerationError(
           'CLOUDFLARE_IMAGE_FAILED',
-          cfMessage,
-          res.status >= 500 ? 502 : 400
+          safeSnippet,
+          res.status >= 500
+            ? 502
+            : res.status === 401 || res.status === 403 || res.status === 404
+              ? res.status
+              : 400
         );
       }
 
@@ -289,12 +298,25 @@ async function generateViaCloudflare(params: {
     }
   }
 
-  return await runCfModel(defaultModel, {
-    prompt: params.prompt.slice(0, 1200),
-    width: params.dimensions.width,
-    height: params.dimensions.height,
-    steps: 6,
-  });
+  try {
+    return await runCfModel(defaultModel, {
+      prompt: params.prompt.slice(0, 1200),
+      width: params.dimensions.width,
+      height: params.dimensions.height,
+      steps: 6,
+    });
+  } catch (err) {
+    if (err instanceof ImageGenerationError && err.statusCode === 400) {
+      console.warn(
+        `[imagePipeline] Cloudflare ${defaultModel} HTTP 400 with width/height; retrying with minimal num_steps payload`
+      );
+      return await runCfModel(defaultModel, {
+        prompt: params.prompt.slice(0, 1200),
+        num_steps: 4,
+      });
+    }
+    throw err;
+  }
 }
 
 async function generateViaOmniRoute(params: {
@@ -354,8 +376,6 @@ async function generateViaOmniRoute(params: {
           prompt: params.prompt.slice(0, 1200),
           n: 1,
           size: targetSize,
-          width: params.dimensions.width,
-          height: params.dimensions.height,
           response_format: 'b64_json',
         }),
       });

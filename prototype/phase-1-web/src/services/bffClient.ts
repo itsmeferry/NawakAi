@@ -442,7 +442,13 @@ async function bffRequest<T>(
       }
 
       const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      throw new BffApiError(body.message || body.error || `HTTP_${res.status}`, res.status, body.error);
+      const fallbackMessage =
+        res.status === 404
+          ? path.startsWith('/images/')
+            ? 'Endpoint pembuatan gambar belum tersedia di server aktif saat ini. Silakan coba lagi beberapa saat lagi.'
+            : 'Layanan yang diminta belum tersedia di server aktif saat ini (HTTP 404). Silakan coba lagi.'
+          : `HTTP_${res.status}`;
+      throw new BffApiError(body.message || body.error || fallbackMessage, res.status, body.error);
     } catch (err) {
       lastError = err;
       if (externalSignal?.aborted) {

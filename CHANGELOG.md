@@ -26,6 +26,20 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.39-beta] - 2026-12-19
+
+### Fixed
+- **Perbaikan Menyeluruh Routing Menu Image, Deteksi 8 `@style` Tag & Payload Backend (`AppContext.tsx`, `omnirouteService.ts`, `mediaIntent.ts`, `server/imagePipeline.ts`, `ImagesHubView.tsx`, `bffClient.ts`):**
+  - Membatasi regex pembersih mention di `sendMessageToConversation()` agar hanya menghapus 7 skill sistem (`@risetweb`, `@buatgambar`, `@buatvideo`, `@buatpdf`, `@ringkasdokumen`, `@studiobuilder`, `@rencanatugas`) sehingga seluruh 8 tag gaya visual (`@wrappedup`, `@evergreenfable`, `@batik-neon`, `@clay-3d`, `@editorial-glass`, `@arsitektur-tropis`, `@studio-produk`, `@anime-sinematik`) tetap utuh.
+  - Meneruskan `conversationId` dari `runProgressiveReply()` melalui `sendChatViaOmniRoute()` ke `bffClient.generateImage()` dan `bffClient.editImage()`.
+  - Memperbaiki `SEMANTIC_EDIT_RE` di `mediaIntent.ts` dan `server/imagePipeline.ts` agar pencocokan `@style` dipisah dari `\b` (`(?:^|\s)@[a-z0-9][a-z0-9_-]*\b`) sehingga seluruh 8 tag gaya (termasuk bertanda hubung) selalu terdeteksi sebagai `edit_image` saat gambar referensi dilampirkan meski ada petunjuk rasio seperti `9:16`.
+  - Memastikan kartu **Bebas** (`img-starter-idea`) di `ImagesHubView.tsx` tetap memanggil `buildStructuredTemplatePrompt()` dan menyertakan `templateBadge` ketika `styleChipTag` bukan `'bebas'` (menggunakan `actionVerb`: `'Ubah gaya foto'` saat ada foto referensi atau `'Buat'` tanpa foto), serta merapikan label default chip ke `'gambar'` / `'bebas'`.
+  - Mengubah label jujur opsi `webp_anim` menjadi **`Efek Gerak (PNG)`** dengan penjelasan bahwa output berupa gambar PNG statis berestetika gerak dinamis hingga encoder WebP animasi diaktifkan di backend.
+  - Menghapus `width`/`height` dari payload JSON `/images/generations` OmniRoute (`prompt`, `n: 1`, `size`, `response_format: 'b64_json'`).
+  - Menambahkan retry otomatis pada HTTP 400 untuk Cloudflare `flux-1-schnell` tanpa `width`/`height` (`{ prompt, num_steps: 4 }`) serta logging HTTP status + cuplikan error aman tanpa membocorkan token/accountId.
+  - Mengganti pesan fallback mentah `HTTP_404` di `bffClient.ts` dengan pesan bahasa Indonesia yang jelas saat endpoint gambar belum tersedia di server aktif.
+- **Release & Verifikasi:** Bump versi `0.11.38-beta` (`71`) -> `0.11.39-beta` (`72`), tambah unit test untuk seluruh 8 `@style` tag, Bebas card structured prompt + badge, serta konsistensi klasifikasi `mediaIntent.ts` dan `server/imagePipeline.ts`. Tetap mempertahankan OLED `#000000`, `#1e1f20`, posisi tombol Voice di header atas, splash CSS GPU, dan config R8 aman (`android.enableR8.fullMode=false`, `isShrinkResources=false`).
+
 ## [0.11.38-beta] - 2026-12-19
 
 ### Fixed

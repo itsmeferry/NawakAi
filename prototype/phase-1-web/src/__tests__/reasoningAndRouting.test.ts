@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.38-beta Studio Preview Babel 8 & Stub Override Fix', () => {
-  it('exposes bumped v0.11.38-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.38-beta');
-    assert.equal(APP_VERSION_CODE, 71);
+describe('NawakAi v0.11.39-beta Image @style Routing, Payload & Release Parity', () => {
+  it('exposes bumped v0.11.39-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.39-beta');
+    assert.equal(APP_VERSION_CODE, 72);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -996,3 +996,85 @@ describe('NawakAi v0.11.36-beta Live React JSX/TSX Preview Runner', () => {
     assert.equal(none.html, null);
   });
 });
+
+describe('NawakAi v0.11.39-beta @style Tag Preservation & edit_image Detection', () => {
+  const EIGHT_STYLE_TAGS = [
+    '@wrappedup',
+    '@evergreenfable',
+    '@batik-neon',
+    '@clay-3d',
+    '@editorial-glass',
+    '@arsitektur-tropis',
+    '@studio-produk',
+    '@anime-sinematik',
+  ];
+
+  const SKILL_ONLY_STRIP_RE =
+    /(?:^|\s)@(?:risetweb|buatgambar|buatvideo|buatpdf|ringkasdokumen|studiobuilder|rencanatugas)\b\s*/gi;
+
+  it('preserves all 8 visual @style tags while stripping only the 7 system skills', () => {
+    for (const tag of EIGHT_STYLE_TAGS) {
+      const input = `@BuatGambar Buat potret kopi bergaya ${tag} dengan cahaya hangat`;
+      const strippedByAppRegex = input.replace(SKILL_ONLY_STRIP_RE, ' ').replace(/\s+/g, ' ').trim();
+      const strippedByOmni = stripMediaMentionPrefix(input);
+
+      assert.equal(strippedByAppRegex.includes(tag), true, `App regex stripped ${tag}`);
+      assert.equal(strippedByOmni.includes(tag), true, `Omni regex stripped ${tag}`);
+      assert.equal(strippedByAppRegex.includes('@BuatGambar'), false);
+      assert.equal(strippedByOmni.includes('@BuatGambar'), false);
+    }
+  });
+
+  it('classifies all 8 @style tags (including hyphenated) as edit_image when reference image exists even with 9:16 cue', () => {
+    for (const tag of EIGHT_STYLE_TAGS) {
+      assert.equal(
+        classifyMediaIntent({
+          prompt: `Jadikan foto ini rasio 9:16 bergaya ${tag}`,
+          hasReferenceImage: true,
+        }),
+        'edit_image',
+        `Expected edit_image for ${tag} with 9:16 cue`
+      );
+      assert.equal(
+        classifyMediaIntent({
+          prompt: `${tag} untuk story 9:16`,
+          hasReferenceImage: true,
+        }),
+        'edit_image',
+        `Expected edit_image for leading ${tag}`
+      );
+    }
+
+    // Without @style tag or semantic edit cue, 9:16 still reframes safely
+    assert.equal(
+      classifyMediaIntent({
+        prompt: 'Jadikan foto ini rasio 9:16',
+        hasReferenceImage: true,
+      }),
+      'reframe_aspect_ratio'
+    );
+  });
+
+  it('builds structured prompt and badge on Bebas starter card when a non-bebas style tag is active', () => {
+    const promptWithRef = buildStructuredTemplatePrompt({
+      actionVerb: 'Ubah gaya foto',
+      subjectType: 'gambar',
+      styleTag: 'batik-neon',
+      detailText: 'latar malam kota Malang',
+    });
+    assert.equal(promptWithRef.includes('Ubah gaya foto'), true);
+    assert.equal(promptWithRef.includes('@batik-neon'), true);
+    assert.equal(promptWithRef.includes('latar malam kota Malang'), true);
+    assert.equal(formatTemplateBadge('Ubah gaya foto', 'batik-neon'), 'Ubah gaya foto dengan @batik-neon');
+
+    const promptNoRef = buildStructuredTemplatePrompt({
+      actionVerb: 'Buat',
+      subjectType: 'gambar',
+      styleTag: 'clay-3d',
+      detailText: 'maskot kucing lucu',
+    });
+    assert.equal(promptNoRef.includes('Buat gambar bergaya @clay-3d'), true);
+    assert.equal(formatTemplateBadge('Buat', 'clay-3d'), 'Buat dengan @clay-3d');
+  });
+});
+

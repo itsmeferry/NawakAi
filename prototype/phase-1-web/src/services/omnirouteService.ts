@@ -716,6 +716,7 @@ export async function sendChatViaOmniRoute(params: {
   nickname?: string;
   themeName?: string;
   signal?: AbortSignal;
+  conversationId?: string;
   suggestionId?: string;
   onStepProgress?: (stepIdx: number, customTitle?: string) => void;
 }): Promise<OmniRouteChatResult> {
@@ -1048,6 +1049,7 @@ export async function sendChatViaOmniRoute(params: {
               mode: 'edit',
               aspectRatio: requestedRatio,
               format: requestedFormat,
+              conversationId: params.conversationId,
             },
             params.signal
           )
@@ -1057,6 +1059,7 @@ export async function sendChatViaOmniRoute(params: {
               mode: 'generate',
               aspectRatio: requestedRatio,
               format: requestedFormat,
+              conversationId: params.conversationId,
             },
             params.signal
           );

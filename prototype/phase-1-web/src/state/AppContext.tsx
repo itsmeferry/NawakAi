@@ -1760,6 +1760,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           nickname: persisted.onboarding.nickname,
           themeName: activeColorTheme.name,
           signal: abortController.signal,
+          conversationId: convId,
           suggestionId: params.suggestionId,
           onStepProgress: (stepIdx, customTitle) => {
             if (
@@ -1954,7 +1955,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? SKILL_MAP[mentionMatch[1].toLowerCase()] ?? null
       : null;
     const clean = text
-      .replace(/(?:^|\s)@[a-z0-9_-]+\b\s*/gi, ' ')
+      .replace(
+        /(?:^|\s)@(?:risetweb|buatgambar|buatvideo|buatpdf|ringkasdokumen|studiobuilder|rencanatugas)\b\s*/gi,
+        ' '
+      )
       .replace(/\s+/g, ' ')
       .trim();
     if (!clean) return;

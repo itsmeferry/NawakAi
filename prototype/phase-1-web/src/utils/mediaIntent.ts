@@ -74,7 +74,7 @@ const REFRAME_CUE_RE =
   /\b(rasio|aspect\s*ratio|ratio|reframe|resize|crop|potong|bingkai|frame|bingkainya|sesuaikan\s+(?:komposisi|bingkai|ukuran|rasio)|ubah\s+(?:ukuran|dimensi|rasio|bingkai|orientasi)|ganti\s+(?:ukuran|dimensi|rasio|orientasi)|jadikan\s+(?:ukuran|rasio|vertikal|portrait|landscape|horizontal|persegi|kotak|square|story|reel|reels|shorts|wallpaper)|9\s*[:/x]\s*16|16\s*[:/x]\s*9|3\s*[:/x]\s*4|4\s*[:/x]\s*3|1\s*[:/x]\s*1)\b/i;
 
 const SEMANTIC_EDIT_RE =
-  /\b(ganti\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya)|ubah\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya|style|pencahayaan|suasana)|hapus|hilangkan|remove|erase|delete|tambah|tambahkan|sisipkan|add|restyle|filter|kartun|anime|cyberpunk|realistis|cat\s+air|watercolor|hitam\s+putih|monokrom|senyum|perbaiki\s+(?:wajah|warna|cahaya|noise|blur)|upscale|inpaint|@[a-z0-9_]+)\b/i;
+  /\b(ganti\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya)|ubah\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya|style|pencahayaan|suasana)|hapus|hilangkan|remove|erase|delete|tambah|tambahkan|sisipkan|add|restyle|filter|kartun|anime|cyberpunk|realistis|cat\s+air|watercolor|hitam\s+putih|monokrom|senyum|perbaiki\s+(?:wajah|warna|cahaya|noise|blur)|upscale|inpaint)\b|(?:^|\s)@[a-z0-9][a-z0-9_-]*\b/i;
 
 const GENERAL_EDIT_VERB_RE =
   /\b(edit|sunting|ubah|ganti|hapus|hilangkan|tambah|tambahkan|perbaiki|restyle|modifikasi|poles)\b/i;
