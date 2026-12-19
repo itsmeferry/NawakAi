@@ -533,6 +533,8 @@ a.nawak-card-surface:active {
   background-color: var(--nawak-code-bg);
   border: none;
   overflow: hidden;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-y: auto;
 }
 
 .nawak-code-block-header {
@@ -546,14 +548,50 @@ a.nawak-card-surface:active {
   color: var(--nawak-text-muted);
 }
 
+.nawak-code-block-pre,
+.nawak-markdown-scroll {
+  overflow-x: auto;
+  overflow-y: visible;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .nawak-code-block-pre {
   padding: 6px 18px 16px;
   margin: 0;
-  overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.62;
   color: var(--nawak-text-body);
+}
+
+/* Smooth dynamic blur header scrim for App Drawer (matches footer soft fade) */
+.nawak-drawer-header-fade {
+  background: linear-gradient(
+    to bottom,
+    var(--md-navigation-container) 0%,
+    color-mix(in srgb, var(--md-navigation-container) 88%, transparent) 58%,
+    transparent 100%
+  );
+}
+
+.nawak-drawer-header-blur {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+}
+
+.dark .nawak-drawer-header-fade,
+[data-theme="dark"] .nawak-drawer-header-fade {
+  background: linear-gradient(
+    to bottom,
+    #0b0c0f 0%,
+    rgba(11, 12, 15, 0.88) 58%,
+    transparent 100%
+  );
 }
 
 .nawak-composer-placeholder {

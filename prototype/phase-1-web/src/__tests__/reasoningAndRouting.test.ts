@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.33-beta Pure Flat OLED & Neutral Bubble Polish', () => {
-  it('exposes bumped v0.11.33-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.33-beta');
-    assert.equal(APP_VERSION_CODE, 66);
+describe('NawakAi v0.11.34-beta Scroll, History Studio, Drawer & Media Intent Fixes', () => {
+  it('exposes bumped v0.11.34-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.34-beta');
+    assert.equal(APP_VERSION_CODE, 67);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -630,5 +630,76 @@ describe('NawakAi v0.11.32-beta Global OLED Tokens & Composer Key Helpers', () =
     handleComposerKeyDown(makeEvent({ ctrlKey: true }), () => { sent += 1; }, false);
     assert.equal(sent, 1);
     assert.equal(prevented, 1);
+  });
+});
+
+import {
+  classifyMediaIntent,
+  extractRequestedAspectRatio,
+  mapAspectRatioToDimensions,
+} from '../utils/mediaIntent';
+import {
+  filterHistoryConversations,
+  filterHistoryStudioProjects,
+} from '../utils/historyFilter';
+
+describe('NawakAi v0.11.34-beta Media Intent, Dimensions & History Filter', () => {
+  it('maps aspect ratios to exact Cloudflare-compatible pixel dimensions', () => {
+    assert.deepEqual(mapAspectRatioToDimensions('1:1'), { width: 1024, height: 1024, size: '1024x1024' });
+    assert.deepEqual(mapAspectRatioToDimensions('9:16'), { width: 576, height: 1024, size: '576x1024' });
+    assert.deepEqual(mapAspectRatioToDimensions('16:9'), { width: 1024, height: 576, size: '1024x576' });
+    assert.deepEqual(mapAspectRatioToDimensions('3:4'), { width: 768, height: 1024, size: '768x1024' });
+    assert.deepEqual(mapAspectRatioToDimensions('4:3'), { width: 1024, height: 768, size: '1024x768' });
+  });
+
+  it('classifies 4-way media intents accurately without confusing reframe and edit', () => {
+    assert.equal(
+      classifyMediaIntent({ prompt: 'Buat poster kopi minimalis 9:16', hasReferenceImage: false }),
+      'generate'
+    );
+    assert.equal(
+      classifyMediaIntent({ prompt: 'Ubah rasio ke 9:16', hasReferenceImage: true }),
+      'reframe_aspect_ratio'
+    );
+    assert.equal(
+      classifyMediaIntent({ prompt: 'jadi 16:9', hasReferenceImage: true }),
+      'reframe_aspect_ratio'
+    );
+    assert.equal(
+      classifyMediaIntent({ prompt: 'crop 3:4', hasReferenceImage: true }),
+      'reframe_aspect_ratio'
+    );
+    assert.equal(
+      classifyMediaIntent({ prompt: 'Ganti warna baju jadi merah dan ubah rasio ke 9:16', hasReferenceImage: true }),
+      'edit_image'
+    );
+    assert.equal(
+      classifyMediaIntent({ prompt: 'Hapus objek di sebelah kiri', hasReferenceImage: true }),
+      'edit_image'
+    );
+    assert.equal(
+      classifyMediaIntent({ prompt: 'Buat video sinematik pantai saat senja', hasReferenceImage: false }),
+      'generate_video'
+    );
+    assert.equal(extractRequestedAspectRatio('ubah jadi rasio 9:16 untuk story'), '9:16');
+    assert.equal(extractRequestedAspectRatio('jadikan horizontal 16/9'), '16:9');
+  });
+
+  it('filters Obrolan and Studio history excluding archived items and sorting pinned first', () => {
+    const convs = [
+      { id: 'c1', title: 'Diskusi Kopi', preview: 'Espresso', updatedAtLabel: '1m', pinned: false, archived: false },
+      { id: 'c2', title: 'Arsip Rahasia', preview: 'Hidden', updatedAtLabel: '2m', pinned: true, archived: true },
+      { id: 'c3', title: 'Rencana Kopi', preview: 'Arabika', updatedAtLabel: '3m', pinned: true, archived: false },
+    ] as any;
+    const outConvs = filterHistoryConversations(convs, 'kopi');
+    assert.deepEqual(outConvs.map((c: any) => c.id), ['c3', 'c1']);
+
+    const studios = [
+      { id: 's1', name: 'Web Portofolio', goal: 'Landing page', template: 'web', updatedAt: '1m', pinned: false, archived: false },
+      { id: 's2', name: 'Arsip Studio', goal: 'Web lama', template: 'web', updatedAt: '2m', pinned: true, archived: true },
+      { id: 's3', name: 'Dashboard Web', goal: 'Analytics', template: 'app', updatedAt: '3m', pinned: true, archived: false },
+    ] as any;
+    const outStudios = filterHistoryStudioProjects(studios, 'web');
+    assert.deepEqual(outStudios.map((p: any) => p.id), ['s3', 's1']);
   });
 });

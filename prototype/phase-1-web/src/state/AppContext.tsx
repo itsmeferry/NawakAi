@@ -497,7 +497,10 @@ interface AppContextValue {
   addProjectFile: (projectId: string, filePath: string, language: string, content: string) => void;
   updateProjectGoal: (projectId: string, goal: string) => void;
   renameStudioProject: (projectId: string, name: string) => void;
+  togglePinStudioProject: (projectId: string) => void;
+  archiveStudioProject: (projectId: string) => void;
   deleteStudioProject: (projectId: string) => void;
+  deleteStudioProjects: (projectIds: string[]) => void;
   runSimulatedBuild: (projectId: string) => void;
 
   tasks: SharedTask[];
@@ -2423,12 +2426,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const renameStudioProject = (projectId: string, name: string) => {
     const clean = name.trim();
     if (!clean) return;
+    void triggerHapticLight(reducedMotion);
     setPersisted((prev) => ({
       ...prev,
       projects: prev.projects.map((p) =>
         p.id === projectId ? { ...p, name: clean, updatedAt: 'Baru saja' } : p
       ),
     }));
+    showToast('Nama proyek Studio diperbarui.');
+  };
+
+  const togglePinStudioProject = (projectId: string) => {
+    void triggerHapticLight(reducedMotion);
+    let nowPinned = false;
+    setPersisted((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => {
+        if (p.id !== projectId) return p;
+        nowPinned = !p.pinned;
+        return { ...p, pinned: nowPinned, updatedAt: p.updatedAt };
+      }),
+    }));
+    showToast(nowPinned ? 'Proyek Studio disematkan.' : 'Semat proyek Studio dilepas.');
+  };
+
+  const archiveStudioProject = (projectId: string) => {
+    void triggerHapticLight(reducedMotion);
+    setPersisted((prev) => {
+      const nextProjects = prev.projects.map((p) =>
+        p.id === projectId ? { ...p, archived: true, pinned: false } : p
+      );
+      const fallback = nextProjects.find((p) => !p.archived)?.id ?? null;
+      return {
+        ...prev,
+        projects: nextProjects,
+        activeProjectId: prev.activeProjectId === projectId ? fallback : prev.activeProjectId,
+      };
+    });
+    showToast('Proyek Studio diarsipkan.');
+  };
+
+  const deleteStudioProjects = (projectIds: string[]) => {
+    const idSet = new Set(projectIds);
+    if (idSet.size === 0) return;
+    void triggerHapticLight(reducedMotion);
+    for (const pid of idSet) {
+      try {
+        localStorage.removeItem(`nawakai_studio_messages_v1_${pid}`);
+        localStorage.removeItem(`nawakai_studio_autorun_done_v1_${pid}`);
+      } catch {
+        // Ignore storage error
+      }
+    }
+    setPersisted((prev) => {
+      const remaining = prev.projects.filter((p) => !idSet.has(p.id));
+      const nextActive =
+        prev.activeProjectId && idSet.has(prev.activeProjectId)
+          ? (remaining[0]?.id ?? null)
+          : prev.activeProjectId;
+      return {
+        ...prev,
+        projects: remaining,
+        activeProjectId: nextActive,
+      };
+    });
+    setStudioViewMode('list');
   };
 
   const deleteStudioProject = (projectId: string) => {
@@ -3354,7 +3416,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addProjectFile,
         updateProjectGoal,
         renameStudioProject,
+        togglePinStudioProject,
+        archiveStudioProject,
         deleteStudioProject,
+        deleteStudioProjects,
         runSimulatedBuild,
         tasks: persisted.tasks,
         activeTaskId: persisted.activeTaskId,

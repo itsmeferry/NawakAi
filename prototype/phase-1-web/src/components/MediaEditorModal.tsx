@@ -28,6 +28,11 @@ import {
   formatPinCoordinateInstruction,
   STYLE_PRESET_OPTIONS,
 } from '../data/creativeTemplates';
+import {
+  classifyMediaIntent,
+  extractRequestedAspectRatio,
+  reframeImageDataUrlToAspectRatio,
+} from '../utils/mediaIntent';
 import { BffApiError, bffClient } from '../services/bffClient';
 import { useApp } from '../state/AppContext';
 import type { EditorPinPoint, ImageRevisionItem } from '../types/nawakai';
@@ -206,11 +211,60 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
 
       try {
         const { dataUrl, mimeType } = await resolveImageUrlToDataUrl(currentRev.url);
+        const intent = classifyMediaIntent({
+          prompt: basePrompt,
+          hasReferenceImage: true,
+          requestedMode: overrideRatio ? 'reframe_aspect_ratio' : undefined,
+        });
+
+        // Pure aspect-ratio changes preserve 100% of original subject via Canvas pad-blur (never img2img/flux)
+        if (intent === 'reframe_aspect_ratio') {
+          const targetRatio = overrideRatio || extractRequestedAspectRatio(basePrompt, finalRatio) || finalRatio;
+          const reframed = await reframeImageDataUrlToAspectRatio(dataUrl, targetRatio, 'pad_blur');
+          const nextRevision: ImageRevisionItem = {
+            id: `rev-${Date.now()}`,
+            url: reframed.dataUrl,
+            prompt: rawInstruction.trim() || `Ubah rasio ${targetRatio}`,
+            aspectRatio: targetRatio,
+            createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          };
+          setRevisions((prev) => [...prev.slice(0, revIndex + 1), nextRevision]);
+          setRevIndex((prev) => prev + 1);
+          setSelectedRatio(targetRatio);
+          setEditPrompt('');
+          resetComposerTextareaHeight(editTextareaRef.current);
+          setPins([]);
+
+          addLibraryItem({
+            title: `Rasio ${targetRatio}: ${nextRevision.prompt.slice(0, 36)}`,
+            kind: 'image',
+            sourceSurface: 'Ngobrol',
+            sizeLabel: `${reframed.sizeLabel} · ${reframed.width}×${reframed.height}`,
+            content: basePrompt,
+            previewUrl: reframed.dataUrl,
+            downloadUrl: reframed.dataUrl,
+            mimeType: reframed.mimeType,
+            conversationId: target?.conversationId,
+          });
+
+          onImageUpdated?.({
+            url: reframed.dataUrl,
+            downloadUrl: reframed.dataUrl,
+            previewDataUrl: reframed.dataUrl,
+            title: `nawak-reframe-${targetRatio.replace(':', 'x')}.png`,
+            aspectRatio: targetRatio,
+          });
+
+          showToast(`Rasio diubah ke ${targetRatio} (${reframed.width}×${reframed.height}) tanpa mengubah subjek asli.`);
+          return;
+        }
+
         const { image } = await bffClient.editImage(
           {
             prompt: basePrompt,
             imageBase64: dataUrl,
             mimeType,
+            mode: 'edit',
             aspectRatio: finalRatio,
             conversationId: target?.conversationId ?? null,
           },
@@ -255,7 +309,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
           aspectRatio: finalRatio,
         });
 
-        showToast('Gambar berhasil disunting & disimpan ke Pustaka.');
+        showToast(image.notice || 'Gambar berhasil disunting & disimpan ke Pustaka.');
       } catch (err) {
         if ((err as Error).name === 'AbortError') return;
         const msg =

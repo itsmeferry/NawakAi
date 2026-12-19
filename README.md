@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.33-beta` (Build `66`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.34-beta` (Build `67`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.33-beta` / Build `66`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.34-beta` / Build `67`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,13 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.34-beta (Build 67)
+
+- **Fix Scroll Vertikal Code Block & Tabel Markdown:** `<pre>` dan tabel markdown memakai `touch-action: pan-x pan-y` serta `overscroll-behavior-y: auto` agar gulir vertikal chat utama lancar di Android WebView.
+- **Riwayat `Obrolan | Studio` & Menu Long-Press `Studio` di Drawer:** Tab segmented dinamis `Obrolan | Studio` di `Riwayat` lengkap dengan pencarian, multi-select, hapus, dan 5 aksi long-press (`Sematkan`, `Ganti nama`, `Tambahkan ke project`, `Arsipkan`, `Hapus`) pada proyek Studio di App Drawer.
+- **Header App Drawer Presisi + Dynamic Blur Scrim:** Sejajar dengan avatar profil `F` di `HomeView` lengkap dengan gradasi blur halus tanpa garis kotak kaku.
+- **Audit & Fix Pipeline Media (`imagePipeline.ts`, `videoPipeline.ts`, `mediaIntent.ts`):** Klasifikasi 4 intent (`generate`, `reframe_aspect_ratio`, `edit_image`, `generate_video`), dimensi rasio pixel real, preservasi subjek asli saat ubah rasio (tanpa `img2img`/`flux`), penghapusan silent fallback text-to-image saat edit gagal, serta pesan transparan jika provider video belum aktif.
 
 ## Pembaruan Terbaru v0.11.33-beta (Build 66)
 

@@ -352,6 +352,9 @@ export interface StudioProject {
   logs: string[];
   buildState: 'idle' | 'building' | 'ready';
   linkedTaskId?: string;
+  pinned?: boolean;
+  archived?: boolean;
+  folderTag?: string;
 }
 
 export type VoiceState =

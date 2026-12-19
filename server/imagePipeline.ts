@@ -2,8 +2,16 @@ import { hasCloudflareImageConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
 
+export type MediaIntent = 'generate' | 'reframe_aspect_ratio' | 'edit_image' | 'generate_video';
 export type ImageAspectRatio = '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
 export type ImageOutputFormat = 'image' | 'webp_anim';
+export type ImageWorkflowMode = 'generate' | 'edit' | 'reframe_aspect_ratio';
+
+export interface ImageDimensions {
+  width: number;
+  height: number;
+  size: string;
+}
 
 export interface GeneratedImageArtifact {
   id: string;
@@ -14,13 +22,103 @@ export interface GeneratedImageArtifact {
   downloadUrl: string;
   previewUrl: string;
   previewDataUrl?: string;
-  routeSource: 'cloudflare-workers-ai' | 'omniroute';
+  routeSource: 'cloudflare-workers-ai' | 'omniroute' | 'reframe-preserve';
+  modeUsed: ImageWorkflowMode;
+  targetDimensions: { width: number; height: number };
+  notice?: string;
   prompt: string;
   aspectRatio?: ImageAspectRatio;
   format?: ImageOutputFormat;
 }
 
 const MAX_INLINE_PREVIEW_BYTES = 1.5 * 1024 * 1024;
+const MAX_REMOTE_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024;
+
+export const ASPECT_RATIO_DIMENSIONS: Record<ImageAspectRatio, ImageDimensions> = {
+  '1:1': { width: 1024, height: 1024, size: '1024x1024' },
+  '9:16': { width: 576, height: 1024, size: '576x1024' },
+  '16:9': { width: 1024, height: 576, size: '1024x576' },
+  '3:4': { width: 768, height: 1024, size: '768x1024' },
+  '4:3': { width: 1024, height: 768, size: '1024x768' },
+};
+
+export function mapAspectRatioToDimensions(aspectRatio?: ImageAspectRatio): ImageDimensions {
+  if (aspectRatio && aspectRatio in ASPECT_RATIO_DIMENSIONS) {
+    return ASPECT_RATIO_DIMENSIONS[aspectRatio];
+  }
+  return ASPECT_RATIO_DIMENSIONS['1:1'];
+}
+
+export function extractRequestedAspectRatio(
+  prompt: string,
+  fallback?: ImageAspectRatio
+): ImageAspectRatio | undefined {
+  const lower = prompt.toLowerCase();
+  const explicit = lower.match(/\b(9\s*[:/x]\s*16|16\s*[:/x]\s*9|3\s*[:/x]\s*4|4\s*[:/x]\s*3|1\s*[:/x]\s*1)\b/);
+  if (explicit) {
+    const normalized = explicit[1].replace(/\s+/g, '').replace(/[\/x]/g, ':');
+    if (
+      normalized === '9:16' ||
+      normalized === '16:9' ||
+      normalized === '3:4' ||
+      normalized === '4:3' ||
+      normalized === '1:1'
+    ) {
+      return normalized;
+    }
+  }
+  if (/\b(story|stories|reel|reels|shorts|tiktok|vertikal|portrait|potret)\b/.test(lower)) {
+    return '9:16';
+  }
+  if (/\b(landscape|horizontal|widescreen|youtube|thumbnail|banner|lebar)\b/.test(lower)) {
+    return '16:9';
+  }
+  if (/\b(persegi|kotak|square|feed\s+1:1)\b/.test(lower)) {
+    return '1:1';
+  }
+  return fallback;
+}
+
+const NON_MEDIA_GUARD_RE =
+  /\b(website|web|html|aplikasi|app|player|android|react|kotlin|komponen|kode|script|apa itu|jelaskan|bagaimana cara|tutorial)\b/i;
+const VIDEO_INTENT_RE =
+  /\b(buat|buatkan|bikin|bikinkan|generate|create|render|jadikan|ubah\s+(?:jadi|menjadi))\s+(?:sebuah\s+|gambar\s+ini\s+(?:jadi|menjadi)\s+)?(video|klip|reel|reels|shorts|animasi\s+video|motion\s+video)\b/i;
+const REFRAME_CUE_RE =
+  /\b(rasio|aspect\s*ratio|ratio|reframe|resize|crop|potong|bingkai|frame|bingkainya|sesuaikan\s+(?:komposisi|bingkai|ukuran|rasio)|ubah\s+(?:ukuran|dimensi|rasio|bingkai|orientasi)|ganti\s+(?:ukuran|dimensi|rasio|orientasi)|jadikan\s+(?:ukuran|rasio|vertikal|portrait|landscape|horizontal|persegi|kotak|square|story|reel|reels|shorts|wallpaper)|9\s*[:/x]\s*16|16\s*[:/x]\s*9|3\s*[:/x]\s*4|4\s*[:/x]\s*3|1\s*[:/x]\s*1)\b/i;
+const SEMANTIC_EDIT_RE =
+  /\b(ganti\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya)|ubah\s+(?:warna|baju|pakaian|latar|background|rambut|wajah|langit|objek|teks|tulisan|gaya|style|pencahayaan|suasana)|hapus|hilangkan|remove|erase|delete|tambah|tambahkan|sisipkan|add|restyle|filter|kartun|anime|cyberpunk|realistis|cat\s+air|watercolor|hitam\s+putih|monokrom|senyum|perbaiki\s+(?:wajah|warna|cahaya|noise|blur)|upscale|inpaint|@[a-z0-9_]+)\b/i;
+const GENERAL_EDIT_VERB_RE =
+  /\b(edit|sunting|ubah|ganti|hapus|hilangkan|tambah|tambahkan|perbaiki|restyle|modifikasi|poles)\b/i;
+
+export function classifyMediaIntent(params: {
+  prompt: string;
+  hasReferenceImage: boolean;
+  requestedMode?: ImageWorkflowMode;
+}): MediaIntent {
+  const cleaned = cleanMediaPrompt(params.prompt || '');
+  const lower = cleaned.toLowerCase();
+
+  if (params.requestedMode === 'reframe_aspect_ratio' && params.hasReferenceImage) {
+    return 'reframe_aspect_ratio';
+  }
+  if (!NON_MEDIA_GUARD_RE.test(lower) && VIDEO_INTENT_RE.test(lower)) {
+    return 'generate_video';
+  }
+  if (params.hasReferenceImage) {
+    if (REFRAME_CUE_RE.test(lower) && !SEMANTIC_EDIT_RE.test(lower)) {
+      return 'reframe_aspect_ratio';
+    }
+    if (params.requestedMode === 'edit' || SEMANTIC_EDIT_RE.test(lower) || GENERAL_EDIT_VERB_RE.test(lower)) {
+      return 'edit_image';
+    }
+    return 'edit_image';
+  }
+  if (params.requestedMode === 'edit') {
+    return 'edit_image';
+  }
+  return 'generate';
+}
 
 export function cleanMediaPrompt(raw: string): string {
   return raw
@@ -41,16 +139,15 @@ export class ImageGenerationError extends Error {
   }
 }
 
-const MAX_REMOTE_IMAGE_BYTES = 15 * 1024 * 1024;
-const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024;
-
 function isAllowedExternalUrl(rawUrl: string, trustedBase?: string): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
     if (trustedBase) {
       try {
-        if (new URL(trustedBase).origin === parsed.origin) return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        if (new URL(trustedBase).origin === parsed.origin) {
+          return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        }
       } catch {
         // Ignore invalid trustedBase
       }
@@ -97,6 +194,7 @@ function decodeBase64Image(raw?: string): { buffer: Buffer; mimeType: string } |
 async function generateViaCloudflare(params: {
   prompt: string;
   mode: 'generate' | 'edit';
+  dimensions: ImageDimensions;
   referenceImage?: { buffer: Buffer; mimeType: string } | null;
 }): Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }> {
   const accountId = serverConfig.cloudflareAccountId;
@@ -134,7 +232,11 @@ async function generateViaCloudflare(params: {
         } catch {
           if (errBody) cfMessage = errBody.slice(0, 180);
         }
-        throw new ImageGenerationError('CLOUDFLARE_IMAGE_FAILED', cfMessage, res.status >= 500 ? 502 : 400);
+        throw new ImageGenerationError(
+          'CLOUDFLARE_IMAGE_FAILED',
+          cfMessage,
+          res.status >= 500 ? 502 : 400
+        );
       }
 
       if (contentType.includes('application/json')) {
@@ -166,20 +268,31 @@ async function generateViaCloudflare(params: {
   };
 
   if (params.mode === 'edit' && params.referenceImage) {
+    // STRICT NO-SILENT-FALLBACK: Never drop the user's reference image and regenerate via Flux text-to-image.
     try {
       return await runCfModel('@cf/runwayml/stable-diffusion-v1-5-img2img', {
         prompt: params.prompt.slice(0, 1200),
         image: Array.from(params.referenceImage.buffer),
-        strength: 0.72,
+        strength: 0.62,
         num_steps: 20,
+        width: params.dimensions.width,
+        height: params.dimensions.height,
       });
-    } catch {
-      // Fallback to primary Flux text-to-image if img2img is unavailable on account
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      console.warn(`[imagePipeline] Cloudflare img2img edit failed: ${reason.slice(0, 160)}`);
+      throw new ImageGenerationError(
+        'CLOUDFLARE_EDIT_FAILED',
+        `Penyuntingan gambar pada Cloudflare gagal: ${reason.slice(0, 140)}`,
+        err instanceof ImageGenerationError ? err.statusCode : 502
+      );
     }
   }
 
   return await runCfModel(defaultModel, {
     prompt: params.prompt.slice(0, 1200),
+    width: params.dimensions.width,
+    height: params.dimensions.height,
     steps: 6,
   });
 }
@@ -187,12 +300,12 @@ async function generateViaCloudflare(params: {
 async function generateViaOmniRoute(params: {
   prompt: string;
   mode: 'generate' | 'edit';
-  size?: string;
+  dimensions: ImageDimensions;
   referenceImage?: { buffer: Buffer; mimeType: string } | null;
 }): Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 32000);
-  const targetSize = params.size || '1024x1024';
+  const targetSize = params.dimensions.size;
 
   try {
     let res: Response;
@@ -205,6 +318,8 @@ async function generateViaOmniRoute(params: {
       form.append('prompt', params.prompt.slice(0, 1200));
       form.append('n', '1');
       form.append('size', targetSize);
+      form.append('width', String(params.dimensions.width));
+      form.append('height', String(params.dimensions.height));
       form.append('response_format', 'b64_json');
 
       res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/edits`, {
@@ -217,22 +332,14 @@ async function generateViaOmniRoute(params: {
         body: form,
       });
 
+      // STRICT NO-SILENT-FALLBACK: If /images/edits is unsupported or fails, NEVER call /images/generations without reference image.
       if (res.status === 404 || res.status === 405 || res.status === 501) {
-        res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/generations`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
-            'X-Nawak-Agent': serverConfig.omniRouteAgentId,
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            prompt: params.prompt.slice(0, 1200),
-            n: 1,
-            size: targetSize,
-            response_format: 'b64_json',
-          }),
-        });
+        console.warn(`[imagePipeline] OmniRoute /images/edits unsupported (HTTP ${res.status})`);
+        throw new ImageGenerationError(
+          'OMNIROUTE_EDIT_UNSUPPORTED',
+          'Endpoint edit gambar tidak didukung oleh provider aktif. Gambar asli tidak diganti.',
+          501
+        );
       }
     } else {
       res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/generations`, {
@@ -247,6 +354,8 @@ async function generateViaOmniRoute(params: {
           prompt: params.prompt.slice(0, 1200),
           n: 1,
           size: targetSize,
+          width: params.dimensions.width,
+          height: params.dimensions.height,
           response_format: 'b64_json',
         }),
       });
@@ -254,8 +363,9 @@ async function generateViaOmniRoute(params: {
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
+      console.warn(`[imagePipeline] OmniRoute image HTTP ${res.status}: ${errText.slice(0, 120)}`);
       throw new ImageGenerationError(
-        'OMNIROUTE_IMAGE_FAILED',
+        params.mode === 'edit' ? 'OMNIROUTE_EDIT_FAILED' : 'OMNIROUTE_IMAGE_FAILED',
         `Layanan gambar mengembalikan status ${res.status}${errText ? `: ${errText.slice(0, 140)}` : ''}`,
         res.status >= 500 ? 502 : 400
       );
@@ -282,7 +392,11 @@ async function generateViaOmniRoute(params: {
       }
       const imgRes = await fetch(remoteUrl, { signal: controller.signal });
       if (!imgRes.ok) {
-        throw new ImageGenerationError('REMOTE_IMAGE_FETCH_FAILED', `Gagal mengunduh gambar (${imgRes.status}).`, 502);
+        throw new ImageGenerationError(
+          'REMOTE_IMAGE_FETCH_FAILED',
+          `Gagal mengunduh gambar (${imgRes.status}).`,
+          502
+        );
       }
       const ab = await imgRes.arrayBuffer();
       if (ab.byteLength === 0 || ab.byteLength > MAX_REMOTE_IMAGE_BYTES) {
@@ -302,12 +416,6 @@ async function generateViaOmniRoute(params: {
   } finally {
     clearTimeout(timer);
   }
-}
-
-function mapAspectRatioToOmniSize(aspectRatio?: ImageAspectRatio): string {
-  if (aspectRatio === '9:16' || aspectRatio === '3:4') return '1024x1792';
-  if (aspectRatio === '16:9' || aspectRatio === '4:3') return '1792x1024';
-  return '1024x1024';
 }
 
 function buildEffectiveImagePrompt(
@@ -330,7 +438,7 @@ export async function generateOrEditImage(params: {
   userId: string;
   prompt: string;
   conversationId?: string | null;
-  mode?: 'generate' | 'edit';
+  mode?: ImageWorkflowMode;
   aspectRatio?: ImageAspectRatio;
   format?: ImageOutputFormat;
   imageBase64?: string;
@@ -338,16 +446,96 @@ export async function generateOrEditImage(params: {
   baseOrigin?: string;
 }): Promise<GeneratedImageArtifact> {
   const start = Date.now();
-  const mode = params.mode === 'edit' ? 'edit' : 'generate';
   const cleanedPrompt = cleanMediaPrompt(params.prompt) || params.prompt.trim();
-  const aspectRatio: ImageAspectRatio = params.aspectRatio || '1:1';
-  const format: ImageOutputFormat = params.format || 'image';
-  const effectivePrompt = buildEffectiveImagePrompt(cleanedPrompt, aspectRatio, format);
   const referenceImage = decodeBase64Image(params.imageBase64);
   if (referenceImage && params.imageMimeType?.startsWith('image/')) {
     referenceImage.mimeType = params.imageMimeType;
   }
 
+  const classifiedIntent = classifyMediaIntent({
+    prompt: cleanedPrompt,
+    hasReferenceImage: Boolean(referenceImage),
+    requestedMode: params.mode,
+  });
+
+  const aspectRatio: ImageAspectRatio =
+    params.aspectRatio || extractRequestedAspectRatio(cleanedPrompt) || '1:1';
+  const targetDimensions = mapAspectRatioToDimensions(aspectRatio);
+  const format: ImageOutputFormat = params.format || 'image';
+
+  // Reframe aspect-ratio requests preserve the original subject without calling sd-v1-5-img2img or flux text-to-image.
+  if (classifiedIntent === 'reframe_aspect_ratio' && referenceImage) {
+    const ext = referenceImage.mimeType.includes('jpeg')
+      ? 'jpg'
+      : referenceImage.mimeType.includes('webp')
+        ? 'webp'
+        : 'png';
+    const fileName = `nawak-reframe-${Date.now()}.${ext}`;
+    const { attachment, downloadUrl } = await putObjectBuffer({
+      userId: params.userId,
+      originalName: fileName,
+      mimeType: referenceImage.mimeType,
+      buffer: referenceImage.buffer,
+      conversationId: params.conversationId ?? null,
+      kind: 'image',
+      metadata: {
+        prompt: cleanedPrompt.slice(0, 400),
+        mode: 'reframe_aspect_ratio',
+        aspectRatio,
+        targetDimensions,
+        routeSource: 'reframe-preserve',
+      },
+      baseOrigin: params.baseOrigin,
+    });
+
+    await dataStore.addAuditLog({
+      user_id: params.userId,
+      job_id: null,
+      operation: 'image.reframe_preserve',
+      route_source: 'reframe-preserve',
+      model_name: 'subject-preserve',
+      latency_ms: Date.now() - start,
+      status: 'ok',
+      error_code: null,
+    });
+
+    const kb = (referenceImage.buffer.length / 1024).toFixed(1);
+    const previewDataUrl =
+      referenceImage.buffer.length <= MAX_INLINE_PREVIEW_BYTES
+        ? `data:${referenceImage.mimeType};base64,${referenceImage.buffer.toString('base64')}`
+        : undefined;
+
+    return {
+      id: attachment.id,
+      title: fileName,
+      mimeType: referenceImage.mimeType,
+      sizeBytes: referenceImage.buffer.length,
+      sizeLabel: `${kb} KB`,
+      downloadUrl,
+      previewUrl: downloadUrl,
+      previewDataUrl,
+      routeSource: 'reframe-preserve',
+      modeUsed: 'reframe_aspect_ratio',
+      targetDimensions: { width: targetDimensions.width, height: targetDimensions.height },
+      notice: `Gambar asli dipertahankan utuh untuk target rasio ${aspectRatio} (${targetDimensions.size}) tanpa regenerasi AI yang mengubah subjek.`,
+      prompt: cleanedPrompt,
+      aspectRatio,
+      format,
+    };
+  }
+
+  const mode: 'generate' | 'edit' =
+    classifiedIntent === 'edit_image' && referenceImage ? 'edit' : 'generate';
+
+  if (params.mode === 'edit' && !referenceImage) {
+    throw new ImageGenerationError(
+      'REFERENCE_IMAGE_REQUIRED',
+      'Gambar referensi wajib dilampirkan untuk menyunting gambar.',
+      400
+    );
+  }
+
+  const effectivePrompt = buildEffectiveImagePrompt(cleanedPrompt, aspectRatio, format);
   const cfConfigured = hasCloudflareImageConfig();
   const omniConfigured = Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey);
 
@@ -360,35 +548,49 @@ export async function generateOrEditImage(params: {
   }
 
   let output: { buffer: Buffer; mimeType: string; ext: string; model: string } | null = null;
-  let routeSource: GeneratedImageArtifact['routeSource'] = 'cloudflare-workers-ai';
+  let routeSource: 'cloudflare-workers-ai' | 'omniroute' = 'cloudflare-workers-ai';
   let lastError: Error | null = null;
 
-  // 1. Primary free tier: Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell)
+  // 1. Primary provider: Cloudflare Workers AI (passes explicit width & height; strict no-fallback on edit)
   if (cfConfigured) {
     try {
-      output = await generateViaCloudflare({ prompt: effectivePrompt, mode, referenceImage });
+      output = await generateViaCloudflare({
+        prompt: effectivePrompt,
+        mode,
+        dimensions: targetDimensions,
+        referenceImage,
+      });
       routeSource = 'cloudflare-workers-ai';
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
+      console.warn(`[imagePipeline] Cloudflare ${mode} failed: ${lastError.message.slice(0, 140)}`);
     }
   }
 
-  // 2. Secondary provider: OmniRoute image endpoint
+  // 2. Secondary provider: OmniRoute image endpoint (strict no-fallback from /images/edits to /images/generations)
   if (!output && omniConfigured) {
     try {
       output = await generateViaOmniRoute({
         prompt: effectivePrompt,
         mode,
-        size: mapAspectRatioToOmniSize(aspectRatio),
+        dimensions: targetDimensions,
         referenceImage,
       });
       routeSource = 'omniroute';
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
+      console.warn(`[imagePipeline] OmniRoute ${mode} failed: ${lastError.message.slice(0, 140)}`);
     }
   }
 
   if (!output) {
+    const errorCode =
+      mode === 'edit'
+        ? 'IMAGE_EDIT_PROVIDER_FAILED'
+        : lastError instanceof ImageGenerationError
+          ? lastError.code
+          : 'IMAGE_PROVIDER_FAILED';
+
     await dataStore.addAuditLog({
       user_id: params.userId,
       job_id: null,
@@ -397,9 +599,16 @@ export async function generateOrEditImage(params: {
       model_name: serverConfig.cloudflareImageModel,
       latency_ms: Date.now() - start,
       status: 'error',
-      error_code: lastError instanceof ImageGenerationError ? lastError.code : 'IMAGE_PROVIDER_FAILED',
+      error_code: errorCode,
     });
 
+    if (mode === 'edit') {
+      throw new ImageGenerationError(
+        'IMAGE_EDIT_PROVIDER_FAILED',
+        'Provider edit gambar gagal memproses gambar referensi. Gambar asli tidak diganti dengan gambar baru — silakan coba lagi beberapa saat lagi.',
+        502
+      );
+    }
     if (lastError instanceof ImageGenerationError) {
       throw lastError;
     }
@@ -422,6 +631,7 @@ export async function generateOrEditImage(params: {
       prompt: cleanedPrompt.slice(0, 400),
       mode,
       aspectRatio,
+      targetDimensions,
       format,
       routeSource,
       model: output.model,
@@ -457,6 +667,8 @@ export async function generateOrEditImage(params: {
     previewUrl: downloadUrl,
     previewDataUrl,
     routeSource,
+    modeUsed: mode,
+    targetDimensions: { width: targetDimensions.width, height: targetDimensions.height },
     prompt: cleanedPrompt,
     aspectRatio,
     format,

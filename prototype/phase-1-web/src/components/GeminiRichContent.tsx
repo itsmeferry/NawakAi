@@ -46,7 +46,7 @@ export const GeminiCodeBlock: React.FC<GeminiCodeBlockProps> = ({
           <span>{copied ? 'Tersalin' : 'Salin'}</span>
         </button>
       </div>
-      <pre className="nawak-code-block-pre touch-pan-x">
+      <pre className="nawak-code-block-pre">
         <code>{code}</code>
       </pre>
     </div>
@@ -332,7 +332,7 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
               }}
               className="my-2 rounded-[18px] border overflow-hidden nawak-card-surface"
             >
-              <div className="overflow-x-auto touch-pan-x">
+              <div className="overflow-x-auto nawak-markdown-scroll">
                 <table className="w-full border-collapse text-left text-[13px] tabular-nums">
                   <thead>
                     <tr

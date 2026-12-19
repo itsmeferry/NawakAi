@@ -26,6 +26,20 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.34-beta] - 2026-12-18
+
+### Fixed
+- **Fix Scroll Vertikal Macet pada Code Block & Tabel Markdown (`GeminiRichContent.tsx`, `nawakai-android17-m3-expressive.css`):** Menghapus `touch-pan-x` pada `<pre>` dan wrapper tabel markdown serta menerapkan `touch-action: pan-x pan-y; overscroll-behavior-y: auto; -webkit-overflow-scrolling: touch;` agar drag vertikal di atas blok kode/tabel langsung menggulir chat utama dengan mulus di Android WebView.
+- **Tab `Obrolan | Studio` di Menu `Riwayat` (`HistoryLibraryView.tsx`, `historyFilter.ts`):** Menambahkan segmented pill dinamis `Obrolan | Studio` (dengan `layoutId="history-tab-pill"`) di atas kolom pencarian `Cari riwayat...`, mendukung pencarian, indikator pin, multi-select `Pilih`, hapus satuan/massal, dan buka langsung ke `NgobrolView` / `StudioView`, sambil menjaga header `Riwayat` tetap minimal tanpa pill aksi kanan.
+- **Menu Long-Press Proyek `Studio` di App Drawer (`AppShell.tsx`, `AppContext.tsx`, `nawakai.ts`):** Menambahkan 5 aksi penuh (`Sematkan`, `Ganti nama`, `Tambahkan ke project`, `Arsipkan`, `Hapus`) untuk item `Studio` di App Drawer dengan feedback haptic, proteksi prevent-tap setelah long-press, pengurutan pin di atas, dan penyembunyian item terarsip secara persisten.
+- **Perataan Header App Drawer & Dynamic Blur Gradient Fade (`AppShell.tsx`, `nawakai-android17-m3-expressive.css`):** Menyamakan `paddingTop` header App Drawer dengan baris avatar profil `F` di `HomeView` (`safe-area-inset-top + 0.625rem`), melepas box/border kaku, serta menerapkan scrim blur dinamis (`backdrop-filter: blur(14px)` + `mask-image` gradasi transparan).
+- **Workflow Intent Media 4-Arah & Anti Silent Fallback (`mediaIntent.ts`, `server/imagePipeline.ts`, `server/videoPipeline.ts`, `server/bffRouter.ts`, `bffClient.ts`, `omnirouteService.ts`, `MediaEditorModal.tsx`):**
+  - Memisahkan intent `generate`, `reframe_aspect_ratio`, `edit_image`, dan `generate_video` secara eksplisit serta memetakan `width`/`height` real (`1:1 -> 1024x1024`, `9:16 -> 576x1024`, `16:9 -> 1024x576`, `3:4 -> 768x1024`, `4:3 -> 1024x768`) ke Cloudflare Workers AI & OmniRoute.
+  - Permintaan ubah rasio gambar (`reframe_aspect_ratio`) kini mempertahankan subjek asli utuh via smart Canvas pad-blur (dan `reframe-preserve` di server) tanpa memanggil `sd-v1-5-img2img` atau `flux-1-schnell`.
+  - Menghapus silent fallback dari `edit` ke text-to-image di Cloudflare maupun OmniRoute; kegagalan provider edit kini menampilkan pesan error jujur dengan tombol `Coba lagi` tanpa mengganti foto asli pengguna.
+  - Sinkronisasi forwarding `mode`, `aspectRatio`, dan `format` pada job executor dan pesan transparan saat `videoProviderConfigured === false`.
+- **Release & Verifikasi:** Bump versi `0.11.33-beta` (`66`) -> `0.11.34-beta` (`67`), tambah unit test `mediaIntent` & `historyFilter`, dan pertahankan seluruh aturan permanen OLED `#000000`, tombol `+` terpisah, tombol Voice di header atas, serta R8 aman.
+
 ## [0.11.33-beta] - 2026-12-18
 
 ### Changed

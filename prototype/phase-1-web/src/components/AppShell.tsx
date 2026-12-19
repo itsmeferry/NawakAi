@@ -91,6 +91,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     renameConversation,
     archiveConversation,
     deleteConversation,
+    renameStudioProject,
+    togglePinStudioProject,
+    archiveStudioProject,
+    deleteStudioProject,
     setDraftComposerText,
     previewArtifact,
     setPreviewArtifact,
@@ -110,6 +114,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const globalSearchRecognitionRef = useRef<GlobalSearchSpeechRecognition | null>(null);
   const [longPressConvId, setLongPressConvId] = useState<string | null>(null);
   const [convMenu, setConvMenu] = useState<{
+    kind: 'conv' | 'studio';
     id: string;
     title: string;
     pinned: boolean;
@@ -117,7 +122,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     left: number;
     placeAbove: boolean;
   } | null>(null);
-  const [renameModal, setRenameModal] = useState<{ id: string; title: string } | null>(null);
+  const [renameModal, setRenameModal] = useState<{
+    kind: 'conv' | 'studio';
+    id: string;
+    title: string;
+  } | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
   const longPressTriggeredRef = useRef(false);
@@ -132,13 +141,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const startLongPress = (
     e: React.PointerEvent<HTMLElement>,
-    conv: { id: string; title: string; pinned?: boolean }
+    item: { id: string; title: string; pinned?: boolean },
+    kind: 'conv' | 'studio' = 'conv'
   ) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     clearLongPressTimer();
     longPressTriggeredRef.current = false;
     longPressOriginRef.current = { x: e.clientX, y: e.clientY };
-    setLongPressConvId(conv.id);
+    setLongPressConvId(`${kind}:${item.id}`);
     const targetEl = e.currentTarget;
     longPressTimerRef.current = window.setTimeout(() => {
       longPressTriggeredRef.current = true;
@@ -148,9 +158,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       const vh = window.innerHeight || 800;
       const placeAbove = rect.bottom > vh - 260;
       setConvMenu({
-        id: conv.id,
-        title: conv.title,
-        pinned: Boolean(conv.pinned),
+        kind,
+        id: item.id,
+        title: item.title,
+        pinned: Boolean(item.pinned),
         top: placeAbove ? Math.max(16, rect.top - 8) : Math.min(vh - 240, rect.bottom + 6),
         left: Math.max(12, Math.min(rect.left + 8, Math.max(12, drawerWidth - 236))),
         placeAbove,
@@ -430,8 +441,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const recentStudioProjects = useMemo(
     () =>
       projects
-        .filter((p) => p.files.length > 0 || p.goal.trim().length > 0)
-        .slice(0, 8),
+        .filter((p) => !p.archived && (p.files.length > 0 || p.goal.trim().length > 0))
+        .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+        .slice(0, 12),
     [projects]
   );
 
@@ -759,18 +771,28 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         backgroundColor: 'var(--md-navigation-container)',
         color: 'var(--md-on-surface)',
       }}
-      className="relative flex flex-col h-full pt-safe rounded-r-[28px] min-[840px]:rounded-none overflow-hidden"
+      className="relative flex flex-col h-full rounded-r-[28px] min-[840px]:rounded-none overflow-hidden"
     >
-      {/* Top ChatGPT-style Brand Header + Theme Toggle */}
-      <div className="px-4 pt-3 pb-2 shrink-0">
-        <div className="flex items-center justify-between gap-2">
+      {/* Floating Top Brand Header aligned exactly with HomeView 'F' avatar + Smooth Blur Gradient */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20">
+        <div
+          aria-hidden="true"
+          className="nawak-drawer-header-blur nawak-drawer-header-fade absolute inset-0 -bottom-6"
+        />
+        <div
+          style={{
+            paddingTop:
+              'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+          }}
+          className="relative z-10 px-4 pb-3 flex items-center justify-between gap-2"
+        >
           <button
             type="button"
             onClick={() => navigate('home')}
-            className="flex items-center gap-2.5 text-left min-h-[42px] m3-transition m3-pressable"
+            className="pointer-events-auto flex items-center gap-2.5 text-left h-10 m3-transition m3-pressable"
           >
             <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={28} />
-            <span className="font-display font-bold text-xl tracking-tight">NawakAi</span>
+            <span className="font-display font-bold text-xl tracking-tight leading-none">NawakAi</span>
           </button>
 
           <button
@@ -781,7 +803,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-surface-container-high)',
               color: 'var(--md-on-surface)',
             }}
-            className="w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-95"
+            className="pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:brightness-95"
           >
             {activeThemeResolved === 'dark' ? (
               <Sun className="w-[18px] h-[18px]" />
@@ -792,8 +814,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
       </div>
 
-      {/* Smooth 60-120fps Scrollable Navigation & Grouped History (Kreasi, Navigasi, Disematkan & Obrolan) */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-1 pb-32 space-y-4 nawak-scroll-160hz">
+      {/* Smooth 60-120fps Scrollable Navigation & Grouped History (Kreasi, Navigasi, Disematkan, Obrolan & Studio) */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+4.25rem)] pb-32 space-y-4 nawak-scroll-160hz">
         {/* Kreasi: Images (Gambar), Videos (Video), Audio (Suara) */}
         <section aria-label={t.drawerCreateSection} className="space-y-1.5">
           <div
@@ -913,6 +935,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       const vh = window.innerHeight || 800;
                       const placeAbove = rect.bottom > vh - 260;
                       setConvMenu({
+                        kind: 'conv',
                         id: conv.id,
                         title: conv.title,
                         pinned: Boolean(conv.pinned),
@@ -940,7 +963,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     }
                     className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
                       isSelected ? '' : 'nawak-row-interactive'
-                    } ${longPressConvId === conv.id ? 'nawak-longpress-active' : ''}`}
+                    } ${longPressConvId === `conv:${conv.id}` ? 'nawak-longpress-active' : ''}`}
                   >
                     {conv.originSurface === 'Voice' && (
                       <Mic
@@ -1018,6 +1041,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       const vh = window.innerHeight || 800;
                       const placeAbove = rect.bottom > vh - 260;
                       setConvMenu({
+                        kind: 'conv',
                         id: conv.id,
                         title: conv.title,
                         pinned: Boolean(conv.pinned),
@@ -1045,7 +1069,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     }
                     className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
                       isSelected ? '' : 'nawak-row-interactive'
-                    } ${longPressConvId === conv.id ? 'nawak-longpress-active' : ''}`}
+                    } ${longPressConvId === `conv:${conv.id}` ? 'nawak-longpress-active' : ''}`}
                   >
                     {conv.originSurface === 'Voice' && (
                       <Mic
@@ -1089,7 +1113,34 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <button
                     key={proj.id}
                     type="button"
+                    onPointerDown={(e) =>
+                      startLongPress(e, { id: proj.id, title: proj.name, pinned: proj.pinned }, 'studio')
+                    }
+                    onPointerMove={moveLongPress}
+                    onPointerUp={clearLongPressTimer}
+                    onPointerCancel={clearLongPressTimer}
+                    onPointerLeave={clearLongPressTimer}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const vh = window.innerHeight || 800;
+                      const placeAbove = rect.bottom > vh - 260;
+                      void triggerHapticLight(reducedMotion);
+                      setConvMenu({
+                        kind: 'studio',
+                        id: proj.id,
+                        title: proj.name,
+                        pinned: Boolean(proj.pinned),
+                        top: placeAbove ? Math.max(16, rect.top - 8) : Math.min(vh - 240, rect.bottom + 6),
+                        left: Math.max(12, Math.min(rect.left + 8, Math.max(12, drawerWidth - 236))),
+                        placeAbove,
+                      });
+                    }}
                     onClick={() => {
+                      if (longPressTriggeredRef.current) {
+                        longPressTriggeredRef.current = false;
+                        return;
+                      }
                       void triggerHapticLight(reducedMotion);
                       setActiveProjectId(proj.id);
                       navigate('studio');
@@ -1106,13 +1157,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     }
                     className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
                       isSelected ? '' : 'nawak-row-interactive'
-                    }`}
+                    } ${longPressConvId === `studio:${proj.id}` ? 'nawak-longpress-active' : ''}`}
                   >
                     <Layers
                       style={{ color: 'var(--md-primary)' }}
                       className="w-3.5 h-3.5 shrink-0 opacity-85"
                     />
                     <span className="truncate flex-1">{proj.name}</span>
+                    {proj.pinned && (
+                      <Pin
+                        aria-label={t.pinLabel}
+                        className="w-3 h-3 shrink-0 opacity-55"
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -1581,7 +1638,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => {
-                  togglePinConversation(convMenu.id);
+                  if (convMenu.kind === 'studio') {
+                    togglePinStudioProject(convMenu.id);
+                  } else {
+                    togglePinConversation(convMenu.id);
+                  }
                   setConvMenu(null);
                 }}
                 className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
@@ -1592,7 +1653,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => {
-                  setRenameModal({ id: convMenu.id, title: convMenu.title });
+                  setRenameModal({ kind: convMenu.kind, id: convMenu.id, title: convMenu.title });
                   setConvMenu(null);
                 }}
                 className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
@@ -1615,7 +1676,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => {
-                  archiveConversation(convMenu.id);
+                  if (convMenu.kind === 'studio') {
+                    archiveStudioProject(convMenu.id);
+                  } else {
+                    archiveConversation(convMenu.id);
+                  }
                   setConvMenu(null);
                 }}
                 className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
@@ -1627,7 +1692,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => {
-                  deleteConversation(convMenu.id);
+                  if (convMenu.kind === 'studio') {
+                    deleteStudioProject(convMenu.id);
+                  } else {
+                    deleteConversation(convMenu.id);
+                  }
                   setConvMenu(null);
                 }}
                 style={{ color: 'var(--md-error)' }}
@@ -1661,7 +1730,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (renameModal.title.trim()) {
-                  renameConversation(renameModal.id, renameModal.title);
+                  if (renameModal.kind === 'studio') {
+                    renameStudioProject(renameModal.id, renameModal.title);
+                  } else {
+                    renameConversation(renameModal.id, renameModal.title);
+                  }
                   setRenameModal(null);
                 }
               }}
@@ -1672,7 +1745,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               }}
               className="w-full max-w-sm rounded-[28px] border p-5 space-y-4 shadow-2xl"
             >
-              <h3 className="font-display font-bold text-base">{t.renameChatTitle}</h3>
+              <h3 className="font-display font-bold text-base">{renameModal.kind === 'studio' ? (isEnUi ? 'Rename Studio project' : 'Ganti nama proyek Studio') : t.renameChatTitle}</h3>
               <input
                 type="text"
                 autoFocus

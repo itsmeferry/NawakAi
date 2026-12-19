@@ -13,6 +13,7 @@ import {
   Maximize2,
   MessageSquare,
   Mic,
+  Pin,
   Search,
   Square,
   Trash2,
@@ -21,27 +22,41 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import { resolveBffMediaUrl } from '../services/bffClient';
-import type { Conversation, LibraryItem } from '../types/nawakai';
+import type { Conversation, LibraryItem, StudioProject } from '../types/nawakai';
 import { downloadArtifactToDevice } from '../utils/downloadArtifact';
+import {
+  filterHistoryConversations,
+  filterHistoryStudioProjects,
+  type HistoryTabMode,
+} from '../utils/historyFilter';
 import { COPY } from '../utils/i18n';
 
 type DeleteModalTarget =
-  | { mode: 'single'; item: Conversation }
-  | { mode: 'batch'; items: Conversation[] }
+  | { kind: 'obrolan'; mode: 'single'; item: Conversation }
+  | { kind: 'obrolan'; mode: 'batch'; items: Conversation[] }
+  | { kind: 'studio'; mode: 'single'; item: StudioProject }
+  | { kind: 'studio'; mode: 'batch'; items: StudioProject[] }
   | null;
 
 export const HistoryView: React.FC = () => {
   const {
     conversations,
+    projects,
     setActiveConversationId,
+    setActiveProjectId,
+    setStudioViewMode,
     navigate,
     deleteConversation,
     deleteConversations,
+    deleteStudioProject,
+    deleteStudioProjects,
     activeLanguage,
     reducedMotion,
   } = useApp();
 
   const t = COPY[activeLanguage];
+  const isEn = activeLanguage === 'en';
+  const [activeTab, setActiveTab] = useState<HistoryTabMode>('obrolan');
   const [query, setQuery] = useState('');
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -56,27 +71,54 @@ export const HistoryView: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [deleteTarget]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter(
-      (c) =>
-        c.title.toLowerCase().includes(q) ||
-        c.previewText.toLowerCase().includes(q)
-    );
-  }, [conversations, query]);
+  const filteredConversations = useMemo(
+    () => filterHistoryConversations(conversations, query),
+    [conversations, query]
+  );
 
-  // Keep selectedIds valid against existing conversations
+  const filteredProjects = useMemo(
+    () => filterHistoryStudioProjects(projects, query),
+    [projects, query]
+  );
+
+  const activeItemsCount =
+    activeTab === 'obrolan' ? filteredConversations.length : filteredProjects.length;
+  const totalTabItemsCount =
+    activeTab === 'obrolan'
+      ? conversations.filter((c) => !c.archived).length
+      : projects.filter((p) => !p.archived).length;
+
+  // Reset multi-select when switching tabs so selections never cross-delete
+  const handleSwitchTab = (next: HistoryTabMode) => {
+    if (next === activeTab) return;
+    setActiveTab(next);
+    setSelectMode(false);
+    setSelectedIds([]);
+  };
+
+  // Keep selectedIds valid against current tab items
   useEffect(() => {
-    const existingSet = new Set(conversations.map((c) => c.id));
+    const existingSet = new Set(
+      activeTab === 'obrolan'
+        ? conversations.map((c) => c.id)
+        : projects.map((p) => p.id)
+    );
     setSelectedIds((prev) => {
       const next = prev.filter((id) => existingSet.has(id));
       return next.length === prev.length ? prev : next;
     });
-  }, [conversations]);
+  }, [activeTab, conversations, projects]);
+
+  const currentFilteredIds = useMemo(
+    () =>
+      activeTab === 'obrolan'
+        ? filteredConversations.map((c) => c.id)
+        : filteredProjects.map((p) => p.id),
+    [activeTab, filteredConversations, filteredProjects]
+  );
 
   const allFilteredSelected =
-    filtered.length > 0 && filtered.every((c) => selectedIds.includes(c.id));
+    currentFilteredIds.length > 0 && currentFilteredIds.every((id) => selectedIds.includes(id));
 
   const toggleSelectId = (id: string) => {
     setSelectedIds((prev) =>
@@ -86,10 +128,10 @@ export const HistoryView: React.FC = () => {
 
   const handleToggleSelectAll = () => {
     if (allFilteredSelected) {
-      const filteredSet = new Set(filtered.map((c) => c.id));
+      const filteredSet = new Set(currentFilteredIds);
       setSelectedIds((prev) => prev.filter((id) => !filteredSet.has(id)));
     } else {
-      const merged = new Set([...selectedIds, ...filtered.map((c) => c.id)]);
+      const merged = new Set([...selectedIds, ...currentFilteredIds]);
       setSelectedIds(Array.from(merged));
     }
   };
@@ -99,163 +141,184 @@ export const HistoryView: React.FC = () => {
     [conversations, selectedIds]
   );
 
+  const selectedProjects = useMemo(
+    () => projects.filter((p) => selectedIds.includes(p.id)),
+    [projects, selectedIds]
+  );
+
+  const selectedCount =
+    activeTab === 'obrolan' ? selectedConversations.length : selectedProjects.length;
+
   const historyDeleteModal =
     typeof document !== 'undefined'
       ? createPortal(
           <AnimatePresence>
             {deleteTarget && (
               <motion.div
-                key="history-delete-backdrop"
+                key="history-delete-modal"
                 initial={reducedMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={reducedMotion ? undefined : { opacity: 0 }}
-                transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+                transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
                 onClick={(e) => {
                   if (e.target === e.currentTarget) setDeleteTarget(null);
                 }}
-                style={{ backgroundColor: 'rgba(6, 10, 18, 0.62)' }}
+                style={{ backgroundColor: 'var(--md-scrim)' }}
                 className="fixed inset-0 z-[120] backdrop-blur-md flex items-center justify-center p-4"
               >
                 <motion.div
+                  role="alertdialog"
+                  aria-modal="true"
+                  aria-labelledby="history-delete-title"
                   initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 12 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 8 }}
-                  transition={
-                    reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-                  }
+                  exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 10 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
                   style={{
                     backgroundColor: 'var(--md-surface-container-low)',
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="w-full max-w-md rounded-3xl border p-5 sm:p-6 space-y-4 shadow-2xl"
+                  className="w-full max-w-md rounded-[28px] border p-5 sm:p-6 shadow-2xl space-y-4"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
                         style={{
                           backgroundColor: 'var(--md-error-container)',
                           color: 'var(--md-error)',
                         }}
-                        className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
                       >
                         <Trash2 className="w-5 h-5" />
                       </div>
-                      <div>
-                        <h2 className="font-display font-bold text-base">
-                          {deleteTarget.mode === 'single'
-                            ? t.deleteConfirmTitle
-                            : `${t.deleteConfirmTitle} (${deleteTarget.items.length})`}
+                      <div className="min-w-0">
+                        <h2 id="history-delete-title" className="font-display font-bold text-lg leading-tight">
+                          {deleteTarget.mode === 'batch'
+                            ? deleteTarget.kind === 'studio'
+                              ? isEn
+                                ? `Delete ${deleteTarget.items.length} Studio projects?`
+                                : `Hapus ${deleteTarget.items.length} proyek Studio?`
+                              : isEn ? `Delete ${deleteTarget.items.length} chats?` : `Hapus ${deleteTarget.items.length} obrolan?`
+                            : deleteTarget.kind === 'studio'
+                              ? isEn
+                                ? 'Delete Studio project?'
+                                : 'Hapus proyek Studio?'
+                              : t.deleteConfirmTitle}
                         </h2>
                         <p
                           style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="text-xs mt-0.5"
+                          className="text-xs mt-0.5 leading-relaxed"
                         >
-                          {deleteTarget.mode === 'single'
-                            ? 'Percakapan berikut akan dihapus permanen dari riwayat.'
-                            : `${deleteTarget.items.length} percakapan terpilih akan dihapus permanen dari riwayat.`}
+                          {deleteTarget.mode === 'batch'
+                            ? deleteTarget.kind === 'studio'
+                              ? isEn
+                                ? 'Selected Studio sessions and files will be permanently removed.'
+                                : 'Seluruh sesi dan berkas proyek Studio terpilih akan dihapus permanen.'
+                              : isEn ? 'Selected conversations and their messages will be permanently removed.' : 'Seluruh percakapan terpilih dan pesannya akan dihapus permanen.'
+                            : deleteTarget.kind === 'studio'
+                              ? isEn
+                                ? 'This Studio project and its workspace messages will be deleted.'
+                                : 'Proyek Studio ini beserta riwayat ruang kerjanya akan dihapus.'
+                              : isEn ? 'This conversation and its messages will be permanently removed.' : 'Percakapan ini beserta pesannya akan dihapus permanen.'}
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(null)}
-                      aria-label={t.cancel}
+                      aria-label={t.closeLabel}
                       style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive"
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
 
-                  {/* Focused Target Item Preview */}
-                  <div
-                    style={{
-                      backgroundColor: 'var(--md-surface-container)',
-                      borderColor: 'var(--md-outline-variant)',
-                    }}
-                    className="rounded-2xl border p-3 max-h-56 overflow-y-auto space-y-2"
-                  >
-                    {deleteTarget.mode === 'single' ? (
-                      <div className="flex items-start gap-3">
-                        <div
-                          style={{
-                            backgroundColor: 'var(--md-primary-container)',
-                            color: 'var(--md-on-primary-container)',
-                          }}
-                          className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
-                        >
-                          {deleteTarget.item.originSurface === 'Voice' ? (
-                            <Mic className="w-4 h-4" />
-                          ) : (
-                            <MessageSquare className="w-4 h-4" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold leading-snug break-words">
-                            {deleteTarget.item.title}
-                          </div>
-                          {deleteTarget.item.previewText && (
-                            <p
-                              style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="text-xs line-clamp-2 mt-1"
-                            >
-                              {deleteTarget.item.previewText}
-                            </p>
-                          )}
-                          <div
-                            style={{ color: 'var(--md-on-surface-variant)' }}
-                            className="text-[11px] mt-1.5 font-medium"
-                          >
-                            {deleteTarget.item.originSurface} · {deleteTarget.item.messages.length}{' '}
-                            pesan · {deleteTarget.item.updatedAt}
-                          </div>
-                        </div>
+                  {deleteTarget.mode === 'single' ? (
+                    <div
+                      style={{
+                        backgroundColor: 'var(--md-surface-container)',
+                        borderColor: 'var(--md-outline-variant)',
+                      }}
+                      className="rounded-2xl border p-3.5 space-y-1"
+                    >
+                      <div className="font-semibold text-sm truncate">
+                        {deleteTarget.kind === 'studio'
+                          ? deleteTarget.item.name
+                          : deleteTarget.item.title}
                       </div>
-                    ) : (
-                      deleteTarget.items.map((conv) => (
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="text-xs truncate"
+                      >
+                        {deleteTarget.kind === 'studio'
+                          ? `${deleteTarget.item.template} · ${deleteTarget.item.files.length} berkas · ${deleteTarget.item.updatedAt}`
+                          : `${deleteTarget.item.originSurface} · ${deleteTarget.item.messages.length} pesan · ${deleteTarget.item.updatedAt}`}
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        backgroundColor: 'var(--md-surface-container)',
+                        borderColor: 'var(--md-outline-variant)',
+                      }}
+                      className="rounded-2xl border p-3 max-h-56 overflow-y-auto space-y-2"
+                    >
+                      {deleteTarget.items.map((item) => (
                         <div
-                          key={conv.id}
+                          key={item.id}
                           style={{
                             backgroundColor: 'var(--md-surface-container-low)',
-                            borderColor: 'var(--md-divider)',
+                            borderColor: 'var(--md-outline-variant)',
                           }}
-                          className="p-2.5 rounded-xl border flex items-center gap-2.5"
+                          className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
                         >
-                          {conv.originSurface === 'Voice' ? (
-                            <Mic
-                              style={{ color: 'var(--md-error)' }}
-                              className="w-4 h-4 shrink-0"
-                            />
-                          ) : (
-                            <MessageSquare
-                              style={{ color: 'var(--md-error)' }}
-                              className="w-4 h-4 shrink-0"
-                            />
-                          )}
+                          <div
+                            style={{
+                              backgroundColor: 'var(--md-primary-container)',
+                              color: 'var(--md-on-primary-container)',
+                            }}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                          >
+                            {deleteTarget.kind === 'studio' ? (
+                              <Layers className="w-3.5 h-3.5" />
+                            ) : (item as Conversation).originSurface === 'Voice' ? (
+                              <Mic className="w-3.5 h-3.5" />
+                            ) : (
+                              <MessageSquare className="w-3.5 h-3.5" />
+                            )}
+                          </div>
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-semibold truncate">{conv.title}</div>
+                            <div className="text-xs font-semibold truncate">
+                              {deleteTarget.kind === 'studio'
+                                ? (item as StudioProject).name
+                                : (item as Conversation).title}
+                            </div>
                             <div
                               style={{ color: 'var(--md-on-surface-variant)' }}
                               className="text-[11px] truncate"
                             >
-                              {conv.originSurface} · {conv.messages.length} pesan · {conv.updatedAt}
+                              {deleteTarget.kind === 'studio'
+                                ? `${(item as StudioProject).template} · ${(item as StudioProject).files.length} berkas · ${item.updatedAt}`
+                                : `${(item as Conversation).originSurface} · ${(item as Conversation).messages.length} pesan · ${item.updatedAt}`}
                             </div>
                           </div>
                         </div>
-                      ))
-                    )}
-                  </div>
+                      ))}
+                    </div>
+                  )}
 
-                  <div className="flex justify-end gap-2 pt-1">
+                  <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(null)}
                       style={{
+                        backgroundColor: 'var(--md-surface-container)',
                         borderColor: 'var(--md-outline-variant)',
                         color: 'var(--md-on-surface)',
                       }}
-                      className="min-h-[42px] px-4 rounded-xl border text-xs font-medium nawak-row-interactive m3-transition"
+                      className="min-h-[42px] px-4 rounded-xl border text-xs font-semibold nawak-row-interactive m3-transition"
                     >
                       {t.cancel}
                     </button>
@@ -263,13 +326,19 @@ export const HistoryView: React.FC = () => {
                       type="button"
                       onClick={() => {
                         if (deleteTarget.mode === 'single') {
-                          deleteConversation(deleteTarget.item.id);
-                          setSelectedIds((prev) =>
-                            prev.filter((id) => id !== deleteTarget.item.id)
-                          );
+                          if (deleteTarget.kind === 'studio') {
+                            deleteStudioProject(deleteTarget.item.id);
+                          } else {
+                            deleteConversation(deleteTarget.item.id);
+                          }
+                          setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.item.id));
                         } else {
-                          const ids = deleteTarget.items.map((i) => i.id);
-                          deleteConversations(ids);
+                          const ids = deleteTarget.items.map((item) => item.id);
+                          if (deleteTarget.kind === 'studio') {
+                            deleteStudioProjects(ids);
+                          } else {
+                            deleteConversations(ids);
+                          }
                           setSelectedIds([]);
                           setSelectMode(false);
                         }
@@ -279,13 +348,13 @@ export const HistoryView: React.FC = () => {
                         backgroundColor: 'var(--md-error)',
                         color: 'var(--md-on-error)',
                       }}
-                      className="min-h-[42px] px-5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 m3-transition m3-pressable"
+                      className="min-h-[42px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 m3-transition m3-pressable hover:opacity-95"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>
                         {deleteTarget.mode === 'batch'
-                          ? `${t.deleteAction} (${deleteTarget.items.length})`
-                          : t.deleteAction}
+                          ? isEn ? `Delete ${deleteTarget.items.length}` : `Hapus ${deleteTarget.items.length}`
+                          : isEn ? 'Delete' : 'Hapus'}
                       </span>
                     </button>
                   </div>
@@ -308,9 +377,58 @@ export const HistoryView: React.FC = () => {
             {t.navHistory}
           </h1>
         </div>
+      </div>
 
-        {conversations.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+      {/* Segmented Pill Obrolan | Studio + Tombol Pilih */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          role="tablist"
+          aria-label="Filter riwayat"
+          className="nawak-subpage-header-pill relative inline-flex items-center p-1 rounded-full shrink-0"
+        >
+          {(
+            [
+              { id: 'obrolan', label: isEn ? 'Chats' : 'Obrolan' },
+              { id: 'studio', label: 'Studio' },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSwitchTab(tab.id)}
+                className={`relative z-10 min-h-[36px] px-4 rounded-full text-[13px] font-semibold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
+                  active ? '' : 'opacity-70 hover:opacity-100'
+                }`}
+                style={{
+                  color: active ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
+                }}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="history-tab-pill"
+                    transition={
+                      reducedMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 480, damping: 34 }
+                    }
+                    style={{
+                      backgroundColor: 'var(--md-surface-container-highest)',
+                    }}
+                    className="absolute inset-0 rounded-full -z-10"
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {totalTabItemsCount > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
             {selectMode ? (
               <>
                 <button
@@ -321,7 +439,7 @@ export const HistoryView: React.FC = () => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition"
+                  className="min-h-[40px] px-3.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition"
                 >
                   {allFilteredSelected ? (
                     <>
@@ -338,27 +456,31 @@ export const HistoryView: React.FC = () => {
 
                 <button
                   type="button"
-                  disabled={selectedConversations.length === 0}
+                  disabled={selectedCount === 0}
                   onClick={() => {
-                    if (selectedConversations.length === 0) return;
-                    setDeleteTarget({ mode: 'batch', items: selectedConversations });
+                    if (selectedCount === 0) return;
+                    if (activeTab === 'studio') {
+                      setDeleteTarget({ kind: 'studio', mode: 'batch', items: selectedProjects });
+                    } else {
+                      setDeleteTarget({
+                        kind: 'obrolan',
+                        mode: 'batch',
+                        items: selectedConversations,
+                      });
+                    }
                   }}
                   style={{
                     backgroundColor:
-                      selectedConversations.length > 0
-                        ? 'var(--md-error)'
-                        : 'var(--md-surface-container)',
+                      selectedCount > 0 ? 'var(--md-error)' : 'var(--md-surface-container)',
                     color:
-                      selectedConversations.length > 0
-                        ? 'var(--md-on-error)'
-                        : 'var(--md-on-surface-variant)',
+                      selectedCount > 0 ? 'var(--md-on-error)' : 'var(--md-on-surface-variant)',
                   }}
-                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 m3-transition m3-pressable"
+                  className="min-h-[40px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 m3-transition m3-pressable"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>
                     {t.deleteSelected}
-                    {selectedConversations.length > 0 ? ` (${selectedConversations.length})` : ''}
+                    {selectedCount > 0 ? ` (${selectedCount})` : ''}
                   </span>
                 </button>
 
@@ -372,7 +494,7 @@ export const HistoryView: React.FC = () => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface-variant)',
                   }}
-                  className="min-h-[40px] px-3 rounded-xl border text-xs font-medium nawak-row-interactive m3-transition"
+                  className="min-h-[40px] px-3.5 rounded-full border text-xs font-medium nawak-row-interactive m3-transition"
                 >
                   {t.cancel}
                 </button>
@@ -386,7 +508,7 @@ export const HistoryView: React.FC = () => {
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                 }}
-                className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
+                className="min-h-[40px] px-3.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
               >
                 <CheckSquare className="w-3.5 h-3.5" />
                 <span>{t.selectItems}</span>
@@ -405,7 +527,13 @@ export const HistoryView: React.FC = () => {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={t.searchChats}
+          placeholder={
+            activeTab === 'studio'
+              ? isEn
+                ? 'Search Studio sessions...'
+                : 'Cari riwayat Studio...'
+              : t.searchChats
+          }
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
             borderColor: 'var(--md-outline-variant)',
@@ -415,7 +543,7 @@ export const HistoryView: React.FC = () => {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      {activeItemsCount === 0 ? (
         <div
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
@@ -424,9 +552,15 @@ export const HistoryView: React.FC = () => {
           }}
           className="p-8 rounded-2xl border text-center text-sm"
         >
-          Riwayat obrolan kosong atau tidak ditemukan.
+          {activeTab === 'studio'
+            ? isEn
+              ? 'No Studio sessions found.'
+              : 'Riwayat Studio kosong atau tidak ditemukan.'
+            : isEn
+              ? 'No chat history found.'
+              : 'Riwayat obrolan kosong atau tidak ditemukan.'}
         </div>
-      ) : (
+      ) : activeTab === 'obrolan' ? (
         <div
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
@@ -434,7 +568,7 @@ export const HistoryView: React.FC = () => {
           }}
           className="rounded-2xl border divide-y divide-[var(--md-divider)] nawak-card-surface"
         >
-          {filtered.map((conv) => {
+          {filteredConversations.map((conv) => {
             const isChecked = selectedIds.includes(conv.id);
             return (
               <div
@@ -487,7 +621,10 @@ export const HistoryView: React.FC = () => {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium text-sm truncate">{conv.title}</div>
+                    <div className="font-medium text-sm truncate flex items-center gap-1.5">
+                      <span className="truncate">{conv.title}</span>
+                      {conv.pinned && <Pin className="w-3 h-3 shrink-0 opacity-60" />}
+                    </div>
                     <div
                       style={{ color: 'var(--md-on-surface-variant)' }}
                       className="text-xs truncate mt-0.5"
@@ -501,8 +638,96 @@ export const HistoryView: React.FC = () => {
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setDeleteTarget({ mode: 'single', item: conv })}
+                      onClick={() => setDeleteTarget({ kind: 'obrolan', mode: 'single', item: conv })}
                       aria-label={`Hapus ${conv.title}`}
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-[var(--md-error-container)] hover:text-[var(--md-error)] inline-flex items-center justify-center m3-transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div
+          style={{
+            backgroundColor: 'var(--md-surface-container-low)',
+            borderColor: 'var(--md-outline-variant)',
+          }}
+          className="rounded-2xl border divide-y divide-[var(--md-divider)] nawak-card-surface"
+        >
+          {filteredProjects.map((proj) => {
+            const isChecked = selectedIds.includes(proj.id);
+            return (
+              <div
+                key={proj.id}
+                style={
+                  selectMode && isChecked
+                    ? { backgroundColor: 'color-mix(in srgb, var(--md-primary-container) 35%, transparent)' }
+                    : undefined
+                }
+                className="p-4 flex items-center justify-between gap-3 m3-transition"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectMode) {
+                      toggleSelectId(proj.id);
+                      return;
+                    }
+                    setActiveProjectId(proj.id);
+                    navigate('studio');
+                    setStudioViewMode('workspace');
+                  }}
+                  className="flex-1 text-left min-w-0 flex items-start gap-3 m3-pressable"
+                >
+                  {selectMode && (
+                    <span
+                      style={{
+                        backgroundColor: isChecked ? 'var(--md-primary)' : 'transparent',
+                        borderColor: isChecked
+                          ? 'var(--md-primary)'
+                          : 'var(--md-outline)',
+                        color: 'var(--md-on-primary)',
+                      }}
+                      className="mt-2 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 m3-transition"
+                    >
+                      {isChecked && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                    </span>
+                  )}
+
+                  <div
+                    style={{
+                      backgroundColor: 'var(--md-primary-container)',
+                      color: 'var(--md-on-primary-container)',
+                    }}
+                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  >
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium text-sm truncate flex items-center gap-1.5">
+                      <span className="truncate">{proj.name}</span>
+                      {proj.pinned && <Pin className="w-3 h-3 shrink-0 opacity-60" />}
+                    </div>
+                    <div
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="text-xs truncate mt-0.5"
+                    >
+                      {proj.template} · {proj.files.length} berkas · {proj.updatedAt}
+                    </div>
+                  </div>
+                </button>
+
+                {!selectMode && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ kind: 'studio', mode: 'single', item: proj })}
+                      aria-label={`Hapus ${proj.name}`}
                       style={{ color: 'var(--md-on-surface-variant)' }}
                       className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-[var(--md-error-container)] hover:text-[var(--md-error)] inline-flex items-center justify-center m3-transition"
                     >

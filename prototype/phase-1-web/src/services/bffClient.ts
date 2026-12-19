@@ -44,7 +44,10 @@ export interface BffImageArtifact {
   downloadUrl: string;
   previewUrl: string;
   previewDataUrl?: string;
-  routeSource: 'cloudflare-workers-ai' | 'omniroute';
+  routeSource: 'cloudflare-workers-ai' | 'omniroute' | 'reframe-preserve';
+  modeUsed?: 'generate' | 'edit' | 'reframe_aspect_ratio';
+  targetDimensions?: { width: number; height: number };
+  notice?: string;
   prompt: string;
   aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
   format?: 'image' | 'webp_anim';
@@ -657,6 +660,7 @@ export const bffClient = {
       prompt: string;
       imageBase64?: string;
       mimeType?: string;
+      mode?: 'generate' | 'edit' | 'reframe_aspect_ratio';
       aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
       format?: 'image' | 'webp_anim';
       conversationId?: string | null;
@@ -679,6 +683,7 @@ export const bffClient = {
       prompt: string;
       imageBase64?: string;
       mimeType?: string;
+      mode?: 'edit' | 'reframe_aspect_ratio';
       aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
       format?: 'image' | 'webp_anim';
       conversationId?: string | null;
@@ -702,6 +707,7 @@ export const bffClient = {
       prompt: string;
       durationSec?: number;
       aspectRatio?: '16:9' | '9:16' | '1:1';
+      format?: 'mp4' | 'webp_clip';
       imageBase64?: string;
       conversationId?: string | null;
     },

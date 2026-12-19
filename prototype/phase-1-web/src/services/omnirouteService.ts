@@ -20,6 +20,13 @@ import {
   type BffCitation,
   type BffReasoningPlan,
 } from './bffClient';
+import {
+  classifyMediaIntent,
+  extractRequestedAspectRatio,
+  mapAspectRatioToDimensions,
+  reframeImageDataUrlToAspectRatio,
+  type ImageAspectRatio,
+} from '../utils/mediaIntent';
 import { classifyWorkflow, type WorkflowRouteDecision } from './workflowRouter';
 
 export function stripMediaMentionPrefix(raw: string): string {
@@ -288,7 +295,7 @@ function isImageGenerationIntent(promptLower: string, hasImageAtt: boolean): boo
       promptLower
     );
   const hasImageEditVerb =
-    hasImageAtt && /\b(edit|ubah|ganti|hapus|perbaiki|buatkan versi|style|gaya)\b/i.test(promptLower);
+    hasImageAtt && /\b(edit|sunting|ubah|ganti|hapus|hilangkan|perbaiki|buatkan versi|style|gaya|rasio|ratio|reframe|resize|crop|potong|bingkai|frame|9\s*[:/x]\s*16|16\s*[:/x]\s*9|3\s*[:/x]\s*4|4\s*[:/x]\s*3|1\s*[:/x]\s*1)\b/i.test(promptLower);
   return (hasAction && hasImageNoun) || hasImageEditVerb;
 }
 
@@ -840,7 +847,7 @@ export async function sendChatViaOmniRoute(params: {
     const requestedVideoFormat: 'mp4' | 'webp_clip' =
       params.outputFormat === 'webp_clip' ? 'webp_clip' : 'mp4';
 
-    const createCinematicDirectorFallback = async (): Promise<OmniRouteChatResult> => {
+    const createCinematicDirectorFallback = async (unavailableNotice?: string): Promise<OmniRouteChatResult> => {
       params.onStepProgress?.(1, 'Menyusun skrip kamera & pencahayaan 60fps');
       let promptBody = buildFallbackCinematicPrompt(
         cleanVideoPrompt,
@@ -868,10 +875,12 @@ export async function sendChatViaOmniRoute(params: {
         aspectRatio: requestedVideoRatio,
         fpsSpec: requestedVideoFormat === 'webp_clip' ? '60fps · HD WebP Loop' : '60fps · Ultra-HD MP4',
         promptText: promptBody,
-        notes: 'Siap disalin ke generator video eksternal atau disimpan ke Pustaka.',
+        notes: unavailableNotice || 'Siap disalin ke generator video eksternal atau disimpan ke Pustaka.',
       };
       return {
-        content: `Konsep sutradara **${card.aspectRatio} / 60fps** untuk "${cleanVideoPrompt.slice(0, 100)}" sudah siap disalin atau disimpan.`,
+        content: unavailableNotice
+          ? `${unavailableNotice} Sebagai alternatif, konsep sutradara **${card.aspectRatio} / 60fps** untuk "${cleanVideoPrompt.slice(0, 100)}" sudah disiapkan agar bisa langsung disalin atau disimpan.`
+          : `Konsep sutradara **${card.aspectRatio} / 60fps** untuk "${cleanVideoPrompt.slice(0, 100)}" sudah siap disalin atau disimpan.`,
         workflow: decision.workflow,
         comboTier: decision.comboTier,
         routeSource: 'gemini-direct',
@@ -891,14 +900,18 @@ export async function sendChatViaOmniRoute(params: {
     try {
       const health = await bffClient.checkHealth();
       if (health.ok && health.videoProviderConfigured === false) {
-        return await createCinematicDirectorFallback();
+        return await createCinematicDirectorFallback(
+          'Render video otomatis belum aktif di server saat ini.'
+        );
       }
 
       params.onStepProgress?.(1, 'Menjalankan render video AI');
       const created = await bffClient.generateVideo(
         {
           prompt: cleanVideoPrompt,
+          durationSec: 5,
           aspectRatio: requestedVideoRatio,
+          format: requestedVideoFormat,
           imageBase64: imageAtt?.previewDataUrl,
         },
         params.signal
@@ -966,28 +979,73 @@ export async function sendChatViaOmniRoute(params: {
         err instanceof BffApiError &&
         (err.code === 'VIDEO_PROVIDER_UNCONFIGURED' || err.status === 503)
       ) {
-        return await createCinematicDirectorFallback();
+        return await createCinematicDirectorFallback(
+          'Render video otomatis belum aktif di server saat ini.'
+        );
       }
       return await createCinematicDirectorFallback();
     }
   }
 
-  // 0b. Image Generation / Edit Mode via BFF (no fake SVG fallback)
+  // 0b. Image Generation / Reframe / Edit Mode (explicit 4-way intent & zero silent fallback)
   if (
     effectiveToolMode === 'image' ||
     (!effectiveToolMode && isImageGenerationIntent(promptLower, Boolean(imageAtt)))
   ) {
     const cleanImagePrompt = stripMediaMentionPrefix(resolvedToolPrompt) || cleanPrompt;
-    const requestedRatio = params.aspectRatio || '1:1';
+    const hasRefImage = Boolean(imageAtt?.previewDataUrl);
+    const mediaIntent = classifyMediaIntent({
+      prompt: cleanImagePrompt,
+      hasReferenceImage: hasRefImage,
+    });
+    const promptRatio = extractRequestedAspectRatio(cleanImagePrompt);
+    const requestedRatio: ImageAspectRatio =
+      mediaIntent === 'reframe_aspect_ratio'
+        ? promptRatio || params.aspectRatio || '1:1'
+        : params.aspectRatio || promptRatio || '1:1';
+    const targetDims = mapAspectRatioToDimensions(requestedRatio);
     const requestedFormat = params.outputFormat === 'webp_anim' ? 'webp_anim' : 'image';
     try {
-      params.onStepProgress?.(1, 'Merender gambar beresolusi tinggi');
-      const { image } = imageAtt?.previewDataUrl
+      // Preserve 100% of original subject via Canvas smart pad-blur reframe instead of img2img/flux regeneration
+      if (mediaIntent === 'reframe_aspect_ratio' && imageAtt?.previewDataUrl) {
+        params.onStepProgress?.(1, `Menyesuaikan bingkai ke rasio ${requestedRatio} (${targetDims.size})`);
+        const reframed = await reframeImageDataUrlToAspectRatio(
+          imageAtt.previewDataUrl,
+          requestedRatio,
+          'pad_blur'
+        );
+        params.onStepProgress?.(2, 'Menyiapkan pratinjau & unduhan');
+        return {
+          content: `Bingkai gambar berhasil disesuaikan ke rasio **${requestedRatio}** (${reframed.width}×${reframed.height}) sambil mempertahankan subjek asli secara utuh.`,
+          workflow: decision.workflow,
+          comboTier: decision.comboTier,
+          routeSource: 'gemini-direct',
+          routeLabel: `Bingkai Ulang · ${requestedRatio} (${reframed.sizeLabel})`,
+          lightTaskSubtype: decision.lightTaskSubtype,
+          thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'image'),
+          thinkingSummary: `Rasio ${requestedRatio} siap (${reframed.width}×${reframed.height})`,
+          imagePreviewLabel: `nawak-reframe-${requestedRatio.replace(':', 'x')}.png`,
+          generatedImageUrl: reframed.dataUrl,
+          generatedImagePreviewDataUrl: reframed.dataUrl,
+          generatedImageDownloadUrl: reframed.dataUrl,
+          mediaAspectRatio: requestedRatio,
+          mediaOutputFormat: requestedFormat,
+        };
+      }
+
+      params.onStepProgress?.(
+        1,
+        hasRefImage
+          ? 'Menyunting gambar referensi sesuai instruksi'
+          : `Merender gambar ${requestedRatio} (${targetDims.size})`
+      );
+      const { image } = hasRefImage && imageAtt?.previewDataUrl
         ? await bffClient.editImage(
             {
               prompt: cleanImagePrompt,
               imageBase64: imageAtt.previewDataUrl,
               mimeType: imageAtt.mimeType,
+              mode: 'edit',
               aspectRatio: requestedRatio,
               format: requestedFormat,
             },
@@ -996,6 +1054,7 @@ export async function sendChatViaOmniRoute(params: {
         : await bffClient.generateImage(
             {
               prompt: cleanImagePrompt,
+              mode: 'generate',
               aspectRatio: requestedRatio,
               format: requestedFormat,
             },
@@ -1007,14 +1066,20 @@ export async function sendChatViaOmniRoute(params: {
         resolveBffMediaUrl(image.previewUrl || image.downloadUrl) || image.previewDataUrl || '';
       const resolvedDownloadUrl =
         resolveBffMediaUrl(image.downloadUrl || image.previewUrl) || image.previewDataUrl || '';
-      return {
-        content: imageAtt?.previewDataUrl
+      const contentText = image.notice
+        ? image.notice
+        : hasRefImage
           ? `Gambar untuk "${cleanImagePrompt.slice(0, 120)}" berhasil diperbarui.`
-          : `Gambar untuk "${cleanImagePrompt.slice(0, 120)}" berhasil dibuat.`,
+          : `Gambar **${requestedRatio}** (${targetDims.size}) untuk "${cleanImagePrompt.slice(0, 120)}" berhasil dibuat.`;
+      return {
+        content: contentText,
         workflow: decision.workflow,
         comboTier: decision.comboTier,
         routeSource: image.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
-        routeLabel: `Studio Gambar · ${image.sizeLabel}`,
+        routeLabel:
+          image.routeSource === 'reframe-preserve'
+            ? `Bingkai Ulang · ${requestedRatio}`
+            : `Studio Gambar · ${image.sizeLabel}`,
         lightTaskSubtype: decision.lightTaskSubtype,
         thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'image'),
         thinkingSummary: `Gambar siap (${image.sizeLabel})`,

@@ -82,6 +82,7 @@ export async function generateVideoArtifact(params: {
   prompt: string;
   durationSec?: number;
   aspectRatio?: VideoAspectRatio;
+  format?: 'mp4' | 'webp_clip';
   imageBase64?: string;
   conversationId?: string | null;
   baseOrigin?: string;
@@ -119,6 +120,9 @@ export async function generateVideoArtifact(params: {
     duration: durationSec,
     aspect_ratio: aspectRatio,
   };
+  if (params.format) {
+    payload.output_format = params.format;
+  }
   if (serverConfig.videoModel) {
     payload.model = serverConfig.videoModel;
   }
@@ -142,6 +146,7 @@ export async function generateVideoArtifact(params: {
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
+      console.warn(`[videoPipeline] submit failed HTTP ${res.status}: ${errText.slice(0, 120)}`);
       throw new VideoGenerationError(
         'VIDEO_SUBMIT_FAILED',
         `Provider video mengembalikan status ${res.status}${errText ? `: ${errText.slice(0, 160)}` : ''}`,

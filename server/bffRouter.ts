@@ -127,11 +127,31 @@ registerJobExecutor('document', async (job, { setProgress }) => {
 
 registerJobExecutor('image', async (job, { setProgress }) => {
   await setProgress(45);
+  const rawRatio = typeof job.payload.aspectRatio === 'string' ? job.payload.aspectRatio : '';
+  const aspectRatio = (['1:1', '9:16', '3:4', '4:3', '16:9'] as const).includes(
+    rawRatio as '1:1' | '9:16' | '3:4' | '4:3' | '16:9'
+  )
+    ? (rawRatio as '1:1' | '9:16' | '3:4' | '4:3' | '16:9')
+    : undefined;
+  const imgMode =
+    job.payload.mode === 'reframe_aspect_ratio' ||
+    job.payload.mode === 'edit' ||
+    job.payload.mode === 'generate'
+      ? job.payload.mode
+      : undefined;
+  const imgFormat =
+    job.payload.format === 'webp_anim'
+      ? 'webp_anim'
+      : job.payload.format === 'image'
+        ? 'image'
+        : undefined;
   const img = await generateOrEditImage({
     userId: job.user_id,
     prompt: job.prompt,
     conversationId: job.conversation_id,
-    mode: job.payload.mode === 'edit' ? 'edit' : 'generate',
+    mode: imgMode,
+    aspectRatio,
+    format: imgFormat,
     imageBase64: typeof job.payload.imageBase64 === 'string' ? job.payload.imageBase64 : undefined,
     imageMimeType: typeof job.payload.imageMimeType === 'string' ? job.payload.imageMimeType : undefined,
     baseOrigin: getTrustedJobOrigin(job.payload.baseOrigin),
@@ -149,6 +169,7 @@ registerJobExecutor('video', async (job, { setProgress, isCancelled }) => {
     prompt: job.prompt,
     durationSec: typeof job.payload.durationSec === 'number' ? job.payload.durationSec : 5,
     aspectRatio: aspect,
+    format: job.payload.format === 'webp_clip' ? 'webp_clip' : 'mp4',
     imageBase64: typeof job.payload.imageBase64 === 'string' ? job.payload.imageBase64 : undefined,
     conversationId: job.conversation_id,
     baseOrigin: getTrustedJobOrigin(job.payload.baseOrigin),
@@ -920,13 +941,18 @@ export function createBffRouter(): express.Router {
     const format = rawFormat === 'webp_anim' ? 'webp_anim' : rawFormat === 'image' ? 'image' : undefined;
     const rawImageBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
     const rawMimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : 'image/png';
+    const rawMode = typeof req.body?.mode === 'string' ? req.body.mode : '';
+    const requestedMode =
+      rawMode === 'reframe_aspect_ratio' || rawMode === 'edit' || rawMode === 'generate'
+        ? rawMode
+        : undefined;
     const hasInputImage = Boolean(rawImageBase64);
     try {
       const image = await generateOrEditImage({
         userId,
         prompt,
         conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
-        mode: hasInputImage ? 'edit' : 'generate',
+        mode: requestedMode ?? (hasInputImage ? undefined : 'generate'),
         imageBase64: hasInputImage ? rawImageBase64 : undefined,
         imageMimeType: hasInputImage ? rawMimeType : undefined,
         aspectRatio,
@@ -974,12 +1000,14 @@ export function createBffRouter(): express.Router {
       : undefined;
     const rawFormat = typeof req.body?.format === 'string' ? req.body.format : '';
     const format = rawFormat === 'webp_anim' ? 'webp_anim' : rawFormat === 'image' ? 'image' : undefined;
+    const rawEditMode = typeof req.body?.mode === 'string' ? req.body.mode : '';
+    const editMode = rawEditMode === 'reframe_aspect_ratio' ? 'reframe_aspect_ratio' : 'edit';
     try {
       const image = await generateOrEditImage({
         userId,
         prompt,
         conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
-        mode: 'edit',
+        mode: editMode,
         aspectRatio,
         format,
         imageBase64: typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : undefined,
@@ -1003,6 +1031,7 @@ export function createBffRouter(): express.Router {
     prompt: z.string().trim().min(1).max(1200),
     durationSec: z.number().min(2).max(15).optional(),
     aspectRatio: z.enum(['16:9', '9:16', '1:1']).optional(),
+    format: z.enum(['mp4', 'webp_clip']).optional(),
     imageBase64: z.string().max(12_000_000).optional(),
     conversationId: z.string().nullable().optional(),
   });
@@ -1053,6 +1082,7 @@ export function createBffRouter(): express.Router {
       payload: {
         durationSec: parsed.data.durationSec ?? 5,
         aspectRatio: parsed.data.aspectRatio ?? '16:9',
+        format: parsed.data.format ?? 'mp4',
         imageBase64: parsed.data.imageBase64,
         baseOrigin: resolveRequestOrigin(req),
       },
