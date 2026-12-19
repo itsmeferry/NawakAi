@@ -26,6 +26,17 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.37-beta] - 2026-12-19
+
+### Fixed
+- **Fix Studio Preview Gelap/Blank Saat Kode React TSX Tersimpan di File `.html` (`reactPreviewRunner.ts`, `StudioPreviewStage.tsx`):**
+  - Memperbarui `isCompleteHtmlDocument()` agar mengembalikan `false` saat kode diawali/didominasi sintaks React/TSX (`import React`, `interface`, `export default function`, `ReactDOM.createRoot`, generic `useState<...>`) meski string/komentar memuat `<html` atau `<body>`.
+  - Memperbarui urutan prioritas `resolveStudioPreviewHtml()`: (1) HTML lengkap murni yang bukan React/TSX, (2) file kode apa pun termasuk **`.html`** yang berisi React/TSX lewat `buildReactPreviewHtml()`, (3) fragmen HTML biasa tanpa `import`/`export`/`interface` dibungkus rapi dengan Tailwind CDN + `<!DOCTYPE html>` + `<body class="bg-white text-slate-900">`, (4) `null` hanya bila benar-benar belum ada kode.
+  - Memakai background default aman `#ffffff` / teks `#0f172a` pada `buildReactPreviewHtml()` serta `bg-white` pada `<iframe>` di `StudioPreviewStage.tsx` (tema gelap app seperti `bg-amber-950` tetap menutup penuh layar).
+  - Menambahkan indikator muat ringan `"Memuat pratinjau React..."`, kartu error kontras tinggi saat compile/runtime gagal, dan preset `@babel/standalone` `[['react', { runtime: 'classic' }], ['typescript', { allExtensions: true, isTSX: true }]]` agar `interface Product` dan generic TSX selalu ter-compile bersih.
+  - Menata ulang urutan `useMemo` `srcDoc` di `StudioPreviewStage.tsx` agar memeriksa `isReactComponentCode(previewHtml)` sebelum `isCompleteHtmlDocument(previewHtml)`.
+- **Release & Verifikasi:** Bump versi `0.11.36-beta` (`69`) -> `0.11.37-beta` (`70`), tambah unit test untuk TSX-in-`.html` + fragmen HTML, dan pertahankan seluruh lock (full-screen preview header bersih, histori multi-turn, OLED `#000000`, dan R8 aman).
+
 ## [0.11.36-beta] - 2026-12-18
 
 ### Fixed

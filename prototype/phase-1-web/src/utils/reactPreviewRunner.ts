@@ -1,34 +1,63 @@
 import type { StudioFile } from '../types/nawakai';
 
 const COMPLETE_HTML_RE = /<!doctype\s+html\b|<html[\s>]|<body[\s>]/i;
+const STARTS_WITH_HTML_DOC_RE = /^(?:<!--[\s\S]*?-->\s*)*(?:<!doctype\s+html\b|<html[\s>])/i;
 const REACT_IMPORT_RE =
-  /\bimport\s+(?:React|\{[^}]*\}|\*\s+as\s+React)\s*(?:,\s*\{[^}]*\})?\s*from\s+['"]react['"]/i;
+  /\bimport\s+(?:type\s+)?(?:React|\{[^}]*\}|\*\s+as\s+React)\s*(?:,\s*\{[^}]*\})?\s*from\s+['"]react['"]/i;
 const EXPORT_DEFAULT_RE = /\bexport\s+default\b/;
+const EXPORT_DEFAULT_DECL_RE = /\bexport\s+default\s+(?:async\s+)?(?:function|class|const|let)\b/;
 const JSX_RETURN_RE = /\breturn\s*\(\s*<[A-Za-z!>]/;
 const REACT_DOM_RE = /\bReactDOM\s*\.\s*(?:createRoot|render)\b/;
+const TSX_INTERFACE_RE = /^\s*(?:export\s+)?interface\s+[A-Z][\w$]*\b/m;
+const TSX_TYPE_RE = /^\s*(?:export\s+)?type\s+[A-Z][\w$]*\s*=/m;
+const GENERIC_HOOK_RE = /\b(?:useState|useRef|useMemo|useCallback|useReducer|useContext)\s*</;
+const PLAIN_MODULE_GUARD_RE =
+  /^\s*(?:import\s+(?:type\s+)?[\w{*'"]|export\s+(?:default|function|const|let|var|class|interface|type|enum|\{)|interface\s+[A-Z][\w$]*\s*[{<])/m;
+const JSX_TAG_RE = /<[A-Za-z][A-Za-z0-9]*(?:\s+[^>]*)?>/;
 
-export function isCompleteHtmlDocument(code: string): boolean {
-  if (!code || typeof code !== 'string') return false;
-  return COMPLETE_HTML_RE.test(code);
-}
-
-export function isReactComponentCode(code: string): boolean {
-  if (!code || typeof code !== 'string') return false;
-  if (isCompleteHtmlDocument(code)) return false;
+function hasStrongReactOrTsxSyntax(code: string): boolean {
   const trimmed = code.trim();
   if (!trimmed) return false;
-
   if (REACT_IMPORT_RE.test(trimmed)) return true;
   if (REACT_DOM_RE.test(trimmed)) return true;
+  if (EXPORT_DEFAULT_DECL_RE.test(trimmed)) return true;
+  if (GENERIC_HOOK_RE.test(trimmed)) return true;
+  if (TSX_INTERFACE_RE.test(trimmed) && (EXPORT_DEFAULT_RE.test(trimmed) || JSX_RETURN_RE.test(trimmed) || JSX_TAG_RE.test(trimmed))) {
+    return true;
+  }
+  if (TSX_TYPE_RE.test(trimmed) && (EXPORT_DEFAULT_RE.test(trimmed) || JSX_RETURN_RE.test(trimmed))) {
+    return true;
+  }
   if (
     EXPORT_DEFAULT_RE.test(trimmed) &&
-    (/(?:function|const|class)\s+[A-Z]/.test(trimmed) ||
-      /<\s*[A-Za-z][^>]*>/.test(trimmed))
+    (/(?:function|const|class)\s+[A-Z]/.test(trimmed) || /<\s*[A-Za-z][^>]*>/.test(trimmed))
   ) {
     return true;
   }
   if (JSX_RETURN_RE.test(trimmed)) return true;
   return false;
+}
+
+export function isCompleteHtmlDocument(code: string): boolean {
+  if (!code || typeof code !== 'string') return false;
+  const trimmed = code.trim();
+  if (!trimmed) return false;
+  if (!COMPLETE_HTML_RE.test(trimmed)) return false;
+
+  // Reject React/TSX files that happen to mention <html> or <body> inside strings or comments
+  if (!STARTS_WITH_HTML_DOC_RE.test(trimmed) && hasStrongReactOrTsxSyntax(trimmed)) {
+    return false;
+  }
+
+  return true;
+}
+
+export function isReactComponentCode(code: string): boolean {
+  if (!code || typeof code !== 'string') return false;
+  const trimmed = code.trim();
+  if (!trimmed) return false;
+  if (isCompleteHtmlDocument(trimmed)) return false;
+  return hasStrongReactOrTsxSyntax(trimmed);
 }
 
 export interface ReactTransformResult {
@@ -80,9 +109,9 @@ export function transformReactSourceForPreview(rawCode: string): ReactTransformR
     return `/* CSS/side-effect module '${mod}' skipped in preview */`;
   });
 
-  // 2. Handle all `import ... from 'module'` (single or multi-line)
+  // 2. Handle all `import ... from 'module'` (single or multi-line without bleeding across statements)
   code = code.replace(
-    /^\s*import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?\s*$/gm,
+    /^\s*import\s+(type\s+)?((?:[^{};\n]+|\{[^}]*\})+?)\s+from\s+['"]([^'"]+)['"]\s*;?\s*$/gm,
     (_m, typeOnly: string | undefined, clause: string, mod: string) => {
       if (typeOnly) return '';
       const cleanClause = clause.replace(/\s+/g, ' ').trim();
@@ -169,14 +198,14 @@ export function transformReactSourceForPreview(rawCode: string): ReactTransformR
   });
   // export default Identifier;
   code = code.replace(
-    /\bexport\s+default\s+([A-Za-z_$][\w$]*)\s*;?/g,
+    /\bexport\s+default\s+(?!(?:async|function|class|interface|type|enum)\b)([A-Za-z_$][\w$]*)\s*;?/g,
     (_m, name: string) => {
       defaultExportName = name;
       return `window.__NAWAK_PREVIEW_APP__ = ${name};`;
     }
   );
 
-  // Strip remaining named `export` keywords
+  // Strip remaining named `export` keywords while keeping TS interface/type declarations intact for Babel
   code = code.replace(
     /^\s*export\s+(?=(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\b)/gm,
     ''
@@ -257,22 +286,48 @@ export function buildReactPreviewHtml(rawCode: string, title = 'NawakAi Studio P
       min-height: 100%;
       width: 100%;
       overflow-x: hidden;
-      background: transparent;
+      background: #ffffff;
+      color: #0f172a;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     * { box-sizing: border-box; }
+    .nawak-preview-loader {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 500;
+      background: #ffffff;
+    }
+    .nawak-preview-spinner {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      border: 2px solid #cbd5e1;
+      border-top-color: #2563eb;
+      animation: nawakSpin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes nawakSpin {
+      to { transform: rotate(360deg); }
+    }
     .nawak-err-card {
       margin: 16px;
       padding: 16px 18px;
       border-radius: 16px;
-      background: #1a1112;
-      border: 1px solid rgba(248, 113, 113, 0.38);
-      color: #fecaca;
+      background: #1f1215;
+      border: 1.5px solid #ef4444;
+      color: #fee2e2;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12px;
       line-height: 1.55;
       white-space: pre-wrap;
       word-break: break-word;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
     }
     .nawak-err-title {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -283,13 +338,18 @@ export function buildReactPreviewHtml(rawCode: string, title = 'NawakAi Studio P
     }
     .nawak-err-meta {
       margin-top: 8px;
-      color: rgba(254, 202, 202, 0.72);
+      color: rgba(254, 202, 202, 0.8);
       font-size: 11px;
     }
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <div class="nawak-preview-loader" role="status" aria-live="polite">
+      <span class="nawak-preview-spinner" aria-hidden="true"></span>
+      <span>Memuat pratinjau React...</span>
+    </div>
+  </div>
   <script>
     (function () {
       var rootEl = document.getElementById('root');
@@ -406,7 +466,10 @@ export function buildReactPreviewHtml(rawCode: string, title = 'NawakAi Studio P
       var rawTransformed = ${serializedSource};
       try {
         var compiled = window.Babel.transform(rawTransformed, {
-          presets: [['react', { runtime: 'classic' }], 'typescript'],
+          presets: [
+            ['react', { runtime: 'classic' }],
+            ['typescript', { allExtensions: true, isTSX: true }],
+          ],
           filename: 'App.tsx',
         }).code;
 
@@ -450,11 +513,39 @@ export function buildReactPreviewHtml(rawCode: string, title = 'NawakAi Studio P
 </html>`;
 }
 
+function buildPartialHtmlPreviewHtml(fragment: string, title = 'NawakAi Studio Preview'): string {
+  const safeTitle = escapeHtml(title || 'NawakAi Studio Preview');
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      width: 100%;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+  </style>
+</head>
+<body class="bg-white text-slate-900">
+${fragment}
+</body>
+</html>`;
+}
+
 /**
  * Resolves the highest-priority preview document for a Studio project:
- * 1. Complete HTML document (.html)
- * 2. React JSX/TSX/JS component -> live buildReactPreviewHtml
- * 3. Partial HTML fragment inside .html
+ * 1. Complete HTML document (.html) that is NOT React/TSX source
+ * 2. Any code file (.tsx, .jsx, .ts, .js, OR .html) containing React/TSX -> live buildReactPreviewHtml
+ * 3. Plain HTML fragment (.html without import/export/interface) wrapped with Tailwind CDN
  * 4. null (caller falls back to buildSynthesizedPreviewHtml)
  */
 export function resolveStudioPreviewHtml(
@@ -463,20 +554,27 @@ export function resolveStudioPreviewHtml(
 ): { html: string | null; kind: 'html' | 'react' | 'none' } {
   const list = files ?? [];
 
-  // 1. Complete HTML document
+  // 1. Complete HTML document (strictly excluding React/TSX files)
   const completeHtmlFile = list.find(
-    (f) => f.path.toLowerCase().endsWith('.html') && isCompleteHtmlDocument(f.content)
+    (f) =>
+      f.path.toLowerCase().endsWith('.html') &&
+      isCompleteHtmlDocument(f.content) &&
+      !isReactComponentCode(f.content)
   );
   if (completeHtmlFile) {
     return { html: completeHtmlFile.content, kind: 'html' };
   }
 
-  // 2. React JSX / TSX / JS component
+  // 2. React JSX / TSX / JS / TS component — including mislabelled .html files!
   const reactFile = list.find((f) => {
     const lower = f.path.toLowerCase();
-    const isCodeExt =
-      lower.endsWith('.tsx') || lower.endsWith('.jsx') || lower.endsWith('.js') || lower.endsWith('.ts');
-    return isCodeExt && isReactComponentCode(f.content);
+    const isPreviewableExt =
+      lower.endsWith('.tsx') ||
+      lower.endsWith('.jsx') ||
+      lower.endsWith('.js') ||
+      lower.endsWith('.ts') ||
+      lower.endsWith('.html');
+    return isPreviewableExt && isReactComponentCode(f.content);
   });
   if (reactFile) {
     return {
@@ -485,14 +583,21 @@ export function resolveStudioPreviewHtml(
     };
   }
 
-  // 3. Partial HTML fragment
+  // 3. Plain HTML fragment (strictly excluding import/export/interface modules)
   const partialHtmlFile = list.find(
     (f) =>
       f.path.toLowerCase().endsWith('.html') &&
-      /<canvas|<div|<main|<section/i.test(f.content)
+      !PLAIN_MODULE_GUARD_RE.test(f.content) &&
+      /<canvas|<div|<main|<section|<header|<article|<form|<table|<h[1-6]|<p[\s>]/i.test(f.content)
   );
   if (partialHtmlFile) {
-    return { html: partialHtmlFile.content, kind: 'html' };
+    return {
+      html: buildPartialHtmlPreviewHtml(
+        partialHtmlFile.content,
+        projectName || 'NawakAi Studio Preview'
+      ),
+      kind: 'html',
+    };
   }
 
   return { html: null, kind: 'none' };

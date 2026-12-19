@@ -452,13 +452,13 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
   const frameHeight = Math.round(spec.virtualHeight * scale);
 
   const srcDoc = useMemo(() => {
-    // 1. Complete HTML document passed from parent
-    if (previewHtml && isCompleteHtmlDocument(previewHtml)) return previewHtml;
-    // 2. React JSX/TSX passed directly as previewHtml
+    // 1. React JSX/TSX passed directly as previewHtml (even if stored in .html or mentioning <html>)
     if (previewHtml && isReactComponentCode(previewHtml)) {
       return buildReactPreviewHtml(previewHtml, project.name);
     }
-    // 3. Resolve from project.files (complete .html -> React .tsx/.jsx/.js -> partial .html)
+    // 2. Complete HTML document passed from parent
+    if (previewHtml && isCompleteHtmlDocument(previewHtml)) return previewHtml;
+    // 3. Resolve from project.files (complete .html -> React .tsx/.jsx/.ts/.js/.html -> plain HTML fragment)
     const resolved = resolveStudioPreviewHtml(project.files, project.name);
     if (resolved.html) return resolved.html;
     if (previewHtml) return previewHtml;
@@ -675,7 +675,7 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
               title={`Preview ${project.name} (${spec.label})`}
               sandbox="allow-scripts allow-forms allow-modals allow-popups"
               srcDoc={srcDoc}
-              className="w-full flex-1 min-h-0 border-0 bg-transparent block"
+              className="w-full flex-1 min-h-0 border-0 bg-white block"
             />
           </div>
 

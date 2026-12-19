@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.36-beta Live React JSX/TSX Studio Preview Runner', () => {
-  it('exposes bumped v0.11.36-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.36-beta');
-    assert.equal(APP_VERSION_CODE, 69);
+describe('NawakAi v0.11.37-beta TSX-in-HTML Studio Preview Fix', () => {
+  it('exposes bumped v0.11.37-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.37-beta');
+    assert.equal(APP_VERSION_CODE, 70);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -842,13 +842,62 @@ describe('NawakAi v0.11.36-beta Live React JSX/TSX Preview Runner', () => {
     assert.equal(html.includes('react-dom@18/umd/react-dom.production.min.js'), true);
     assert.equal(html.includes('@babel/standalone/babel.min.js'), true);
     assert.equal(html.includes('class ErrorBoundary'), true);
-    assert.equal(html.includes('background: transparent;'), true);
+    assert.equal(html.includes('background: #ffffff;'), true);
+    assert.equal(html.includes('color: #0f172a;'), true);
+    assert.equal(html.includes('Memuat pratinjau React...'), true);
+    assert.equal(html.includes('allExtensions: true, isTSX: true'), true);
     assert.equal(html.includes('bg-amber-950'), true);
     assert.equal(html.includes('KOMPONEN AKTIF'), false);
     assert.equal(html.includes('Warkop Paijo'), true);
   });
 
-  it('prioritizes complete HTML -> React JSX/TSX -> null fallback in resolveStudioPreviewHtml', () => {
+  it('compiles React TSX stored inside a mislabelled .html file including interface and generic useState', () => {
+    const tsxInHtml = [
+      "import React, { useState } from 'react';",
+      "import { Coffee } from 'lucide-react';",
+      "",
+      "// Catatan template: jangan pakai <html> manual atau <body> di sini",
+      "interface Product {",
+      "  id: number;",
+      "  name: string;",
+      "  price: number;",
+      "}",
+      "",
+      "export default function App() {",
+      "  const [items, setItems] = useState<Product[]>([",
+      "    { id: 1, name: 'Kopi Tubruk', price: 8000 },",
+      "  ]);",
+      "  return (",
+      '    <div className="min-h-screen bg-amber-950 text-amber-50 p-4">',
+      '      <Coffee className="w-5 h-5" />',
+      "      <button onClick={() => setItems([...items, { id: items.length + 1, name: 'Es Kopi', price: 12000 }])}>",
+      "        Tambah ({items.length})",
+      "      </button>",
+      "    </div>",
+      "  );",
+      "}",
+    ].join('\n');
+
+    assert.equal(isCompleteHtmlDocument(tsxInHtml), false);
+    assert.equal(isReactComponentCode(tsxInHtml), true);
+
+    const transformed = transformReactSourceForPreview(tsxInHtml);
+    assert.equal(transformed.transformedCode.includes('interface Product'), true);
+    assert.equal(transformed.transformedCode.includes('useState<Product[]>'), true);
+    assert.equal(transformed.defaultExportName, 'App');
+
+    const resolved = resolveStudioPreviewHtml(
+      [{ path: 'index.html', language: 'html', content: tsxInHtml }],
+      'Warkop Paijo'
+    );
+    assert.equal(resolved.kind, 'react');
+    assert.equal(Boolean(resolved.html && resolved.html.includes('ErrorBoundary')), true);
+    assert.equal(Boolean(resolved.html && resolved.html.includes('allExtensions: true, isTSX: true')), true);
+    assert.equal(Boolean(resolved.html && resolved.html.includes('Memuat pratinjau React...')), true);
+    assert.equal(Boolean(resolved.html && resolved.html.includes('background: #ffffff;')), true);
+  });
+
+  it('prioritizes complete HTML -> React JSX/TSX (including .html) -> wrapped HTML fragment -> null fallback', () => {
     const reactOnly = resolveStudioPreviewHtml(
       [{ path: 'src/App.tsx', language: 'tsx', content: sampleWarkopReact }],
       'Warkop Paijo'
@@ -865,6 +914,15 @@ describe('NawakAi v0.11.36-beta Live React JSX/TSX Preview Runner', () => {
     );
     assert.equal(htmlWins.kind, 'html');
     assert.equal(Boolean(htmlWins.html && htmlWins.html.includes('Real HTML')), true);
+
+    const fragment = resolveStudioPreviewHtml(
+      [{ path: 'index.html', language: 'html', content: '<section class="p-6"><h1>Halo Fragment</h1></section>' }],
+      'Fragment Test'
+    );
+    assert.equal(fragment.kind, 'html');
+    assert.equal(Boolean(fragment.html && fragment.html.includes('<!DOCTYPE html>')), true);
+    assert.equal(Boolean(fragment.html && fragment.html.includes('https://cdn.tailwindcss.com')), true);
+    assert.equal(Boolean(fragment.html && fragment.html.includes('bg-white text-slate-900')), true);
 
     const none = resolveStudioPreviewHtml(
       [{ path: 'schema.sql', language: 'sql', content: 'CREATE TABLE users(id INT);' }],
