@@ -311,8 +311,8 @@ function extractAndroidScreens(project: StudioProject): AndroidScreenSpec[] {
   return screens;
 }
 
-function buildPreviewHtml(project: StudioProject): string | null {
-  return resolveStudioPreviewHtml(project.files, project.name).html;
+function buildPreviewHtml(project: StudioProject, activeFilePath?: string): string | null {
+  return resolveStudioPreviewHtml(project.files, project.name, activeFilePath).html;
 }
 
 async function copyTextSafe(text: string): Promise<boolean> {
@@ -907,9 +907,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<StudioSpeechRecognition | null>(null);
 
-  const previewHtml = useMemo(() => buildPreviewHtml(project), [project]);
-  const androidScreens = useMemo(() => extractAndroidScreens(project), [project]);
   const activeFile = project.files.find((f) => f.path === selectedFilePath) ?? project.files[0];
+  const preferredPreviewPath =
+    activeFile?.path || project.files[project.files.length - 1]?.path || undefined;
+  const previewHtml = useMemo(
+    () => buildPreviewHtml(project, preferredPreviewPath),
+    [preferredPreviewPath, project]
+  );
+  const androidScreens = useMemo(() => extractAndroidScreens(project), [project]);
 
   const isPreviewIntent = useCallback(
     (promptText: string, filesUpdated: number) =>
@@ -2193,6 +2198,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             <StudioPreviewStage
               project={project}
               previewHtml={previewHtml}
+              activeFilePath={preferredPreviewPath}
               androidScreens={androidScreens}
               isGenerating={isGenerating}
               reducedMotion={reducedMotion}

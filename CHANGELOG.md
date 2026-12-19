@@ -26,6 +26,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.38-beta] - 2026-12-19
+
+### Fixed
+- **Fix 2 Bug Utama Studio Preview: Babel 8 Deprecated Options & Stub HTML Override (`reactPreviewRunner.ts`, `StudioPreviewStage.tsx`, `StudioWorkspaceView.tsx`):**
+  - Menghapus opsi `allExtensions` dan `isTSX` dari `@babel/preset-typescript` pada `window.Babel.transform(...)` agar kompatibel dengan Babel 8 (`filename: 'App.tsx'` otomatis mengaktifkan parsing TSX tanpa error).
+  - Menambahkan helper `isStubPlaceholderHtml()` untuk mendeteksi dan melewati file HTML placeholder bawaan (mis. teks judul/prompt singkat `"Web App React + Tailwind responsif..."` tanpa struktur UI/CSS/interaksi nyata).
+  - Memperbarui `resolveStudioPreviewHtml(files, projectName, activeFilePath)` agar memprioritaskan `activeFilePath` yang valid (non-stub), memindai file dari **terbaru ke terlama** (`reversed`), serta mendahulukan kode React/TSX (termasuk yang tersimpan di `.html`) di atas dokumen HTML lengkap dan fragmen HTML murni.
+  - Meneruskan prop opsional `activeFilePath` dari `StudioWorkspaceView.tsx` ke `StudioPreviewStage.tsx` dan `buildPreviewHtml()` serta menjaga urutan `useMemo` `srcDoc` memeriksa `isReactComponentCode(previewHtml)` sebelum `isCompleteHtmlDocument(previewHtml)`.
+- **Release & Verifikasi:** Bump versi `0.11.37-beta` (`70`) -> `0.11.38-beta` (`71`), tambah unit test untuk Babel preset tanpa `allExtensions`/`isTSX`, stub override, serta prioritas `activeFilePath`, dan pertahankan config R8 aman (`android.enableR8.fullMode=false`, `isShrinkResources=false`).
+
 ## [0.11.37-beta] - 2026-12-19
 
 ### Fixed

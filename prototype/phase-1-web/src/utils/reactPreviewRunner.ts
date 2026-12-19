@@ -466,10 +466,7 @@ export function buildReactPreviewHtml(rawCode: string, title = 'NawakAi Studio P
       var rawTransformed = ${serializedSource};
       try {
         var compiled = window.Babel.transform(rawTransformed, {
-          presets: [
-            ['react', { runtime: 'classic' }],
-            ['typescript', { allExtensions: true, isTSX: true }],
-          ],
+          presets: [['react', { runtime: 'classic' }], 'typescript'],
           filename: 'App.tsx',
         }).code;
 
@@ -541,64 +538,140 @@ ${fragment}
 </html>`;
 }
 
+const STUB_PLACEHOLDER_PATTERNS =
+  /\b(web\s+app\s+react\s*\+\s*tailwind\s+responsif|buatkan\s+(?:web\s+app|website|aplikasi)|placeholder|sedang\s+disiapkan|pratinjau\s+akan\s+muncul|belum\s+ada\s+kode|template\s+awal|coming\s+soon|starter\s+template)\b/i;
+const REAL_UI_STRUCTURE_RE =
+  /<(?:style|script|button|input|textarea|select|form|nav|header|footer|canvas|svg|table|img)\b|tailwindcss|class(?:Name)?\s*=\s*["'][^"']+["']|onclick\s*=|style\s*=\s*["'][^"']+["']/i;
+const PREVIEWABLE_HTML_FRAGMENT_RE =
+  /<canvas|<div|<main|<section|<header|<article|<form|<table|<h[1-6]|<p[\s>]/i;
+
 /**
- * Resolves the highest-priority preview document for a Studio project:
- * 1. Complete HTML document (.html) that is NOT React/TSX source
- * 2. Any code file (.tsx, .jsx, .ts, .js, OR .html) containing React/TSX -> live buildReactPreviewHtml
- * 3. Plain HTML fragment (.html without import/export/interface) wrapped with Tailwind CDN
- * 4. null (caller falls back to buildSynthesizedPreviewHtml)
+ * Detects default scaffold/placeholder HTML files that only contain a short title/prompt
+ * or lack meaningful UI, CSS, or interactive structure.
+ */
+export function isStubPlaceholderHtml(content: string): boolean {
+  if (!content || typeof content !== 'string') return true;
+  const trimmed = content.trim();
+  if (!trimmed) return true;
+  if (hasStrongReactOrTsxSyntax(trimmed)) return false;
+
+  const plainText = trimmed
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (trimmed.length < 350 && STUB_PLACEHOLDER_PATTERNS.test(trimmed)) {
+    return true;
+  }
+  if (trimmed.length < 350 && !REAL_UI_STRUCTURE_RE.test(trimmed)) {
+    return true;
+  }
+  if (
+    plainText.length < 180 &&
+    STUB_PLACEHOLDER_PATTERNS.test(plainText) &&
+    !/<(?:button|input|form|canvas|svg|table)\b/i.test(trimmed)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isPreviewableCodeExt(path: string): boolean {
+  const lower = path.toLowerCase();
+  return (
+    lower.endsWith('.tsx') ||
+    lower.endsWith('.jsx') ||
+    lower.endsWith('.js') ||
+    lower.endsWith('.ts') ||
+    lower.endsWith('.html')
+  );
+}
+
+/**
+ * Resolves the highest-priority preview document for a Studio project (newest files win):
+ * a. activeFilePath containing React/TSX -> buildReactPreviewHtml
+ * b. activeFilePath containing complete, non-stub HTML (not React/TSX) -> raw HTML
+ * c. Any file (newest first, including .html) containing React/TSX -> buildReactPreviewHtml
+ * d. Complete, non-stub .html (newest first, not React/TSX) -> raw HTML
+ * e. Plain, non-stub .html fragment (newest first, no import/export/interface) -> wrapped HTML
+ * f. null (caller falls back to buildSynthesizedPreviewHtml)
  */
 export function resolveStudioPreviewHtml(
   files: StudioFile[],
-  projectName?: string
+  projectName?: string,
+  activeFilePath?: string
 ): { html: string | null; kind: 'html' | 'react' | 'none' } {
   const list = files ?? [];
+  const reversed = [...list].reverse();
+  const title = projectName || 'NawakAi Studio Preview';
 
-  // 1. Complete HTML document (strictly excluding React/TSX files)
-  const completeHtmlFile = list.find(
+  const activeFile = activeFilePath
+    ? reversed.find((f) => f.path === activeFilePath && f.content && f.content.trim().length > 0) ?? null
+    : null;
+
+  if (activeFile) {
+    // a. activeFilePath is React/TSX
+    if (isPreviewableCodeExt(activeFile.path) && isReactComponentCode(activeFile.content)) {
+      return {
+        html: buildReactPreviewHtml(activeFile.content, title),
+        kind: 'react',
+      };
+    }
+    // b. activeFilePath is complete non-stub HTML (not React/TSX)
+    if (
+      activeFile.path.toLowerCase().endsWith('.html') &&
+      isCompleteHtmlDocument(activeFile.content) &&
+      !isReactComponentCode(activeFile.content) &&
+      !isStubPlaceholderHtml(activeFile.content)
+    ) {
+      return { html: activeFile.content, kind: 'html' };
+    }
+  }
+
+  // c. Newest React JSX / TSX / JS / TS / .html component
+  const reactFile = reversed.find(
+    (f) =>
+      isPreviewableCodeExt(f.path) &&
+      f.content &&
+      f.content.trim().length > 0 &&
+      isReactComponentCode(f.content)
+  );
+  if (reactFile) {
+    return {
+      html: buildReactPreviewHtml(reactFile.content, title),
+      kind: 'react',
+    };
+  }
+
+  // d. Newest complete non-stub HTML document (strictly excluding React/TSX files)
+  const completeHtmlFile = reversed.find(
     (f) =>
       f.path.toLowerCase().endsWith('.html') &&
       isCompleteHtmlDocument(f.content) &&
-      !isReactComponentCode(f.content)
+      !isReactComponentCode(f.content) &&
+      !isStubPlaceholderHtml(f.content)
   );
   if (completeHtmlFile) {
     return { html: completeHtmlFile.content, kind: 'html' };
   }
 
-  // 2. React JSX / TSX / JS / TS component — including mislabelled .html files!
-  const reactFile = list.find((f) => {
-    const lower = f.path.toLowerCase();
-    const isPreviewableExt =
-      lower.endsWith('.tsx') ||
-      lower.endsWith('.jsx') ||
-      lower.endsWith('.js') ||
-      lower.endsWith('.ts') ||
-      lower.endsWith('.html');
-    return isPreviewableExt && isReactComponentCode(f.content);
-  });
-  if (reactFile) {
-    return {
-      html: buildReactPreviewHtml(reactFile.content, projectName || 'NawakAi Studio Preview'),
-      kind: 'react',
-    };
-  }
-
-  // 3. Plain HTML fragment (strictly excluding import/export/interface modules)
-  const partialHtmlFile = list.find(
+  // e. Newest plain non-stub HTML fragment (strictly excluding import/export/interface modules)
+  const partialHtmlFile = reversed.find(
     (f) =>
       f.path.toLowerCase().endsWith('.html') &&
       !PLAIN_MODULE_GUARD_RE.test(f.content) &&
-      /<canvas|<div|<main|<section|<header|<article|<form|<table|<h[1-6]|<p[\s>]/i.test(f.content)
+      !isStubPlaceholderHtml(f.content) &&
+      PREVIEWABLE_HTML_FRAGMENT_RE.test(f.content)
   );
   if (partialHtmlFile) {
     return {
-      html: buildPartialHtmlPreviewHtml(
-        partialHtmlFile.content,
-        projectName || 'NawakAi Studio Preview'
-      ),
+      html: buildPartialHtmlPreviewHtml(partialHtmlFile.content, title),
       kind: 'html',
     };
   }
 
+  // f. No previewable code available
   return { html: null, kind: 'none' };
 }

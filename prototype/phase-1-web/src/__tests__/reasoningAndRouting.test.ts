@@ -246,10 +246,10 @@ import {
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
-describe('NawakAi v0.11.37-beta TSX-in-HTML Studio Preview Fix', () => {
-  it('exposes bumped v0.11.37-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.37-beta');
-    assert.equal(APP_VERSION_CODE, 70);
+describe('NawakAi v0.11.38-beta Studio Preview Babel 8 & Stub Override Fix', () => {
+  it('exposes bumped v0.11.38-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.38-beta');
+    assert.equal(APP_VERSION_CODE, 71);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -784,6 +784,7 @@ import {
   buildReactPreviewHtml,
   isCompleteHtmlDocument,
   isReactComponentCode,
+  isStubPlaceholderHtml,
   resolveStudioPreviewHtml,
   transformReactSourceForPreview,
 } from '../utils/reactPreviewRunner';
@@ -845,7 +846,9 @@ describe('NawakAi v0.11.36-beta Live React JSX/TSX Preview Runner', () => {
     assert.equal(html.includes('background: #ffffff;'), true);
     assert.equal(html.includes('color: #0f172a;'), true);
     assert.equal(html.includes('Memuat pratinjau React...'), true);
-    assert.equal(html.includes('allExtensions: true, isTSX: true'), true);
+    assert.equal(html.includes("presets: [['react', { runtime: 'classic' }], 'typescript']"), true);
+    assert.equal(html.includes('allExtensions'), false);
+    assert.equal(html.includes('isTSX'), false);
     assert.equal(html.includes('bg-amber-950'), true);
     assert.equal(html.includes('KOMPONEN AKTIF'), false);
     assert.equal(html.includes('Warkop Paijo'), true);
@@ -892,29 +895,81 @@ describe('NawakAi v0.11.36-beta Live React JSX/TSX Preview Runner', () => {
     );
     assert.equal(resolved.kind, 'react');
     assert.equal(Boolean(resolved.html && resolved.html.includes('ErrorBoundary')), true);
-    assert.equal(Boolean(resolved.html && resolved.html.includes('allExtensions: true, isTSX: true')), true);
+    assert.equal(Boolean(resolved.html && resolved.html.includes("presets: [['react', { runtime: 'classic' }], 'typescript']")), true);
+    assert.equal(Boolean(resolved.html && resolved.html.includes('allExtensions')), false);
+    assert.equal(Boolean(resolved.html && resolved.html.includes('isTSX')), false);
     assert.equal(Boolean(resolved.html && resolved.html.includes('Memuat pratinjau React...')), true);
     assert.equal(Boolean(resolved.html && resolved.html.includes('background: #ffffff;')), true);
   });
 
-  it('prioritizes complete HTML -> React JSX/TSX (including .html) -> wrapped HTML fragment -> null fallback', () => {
-    const reactOnly = resolveStudioPreviewHtml(
-      [{ path: 'src/App.tsx', language: 'tsx', content: sampleWarkopReact }],
-      'Warkop Paijo'
-    );
-    assert.equal(reactOnly.kind, 'react');
-    assert.equal(Boolean(reactOnly.html && reactOnly.html.includes('ErrorBoundary')), true);
+  it('ignores stub placeholder index.html at index 0 and prioritizes activeFilePath or newest React/HTML files', () => {
+    const stubIndexHtml = [
+      '<!doctype html>',
+      '<html>',
+      '<head><title>Kopi Pangku</title></head>',
+      '<body>',
+      '<h1>Web App React + Tailwind responsif</h1>',
+      '<p>Buatkan Web App React + Tailwind responsif untuk kedai kopi pangku</p>',
+      '</body>',
+      '</html>',
+    ].join('\n');
 
-    const htmlWins = resolveStudioPreviewHtml(
+    const kopiPangkuApp = [
+      "import React, { useState } from 'react';",
+      "export default function App() {",
+      "  const [qty, setQty] = useState(1);",
+      '  return <div className="min-h-screen bg-amber-950 text-amber-50 p-6"><h1>Kopi Pangku Susu Aren</h1><button onClick={() => setQty(qty + 1)}>Pesan ({qty})</button></div>;',
+      "}",
+    ].join('\n');
+
+    const realHtmlPage = [
+      '<!doctype html>',
+      '<html lang="id">',
+      '<head><meta charset="UTF-8" /><title>Landing Kopi</title><script src="https://cdn.tailwindcss.com"></script></head>',
+      '<body class="bg-white text-slate-900"><main class="p-8"><h1>Landing Page Resmi</h1><button class="px-4 py-2 bg-amber-700 text-white">Pesan Sekarang</button></main></body>',
+      '</html>',
+    ].join('\n');
+
+    assert.equal(isStubPlaceholderHtml(stubIndexHtml), true);
+    assert.equal(isStubPlaceholderHtml(kopiPangkuApp), false);
+    assert.equal(isStubPlaceholderHtml(realHtmlPage), false);
+
+    // Even when stub index.html is at index 0 (and selected as activeFilePath), newest React TSX wins
+    const stubVsReact = resolveStudioPreviewHtml(
       [
-        { path: 'src/App.tsx', language: 'tsx', content: sampleWarkopReact },
-        { path: 'index.html', language: 'html', content: '<!doctype html><html><body>Real HTML</body></html>' },
+        { path: 'index.html', language: 'html', content: stubIndexHtml },
+        { path: 'src/App.tsx', language: 'tsx', content: kopiPangkuApp },
       ],
-      'Warkop Paijo'
+      'Kopi Pangku',
+      'index.html'
     );
-    assert.equal(htmlWins.kind, 'html');
-    assert.equal(Boolean(htmlWins.html && htmlWins.html.includes('Real HTML')), true);
+    assert.equal(stubVsReact.kind, 'react');
+    assert.equal(Boolean(stubVsReact.html && stubVsReact.html.includes('Kopi Pangku Susu Aren')), true);
 
+    // Works when new React TSX code was saved inside a newer .html file at the end
+    const stubVsNewHtmlTsx = resolveStudioPreviewHtml(
+      [
+        { path: 'index.html', language: 'html', content: stubIndexHtml },
+        { path: 'preview-new.html', language: 'html', content: kopiPangkuApp },
+      ],
+      'Kopi Pangku'
+    );
+    assert.equal(stubVsNewHtmlTsx.kind, 'react');
+    assert.equal(Boolean(stubVsNewHtmlTsx.html && stubVsNewHtmlTsx.html.includes('Kopi Pangku Susu Aren')), true);
+
+    // Valid activeFilePath (complete non-stub HTML) is prioritized over another React file
+    const activeHtmlWins = resolveStudioPreviewHtml(
+      [
+        { path: 'src/App.tsx', language: 'tsx', content: kopiPangkuApp },
+        { path: 'landing.html', language: 'html', content: realHtmlPage },
+      ],
+      'Kopi Pangku',
+      'landing.html'
+    );
+    assert.equal(activeHtmlWins.kind, 'html');
+    assert.equal(Boolean(activeHtmlWins.html && activeHtmlWins.html.includes('Landing Page Resmi')), true);
+
+    // Fragment HTML without stub text still wraps with Tailwind CDN
     const fragment = resolveStudioPreviewHtml(
       [{ path: 'index.html', language: 'html', content: '<section class="p-6"><h1>Halo Fragment</h1></section>' }],
       'Fragment Test'
@@ -924,6 +979,15 @@ describe('NawakAi v0.11.36-beta Live React JSX/TSX Preview Runner', () => {
     assert.equal(Boolean(fragment.html && fragment.html.includes('https://cdn.tailwindcss.com')), true);
     assert.equal(Boolean(fragment.html && fragment.html.includes('bg-white text-slate-900')), true);
 
+    // Stub-only project returns null so StudioPreviewStage can fall back cleanly
+    const stubOnly = resolveStudioPreviewHtml(
+      [{ path: 'index.html', language: 'html', content: stubIndexHtml }],
+      'Kopi Pangku'
+    );
+    assert.equal(stubOnly.kind, 'none');
+    assert.equal(stubOnly.html, null);
+
+    // Non-code project returns null
     const none = resolveStudioPreviewHtml(
       [{ path: 'schema.sql', language: 'sql', content: 'CREATE TABLE users(id INT);' }],
       'DB'

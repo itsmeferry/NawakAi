@@ -9,7 +9,13 @@ import {
   Tablet,
 } from 'lucide-react';
 import type { StudioProject } from '../types/nawakai';
-import { isCompleteHtmlDocument, isReactComponentCode, buildReactPreviewHtml, resolveStudioPreviewHtml } from '../utils/reactPreviewRunner';
+import {
+  buildReactPreviewHtml,
+  isCompleteHtmlDocument,
+  isReactComponentCode,
+  isStubPlaceholderHtml,
+  resolveStudioPreviewHtml,
+} from '../utils/reactPreviewRunner';
 
 export type PreviewDeviceMode = 'phone' | 'fold' | 'ipad' | 'laptop';
 
@@ -25,6 +31,7 @@ export interface AndroidScreenPreviewSpec {
 interface StudioPreviewStageProps {
   project: StudioProject;
   previewHtml: string | null;
+  activeFilePath?: string;
   androidScreens: AndroidScreenPreviewSpec[];
   isGenerating: boolean;
   reducedMotion: boolean;
@@ -403,6 +410,7 @@ const DEVICE_META: Record<
 export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
   project,
   previewHtml,
+  activeFilePath,
   androidScreens,
   isGenerating,
   reducedMotion,
@@ -456,15 +464,17 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
     if (previewHtml && isReactComponentCode(previewHtml)) {
       return buildReactPreviewHtml(previewHtml, project.name);
     }
-    // 2. Complete HTML document passed from parent
-    if (previewHtml && isCompleteHtmlDocument(previewHtml)) return previewHtml;
-    // 3. Resolve from project.files (complete .html -> React .tsx/.jsx/.ts/.js/.html -> plain HTML fragment)
-    const resolved = resolveStudioPreviewHtml(project.files, project.name);
+    // 2. Complete non-stub HTML document passed from parent
+    if (previewHtml && isCompleteHtmlDocument(previewHtml) && !isStubPlaceholderHtml(previewHtml)) {
+      return previewHtml;
+    }
+    // 3. Resolve from project.files (activeFilePath -> newest React/TSX -> newest non-stub HTML -> newest fragment)
+    const resolved = resolveStudioPreviewHtml(project.files, project.name, activeFilePath);
     if (resolved.html) return resolved.html;
-    if (previewHtml) return previewHtml;
-    // 4. Synthesized mockup ONLY when project truly has zero HTML/JSX/TSX code
+    if (previewHtml && !isStubPlaceholderHtml(previewHtml)) return previewHtml;
+    // 4. Synthesized mockup ONLY when project truly has zero real HTML/JSX/TSX code
     return buildSynthesizedPreviewHtml(project, deviceMode, androidScreens, isGenerating);
-  }, [androidScreens, deviceMode, isGenerating, previewHtml, project]);
+  }, [activeFilePath, androidScreens, deviceMode, isGenerating, previewHtml, project]);
 
   const srcDocFingerprint = useMemo(() => {
     let hash = 0;
