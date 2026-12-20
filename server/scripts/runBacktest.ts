@@ -165,18 +165,20 @@ async function checkServerHealth(baseUrl: string): Promise<{
   flags: Record<string, unknown>;
 }> {
   const url = `${baseUrl}/api/bff/v1/health`;
-  let res = await fetchJsonWithTimeout<Record<string, unknown>>(url, { method: 'GET' }, 35_000);
-  if (!res.ok) {
-    // Allow one cold-start retry (Render free tier spin-up)
-    await new Promise((r) => setTimeout(r, 2500));
-    res = await fetchJsonWithTimeout<Record<string, unknown>>(url, { method: 'GET' }, 35_000);
+  let res = await fetchJsonWithTimeout<Record<string, unknown>>(url, { method: 'GET' }, 45_000);
+  let attempts = 1;
+  while ((!res.ok || !res.data?.ok) && attempts < 3) {
+    // Allow cold-start retries (Render free tier spin-up can take 30-55s)
+    await new Promise((r) => setTimeout(r, 4000));
+    res = await fetchJsonWithTimeout<Record<string, unknown>>(url, { method: 'GET' }, 45_000);
+    attempts += 1;
   }
   const ok = res.ok && Boolean(res.data?.ok);
   return {
     ok,
     latencyMs: res.latencyMs,
     detail: ok
-      ? `HTTP ${res.status} (${res.latencyMs} ms)`
+      ? `HTTP ${res.status} (${res.latencyMs} ms, percobaan ${attempts})`
       : `HTTP ${res.status || 'ERR'}: ${sanitizePreview(res.rawText, 120)}`,
     flags: res.data ?? {},
   };
@@ -188,8 +190,10 @@ async function runLiveScenario(
 ): Promise<{ scenarioResult: LiveCaseResult; imageResult?: LiveCaseResult }> {
   const failureReasons: string[] = [];
 
-  // 1. Reasoning Plan Check
-  const planRes = await fetchJsonWithTimeout<ReasoningApiResponse>(
+  const isTransientStatus = (st: number) => st === 0 || st === 429 || st === 502 || st === 503 || st === 504;
+
+  // 1. Reasoning Plan Check (with 1x transient/cold-start retry)
+  let planRes = await fetchJsonWithTimeout<ReasoningApiResponse>(
     `${baseUrl}/api/bff/v1/reasoning/plan`,
     {
       method: 'POST',
@@ -199,8 +203,23 @@ async function runLiveScenario(
         ...(scenario.activeSkill ? { activeSkill: scenario.activeSkill } : {}),
       }),
     },
-    25_000
+    35_000
   );
+  if (!planRes.ok || isTransientStatus(planRes.status) || planRes.data?.plan?.source === 'heuristic') {
+    await new Promise((r) => setTimeout(r, 4000));
+    planRes = await fetchJsonWithTimeout<ReasoningApiResponse>(
+      `${baseUrl}/api/bff/v1/reasoning/plan`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt: scenario.prompt,
+          surface: scenario.surface,
+          ...(scenario.activeSkill ? { activeSkill: scenario.activeSkill } : {}),
+        }),
+      },
+      35_000
+    );
+  }
 
   const plan = planRes.data?.plan;
   const reasoningSource = plan?.source || `HTTP_${planRes.status}`;
@@ -237,8 +256,8 @@ async function runLiveScenario(
     }
   }
 
-  // 2. Orchestrator Run Check
-  const orchRes = await fetchJsonWithTimeout<OrchestratorApiResponse>(
+  // 2. Orchestrator Run Check (with 1x transient/cold-start retry)
+  let orchRes = await fetchJsonWithTimeout<OrchestratorApiResponse>(
     `${baseUrl}/api/bff/v1/orchestrator/run`,
     {
       method: 'POST',
@@ -247,8 +266,22 @@ async function runLiveScenario(
         ...(scenario.orchestratorMode ? { mode: scenario.orchestratorMode } : {}),
       }),
     },
-    45_000
+    55_000
   );
+  if (!orchRes.ok || isTransientStatus(orchRes.status) || orchRes.data?.routeSource === 'local-safe') {
+    await new Promise((r) => setTimeout(r, 4500));
+    orchRes = await fetchJsonWithTimeout<OrchestratorApiResponse>(
+      `${baseUrl}/api/bff/v1/orchestrator/run`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt: scenario.prompt,
+          ...(scenario.orchestratorMode ? { mode: scenario.orchestratorMode } : {}),
+        }),
+      },
+      55_000
+    );
+  }
 
   const orchData = orchRes.data;
   const routeSource = orchData?.routeSource || `HTTP_${orchRes.status}`;
@@ -531,7 +564,7 @@ async function main() {
   if (health.ok) {
     for (let i = 0; i < scenarios.length; i += 1) {
       if (i > 0) {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await new Promise((resolve) => setTimeout(resolve, 4500));
       }
       const scenario = scenarios[i];
       const { scenarioResult, imageResult } = await runLiveScenario(opts.baseUrl, scenario);

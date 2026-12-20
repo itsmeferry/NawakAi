@@ -95,8 +95,20 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
   onImageUpdated,
   onDeleteMedia,
 }) => {
-  const { addLibraryItem, reducedMotion, registerBackInterceptor, settings, showToast } = useApp();
+  const { addLibraryItem, reducedMotion, registerBackInterceptor, settings } = useApp();
   const editTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [inlineStatus, setInlineStatus] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
+  const inlineStatusTimerRef = useRef<number | null>(null);
+  const flashInlineStatus = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
+    setInlineStatus({ text, tone });
+    if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    inlineStatusTimerRef.current = window.setTimeout(() => setInlineStatus(null), 2600);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    };
+  }, []);
 
   const [revisions, setRevisions] = useState<ImageRevisionItem[]>([]);
   const [revIndex, setRevIndex] = useState(0);
@@ -255,7 +267,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
             aspectRatio: targetRatio,
           });
 
-          showToast(`Rasio diubah ke ${targetRatio} (${reframed.width}×${reframed.height}) tanpa mengubah subjek asli.`);
+          flashInlineStatus(`Rasio diubah ke ${targetRatio} (${reframed.width}×${reframed.height}) tanpa mengubah subjek asli.`, 'ok');
           return;
         }
 
@@ -309,7 +321,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
           aspectRatio: finalRatio,
         });
 
-        showToast(image.notice || 'Gambar berhasil disunting & disimpan ke Pustaka.');
+        flashInlineStatus(image.notice || 'Gambar berhasil disunting & disimpan ke Pustaka.', 'ok');
       } catch (err) {
         if ((err as Error).name === 'AbortError') return;
         const msg =
@@ -318,7 +330,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
             : err instanceof Error
               ? err.message
               : 'Gagal menyunting gambar.';
-        showToast(msg);
+        flashInlineStatus(msg, 'err');
       } finally {
         setIsApplying(false);
       }
@@ -334,7 +346,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
       revIndex,
       addLibraryItem,
       onImageUpdated,
-      showToast,
+      flashInlineStatus,
     ]
   );
 
@@ -494,7 +506,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
                         mimeType: 'image/png',
                         conversationId: target.conversationId,
                       });
-                      showToast('Revisi gambar disimpan ke Pustaka.');
+                      flashInlineStatus('Revisi gambar disimpan ke Pustaka.', 'ok');
                     }}
                     className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium hover:bg-white/10 flex items-center gap-2.5"
                   >
@@ -510,7 +522,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
                         title: currentRev.prompt || target.title,
                         mimeType: 'image/png',
                       });
-                      if (res === 'copied') showToast('Tautan disalin untuk dibagikan.');
+                      if (res === 'copied') flashInlineStatus('Tautan disalin untuk dibagikan.', 'ok');
                     }}
                     className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium hover:bg-white/10 flex items-center gap-2.5"
                   >
@@ -624,6 +636,18 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
             }}
             className="w-full min-[840px]:w-[360px] shrink-0 flex flex-col gap-3"
           >
+            {inlineStatus && (
+              <div
+                role="status"
+                className={`rounded-2xl px-3.5 py-2 text-xs font-medium border ${
+                  inlineStatus.tone === 'err'
+                    ? 'bg-rose-500/20 border-rose-400/40 text-rose-100'
+                    : 'bg-emerald-500/18 border-emerald-400/35 text-emerald-100'
+                }`}
+              >
+                {inlineStatus.text}
+              </div>
+            )}
             {/* Dynamic Contextual Tool Options Above Tabs */}
             {activeTab === 'restyle' && (
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">

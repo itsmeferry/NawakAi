@@ -27,11 +27,12 @@ export const PhotoPickerModal: React.FC<PhotoPickerModalProps> = ({
   onConfirm,
   onOpenCamera,
 }) => {
-  const { library, reducedMotion, registerBackInterceptor, showToast } = useApp();
+  const { library, reducedMotion, registerBackInterceptor } = useApp();
   const [activeTab, setActiveTab] = useState<'foto' | 'koleksi'>('foto');
   const [selected, setSelected] = useState<PickedPhotoResult | null>(null);
   const [devicePhotos, setDevicePhotos] = useState<PickedPhotoResult[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [inlineError, setInlineError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -79,9 +80,11 @@ export const PhotoPickerModal: React.FC<PhotoPickerModalProps> = ({
     if (!files || files.length === 0) return;
     Array.from(files).forEach((file, idx) => {
       if (!file.type.startsWith('image/')) {
-        showToast('Pilih berkas foto atau gambar (PNG, JPG, WebP).');
+        setInlineError('Pilih berkas foto atau gambar (PNG, JPG, WebP).');
+        window.setTimeout(() => setInlineError(null), 2600);
         return;
       }
+      setInlineError(null);
       const reader = new FileReader();
       reader.onload = () => {
         const result = typeof reader.result === 'string' ? reader.result : '';
@@ -152,6 +155,18 @@ export const PhotoPickerModal: React.FC<PhotoPickerModalProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
+          {inlineError && (
+            <div
+              role="alert"
+              style={{
+                backgroundColor: 'var(--md-error-container)',
+                color: 'var(--md-on-error-container)',
+              }}
+              className="mx-5 mb-2 rounded-xl px-3 py-2 text-xs font-medium shrink-0"
+            >
+              {inlineError}
+            </div>
+          )}
 
           {/* 2 Tabs: Foto | Koleksi */}
           <div className="px-5 pb-3 shrink-0">

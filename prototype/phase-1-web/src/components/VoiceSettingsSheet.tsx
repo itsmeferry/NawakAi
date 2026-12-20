@@ -54,13 +54,24 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
     selectedAudioDeviceId,
     refreshAudioDevices,
     selectAudioDevice,
-    showToast,
   } = useApp();
 
   const isEn = activeLanguage === 'en';
   const [inlineAudioOpen, setInlineAudioOpen] = useState(false);
   const [calibrationOpen, setCalibrationOpen] = useState(false);
   const [systemVoices, setSystemVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [inlineFeedback, setInlineFeedback] = useState<string | null>(null);
+  const feedbackTimerRef = React.useRef<number | null>(null);
+  const flashFeedback = React.useCallback((msg: string) => {
+    setInlineFeedback(msg);
+    if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = window.setTimeout(() => setInlineFeedback(null), 2200);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -410,7 +421,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                 onClick={() => {
                   void triggerHapticLight(reducedMotion);
                   updateSettings({ voiceActivationMode: mode.id });
-                  showToast(
+                  flashFeedback(
                     isEn
                       ? `Voice activation: ${mode.label}`
                       : `Aktivasi suara: ${mode.label}`
@@ -653,7 +664,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
               void triggerHapticLight(reducedMotion);
               const next = !settings.openAppInVoiceMode;
               updateSettings({ openAppInVoiceMode: next });
-              showToast(
+              flashFeedback(
                 next
                   ? isEn
                     ? 'App will open directly in Voice Mode.'
@@ -698,6 +709,19 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
             </span>
           </button>
         </div>
+        {inlineFeedback && (
+          <div
+            role="status"
+            style={{
+              backgroundColor: palette.activeBg,
+              borderColor: palette.activeBorder,
+              color: palette.activeFg,
+            }}
+            className="mt-2 px-3 py-2 rounded-xl border text-[12px] font-medium"
+          >
+            {inlineFeedback}
+          </div>
+        )}
       </div>
 
       {/* Section 6: Live Tools Toggles */}

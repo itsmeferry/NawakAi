@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
@@ -754,10 +754,21 @@ export const LibraryView: React.FC = () => {
     setActiveProjectId,
     setStudioViewMode,
     navigate,
-    showToast,
     activeLanguage,
     reducedMotion,
   } = useApp();
+  const [inlineStatus, setInlineStatus] = useState<string | null>(null);
+  const inlineStatusTimerRef = useRef<number | null>(null);
+  const flashInlineStatus = useCallback((msg: string) => {
+    setInlineStatus(msg);
+    if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    inlineStatusTimerRef.current = window.setTimeout(() => setInlineStatus(null), 2400);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    };
+  }, []);
   const t = COPY[activeLanguage];
   const [filterKind, setFilterKind] = useState<'all' | LibraryItem['kind']>('all');
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<LibraryItem | null>(null);
@@ -816,7 +827,7 @@ export const LibraryView: React.FC = () => {
                         mimeType:
                           previewMedia.mimeType ||
                           (previewMedia.type === 'video' ? 'video/mp4' : 'image/png'),
-                        onToast: showToast,
+                        onToast: flashInlineStatus,
                       })
                     }
                     aria-label="Unduh media"
@@ -986,6 +997,20 @@ export const LibraryView: React.FC = () => {
 
   return (
     <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-24 space-y-4">
+      {inlineStatus && (
+        <div
+          role="status"
+          style={{
+            backgroundColor: '#1e1f20',
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="px-3.5 py-2 rounded-2xl border text-xs font-medium inline-flex items-center gap-2"
+        >
+          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span>{inlineStatus}</span>
+        </div>
+      )}
       <div>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Koleksi artifact, dokumen, brief, gambar, video & kode Anda
@@ -1217,7 +1242,7 @@ export const LibraryView: React.FC = () => {
                                   : item.kind === 'code'
                                     ? 'text/plain'
                                     : 'text/markdown'),
-                            onToast: showToast,
+                            onToast: flashInlineStatus,
                           })
                         }
                         aria-label={`Unduh ${item.title}`}

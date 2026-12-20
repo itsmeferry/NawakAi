@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -148,7 +148,6 @@ export const SettingsView: React.FC = () => {
     exportDemoData,
     clearAllDemoData,
     replayOnboarding,
-    showToast,
     settingsSection: activeSection,
     setSettingsSection: setActiveSection,
     settingsDetailOpen: mobileDetailOpen,
@@ -193,6 +192,18 @@ export const SettingsView: React.FC = () => {
 
   const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
+  const [inlineStatus, setInlineStatus] = useState<string | null>(null);
+  const inlineStatusTimerRef = useRef<number | null>(null);
+  const flashInlineStatus = useCallback((msg: string) => {
+    setInlineStatus(msg);
+    if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    inlineStatusTimerRef.current = window.setTimeout(() => setInlineStatus(null), 2600);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     settingsScrollRef.current?.scrollTo({ top: 0 });
@@ -434,7 +445,7 @@ export const SettingsView: React.FC = () => {
     a.download = `nawakai-workspace-v${APP_CURRENT_VERSION}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(isEn ? 'Workspace data exported.' : 'Data ruang kerja berhasil diekspor.');
+    flashInlineStatus(isEn ? 'Workspace data exported.' : 'Data ruang kerja berhasil diekspor.');
   };
 
   const isCustomSeed = !MATERIAL_YOU_WALLPAPER_SEEDS.some(
@@ -1192,7 +1203,7 @@ export const SettingsView: React.FC = () => {
                       onClick={() => {
                         void triggerHapticLight(reducedMotion);
                         updateSettings({ mascotPalette: preset.id });
-                        showToast(`Palet Maskot: ${preset.label}`);
+                        flashInlineStatus(`Palet Maskot: ${preset.label}`);
                       }}
                       style={{
                         backgroundColor: selected
@@ -1530,7 +1541,7 @@ export const SettingsView: React.FC = () => {
                     onClick={() => {
                       void triggerHapticLight(reducedMotion);
                       setAppIconStyle(iconOpt.id);
-                      showToast(`Ikon aplikasi diubah ke ${iconOpt.name}.`);
+                      flashInlineStatus(`Ikon aplikasi diubah ke ${iconOpt.name}.`);
                     }}
                     style={
                       selected
@@ -1736,7 +1747,7 @@ export const SettingsView: React.FC = () => {
               onClick={() => {
                 void triggerHapticLight(reducedMotion);
                 setLanguage('auto');
-                showToast(`${copy.smartLanguageTitle} diaktifkan.`);
+                flashInlineStatus(`${copy.smartLanguageTitle} diaktifkan.`);
               }}
               style={{
                 backgroundColor: smartActive
@@ -1807,7 +1818,7 @@ export const SettingsView: React.FC = () => {
                       onClick={() => {
                         void triggerHapticLight(reducedMotion);
                         setLanguage(lang.code);
-                        showToast(`Bahasa diubah ke ${lang.name}.`);
+                        flashInlineStatus(`Bahasa diubah ke ${lang.name}.`);
                       }}
                       style={{
                         backgroundColor: active
@@ -2363,7 +2374,7 @@ export const SettingsView: React.FC = () => {
         try {
           const res = await testOmniRouteConnection(getDefaultOmniRouteBaseUrl(), '');
           setOmniTestResult(res);
-          showToast(res.message);
+          flashInlineStatus(res.message);
         } finally {
           setIsTestingOmni(false);
         }
@@ -2587,7 +2598,7 @@ export const SettingsView: React.FC = () => {
                 type="button"
                 onClick={() => {
                   void refreshOmniRouteBackgroundSync('workmanager');
-                  showToast('Sinkronisasi latar belakang selesai diperbarui.');
+                  flashInlineStatus('Sinkronisasi latar belakang selesai diperbarui.');
                 }}
                 style={{
                   backgroundColor: 'var(--md-primary)',
@@ -3234,6 +3245,20 @@ export const SettingsView: React.FC = () => {
         className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe"
       >
         <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-10">
+          {inlineStatus && (
+            <div
+              role="status"
+              style={{
+                backgroundColor: '#1e1f20',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="mb-4 px-3.5 py-2 rounded-2xl border text-xs font-medium inline-flex items-center gap-2"
+            >
+              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>{inlineStatus}</span>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         {/* Category List + Static In-Flow Search Bar */}
         <div
@@ -3846,7 +3871,6 @@ export const ProfileView: React.FC = () => {
     activeColorTheme,
     settings,
     updateSettings,
-    showToast,
     navigate,
     goBack,
     setSettingsSection,
@@ -3864,10 +3888,35 @@ export const ProfileView: React.FC = () => {
   const [editFieldModal, setEditFieldModal] = useState<'name' | 'email' | 'phone' | 'age' | null>(null);
   const [fieldDraft, setFieldDraft] = useState('');
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [addAccountSheetOpen, setAddAccountSheetOpen] = useState(false);
+  const [profileStatus, setProfileStatus] = useState<string | null>(null);
+  const profileStatusTimerRef = useRef<number | null>(null);
+  const flashProfileStatus = useCallback((msg: string) => {
+    setProfileStatus(msg);
+    if (profileStatusTimerRef.current) window.clearTimeout(profileStatusTimerRef.current);
+    profileStatusTimerRef.current = window.setTimeout(() => setProfileStatus(null), 2600);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (profileStatusTimerRef.current) window.clearTimeout(profileStatusTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
-    if (!editFieldModal && !logoutConfirmOpen && !manageProfileOpen && !palettePickerOpen) return;
+    if (
+      !editFieldModal &&
+      !logoutConfirmOpen &&
+      !addAccountSheetOpen &&
+      !manageProfileOpen &&
+      !palettePickerOpen
+    ) {
+      return;
+    }
     return registerBackInterceptor(() => {
+      if (addAccountSheetOpen) {
+        setAddAccountSheetOpen(false);
+        return true;
+      }
       if (editFieldModal) {
         setEditFieldModal(null);
         return true;
@@ -3886,7 +3935,14 @@ export const ProfileView: React.FC = () => {
       }
       return false;
     });
-  }, [editFieldModal, logoutConfirmOpen, manageProfileOpen, palettePickerOpen, registerBackInterceptor]);
+  }, [
+    addAccountSheetOpen,
+    editFieldModal,
+    logoutConfirmOpen,
+    manageProfileOpen,
+    palettePickerOpen,
+    registerBackInterceptor,
+  ]);
 
   const userInitials = useMemo(() => {
     const trimmed = onboarding.nickname.trim();
@@ -3947,16 +4003,16 @@ export const ProfileView: React.FC = () => {
     const val = (overrideVal ?? fieldDraft).trim();
     if (editFieldModal === 'name') {
       updateOnboarding({ nickname: val.slice(0, 28) });
-      showToast(isEn ? 'Display name updated.' : 'Nama tampilan diperbarui.');
+      flashProfileStatus(isEn ? 'Display name updated.' : 'Nama tampilan diperbarui.');
     } else if (editFieldModal === 'email') {
       updateSettings({ profileEmail: val });
-      showToast(isEn ? 'Email updated.' : 'Email diperbarui.');
+      flashProfileStatus(isEn ? 'Email updated.' : 'Email diperbarui.');
     } else if (editFieldModal === 'phone') {
       updateSettings({ profilePhone: val });
-      showToast(isEn ? 'Phone number updated.' : 'Nomor telepon diperbarui.');
+      flashProfileStatus(isEn ? 'Phone number updated.' : 'Nomor telepon diperbarui.');
     } else if (editFieldModal === 'age') {
       updateSettings({ profileAgeGroup: val });
-      showToast(isEn ? 'Age group updated.' : 'Usia diperbarui.');
+      flashProfileStatus(isEn ? 'Age group updated.' : 'Usia diperbarui.');
     }
     setEditFieldModal(null);
   };
@@ -4138,11 +4194,7 @@ export const ProfileView: React.FC = () => {
                 type="button"
                 onClick={() => {
                   void triggerHapticLight(reducedMotion);
-                  showToast(
-                    isEn
-                      ? 'Google Sign-In is coming soon in the next update.'
-                      : 'Login dengan Google akan segera hadir di pembaruan berikutnya.'
-                  );
+                  setAddAccountSheetOpen(true);
                 }}
                 className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
               >
@@ -4155,7 +4207,31 @@ export const ProfileView: React.FC = () => {
                     {isEn ? 'Add account' : 'Tambahkan akun'}
                   </span>
                 </div>
+                <span
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    color: 'var(--md-on-surface-variant)',
+                    borderColor: 'var(--md-outline-variant)',
+                  }}
+                  className="px-2.5 py-0.5 rounded-full border text-[11px] font-medium shrink-0"
+                >
+                  {isEn ? 'Coming soon' : 'Segera hadir'}
+                </span>
               </button>
+              {profileStatus && (
+                <div
+                  role="status"
+                  style={{
+                    backgroundColor: '#1e1f20',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                  className="mx-3.5 mb-2.5 px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5"
+                >
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{profileStatus}</span>
+                </div>
+              )}
             </div>
 
             {/* Logout Pill Button Card */}
@@ -4381,6 +4457,82 @@ export const ProfileView: React.FC = () => {
             </div>,
             document.body
           )}
+
+        {addAccountSheetOpen &&
+          createPortal(
+            <div
+              onClick={() => setAddAccountSheetOpen(false)}
+              className="fixed inset-0 z-[1000] bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  backgroundColor: '#1e1f20',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] border p-5 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] space-y-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h2 className="font-display font-bold text-base">
+                      {isEn ? 'Google Sign-In' : 'Tambahkan Akun Google'}
+                    </h2>
+                    <p
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="text-xs font-medium"
+                    >
+                      {isEn ? 'Status: Coming soon' : 'Status: Segera hadir'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAddAccountSheetOpen(false)}
+                    aria-label={isEn ? 'Close' : 'Tutup'}
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                    className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: '#000000',
+                    borderColor: 'var(--md-outline-variant)',
+                  }}
+                  className="rounded-2xl border p-3.5 space-y-2 text-xs leading-relaxed"
+                >
+                  <p>
+                    {isEn
+                      ? 'Multi-account sync with Google Sign-In is currently in preparation and is not yet enabled in this beta release.'
+                      : 'Sinkronisasi multi-akun dengan Login Google sedang disiapkan dan belum diaktifkan pada rilis beta ini.'}
+                  </p>
+                  <p style={{ color: 'var(--md-on-surface-variant)' }}>
+                    {isEn
+                      ? 'For now, all conversations, Studio projects, preferences, and your saved library remain stored locally and privately on this device.'
+                      : 'Saat ini seluruh obrolan, proyek Studio, pengaturan, dan pustaka tetap tersimpan aman secara lokal di perangkat Anda.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setAddAccountSheetOpen(false)}
+                  style={{
+                    backgroundColor: 'var(--md-primary)',
+                    color: 'var(--md-on-primary)',
+                  }}
+                  className="w-full min-h-[44px] rounded-full text-sm font-semibold"
+                >
+                  {isEn ? 'Got it' : 'Mengerti'}
+                </button>
+              </div>
+            </div>,
+            document.body
+          )}
       </div>
     );
   }
@@ -4441,6 +4593,20 @@ export const ProfileView: React.FC = () => {
 
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe">
         <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-24 space-y-5">
+          {profileStatus && (
+            <div
+              role="status"
+              style={{
+                backgroundColor: '#1e1f20',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="px-3.5 py-2 rounded-2xl border text-xs font-medium inline-flex items-center gap-2"
+            >
+              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>{profileStatus}</span>
+            </div>
+          )}
 
       {/* Hero Card (56px avatar left, nickname + NawakAi · theme right) */}
       <div
@@ -4509,7 +4675,7 @@ export const ProfileView: React.FC = () => {
               type="button"
               onClick={() => {
                 setEditingName(false);
-                showToast(isEn ? 'Profile updated.' : 'Profil diperbarui.');
+                flashProfileStatus(isEn ? 'Profile updated.' : 'Profil diperbarui.');
               }}
               style={{
                 backgroundColor: 'var(--md-primary)',
@@ -4747,7 +4913,7 @@ export const ProfileView: React.FC = () => {
                       onClick={() => {
                         void triggerHapticLight(reducedMotion);
                         updateSettings({ mascotPalette: preset.id });
-                        showToast(`Palet Maskot: ${preset.label}`);
+                        flashProfileStatus(`Palet Maskot: ${preset.label}`);
                       }}
                       style={{
                         backgroundColor: selected

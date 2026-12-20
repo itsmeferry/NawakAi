@@ -48,6 +48,7 @@ export interface BffImageArtifact {
   modeUsed?: 'generate' | 'edit' | 'reframe_aspect_ratio';
   targetDimensions?: { width: number; height: number };
   notice?: string;
+  animated?: boolean;
   prompt: string;
   aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
   format?: 'image' | 'webp_anim';
@@ -247,6 +248,21 @@ interface BffRequestOptions {
   retries?: number;
 }
 
+let coldStartStatusListener: ((message: string | null) => void) | null = null;
+
+export const RENDER_COLD_START_RETRY_MESSAGE =
+  'Server sedang bangun dari mode hemat daya, mencoba ulang...';
+
+export function setBffColdStartListener(
+  listener: ((message: string | null) => void) | null
+): void {
+  coldStartStatusListener = listener;
+}
+
+function isColdStartStatus(status: number): boolean {
+  return status === 502 || status === 503;
+}
+
 function isRetryableStatus(status: number): boolean {
   return status === 408 || status === 502 || status === 503 || status === 504;
 }
@@ -405,7 +421,7 @@ async function bffRequest<T>(
       : requireTokenOrOptions;
   const requireToken = Boolean(opts.requireToken);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
-  const maxRetries = opts.retries ?? 0;
+  const maxRetries = Math.max(opts.retries ?? 0, 1);
   const externalSignal = init.signal ?? undefined;
 
   const stored = loadStoredBffSession();
@@ -416,53 +432,70 @@ async function bffRequest<T>(
   }
 
   let lastError: unknown = null;
+  let coldStartNotified = false;
 
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    if (externalSignal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-
-    try {
-      let res = await rawFetch(path, init, token, { timeoutMs });
-      if (res.status === 401 && stored?.refreshToken) {
-        const refreshed = await refreshSessionIfPossible();
-        if (refreshed) {
-          token = refreshed;
-          res = await rawFetch(path, init, token, { timeoutMs });
-        }
-      }
-
-      if (res.ok) {
-        return (await res.json()) as T;
-      }
-
-      if (isRetryableStatus(res.status) && attempt < maxRetries) {
-        await waitMs(800, externalSignal);
-        continue;
-      }
-
-      const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      const fallbackMessage =
-        res.status === 404
-          ? path.startsWith('/images/')
-            ? 'Endpoint pembuatan gambar belum tersedia di server aktif saat ini. Silakan coba lagi beberapa saat lagi.'
-            : 'Layanan yang diminta belum tersedia di server aktif saat ini (HTTP 404). Silakan coba lagi.'
-          : `HTTP_${res.status}`;
-      throw new BffApiError(body.message || body.error || fallbackMessage, res.status, body.error);
-    } catch (err) {
-      lastError = err;
+  try {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       if (externalSignal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+
+      try {
+        let res = await rawFetch(path, init, token, { timeoutMs });
+        if (res.status === 401 && stored?.refreshToken) {
+          const refreshed = await refreshSessionIfPossible();
+          if (refreshed) {
+            token = refreshed;
+            res = await rawFetch(path, init, token, { timeoutMs });
+          }
+        }
+
+        if (res.ok) {
+          return (await res.json()) as T;
+        }
+
+        if (isRetryableStatus(res.status) && attempt < maxRetries) {
+          // Only automatically retry cold-start 502/503 when caller had retries: 0
+          const allowAttempt =
+            (opts.retries ?? 0) > 0 || isColdStartStatus(res.status);
+          if (allowAttempt) {
+            if (isColdStartStatus(res.status)) {
+              coldStartNotified = true;
+              coldStartStatusListener?.(RENDER_COLD_START_RETRY_MESSAGE);
+            }
+            await waitMs(isColdStartStatus(res.status) ? 1400 : 800, externalSignal);
+            continue;
+          }
+        }
+
+        const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+        const fallbackMessage = isColdStartStatus(res.status)
+          ? 'Server sedang bangun dari mode hemat daya. Silakan coba lagi sebentar lagi.'
+          : res.status === 404
+            ? path.startsWith('/images/')
+              ? 'Endpoint pembuatan gambar belum tersedia di server aktif saat ini. Silakan coba lagi beberapa saat lagi.'
+              : 'Layanan yang diminta belum tersedia di server aktif saat ini (HTTP 404). Silakan coba lagi.'
+            : `HTTP_${res.status}`;
+        throw new BffApiError(body.message || body.error || fallbackMessage, res.status, body.error);
+      } catch (err) {
+        lastError = err;
+        if (externalSignal?.aborted) {
+          throw err;
+        }
+        if (attempt < (opts.retries ?? 0) && isRetryableError(err, externalSignal)) {
+          await waitMs(800, externalSignal);
+          continue;
+        }
         throw err;
       }
-      if (attempt < maxRetries && isRetryableError(err, externalSignal)) {
-        await waitMs(800, externalSignal);
-        continue;
-      }
-      throw err;
+    }
+
+    throw lastError instanceof Error ? lastError : new Error('BFF_REQUEST_FAILED');
+  } finally {
+    if (coldStartNotified) {
+      coldStartStatusListener?.(null);
     }
   }
-
-  throw lastError instanceof Error ? lastError : new Error('BFF_REQUEST_FAILED');
 }
 
 export const bffClient = {

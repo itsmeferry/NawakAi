@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Archive,
@@ -317,8 +317,20 @@ export const NgobrolView: React.FC = () => {
     route,
     navigate,
     registerBackInterceptor,
-    showToast,
+    coldStartMessage,
   } = useApp();
+  const [inlineStatus, setInlineStatus] = useState<string | null>(null);
+  const inlineStatusTimerRef = useRef<number | null>(null);
+  const flashInlineStatus = useCallback((msg: string) => {
+    setInlineStatus(msg);
+    if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    inlineStatusTimerRef.current = window.setTimeout(() => setInlineStatus(null), 2400);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    };
+  }, []);
 
   const [inputText, setInputText] = useState<string>(() => {
     try {
@@ -853,7 +865,7 @@ export const NgobrolView: React.FC = () => {
       const combined = inputText.trim() ? `${inputText.trim()} ${spoken}` : spoken;
       handleSend(combined);
     },
-    onInfoToast: showToast,
+    onInfoToast: flashInlineStatus,
   });
 
   const handleMicToggle = () => {
@@ -928,7 +940,7 @@ export const NgobrolView: React.FC = () => {
     if (isNativeApp()) {
       const granted = await ensureCameraPermission();
       if (!granted) {
-        showToast(t.cameraPermissionDenied);
+        flashInlineStatus(t.cameraPermissionDenied);
         return;
       }
     }
@@ -939,10 +951,10 @@ export const NgobrolView: React.FC = () => {
     const copied = await copyTextSafely(text);
     if (copied) {
       setCopiedId(id);
-      showToast('Teks disalin ke clipboard.');
+      flashInlineStatus('Teks disalin.');
       window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
     } else {
-      showToast('Tidak dapat menyalin otomatis di browser ini.');
+      flashInlineStatus('Tidak dapat menyalin otomatis di browser ini.');
     }
   };
 
@@ -992,7 +1004,7 @@ export const NgobrolView: React.FC = () => {
         // Fallback timeout below
       }
     }
-    showToast('Pemutar suara browser tidak tersedia pada perangkat ini.');
+    flashInlineStatus('Pemutar suara browser tidak tersedia pada perangkat ini.');
     window.setTimeout(() => {
       setSpeakingMsgId((prev) => (prev === msgId ? null : prev));
     }, 2800);
@@ -1011,7 +1023,7 @@ export const NgobrolView: React.FC = () => {
     });
     setOpenMoreMsgId(null);
     navigate('studio');
-    showToast('Konteks percakapan diteruskan ke NawakStudio.');
+    flashInlineStatus('Konteks percakapan diteruskan ke NawakStudio.');
   };
 
   const handleToggleAttachSheet = () => {
@@ -1295,7 +1307,7 @@ export const NgobrolView: React.FC = () => {
                       activeConv?.previewText || t.openBubble
                     );
                     setOpenHeaderMenu(false);
-                    showToast(
+                    flashInlineStatus(
                       opened
                         ? 'Bubble obrolan cepat dibuka di Android 17.'
                         : 'Mode App Bubble tersedia saat aplikasi dipasang di Android 17.'
@@ -1891,7 +1903,7 @@ export const NgobrolView: React.FC = () => {
                               onToggleChecklist={(lineIndex) =>
                                 toggleChecklistItemInMessage(activeConv!.id, msg.id, lineIndex)
                               }
-                              onToast={showToast}
+                              onToast={flashInlineStatus}
                             />
 
                             {/* Interactive AI Image with 2 Frosted Corner Controls (Download + Menu) & Tap-to-Edit */}
@@ -1956,7 +1968,7 @@ export const NgobrolView: React.FC = () => {
                                           url: downloadImgUrl,
                                           fileName: msg.imagePreviewLabel || 'nawak-image.png',
                                           mimeType: 'image/png',
-                                          onToast: showToast,
+                                          onToast: flashInlineStatus,
                                         })
                                       }
                                       aria-label="Unduh gambar"
@@ -2012,11 +2024,11 @@ export const NgobrolView: React.FC = () => {
                                                   url: primaryImgUrl,
                                                   fallbackText: downloadImgUrl || primaryImgUrl,
                                                 });
-                                                showToast(
+                                                flashInlineStatus(
                                                   res === 'image'
-                                                    ? 'Gambar disalin ke clipboard.'
+                                                    ? 'Gambar disalin.'
                                                     : res === 'text'
-                                                      ? 'Tautan gambar disalin ke clipboard.'
+                                                      ? 'Tautan gambar disalin.'
                                                       : 'Tidak dapat menyalin gambar.'
                                                 );
                                               }}
@@ -2035,7 +2047,7 @@ export const NgobrolView: React.FC = () => {
                                                   mimeType: 'image/png',
                                                 });
                                                 if (res === 'copied') {
-                                                  showToast('Tautan gambar disalin untuk dibagikan.');
+                                                  flashInlineStatus('Tautan gambar disalin.');
                                                 }
                                               }}
                                               className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2 hover:bg-white/10"
@@ -2195,7 +2207,7 @@ export const NgobrolView: React.FC = () => {
                                             msg.imagePreviewLabel ||
                                             (isWebpClip ? 'nawak-clip.webp' : 'nawak-video.mp4'),
                                           mimeType: isWebpClip ? 'image/webp' : 'video/mp4',
-                                          onToast: showToast,
+                                          onToast: flashInlineStatus,
                                         })
                                       }
                                       aria-label="Unduh video"
@@ -2252,9 +2264,9 @@ export const NgobrolView: React.FC = () => {
                                                   fallbackText: resolvedVideoDownload || resolvedVideoSrc,
                                                   isVideo: !isWebpClip,
                                                 });
-                                                showToast(
+                                                flashInlineStatus(
                                                   res !== 'failed'
-                                                    ? 'Tautan media disalin ke clipboard.'
+                                                    ? 'Tautan media disalin.'
                                                     : 'Tidak dapat menyalin tautan.'
                                                 );
                                               }}
@@ -2273,7 +2285,7 @@ export const NgobrolView: React.FC = () => {
                                                   mimeType: isWebpClip ? 'image/webp' : 'video/mp4',
                                                 });
                                                 if (res === 'copied') {
-                                                  showToast('Tautan klip disalin untuk dibagikan.');
+                                                  flashInlineStatus('Tautan klip disalin.');
                                                 }
                                               }}
                                               className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2 hover:bg-white/10"
@@ -2381,7 +2393,7 @@ export const NgobrolView: React.FC = () => {
                                     onClick={async () => {
                                       void triggerHapticLight(reducedMotion);
                                       const ok = await copyTextSafely(msg.cinematicPromptCard!.promptText);
-                                      if (ok) showToast('Prompt sutradara disalin ke clipboard.');
+                                      if (ok) flashInlineStatus('Prompt sutradara disalin.');
                                     }}
                                     style={{
                                       backgroundColor: 'var(--md-surface-container-high)',
@@ -2404,7 +2416,7 @@ export const NgobrolView: React.FC = () => {
                                         content: msg.cinematicPromptCard!.promptText,
                                         conversationId: activeConv?.id,
                                       });
-                                      showToast('Prompt sutradara disimpan ke Pustaka.');
+                                      flashInlineStatus('Prompt sutradara disimpan ke Pustaka.');
                                     }}
                                     style={{
                                       backgroundColor: 'var(--md-primary)',
@@ -2435,7 +2447,7 @@ export const NgobrolView: React.FC = () => {
                               <GeminiCodeBlock
                                 language={msg.codeBlock.language}
                                 code={msg.codeBlock.code}
-                                onCopied={showToast}
+                                onCopied={flashInlineStatus}
                               />
                             )}
 
@@ -2487,7 +2499,7 @@ export const NgobrolView: React.FC = () => {
                                                 : msg.artifact?.format === 'csv'
                                                   ? 'text/csv'
                                                   : 'text/markdown'),
-                                        onToast: showToast,
+                                        onToast: flashInlineStatus,
                                       })
                                     }
                                     style={{
@@ -2994,7 +3006,7 @@ export const NgobrolView: React.FC = () => {
                 if (!clean) return;
                 renameConversation(activeConv.id, clean);
                 setRenameModalOpen(false);
-                showToast('Nama obrolan diperbarui.');
+                flashInlineStatus('Nama obrolan diperbarui.');
               }}
               style={{
                 backgroundColor: 'var(--md-surface-container-low)',
@@ -3647,6 +3659,25 @@ export const NgobrolView: React.FC = () => {
               </div>
             )}
 
+            {(coldStartMessage || inlineStatus) && (
+              <div
+                role="status"
+                style={{
+                  backgroundColor: '#1e1f20',
+                  borderColor: coldStartMessage ? 'rgba(251, 191, 36, 0.35)' : 'var(--md-outline-variant)',
+                  color: coldStartMessage ? '#FCD34D' : 'var(--md-on-surface)',
+                }}
+                className="pointer-events-auto mb-2 px-3.5 py-2 rounded-2xl border text-[12px] font-medium flex items-center gap-2"
+              >
+                {coldStartMessage ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                )}
+                <span className="truncate">{coldStartMessage || inlineStatus}</span>
+              </div>
+            )}
+
             {/* Gemini Row: Detached '+' Circle on Left (items-center) + Expandable Solid Capsule on Right */}
             {isDictating ? (
               <div className="pointer-events-auto">
@@ -3918,7 +3949,7 @@ export const NgobrolView: React.FC = () => {
                 onClick={async () => {
                   void triggerHapticLight(reducedMotion);
                   await copyTextSafely(userBubbleMenu.content);
-                  showToast('Disalin');
+                  flashInlineStatus('Tersalin');
                   setUserBubbleMenu(null);
                 }}
                 className="min-h-[36px] px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 hover:bg-white/10 active:bg-white/15 m3-transition touch-manipulation"

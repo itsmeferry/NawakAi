@@ -190,7 +190,6 @@ export const ImagesHubView: React.FC = () => {
     imagesHubDraft,
     updateImagesHubDraft,
     registerBackInterceptor,
-    showToast,
   } = useApp();
 
   const t = COPY[activeLanguage];
@@ -223,6 +222,15 @@ export const ImagesHubView: React.FC = () => {
   const [styleSheetOpen, setStyleSheetOpen] = useState(false);
   const [aspectSheetOpen, setAspectSheetOpen] = useState(false);
   const [formatSheetOpen, setFormatSheetOpen] = useState(false);
+  const [inlineFeedback, setInlineFeedback] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
+  const [sharedTemplateId, setSharedTemplateId] = useState<string | null>(null);
+
+  const flashInlineFeedback = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
+    setInlineFeedback({ text, tone });
+    window.setTimeout(() => {
+      setInlineFeedback((prev) => (prev?.text === text ? null : prev));
+    }, 2200);
+  }, []);
 
   const orderedCarousel = useMemo(() => buildOrderedImageCarousel(), []);
   const visibleTemplates = orderedCarousel.items;
@@ -391,12 +399,12 @@ export const ImagesHubView: React.FC = () => {
     });
     setPhotoPickerOpen(false);
     setCameraModalOpen(false);
-    showToast(`Foto "${photo.name}" terpasang.`);
-  }, [setAttachedImage, showToast]);
+    flashInlineFeedback(`Foto "${photo.name}" terpasang.`, 'ok');
+  }, [setAttachedImage, flashInlineFeedback]);
 
   const handleSelectCameraFile = useCallback((file: File) => {
     if (!file.type.startsWith('image/')) {
-      showToast('Pilih berkas gambar (PNG, JPG, WebP).');
+      flashInlineFeedback('Pilih berkas gambar (PNG, JPG, WebP).', 'err');
       return;
     }
     const reader = new FileReader();
@@ -410,7 +418,7 @@ export const ImagesHubView: React.FC = () => {
       });
     };
     reader.readAsDataURL(file);
-  }, [handleConfirmPickedPhoto, showToast]);
+  }, [handleConfirmPickedPhoto, flashInlineFeedback]);
 
   const handleApplyTemplate = (item: ImageTemplateItem, idx: number) => {
     void triggerHapticLight(reducedMotion);
@@ -456,7 +464,11 @@ export const ImagesHubView: React.FC = () => {
     }
     const copied = await copyTextSafely(shareText);
     if (copied) {
-      showToast('Prompt template disalin untuk dibagikan.');
+      setSharedTemplateId(item.id);
+      window.setTimeout(() => setSharedTemplateId((prev) => (prev === item.id ? null : prev)), 1600);
+      flashInlineFeedback('Prompt template disalin untuk dibagikan.', 'ok');
+    } else {
+      flashInlineFeedback('Tidak dapat menyalin prompt otomatis.', 'err');
     }
   };
 
@@ -579,7 +591,7 @@ export const ImagesHubView: React.FC = () => {
         handleSubmitToThread(next);
       }
     },
-    onInfoToast: showToast,
+    onInfoToast: (msg) => flashInlineFeedback(msg, 'ok'),
   });
 
   const activeSubjectOptions =
@@ -792,8 +804,12 @@ export const ImagesHubView: React.FC = () => {
                           aria-label={`Bagikan ${item.title}`}
                           className="min-w-[44px] min-h-[44px] px-3 rounded-full bg-white/18 hover:bg-white/28 border border-white/20 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 touch-manipulation"
                         >
-                          <Share2 className="w-3.5 h-3.5" />
-                          <span>Bagikan</span>
+                          {sharedTemplateId === item.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-300" />
+                          ) : (
+                            <Share2 className="w-3.5 h-3.5" />
+                          )}
+                          <span>{sharedTemplateId === item.id ? 'Tersalin' : 'Bagikan'}</span>
                         </button>
                       )}
                     </div>
@@ -808,6 +824,25 @@ export const ImagesHubView: React.FC = () => {
       {/* Floating Bottom Prompt Capsule (v4) + Structured Inline Prompt Chips */}
       <div className="nawak-composer-dock nawak-composer-dock-scrim">
         <div className="nawak-composer-shell max-w-3xl mx-auto flex flex-col gap-2">
+          {inlineFeedback && (
+            <div
+              role="status"
+              style={{
+                backgroundColor:
+                  inlineFeedback.tone === 'err'
+                    ? 'var(--md-error-container)'
+                    : 'var(--md-surface-container-high)',
+                color:
+                  inlineFeedback.tone === 'err'
+                    ? 'var(--md-on-error-container)'
+                    : 'var(--md-on-surface)',
+              }}
+              className="pointer-events-auto self-start rounded-full px-3 py-1 text-[11.5px] font-medium inline-flex items-center gap-1.5 shadow-sm"
+            >
+              {inlineFeedback.tone === 'ok' && <Check className="w-3.5 h-3.5 shrink-0" />}
+              <span>{inlineFeedback.text}</span>
+            </div>
+          )}
           {/* Structured Inline Prompt Chips Bar when template is selected */}
           {activeTemplate && activeTemplate.id !== 'img-starter-idea' && (
             <div

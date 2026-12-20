@@ -102,7 +102,6 @@ export const VoiceView: React.FC = () => {
     handoffVoiceToStudio,
     draftComposerText,
     setDraftComposerText,
-    showToast,
     audioDevices,
     selectedAudioDeviceId,
     refreshAudioDevices,
@@ -133,6 +132,18 @@ export const VoiceView: React.FC = () => {
     previewUrl: string;
     summary: string;
   } | null>(null);
+  const [inlineFeedback, setInlineFeedback] = useState<string | null>(null);
+  const inlineFeedbackTimerRef = useRef<number | null>(null);
+  const flashInlineFeedback = useCallback((msg: string) => {
+    setInlineFeedback(msg);
+    if (inlineFeedbackTimerRef.current) window.clearTimeout(inlineFeedbackTimerRef.current);
+    inlineFeedbackTimerRef.current = window.setTimeout(() => setInlineFeedback(null), 2400);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (inlineFeedbackTimerRef.current) window.clearTimeout(inlineFeedbackTimerRef.current);
+    };
+  }, []);
   const [composerInput, setComposerInput] = useState('');
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [speakingLevel, setSpeakingLevel] = useState(0);
@@ -223,9 +234,9 @@ export const VoiceView: React.FC = () => {
       setLivePhase('idle');
       setTranscript('');
       setAssistantSpeech(errMsg);
-      showToast(errMsg);
+      flashInlineFeedback(errMsg);
     },
-    onInfoToast: showToast,
+    onInfoToast: flashInlineFeedback,
   });
 
   const cancelDictationRef = useRef(cancelDictation);
@@ -373,7 +384,7 @@ export const VoiceView: React.FC = () => {
               ? await launchNativeVoiceBubble('NawakVoice', clean)
               : await openQuickChatBubble('NawakVoice', clean);
             if (!launched && !isNativeApp()) {
-              showToast('App Bubble aktif di Android 17 (simulasi Web berhasil).');
+              flashInlineFeedback('App Bubble aktif di Android 17 (simulasi Web berhasil).');
             }
           }
           await executeMcpTool(mcpMatch.tool.id, { query: clean, surface: 'Voice' });
@@ -592,7 +603,7 @@ export const VoiceView: React.FC = () => {
       setAppColorTheme,
       setThemeMode,
       settings,
-      showToast,
+      flashInlineFeedback,
       startWebBargeInIfSupported,
       stopAllSpeechAndStreams,
       t.voiceThinking,
@@ -816,7 +827,7 @@ export const VoiceView: React.FC = () => {
     });
     if (!res.speaking && mountedRef.current) {
       setPlayingTurnId(null);
-      showToast(isEn ? 'Speech playback unavailable on this device.' : 'Pemutar suara perangkat tidak tersedia.');
+      flashInlineFeedback(isEn ? 'Speech playback unavailable on this device.' : 'Pemutar suara perangkat tidak tersedia.');
     }
   };
 
@@ -894,7 +905,7 @@ export const VoiceView: React.FC = () => {
     const summary = `Frame kamera terpasang (${file.name}, ${Math.max(1, Math.round(file.size / 1024))} KB). Jawab dengan konteks visual kamera pengguna secara alami.`;
     setCameraAttachment({ name: file.name, previewUrl, summary });
     setCameraModalOpen(false);
-    showToast(isEn ? 'Camera frame ready for Live Audio.' : 'Frame kamera siap dibahas di Audio Live.');
+    flashInlineFeedback(isEn ? 'Camera frame ready for Live Audio.' : 'Frame kamera siap dibahas di Audio Live.');
   };
 
   const handleSendComposer = (e?: React.FormEvent) => {
@@ -917,7 +928,7 @@ export const VoiceView: React.FC = () => {
     const ok = await copyTextSafely(text);
     if (ok) {
       void triggerHapticLight(reducedMotion);
-      showToast(t.voiceTranscriptCopied);
+      flashInlineFeedback(t.voiceTranscriptCopied);
     }
   };
 
@@ -1056,6 +1067,20 @@ export const VoiceView: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {inlineFeedback && (
+          <div
+            role="status"
+            style={{
+              backgroundColor: surfacePalette.pillBg,
+              borderColor: surfacePalette.cardBorder,
+              color: surfacePalette.fg,
+            }}
+            className="mx-auto mt-1 max-w-[92%] px-3 py-1 rounded-full border text-[11.5px] font-medium text-center"
+          >
+            {inlineFeedback}
+          </div>
+        )}
 
         {/* Connecting -> Stream aktif Live Status Pill with Session Timer */}
         <AnimatePresence>
@@ -1223,7 +1248,7 @@ export const VoiceView: React.FC = () => {
                 onClick={() => {
                   const next = !handsFreeMode;
                   setHandsFreeMode(next);
-                  showToast(
+                  flashInlineFeedback(
                     next
                       ? 'Mode Hands-Free aktif: otomatis mendengarkan lagi setelah jawaban selesai.'
                       : 'Mode Hands-Free dimatikan.'
@@ -1250,7 +1275,7 @@ export const VoiceView: React.FC = () => {
                     enabled: next,
                     preferBluetooth: settings.bluetoothAutoRoute,
                   });
-                  showToast(
+                  flashInlineFeedback(
                     next
                       ? 'Fokus audio asisten (SCO / BLE) diaktifkan.'
                       : 'Fokus audio asisten dimatikan.'

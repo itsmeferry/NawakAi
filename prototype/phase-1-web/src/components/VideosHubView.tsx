@@ -31,6 +31,7 @@ import {
   type VideoTemplateItem,
 } from '../data/creativeTemplates';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
+import { bffClient } from '../services/bffClient';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, VideosHubDraftState } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
@@ -129,7 +130,6 @@ export const VideosHubView: React.FC = () => {
     videosHubDraft,
     updateVideosHubDraft,
     registerBackInterceptor,
-    showToast,
   } = useApp();
 
   const t = COPY[activeLanguage];
@@ -161,6 +161,26 @@ export const VideosHubView: React.FC = () => {
   const [styleSheetOpen, setStyleSheetOpen] = useState(false);
   const [aspectSheetOpen, setAspectSheetOpen] = useState(false);
   const [formatSheetOpen, setFormatSheetOpen] = useState(false);
+  const [videoServiceActive, setVideoServiceActive] = useState<boolean | null>(null);
+  const [inlineFeedback, setInlineFeedback] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
+
+  const flashInlineFeedback = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
+    setInlineFeedback({ text, tone });
+    window.setTimeout(() => {
+      setInlineFeedback((prev) => (prev?.text === text ? null : prev));
+    }, 2200);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void bffClient.checkHealth().then((h) => {
+      if (!active) return;
+      setVideoServiceActive(h.ok ? Boolean(h.videoProviderConfigured) : false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
@@ -252,15 +272,15 @@ export const VideosHubView: React.FC = () => {
       });
       setPhotoPickerOpen(false);
       setCameraModalOpen(false);
-      showToast(`Keyframe "${photo.name}" dipasang.`);
+      flashInlineFeedback(`Keyframe "${photo.name}" dipasang.`, 'ok');
     },
-    [setAttachedKeyframe, showToast]
+    [setAttachedKeyframe, flashInlineFeedback]
   );
 
   const handleSelectCameraFile = useCallback(
     (file: File) => {
       if (!file.type.startsWith('image/')) {
-        showToast('Pilih gambar keyframe (PNG/JPG/WebP).');
+        flashInlineFeedback('Pilih gambar keyframe (PNG/JPG/WebP).', 'err');
         return;
       }
       const reader = new FileReader();
@@ -275,7 +295,7 @@ export const VideosHubView: React.FC = () => {
       };
       reader.readAsDataURL(file);
     },
-    [handleConfirmPickedPhoto, showToast]
+    [handleConfirmPickedPhoto, flashInlineFeedback]
   );
 
   const handleApplyTemplate = (item: VideoTemplateItem) => {
@@ -398,7 +418,7 @@ export const VideosHubView: React.FC = () => {
         handleSubmitToThread(next);
       }
     },
-    onInfoToast: showToast,
+    onInfoToast: (msg) => flashInlineFeedback(msg, 'ok'),
   });
 
   const activeSubjectOptions =
@@ -556,7 +576,31 @@ export const VideosHubView: React.FC = () => {
         }}
         className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-[calc(10.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px),var(--kb-inset,0px)))] px-3.5 sm:px-6 pt-4"
       >
-        <div className="max-w-6xl mx-auto space-y-5">
+        <div className="max-w-6xl mx-auto space-y-4">
+          {videoServiceActive === false && (
+            <div
+              role="status"
+              style={{
+                backgroundColor: 'var(--md-surface-container-low)',
+                borderColor: 'var(--md-outline-variant)',
+                color: 'var(--md-on-surface)',
+              }}
+              className="rounded-2xl border px-3.5 py-2.5 flex items-start gap-2.5 text-xs leading-relaxed"
+            >
+              <Film style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="font-semibold">
+                  {isEn ? 'AI Video Renderer Status: Storyboard Mode' : 'Status Video AI: Mode Storyboard & Prompt'}
+                </div>
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-0.5">
+                  {isEn
+                    ? 'Direct MP4 video rendering is not active on the server yet. Sending a prompt creates a complete Director Prompt & Storyboard ready to copy or save.'
+                    : 'Render video MP4 langsung belum aktif di server saat ini. Saat Anda mengirim permintaan, NawakAi akan menyusun Prompt Sutradara & Storyboard siap salin agar tidak menunggu gagal HTTP 503.'}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Asymmetric Bento Grid (1 wide 16:9 + 2 portrait 4:5 repeating, 3-4 cols at >=840px) */}
           <div className="grid grid-cols-2 nawak-bento-creative-grid gap-3">
             {filteredTemplates.map((item, idx) => {
@@ -609,6 +653,25 @@ export const VideosHubView: React.FC = () => {
       {/* Floating Bottom Prompt Capsule (v4) + Structured Video Chips */}
       <div className="nawak-composer-dock nawak-composer-dock-scrim">
         <div className="nawak-composer-shell max-w-3xl mx-auto flex flex-col gap-2">
+          {inlineFeedback && (
+            <div
+              role="status"
+              style={{
+                backgroundColor:
+                  inlineFeedback.tone === 'err'
+                    ? 'var(--md-error-container)'
+                    : 'var(--md-surface-container-high)',
+                color:
+                  inlineFeedback.tone === 'err'
+                    ? 'var(--md-on-error-container)'
+                    : 'var(--md-on-surface)',
+              }}
+              className="pointer-events-auto self-start rounded-full px-3 py-1 text-[11.5px] font-medium inline-flex items-center gap-1.5 shadow-sm"
+            >
+              {inlineFeedback.tone === 'ok' && <Check className="w-3.5 h-3.5 shrink-0" />}
+              <span>{inlineFeedback.text}</span>
+            </div>
+          )}
           {/* Structured Inline Prompt Chips Bar when template is selected */}
           {activeTemplate && (
             <div

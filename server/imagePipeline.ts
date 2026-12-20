@@ -26,6 +26,7 @@ export interface GeneratedImageArtifact {
   modeUsed: ImageWorkflowMode;
   targetDimensions: { width: number; height: number };
   notice?: string;
+  animated?: boolean;
   prompt: string;
   aspectRatio?: ImageAspectRatio;
   format?: ImageOutputFormat;
@@ -342,6 +343,10 @@ async function generateViaOmniRoute(params: {
       form.append('size', targetSize);
       form.append('width', String(params.dimensions.width));
       form.append('height', String(params.dimensions.height));
+      const configuredImageModel = serverConfig.omniRouteImageModel;
+      if (configuredImageModel) {
+        form.append('model', configuredImageModel);
+      }
       form.append('response_format', 'b64_json');
 
       res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/edits`, {
@@ -364,6 +369,16 @@ async function generateViaOmniRoute(params: {
         );
       }
     } else {
+      const configuredImageModel = serverConfig.omniRouteImageModel;
+      const genPayload: Record<string, unknown> = {
+        prompt: params.prompt.slice(0, 1200),
+        n: 1,
+        size: targetSize,
+        response_format: 'b64_json',
+      };
+      if (configuredImageModel) {
+        genPayload.model = configuredImageModel;
+      }
       res = await fetch(`${serverConfig.omniRouteBaseUrl}/images/generations`, {
         method: 'POST',
         headers: {
@@ -372,12 +387,7 @@ async function generateViaOmniRoute(params: {
           'X-Nawak-Agent': serverConfig.omniRouteAgentId,
         },
         signal: controller.signal,
-        body: JSON.stringify({
-          prompt: params.prompt.slice(0, 1200),
-          n: 1,
-          size: targetSize,
-          response_format: 'b64_json',
-        }),
+        body: JSON.stringify(genPayload),
       });
     }
 
@@ -397,12 +407,13 @@ async function generateViaOmniRoute(params: {
     const b64 = json.data?.[0]?.b64_json;
     const remoteUrl = json.data?.[0]?.url;
 
+    const resolvedOmniModel = serverConfig.omniRouteImageModel || 'omniroute-image';
     if (b64) {
       return {
         buffer: Buffer.from(b64, 'base64'),
         mimeType: 'image/png',
         ext: 'png',
-        model: 'omniroute-image',
+        model: resolvedOmniModel,
       };
     }
 
@@ -428,7 +439,7 @@ async function generateViaOmniRoute(params: {
         buffer: Buffer.from(ab),
         mimeType,
         ext,
-        model: 'omniroute-image',
+        model: resolvedOmniModel,
       };
     }
 
@@ -639,6 +650,13 @@ export async function generateOrEditImage(params: {
     );
   }
 
+  const isStaticWhenAnimRequested =
+    format === 'webp_anim' &&
+    (!output.mimeType.includes('webp') || !output.buffer.includes(Buffer.from('ANIM')));
+  const animNotice = isStaticWhenAnimRequested
+    ? 'Provider saat ini mengembalikan gambar statis (animasi WebP asli belum didukung oleh provider aktif).'
+    : undefined;
+
   const fileName = `nawak-image-${Date.now()}.${output.ext}`;
   const { attachment, downloadUrl } = await putObjectBuffer({
     userId: params.userId,
@@ -655,6 +673,7 @@ export async function generateOrEditImage(params: {
       format,
       routeSource,
       model: output.model,
+      ...(format === 'webp_anim' ? { animated: !isStaticWhenAnimRequested } : {}),
     },
     baseOrigin: params.baseOrigin,
   });
@@ -689,6 +708,7 @@ export async function generateOrEditImage(params: {
     routeSource,
     modeUsed: mode,
     targetDimensions: { width: targetDimensions.width, height: targetDimensions.height },
+    ...(animNotice ? { notice: animNotice, animated: false } : format === 'webp_anim' ? { animated: true } : {}),
     prompt: cleanedPrompt,
     aspectRatio,
     format,

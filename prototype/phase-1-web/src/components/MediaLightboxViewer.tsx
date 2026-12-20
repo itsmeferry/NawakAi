@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, Download, Share2, Wand2, X } from 'lucide-react';
+import { Check, Copy, Download, Share2, Wand2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import { downloadArtifactToDevice } from '../utils/downloadArtifact';
@@ -28,7 +28,16 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
   onClose,
   onOpenEditor,
 }) => {
-  const { reducedMotion, registerBackInterceptor, showToast } = useApp();
+  const { reducedMotion, registerBackInterceptor } = useApp();
+  const [shareState, setShareState] = useState<'idle' | 'copied'>('idle');
+  const [copyState, setCopyState] = useState<'idle' | 'copied'>('idle');
+  const [saveState, setSaveState] = useState<'idle' | 'done'>('idle');
+  const [inlineMsg, setInlineMsg] = useState<string | null>(null);
+
+  const flashInlineMsg = (msg: string) => {
+    setInlineMsg(msg);
+    window.setTimeout(() => setInlineMsg((prev) => (prev === msg ? null : prev)), 2200);
+  };
 
   useEffect(() => {
     if (!media) return;
@@ -63,9 +72,10 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
       mimeType: media.mimeType || (isVideo ? 'video/mp4' : 'image/png'),
     });
     if (res === 'copied') {
-      showToast('Tautan media disalin untuk dibagikan.');
+      setShareState('copied');
+      window.setTimeout(() => setShareState('idle'), 1600);
     } else if (res === 'failed') {
-      showToast('Berbagi tidak tersedia di peramban ini.');
+      flashInlineMsg('Berbagi tidak tersedia di peramban ini.');
     }
   };
 
@@ -76,12 +86,11 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
       fallbackText: media.downloadUrl || media.url || media.name,
       isVideo,
     });
-    if (res === 'image') {
-      showToast('Gambar disalin ke clipboard.');
-    } else if (res === 'text') {
-      showToast('Tautan media disalin ke clipboard.');
+    if (res === 'image' || res === 'text') {
+      setCopyState('copied');
+      window.setTimeout(() => setCopyState('idle'), 1600);
     } else {
-      showToast('Tidak dapat menyalin otomatis di perangkat ini.');
+      flashInlineMsg('Tidak dapat menyalin otomatis di perangkat ini.');
     }
   };
 
@@ -91,7 +100,11 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
       url: effectiveSaveUrl,
       fileName: media.name || (isVideo ? 'nawak-video.mp4' : 'nawak-image.png'),
       mimeType: media.mimeType || (isVideo ? 'video/mp4' : 'image/png'),
-      onToast: showToast,
+      onToast: (msg) => {
+        setSaveState('done');
+        window.setTimeout(() => setSaveState('idle'), 1600);
+        if (/gagal|tidak/i.test(msg)) flashInlineMsg(msg);
+      },
     });
   };
 
@@ -213,8 +226,13 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
               'calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)))',
           }}
           onClick={(e) => e.stopPropagation()}
-          className="px-4 pt-3 flex items-center justify-center shrink-0"
+          className="px-4 pt-3 flex flex-col items-center gap-2 shrink-0"
         >
+          {inlineMsg && (
+            <div className="text-[11.5px] font-medium text-amber-200/95 bg-white/10 px-3 py-1 rounded-full">
+              {inlineMsg}
+            </div>
+          )}
           <div style={{ backgroundColor: 'rgba(30, 31, 32, 0.96)', borderColor: 'rgba(255, 255, 255, 0.08)', boxShadow: '0 10px 28px rgba(0, 0, 0, 0.6)' }}
           className="inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5">
             <button
@@ -222,8 +240,8 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
               onClick={() => void handleShare()}
               className="min-h-[44px] px-4 rounded-full text-white text-xs font-semibold inline-flex items-center gap-2 hover:bg-white/12 active:bg-white/20 m3-pressable touch-manipulation"
             >
-              <Share2 className="w-4 h-4" />
-              <span>Bagikan</span>
+              {shareState === 'copied' ? <Check className="w-4 h-4 text-emerald-300" /> : <Share2 className="w-4 h-4" />}
+              <span>{shareState === 'copied' ? 'Tersalin' : 'Bagikan'}</span>
             </button>
             <span aria-hidden="true" className="w-px h-5 bg-white/18" />
             <button
@@ -231,8 +249,8 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
               onClick={() => void handleCopy()}
               className="min-h-[44px] px-4 rounded-full text-white text-xs font-semibold inline-flex items-center gap-2 hover:bg-white/12 active:bg-white/20 m3-pressable touch-manipulation"
             >
-              <Copy className="w-4 h-4" />
-              <span>Salin</span>
+              {copyState === 'copied' ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+              <span>{copyState === 'copied' ? 'Tersalin' : 'Salin'}</span>
             </button>
             <span aria-hidden="true" className="w-px h-5 bg-white/18" />
             <button
@@ -240,8 +258,8 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
               onClick={() => void handleSave()}
               className="min-h-[44px] px-4 rounded-full text-white text-xs font-semibold inline-flex items-center gap-2 hover:bg-white/12 active:bg-white/20 m3-pressable touch-manipulation"
             >
-              <Download className="w-4 h-4" />
-              <span>Simpan</span>
+              {saveState === 'done' ? <Check className="w-4 h-4 text-emerald-300" /> : <Download className="w-4 h-4" />}
+              <span>{saveState === 'done' ? 'Tersimpan' : 'Simpan'}</span>
             </button>
           </div>
         </div>

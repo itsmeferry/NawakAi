@@ -22,7 +22,7 @@ import {
   loadCachedOmniRouteState,
   syncOmniRouteCatalogInBackground,
 } from '../services/omniRouteMcp';
-import { warmUpServer } from '../services/bffClient';
+import { setBffColdStartListener, warmUpServer } from '../services/bffClient';
 import {
   getDefaultOmniRouteBaseUrl,
   sendChatViaOmniRoute,
@@ -555,6 +555,7 @@ interface AppContextValue {
   previewArtifact: ArtifactSummary | null;
   setPreviewArtifact: (artifact: ArtifactSummary | null) => void;
   toastMessage: string | null;
+  coldStartMessage: string | null;
   showToast: (msg: string) => void;
 
   omniRouteState: OmniRouteEngineState;
@@ -612,6 +613,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const guardPushedRef = useRef<boolean>(false);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [coldStartMessage, setColdStartMessage] = useState<string | null>(null);
+  useEffect(() => {
+    setBffColdStartListener((msg) => setColdStartMessage(msg));
+    return () => setBffColdStartListener(null);
+  }, []);
   const [omniRouteState, setOmniRouteState] = useState<OmniRouteEngineState>(getDefaultOmniRouteState);
   const [nativeDynamicSeedHex, setNativeDynamicSeedHex] = useState<string | null>(null);
   const [audioDevices, setAudioDevices] = useState<AudioOutputDeviceInfo[]>([
@@ -3402,6 +3408,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         previewArtifact,
         setPreviewArtifact,
         toastMessage,
+        coldStartMessage,
         showToast,
         omniRouteState,
         mcpTools: MCP_TOOLS_CATALOG,

@@ -37,6 +37,20 @@ jobs:
       - name: Install dependencies for backtest CLI
         run: npm --prefix prototype/phase-1-web ci --no-audit --no-fund
 
+      - name: Warm up Render backend (cold-start guard)
+        env:
+          NAWAK_BACKTEST_BASE_URL: ${{ vars.NAWAK_BACKTEST_BASE_URL || 'https://nawakai.onrender.com' }}
+        run: |
+          for attempt in 1 2; do
+            echo "Warm-up attempt $attempt -> $NAWAK_BACKTEST_BASE_URL/api/bff/v1/health"
+            if curl -fsS --max-time 60 "$NAWAK_BACKTEST_BASE_URL/api/bff/v1/health" >/dev/null; then
+              echo "Server awake and healthy."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Warm-up did not finish cleanly; continuing to CLI retry logic."
+
       - name: Run NawakAi Automated Backtest Bot
         id: run_backtest
         env:

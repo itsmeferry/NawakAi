@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowLeft,
   AudioLines,
+  Check,
   Code2,
   Download,
   FileText,
@@ -99,7 +100,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     previewArtifact,
     setPreviewArtifact,
     tasks,
-    showToast,
     settings,
     updateSettings,
     registerBackInterceptor,
@@ -130,6 +130,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
   const longPressTriggeredRef = useRef(false);
+  const [artifactCopyState, setArtifactCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [artifactDownloadMsg, setArtifactDownloadMsg] = useState<string | null>(null);
+  const [voiceSearchHint, setVoiceSearchHint] = useState<string | null>(null);
 
   const clearLongPressTimer = () => {
     if (longPressTimerRef.current !== null) {
@@ -699,11 +702,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
       globalSearchInputRef.current?.focus();
-      showToast(
-        isEnUi
-          ? 'Voice search is unavailable on this browser.'
-          : 'Pencarian suara belum didukung di browser ini.'
-      );
+      const hint = isEnUi
+        ? 'Voice search is unavailable on this browser.'
+        : 'Pencarian suara belum didukung di browser ini.';
+      setVoiceSearchHint(hint);
+      window.setTimeout(() => setVoiceSearchHint((prev) => (prev === hint ? null : prev)), 2600);
       return;
     }
 
@@ -1649,8 +1652,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               </div>
               <div
                 style={{ borderColor: 'var(--md-outline-variant)' }}
-                className="pt-4 border-t flex flex-wrap justify-end gap-2"
+                className="pt-4 border-t flex flex-wrap items-center justify-end gap-2"
               >
+                {artifactDownloadMsg && (
+                  <span
+                    role="status"
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="mr-auto text-[12px] font-medium"
+                  >
+                    {artifactDownloadMsg}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() =>
@@ -1659,7 +1671,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       contentText: previewArtifact.previewContent,
                       fileName: previewArtifact.title,
                       mimeType: previewArtifact.mimeType || 'text/markdown',
-                      onToast: showToast,
+                      onToast: (msg) => setArtifactDownloadMsg(msg),
                     })
                   }
                   style={{
@@ -1675,17 +1687,23 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   type="button"
                   onClick={async () => {
                     const copied = await copyTextSafely(previewArtifact.previewContent);
-                    showToast(
-                      copied ? 'Isi artifact disalin.' : 'Gagal menyalin isi artifact.'
-                    );
+                    setArtifactCopyState(copied ? 'copied' : 'error');
+                    window.setTimeout(() => setArtifactCopyState('idle'), 1700);
                   }}
                   style={{
                     borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
+                    color: artifactCopyState === 'error' ? 'var(--md-error)' : 'var(--md-on-surface)',
                   }}
-                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium m3-transition m3-pressable nawak-row-interactive"
+                  className="min-h-[44px] px-4 rounded-xl border text-sm font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable nawak-row-interactive"
                 >
-                  {t.copyContent}
+                  {artifactCopyState === 'copied' && <Check className="w-4 h-4 text-emerald-400" />}
+                  <span>
+                    {artifactCopyState === 'copied'
+                      ? 'Tersalin'
+                      : artifactCopyState === 'error'
+                        ? 'Gagal menyalin'
+                        : t.copyContent}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -2292,6 +2310,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   </button>
                 )}
               </div>
+              {voiceSearchHint && (
+                <div
+                  role="status"
+                  style={{
+                    backgroundColor: 'var(--md-surface-container-high)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface-variant)',
+                  }}
+                  className="mt-2 px-3 py-1.5 rounded-full border text-[11.5px] font-medium text-center"
+                >
+                  {voiceSearchHint}
+                </div>
+              )}
             </div>
           </motion.div>
         )}

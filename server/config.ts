@@ -124,6 +124,9 @@ export const serverConfig = {
   get omniRouteFallbackModels(): string[] {
     return resolveOmniRouteFallbackModels(process.env.OMNIROUTE_MODEL);
   },
+  get omniRouteImageModel(): string {
+    return getEnv('OMNIROUTE_IMAGE_MODEL', '');
+  },
 
   get geminiFallbackModel(): string {
     return resolveGeminiModel(process.env.GEMINI_MODEL);

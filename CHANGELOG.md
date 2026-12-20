@@ -26,6 +26,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.43-beta] - 2026-12-20
+
+### Fixed & Improved (Audit Fix Pass — Build 76)
+- **SQL Migration (`server/db/migrations/004_shared_conversations.sql`)**: Fixed invalid `nullable` keyword to valid PostgreSQL `null` on lines 9, 10, 13, and 15 (eliminates `ERROR 42601` in Supabase / PostgreSQL 15+); audited `001_init.sql` and `002_prompt_templates.sql` with zero syntax errors.
+- **Inline Feedback Replacing Silent No-Op `showToast()`**: Kept Global Toast disabled (no floating pill) while replacing silent `showToast()` calls across `NgobrolView`, `SettingsViews`, `VoiceView`, `MediaEditorModal`, `MediaLightboxViewer`, `StudioView`, `ImagesHubView`, `VideosHubView`, `AppShell`, `VoiceSettingsSheet`, `PhotoPickerModal`, and `HistoryLibraryView` with lightweight local inline status feedback (`Tersalin`, Check icons, inline error/status chips).
+- **Add Account (`Tambahkan akun`)**: Added inline `Segera hadir` / `Coming soon` badge and a dedicated bottom sheet with LIFO back support explaining Google Sign-In status and local device storage.
+- **Image Pipeline & Video AI Status**: Added optional `OMNIROUTE_IMAGE_MODEL` support in `server/config.ts` and `server/imagePipeline.ts` (`/images/generations` & `/images/edits`), honest `animated: false` + `notice` metadata when `webp_anim` returns a static image, and proactive `videoProviderConfigured` health banner in `VideosHubView.tsx`.
+- **Render Cold-Start Resilience & Backtest Bot**: Added 1× automatic retry on HTTP `502`/`503` in `bffClient.ts` surfacing `"Server sedang bangun dari mode hemat daya, mencoba ulang..."` inline via `AppContext` -> `NgobrolView`, plus non-fatal warm-up and transient retry hardening in `.github/workflows/backtest-bot.yml` and `server/scripts/runBacktest.ts`.
+
 ## [0.11.42-beta] - 2026-12-19
 
 ### Fixed

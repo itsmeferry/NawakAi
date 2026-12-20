@@ -6,13 +6,13 @@
 create table if not exists public.shared_conversations (
   id text primary key,
   surface text not null default 'ngobrol' check (surface in ('ngobrol', 'studio')),
-  owner_user_id text nullable,
-  conversation_id text nullable,
+  owner_user_id text null,
+  conversation_id text null,
   title text not null,
   messages jsonb not null default '[]'::jsonb,
-  files jsonb nullable,
+  files jsonb null,
   created_at timestamptz not null default now(),
-  expires_at timestamptz nullable,
+  expires_at timestamptz null,
   is_revoked boolean not null default false
 );
 

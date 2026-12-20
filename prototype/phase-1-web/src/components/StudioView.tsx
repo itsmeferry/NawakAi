@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Archive,
   ArrowUp,
@@ -72,9 +72,20 @@ export const StudioView: React.FC = () => {
     setStudioViewMode: setViewMode,
     route,
     navigate,
-    showToast,
     registerBackInterceptor,
   } = useApp();
+  const [inlineStatus, setInlineStatus] = useState<string | null>(null);
+  const inlineStatusTimerRef = useRef<number | null>(null);
+  const flashInlineStatus = useCallback((msg: string) => {
+    setInlineStatus(msg);
+    if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    inlineStatusTimerRef.current = window.setTimeout(() => setInlineStatus(null), 2600);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (inlineStatusTimerRef.current) window.clearTimeout(inlineStatusTimerRef.current);
+    };
+  }, []);
 
   const t = COPY[activeLanguage];
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -333,7 +344,7 @@ export const StudioView: React.FC = () => {
     setStudioSheetOpen(false);
     setStudioSheetSubPanel('none');
     setWizardOpen(false);
-    showToast(
+    flashInlineStatus(
       activeLanguage === 'en'
         ? `Project "${cleanTitle}" ready.`
         : `Proyek "${cleanTitle}" siap dikerjakan.`
@@ -363,7 +374,7 @@ export const StudioView: React.FC = () => {
       const combined = studioPrompt.trim() ? `${studioPrompt.trim()} ${spoken}` : spoken;
       handleStudioComposerSend(combined);
     },
-    onInfoToast: showToast,
+    onInfoToast: flashInlineStatus,
   });
 
   // Auto-expanded state uses isStudioFocused directly
@@ -431,7 +442,7 @@ export const StudioView: React.FC = () => {
     if (isNativeApp()) {
       const granted = await ensureCameraPermission();
       if (!granted) {
-        showToast(t.cameraPermissionDenied);
+        flashInlineStatus(t.cameraPermissionDenied);
         return;
       }
     }
@@ -540,7 +551,7 @@ export const StudioView: React.FC = () => {
     setNewName('');
     setNewGoal('');
     setViewMode('workspace');
-    showToast('Project dibuat di NawakStudio.');
+    flashInlineStatus('Project dibuat di NawakStudio.');
   };
 
   const openProjectWorkspace = (projId: string) => {
@@ -662,7 +673,7 @@ export const StudioView: React.FC = () => {
     a.download = `${slug}.zip`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Proyek diekspor ke ${slug}.zip`);
+    flashInlineStatus(`Proyek diekspor ke ${slug}.zip`);
   };
 
   const activeFile = activeProject?.files.find((f) => f.path === selectedFilePath) ?? activeProject?.files[0];
@@ -746,8 +757,9 @@ export const StudioView: React.FC = () => {
         paddingTop:
           'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
       }}
-      className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 flex items-center justify-between gap-2"
+      className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-3.5 sm:px-5 pb-6 flex flex-col gap-1.5"
     >
+      <div className="w-full flex items-center justify-between gap-2">
       <div className="flex items-center justify-start">
         <button
           type="button"
@@ -870,7 +882,7 @@ export const StudioView: React.FC = () => {
                   } else if (activeProject) {
                     setShareSheetOpen(true);
                   } else {
-                    showToast('Pilih proyek Studio terlebih dahulu untuk membagikan tautan.');
+                    flashInlineStatus('Pilih proyek Studio terlebih dahulu untuk membagikan tautan.');
                   }
                 }}
                 className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
@@ -901,6 +913,20 @@ export const StudioView: React.FC = () => {
           )}
         </AnimatePresence>
       </div>
+      </div>
+      {inlineStatus && (
+        <div
+          role="status"
+          style={{
+            backgroundColor: 'var(--md-surface-container-high)',
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface)',
+          }}
+          className="pointer-events-none mx-auto px-3 py-1 rounded-full border text-[11.5px] font-medium text-center"
+        >
+          {inlineStatus}
+        </div>
+      )}
     </header>
   );
 
@@ -1989,7 +2015,7 @@ export const StudioView: React.FC = () => {
         onDeleteProject={deleteStudioProject}
         onRunBuild={runSimulatedBuild}
         onOpenVoice={() => navigate('voice')}
-        onToast={showToast}
+        onToast={flashInlineStatus}
         onRenderHeader={(actions) => renderStudioHeader(actions)}
       />
       <ShareLinkSheet

@@ -315,11 +315,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.42-beta` (Build `75`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.43-beta` (Build `76`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.42-beta` / Build `75`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.43-beta` / Build `76`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
@@ -350,6 +350,13 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 └── .github/
     └── workflows/                # CI automation
 </pre>
+
+## Pembaruan Terbaru v0.11.43-beta (Build 76)
+- **Fix Migrasi SQL Supabase (`004_shared_conversations.sql`)**: Mengganti keyword invalid `nullable` menjadi `null` agar bebas PostgreSQL `ERROR 42601` (audit `001_init.sql` & `002_prompt_templates.sql` bersih).
+- **Feedback Inline Menyeluruh (Tanpa Global Toast)**: Mengganti seluruh panggilan silent no-op `showToast()` di `NgobrolView`, `SettingsViews`, `VoiceView`, `MediaEditorModal`, `MediaLightboxViewer`, `StudioView`, `ImagesHubView`, `VideosHubView`, `AppShell`, `VoiceSettingsSheet`, `PhotoPickerModal`, dan `HistoryLibraryView` dengan indikator inline ringan (badge *Tersalin*, status lokal di modal/form/composer/header).
+- **Status Akun Google (`Tambahkan akun`)**: Menambahkan badge inline **Segera hadir** dan bottom sheet informatif tentang status Login Google & penyimpanan lokal.
+- **Pipeline Gambar & Status Video AI**: Menambahkan dukungan opsional `OMNIROUTE_IMAGE_MODEL`, penandaan jujur `animated: false` + notice pada `webp_anim` statis, serta pengecekan `videoProviderConfigured` lewat `/health` di `VideosHubView`.
+- **Ketahanan Cold Start Render & Backtest CI**: Menambahkan retry otomatis 1× pada HTTP `502`/`503` di `bffClient.ts` dengan banner inline *"Server sedang bangun dari mode hemat daya, mencoba ulang..."*, serta warm-up & retry transient di `backtest-bot.yml` / `runBacktest.ts`.
 
 ## Pembaruan Terbaru v0.11.42-beta (Build 75)
 
