@@ -1,11 +1,9 @@
 <p align="center">
-  <img src="prototype/phase-1-web/public/pwa-512x512.png" alt="NawakAi app icon" width="112" />
+  <img src="prototype/phase-1-web/public/pwa-512x512.png" alt="Logo resmi NawakAi" width="112" />
 </p>
 
-<h1 align="center">NawakAi</h1>
 <p align="center">
-  <strong>Your AI workspace, all in one.</strong><br />
-  Satu ruang untuk ngobrol, berkarya, dan beraksi bersama AI.
+  <img src="docs/branding/readme/header.svg" alt="NawakAi — Your AI workspace, all in one" width="100%" />
 </p>
 <p align="center">
   <a href="https://github.com/itsmeferry/NawakAi/actions/workflows/android-ci.yml"><img src="https://github.com/itsmeferry/NawakAi/actions/workflows/android-ci.yml/badge.svg?branch=main" alt="Android CI" /></a>
@@ -48,6 +46,8 @@ Tagline ini merangkum tiga gagasan:
 
 ## Tiga pengalaman utama
 
+<p align="center"><img src="docs/branding/readme/feature-ngobrol.svg" alt="NawakNgobrol — Everyday AI Assistant" width="100%" /></p>
+
 ### 1. NawakNgobrol — Everyday AI Assistant
 
 Tempat untuk kebutuhan yang cepat, ringan, dan sehari-hari:
@@ -57,6 +57,8 @@ Tempat untuk kebutuhan yang cepat, ringan, dan sehari-hari:
 - Analisis gambar, PDF, dan dokumen.
 - Pembuatan dokumen, PDF, serta artefak ringan.
 - Bantuan coding sederhana dan penggunaan Skills.
+
+<p align="center"><img src="docs/branding/readme/feature-studio.svg" alt="NawakStudio — Project Creation Workspace" width="100%" /></p>
 
 ### 2. NawakStudio — Project Creation Workspace
 
@@ -69,6 +71,8 @@ Ruang kerja untuk pekerjaan kompleks dan berorientasi proyek:
 - Menghubungkan proyek dengan GitHub.
 
 Pekerjaan berat direncanakan berjalan di workspace terisolasi. Aplikasi Android menjadi pusat kendali dan pemantauan, bukan tempat menjalankan kode proyek tanpa pembatasan.
+
+<p align="center"><img src="docs/branding/readme/feature-voice.svg" alt="NawakVoice — Voice-first AI Companion" width="100%" /></p>
 
 ### 3. NawakVoice — Voice-first AI Companion
 
