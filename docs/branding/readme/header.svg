@@ -1,42 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
-<title id="title">NawakAi — Your AI workspace, all in one</title><desc id="desc">Official NawakAi app banner showing one connected AI workspace for chat, studio and voice.</desc>
-<defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#111B3A"/><stop offset=".55" stop-color="#28356B"/><stop offset="1" stop-color="#57458D"/></linearGradient>
- <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#C9B7FF"/><stop offset="1" stop-color="#8C79F4"/></linearGradient>
- <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8EDBFF"/><stop offset="1" stop-color="#5A9EF2"/></linearGradient>
- <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#080D22" flood-opacity=".42"/></filter>
-</defs>
-<rect width="1200" height="440" rx="34" fill="url(#bg)"/>
-<circle cx="1050" cy="60" r="250" fill="#A99AFF" opacity=".10"/><circle cx="1100" cy="410" r="220" fill="#75D7FF" opacity=".10"/>
-<path d="M0 360 C220 270 390 490 620 360 S960 260 1200 360" fill="none" stroke="#D9D3FF" stroke-opacity=".16" stroke-width="2"/>
-<g transform="translate(76 82)">
- <rect width="9" height="48" rx="5" fill="url(#blue)"/>
- <text x="30" y="40" font-family="Inter,Arial,sans-serif" font-size="62" font-weight="800" letter-spacing="-2.5" fill="#FFFFFF">NawakAi</text>
- <text x="2" y="100" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="700" letter-spacing="2" fill="#CFC5FF">YOUR AI WORKSPACE, ALL IN ONE.</text>
- <text x="2" y="158" font-family="Inter,Arial,sans-serif" font-size="20" fill="#E5E9FF">Satu ruang untuk ngobrol, berkarya,</text>
- <text x="2" y="188" font-family="Inter,Arial,sans-serif" font-size="20" fill="#E5E9FF">dan beraksi bersama AI.</text>
- <g transform="translate(0 230)">
-  <rect width="150" height="40" rx="20" fill="#FFFFFF" fill-opacity=".12" stroke="#FFFFFF" stroke-opacity=".25"/><text x="75" y="26" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">NAWAKNGOBROL</text>
-  <rect x="162" width="145" height="40" rx="20" fill="#FFFFFF" fill-opacity=".12" stroke="#FFFFFF" stroke-opacity=".25"/><text x="234" y="26" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">NAWAKSTUDIO</text>
-  <rect x="319" width="132" height="40" rx="20" fill="#FFFFFF" fill-opacity=".12" stroke="#FFFFFF" stroke-opacity=".25"/><text x="385" y="26" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">NAWAKVOICE</text>
- </g>
- <text x="2" y="330" font-family="Inter,Arial,sans-serif" font-size="15" fill="#B9C6F2">ANDROID 17 • WEB PWA • MATERIAL 3 EXPRESSIVE</text>
-</g>
-<g filter="url(#shadow)" transform="translate(760 48) rotate(5 170 170)">
- <rect width="300" height="342" rx="34" fill="#F7F8FF" stroke="#FFFFFF" stroke-width="6"/>
- <rect x="16" y="16" width="268" height="310" rx="23" fill="#EEF0FA"/>
- <rect x="110" y="7" width="80" height="12" rx="6" fill="#CDD1E5"/>
- <text x="38" y="58" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="800" fill="#20294D">Hai, Nawak!</text>
- <text x="38" y="79" font-family="Inter,Arial,sans-serif" font-size="10" fill="#707A9B">Apa yang ingin kamu kerjakan?</text>
- <rect x="32" y="99" width="236" height="74" rx="17" fill="#DCD7FF"/>
- <circle cx="62" cy="136" r="17" fill="url(#violet)"/><path d="M55 135 Q62 127 69 135" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/><circle cx="57" cy="130" r="2" fill="#FFFFFF"/><circle cx="67" cy="130" r="2" fill="#FFFFFF"/>
- <text x="91" y="128" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="800" fill="#38316E">NawakNgobrol</text><text x="91" y="146" font-family="Inter,Arial,sans-serif" font-size="9" fill="#5C5687">Ask, create, explore</text>
- <rect x="32" y="187" width="110" height="92" rx="15" fill="#FFFFFF"/><rect x="154" y="187" width="114" height="92" rx="15" fill="#FFFFFF"/>
- <rect x="47" y="203" width="27" height="27" rx="9" fill="#D7EFFF"/><path d="M54 216h13M60 209v14" stroke="#438BD1" stroke-width="2" stroke-linecap="round"/>
- <text x="47" y="250" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="800" fill="#303B61">Studio</text><text x="47" y="265" font-family="Inter,Arial,sans-serif" font-size="8" fill="#77809D">Build projects</text>
- <circle cx="177" cy="216" r="13" fill="#E4DEFF"/><path d="M172 216h10M177 211v10" stroke="#8068D8" stroke-width="2" stroke-linecap="round"/>
- <text x="170" y="250" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="800" fill="#303B61">Voice</text><text x="170" y="265" font-family="Inter,Arial,sans-serif" font-size="8" fill="#77809D">Speak naturally</text>
- <rect x="32" y="291" width="236" height="21" rx="10" fill="#D9DDF0"/>
-</g>
-<g transform="translate(1080 270)"><circle r="48" fill="url(#violet)" opacity=".95"/><path d="M-18 -4 Q0 -25 18 -4 Q0 18 -18 -4Z" fill="#FFFFFF" opacity=".95"/><circle cx="-7" cy="-3" r="3" fill="#4D438C"/><circle cx="7" cy="-3" r="3" fill="#4D438C"/></g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="t d">
+<title id="t">NawakAi — Your AI workspace, all in one</title><desc id="d">Official NawakAi Android 17 Material 3 Expressive banner with unified AI workspace preview.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#121B35"/><stop offset=".52" stop-color="#253B6A"/><stop offset="1" stop-color="#51477D"/></linearGradient><linearGradient id="mint"><stop stop-color="#91E4D2"/><stop offset="1" stop-color="#AFC5FF"/></linearGradient><filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#080D22" flood-opacity=".4"/></filter></defs>
+<rect width="1200" height="440" rx="34" fill="url(#bg)"/><circle cx="1060" cy="35" r="240" fill="#AFC5FF" opacity=".11"/><circle cx="1120" cy="410" r="190" fill="#8FE0D3" opacity=".10"/><path d="M0 365 C210 280 370 480 590 365 S930 270 1200 365" fill="none" stroke="#FFFFFF" stroke-opacity=".13" stroke-width="2"/>
+<g transform="translate(76 72)"><rect width="10" height="50" rx="5" fill="url(#mint)"/><text x="30" y="42" font-family="Inter,Arial,sans-serif" font-size="62" font-weight="800" letter-spacing="-2.5" fill="#FFFFFF">NawakAi</text><text x="2" y="99" font-family="Inter,Arial,sans-serif" font-size="21" font-weight="800" letter-spacing="1.5" fill="#C9D6FF">YOUR AI WORKSPACE, ALL IN ONE.</text><text x="2" y="157" font-family="Inter,Arial,sans-serif" font-size="20" fill="#E7ECFF">Satu ruang untuk ngobrol, berkarya,</text><text x="2" y="187" font-family="Inter,Arial,sans-serif" font-size="20" fill="#E7ECFF">dan beraksi bersama AI.</text>
+<g transform="translate(0 226)"><rect width="160" height="39" rx="20" fill="#FFFFFF" fill-opacity=".13" stroke="#FFFFFF" stroke-opacity=".22"/><text x="80" y="25" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">ANDROID 17</text><rect x="172" width="190" height="39" rx="20" fill="#FFFFFF" fill-opacity=".13" stroke="#FFFFFF" stroke-opacity=".22"/><text x="267" y="25" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">MATERIAL 3 EXPRESSIVE</text></g>
+<text x="2" y="326" font-family="Inter,Arial,sans-serif" font-size="15" fill="#C2CDEB">ANDROID APP • WEB PWA • UNIFIED AI WORKSPACE</text></g>
+<g filter="url(#shadow)" transform="translate(770 35) rotate(5 165 180)"><rect width="300" height="368" rx="40" fill="#F6F7FC" stroke="#FFFFFF" stroke-width="6"/><rect x="16" y="16" width="268" height="336" rx="27" fill="#EEF0F8"/><rect x="112" y="7" width="76" height="12" rx="6" fill="#CDD3E4"/><text x="38" y="61" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="800" fill="#263354">Hai, Nawak!</text><text x="38" y="84" font-family="Inter,Arial,sans-serif" font-size="11" fill="#74809E">Apa yang ingin kamu kerjakan?</text><rect x="32" y="105" width="236" height="82" rx="20" fill="#DCDFFF"/><circle cx="62" cy="146" r="18" fill="#8D9CF4"/><circle cx="56" cy="143" r="3" fill="#FFFFFF"/><circle cx="68" cy="143" r="3" fill="#FFFFFF"/><path d="M55 152q7 7 14 0" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/><text x="92" y="139" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="800" fill="#343B71">NawakNgobrol</text><text x="92" y="157" font-family="Inter,Arial,sans-serif" font-size="10" fill="#5E6797">Ask, create, explore</text><rect x="32" y="201" width="108" height="76" rx="17" fill="#FFFFFF"/><rect x="160" y="201" width="108" height="76" rx="17" fill="#FFFFFF"/><rect x="48" y="216" width="28" height="28" rx="9" fill="#DCEBFF"/><path d="M55 230h14m-7-7v14" stroke="#477DC0" stroke-width="2" stroke-linecap="round"/><circle cx="185" cy="230" r="14" fill="#E4DEFF"/><path d="M179 230h12m-6-6v12" stroke="#8068D8" stroke-width="2" stroke-linecap="round"/><text x="48" y="260" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="800" fill="#34405F">Studio</text><text x="176" y="260" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="800" fill="#34405F">Voice</text><rect x="32" y="292" width="236" height="38" rx="19" fill="#D9DDF0"/></g>
+<g transform="translate(1090 276)"><circle r="47" fill="#AFC5FF" opacity=".95"/><path d="M-18 -4Q0 -25 18 -4Q0 18 -18 -4Z" fill="#FFFFFF"/><circle cx="-7" cy="-3" r="3" fill="#51477D"/><circle cx="7" cy="-3" r="3" fill="#51477D"/></g></svg>
