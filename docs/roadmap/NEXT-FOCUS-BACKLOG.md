@@ -45,10 +45,6 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.47-beta / Buil
 - **Masalah:** distribusi saat ini GitHub Releases + OTA + PWA; publikasi Google Play belum dilakukan.
 - **Kriteria selesai:** signing rilis Play, listing, dan review Google selesai — atau keputusan resmi menunda dengan alasan tercatat.
 
-### 7. Pengerasan mesin penalaran
-
-- Chat ringan `fast_agent` belum memakai memori opt-in.
-
 ### 8. Perapihan repository (berjalan)
 
 - Langkah 1–2 (wording dokumen + roadmap) selesai pada perubahan ini.

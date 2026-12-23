@@ -63,16 +63,32 @@ see the last cached state rather than another instance's newer writes.
 | `DELETE /memory` | clear-all → `{ ok, cleared, enabled, storage }`; allowed while consent off |
 | `POST /memory/search` | `{ query }` → `{ enabled, storage, items }` (top 5, empty while off) |
 
-## Orchestrator
+## Orchestrator and light chat
 
-`runMultiAgentOrchestrator` awaits `retrieveOptInMemories(userId, prompt, 3)`
-unless `options.useMemory === false`; consent is re-checked inside
-`retrieveOptInMemories`, so a revoked user never contributes memory context
-even if a client still sends `useMemory: true`.
+All chat surfaces share `buildOptInMemoryBlock` in `server/memoryStore.ts`
+(max 3 relevant items, max 1200 characters of item text, TF-cosine
+relevance filter; retrieval failure degrades to no context and never
+fails the chat):
+
+- `runMultiAgentOrchestrator` (Mode Berpikir, Studio, Voice heavy paths)
+  enables it unless `options.useMemory === false`.
+- Light `fast_agent` chat (`POST /chat/completions` and `/chat/stream`)
+  enables it only when the client sends `options.useMemory === true`
+  (the Settings opt-in toggle) **and** the request is authenticated;
+  guests/anon never receive memory context. Responses carry
+  `usedMemoryCount`.
+
+Consent is re-checked inside `retrieveOptInMemories`, so a revoked user
+never contributes memory context even if a client still sends
+`useMemory: true`. There is no automatic memory extraction/write on any
+chat path; items are created only through the explicit `POST /memory`
+API.
 
 ## Tests
 
 `server/__tests__/memoryOptIn.test.ts` covers: consent-off rejection/empty
 list/empty retrieve, opt-in add/list/update/retrieve relevance, revoke
 blocking while retaining items, clear while off, honest `storage: 'memory'`
-reporting when Supabase is unconfigured, and per-user isolation.
+reporting when Supabase is unconfigured, per-user isolation, and the
+light-chat memory block (enabled+consent only, guest/revoked empty,
+count/char caps, retrieval-failure degradation).

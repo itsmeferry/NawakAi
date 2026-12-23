@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { retrieveOptInMemories } from './memoryStore.ts';
+import { buildOptInMemoryBlock } from './memoryStore.ts';
 import { generateChatCompletion } from './omnirouteClient.ts';
 import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
 import {
@@ -546,22 +546,20 @@ export async function runMultiAgentOrchestrator(params: {
 
   // Opt-in Memory Agent (never reads unless user explicitly opted in)
   const tMem = Date.now();
-  const memories =
-    params.options?.useMemory === false
-      ? []
-      : await retrieveOptInMemories(params.userId, params.prompt, 3);
-  if (memories.length > 0) {
+  const memory = await buildOptInMemoryBlock({
+    userId: params.userId,
+    query: params.prompt,
+    enabled: params.options?.useMemory !== false,
+  });
+  if (memory.count > 0) {
     trace.push({
       agent: 'Memory & Context Agent',
-      action: `Menyertakan ${memories.length} konteks memory opt-in.`,
+      action: `Menyertakan ${memory.count} konteks memory opt-in.`,
       status: 'done',
       durationMs: Math.max(1, Date.now() - tMem),
     });
   }
-  const memoryBlock =
-    memories.length > 0
-      ? `\n\n[Konteks preferensi pengguna opt-in:\n${memories.map((m) => `- ${m.content}`).join('\n')}]`
-      : '';
+  const memoryBlock = memory.block;
 
   const approvalSuffix = requiresApproval
     ? '\n\nCatatan persetujuan: aksi berdampak tinggi ini memerlukan persetujuan eksplisit Anda sebelum dijalankan. Saya belum mengeksekusinya.'
@@ -615,7 +613,7 @@ export async function runMultiAgentOrchestrator(params: {
           ? fastFinal.output
           : `${fastFinal.output}${approvalSuffix}`,
       routeSource: res.routeSource,
-      usedMemoryCount: memories.length,
+      usedMemoryCount: memory.count,
       appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
       trace,
     };
@@ -785,7 +783,7 @@ export async function runMultiAgentOrchestrator(params: {
         : `${finalized.output}${approvalSuffix}`,
     citations,
     routeSource,
-    usedMemoryCount: memories.length,
+    usedMemoryCount: memory.count,
     appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
     trace,
   };
