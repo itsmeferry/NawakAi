@@ -34,6 +34,15 @@ Backend dan orkestrasi produksi (BFF Control Plane, dokumen/gambar/riset server-
 - **Fallback riset Bing RSS** tanpa kunci API dengan sitasi asli dan locale Indonesia (PR #36–#37). Terverifikasi live: `@RisetWeb` menjawab dengan 5 sitasi sumber Indonesia.
 - Audit `@skill` produksi: 7 dari 8 sehat; hanya `@BuatVideo` yang belum punya provider render.
 
+## Pengerasan mesin penalaran & perapihan repo (2026-12-23, PR #38–#51)
+
+- **Perapihan repo** (PR #38–#41) — label prototype/demo/phase-1 dihapus dari dokumen aktif, `demoData.ts` menjadi `appData.ts`, dokumen lama diarsipkan ke `docs/archive/`, direktori klien direname menjadi `web/` (Render Build Command disesuaikan owner, deploy terverifikasi live).
+- **Verifier benar-benar memblokir** (PR #47) — output berbahaya/placeholder/bocor istilah internal diganti teks aman; output terdegradasi (sitasi/struktur lemah) dikirim dengan catatan QA terlihat.
+- **NawakVoice sebagian lewat BFF** (PR #48) — suara ringan tetap jalur cepat; perbandingan/riset masuk Mode Berpikir/riset BFF dengan ringkasan lisan dan fallback jujur.
+- **Presedensi intent + canvas/learning** (PR #49) — satu urutan prioritas klien+server; heuristik canvas/learning terdeteksi tanpa skill aktif.
+- **Chat ringan + memori opt-in** (PR #50) — `fast_agent` memakai memori hanya bila login, toggle opt-in menyala, dan consent server aktif.
+- Rilis **v0.11.48-beta / Build 81** (PR #51). Verifikasi: klien 72/72, server 69/69, eval 38/38.
+
 ## Belum tercapai
 
 Lihat [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md): provider render video, aktivasi akun upstream OmniRoute (atau gateway sendiri), migrasi 004 untuk share links permanen, uji HP fisik menyeluruh, dan Play Store signing/publikasi.
