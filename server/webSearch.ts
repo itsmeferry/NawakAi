@@ -88,7 +88,7 @@ async function runBingRssResearch(params: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const url = `https://www.bing.com/search?format=rss&q=${encodeURIComponent(params.query)}`;
+    const url = `https://www.bing.com/search?format=rss&cc=ID&setlang=id-ID&mkt=id-ID&q=${encodeURIComponent(params.query)}`;
     const res = await fetch(url, {
       headers: {
         'User-Agent':
