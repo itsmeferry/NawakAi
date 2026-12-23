@@ -45,8 +45,8 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.48-beta / Buil
 - **Masalah:** distribusi saat ini GitHub Releases + OTA + PWA; publikasi Google Play belum dilakukan.
 - **Kriteria selesai:** signing rilis Play, listing, dan review Google selesai — atau keputusan resmi menunda dengan alasan tercatat.
 
-### 8. Perapihan repository (berjalan)
+### 7. Kebersihan branch & Dependabot
 
-- Langkah 1–2 (wording dokumen + roadmap) selesai pada perubahan ini.
-- Berikutnya: rename direktori klien web `web/` → `web/` (memerlukan penyesuaian CI, Capacitor, `server.ts`, dan konfigurasi deploy Render secara bersamaan).
+- Branch ter-merge dibersihkan owner pada 2026-12-23 (tersisa `main`, branch Dependabot ber-PR terbuka, PR #13, dan branch blueprint).
+- **Keputusan yang dibutuhkan:** aktifkan "Automatically delete head branches" di Settings repo agar branch ter-merge terhapus sendiri; tinjau PR Dependabot lama yang masih menunjuk path `prototype/phase-1-web` (tutup agar dibuat ulang ke `web/`).
 - Kunci penyimpanan lokal pengguna (`nawakai_vnext_phase1_v5`) adalah nama legacy internal dan **tidak** diganti tanpa migrasi eksplisit, agar data pengguna tidak hilang.
