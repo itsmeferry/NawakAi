@@ -325,7 +325,9 @@ export const TasksView: React.FC = () => {
                     >
                       {selectedTask.executionMode === 'agentic_full'
                         ? 'Jalur Agen Penuh'
-                        : 'Jalur Cepat'}
+                        : selectedTask.executionMode === 'thinking_agent'
+                          ? 'Jalur Berpikir'
+                          : 'Jalur Cepat'}
                     </span>
                   )}
                 </div>
