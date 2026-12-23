@@ -553,9 +553,16 @@ export const VoiceView: React.FC = () => {
         if (!mountedRef.current || abortCtrl.signal.aborted) return;
 
         const finalReply = result.fullText || assistantSpeech;
+        const transcriptReply = result.transcriptNote
+          ? `${finalReply}\n\n${result.transcriptNote}`
+          : finalReply;
         setAssistantSpeech(finalReply);
         setTranscriptTurns((prev) =>
-          prev.map((turn) => (turn.id === assistantTurnId ? { ...turn, text: finalReply } : turn))
+          prev.map((turn) =>
+            turn.id === assistantTurnId
+              ? { ...turn, text: transcriptReply, routeLabel: result.routeLabel }
+              : turn
+          )
         );
 
         voiceConvIdRef.current = saveVoiceExchangeToHistory({
@@ -1566,6 +1573,7 @@ export const VoiceView: React.FC = () => {
                               className="text-[11px] font-semibold"
                             >
                               {activePersona.label}
+                              {turn.routeLabel ? ` · ${turn.routeLabel}` : ''}
                             </span>
                             <span
                               style={{ color: surfacePalette.muted }}

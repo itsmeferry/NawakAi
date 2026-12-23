@@ -261,10 +261,12 @@ import {
   NAWAKAI_THEME_VERSION,
 } from '../theme/tokens';
 import {
+  decideVoiceRoute,
   detectVoiceMcpAction,
   extractSpeakableChunks,
   getVoicePersonaConfig,
   getVoicePresetConfig,
+  summarizeForSpeech,
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
@@ -1480,5 +1482,64 @@ describe('NawakAi memori pribadi opt-in', () => {
     assert.equal(isMemoryEligibleSession(user('guest', false)), false);
     assert.equal(isMemoryEligibleSession(null), false);
     assert.equal(isMemoryEligibleSession(undefined), false);
+  });
+});
+
+
+describe('NawakVoice penyatuan sebagian router/BFF', () => {
+  it('keeps greetings and light questions on the fast direct voice path', () => {
+    for (const text of [
+      'Halo nawak, apa kabar hari ini?',
+      'Jam berapa sekarang?',
+      'Hitung 2+2 berapa?',
+      'sebaiknya makan nasi atau mie malam ini?',
+    ]) {
+      const route = decideVoiceRoute(text);
+      assert.equal(route.path, 'direct_fast', text);
+      assert.equal(route.executionMode, 'fast_agent', text);
+    }
+  });
+
+  it('routes comparison/decision voice prompts to BFF thinking_agent', () => {
+    const route = decideVoiceRoute(
+      'Bandingkan kelebihan dan kekurangan sewa atau beli rumah, mana yang lebih baik untuk 5 tahun ke depan?'
+    );
+    assert.equal(route.path, 'bff_thinking');
+    assert.equal(route.executionMode, 'thinking_agent');
+    assert.match(route.label, /Mode Berpikir/);
+  });
+
+  it('routes research voice prompts to the BFF research path', () => {
+    for (const text of [
+      'Riset berita terbaru soal harga beras minggu ini',
+      '@RisetWeb carikan info terbaru subsidi motor listrik',
+      'Cari di web sumber terbaru tentang baterai solid state',
+    ]) {
+      const route = decideVoiceRoute(text);
+      assert.equal(route.path, 'bff_research', text);
+      assert.equal(route.executionMode, 'agentic_full', text);
+    }
+  });
+
+  it('honors explicit spoken/text thinking cues', () => {
+    for (const text of [
+      '@Berpikir nasi atau mie?',
+      'Mode berpikir, apakah membuka kedai kopi kedua layak?',
+      'Pikirkan dulu, resign sekarang atau bertahan?',
+    ]) {
+      const route = decideVoiceRoute(text);
+      assert.equal(route.path, 'bff_thinking', text);
+      assert.equal(route.executionMode, 'thinking_agent', text);
+    }
+  });
+
+  it('summarizes long BFF output for speech while keeping it bounded', () => {
+    const long = Array.from({ length: 12 }, (_, i) =>
+      `Kalimat analisis nomor ${i + 1} menjelaskan pertimbangan biaya, risiko, dan manfaat jangka panjang secara cukup rinci.`
+    ).join(' ');
+    const spoken = summarizeForSpeech(long);
+    assert.equal(spoken.length < long.length, true);
+    assert.match(spoken, /Detail lengkapnya ada di transkrip\./);
+    assert.equal(summarizeForSpeech('Jawaban singkat.'), 'Jawaban singkat.');
   });
 });

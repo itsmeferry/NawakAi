@@ -11,7 +11,12 @@ import type {
   VoicePresetConfig,
   VoicePresetId,
 } from '../types/nawakai';
-import { generateLocalAssistantPayload } from './intentRouter';
+import {
+  decideNgobrolDispatch,
+  generateLocalAssistantPayload,
+  type ExecutionMode,
+} from './intentRouter';
+import { bffClient } from './bffClient';
 import { MCP_TOOLS_CATALOG } from './omniRouteMcp';
 import {
   loadOmniRouteConfigFromStorage,
@@ -160,6 +165,92 @@ export function extractSpeakableChunks(
   }
 
   return { chunks, remainder: working };
+}
+
+/**
+ * Penyatuan sebagian NawakVoice dengan router/BFF NawakNgobrol.
+ *
+ * Latensi suara tetap prioritas: sapaan dan pertanyaan ringan memakai
+ * jalur stream langsung yang sudah ada (TTFA rendah). Hanya prompt
+ * berisyarat Mode Berpikir, riset web, atau cue eksplisit
+ * (@Berpikir / "mode berpikir" / "pikirkan dulu") yang diarahkan ke
+ * orchestrator BFF agar melewati planner, prompt template, dan
+ * verifier yang sama dengan NawakNgobrol. Keputusan ini murni dan
+ * teruji; kegagalan BFF jatuh kembali ke jalur langsung.
+ */
+export type VoiceRoutePath = 'direct_fast' | 'bff_thinking' | 'bff_research';
+
+export interface VoiceRouteDecision {
+  path: VoiceRoutePath;
+  executionMode: ExecutionMode;
+  /** Label jujur jalur yang dipakai, ditampilkan di transkrip. */
+  label: string;
+  reason: string;
+}
+
+const VOICE_EXPLICIT_THINKING_PATTERN =
+  /(@(?:berpikir|thinking)\b|\bmode berpikir\b|\bberpikir dulu\b|\bpikirkan dulu\b|\bthinking mode\b)/i;
+
+const VOICE_RESEARCH_PATTERN =
+  /(@risetweb\b|\briset(?: mendalam| web)?\b|\bdeep research\b|\bcari di web\b|\bcarikan\s+(?:info|informasi|berita|referensi|sumber)\b|\bberita terbaru\b|\binfo(?:rmasi)? terbaru\b|\bsumber terbaru\b|\breferensi valid\b|\bbandingkan berita\b)/i;
+
+export function decideVoiceRoute(prompt: string): VoiceRouteDecision {
+  const text = prompt.trim();
+  if (VOICE_RESEARCH_PATTERN.test(text)) {
+    return {
+      path: 'bff_research',
+      executionMode: 'agentic_full',
+      label: 'Riset Web · BFF',
+      reason: 'Prompt suara berisyarat riset web diarahkan ke orchestrator BFF agar bersitasi dan terverifikasi.',
+    };
+  }
+  if (VOICE_EXPLICIT_THINKING_PATTERN.test(text)) {
+    return {
+      path: 'bff_thinking',
+      executionMode: 'thinking_agent',
+      label: 'Mode Berpikir · BFF',
+      reason: 'Cue eksplisit Mode Berpikir dari suara/teks dihormati lewat orchestrator BFF.',
+    };
+  }
+  const dispatch = decideNgobrolDispatch({ prompt: text });
+  if (dispatch.route === 'orchestrator_thinking') {
+    return {
+      path: 'bff_thinking',
+      executionMode: 'thinking_agent',
+      label: 'Mode Berpikir · BFF',
+      reason: 'Prompt suara berisyarat analisis/perbandingan memakai router yang sama dengan NawakNgobrol.',
+    };
+  }
+  return {
+    path: 'direct_fast',
+    executionMode: 'fast_agent',
+    label: 'Suara Cepat',
+    reason: 'Prompt ringan tetap jalur stream suara langsung demi latensi.',
+  };
+}
+
+/**
+ * Ringkasan lisan dari jawaban BFF yang bisa panjang/terstruktur:
+ * transkrip menampilkan teks penuh, TTS hanya membacakan inti awal
+ * (kesimpulan lebih dulu diminta di prompt) maksimal ~5 kalimat.
+ */
+export function summarizeForSpeech(fullText: string, maxChars = 620): string {
+  const cleaned = cleanSpeechChunk(
+    fullText
+      .replace(/^#{1,6}\s+.*$/gm, ' ')
+      .replace(/^\s*[-*+]\s+/gm, '')
+      .replace(/\n{2,}/g, '. ')
+      .replace(/\n/g, ' ')
+  );
+  if (cleaned.length <= maxChars) return cleaned;
+  const sentences = cleaned.match(/[^.!?]+[.!?]+/g) ?? [cleaned];
+  let out = '';
+  for (const sentence of sentences) {
+    if (out && (out.length + sentence.length > maxChars || out.split(/[.!?]+/).filter(Boolean).length >= 5)) break;
+    out += sentence;
+  }
+  const summary = (out || cleaned.slice(0, maxChars)).trim();
+  return `${summary} Detail lengkapnya ada di transkrip.`;
 }
 
 export interface VoiceMcpActionMatch {
@@ -432,7 +523,13 @@ export async function streamVoiceReply(params: {
   signal: AbortSignal;
   onDelta: (fullText: string, delta: string) => void;
   onSentenceChunk: (chunk: string) => void;
-}): Promise<{ fullText: string; routeSource: RouteSource; routeLabel: string }> {
+}): Promise<{
+  fullText: string;
+  routeSource: RouteSource;
+  routeLabel: string;
+  /** Catatan jujur khusus transkrip (tidak dibacakan), mis. fallback BFF. */
+  transcriptNote?: string;
+}> {
   const persona = getVoicePersonaConfig(params.personaId);
   const stored = loadOmniRouteConfigFromStorage();
   const omniEnabled = params.settings.omniRouteEnabled ?? stored.enabled;
@@ -487,6 +584,64 @@ export async function streamVoiceReply(params: {
       params.onSentenceChunk(chunk);
     }
   };
+
+  // 0. Jalur BFF untuk Mode Berpikir / riset: router yang sama dengan
+  // NawakNgobrol, prompt template + verifier server. Prompt ringan
+  // tidak menyentuh cabang ini sehingga TTFA suara tidak berubah.
+  const voiceRoute = decideVoiceRoute(params.prompt);
+  let bffFallbackNote: string | undefined;
+  if (voiceRoute.path !== 'direct_fast' && !params.signal.aborted) {
+    const timeoutCtrl = new AbortController();
+    const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
+    params.signal.addEventListener('abort', onExternalAbort, { once: true });
+    // Batas suara lebih ketat dari timeout BFF umum: lewat 30 detik,
+    // lebih baik jatuh ke jalur langsung daripada membiarkan hening.
+    const bffTimer = window.setTimeout(() => timeoutCtrl.abort(new Error('Voice BFF timeout')), 30_000);
+    try {
+      const spokenInstruction =
+        '[NawakVoice] Pengguna berbicara lewat suara. Jawab dengan kesimpulan/inti lebih dulu, ringkas dan alami untuk dibacakan (sekitar 100-140 kata), tanpa tabel dan tanpa membacakan URL; sitasi tetap cantumkan di teks bila riset.\n\n';
+      const result = await bffClient.runOrchestrator(
+        {
+          prompt: spokenInstruction + params.prompt.trim(),
+          mode: voiceRoute.path === 'bff_research' ? 'research' : 'voice',
+          executionMode: voiceRoute.executionMode,
+          conversationHistory: params.history.slice(-6),
+          activeAgents:
+            voiceRoute.path === 'bff_research'
+              ? ['Intent Analyst', 'Planner', 'Research Agent', 'QA Reviewer']
+              : ['Voice Interface Agent', 'Intent Analyst', 'Planner', 'Ngobrol Specialist', 'QA Reviewer'],
+          options: {
+            useMemory: Boolean(params.settings.memoryOptIn),
+            maxAgentLoops: voiceRoute.path === 'bff_research' ? 3 : 2,
+            preferLowLatency: true,
+          },
+        },
+        timeoutCtrl.signal
+      );
+      const fullText = (result.output || '').trim();
+      if (fullText) {
+        params.onDelta(fullText, fullText);
+        const spoken = summarizeForSpeech(fullText);
+        const { chunks, remainder } = extractSpeakableChunks(spoken, true);
+        for (const chunk of [...chunks, ...(remainder ? [remainder] : [])]) {
+          if (params.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          params.onSentenceChunk(chunk);
+        }
+        return {
+          fullText,
+          routeSource: 'bff',
+          routeLabel: voiceRoute.label,
+        };
+      }
+      bffFallbackNote = `Catatan: jalur ${voiceRoute.label} mengembalikan jawaban kosong, jadi jawaban ini dari jalur suara cepat.`;
+    } catch (err) {
+      if (params.signal.aborted) throw err;
+      bffFallbackNote = `Catatan: jalur ${voiceRoute.label} tidak terjangkau, jadi jawaban ini dari jalur suara cepat.`;
+    } finally {
+      window.clearTimeout(bffTimer);
+      params.signal.removeEventListener('abort', onExternalAbort);
+    }
+  }
 
   const endpoints = normalizeOmniRouteEndpoints(baseUrl);
   const keys = parseApiKeys(apiKey);
@@ -557,7 +712,8 @@ export async function streamVoiceReply(params: {
             return {
               fullText: accumulated.trim(),
               routeSource: 'omniroute',
-              routeLabel: `Smart Stream (${decision.comboTier})`,
+              routeLabel: `Suara Cepat · Smart Stream (${decision.comboTier})`,
+              transcriptNote: bffFallbackNote,
             };
           }
         }
@@ -605,7 +761,8 @@ export async function streamVoiceReply(params: {
           return {
             fullText: accumulated.trim(),
             routeSource: 'gemini-direct',
-            routeLabel: 'Gemini Direct Stream',
+            routeLabel: 'Suara Cepat · Gemini Direct Stream',
+          transcriptNote: bffFallbackNote,
           };
         }
       }
@@ -645,7 +802,8 @@ export async function streamVoiceReply(params: {
   return {
     fullText: accumulated.trim(),
     routeSource: 'local-offline',
-    routeLabel: 'NawakVoice Mode Lokal',
+    routeLabel: 'Suara Cepat · Mode Lokal',
+    transcriptNote: bffFallbackNote,
   };
 }
 
