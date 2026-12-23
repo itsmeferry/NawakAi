@@ -26,6 +26,19 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.44-beta] - 2026-12-23
+
+### Added
+- **Mode Berpikir (`thinking_agent`)**: Mode penalaran di antara `fast_agent` dan `agentic_full` untuk perbandingan, keputusan, dan perhitungan, dapat dipicu isyarat analisis atau `@Berpikir`, kini tersambung end-to-end dari NawakNgobrol ke orchestrator BFF (Penyusunan rencana → Eksekusi jawaban → Pemeriksaan hasil, maks 3 loop, tanpa riset web panjang). Chat ringan tetap `fast_agent`; Studio, riset mendalam, dan aksi berdampak tinggi tetap `agentic_full` dengan catatan persetujuan.
+- **Skill Registry Tunggal & Dipakai Runtime**: 14 skill bawaan kini bersumber dari `skillRegistry.ts` dengan metadata intent, mode bawaan, surface, dan template; menekan "Gunakan Skill" membuat pesan berikutnya mengikuti metadata tersebut. Tool mode/@mention eksplisit tetap menang.
+- **Verifier Terstruktur & Eval Per Intent/Mode**: Pemeriksaan hasil menolak keluaran kosong, pola kredensial, placeholder belum selesai, dan istilah internal; eval luring mencakup 10 intent, 3 mode, dan kasus verifier.
+
+### Changed
+- **Planner LLM Bersyarat**: Chat ringan dan intent yang jelas tidak lagi memanggil planner LLM, sehingga cukup 1 panggilan model untuk menjawab; planner tetap jalan untuk prompt kabur, rujukan riwayat, lampiran generik, bahasa daerah/Walikan/typo pekat, dan prompt panjang. Template otomatis memakai ambang skor dan dipilih sekali.
+- **Satu Transport Teks NawakNgobrol**: Jawaban teks kini tunggal lewat BFF `/chat/completions`; cabang gateway langsung dari HP/web dan proxy dihapus dari jalur teks Ngobrol. NawakVoice tetap langsung demi latensi suara.
+- **Label Tahap Jujur**: Tampilan tahap memakai nama nyata (Analisis maksud, Koordinasi, Penyusunan rencana, Eksekusi jawaban/kode, Pencarian web, Konteks & memori, Pemeriksaan hasil, Antarmuka suara) dan Nawak Clone disebut 11 aspek panduan; id peran internal tidak berubah.
+- **Memori Pribadi (Opt-In) Tersambung**: Toggle di Pengaturan → Privasi (bawaan mati, perlu login), endpoint memori wajib autentikasi, mematikan izin memblokir pemakaian, dan memori dapat dilihat/dihapus dari aplikasi. Penyimpanan persisten memakai migrasi `server/db/migrations/005_user_memory.sql` yang **perlu dijalankan manual di Supabase SQL Editor**; sebelum itu server melaporkan mode penyimpanan sementara secara jujur.
+
 ## [0.11.43-beta] - 2026-12-20
 
 ### Fixed & Improved (Audit Fix Pass — Build 76)
