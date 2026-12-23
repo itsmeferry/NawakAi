@@ -218,7 +218,7 @@ export type LightTaskSubtype =
   | 'draft_copy'
   | 'translate_polish'
   | 'brainstorm';
-export type RouteSource = 'omniroute' | 'gemini-direct' | 'local-offline';
+export type RouteSource = 'omniroute' | 'gemini-direct' | 'local-offline' | 'bff';
 
 export interface ThinkingStep {
   id: string;
@@ -411,6 +411,8 @@ export interface VoiceTranscriptTurn {
   role: 'user' | 'assistant';
   text: string;
   createdAt: string;
+  /** Label jujur jalur jawaban (Suara Cepat / Mode Berpikir · BFF / Riset Web · BFF). */
+  routeLabel?: string;
 }
 
 export interface VoiceActionCardData {

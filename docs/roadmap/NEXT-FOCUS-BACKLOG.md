@@ -47,7 +47,6 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.47-beta / Buil
 
 ### 7. Pengerasan mesin penalaran
 
-- NawakVoice masih implementasi chat paralel (tanpa router/prompt BFF dan Mode Berpikir) demi latensi; satukan sebagian bila latensi tetap aman.
 - Tabrakan intent antar-lapis dan intent `canvas`/`learning` yang belum diproduksi heuristik perlu dirapikan.
 - Chat ringan `fast_agent` belum memakai memori opt-in.
 
