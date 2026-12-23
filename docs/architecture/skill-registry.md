@@ -5,7 +5,7 @@ menjaganya tetap sinkron dengan penalaran server serta template prompt.
 
 ## Sumber tunggal
 
-`prototype/phase-1-web/src/data/skillRegistry.ts` adalah sumber tunggal
+`web/src/data/skillRegistry.ts` adalah sumber tunggal
 untuk skill bawaan. File itu memuat:
 
 - `SKILLS_CATALOG` — katalog skill yang tampil di aplikasi, termasuk
@@ -19,7 +19,7 @@ untuk skill bawaan. File itu memuat:
 - `SKILL_REASONING_INTENTS` dan `SKILL_EXECUTION_MODES` — daftar nilai
   yang sah untuk intent dan mode.
 
-`prototype/phase-1-web/src/data/appData.ts` hanya meneruskan
+`web/src/data/appData.ts` hanya meneruskan
 (`re-export`) `SKILLS_CATALOG` dan `NAWAK_CLONE_SUBSKILLS` dari registry
 demi kompatibilitas pemanggil lama. Kode baru sebaiknya mengimpor
 langsung dari `skillRegistry.ts`, seperti `AppContext.tsx` dan test
@@ -69,7 +69,7 @@ di `server/promptEngine.ts`; di kode nilainya `null`, bukan slug kosong.
 Tiga tempat berikut harus berubah dalam satu perubahan yang sama bila
 salah satunya berubah:
 
-1. `prototype/phase-1-web/src/data/skillRegistry.ts` — katalog,
+1. `web/src/data/skillRegistry.ts` — katalog,
    metadata intent/mode, dan slug template.
 2. `server/reasoningEngine.ts` — daftar `ReasoningIntent` di server.
 3. `server/promptEngine.ts` — template kurasi dan slug-nya.
@@ -77,7 +77,7 @@ salah satunya berubah:
 Menambah skill bawaan berarti: tambahkan entri katalog dan metadata di
 registry, pastikan intent-nya ada di server, dan isi `templateSlug`
 hanya bila template-nya benar-benar ada. Test registry di
-`prototype/phase-1-web/src/__tests__/reasoningAndRouting.test.ts`
+`web/src/__tests__/reasoningAndRouting.test.ts`
 memeriksa keunikan `id`, kelengkapan metadata, kesahihan intent dan
 mode, serta keberadaan skill Bahasa Daerah & Walikan.
 
@@ -86,7 +86,7 @@ mode, serta keberadaan skill Bahasa Daerah & Walikan.
 Skill bawaan yang dipilih lewat "Gunakan Skill" menjadi `activeSkillId`
 di aplikasi dan memengaruhi dispatch pesan berikutnya melalui
 `resolveActiveSkillDispatch()` + `resolveNgobrolRoute()`
-(`prototype/phase-1-web/src/services/ngobrolRoute.ts`, satu pintu
+(`web/src/services/ngobrolRoute.ts`, satu pintu
 keputusan tier/workflow, mode, dan skill untuk NawakNgobrol):
 
 - `reasoningIntent` diteruskan ke planner server sebagai `activeSkill`

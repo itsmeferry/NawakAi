@@ -159,9 +159,9 @@ Seluruh perubahan UI/UX pada **NawakAi** wajib menjamin kesamaan visual dan peri
    - `isVerticalScrollBarEnabled = false` dan `isHorizontalScrollBarEnabled = false` serta `overScrollMode = View.OVER_SCROLL_NEVER` wajib aktif agar scrollbar native Android maupun efek stretch/glow tidak merusak tata letak CSS.
    - `textZoom = 100`, `setSupportZoom(false)`, `builtInZoomControls = false`, `displayZoomControls = false` mengunci skala font & viewport 1:1 terhadap perangkat.
    - Pada Android 13+ (`Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU`), `isAlgorithmicDarkeningAllowed = false` wajib aktif agar sistem operasi tidak menimpa token warna Material You / tema NawakAi.
-2. **CSS Viewport & Scrollbar Parity (`prototype/phase-1-web/src/index.css`):**
+2. **CSS Viewport & Scrollbar Parity (`web/src/index.css`):**
    - `html, body` mengunci `overscroll-behavior: none;` dan `-webkit-tap-highlight-color: transparent;`.
    - Aturan global `scrollbar-width: none; -ms-overflow-style: none;` dan `*::-webkit-scrollbar { width: 0; height: 0; display: none; }` wajib dipertahankan tanpa menghapus fungsionalitas gulir.
-3. **Service Worker Isolation (`prototype/phase-1-web/src/main.tsx`):**
+3. **Service Worker Isolation (`web/src/main.tsx`):**
    - Pendaftaran `initSilentAutoUpdateSW()` wajib dibungkus `if (Capacitor.isNativePlatform()) { ... } else { initSilentAutoUpdateSW(); }`.
    - Pada APK Capacitor (`isNativePlatform() === true`), Service Worker PWA dilarang didaftarkan dan seluruh registrasi lama di-unregister agar APK selalu memuat aset lokal bundel terbaru tanpa terjebak cache lama.

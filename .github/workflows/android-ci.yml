@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - "prototype/phase-1-web/**"
+      - "web/**"
       - "app/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -17,7 +17,7 @@ on:
     branches:
       - main
     paths:
-      - "prototype/phase-1-web/**"
+      - "web/**"
       - "app/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: prototype/phase-1-web
+        working-directory: web
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: prototype/phase-1-web/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
       - name: Enforce VERSIONING.md policy
         working-directory: ${{ github.workspace }}
@@ -54,9 +54,9 @@ jobs:
           const fs = require("fs");
           if (!fs.existsSync("VERSIONING.md")) throw new Error("VERSIONING.md missing at repo root");
           const gradle = fs.readFileSync("app/build.gradle.kts", "utf8");
-          const pkg = JSON.parse(fs.readFileSync("prototype/phase-1-web/package.json", "utf8"));
-          const lock = JSON.parse(fs.readFileSync("prototype/phase-1-web/package-lock.json", "utf8"));
-          const router = fs.readFileSync("prototype/phase-1-web/src/services/intentRouter.ts", "utf8");
+          const pkg = JSON.parse(fs.readFileSync("web/package.json", "utf8"));
+          const lock = JSON.parse(fs.readFileSync("web/package-lock.json", "utf8"));
+          const router = fs.readFileSync("web/src/services/intentRouter.ts", "utf8");
           const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
           const gVer = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
           const gCode = Number(gradle.match(/versionCode\s*=\s*(\d+)/)?.[1] || 0);
@@ -86,8 +86,8 @@ jobs:
           node <<'NODE'
           const fs = require("fs");
           const mainActivity = fs.readFileSync("app/src/main/java/com/nawakai/fsw/MainActivity.kt", "utf8");
-          const mainTsx = fs.readFileSync("prototype/phase-1-web/src/main.tsx", "utf8");
-          const indexCss = fs.readFileSync("prototype/phase-1-web/src/index.css", "utf8");
+          const mainTsx = fs.readFileSync("web/src/main.tsx", "utf8");
+          const indexCss = fs.readFileSync("web/src/index.css", "utf8");
 
           const requiredActivity = [
             "isVerticalScrollBarEnabled = false",
@@ -138,10 +138,10 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: prototype/phase-1-web/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
       - name: Build web bundle & sync Capacitor Android
-        working-directory: prototype/phase-1-web
+        working-directory: web
         run: |
           npm ci --no-audit --no-fund
           npm run lint
@@ -212,8 +212,8 @@ jobs:
           node <<'NODE'
           const fs = require("fs");
           const mainActivity = fs.readFileSync("app/src/main/java/com/nawakai/fsw/MainActivity.kt", "utf8");
-          const mainTsx = fs.readFileSync("prototype/phase-1-web/src/main.tsx", "utf8");
-          const indexCss = fs.readFileSync("prototype/phase-1-web/src/index.css", "utf8");
+          const mainTsx = fs.readFileSync("web/src/main.tsx", "utf8");
+          const indexCss = fs.readFileSync("web/src/index.css", "utf8");
 
           const requiredActivity = [
             "isVerticalScrollBarEnabled = false",
@@ -249,7 +249,7 @@ jobs:
 
       - name: Stage APK outputs
         run: |
-          VERSION=$(node -p "require('./prototype/phase-1-web/package.json').version")
+          VERSION=$(node -p "require('./web/package.json').version")
           VERSION_CODE=$(node -e "const g=require('fs').readFileSync('app/build.gradle.kts','utf8'); console.log(g.match(/versionCode\s*=\s*(\d+)/)[1])")
           mkdir -p staged-apks
           RELEASE_APK=$(find app/build/outputs/apk/release -maxdepth 2 -name "*.apk" | head -n 1)

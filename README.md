@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="prototype/phase-1-web/public/pwa-512x512.png" alt="Logo resmi NawakAi" width="112" />
+  <img src="web/public/pwa-512x512.png" alt="Logo resmi NawakAi" width="112" />
 </p>
 
 <p align="center">
@@ -302,7 +302,7 @@ Arah desain:
 - Komponen dan interaksi konsisten antara pengalaman Android dan web.
 
 Platform sasaran:
-- **Android App (Hybrid Capacitor):** Kotlin `BridgeActivity` (Android 17 / API 37) membungkus single codebase klien web (saat ini di `prototype/phase-1-web/`) dengan bridge native (`@capacitor/app`, `@capacitor/browser`, `@capacitor/status-bar`, `@capacitor/haptics`).
+- **Android App (Hybrid Capacitor):** Kotlin `BridgeActivity` (Android 17 / API 37) membungkus single codebase klien web (saat ini di `web/`) dengan bridge native (`@capacitor/app`, `@capacitor/browser`, `@capacitor/status-bar`, `@capacitor/haptics`).
 - **Web PWA:** pengalaman web yang dapat dipasang melalui browser yang mendukung PWA.
 
 <p align="center"><img src="docs/branding/readme/architecture.svg" alt="Arsitektur produk NawakAi" width="100%" /></p>
@@ -389,7 +389,7 @@ NawakAi berada pada rilis **`v0.11.47-beta` (Build `80`)**. Fondasi Phase 0–7 
 Persyaratan: Node.js yang kompatibel dengan versi Vite pada package.json.
 
 <pre>
-cd prototype/phase-1-web
+cd web
 npm install
 npm run dev
 </pre>
@@ -445,7 +445,7 @@ NawakAi/
 └── README.md
 ```
 
-**Server entry points:** repository-root `server.ts` is the canonical BFF/API server used for the production server deployment. `prototype/phase-1-web/server.ts` is a legacy, Gemini-only local preview fallback retained because the web package's `dev` and `start` scripts still target it; it is not the production BFF implementation. `prototype/phase-1-web/vite.config.ts` remains the Vite configuration, and Android CI continues to run from `prototype/phase-1-web`.
+**Server entry points:** repository-root `server.ts` is the canonical BFF/API server used for the production server deployment. `web/server.ts` is a legacy, Gemini-only local preview fallback retained because the web package's `dev` and `start` scripts still target it; it is not the production BFF implementation. `web/vite.config.ts` remains the Vite configuration, and Android CI continues to run from `web`.
 
 ## Dokumentasi
 

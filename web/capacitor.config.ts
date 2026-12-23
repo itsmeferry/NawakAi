@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
   },
   android: {
-    path: '../..',
+    path: '../',
   },
   plugins: {
     Keyboard: {

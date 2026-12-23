@@ -71,19 +71,19 @@ ini; kategori backtest tetap `typo_slang`, `walikan_daerah`, dan
 Dari root repo:
 
 ```bash
-NODE_PATH=$PWD/prototype/phase-1-web/node_modules \
-  prototype/phase-1-web/node_modules/.bin/tsx --test server/__tests__/*.test.ts
+NODE_PATH=$PWD/web/node_modules \
+  web/node_modules/.bin/tsx --test server/__tests__/*.test.ts
 ```
 
 `NODE_PATH` diperlukan karena dependensi server saat ini terpasang di
-`prototype/phase-1-web/node_modules`; repo belum punya `package.json`
+`web/node_modules`; repo belum punya `package.json`
 di root. Suite eval yang sama juga dapat dipanggil lewat endpoint BFF
 yang sudah ada, dan dijalankan bot backtest sebagai eval lokal.
 
 Test klien:
 
 ```bash
-cd prototype/phase-1-web
+cd web
 npm test
 npm run lint
 ```
