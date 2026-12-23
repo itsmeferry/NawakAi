@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { deriveSmartTitle, upsertLibraryItems } from '../state/AppContext';
 import { generateLocalAssistantPayload } from '../services/intentRouter';
 import { classifyWorkflow } from '../services/workflowRouter';
-import { scrubClientInternalTerms, stripMediaMentionPrefix } from '../services/omnirouteService';
+import {
+  NGOBROL_TEXT_TRANSPORT,
+  scrubClientInternalTerms,
+  stripMediaMentionPrefix,
+} from '../services/omnirouteService';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { LibraryItem } from '../types/nawakai';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
@@ -1331,5 +1337,21 @@ describe('NawakAi Mode Berpikir (thinking_agent)', () => {
       }).route,
       'chat'
     );
+  });
+});
+
+describe('NawakNgobrol single text transport', () => {
+  it('routes ordinary text chat only through BFF chat completions', () => {
+    assert.equal(NGOBROL_TEXT_TRANSPORT, 'bff-chat-completions');
+    const source = readFileSync(
+      fileURLToPath(new URL('../services/omnirouteService.ts', import.meta.url)),
+      'utf8'
+    );
+    const sendChat = source.slice(source.indexOf('export async function sendChatViaOmniRoute'));
+    assert.ok(sendChat.includes('bffClient.chatCompletion({'));
+    assert.ok(sendChat.includes('bffClient.runOrchestrator('));
+    assert.equal(sendChat.includes('requestOmniRouteChatCompletions('), false);
+    assert.equal(sendChat.includes('/api/gemini/generate'), false);
+    assert.equal(sendChat.includes('tryDirectOmniRoute'), false);
   });
 });
