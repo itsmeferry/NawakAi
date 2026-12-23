@@ -12,7 +12,7 @@ import type {
   ThinkingStep,
 } from '../types/nawakai';
 import { buildFallbackCinematicPrompt } from '../data/creativeTemplates';
-import { generateLocalAssistantPayload } from './intentRouter';
+import { generateLocalAssistantPayload, lightChatMemoryOptions } from './intentRouter';
 import { refineNgobrolRoute, resolveNgobrolRoute } from './ngobrolRoute';
 import {
   BffApiError,
@@ -1235,6 +1235,9 @@ export async function sendChatViaOmniRoute(params: {
               ? reasoningPlan.suggestedTemplateSlug
               : undefined,
         surface: 'NGOBROL',
+        // Chat ringan memakai memori opt-in yang sama dengan Mode Berpikir;
+        // tamu/consent mati tetap ditolak di server.
+        options: lightChatMemoryOptions(memoryOptIn),
         signal: params.signal,
       });
       if (bffRes.text && bffRes.routeSource !== 'local-safe') {

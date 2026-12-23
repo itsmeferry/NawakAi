@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { serverConfig } from '../config.ts';
 import {
   addMemory,
+  buildOptInMemoryBlock,
   clearAllMemories,
   deleteMemory,
   getMemorySnapshot,
@@ -163,5 +164,70 @@ describe('opt-in memory consent gating', () => {
     const aliceItems = await listMemories(alice);
     assert.equal(aliceItems.length, 1);
     assert.equal(aliceItems[0]?.content, 'Alice tinggal di Malang');
+  });
+});
+
+describe('light fast_agent chat memory block', () => {
+  it('injects relevant memory only when enabled + consent on', async () => {
+    const userId = freshUser();
+    await setMemoryConsent(userId, true);
+    await addMemory({ userId, content: 'Saya suka kopi tubruk tanpa gula di pagi hari' });
+
+    const on = await buildOptInMemoryBlock({
+      userId, query: 'kopi apa yang cocok pagi hari?', enabled: true,
+    });
+    assert.equal(on.count, 1);
+    assert.match(on.block, /kopi tubruk/);
+
+    const off = await buildOptInMemoryBlock({
+      userId, query: 'kopi pagi hari', enabled: false,
+    });
+    assert.deepEqual(off, { block: '', count: 0 });
+  });
+
+  it('guest/anon and revoked consent get no memory', async () => {
+    const userId = freshUser();
+    await setMemoryConsent(userId, true);
+    await addMemory({ userId, content: 'Bahasa favorit saya Bahasa Indonesia' });
+
+    for (const guestId of [undefined, null, '']) {
+      assert.deepEqual(
+        await buildOptInMemoryBlock({ userId: guestId, query: 'bahasa favorit', enabled: true }),
+        { block: '', count: 0 }
+      );
+    }
+
+    await setMemoryConsent(userId, false);
+    assert.deepEqual(
+      await buildOptInMemoryBlock({ userId, query: 'bahasa favorit', enabled: true }),
+      { block: '', count: 0 }
+    );
+  });
+
+  it('caps item count and total characters', async () => {
+    const userId = freshUser();
+    await setMemoryConsent(userId, true);
+    for (let i = 0; i < 5; i += 1) {
+      await addMemory({ userId, content: `kopi catatan ${i} ${'panjang '.repeat(60)}` });
+    }
+    const capped = await buildOptInMemoryBlock({
+      userId, query: 'kopi catatan panjang', enabled: true, topK: 3, maxChars: 300,
+    });
+    assert.ok(capped.count >= 1 && capped.count <= 3);
+    const itemText = capped.block.replace(/^\n\n\[Konteks[^:]*:\n/, '').replace(/\]$/, '');
+    const payloadChars = itemText.split('\n').reduce((n, l) => n + l.replace(/^- /, '').length, 0);
+    assert.ok(payloadChars <= 300, `payload ${payloadChars} > 300`);
+  });
+
+  it('retrieval failure degrades to empty block, never throws', async () => {
+    const userId = freshUser();
+    await setMemoryConsent(userId, true);
+    await addMemory({ userId, content: 'kopi tubruk pagi' });
+    const out = await buildOptInMemoryBlock({
+      userId,
+      query: null as unknown as string,
+      enabled: true,
+    });
+    assert.deepEqual(out, { block: '', count: 0 });
   });
 });

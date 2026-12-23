@@ -444,6 +444,15 @@ export function buildBffDispatchPayload(
   };
 }
 
+/**
+ * Opsi memori chat ringan fast_agent (/chat/completions): toggle opt-in
+ * diteruskan apa adanya; server tetap memeriksa auth + consent, jadi
+ * tamu/consent mati tidak pernah menerima konteks memori.
+ */
+export function lightChatMemoryOptions(memoryOptIn?: boolean): { useMemory: boolean } {
+  return { useMemory: Boolean(memoryOptIn) };
+}
+
 export interface NgobrolDispatchDecision {
   /** `orchestrator_thinking` = kirim ke BFF POST /orchestrator/run. */
   route: 'orchestrator_thinking' | 'chat';

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveSmartTitle, upsertLibraryItems } from '../state/AppContext';
-import { generateLocalAssistantPayload } from '../services/intentRouter';
+import { generateLocalAssistantPayload, lightChatMemoryOptions } from '../services/intentRouter';
 import { classifyWorkflow } from '../services/workflowRouter';
 import {
   NGOBROL_TEXT_TRANSPORT,
@@ -1497,6 +1497,12 @@ describe('NawakAi memori pribadi opt-in', () => {
     const off = buildBffDispatchPayload(base, routeIntent(base));
     assert.equal(off.options.useMemory, false);
     assert.equal(off.activeAgents.includes('Memory & Context Agent'), false);
+  });
+
+  it('light fast_agent chat carries useMemory only with opt-in', () => {
+    assert.deepEqual(lightChatMemoryOptions(true), { useMemory: true });
+    assert.deepEqual(lightChatMemoryOptions(false), { useMemory: false });
+    assert.deepEqual(lightChatMemoryOptions(undefined), { useMemory: false });
   });
 
   it('guest sessions are not eligible for personal memory', () => {

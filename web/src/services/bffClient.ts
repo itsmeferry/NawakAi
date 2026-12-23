@@ -688,8 +688,10 @@ export const bffClient = {
     /** Slug template hasil planner; null eksplisit = tanpa template. */
     templateSlug?: string | null;
     surface?: 'NGOBROL' | 'STUDIO';
+    /** Memori opt-in untuk chat ringan; server tetap memeriksa consent. */
+    options?: { useMemory?: boolean };
     signal?: AbortSignal;
-  }): Promise<{ text: string; routeSource: string; model: string; latencyMs: number }> {
+  }): Promise<{ text: string; routeSource: string; model: string; latencyMs: number; usedMemoryCount?: number }> {
     const { signal, ...payload } = params;
     return bffRequest(
       '/chat/completions',

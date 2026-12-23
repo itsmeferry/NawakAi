@@ -235,3 +235,50 @@ export async function retrieveOptInMemories(
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
     .slice(0, topK);
 }
+
+export interface OptInMemoryBlock {
+  block: string;
+  count: number;
+}
+
+// Shared prompt-context builder for every chat surface (light fast_agent
+// /chat/completions, /chat/stream, and the orchestrator). Rules:
+// - `enabled` is the caller's per-request gate (client opt-in toggle);
+//   consent is still re-checked inside retrieveOptInMemories, so a revoked
+//   user never contributes context even if a client sends useMemory: true.
+// - No authenticated user (guest/anon) -> no memory, ever.
+// - Retrieval failure degrades to an empty block; it must never fail chat.
+// - At most topK items and maxChars of item text are injected.
+export async function buildOptInMemoryBlock(params: {
+  userId?: string | null;
+  query: string;
+  enabled: boolean;
+  topK?: number;
+  maxChars?: number;
+}): Promise<OptInMemoryBlock> {
+  if (!params.enabled || !params.userId) return { block: '', count: 0 };
+  try {
+    const memories = await retrieveOptInMemories(
+      params.userId,
+      params.query,
+      params.topK ?? 3
+    );
+    const maxChars = params.maxChars ?? 1200;
+    const lines: string[] = [];
+    let used = 0;
+    for (const memory of memories) {
+      const remaining = maxChars - used;
+      if (remaining <= 0) break;
+      const text = memory.content.slice(0, remaining);
+      lines.push(`- ${text}`);
+      used += text.length;
+    }
+    if (lines.length === 0) return { block: '', count: 0 };
+    return {
+      block: `\n\n[Konteks preferensi pengguna opt-in:\n${lines.join('\n')}]`,
+      count: lines.length,
+    };
+  } catch {
+    return { block: '', count: 0 };
+  }
+}

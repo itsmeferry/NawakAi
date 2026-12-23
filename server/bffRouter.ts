@@ -63,6 +63,7 @@ import {
 } from './githubApproval.ts';
 import {
   addMemory,
+  buildOptInMemoryBlock,
   clearAllMemories,
   deleteMemory,
   getMemorySnapshot,
@@ -629,9 +630,18 @@ export function createBffRouter(): express.Router {
       autoTemplate,
     });
 
+    // Light fast_agent chat shares the opt-in memory rules with Mode
+    // Berpikir/Studio: authenticated user + per-request useMemory toggle +
+    // server-side consent re-check. Guests and consent-off users get none;
+    // retrieval failure degrades to no context, never a failed chat.
+    const memory = await buildOptInMemoryBlock({
+      userId: req.auth?.sub,
+      query: prompt,
+      enabled: req.body?.options?.useMemory === true,
+    });
     const effectivePrompt = isReformatTask
       ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
-      : prompt;
+      : `${prompt}${memory.block}`;
 
     const result = await generateChatCompletion({
       userId: req.auth?.sub,
@@ -650,6 +660,7 @@ export function createBffRouter(): express.Router {
       ...result,
       text: scrubInternalText(result.text),
       appliedTemplateSlug: enriched.appliedTemplateSlug,
+      usedMemoryCount: memory.count,
     });
   });
 
@@ -688,9 +699,14 @@ export function createBffRouter(): express.Router {
         autoTemplate,
       });
 
+      const memory = await buildOptInMemoryBlock({
+        userId: req.auth?.sub,
+        query: prompt,
+        enabled: req.body?.options?.useMemory === true,
+      });
       const effectivePrompt = isReformatTask
         ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
-        : prompt;
+        : `${prompt}${memory.block}`;
 
       const result = await generateChatCompletion({
         userId: req.auth?.sub,
@@ -716,6 +732,7 @@ export function createBffRouter(): express.Router {
           routeSource: result.routeSource,
           model: result.model,
           appliedTemplateSlug: enriched.appliedTemplateSlug,
+          usedMemoryCount: memory.count,
         })}\n\n`
       );
       res.write('data: [DONE]\n\n');
