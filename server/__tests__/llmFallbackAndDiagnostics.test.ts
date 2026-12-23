@@ -353,12 +353,13 @@ describe('server/reasoningEngine, webSearch & runBacktest spacing', () => {
     assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, 'HTTP_502');
   });
 
-  it('includes 3000ms delay between scenarios in runBacktest.ts and 12000ms default Gemini timeout', () => {
+  it('includes 4500ms delay between scenarios in runBacktest.ts and 12000ms default Gemini timeout', () => {
     const btSource = fs.readFileSync(
       path.resolve(path.dirname(new URL(import.meta.url).pathname), '../scripts/runBacktest.ts'),
       'utf8'
     );
-    assert.equal(btSource.includes('setTimeout(resolve, 3000)'), true);
+    assert.equal(btSource.includes('BACKTEST_SCENARIO_DELAY_MS = 4500'), true);
+    assert.equal(btSource.includes('setTimeout(resolve, BACKTEST_SCENARIO_DELAY_MS)'), true);
 
     const omniSource = fs.readFileSync(
       path.resolve(path.dirname(new URL(import.meta.url).pathname), '../omnirouteClient.ts'),
