@@ -1,3 +1,5 @@
+> **ARSIP HISTORIS** — Kontrak kepemilikan kerja fase fondasi (Desember 2026). Pembagian peran dan aturan kolaborasi yang masih berlaku diringkas di README bagian "Kolaborasi & kontribusi"; dokumen ini disimpan sebagai rujukan sejarah.
+
 # Phase 1 — Work Ownership & Collaboration Contract
 
 **Project:** NawakAi  

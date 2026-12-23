@@ -1,3 +1,5 @@
+> **ARSIP HISTORIS** — Review CI/UX dari fase fondasi (Desember 2026), disimpan sebagai catatan sejarah dan tidak lagi diperbarui.
+
 # Phase 1 — CI #51 and UX Source Review
 
 **Review date:** 2026-12-10  

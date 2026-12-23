@@ -1,10 +1,10 @@
-> **ARSIP HISTORIS** — Dokumen ini adalah catatan backlog fondasi UI yang sudah **selesai di v0.10.13-beta / Build 30** dan tidak lagi diperbarui. Status capaian terkini ada di [milestones.md](milestones.md) dan sisa pekerjaan di [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md). File ini akan dipindah ke arsip pada langkah perapihan berikutnya.
+> **ARSIP HISTORIS** — Dokumen ini adalah catatan backlog fondasi UI yang sudah **selesai di v0.10.13-beta / Build 30** dan tidak lagi diperbarui. Status capaian terkini ada di [milestones.md](../roadmap/milestones.md) dan sisa pekerjaan di [NEXT-FOCUS-BACKLOG.md](../roadmap/NEXT-FOCUS-BACKLOG.md).
 
 # Phase 1.1 — Functional UI Foundation Backlog
 
 **Branch:** `main` (merged from foundation work)  
 **Status:** Completed (`v0.10.13-beta` / Build `30`)  
-**Scope:** Hybrid Web + Capacitor Android UI foundation, local gateway/routing & CI/CD. Backend produksi & remote worker dipisahkan ke [`NEXT-FOCUS-BACKLOG.md`](NEXT-FOCUS-BACKLOG.md).
+**Scope:** Hybrid Web + Capacitor Android UI foundation, local gateway/routing & CI/CD. Backend produksi & remote worker dipisahkan ke [`NEXT-FOCUS-BACKLOG.md`](../roadmap/NEXT-FOCUS-BACKLOG.md).
 
 ## Delivered in Phase 1 – v0.10.13-beta
 

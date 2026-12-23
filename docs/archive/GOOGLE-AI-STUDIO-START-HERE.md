@@ -1,3 +1,5 @@
+> **ARSIP HISTORIS** — Panduan handoff fase fondasi (Desember 2026), disimpan sebagai catatan sejarah; alur kerja terkini ada di README dan docs/roadmap/.
+
 # Google AI Studio — NawakAi Phase 1 handoff
 
 The owner-facing kit contains the Master Builder, staged prompts, onboarding/workspace workflow, visual reference guide, GitHub collaboration protocol, audit template and three owner-supplied reference images.

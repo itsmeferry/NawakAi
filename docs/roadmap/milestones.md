@@ -7,7 +7,7 @@ Status saat dokumen ini diperbarui: **v0.11.47-beta / Build 80** (2026-12-23).
 ## Fondasi (Phase 0–7, selesai)
 
 - **Phase 0** — Audit repository & Parity Lock.
-- **Phase 1** — Fondasi UI Material 3 Expressive, shell Android 17 (API 37), klien web/PWA/Capacitor satu codebase. Backlog historisnya diarsipkan di [phase-1-implementation-backlog.md](phase-1-implementation-backlog.md) (selesai di v0.10.13-beta).
+- **Phase 1** — Fondasi UI Material 3 Expressive, shell Android 17 (API 37), klien web/PWA/Capacitor satu codebase. Backlog historisnya diarsipkan di [implementation-backlog-2026-12.md](../archive/implementation-backlog-2026-12.md) (selesai di v0.10.13-beta).
 - **Phase 2** — Backend foundation: BFF produksi di Render (`https://nawakai.onrender.com`), Supabase DB/Auth/Storage, gateway client.
 - **Phase 3** — NawakNgobrol: chat, lampiran, skill `@mention`, dikte suara.
 - **Phase 4** — NawakStudio: workspace project, builder, handoff.
