@@ -4,10 +4,9 @@ import {
   INITIAL_LIBRARY,
   INITIAL_PROJECTS,
   INITIAL_TASKS,
-  NAWAK_CLONE_SUBSKILLS,
-  SKILLS_CATALOG,
   resolveIconStyle,
 } from '../data/demoData';
+import { NAWAK_CLONE_SUBSKILLS, SKILLS_CATALOG } from '../data/skillRegistry';
 import {
   APP_CURRENT_VERSION,
   buildThinkingSteps,
