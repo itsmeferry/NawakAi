@@ -376,7 +376,7 @@ NawakAi berada pada rilis **`v0.11.47-beta` (Build `80`)**. Fondasi Phase 0–7 
 ├── docs/
 │   ├── architecture/             # Architecture and security
 │   ├── decisions/                # Architecture decisions
-│   ├── phase-1/                  # Historical reviews and handoffs (arsip menyusul)
+│   ├── archive/                  # Historical reviews, handoffs & backlogs
 │   ├── product/                  # Product vision and UX map
 │   ├── roadmap/                  # Milestones and backlog
 │   └── workflows/                # Workflow specifications
@@ -420,7 +420,7 @@ NawakAi/
 │   ├── brand-assets/
 │   ├── decisions/
 │   ├── legal/
-│   ├── phase-1/                 # Retained: active ownership and CI/UX references
+│   ├── archive/                 # Historical ownership, CI/UX reviews & backlogs
 │   ├── product/
 │   ├── roadmap/
 │   └── workflows/
@@ -457,8 +457,8 @@ NawakAi/
 - [Security & Privacy](docs/architecture/security-and-privacy.md)
 - [Delivery Milestones](docs/roadmap/milestones.md)
 - [NawakAi v4 Brand Asset Integration](docs/brand-assets/NAWAKAI_V4_ASSET_INTEGRATION.md)
-- [Phase 1 CI & UX Review](docs/phase-1/CI-51-AND-UX-REVIEW.md)
-- [Work Ownership & Collaboration](docs/phase-1/WORK-OWNERSHIP.md)
+- [CI & UX Review (arsip)](docs/archive/CI-51-AND-UX-REVIEW.md)
+- [Work Ownership & Collaboration (arsip)](docs/archive/WORK-OWNERSHIP.md)
 - [Versioning Policy](VERSIONING.md)
 - [Changelog](CHANGELOG.md)
 
@@ -469,7 +469,7 @@ NawakAi dikembangkan dengan pembagian tanggung jawab yang jelas:
 - ChatGPT membantu arsitektur, dokumentasi koordinasi, CI, audit, dan review teknis.
 - Owner memegang keputusan akhir untuk scope, integrasi eksternal, perubahan branch utama, deployment, dan release.
 
-Sebelum mengerjakan perubahan besar, baca [Work Ownership & Collaboration](docs/phase-1/WORK-OWNERSHIP.md). Jangan mengirim secret, API key, signing key, atau data pribadi ke repository.
+Sebelum mengerjakan perubahan besar, baca [Work Ownership & Collaboration (arsip)](docs/archive/WORK-OWNERSHIP.md). Jangan mengirim secret, API key, signing key, atau data pribadi ke repository.
 
 Pull request, review, dan persetujuan owner menjadi bagian dari alur perubahan. Jangan melakukan merge ke main, deployment produksi, atau aktivasi layanan berbayar tanpa persetujuan eksplisit owner.
 
