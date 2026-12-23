@@ -55,3 +55,6 @@ adanya, dan BFF (`server/bffRouter.ts`) menerima nilai itu pada
 skill dapat memakainya. Saat ini belum ada skill bawaan yang menjadikannya
 mode bawaan; pemilihan Mode Berpikir dilakukan router berdasarkan
 isi permintaan, bukan berdasarkan skill yang aktif.
+
+Pemeriksaan QA Reviewer dan cakupan eval luring dijelaskan di
+[verifier-eval.md](verifier-eval.md).

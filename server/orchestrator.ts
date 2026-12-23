@@ -12,6 +12,7 @@ import {
 } from './reasoningEngine.ts';
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
+import { hasSecretLeak, verifyOutput } from './verifier.ts';
 
 export type ExecutionMode =
   | 'fast_agent'
@@ -64,7 +65,6 @@ export interface OrchestratorRunResult {
   trace: OrchestratorStepTrace[];
 }
 
-const SECRET_LEAK_REGEX = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})/;
 const MAX_HISTORY_TURNS = 14;
 const MAX_HISTORY_TURN_CHARS = 8000;
 const MAX_LAST_ASSISTANT_TURN_CHARS = 24000;
@@ -328,24 +328,6 @@ export function detectModeLocally(prompt: string, requestedMode?: string): {
   return { mode: 'fast_agent', intent: 'ngobrol' };
 }
 
-function runIndependentQaReview(output: string, intent: string): { approved: boolean; notes: string[] } {
-  const notes: string[] = [];
-  if (!output.trim() || output.trim().length < 20) {
-    notes.push('Output terlalu pendek untuk lolos validasi QA.');
-    return { approved: false, notes };
-  }
-  if (SECRET_LEAK_REGEX.test(output)) {
-    notes.push('Terdeteksi pola kredensial sensitif — output diblokir demi keamanan.');
-    return { approved: false, notes };
-  }
-  if (intent === 'studio' && !/(langkah|file|struktur|build|komponen|```)/i.test(output)) {
-    notes.push('Output Studio perlu mencakup struktur file atau langkah teknis.');
-    return { approved: false, notes };
-  }
-  notes.push('Validasi keamanan & kelengkapan output lolos QA Reviewer.');
-  return { approved: true, notes };
-}
-
 export async function runMultiAgentOrchestrator(params: {
   userId: string;
   prompt: string;
@@ -442,6 +424,7 @@ export async function runMultiAgentOrchestrator(params: {
       templateSlug: enrichedSystem.appliedTemplateSlug,
     });
     const cleanText = scrubInternalText(res.text);
+    const fastQa = verifyOutput({ output: cleanText, intent, executionMode: mode });
     trace.push({
       agent: 'Ngobrol Specialist',
       action: isReformatTask
@@ -457,9 +440,9 @@ export async function runMultiAgentOrchestrator(params: {
       editIntent,
       maxAgentLoops: 1,
       loopsUsed: 1,
-      qaApproved: !SECRET_LEAK_REGEX.test(cleanText),
-      qaNotes: ['Jalur cepat selesai tanpa loop tambahan.'],
-      output: SECRET_LEAK_REGEX.test(cleanText) ? '[Output disensor oleh proteksi keamanan]' : cleanText,
+      qaApproved: fastQa.approved,
+      qaNotes: fastQa.notes,
+      output: hasSecretLeak(cleanText) ? '[Output disensor oleh proteksi keamanan]' : cleanText,
       routeSource: res.routeSource,
       usedMemoryCount: memories.length,
       appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
@@ -568,7 +551,7 @@ export async function runMultiAgentOrchestrator(params: {
 
     params.onPhase?.('qa');
     const tQa = Date.now();
-    qaResult = runIndependentQaReview(output, intent);
+    qaResult = verifyOutput({ output, intent, executionMode: mode, citations });
     trace.push({
       agent: 'QA Reviewer',
       action: qaResult.notes.join(' '),
@@ -600,7 +583,7 @@ export async function runMultiAgentOrchestrator(params: {
     loopsUsed,
     qaApproved: qaResult.approved,
     qaNotes: qaResult.notes,
-    output: SECRET_LEAK_REGEX.test(finalCleanOutput)
+    output: hasSecretLeak(finalCleanOutput)
       ? '[Output disensor oleh QA Reviewer]'
       : finalCleanOutput,
     citations,
