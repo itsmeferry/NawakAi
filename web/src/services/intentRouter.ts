@@ -5,6 +5,7 @@ import type {
   RoutingDestination,
   RoutingResult,
 } from '../types/nawakai';
+import { isAmbiguousComplexPrompt, smartMemoryEnabled } from './smartAgent';
 
 export type ExecutionMode = 'fast_agent' | 'thinking_agent' | 'agentic_full';
 export type InputChannel = 'chat' | 'voice' | 'studio';
@@ -18,6 +19,7 @@ export interface RoutingInput {
   channel?: InputChannel;
   toolMode?: ComposerToolMode | null;
   memoryOptIn?: boolean;
+  personalIntelligence?: boolean;
 }
 
 export interface BffDispatchPayload {
@@ -33,6 +35,7 @@ export interface BffDispatchPayload {
   stream: true;
   options: {
     useMemory: boolean;
+    smartAgent: boolean;
     maxAgentLoops: 1 | 3 | 5;
     preferLowLatency: boolean;
   };
@@ -152,13 +155,19 @@ function hasNonTrivialMath(textLower: string): boolean {
   return (hasPercent && (hasLargeNumber || hasMoneyScale)) || numbers.length >= 3;
 }
 
-export function hasThinkingCues(text: string): boolean {
+export function hasThinkingCues(text: string, smartAgent?: boolean): boolean {
   const textLower = text.toLowerCase();
   if (EXPLICIT_THINKING_PATTERNS.some((re) => re.test(textLower))) return true;
   if (STRONG_THINKING_PATTERNS.some((re) => re.test(textLower))) return true;
+  // Smart Nawak Agent: prompt ambigu/kompleks naik Mode Berpikir lebih
+  // mudah. Pertanyaan sepele tetap fast (tidak cocok pola ambigu).
+  if (smartAgent && isAmbiguousComplexPrompt(text)) return true;
   if (!WEAK_THINKING_PATTERNS.some((re) => re.test(textLower))) return false;
   const wordCount = textLower.split(/\s+/).filter(Boolean).length;
   if (wordCount >= 10) return true;
+  // Smart: isyarat lemah cukup 8 kata (standar 10) untuk naik Berpikir;
+  // jebakan sepele ("sebaiknya nasi atau mie", 7 kata) tetap fast.
+  if (smartAgent && wordCount >= 8) return true;
   if (THINKING_STAKES_PATTERN.test(textLower)) return true;
   if (hasNonTrivialMath(textLower)) return true;
   return false;
@@ -178,6 +187,7 @@ function resolveExecutionModePlan(params: {
   hasCodeAttachment: boolean;
   requiresApproval: boolean;
   memoryOptIn: boolean;
+  personalIntelligence?: boolean;
   textLower: string;
 }): { executionMode: ExecutionMode; activeAgents: NawakAgentRole[] } {
   const isDeepResearch =
@@ -219,7 +229,7 @@ function resolveExecutionModePlan(params: {
   const shouldUseThinking =
     params.destination === 'NGOBROL' &&
     !isSingleToolFast &&
-    hasThinkingCues(params.textLower);
+    hasThinkingCues(params.textLower, params.personalIntelligence);
 
   if (shouldUseThinking) {
     const activeAgents: NawakAgentRole[] = [
@@ -248,7 +258,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
   const lower = normalizedText.toLowerCase();
   const hasCodeAttachment = (input.attachments ?? []).some((a) => a.type === 'code');
   const channel = inferInputChannel(input);
-  const memoryOptIn = Boolean(input.memoryOptIn);
+  const memoryOptIn = smartMemoryEnabled(input.personalIntelligence, input.memoryOptIn);
 
   const requiresApproval = HIGH_IMPACT_PATTERNS.some((re) => re.test(lower));
   const approvalReason = requiresApproval
@@ -264,6 +274,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
       hasCodeAttachment,
       requiresApproval,
       memoryOptIn,
+      personalIntelligence: input.personalIntelligence,
       textLower: lower,
     });
     return {
@@ -301,6 +312,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
       hasCodeAttachment,
       requiresApproval: false,
       memoryOptIn,
+      personalIntelligence: input.personalIntelligence,
       textLower: lower,
     });
     return {
@@ -378,6 +390,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
       hasCodeAttachment,
       requiresApproval: false,
       memoryOptIn,
+      personalIntelligence: input.personalIntelligence,
       textLower: lower,
     });
     return {
@@ -400,6 +413,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
     hasCodeAttachment,
     requiresApproval,
     memoryOptIn,
+    personalIntelligence: input.personalIntelligence,
     textLower: lower,
   });
 
@@ -421,7 +435,7 @@ export function buildBffDispatchPayload(
   route: RoutingResult
 ): BffDispatchPayload {
   const channel = inferInputChannel(input);
-  const useMemory = Boolean(input.memoryOptIn) && route.activeAgents.includes('Memory & Context Agent');
+  const useMemory = smartMemoryEnabled(input.personalIntelligence, input.memoryOptIn) && route.activeAgents.includes('Memory & Context Agent');
   return {
     agentId: 'agent-itsmefsw',
     executionMode: route.executionMode,
@@ -433,6 +447,7 @@ export function buildBffDispatchPayload(
     stream: true,
     options: {
       useMemory,
+      smartAgent: Boolean(input.personalIntelligence),
       maxAgentLoops:
         route.executionMode === 'fast_agent'
           ? 1
@@ -445,12 +460,19 @@ export function buildBffDispatchPayload(
 }
 
 /**
- * Opsi memori chat ringan fast_agent (/chat/completions): toggle opt-in
- * diteruskan apa adanya; server tetap memeriksa auth + consent, jadi
- * tamu/consent mati tidak pernah menerima konteks memori.
+ * Opsi memori chat ringan fast_agent (/chat/completions): memori hanya
+ * bila Smart Nawak Agent DAN opt-in memori menyala; server tetap
+ * memeriksa auth + consent, jadi tamu/consent mati tidak pernah
+ * menerima konteks memori.
  */
-export function lightChatMemoryOptions(memoryOptIn?: boolean): { useMemory: boolean } {
-  return { useMemory: Boolean(memoryOptIn) };
+export function lightChatMemoryOptions(
+  smartAgent?: boolean,
+  memoryOptIn?: boolean
+): { useMemory: boolean; smartAgent: boolean } {
+  return {
+    useMemory: smartMemoryEnabled(smartAgent, memoryOptIn),
+    smartAgent: Boolean(smartAgent),
+  };
 }
 
 export interface NgobrolDispatchDecision {
@@ -496,6 +518,7 @@ export function decideNgobrolDispatch(params: {
   toolMode?: ComposerToolMode | null;
   attachments?: AttachmentItem[];
   memoryOptIn?: boolean;
+  personalIntelligence?: boolean;
 }): NgobrolDispatchDecision {
   if (params.toolMode && params.toolMode !== 'canvas' && params.toolMode !== 'learning') {
     return {
@@ -524,6 +547,7 @@ export function decideNgobrolDispatch(params: {
     attachments: params.attachments,
     toolMode: null,
     memoryOptIn: params.memoryOptIn,
+    personalIntelligence: params.personalIntelligence,
   };
   const route = routeIntent(input);
   // Canvas/learning kuat (tool mode eksplisit atau isyarat bunyi prompt)

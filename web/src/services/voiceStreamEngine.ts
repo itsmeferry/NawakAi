@@ -16,6 +16,7 @@ import {
   generateLocalAssistantPayload,
   type ExecutionMode,
 } from './intentRouter';
+import { smartMemoryEnabled } from './smartAgent';
 import { bffClient } from './bffClient';
 import { MCP_TOOLS_CATALOG } from './omniRouteMcp';
 import {
@@ -611,7 +612,8 @@ export async function streamVoiceReply(params: {
               ? ['Intent Analyst', 'Planner', 'Research Agent', 'QA Reviewer']
               : ['Voice Interface Agent', 'Intent Analyst', 'Planner', 'Ngobrol Specialist', 'QA Reviewer'],
           options: {
-            useMemory: Boolean(params.settings.memoryOptIn),
+            useMemory: smartMemoryEnabled(params.settings.personalIntelligence, params.settings.memoryOptIn),
+            smartAgent: params.settings.personalIntelligence !== false,
             maxAgentLoops: voiceRoute.path === 'bff_research' ? 3 : 2,
             preferLowLatency: true,
           },

@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { smartHistoryLimit } from '../services/smartAgent';
 import {
   ArrowDown,
   ArrowUp,
@@ -1190,13 +1191,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         forcedMode: 'STUDIO' as const,
         channel: 'studio' as const,
         memoryOptIn: settings.memoryOptIn ?? false,
+        personalIntelligence: settings.personalIntelligence,
       };
       const route = routeIntent(routingInput);
       const dispatchPayload = buildBffDispatchPayload(routingInput, route);
 
       // Multi-turn history + locked active project code for incremental edits
       const currentProjectSnapshot = projectRef.current;
-      const conversationHistory = buildStudioHistoryTurns(messagesRef.current, promptText, 14);
+      const conversationHistory = buildStudioHistoryTurns(messagesRef.current, promptText, smartHistoryLimit(settings.personalIntelligence));
       const activeProjectContext = buildActiveProjectContext(
         currentProjectSnapshot,
         selectedFilePath

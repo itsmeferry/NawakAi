@@ -690,7 +690,7 @@ export const bffClient = {
     templateSlug?: string | null;
     surface?: 'NGOBROL' | 'STUDIO';
     /** Memori opt-in untuk chat ringan; server tetap memeriksa consent. */
-    options?: { useMemory?: boolean };
+    options?: { useMemory?: boolean; smartAgent?: boolean };
     /** Gambar lampiran untuk vision (maks 4, server memvalidasi ulang). */
     images?: Array<{ name: string; mimeType: string; dataUrl: string }>;
     signal?: AbortSignal;
@@ -724,7 +724,7 @@ export const bffClient = {
       conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
       activeAgents?: string[];
       requiresApproval?: boolean;
-      options?: { useMemory?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
+      options?: { useMemory?: boolean; smartAgent?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
       activeProjectContext?: unknown;
       images?: Array<{ name: string; mimeType: string; dataUrl: string }>;
     },

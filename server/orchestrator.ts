@@ -462,7 +462,7 @@ export async function runMultiAgentOrchestrator(params: {
   /** Intent penalaran dari planner/klien (canvas/learning diteruskan, tidak dibuang). */
   reasoningIntent?: string;
   executionMode?: ExecutionMode;
-  options?: { useMemory?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
+  options?: { useMemory?: boolean; smartAgent?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
   activeAgents?: string[];
   requiresApproval?: boolean;
   conversationHistory?: ConversationHistoryTurn[];
@@ -548,12 +548,14 @@ export async function runMultiAgentOrchestrator(params: {
     systemInstruction: baseSystemPrompt,
   });
 
-  // Opt-in Memory Agent (never reads unless user explicitly opted in)
+  // Opt-in Memory Agent: hanya bila klien eksplisit useMemory (Smart
+  // Nawak Agent + opt-in memori di klien) dan Smart tidak dimatikan.
+  // Consent server tetap diperiksa di buildOptInMemoryBlock.
   const tMem = Date.now();
   const memory = await buildOptInMemoryBlock({
     userId: params.userId,
     query: params.prompt,
-    enabled: params.options?.useMemory !== false,
+    enabled: params.options?.useMemory === true && params.options?.smartAgent !== false,
   });
   if (memory.count > 0) {
     trace.push({

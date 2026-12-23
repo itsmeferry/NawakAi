@@ -78,6 +78,11 @@ fails the chat):
   guests/anon never receive memory context. Responses carry
   `usedMemoryCount`.
 
+Smart Nawak Agent (`personalIntelligence`, default on) is an additional
+gate, never a bypass: the client sends `useMemory: true` only when Smart
+is on **and** the memory opt-in is on, and the server also refuses memory
+when `options.smartAgent === false`. Smart alone never reads memory.
+
 Consent is re-checked inside `retrieveOptInMemories`, so a revoked user
 never contributes memory context even if a client still sends
 `useMemory: true`. There is no automatic memory extraction/write on any

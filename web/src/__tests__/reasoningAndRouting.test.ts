@@ -1481,7 +1481,7 @@ describe('NawakAi memori pribadi opt-in', () => {
     'Bandingkan kelebihan dan kekurangan sewa atau beli rumah, mana yang lebih baik untuk 5 tahun ke depan?';
 
   it('Ngobrol thinking dispatch carries useMemory only with opt-in', () => {
-    const on = decideNgobrolDispatch({ prompt: thinkingPrompt, memoryOptIn: true });
+    const on = decideNgobrolDispatch({ prompt: thinkingPrompt, memoryOptIn: true, personalIntelligence: true });
     assert.equal(on.route, 'orchestrator_thinking');
     assert.equal(on.payload?.options.useMemory, true);
     assert.equal(on.payload?.activeAgents.includes('Memory & Context Agent'), true);
@@ -1498,7 +1498,7 @@ describe('NawakAi memori pribadi opt-in', () => {
       forcedMode: 'STUDIO' as const,
       channel: 'studio' as const,
     };
-    const onInput = { ...base, memoryOptIn: true };
+    const onInput = { ...base, memoryOptIn: true, personalIntelligence: true };
     const on = buildBffDispatchPayload(onInput, routeIntent(onInput));
     assert.equal(on.options.useMemory, true);
     assert.equal(on.activeAgents.includes('Memory & Context Agent'), true);
@@ -1509,9 +1509,10 @@ describe('NawakAi memori pribadi opt-in', () => {
   });
 
   it('light fast_agent chat carries useMemory only with opt-in', () => {
-    assert.deepEqual(lightChatMemoryOptions(true), { useMemory: true });
-    assert.deepEqual(lightChatMemoryOptions(false), { useMemory: false });
-    assert.deepEqual(lightChatMemoryOptions(undefined), { useMemory: false });
+    assert.deepEqual(lightChatMemoryOptions(true, true), { useMemory: true, smartAgent: true });
+    assert.deepEqual(lightChatMemoryOptions(true, false), { useMemory: false, smartAgent: true });
+    assert.deepEqual(lightChatMemoryOptions(false, true), { useMemory: false, smartAgent: false });
+    assert.deepEqual(lightChatMemoryOptions(undefined, undefined), { useMemory: false, smartAgent: false });
   });
 
   it('guest sessions are not eligible for personal memory', () => {
@@ -1670,5 +1671,54 @@ describe('photo vision payload (step 3)', () => {
     );
     assert.equal(images.length, 1);
     assert.equal(images[0].mimeType, 'image/jpeg');
+  });
+});
+
+import {
+  applySmartHistoryWindow,
+  buildPersonalizationContext,
+  smartMemoryEnabled,
+} from '../services/smartAgent';
+
+describe('Smart Nawak Agent · Labs efek nyata', () => {
+  it('personalisasi hanya saat ON', () => {
+    const on = buildPersonalizationContext({
+      enabled: true, nickname: 'Ferry', language: 'id', timezone: 'Asia/Jakarta', routingStrategy: 'quality',
+    });
+    assert.ok(on.includes('Ferry'));
+    assert.ok(on.includes('Asia/Jakarta'));
+    assert.ok(on.includes('kualitas'));
+    assert.equal(buildPersonalizationContext({ enabled: false, nickname: 'Ferry' }), '');
+    const wfOn = classifyWorkflow('Halo, apa kabar?', { personalIntelligence: true, nickname: 'Ferry', language: 'id' });
+    assert.ok(wfOn.systemPrompt.includes('[Personalisasi Smart Nawak Agent]'));
+    const wfOff = classifyWorkflow('Halo, apa kabar?', { personalIntelligence: false, nickname: 'Ferry', language: 'id' });
+    assert.ok(!wfOff.systemPrompt.includes('Personalisasi Smart'));
+    assert.ok(!wfOff.systemPrompt.includes('Ferry'));
+  });
+
+  it('memori butuh Smart DAN opt-in', () => {
+    assert.equal(smartMemoryEnabled(true, true), true);
+    assert.equal(smartMemoryEnabled(true, false), false);
+    assert.equal(smartMemoryEnabled(false, true), false);
+    assert.equal(smartMemoryEnabled(false, false), false);
+  });
+
+  it('routing ambigu naik Berpikir hanya saat Smart ON, sepele tetap fast', () => {
+    const ambiguous = 'Menurutmu gimana kalau rencana itu diubah total?';
+    assert.equal(hasThinkingCues(ambiguous, true), true);
+    assert.equal(hasThinkingCues(ambiguous, false), false);
+    assert.equal(hasThinkingCues('Hitung 2+2 berapa?', true), false);
+    assert.equal(hasThinkingCues('sebaiknya makan nasi atau mie malam ini?', true), false);
+    const dispatch = decideNgobrolDispatch({ prompt: ambiguous, personalIntelligence: true });
+    assert.equal(dispatch.route, 'orchestrator_thinking');
+    assert.equal(dispatch.payload?.options.smartAgent, true);
+    const off = decideNgobrolDispatch({ prompt: ambiguous, personalIntelligence: false });
+    assert.equal(off.route, 'chat');
+  });
+
+  it('histori penuh saat ON, minimal saat OFF', () => {
+    const history = Array.from({ length: 20 }, (_, i) => i);
+    assert.equal(applySmartHistoryWindow(history, true).length, 14);
+    assert.equal(applySmartHistoryWindow(history, false).length, 4);
   });
 });

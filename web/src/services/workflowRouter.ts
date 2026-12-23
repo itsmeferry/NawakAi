@@ -8,6 +8,7 @@ import type {
   WorkflowType,
 } from '../types/nawakai';
 import { normalizeClientRegionalPrompt } from './intentRouter';
+import { buildPersonalizationContext, isAmbiguousComplexPrompt } from './smartAgent';
 
 export interface WorkflowRouteDecision {
   workflow: WorkflowType;
@@ -71,7 +72,14 @@ export function classifyWorkflow(
   const strategy: RoutingStrategy = options.routingStrategy ?? 'auto-combo';
   const lang: ResolvedLanguageCode = options.language ?? 'id';
   const isEn = lang === 'en';
-  const nickname = options.nickname?.trim() || 'Nawak';
+  const smart = options.personalIntelligence === true;
+  const nickname = smart ? options.nickname?.trim() || 'Nawak' : isEn ? 'the user' : 'pengguna';
+  const personalization = buildPersonalizationContext({
+    enabled: smart,
+    nickname: options.nickname,
+    language: lang,
+    routingStrategy: strategy,
+  });
   const hasCodeAttachment = (options.attachments ?? []).some((a) => a.type === 'code');
 
   const asksExplanationOnly =
@@ -93,7 +101,7 @@ export function classifyWorkflow(
     return {
       workflow: 'studio_handoff',
       comboTier,
-      systemPrompt,
+      systemPrompt: systemPrompt + personalization,
       outputFormat: 'builder_spec',
       label: 'Studio Handoff',
       reason: isEn
@@ -160,7 +168,7 @@ export function classifyWorkflow(
     return {
       workflow: 'light_task',
       comboTier,
-      systemPrompt,
+      systemPrompt: systemPrompt + personalization,
       outputFormat: meta.format,
       lightTaskSubtype: subtype,
       label: `Light Task · ${subtype}`,
@@ -170,7 +178,8 @@ export function classifyWorkflow(
     };
   }
 
-  const comboTier = applyRoutingStrategy('combo-fast', strategy);
+  const smartComplex = smart && isAmbiguousComplexPrompt(clean);
+  const comboTier = applyRoutingStrategy(smartComplex ? 'combo-structured' : 'combo-fast', strategy);
   const systemPrompt = isEn
     ? `You are NawakAi: humble, fun, cheerful, friendly, and approachable. Help ${nickname} with clear, helpful, natural answers without unnecessary fluff.`
     : `Kamu adalah NawakAi: asisten pribadi yang rendah hati, fun, ceria, ramah, dan hangat. Pahami bahasa Indonesia santai, typo ringan, bahasa daerah (Jawa, Sunda, Betawi), maupun Bahasa Walikan Malangan (nawak, sam, ayas, umak, ngalam, kera, kadit, utab, kane, ipok, nakam). Jika pengguna menyapa dengan gaya Walikan atau santai, balas dengan nada hangat dan boleh menyelipkan sapaan "nawak" secukupnya tanpa berlebihan atau mengorbankan ketepatan jawaban untuk ${nickname}.`;
@@ -178,11 +187,15 @@ export function classifyWorkflow(
   return {
     workflow: 'casual_chat',
     comboTier,
-    systemPrompt,
+    systemPrompt: systemPrompt + personalization,
     outputFormat: 'conversational',
     label: 'Casual Chat',
-    reason: isEn
-      ? 'General conversation routed to fast conversational tier.'
-      : 'Obrolan umum diarahkan ke tier respons cepat.',
+    reason: smartComplex
+      ? isEn
+        ? 'Smart Nawak Agent: ambiguous/complex prompt routed to structured tier.'
+        : 'Smart Nawak Agent: prompt ambigu/kompleks diarahkan ke tier terstruktur.'
+      : isEn
+        ? 'General conversation routed to fast conversational tier.'
+        : 'Obrolan umum diarahkan ke tier respons cepat.',
   };
 }
