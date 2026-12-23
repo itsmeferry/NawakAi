@@ -6,7 +6,7 @@
   <img src="docs/branding/readme/header.svg" alt="NawakAi — Your AI workspace, all in one" width="100%" />
 </p>
 <p align="center">
-  <strong>v0.11.47-beta · Build 80</strong><br />
+  <strong>v0.11.48-beta · Build 81</strong><br />
   <img src="https://img.shields.io/badge/ANDROID-17%20%7C%20API%2037-496A9C?style=for-the-badge" alt="Android 17 API 37" />
   <img src="https://img.shields.io/badge/DESIGN-MATERIAL%203%20EXPRESSIVE-7866C8?style=for-the-badge" alt="Material 3 Expressive" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-398675?style=for-the-badge" alt="Android and Web PWA" />
@@ -343,11 +343,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-NawakAi berada pada rilis **`v0.11.47-beta` (Build `80`)**. Fondasi Phase 0–7 (aplikasi Android/Web Hybrid, gateway AI, CI/CD) dan backend BFF produksi sudah berjalan; di atasnya kini ada mesin penalaran bertingkat (`fast_agent` / Mode Berpikir `thinking_agent` / `agentic_full`), skill registry tunggal, verifier + eval, dan memori pribadi opt-in. Pekerjaan yang masih tersisa dicatat jujur di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md), dan capaian per tahap di [Delivery Milestones](docs/roadmap/milestones.md).
+NawakAi berada pada rilis **`v0.11.48-beta` (Build `81`)**. Fondasi Phase 0–7 (aplikasi Android/Web Hybrid, gateway AI, CI/CD) dan backend BFF produksi sudah berjalan; di atasnya kini ada mesin penalaran bertingkat (`fast_agent` / Mode Berpikir `thinking_agent` / `agentic_full`), skill registry tunggal, verifier + eval, dan memori pribadi opt-in. Pekerjaan yang masih tersisa dicatat jujur di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md), dan capaian per tahap di [Delivery Milestones](docs/roadmap/milestones.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web | **Selesai** (`v0.11.47-beta` / Build `80`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web | **Selesai** (`v0.11.48-beta` / Build `81`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol | **Aktif** — router klien + BFF, Mode Cepat/Berpikir/Agentik, skill registry, lampiran (`Foto`, `Kamera`, `File`, `Library`), dikte suara. Chat produksi saat ini dijawab Gemini fallback karena akun upstream OmniRoute belum aktif |
@@ -368,8 +368,7 @@ NawakAi berada pada rilis **`v0.11.47-beta` (Build `80`)**. Fondasi Phase 0–7 
 .
 ├── VERSIONING.md                # Standar permanen versionName, versionCode, tag Git & changelog
 ├── app/                         # Android Capacitor shell, resources & Gradle build (API 37)
-├── prototype/
-│   └── phase-1-web/              # Unified Web, PWA & Capacitor source of truth
+├── web/                         # Unified Web, PWA & Capacitor source of truth
 ├── assets/
 │   ├── brand/                    # Approved brand assets
 │   └── source/                   # Original asset packages
@@ -424,10 +423,9 @@ NawakAi/
 │   ├── product/
 │   ├── roadmap/
 │   └── workflows/
-├── prototype/
-│   └── phase-1-web/             # Vite + React + Capacitor web source
-│       ├── server.ts            # Legacy local Gemini fallback (package dev/start)
-│       └── vite.config.ts
+├── web/                         # Vite + React + Capacitor web source
+│   ├── server.ts                # Legacy local Gemini fallback (package dev/start)
+│   └── vite.config.ts
 ├── server/
 │   ├── bffRouter.ts
 │   ├── evalSuite.ts

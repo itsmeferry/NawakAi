@@ -11,8 +11,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Repository Maintenance
 - Consolidated the NawakAi v4 asset integration guide under `docs/brand-assets/`; removed the redundant `assets/` archive/notes directory after the extracted runtime assets were confirmed in Android resources and web public assets.
 - Removed verified unused UI components, duplicate launcher PNG exports, inlined splash contour JSON, and the empty root placeholder.
-- Audited and documented the two server roles without changing runtime behavior: repository-root `server.ts` remains the canonical BFF/API server, while `prototype/phase-1-web/server.ts` is the legacy Gemini-only local preview fallback still targeted by the web package's `dev`/`start` scripts.
-- Retained `docs/phase-1/` because its CI/UX review and work-ownership documents remain linked from the README and collaboration guidance.
+- Audited and documented the two server roles without changing runtime behavior: repository-root `server.ts` remains the canonical BFF/API server, while `web/server.ts` is the legacy Gemini-only local preview fallback still targeted by the web package's `dev`/`start` scripts.
 - Closed outdated Dependabot pull requests #4–#12 as superseded by `main`.
 
 
@@ -25,6 +24,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+
+## [0.11.48-beta] - 2026-12-23
+
+### Changed
+- **Verifier Benar-Benar Memblokir (PR #47)**: Sitasi riset yang hilang dan struktur Mode Berpikir yang lemah kini error yang memicu loop perbaikan. Gerbang akhir: keluaran terblokir (kebocoran kredensial, placeholder belum selesai, istilah internal, terlalu pendek) diganti teks aman berbahasa Indonesia, sedangkan keluaran terdegradasi setelah loop habis dikirim dengan catatan QA yang terlihat (`qaStatus: degraded`), bukan lolos diam-diam.
+- **NawakVoice Sebagian Lewat BFF (PR #48)**: Suara ringan tetap jalur cepat langsung demi latensi; perbandingan/keputusan/`@Berpikir` masuk Mode Berpikir BFF dan isyarat riset masuk jalur riset BFF, memakai prompt dan verifier yang sama dengan NawakNgobrol. TTS membacakan ringkasan inti, transkrip menampilkan jawaban penuh plus label jalur, dan kegagalan BFF jatuh jujur ke jalur cepat.
+- **Presedensi Intent + Heuristik Canvas/Learning (PR #49)**: Satu urutan prioritas di klien dan server (skill/@mention > media/tool eksplisit > riset eksplisit > canvas/learning kuat > Mode Berpikir > chat ringan). Prompt draf/artikel/surat kini terdeteksi sebagai `canvas` dan ajari/tutorial/kuis sebagai `learning` tanpa skill aktif, dengan template `nawak-draf-dokumen` dan `nawak-belajar-bertahap`; intent dari planner diteruskan sampai template, tidak lagi dibuang.
+- **Chat Ringan Memakai Memori Opt-In (PR #50)**: Chat `fast_agent` kini menyuntikkan maks 3 item memori relevan hanya bila login, toggle opt-in menyala, dan consent server aktif; tamu tidak pernah, consent yang dicabut langsung memblokir, dan kegagalan pengambilan memori tidak menggagalkan chat. Tidak ada ekstraksi memori otomatis baru.
+- **Repo Dirapikan (PR #38–#41)**: Wording prototype/demo/phase-1 dibersihkan dari README dan kode (`demoData.ts` → `appData.ts`), dokumen phase-1 lama diarsipkan ke `docs/archive/`, roadmap diperbarui sesuai status nyata, dan direktori klien `prototype/phase-1-web/` diganti nama menjadi `web/` (termasuk konfigurasi Render). Kunci localStorage lama sengaja dipertahankan agar data pengguna di HP tidak hilang.
 
 ## [0.11.47-beta] - 2026-12-23
 
