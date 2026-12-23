@@ -747,6 +747,19 @@ export const bffClient = {
     );
   },
 
+  // Ekstraksi isi lampiran PDF/DOCX/XLSX di server (tanpa menyimpan berkas)
+  async extractAttachmentText(params: {
+    fileName: string;
+    mimeType: string;
+    contentBase64: string;
+  }): Promise<{ status: 'ready' | 'partial' | 'unavailable'; extractedText: string; note?: string }> {
+    return bffRequest(
+      '/attachments/extract',
+      { method: 'POST', body: JSON.stringify(params) },
+      { timeoutMs: 30_000, retries: 0 }
+    );
+  },
+
   // Jobs (Task #4)
   async listJobs(): Promise<{ jobs: BffJob[] }> {
     return bffRequest('/jobs', {}, true);

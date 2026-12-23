@@ -28,6 +28,12 @@ import {
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { SAMPLE_ATTACHMENTS } from '../data/appData';
+import {
+  buildAttachmentPromptContext,
+  capExtractedText,
+  extractAttachmentContent,
+  MAX_ATTACHMENT_BYTES,
+} from '../services/attachmentText';
 import { useKeyboardOpen } from '../hooks/useAndroid17System';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { DynamicSuggestionPills } from './DynamicSuggestionPills';
@@ -302,10 +308,7 @@ export const StudioView: React.FC = () => {
 
   const handleStudioComposerSend = (overrideText?: string) => {
     const rawText = (overrideText ?? studioPrompt).trim();
-    const attachmentSummary =
-      studioAttachments.length > 0
-        ? ` [Lampiran: ${studioAttachments.map((a) => a.name).join(', ')}]`
-        : '';
+    const attachmentSummary = buildAttachmentPromptContext(studioAttachments);
     const trimmed = rawText || (studioAttachments.length > 0 ? `Buat project dari ${studioAttachments.map((a) => a.name).join(', ')}` : '');
     if (!trimmed) return;
     void triggerHapticLight(reducedMotion);
@@ -383,6 +386,10 @@ export const StudioView: React.FC = () => {
     if (files.length === 0) return;
 
     files.forEach((file, idx) => {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        flashInlineStatus(`${file.name} melebihi batas 10 MB dan tidak dilampirkan.`);
+        return;
+      }
       const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
       const isImage =
         forcedType === 'image' ||
@@ -411,11 +418,23 @@ export const StudioView: React.FC = () => {
         const reader = new FileReader();
         reader.onload = () => {
           const dataUrl = typeof reader.result === 'string' ? reader.result : undefined;
-          setStudioAttachments((prev) => [...prev, { ...baseItem, previewDataUrl: dataUrl }]);
+          setStudioAttachments((prev) => [
+            ...prev,
+            { ...baseItem, previewDataUrl: dataUrl, extractionStatus: 'not_applicable' as const },
+          ]);
         };
         reader.readAsDataURL(file);
       } else {
-        setStudioAttachments((prev) => [...prev, baseItem]);
+        const pending: AttachmentItem = { ...baseItem, extractionStatus: 'pending' };
+        setStudioAttachments((prev) => [...prev, pending]);
+        void extractAttachmentContent(file).then((result) => {
+          setStudioAttachments((prev) =>
+            prev.map((a) => (a.id === pending.id ? { ...a, ...result } : a))
+          );
+          if (result.extractionStatus === 'unavailable') {
+            flashInlineStatus(`Isi ${file.name} tidak terbaca; Nawak akan menyampaikannya dengan jujur.`);
+          }
+        });
       }
     });
 
@@ -1619,6 +1638,10 @@ export const StudioView: React.FC = () => {
                                       : 'doc',
                                 sizeLabel: lib.sizeLabel,
                                 previewSummary: lib.content.slice(0, 80),
+                              extractedText: capExtractedText(lib.content).text,
+                              extractionStatus: capExtractedText(lib.content).truncated
+                                ? ('partial' as const)
+                                : ('ready' as const),
                               };
                               if (!studioAttachments.some((a) => a.id === item.id)) {
                                 setStudioAttachments((prev) => [...prev, item]);

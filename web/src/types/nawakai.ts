@@ -235,6 +235,10 @@ export interface AttachmentItem {
   previewSummary: string;
   previewDataUrl?: string;
   mimeType?: string;
+  /** Isi teks lampiran yang benar-benar terbaca (dibatasi karakter). */
+  extractedText?: string;
+  extractionStatus?: 'ready' | 'partial' | 'unavailable' | 'pending' | 'not_applicable';
+  extractionNote?: string;
 }
 
 export interface ArtifactSummary {

@@ -1,3 +1,4 @@
+import { buildAttachmentPromptContext } from './attachmentText';
 import { Capacitor } from '@capacitor/core';
 import type {
   ArtifactSummary,
@@ -754,12 +755,7 @@ export async function sendChatViaOmniRoute(params: {
   const decision = ngobrolRoute.decision;
   const skillDispatch = ngobrolRoute.skillDispatch;
 
-  const attachmentContext =
-    attachments.length > 0
-      ? `\n\n[Lampiran tersemat: ${attachments
-          .map((a) => `${a.name} (${a.type}, ${a.sizeLabel}): ${a.previewSummary}`)
-          .join('; ')}]`
-      : '';
+  const attachmentContext = buildAttachmentPromptContext(attachments);
   const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
 
   const safeHistory = (params.history ?? []).slice(-14);
