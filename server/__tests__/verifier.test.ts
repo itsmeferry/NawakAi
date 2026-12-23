@@ -101,6 +101,36 @@ describe('NawakAi verifier QA Reviewer', () => {
     assert.equal(issue?.severity, 'error');
   });
 
+  it('accepts structured learning output without thinking keywords', () => {
+    const result = verifyOutput({
+      output:
+        'Konsep inti: pecahan adalah bagian dari keseluruhan. Langkah 1: kenali pembilang dan penyebut. Contoh: 1/2 pizza. Latihan: berapa 1/4 dari 8?',
+      intent: 'learning',
+      executionMode: 'thinking_agent',
+    });
+    assert.equal(result.approved, true);
+  });
+
+  it('rejects learning output without stepwise structure', () => {
+    const result = verifyOutput({
+      output: 'Pecahan itu gampang kok, pokoknya dibagi saja sesuai kebutuhanmu sehari-hari ya.',
+      intent: 'learning',
+      executionMode: 'thinking_agent',
+    });
+    assert.equal(result.approved, false);
+    assert.ok(result.issues.some((i) => i.code === 'learning_structure_weak'));
+    assert.ok(!result.issues.some((i) => i.code === 'thinking_structure_weak'));
+  });
+
+  it('accepts structured canvas draft without thinking keywords', () => {
+    const result = verifyOutput({
+      output: '# Draf Artikel Kopi\n\n## Pembuka\nKopi adalah minuman populer.\n\n## Penutup\nDemikian drafnya.',
+      intent: 'canvas',
+      executionMode: 'thinking_agent',
+    });
+    assert.equal(result.approved, true);
+  });
+
   it('ships uncited research with a visible QA caveat after loops are exhausted', () => {
     const output =
       'Tren pembayaran digital naik tajam tahun ini dan adopsi di kota kecil ikut meningkat pesat.';

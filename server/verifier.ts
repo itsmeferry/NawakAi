@@ -20,7 +20,9 @@ export interface VerifierIssue {
     | 'internal_term_leak'
     | 'studio_structure_missing'
     | 'research_citations_missing'
-    | 'thinking_structure_weak';
+    | 'thinking_structure_weak'
+    | 'learning_structure_weak'
+    | 'canvas_structure_weak';
   severity: VerifierSeverity;
   message: string;
 }
@@ -71,6 +73,10 @@ const DEGRADED_CAVEATS: Partial<Record<VerifierIssue['code'], string>> = {
     'sitasi sumber belum dapat diverifikasi, jadi klaim faktual di atas belum terkonfirmasi ke sumber primer — periksa kembali sebelum dijadikan dasar keputusan',
   thinking_structure_weak:
     'struktur analisis dan kesimpulan Mode Berpikir belum terverifikasi, jadi jawaban di atas belum melewati pemeriksaan penalaran penuh',
+  learning_structure_weak:
+    'struktur belajar bertahap (langkah/contoh/latihan) belum terverifikasi lengkap, jadi periksa kembali urutan materinya',
+  canvas_structure_weak:
+    'struktur draf dokumen belum terverifikasi lengkap, jadi periksa kembali kerangka dan kelengkapan bagiannya',
   studio_structure_missing:
     'struktur file/langkah teknis Studio belum terverifikasi lengkap, jadi periksa kembali kelengkapan hasilnya sebelum dipakai',
 };
@@ -143,6 +149,12 @@ const INTERNAL_TERM_PATTERNS: RegExp[] = [
 
 const CITATION_MARKER_PATTERN = /(https?:\/\/\S+|\[\d+\])/;
 
+const LEARNING_STRUCTURE_PATTERN =
+  /(langkah|tahap|contoh|latihan|cek pemahaman|kesalahan umum|konsep inti|^#{1,3}\s|^\d+[.)]\s)/im;
+
+const CANVAS_STRUCTURE_PATTERN =
+  /(^#{1,3}\s|^\d+[.)]\s|pembuka|penutup|kerangka|bagian|bab\s|\[isi:)/im;
+
 const THINKING_STRUCTURE_PATTERN =
   /\b(kesimpulan(?:nya)?|rekomendasi(?:nya)?|saran saya|sebaiknya|jadi,|dengan demikian|kelebihan|kekurangan|risiko|manfaat|alternatif|pertimbangan)\b/i;
 
@@ -205,7 +217,33 @@ export function verifyOutput(input: VerifierInput): VerifierResult {
     }
   }
 
-  if (input.executionMode === 'thinking_agent' && !THINKING_STRUCTURE_PATTERN.test(output)) {
+  // Canvas/learning memakai lantai thinking_agent, tetapi struktur yang
+  // dinilai harus sesuai intent-nya — bukan kata kunci kesimpulan analisis.
+  // Sebelumnya output belajar yang baik ditolak berulang kali (loop habis,
+  // degraded) hanya karena tidak memuat kata seperti "kesimpulan".
+  if (input.intent === 'learning' && !LEARNING_STRUCTURE_PATTERN.test(output)) {
+    issues.push({
+      code: 'learning_structure_weak',
+      severity: 'error',
+      message:
+        'Output Belajar Terpandu belum menunjukkan struktur bertahap (langkah/contoh/latihan).',
+    });
+  }
+
+  if (input.intent === 'canvas' && !CANVAS_STRUCTURE_PATTERN.test(output)) {
+    issues.push({
+      code: 'canvas_structure_weak',
+      severity: 'error',
+      message: 'Output Kanvas belum menunjukkan struktur draf (judul/bagian) yang jelas.',
+    });
+  }
+
+  if (
+    input.executionMode === 'thinking_agent' &&
+    input.intent !== 'learning' &&
+    input.intent !== 'canvas' &&
+    !THINKING_STRUCTURE_PATTERN.test(output)
+  ) {
     issues.push({
       code: 'thinking_structure_weak',
       severity: 'error',
