@@ -1301,11 +1301,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         const streamBody = JSON.stringify({
           prompt: dispatchPayload.prompt,
           mode: 'studio',
-          executionMode: isNawakCloneRun ? 'nawak_clone_11_stage' : 'agentic_full',
+          executionMode: isNawakCloneRun ? 'nawak_clone_11_stage' : dispatchPayload.executionMode,
           conversationHistory,
           activeProjectContext,
           activeAgents: dispatchPayload.activeAgents,
           options: dispatchPayload.options,
+          requiresApproval: dispatchPayload.requiresApproval,
         });
 
         let streamRes: Response | null = null;
@@ -1398,9 +1399,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         const runBody = JSON.stringify({
           prompt: dispatchPayload.prompt,
           mode: 'studio',
-          executionMode: isNawakCloneRun ? 'nawak_clone_11_stage' : 'agentic_full',
+          executionMode: isNawakCloneRun ? 'nawak_clone_11_stage' : dispatchPayload.executionMode,
           conversationHistory,
           activeProjectContext,
+          activeAgents: dispatchPayload.activeAgents,
+          options: dispatchPayload.options,
+          requiresApproval: dispatchPayload.requiresApproval,
         });
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {

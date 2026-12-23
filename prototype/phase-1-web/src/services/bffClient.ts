@@ -91,6 +91,25 @@ export interface BffReasoningPlan {
   source: 'llm-planner' | 'heuristic';
 }
 
+export interface BffOrchestratorResult {
+  runId: string;
+  executionMode: string;
+  requestedExecutionMode?: string;
+  maxAgentLoops: number;
+  loopsUsed: number;
+  qaApproved: boolean;
+  qaNotes: string[];
+  output: string;
+  citations?: BffCitation[];
+  routeSource: string;
+  usedMemoryCount: number;
+  appliedTemplateSlug?: string | null;
+  requiresApproval?: boolean;
+  activeAgents?: string[];
+  trace?: Array<{ agent: string; action: string; status: string; durationMs: number }>;
+  steps?: string[];
+}
+
 export interface BffJob {
   id: string;
   type: 'chat' | 'document' | 'image' | 'video' | 'research' | 'studio_build';
@@ -619,6 +638,31 @@ export const bffClient = {
         signal,
       },
       { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
+  },
+
+  // Multi-agent orchestrator (Mode Berpikir dari NawakNgobrol, Studio)
+  async runOrchestrator(
+    params: {
+      prompt: string;
+      mode?: 'ngobrol' | 'studio' | 'research' | 'voice';
+      executionMode?: string;
+      conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
+      activeAgents?: string[];
+      requiresApproval?: boolean;
+      options?: { useMemory?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
+      activeProjectContext?: unknown;
+    },
+    signal?: AbortSignal
+  ): Promise<BffOrchestratorResult> {
+    return bffRequest(
+      '/orchestrator/run',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+        signal,
+      },
+      { timeoutMs: 65_000, retries: 0 }
     );
   },
 

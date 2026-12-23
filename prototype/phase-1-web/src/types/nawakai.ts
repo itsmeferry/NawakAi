@@ -316,6 +316,7 @@ export interface ChatMessage {
   routeSource?: RouteSource;
   routeLabel?: string;
   lightTaskSubtype?: LightTaskSubtype;
+  executionMode?: ExecutionMode;
 }
 
 export interface Conversation {
