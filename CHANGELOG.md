@@ -26,6 +26,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.46-beta] - 2026-12-23
+
+### Fixed
+- Fallback gambar berlapis: setelah Cloudflare dan OmniRoute, pembuatan dan penyuntingan gambar kini mencoba Gemini (`GEMINI_IMAGE_MODEL`, bawaan `gemini-2.5-flash-image`) lalu OpenAI (`OPENAI_IMAGE_MODEL`, bawaan `gpt-image-1`); gambar referensi untuk edit selalu diteruskan ke provider mana pun.
+- Pesan error gambar jujur per provider: bila semua layanan gagal, pesan menyebut tiap provider yang dicoba beserta alasannya, bukan hanya error provider terakhir.
+- Fallback riset web Bing RSS tanpa API key setelah OmniRoute search dan Gemini grounding gagal, lengkap dengan sitasi sumber nyata dan ringkasan dari hasil pencarian tersebut; `local-safe` hanya bila Bing juga gagal.
+
 ## [0.11.45-beta] - 2026-12-23
 
 ### Fixed

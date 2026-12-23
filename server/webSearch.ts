@@ -2,6 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { OMNIROUTE_MAX_TIMEOUT_MS, serverConfig } from './config.ts';
 import {
   extractHttpStatus,
+  generateChatCompletion,
   recordLlmDiagnosticError,
   recordLlmDiagnosticSuccess,
   sanitizeLogError,
@@ -20,7 +21,7 @@ export interface ResearchSearchResult {
   query: string;
   summary: string;
   citations: VerifiedCitation[];
-  routeSource: 'omniroute' | 'gemini-grounding' | 'local-safe';
+  routeSource: 'omniroute' | 'gemini-grounding' | 'bing-rss' | 'local-safe';
 }
 
 function extractDomain(rawUrl: string): string {
@@ -28,6 +29,142 @@ function extractDomain(rawUrl: string): string {
     return new URL(rawUrl).hostname.replace(/^www\./, '');
   } catch {
     return rawUrl;
+  }
+}
+
+
+export interface BingRssItem {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+function decodeXmlText(raw: string): string {
+  const unwrapped = raw
+    .trim()
+    .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, '$1')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+  return unwrapped
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function parseBingRssItems(xml: string, limit = 5): BingRssItem[] {
+  const items: BingRssItem[] = [];
+  const seen = new Set<string>();
+  const itemRe = /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = itemRe.exec(xml)) !== null && items.length < limit) {
+    const block = match[1];
+    const pick = (tag: string): string => {
+      const m = block.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, 'i'));
+      return m ? decodeXmlText(m[1]) : '';
+    };
+    const url = pick('link');
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    items.push({
+      title: pick('title') || extractDomain(url),
+      url,
+      snippet: pick('description'),
+    });
+  }
+  return items;
+}
+
+async function runBingRssResearch(params: {
+  userId?: string;
+  query: string;
+  start: number;
+}): Promise<ResearchSearchResult | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const url = `https://www.bing.com/search?format=rss&q=${encodeURIComponent(params.query)}`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        Accept: 'application/rss+xml, application/xml, text/xml',
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      console.warn('[bing-rss] http failure status=%d', res.status);
+      return null;
+    }
+    const xml = await res.text();
+    const items = parseBingRssItems(xml, 5);
+    if (items.length === 0) {
+      console.warn('[bing-rss] empty items');
+      return null;
+    }
+    const citations: VerifiedCitation[] = items.map((item) => ({
+      title: item.title,
+      url: item.url,
+      domain: extractDomain(item.url),
+      snippet: item.snippet || 'Sumber dari hasil pencarian web.',
+      verified: true,
+    }));
+
+    let summary = '';
+    try {
+      const sourceList = items
+        .map((item, i) => `[${i + 1}] ${item.title} (${extractDomain(item.url)})\n${item.snippet}`)
+        .join('\n\n');
+      const completion = await generateChatCompletion({
+        userId: params.userId,
+        prompt:
+          `Susun ringkasan riset web dalam Bahasa Indonesia untuk pertanyaan: "${params.query}".\n` +
+          `Gunakan HANYA sumber berikut, jangan menambah fakta di luar sumber. ` +
+          `Tulis poin-poin temuan utama dan sebut nomor sumber seperti [1] di tiap poin.\n\n${sourceList}`,
+        comboTier: 'combo-structured',
+      });
+      summary = (completion.text ?? '').trim();
+      if (completion.routeSource === 'local-safe') summary = '';
+    } catch (err) {
+      console.warn('[bing-rss] summarizer failed reason=%s', sanitizeLogError(err));
+      summary = '';
+    }
+    if (!summary) {
+      summary =
+        `Hasil pencarian web untuk **"${params.query}"**:\n\n` +
+        items
+          .map(
+            (item, i) =>
+              `${i + 1}. **${item.title}** (${extractDomain(item.url)})` +
+              (item.snippet ? `\n   ${item.snippet}` : '')
+          )
+          .join('\n');
+    }
+
+    await dataStore.addAuditLog({
+      user_id: params.userId ?? null,
+      job_id: null,
+      operation: 'research.search',
+      route_source: 'bing-rss',
+      model_name: 'bing-rss',
+      latency_ms: Date.now() - params.start,
+      status: 'fallback',
+      error_code: null,
+    });
+    return { query: params.query, summary, citations, routeSource: 'bing-rss' };
+  } catch (err) {
+    console.warn(
+      '[bing-rss] request error reason=%s',
+      controller.signal.aborted ? 'TIMEOUT after 10000ms' : sanitizeLogError(err)
+    );
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -199,6 +336,14 @@ export async function runLiveWebResearch(params: {
       }
     }
   }
+
+  // 3. Keyless Bing RSS fallback (tanpa API key) + ringkasan dari hasil nyata
+  const bingResult = await runBingRssResearch({
+    userId: params.userId,
+    query: cleanQuery,
+    start,
+  });
+  if (bingResult) return bingResult;
 
   return {
     query: cleanQuery,

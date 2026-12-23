@@ -134,6 +134,9 @@ export const serverConfig = {
   get geminiFallbackModels(): string[] {
     return resolveGeminiFallbackModels(process.env.GEMINI_MODEL);
   },
+  get geminiImageModel(): string {
+    return getEnv('GEMINI_IMAGE_MODEL', 'gemini-2.5-flash-image');
+  },
   get geminiApiKey(): string | null {
     const key = process.env.GEMINI_API_KEY?.trim();
     if (!key || key === 'MY_GEMINI_API_KEY') return null;
@@ -147,6 +150,9 @@ export const serverConfig = {
   },
   get openaiBaseUrl(): string {
     return getEnv('OPENAI_BASE_URL', 'https://api.openai.com/v1').replace(/\/+$/, '');
+  },
+  get openaiImageModel(): string {
+    return getEnv('OPENAI_IMAGE_MODEL', 'gpt-image-1');
   },
   get openaiFallbackModel(): string {
     return resolveOpenAiModel(process.env.OPENAI_MODEL);
