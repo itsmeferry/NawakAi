@@ -1345,6 +1345,33 @@ describe('NawakAi Mode Berpikir (thinking_agent)', () => {
   });
 });
 
+describe('presedensi intent canvas/learning klien', () => {
+  it('canvas/learning kuat naik ke orchestrator dengan intent terbawa', () => {
+    const canvas = decideNgobrolDispatch({ prompt: 'Tulis draf surat undangan resmi' });
+    assert.equal(canvas.route, 'orchestrator_thinking');
+    assert.equal(canvas.payload?.intent, 'canvas');
+    const learning = decideNgobrolDispatch({ prompt: 'Ajarkan dasar pecahan untuk pemula' });
+    assert.equal(learning.route, 'orchestrator_thinking');
+    assert.equal(learning.payload?.intent, 'learning');
+    const tool = decideNgobrolDispatch({ prompt: 'Topik bebas', toolMode: 'canvas' });
+    assert.equal(tool.payload?.intent, 'canvas');
+  });
+
+  it('media eksplisit dan chat ringan tidak tertangkap canvas/learning', () => {
+    assert.equal(
+      decideNgobrolDispatch({ prompt: 'Buatkan gambar poster surat undangan' }).route,
+      'chat'
+    );
+    assert.equal(decideNgobrolDispatch({ prompt: 'Halo nawak, apa kabar?' }).route, 'chat');
+  });
+
+  it('intent planner canvas/learning diteruskan ke tool mode efektif', () => {
+    const light = resolveNgobrolRoute({ prompt: 'Halo nawak, apa kabar?' });
+    assert.equal(refineNgobrolRoute(light, { intent: 'canvas' }).effectiveToolMode, 'canvas');
+    assert.equal(refineNgobrolRoute(light, { intent: 'learning' }).effectiveToolMode, 'learning');
+  });
+});
+
 describe('NawakNgobrol single text transport', () => {
   it('routes ordinary text chat only through BFF chat completions', () => {
     assert.equal(NGOBROL_TEXT_TRANSPORT, 'bff-chat-completions');

@@ -26,6 +26,8 @@ export interface BffDispatchPayload {
   surface: RoutingInput['originSurface'];
   channel: InputChannel;
   prompt: string;
+  /** Intent penalaran (canvas/learning) diteruskan ke BFF orchestrator. */
+  intent?: 'canvas' | 'learning';
   activeAgents: NawakAgentRole[];
   requiresApproval: boolean;
   stream: true;
@@ -450,6 +452,26 @@ export interface NgobrolDispatchDecision {
   payload?: BffDispatchPayload;
 }
 
+/**
+ * Isyarat canvas/learning sisi klien, cermin heuristik server
+ * (server/reasoningEngine.ts). Presedensi bersama:
+ * tool/@mention eksplisit > media/riset eksplisit > canvas/learning
+ * kuat > isyarat berpikir > chat ringan.
+ */
+export const CANVAS_CUE_PATTERN =
+  /\b(canvas|dokumen panjang)\b|\b(buat|buatkan|tulis|tuliskan|edit|revisi|susun|draft|draf|perbaiki)\b[^.]{0,50}\b(dokumen|draf|draft|naskah|artikel|surat|esai|essay|cerpen|puisi|proposal|laporan|makalah|skripsi|pidato|email formal|bab)\b|\b(draf|draft)\s+(surat|artikel|dokumen|naskah|proposal|esai)\b/i;
+export const LEARNING_STRONG_CUE_PATTERN =
+  /\b(ajari|ajarkan|mengajar|tutorial|kuis|latihan soal|soal latihan|belajar|sinau|panduan belajar|materi pelajaran|langkah demi langkah)\b/i;
+
+export function detectCanvasLearningCue(
+  prompt: string
+): 'canvas' | 'learning' | null {
+  const lower = normalizeClientRegionalPrompt(prompt).toLowerCase();
+  if (CANVAS_CUE_PATTERN.test(lower)) return 'canvas';
+  if (LEARNING_STRONG_CUE_PATTERN.test(lower)) return 'learning';
+  return null;
+}
+
 const NGOBROL_MEDIA_GENERATION_PATTERN =
   /\b(buatkan|buat|bikin|generate|render)\b.{0,40}\b(gambar|image|poster|ilustrasi|video|klip|animasi)\b/i;
 
@@ -466,7 +488,7 @@ export function decideNgobrolDispatch(params: {
   attachments?: AttachmentItem[];
   memoryOptIn?: boolean;
 }): NgobrolDispatchDecision {
-  if (params.toolMode) {
+  if (params.toolMode && params.toolMode !== 'canvas' && params.toolMode !== 'learning') {
     return {
       route: 'chat',
       executionMode: 'fast_agent',
@@ -495,6 +517,26 @@ export function decideNgobrolDispatch(params: {
     memoryOptIn: params.memoryOptIn,
   };
   const route = routeIntent(input);
+  // Canvas/learning kuat (tool mode eksplisit atau isyarat bunyi prompt)
+  // naik ke orchestrator Mode Berpikir agar dapat template + verifier;
+  // media/riset eksplisit sudah menang di cabang-cabang di atas.
+  const canvasLearning =
+    params.toolMode === 'canvas' || params.toolMode === 'learning'
+      ? params.toolMode
+      : detectCanvasLearningCue(params.prompt);
+  if (canvasLearning && route.destination !== 'STUDIO') {
+    const payload = buildBffDispatchPayload(input, {
+      ...route,
+      executionMode: 'thinking_agent',
+    });
+    payload.intent = canvasLearning;
+    return {
+      route: 'orchestrator_thinking',
+      executionMode: 'thinking_agent',
+      reason: `Intent ${canvasLearning} diarahkan ke orchestrator BFF Mode Berpikir.`,
+      payload,
+    };
+  }
   if (route.destination === 'NGOBROL' && route.executionMode === 'thinking_agent') {
     return {
       route: 'orchestrator_thinking',

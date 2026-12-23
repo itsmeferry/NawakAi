@@ -1397,6 +1397,8 @@ export function createBffRouter(): express.Router {
       prompt,
       requestedMode,
       executionMode,
+      reasoningIntent:
+        typeof req.body?.intent === 'string' ? req.body.intent : undefined,
       options: dispatch.options,
       activeAgents: dispatch.activeAgents,
       requiresApproval: dispatch.requiresApproval,

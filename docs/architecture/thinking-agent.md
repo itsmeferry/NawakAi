@@ -112,3 +112,22 @@ isi permintaan, bukan berdasarkan skill yang aktif.
 
 Pemeriksaan QA Reviewer dan cakupan eval luring dijelaskan di
 [verifier-eval.md](verifier-eval.md).
+
+## Presedensi intent
+
+Satu urutan berlaku di klien (`intentRouter.ts`/`ngobrolRoute.ts`) dan
+server (`reasoningEngine.ts`/`orchestrator.ts`):
+
+1. Skill aktif / @mention eksplisit.
+2. Media & tool eksplisit (video, gambar, PDF, ringkas, task_plan).
+3. Riset web eksplisit.
+4. Canvas/learning berisyarat kuat — lantai `thinking_agent` agar
+   mendapat template draf/belajar dan verifier; learning lemah
+   ("jelaskan konsep ... secara singkat") tetap `fast_agent`.
+5. Isyarat Mode Berpikir.
+6. Chat ringan.
+
+Intent `canvas`/`learning` diproduksi heuristik dari bunyi prompt
+(draf/artikel/surat; ajari/tutorial/kuis/latihan soal), diteruskan
+klien → BFF (`intent`) → orchestrator untuk template dan instruksi
+mode, dan tidak lagi dibuang dari tool mode efektif.

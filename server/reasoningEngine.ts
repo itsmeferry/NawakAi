@@ -114,6 +114,34 @@ const INTENT_SEARCH_KEYWORD: Record<ReasoningIntent, string> = {
   learning: 'jelaskan ringkas',
 };
 
+/**
+ * Presedensi intent (satu urutan untuk semua lapis):
+ * 1. skill aktif / @mention eksplisit
+ * 2. media & tool eksplisit (video, gambar, PDF, ringkas, task_plan)
+ * 3. riset web eksplisit
+ * 4. canvas / learning berisyarat kuat
+ * 5. isyarat Mode Berpikir (orchestrator)
+ * 6. chat ringan
+ * Canvas = menyusun/mengedit dokumen panjang; learning = mengajar.
+ * "Buat gambar" menang atas canvas, "berita terbaru" menang atas learning.
+ */
+export const CANVAS_CUE_RE =
+  /\b(canvas|dokumen panjang)\b|\b(buat|buatkan|tulis|tuliskan|edit|revisi|susun|draft|draf|perbaiki)\b[^.]{0,50}\b(dokumen|draf|draft|naskah|artikel|surat|esai|essay|cerpen|puisi|proposal|laporan|makalah|skripsi|pidato|email formal|bab)\b|\b(draf|draft)\s+(surat|artikel|dokumen|naskah|proposal|esai)\b/i;
+export const LEARNING_STRONG_CUE_RE =
+  /\b(ajari|ajarkan|mengajar|tutorial|kuis|latihan soal|soal latihan|belajar|sinau|panduan belajar|materi pelajaran|langkah demi langkah)\b/i;
+export const LEARNING_WEAK_CUE_RE =
+  /\b(jelaskan|terangkan)\b[^.]{0,40}\b(konsep|cara kerja|materi|teori|prinsip)\b|\bjelaskan\s+\w+(\s+\w+)?\s+(secara|dengan|untuk)\b/i;
+
+export function detectCanvasLearningIntent(
+  text: string
+): { intent: 'canvas' | 'learning'; strong: boolean } | null {
+  const lower = normalizeRegionalAndTypoPrompt(text).toLowerCase();
+  if (CANVAS_CUE_RE.test(lower)) return { intent: 'canvas', strong: true };
+  if (LEARNING_STRONG_CUE_RE.test(lower)) return { intent: 'learning', strong: true };
+  if (LEARNING_WEAK_CUE_RE.test(lower)) return { intent: 'learning', strong: false };
+  return null;
+}
+
 export const REGIONAL_AND_WALIKAN_LEXICON: ReadonlyArray<[RegExp, string]> = [
   // Common daily Indonesian & visual typos
   [/\bkucinh\b/gi, 'kucing'],
@@ -216,6 +244,12 @@ export function scoreTemplateForQuery(
     score += 6;
   }
   if (intent === 'research' && cat === 'research') {
+    score += 6;
+  }
+  if (intent === 'canvas' && (cat === 'writing' || tpl.slug.includes('draf'))) {
+    score += 6;
+  }
+  if (intent === 'learning' && (cat === 'learning' || tpl.slug.includes('belajar'))) {
     score += 6;
   }
   if (intent === 'studio') {
@@ -327,6 +361,18 @@ function buildDefaultThinkingPlan(intent: ReasoningIntent, prompt: string): stri
         'Menulis kode proyek multi-berkas...',
         'Menyiapkan pratinjau interaktif Studio...',
       ];
+    case 'canvas':
+      return [
+        'Menyusun kerangka dokumen...',
+        'Menulis draf lengkap yang siap diedit...',
+        'Memeriksa struktur dan konsistensi tulisan...',
+      ];
+    case 'learning':
+      return [
+        'Memetakan konsep inti yang diajarkan...',
+        'Menjelaskan bertahap dengan contoh...',
+        'Menyiapkan latihan atau cek pemahaman...',
+      ];
     case 'task_plan':
       return [
         'Memecah tujuan menjadi langkah kerja...',
@@ -393,6 +439,10 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
     )
   ) {
     intent = 'research';
+  } else if (detectCanvasLearningIntent(lower)) {
+    // Presedensi 4: canvas/learning kuat, di bawah media/riset eksplisit
+    // (cabang di atas) dan di atas isyarat berpikir/chat ringan.
+    intent = detectCanvasLearningIntent(lower)!.intent;
   } else if (
     input.surface === 'STUDIO' ||
     /\b(aplikasi android|aplikasi kasir|apk|jetpack compose|web app|buatkan website|buatkan apk|buatkan aplikasi|game 2d|nawak\s*clone|clone\s*ui|refactor kode)\b/i.test(
@@ -498,7 +548,8 @@ async function runLlmPlannerWithBudget(
     '3) Jika intent selain image/video, tulis toolPrompt dalam bahasa Indonesia yang lengkap, bebas typo, dan merujuk konteks riwayat jika ada rujukan (mis. "yang tadi", "ubah jadi").',
     '4) Jika ada "Skill aktif eksplisit" atau mention @RisetWeb/@BuatGambar/@BuatVideo/@BuatPDF/@RingkasDokumen/@StudioBuilder/@RencanaTugas, pertahankan intent tersebut kecuali bertentangan keras.',
     '5) Perintah santai/typo seperti "copad", "copas", "format ulang", "buat dalam markdown", "ubah ke markdown", "salin ulang", atau "versi markdown" adalah tugas REFORMAT atas jawaban asisten terakhir (intent: "chat" pada Ngobrol, atau revisi proyek pada Studio) — bukan permintaan gambar/riset baru.',
-    '6) Jika pesan sangat kabur tanpa konteks atau lampiran (misal cuma "tolong" / "bantu" / "?"), set clarificationNeeded: true dengan pertanyaan singkat ramah bahasa Indonesia.',
+    '6) Intent canvas = menyusun/mengedit dokumen panjang (draf, artikel, surat, esai, naskah); learning = mengajar (ajari, tutorial, kuis, latihan soal, jelaskan konsep). Presedensi: skill/mention eksplisit > media/tool eksplisit > riset eksplisit > canvas/learning kuat > chat ringan. "Buat gambar" bukan canvas; "berita terbaru" bukan learning.',
+    '7) Jika pesan sangat kabur tanpa konteks atau lampiran (misal cuma "tolong" / "bantu" / "?"), set clarificationNeeded: true dengan pertanyaan singkat ramah bahasa Indonesia.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -715,6 +766,8 @@ const MULTI_INTENT_CUES: Array<[ReasoningIntent, RegExp]> = [
   ['studio', /\b(buatkan|bikin|bangun)\b[^.]{0,40}\b(website|web app|aplikasi|apk|game)\b/i],
   ['pdf', /\b(pdf)\b/i],
   ['summarize', /\b(ringkas|rangkum)\b/i],
+  ['canvas', CANVAS_CUE_RE],
+  ['learning', LEARNING_STRONG_CUE_RE],
 ];
 
 /**

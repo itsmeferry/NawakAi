@@ -708,6 +708,7 @@ export const bffClient = {
       prompt: string;
       mode?: 'ngobrol' | 'studio' | 'research' | 'voice';
       executionMode?: string;
+      intent?: string;
       conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
       activeAgents?: string[];
       requiresApproval?: boolean;

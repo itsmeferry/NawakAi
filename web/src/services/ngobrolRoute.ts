@@ -33,6 +33,10 @@ const SKILL_INTENT_TOOL_MODES: Partial<Record<string, ComposerToolMode>> = {
   summarize: 'summarize',
   studio: 'studio',
   task_plan: 'task_plan',
+  // Canvas/learning diteruskan ke tool mode efektif (dulu dibuang),
+  // sehingga intent planner/skill tidak hilang di tengah jalan.
+  canvas: 'canvas',
+  learning: 'learning',
 };
 
 /**
@@ -64,7 +68,7 @@ export function resolveNgobrolRoute(params: {
   const dispatch = decideNgobrolDispatch({
     prompt: params.prompt,
     // Skill aktif yang memetakan ke tool khusus memakai jalur tool itu;
-    // skill chat/canvas tidak menghalangi Mode Berpikir.
+    // canvas/learning diarahkan dispatch ke orchestrator Mode Berpikir.
     toolMode: effectiveToolMode,
     attachments: params.attachments,
     memoryOptIn: params.memoryOptIn,
