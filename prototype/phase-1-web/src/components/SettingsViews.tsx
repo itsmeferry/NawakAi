@@ -55,6 +55,11 @@ import {
   testOmniRouteConnection,
   type OmniRouteHealthResult,
 } from '../services/omnirouteService';
+import {
+  bffClient,
+  hasBffAuthSession,
+  type MemoryStatus,
+} from '../services/bffClient';
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
 import type {
@@ -75,6 +80,7 @@ interface M3SwitchProps {
   onChange: () => void;
   ariaLabel: string;
   reducedMotion?: boolean;
+  disabled?: boolean;
 }
 
 const M3Switch: React.FC<M3SwitchProps> = ({
@@ -82,13 +88,17 @@ const M3Switch: React.FC<M3SwitchProps> = ({
   onChange,
   ariaLabel,
   reducedMotion = false,
+  disabled = false,
 }) => (
   <button
     type="button"
     role="switch"
     aria-checked={checked}
     aria-label={ariaLabel}
+    aria-disabled={disabled || undefined}
+    disabled={disabled}
     onClick={() => {
+      if (disabled) return;
       void triggerHapticLight(reducedMotion);
       onChange();
     }}
@@ -96,7 +106,7 @@ const M3Switch: React.FC<M3SwitchProps> = ({
       backgroundColor: checked ? 'var(--md-primary)' : 'var(--md-surface-container-highest)',
       borderColor: checked ? 'var(--md-primary)' : 'var(--md-outline)',
     }}
-    className="relative w-[52px] h-[32px] rounded-full border inline-flex items-center shrink-0 m3-transition touch-manipulation"
+    className={`relative w-[52px] h-[32px] rounded-full border inline-flex items-center shrink-0 m3-transition touch-manipulation ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
   >
     <span
       style={{
@@ -187,6 +197,13 @@ export const SettingsView: React.FC = () => {
   const [omniTestResult, setOmniTestResult] = useState<OmniRouteHealthResult | null>(null);
   const [settingsSearchMode, setSettingsSearchMode] = useState(false);
   const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
+  const [memoryEligible, setMemoryEligible] = useState<boolean>(() => hasBffAuthSession());
+  const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
+  const [memoryLoading, setMemoryLoading] = useState(false);
+  const [memoryBusy, setMemoryBusy] = useState(false);
+  const [memoryDeletingId, setMemoryDeletingId] = useState<string | null>(null);
+  const [memoryClearArmed, setMemoryClearArmed] = useState(false);
+  const [memoryError, setMemoryError] = useState<string | null>(null);
   const settingsSearchInputRef = useRef<HTMLInputElement | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -208,6 +225,127 @@ export const SettingsView: React.FC = () => {
   useEffect(() => {
     settingsScrollRef.current?.scrollTo({ top: 0 });
   }, [mobileDetailOpen, activeSection]);
+
+  const memoryErrorMessage = useCallback(
+    (err: unknown): string => {
+      if (err instanceof Error && err.message === 'AUTH_REQUIRED') {
+        return isEn
+          ? 'Sign in with an account to use personal memory.'
+          : 'Masuk dengan akun untuk mengaktifkan memori pribadi.';
+      }
+      if (err instanceof Error && err.message.trim()) return err.message;
+      return isEn
+        ? 'Could not reach the memory service. Please try again.'
+        : 'Layanan memori tidak terjangkau. Silakan coba lagi.';
+    },
+    [isEn]
+  );
+
+  // Muat status memori setiap bagian Privasi dibuka (sesi bisa berubah).
+  // updateSettings sengaja tidak jadi dependensi: fungsinya dibuat ulang tiap
+  // render dan akan memicu fetch berulang.
+  useEffect(() => {
+    if (activeSection !== 'privacy') return;
+    const eligible = hasBffAuthSession();
+    setMemoryEligible(eligible);
+    setMemoryClearArmed(false);
+    if (!eligible) {
+      setMemoryStatus(null);
+      setMemoryError(null);
+      return;
+    }
+    let cancelled = false;
+    setMemoryLoading(true);
+    setMemoryError(null);
+    bffClient
+      .getMemory()
+      .then((status) => {
+        if (cancelled) return;
+        setMemoryStatus(status);
+        updateSettings({ memoryOptIn: status.enabled });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setMemoryError(memoryErrorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setMemoryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection]);
+
+  const memoryEnabled = memoryStatus?.enabled ?? settings.memoryOptIn ?? false;
+
+  const handleToggleMemory = async () => {
+    if (!memoryEligible || memoryBusy || memoryLoading) return;
+    const next = !memoryEnabled;
+    setMemoryBusy(true);
+    setMemoryError(null);
+    setMemoryClearArmed(false);
+    try {
+      const consent = await bffClient.setMemoryConsent(next);
+      updateSettings({ memoryOptIn: consent.enabled });
+      if (consent.enabled) {
+        const status = await bffClient.getMemory().catch(
+          (): MemoryStatus => ({
+            enabled: consent.enabled,
+            storage: consent.storage,
+            items: memoryStatus?.items ?? [],
+          })
+        );
+        setMemoryStatus(status);
+      } else {
+        setMemoryStatus({ enabled: false, storage: consent.storage, items: [] });
+      }
+    } catch (err) {
+      // Toggle tidak berubah (tetap pada nilai sebelum ketuk) bila gagal.
+      setMemoryError(memoryErrorMessage(err));
+    } finally {
+      setMemoryBusy(false);
+    }
+  };
+
+  const handleDeleteMemory = async (id: string) => {
+    if (memoryDeletingId || memoryBusy) return;
+    setMemoryDeletingId(id);
+    setMemoryError(null);
+    try {
+      await bffClient.deleteMemory(id);
+      setMemoryStatus((prev) =>
+        prev ? { ...prev, items: prev.items.filter((item) => item.id !== id) } : prev
+      );
+    } catch (err) {
+      setMemoryError(memoryErrorMessage(err));
+    } finally {
+      setMemoryDeletingId(null);
+    }
+  };
+
+  const handleClearMemories = async () => {
+    if (memoryBusy || memoryDeletingId) return;
+    if (!memoryClearArmed) {
+      setMemoryClearArmed(true);
+      return;
+    }
+    setMemoryBusy(true);
+    setMemoryError(null);
+    try {
+      const res = await bffClient.clearMemories();
+      setMemoryStatus((prev) => ({
+        enabled: prev?.enabled ?? memoryEnabled,
+        storage: res.storage,
+        items: [],
+      }));
+      setMemoryClearArmed(false);
+    } catch (err) {
+      setMemoryError(memoryErrorMessage(err));
+      setMemoryClearArmed(false);
+    } finally {
+      setMemoryBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!settingsSearchMode) return;
@@ -2333,6 +2471,124 @@ export const SettingsView: React.FC = () => {
             >
               {copy.activeLabel}
             </span>
+          </div>
+
+          <div className="pt-1 space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <Database style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold">
+                    {isEn ? 'Personal memory (opt-in)' : 'Memori pribadi (opt-in)'}
+                  </div>
+                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
+                    {isEn
+                      ? 'NawakAi remembers personal context across sessions only if you turn this on. It is off by default and unused while disabled.'
+                      : 'NawakAi mengingat konteks pribadi antar sesi hanya bila Anda mengaktifkannya. Nonaktif secara bawaan dan tidak dipakai saat mati.'}
+                  </div>
+                </div>
+              </div>
+              <M3Switch
+                checked={memoryEnabled}
+                onChange={() => void handleToggleMemory()}
+                ariaLabel={isEn ? 'Personal memory (opt-in)' : 'Memori pribadi (opt-in)'}
+                reducedMotion={reducedMotion}
+                disabled={!memoryEligible || memoryLoading || memoryBusy}
+              />
+            </div>
+
+            {!memoryEligible ? (
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                {isEn
+                  ? 'Sign in with an account to enable personal memory.'
+                  : 'Masuk dengan akun untuk mengaktifkan memori pribadi.'}
+              </p>
+            ) : memoryLoading ? (
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                {isEn ? 'Loading memory status...' : 'Memuat status memori...'}
+              </p>
+            ) : memoryStatus ? (
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                {memoryStatus.storage === 'supabase'
+                  ? isEn
+                    ? 'Storage: saved persistently on the server.'
+                    : 'Penyimpanan: tersimpan persisten di server.'
+                  : isEn
+                    ? 'Storage: temporary server mode (not persistent yet, migration not run).'
+                    : 'Penyimpanan: mode sementara server (belum persisten, migrasi belum dijalankan).'}
+              </p>
+            ) : null}
+
+            {memoryError && (
+              <p role="alert" style={{ color: 'var(--md-error)' }} className="text-xs font-medium">
+                {memoryError}
+              </p>
+            )}
+
+            {memoryEligible && memoryEnabled && memoryStatus && (
+              <div className="space-y-2">
+                {memoryStatus.items.length === 0 ? (
+                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                    {isEn ? 'No saved memories yet.' : 'Belum ada memori tersimpan.'}
+                  </p>
+                ) : (
+                  <>
+                    <ul className="space-y-2">
+                      {memoryStatus.items.map((item) => (
+                        <li
+                          key={item.id}
+                          style={{ backgroundColor: 'var(--md-surface-container)' }}
+                          className="px-3 py-2.5 rounded-2xl flex items-start justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs leading-relaxed break-words">{item.content}</div>
+                            <div
+                              style={{ color: 'var(--md-on-surface-variant)' }}
+                              className="text-[11px] mt-1"
+                            >
+                              {item.category}
+                              {item.createdAt ? ` · ${item.createdAt.slice(0, 10)}` : ''}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={
+                              isEn
+                                ? `Delete memory: ${item.content}`
+                                : `Hapus memori: ${item.content}`
+                            }
+                            disabled={memoryBusy || memoryDeletingId === item.id}
+                            onClick={() => void handleDeleteMemory(item.id)}
+                            style={{ color: 'var(--md-error)' }}
+                            className="min-h-[32px] min-w-[32px] rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable disabled:opacity-40"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      disabled={memoryBusy || Boolean(memoryDeletingId)}
+                      onClick={() => void handleClearMemories()}
+                      style={{
+                        backgroundColor: 'var(--md-error-container)',
+                        color: 'var(--md-on-error-container)',
+                      }}
+                      className="min-h-[38px] px-4 rounded-full text-xs font-semibold m3-transition m3-pressable hover:opacity-90 disabled:opacity-40"
+                    >
+                      {memoryClearArmed
+                        ? isEn
+                          ? 'Tap again to delete all memories'
+                          : 'Ketuk lagi untuk menghapus semua memori'
+                        : isEn
+                          ? 'Delete all memories'
+                          : 'Hapus semua memori'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       );

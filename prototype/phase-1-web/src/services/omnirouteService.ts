@@ -734,6 +734,7 @@ export async function sendChatViaOmniRoute(params: {
   const routingStrategy: RoutingStrategy =
     params.settings?.routingStrategy ?? stored.routingStrategy;
   const personalIntelligence = params.settings?.personalIntelligence ?? true;
+  const memoryOptIn = params.settings?.memoryOptIn ?? false;
   const attachments = params.attachments ?? [];
 
   const cleanPromptForRoute = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
@@ -742,6 +743,7 @@ export async function sendChatViaOmniRoute(params: {
     toolMode: params.toolMode ?? null,
     attachments,
     activeSkillId: params.activeSkillId ?? null,
+    memoryOptIn,
     workflowOptions: {
       routingStrategy,
       language: params.language,

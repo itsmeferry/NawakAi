@@ -46,6 +46,7 @@ export function resolveNgobrolRoute(params: {
   toolMode?: ComposerToolMode | null;
   attachments?: AttachmentItem[];
   activeSkillId?: string | null;
+  memoryOptIn?: boolean;
   workflowOptions?: Omit<ClassifyWorkflowOptions, 'toolMode' | 'attachments'>;
 }): NgobrolRoute {
   const skillDispatch = resolveActiveSkillDispatch(params.activeSkillId);
@@ -66,6 +67,7 @@ export function resolveNgobrolRoute(params: {
     // skill chat/canvas tidak menghalangi Mode Berpikir.
     toolMode: effectiveToolMode,
     attachments: params.attachments,
+    memoryOptIn: params.memoryOptIn,
   });
   const executionMode: ExecutionMode =
     dispatch.route === 'orchestrator_thinking'

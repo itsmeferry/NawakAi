@@ -1,11 +1,18 @@
 import crypto from 'node:crypto';
+import {
+  dataStore,
+  type DbMemoryItem,
+  type MemoryCategory,
+  type MemoryStorageMode,
+} from './store.ts';
+
+export type { MemoryCategory, MemoryStorageMode };
 
 export interface MemoryRecord {
   id: string;
   userId: string;
   content: string;
-  category: 'preference' | 'project' | 'fact' | 'workflow';
-  tokens: Map<string, number>;
+  category: MemoryCategory;
   createdAt: string;
   updatedAt: string;
 }
@@ -13,15 +20,28 @@ export interface MemoryRecord {
 export interface MemoryPublicItem {
   id: string;
   content: string;
-  category: MemoryRecord['category'];
+  category: MemoryCategory;
   createdAt: string;
   updatedAt: string;
   score?: number;
 }
 
-// Strict opt-in: disabled by default for every user
-const memoryConsent = new Map<string, boolean>();
-const memoryRecords = new Map<string, MemoryRecord[]>();
+// Strict opt-in long-term memory, persisted via dataStore (Supabase tables
+// from migration 005 when configured, in-process fallback otherwise — the
+// `storage` field in results says honestly which one served the call).
+//
+// Consent semantics:
+// - Disabled by default for every user; nothing is stored or retrieved
+//   until the user explicitly opts in.
+// - Revoking consent immediately blocks listing and retrieval (including
+//   orchestrator context injection) and rejects new items. Existing items
+//   are KEPT, not deleted, so re-enabling restores them; they are removed
+//   only by an explicit delete/clear, which stays available while consent
+//   is off so a user can always erase retained items.
+
+const MEMORY_CATEGORIES: MemoryCategory[] = ['preference', 'project', 'fact', 'workflow'];
+const MAX_CONTENT_LENGTH = 600;
+const MAX_LISTED_ITEMS = 200;
 
 function tokenize(text: string): Map<string, number> {
   const counts = new Map<string, number>();
@@ -50,113 +70,168 @@ function cosineSimilarity(a: Map<string, number>, b: Map<string, number>): numbe
   return dot / (Math.sqrt(magA) * Math.sqrt(magB));
 }
 
-export function isMemoryEnabled(userId: string): boolean {
-  return memoryConsent.get(userId) === true;
+function toPublicItem(item: DbMemoryItem): MemoryPublicItem {
+  return {
+    id: item.id,
+    content: item.content,
+    category: item.category,
+    createdAt: item.created_at,
+    updatedAt: item.updated_at,
+  };
 }
 
-export function setMemoryConsent(userId: string, enabled: boolean): { enabled: boolean } {
-  memoryConsent.set(userId, enabled);
-  return { enabled };
+function sanitizeCategory(category: unknown): MemoryCategory {
+  return MEMORY_CATEGORIES.includes(category as MemoryCategory)
+    ? (category as MemoryCategory)
+    : 'preference';
 }
 
-export function listMemories(userId: string): MemoryPublicItem[] {
-  return (memoryRecords.get(userId) ?? []).map((r) => ({
-    id: r.id,
-    content: r.content,
-    category: r.category,
-    createdAt: r.createdAt,
-    updatedAt: r.updatedAt,
-  }));
+export async function isMemoryEnabled(userId: string): Promise<boolean> {
+  const { value } = await dataStore.getMemoryConsent(userId);
+  return value?.enabled === true;
 }
 
-export function addMemory(params: {
+export async function setMemoryConsent(
+  userId: string,
+  enabled: boolean
+): Promise<{ enabled: boolean; storage: MemoryStorageMode }> {
+  const { value, storage } = await dataStore.setMemoryConsent(userId, enabled);
+  return { enabled: value.enabled, storage };
+}
+
+// Probe which backend currently serves this user's memory without mutating
+// anything. 'memory' means in-process only (Supabase unconfigured, or the
+// consent table unreachable — e.g. migration 005 not applied yet).
+export async function memoryStorageMode(userId: string): Promise<MemoryStorageMode> {
+  const { storage } = await dataStore.getMemoryConsent(userId);
+  return storage;
+}
+
+export interface MemorySnapshot {
+  enabled: boolean;
+  storage: MemoryStorageMode;
+  items: MemoryPublicItem[];
+}
+
+// Consent + items in one pass for the GET endpoint. Items are empty while
+// consent is off (retained items are never listed). `storage` is 'memory'
+// if either read fell back, so durability is never overstated.
+export async function getMemorySnapshot(userId: string): Promise<MemorySnapshot> {
+  const consent = await dataStore.getMemoryConsent(userId);
+  const enabled = consent.value?.enabled === true;
+  if (!enabled) {
+    return { enabled, storage: consent.storage, items: [] };
+  }
+  const listed = await dataStore.listMemoryItems(userId, MAX_LISTED_ITEMS);
+  return {
+    enabled,
+    storage:
+      consent.storage === 'supabase' && listed.storage === 'supabase' ? 'supabase' : 'memory',
+    items: listed.value.map(toPublicItem),
+  };
+}
+
+export async function listMemories(userId: string): Promise<MemoryPublicItem[]> {
+  return (await getMemorySnapshot(userId)).items;
+}
+
+export async function addMemory(params: {
   userId: string;
   content: string;
-  category?: MemoryRecord['category'];
-}): { ok: boolean; error?: string; item?: MemoryPublicItem } {
-  if (!isMemoryEnabled(params.userId)) {
-    return { ok: false, error: 'Memory jangka panjang belum diaktifkan (opt-in).' };
+  category?: MemoryCategory;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  item?: MemoryPublicItem;
+  enabled: boolean;
+  storage: MemoryStorageMode;
+}> {
+  const consent = await dataStore.getMemoryConsent(params.userId);
+  const enabled = consent.value?.enabled === true;
+  if (!enabled) {
+    return {
+      ok: false,
+      error: 'Memory jangka panjang belum diaktifkan (opt-in).',
+      enabled,
+      storage: consent.storage,
+    };
   }
-  const clean = params.content.trim().slice(0, 600);
-  if (!clean) return { ok: false, error: 'Isi memory tidak boleh kosong.' };
+  const clean = params.content.trim().slice(0, MAX_CONTENT_LENGTH);
+  if (!clean) {
+    return {
+      ok: false,
+      error: 'Isi memory tidak boleh kosong.',
+      enabled,
+      storage: consent.storage,
+    };
+  }
   const now = new Date().toISOString();
-  const record: MemoryRecord = {
-    id: `mem_${crypto.randomUUID().slice(0, 8)}`,
-    userId: params.userId,
+  const record: DbMemoryItem = {
+    id: `mem_${crypto.randomUUID()}`,
+    user_id: params.userId,
     content: clean,
-    category: params.category || 'preference',
-    tokens: tokenize(clean),
-    createdAt: now,
-    updatedAt: now,
+    category: sanitizeCategory(params.category),
+    created_at: now,
+    updated_at: now,
   };
-  const list = memoryRecords.get(params.userId) ?? [];
-  list.unshift(record);
-  if (list.length > 200) list.length = 200;
-  memoryRecords.set(params.userId, list);
-  return {
-    ok: true,
-    item: {
-      id: record.id,
-      content: record.content,
-      category: record.category,
-      createdAt: record.createdAt,
-      updatedAt: record.updatedAt,
-    },
-  };
+  const { value, storage } = await dataStore.upsertMemoryItem(record);
+  return { ok: true, item: toPublicItem(value), enabled, storage };
 }
 
-export function updateMemory(
+// Editing a retained item is allowed regardless of consent state (it is the
+// user's own data, scoped by userId); only add/list/retrieve are gated.
+// Returns null when the item does not exist for this user or content is empty.
+export async function updateMemory(
   userId: string,
   id: string,
   content: string
-): MemoryPublicItem | null {
-  const list = memoryRecords.get(userId) ?? [];
-  const target = list.find((r) => r.id === id);
-  if (!target) return null;
-  target.content = content.trim().slice(0, 600);
-  target.tokens = tokenize(target.content);
-  target.updatedAt = new Date().toISOString();
-  return {
-    id: target.id,
-    content: target.content,
-    category: target.category,
-    createdAt: target.createdAt,
-    updatedAt: target.updatedAt,
-  };
+): Promise<{ item: MemoryPublicItem; storage: MemoryStorageMode } | null> {
+  const clean = content.trim().slice(0, MAX_CONTENT_LENGTH);
+  if (!clean) return null;
+  const { value: items } = await dataStore.listMemoryItems(userId, MAX_LISTED_ITEMS);
+  const existing = items.find((item) => item.id === id);
+  if (!existing) return null;
+  const { value, storage } = await dataStore.upsertMemoryItem({
+    ...existing,
+    content: clean,
+    updated_at: new Date().toISOString(),
+  });
+  return { item: toPublicItem(value), storage };
 }
 
-export function deleteMemory(userId: string, id: string): boolean {
-  const list = memoryRecords.get(userId) ?? [];
-  const next = list.filter((r) => r.id !== id);
-  if (next.length === list.length) return false;
-  memoryRecords.set(userId, next);
-  return true;
+// Deletion stays available while consent is off so retained items can
+// always be erased without re-enabling memory first.
+export async function deleteMemory(
+  userId: string,
+  id: string
+): Promise<{ deleted: boolean; storage: MemoryStorageMode }> {
+  const { value, storage } = await dataStore.deleteMemoryItem(userId, id);
+  return { deleted: value, storage };
 }
 
-export function clearAllMemories(userId: string): void {
-  memoryRecords.delete(userId);
+export async function clearAllMemories(
+  userId: string
+): Promise<{ cleared: number; storage: MemoryStorageMode }> {
+  const { value, storage } = await dataStore.clearMemoryItems(userId);
+  return { cleared: value, storage };
 }
 
-export function retrieveOptInMemories(
+export async function retrieveOptInMemories(
   userId: string,
   query: string,
   topK = 4
-): MemoryPublicItem[] {
-  // Immediately stops returning anything when opt-in is disabled
-  if (!isMemoryEnabled(userId)) return [];
-  const list = memoryRecords.get(userId) ?? [];
-  if (list.length === 0) return [];
+): Promise<MemoryPublicItem[]> {
+  // Immediately stops returning anything when opt-in is disabled.
+  if (!(await isMemoryEnabled(userId))) return [];
+  const { value: items } = await dataStore.listMemoryItems(userId, MAX_LISTED_ITEMS);
+  if (items.length === 0) return [];
   const qTokens = tokenize(query);
-  return list
-    .map((r) => ({
-      id: r.id,
-      content: r.content,
-      category: r.category,
-      createdAt: r.createdAt,
-      updatedAt: r.updatedAt,
-      score: Number(cosineSimilarity(qTokens, r.tokens).toFixed(4)),
+  return items
+    .map((item) => ({
+      ...toPublicItem(item),
+      score: Number(cosineSimilarity(qTokens, tokenize(item.content)).toFixed(4)),
     }))
-    .filter((r) => (r.score ?? 0) > 0)
+    .filter((item) => (item.score ?? 0) > 0)
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
     .slice(0, topK);
 }

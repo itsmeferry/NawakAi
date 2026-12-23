@@ -654,6 +654,8 @@ export interface SettingsState {
   dynamicSeedHex: string;
   mascotPalette: MascotPalettePreset;
   personalIntelligence: boolean;
+  /** Opt-in memori pribadi di server (default mati; lihat Pengaturan > Privasi). */
+  memoryOptIn?: boolean;
   autoCheckUpdates: boolean;
   micPermissionSimulated: boolean;
   filesPermissionSimulated: boolean;

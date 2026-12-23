@@ -234,6 +234,39 @@ export function loadStoredBffSession(): StoredTokens | null {
   }
 }
 
+export type MemoryStorageMode = 'supabase' | 'memory';
+
+export interface MemoryItem {
+  id: string;
+  content: string;
+  category: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MemoryStatus {
+  enabled: boolean;
+  storage: MemoryStorageMode;
+  items: MemoryItem[];
+}
+
+/**
+ * Sesi tamu TIDAK memenuhi syarat memori pribadi: identitas tamu bersifat
+ * sementara (ephemeral), jadi memori yang terikat padanya bisa hilang atau
+ * tercampur saat sesi berganti. Hanya akun terdaftar yang boleh opt-in.
+ */
+export function isMemoryEligibleSession(
+  session: { user: BffUser } | null | undefined
+): boolean {
+  if (!session?.user?.id) return false;
+  return !session.user.isGuest && session.user.role !== 'guest';
+}
+
+/** True bila ada sesi akun terdaftar (bukan tamu) tersimpan di perangkat. */
+export function hasBffAuthSession(): boolean {
+  return isMemoryEligibleSession(loadStoredBffSession());
+}
+
 export function saveStoredBffSession(session: BffSessionResponse | null): void {
   try {
     if (!session) {
@@ -596,6 +629,29 @@ export const bffClient = {
 
   async getMe(): Promise<{ user: BffUser; quota: BffQuotaSummary }> {
     return bffRequest('/auth/me', {}, true);
+  },
+
+  // Memori pribadi opt-in (semua endpoint wajib auth akun terdaftar)
+  async getMemory(): Promise<MemoryStatus> {
+    return bffRequest<MemoryStatus>('/memory', {}, true);
+  },
+
+  async setMemoryConsent(
+    enabled: boolean
+  ): Promise<{ enabled: boolean; storage: MemoryStorageMode }> {
+    return bffRequest(
+      '/memory/consent',
+      { method: 'PATCH', body: JSON.stringify({ enabled }) },
+      true
+    );
+  },
+
+  async clearMemories(): Promise<{ ok: boolean; storage: MemoryStorageMode }> {
+    return bffRequest('/memory', { method: 'DELETE' }, true);
+  },
+
+  async deleteMemory(id: string): Promise<{ ok: boolean }> {
+    return bffRequest(`/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
   },
 
   // Layer 1 Structured Reasoning Planner

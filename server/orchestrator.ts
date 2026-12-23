@@ -527,7 +527,7 @@ export async function runMultiAgentOrchestrator(params: {
   const memories =
     params.options?.useMemory === false
       ? []
-      : retrieveOptInMemories(params.userId, params.prompt, 3);
+      : await retrieveOptInMemories(params.userId, params.prompt, 3);
   if (memories.length > 0) {
     trace.push({
       agent: 'Memory & Context Agent',

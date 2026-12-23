@@ -1435,3 +1435,50 @@ describe('NawakAi registry runtime, label tahap, router tunggal', () => {
     }
   });
 });
+
+import { isMemoryEligibleSession } from '../services/bffClient';
+
+describe('NawakAi memori pribadi opt-in', () => {
+  const thinkingPrompt =
+    'Bandingkan kelebihan dan kekurangan sewa atau beli rumah, mana yang lebih baik untuk 5 tahun ke depan?';
+
+  it('Ngobrol thinking dispatch carries useMemory only with opt-in', () => {
+    const on = decideNgobrolDispatch({ prompt: thinkingPrompt, memoryOptIn: true });
+    assert.equal(on.route, 'orchestrator_thinking');
+    assert.equal(on.payload?.options.useMemory, true);
+    assert.equal(on.payload?.activeAgents.includes('Memory & Context Agent'), true);
+
+    const off = decideNgobrolDispatch({ prompt: thinkingPrompt });
+    assert.equal(off.payload?.options.useMemory, false);
+    assert.equal(off.payload?.activeAgents.includes('Memory & Context Agent'), false);
+  });
+
+  it('Studio dispatch payload reflects memoryOptIn', () => {
+    const base = {
+      text: 'Buatkan aplikasi kasir untuk toko saya',
+      originSurface: 'Studio' as const,
+      forcedMode: 'STUDIO' as const,
+      channel: 'studio' as const,
+    };
+    const onInput = { ...base, memoryOptIn: true };
+    const on = buildBffDispatchPayload(onInput, routeIntent(onInput));
+    assert.equal(on.options.useMemory, true);
+    assert.equal(on.activeAgents.includes('Memory & Context Agent'), true);
+
+    const off = buildBffDispatchPayload(base, routeIntent(base));
+    assert.equal(off.options.useMemory, false);
+    assert.equal(off.activeAgents.includes('Memory & Context Agent'), false);
+  });
+
+  it('guest sessions are not eligible for personal memory', () => {
+    const user = (role: 'member' | 'guest' | 'admin', isGuest: boolean) => ({
+      user: { id: 'u1', email: null, displayName: 'U', role, isGuest },
+    });
+    assert.equal(isMemoryEligibleSession(user('member', false)), true);
+    assert.equal(isMemoryEligibleSession(user('admin', false)), true);
+    assert.equal(isMemoryEligibleSession(user('guest', true)), false);
+    assert.equal(isMemoryEligibleSession(user('guest', false)), false);
+    assert.equal(isMemoryEligibleSession(null), false);
+    assert.equal(isMemoryEligibleSession(undefined), false);
+  });
+});
