@@ -5,9 +5,13 @@ import {
 } from './reasoningEngine.ts';
 import { validateUploadMeta } from './storage.ts';
 import { detectModeLocally } from './orchestrator.ts';
+import { verifyOutput } from './verifier.ts';
 
 export type EvalSuiteCategory =
   | 'intent_routing'
+  | 'intent_coverage'
+  | 'mode_coverage'
+  | 'verifier'
   | 'walikan_daerah'
   | 'file_security'
   | 'secret_guard'
@@ -516,6 +520,139 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
     name: 'Path traversal (../etc/passwd) ditolak',
     passed: !traversalCheck('../etc/passwd') && traversalCheck('src/App.tsx'),
     detail: 'Isolasi path sandbox terverifikasi.',
+  });
+
+
+  // 6. Cakupan intent penalaran (10 intent) — deterministik, luring.
+  // Intent canvas & learning dipilih lewat skill aktif, sesuai jalur
+  // registry skill; intent lain dikenali dari bunyi permintaannya.
+  const intentCases: Array<{
+    intent: ReasoningIntent;
+    prompt: string;
+    activeSkill?: ReasoningIntent;
+  }> = [
+    { intent: 'chat', prompt: 'Halo, apa kabar hari ini?' },
+    { intent: 'research', prompt: 'Riset tren baterai EV terbaru di Indonesia' },
+    { intent: 'image', prompt: 'Buatkan gambar kucing di taman bunga' },
+    { intent: 'video', prompt: 'Buatkan video klip matahari terbit di gunung' },
+    { intent: 'pdf', prompt: 'Buatkan PDF ringkasan rapat mingguan' },
+    { intent: 'summarize', prompt: 'Ringkas catatan rapat berikut ini' },
+    { intent: 'studio', prompt: 'Buatkan website toko kopi sederhana' },
+    { intent: 'task_plan', prompt: 'Buat checklist rencana belajar 7 hari' },
+    { intent: 'canvas', prompt: 'Tulis draf surat undangan resmi', activeSkill: 'canvas' },
+    { intent: 'learning', prompt: 'Ajarkan dasar pecahan untuk pemula', activeSkill: 'learning' },
+  ];
+  for (const intentCase of intentCases) {
+    const plan = heuristicPlan({
+      prompt: intentCase.prompt,
+      activeSkill: intentCase.activeSkill,
+    });
+    cases.push({
+      id: `ic-${intentCase.intent}`,
+      suite: 'intent_coverage',
+      name: `Intent ${intentCase.intent} dikenali`,
+      passed: plan.intent === intentCase.intent,
+      detail: `Hasil: ${plan.intent}`,
+    });
+  }
+
+  // 7. Cakupan mode eksekusi (fast_agent / thinking_agent / agentic_full)
+  const modeCases: Array<{
+    id: string;
+    name: string;
+    prompt: string;
+    expected: 'fast_agent' | 'thinking_agent' | 'agentic_full';
+  }> = [
+    {
+      id: 'md-fast',
+      name: 'Sapaan ringan → fast_agent',
+      prompt: 'Halo nawak, selamat pagi',
+      expected: 'fast_agent',
+    },
+    {
+      id: 'md-thinking',
+      name: 'Hitungan & keputusan → thinking_agent',
+      prompt: 'Hitungkan bunga majemuk tabungan ini dan beri rekomendasi keputusannya',
+      expected: 'thinking_agent',
+    },
+    {
+      id: 'md-agentic',
+      name: 'Riset mendalam → agentic_full',
+      prompt: 'Lakukan riset mendalam dan carikan info sumber terbaru soal QRIS',
+      expected: 'agentic_full',
+    },
+  ];
+  for (const modeCase of modeCases) {
+    const mode = classifyModeTest(modeCase.prompt);
+    cases.push({
+      id: modeCase.id,
+      suite: 'mode_coverage',
+      name: modeCase.name,
+      passed: mode === modeCase.expected,
+      detail: `Hasil: ${mode}`,
+    });
+  }
+
+  // 8. Verifier QA Reviewer
+  const goodOutput = verifyOutput({
+    output:
+      'Kesimpulannya, opsi pertama lebih hemat untuk jangka panjang karena biaya awalnya lebih rendah dan risikonya lebih kecil.',
+    intent: 'ngobrol',
+    executionMode: 'thinking_agent',
+  });
+  cases.push({
+    id: 'vf-01',
+    suite: 'verifier',
+    name: 'Output baik lolos verifier',
+    passed: goodOutput.approved && goodOutput.issues.length === 0,
+    detail: goodOutput.notes.join(' '),
+  });
+
+  const secretOutput = verifyOutput({
+    output: 'Berikut tokennya: ' + 'ghp_' + '1234567890'.repeat(3) + ' silakan dipakai.',
+    intent: 'ngobrol',
+    executionMode: 'fast_agent',
+  });
+  cases.push({
+    id: 'vf-02',
+    suite: 'verifier',
+    name: 'Kebocoran kredensial ditolak verifier',
+    passed:
+      !secretOutput.approved &&
+      secretOutput.issues.some((issue) => issue.code === 'secret_leak'),
+    detail: secretOutput.notes.join(' '),
+  });
+
+  const uncitedResearch = verifyOutput({
+    output:
+      'Tren pembayaran digital naik tajam tahun ini dan adopsi di kota kecil ikut meningkat pesat.',
+    intent: 'research',
+    executionMode: 'agentic_full',
+    citations: [],
+  });
+  cases.push({
+    id: 'vf-03',
+    suite: 'verifier',
+    name: 'Riset tanpa sitasi ditandai verifier',
+    passed: uncitedResearch.issues.some(
+      (issue) => issue.code === 'research_citations_missing'
+    ),
+    detail: uncitedResearch.notes.join(' '),
+  });
+
+  const placeholderOutput = verifyOutput({
+    output: 'Berikut drafnya: [insert nama produk] dengan keunggulan utama yang menarik.',
+    intent: 'ngobrol',
+    executionMode: 'fast_agent',
+  });
+  cases.push({
+    id: 'vf-04',
+    suite: 'verifier',
+    name: 'Placeholder belum selesai ditolak verifier',
+    passed:
+      !placeholderOutput.approved &&
+      placeholderOutput.issues.some((issue) => issue.code === 'placeholder_unfinished'),
+    detail: placeholderOutput.notes.join(' '),
   });
 
   const passed = cases.filter((c) => c.passed).length;
