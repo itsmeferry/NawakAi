@@ -1,6 +1,6 @@
 # NawakAi v4 Brand Asset Integration
 
-This document records the integration of the owner-provided NawakAi v4 launcher and dynamic mascot assets.
+This document records the integration of the owner-provided NawakAi v4 launcher and dynamic mascot assets, supplied as the source package `NawakAi-v4-Launcher-and-Dynamic-Mascot-Pack.zip` (Android resources under its `03-android-res/`, reference Compose implementation under `04-integration-code-and-preview/`). It supersedes the earlier import guide that previously lived in `docs/roadmap/milestones.md`.
 
 ## Runtime resource mapping
 

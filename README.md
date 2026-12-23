@@ -105,7 +105,7 @@ Voice bukan produk terpisah; ia menjadi cara lain untuk mengakses pengalaman Naw
 
 NawakAi dirancang agar pengguna tidak perlu menentukan model, agen, atau alat teknis secara manual. Pengguna menyampaikan tujuan; NawakAi membantu menentukan jalur, menjalankan tahapan yang diizinkan, lalu menyajikan hasil beserta statusnya.
 
-> **Catatan status:** bagian ini menjelaskan workflow produk yang dituju. Tidak semua tahap—terutama eksekusi backend, agent runtime, worker build, dan integrasi eksternal—sudah tersedia atau terverifikasi pada prototype saat ini.
+> **Catatan status:** bagian ini menjelaskan workflow produk yang dituju. Tidak semua tahap—terutama eksekusi backend, agent runtime, worker build, dan integrasi eksternal—sudah tersedia atau terverifikasi pada aplikasi saat ini; status terverifikasi diringkas di bagian Status pengembangan.
 
 ### A. Alur umum: dari permintaan hingga hasil
 
@@ -302,7 +302,7 @@ Arah desain:
 - Komponen dan interaksi konsisten antara pengalaman Android dan web.
 
 Platform sasaran:
-- **Android App (Hybrid Capacitor):** Kotlin `BridgeActivity` (Android 17 / API 37) membungkus single codebase Web `prototype/phase-1-web/` dengan bridge native (`@capacitor/app`, `@capacitor/browser`, `@capacitor/status-bar`, `@capacitor/haptics`).
+- **Android App (Hybrid Capacitor):** Kotlin `BridgeActivity` (Android 17 / API 37) membungkus single codebase klien web (saat ini di `prototype/phase-1-web/`) dengan bridge native (`@capacitor/app`, `@capacitor/browser`, `@capacitor/status-bar`, `@capacitor/haptics`).
 - **Web PWA:** pengalaman web yang dapat dipasang melalui browser yang mendukung PWA.
 
 <p align="center"><img src="docs/branding/readme/architecture.svg" alt="Arsitektur produk NawakAi" width="100%" /></p>
@@ -343,19 +343,24 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gateway AI & CI/CD** telah selesai dikerjakan serta backend BFF & orkestrasi agen produksi (**`18 / 18`** item di backlog lanjutan) pada rilis **`v0.11.47-beta` (Build `80`)**. Pekerjaan infrastruktur backend produksi, *remote build worker*, dan uji perangkat fisik yang belum dikerjakan dipisahkan tersendiri di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+NawakAi berada pada rilis **`v0.11.47-beta` (Build `80`)**. Fondasi Phase 0–7 (aplikasi Android/Web Hybrid, gateway AI, CI/CD) dan backend BFF produksi sudah berjalan; di atasnya kini ada mesin penalaran bertingkat (`fast_agent` / Mode Berpikir `thinking_agent` / `agentic_full`), skill registry tunggal, verifier + eval, dan memori pribadi opt-in. Pekerjaan yang masih tersisa dicatat jujur di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md), dan capaian per tahap di [Delivery Milestones](docs/roadmap/milestones.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web (Phase 0–1) | **Selesai** (`v0.11.47-beta` / Build `80`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
-| Versioning & CI/CD Rilis (Phase 7) | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
+| Fondasi UI Android & Web | **Selesai** (`v0.11.47-beta` / Build `80`, Material 3 Expressive, Material You 14 seed, 10 bahasa, Parity Lock) |
+| Versioning & CI/CD Rilis | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
-| NawakNgobrol (Phase 3 — Client/Gateway) | **Selesai (Client/Gateway)** — `workflowRouter`, OmniRoute + Gemini fallback, lampiran aktif penuh (`Foto`, `Kamera`, `File`, `Library`), dikte suara, Bento 2×2 |
-| NawakStudio (Phase 4 — UI Workspace) | **Selesai (UI Workspace)** — Header & menu `⋯` Studio, Bento 2×2 project, Wizard & handoff; *remote isolated build worker* masuk backlog lanjutan |
-| NawakVoice (Phase 5 — Web + Android 17) | **Selesai di Kode** — Streaming TTS per kalimat, Web VAD barge-in, 8 ekspresi maskot 120Hz, 3 persona, MCP Action Card, Audio Focus, MediaSession, App Bubble & Quick Settings Tile |
-| Backend, Agen & Worker Produksi (Gelombang 1–6) | **`18 / 18` Selesai** — BFF Control Plane, Supabase DB/Auth/Storage, Dokumen/Gambar/Riset, Sandbox Build, Orkestrator 9-Agen, Memori Opt-In, Eval Suite, Approval Gate, Push FCM & Audit Keamanan (sisa uji HP fisik Task #11 & Play Store signing Task #18 di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md)) |
+| NawakNgobrol | **Aktif** — router klien + BFF, Mode Cepat/Berpikir/Agentik, skill registry, lampiran (`Foto`, `Kamera`, `File`, `Library`), dikte suara. Chat produksi saat ini dijawab Gemini fallback karena akun upstream OmniRoute belum aktif |
+| NawakStudio | **Aktif** — workspace project, builder, handoff; *remote isolated build worker* masih backlog |
+| NawakVoice (Web + Android 17) | **Selesai di Kode** — Streaming TTS per kalimat, Web VAD barge-in, 8 ekspresi maskot 120Hz, 3 persona, MCP Action Card, Audio Focus, MediaSession, App Bubble & Quick Settings Tile |
+| Backend & Agen Produksi | **Aktif** — BFF di Render, Supabase DB/Auth/Storage, orchestrator + verifier/eval, approval gate, push FCM, audit keamanan |
+| Mesin Penalaran & Skill | **Aktif** — `thinking_agent` (Mode Berpikir), skill registry tunggal 14 skill, verifier terstruktur, eval per intent/mode |
+| Gambar & Riset | **Aktif** — buat gambar via Cloudflare Workers AI (fallback Gemini/OpenAI), riset web dengan sitasi (fallback Bing RSS) |
+| Memori Pribadi | **Opt-in** — toggle Privasi, mati secara bawaan, CRUD + hapus semua, migrasi Supabase 005 sudah dijalankan |
+| Video | **Belum ada provider render** — @BuatVideo baru menghasilkan director blueprint |
+| Sisa Pekerjaan | Uji HP fisik menyeluruh, Play Store signing, migrasi 004 share links, aktivasi OmniRoute — lihat [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md) |
 
-> **Catatan:** pemisahan di atas menjaga transparansi antara fitur aplikasi/gateway yang sudah aktif dan komponen server/worker produksi yang masih menjadi fokus sprint berikutnya.
+> **Catatan:** tabel di atas hanya menyatakan status yang sudah terverifikasi di kode/produksi; rencana dan sisa pekerjaan ada di roadmap, bukan di sini.
 
 ## Struktur repository
 
@@ -371,7 +376,7 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
 ├── docs/
 │   ├── architecture/             # Architecture and security
 │   ├── decisions/                # Architecture decisions
-│   ├── phase-1/                  # Phase 1 reviews and handoffs
+│   ├── phase-1/                  # Historical reviews and handoffs (arsip menyusul)
 │   ├── product/                  # Product vision and UX map
 │   ├── roadmap/                  # Milestones and backlog
 │   └── workflows/                # Workflow specifications
@@ -379,7 +384,7 @@ Seluruh **Phase 0 – Phase 7** untuk lingkup aplikasi **Android/Web Hybrid, Gat
     └── workflows/                # CI automation
 </pre>
 
-## Menjalankan prototype web
+## Menjalankan klien web
 
 Persyaratan: Node.js yang kompatibel dengan versi Vite pada package.json.
 
@@ -402,7 +407,7 @@ Setelah `npm run cap:sync` selesai, aplikasi Android dapat dibangun melalui Andr
 
 ## Repository Structure
 
-The repository keeps Android, Capacitor, web prototype, server, and CI paths at their established locations.
+The repository keeps Android, Capacitor, web client, server, and CI paths at their established locations. (The web client directory still carries its historical name; renaming it is a planned, separate step.)
 
 ```text
 NawakAi/
@@ -460,7 +465,7 @@ NawakAi/
 ## Kolaborasi & kontribusi
 
 NawakAi dikembangkan dengan pembagian tanggung jawab yang jelas:
-- Google AI Studio menangani implementasi UI dan prototype yang menjadi bagiannya.
+- Google AI Studio menangani implementasi UI klien web yang menjadi bagiannya.
 - ChatGPT membantu arsitektur, dokumentasi koordinasi, CI, audit, dan review teknis.
 - Owner memegang keputusan akhir untuk scope, integrasi eksternal, perubahan branch utama, deployment, dan release.
 
@@ -482,18 +487,7 @@ Lihat [Security & Privacy Requirements](docs/architecture/security-and-privacy.m
 
 ## Roadmap ringkas
 
-Seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, serta pipeline CI/CD rilis telah selesai dikerjakan (lihat rincian per phase di [Delivery Milestones](docs/roadmap/milestones.md)):
-
-1. **Phase 0** — Repository audit & Parity Lock *(Selesai)*.
-2. **Phase 1** — UI foundation Material 3 Expressive & shell Android 17 *(Selesai)*.
-3. **Phase 2** — Backend foundation & OmniRoute/Gemini gateway client *(Selesai tahap client/gateway; backend server terpusat masuk backlog lanjutan)*.
-4. **Phase 3** — Eksekusi NawakNgobrol *(Selesai tahap client/gateway)*.
-5. **Phase 4** — NawakStudio UI workspace & handoff *(Selesai tahap UI workspace; isolated build worker masuk backlog lanjutan)*.
-6. **Phase 5** — Realtime NawakVoice & kontrol Android 17 *(Selesai di kode; siap uji perangkat fisik)*.
-7. **Phase 6** — Agents, Nawak Clone & 25 MCP catalog *(Selesai tahap UI/katalog; runtime server masuk backlog lanjutan)*.
-8. **Phase 7** — Integrasi CI/CD, OTA APK & signed release *(Selesai; rilis publik & audit backend masuk backlog lanjutan)*.
-
-Seluruh item yang belum dikerjakan dipisahkan tersendiri di **[Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md)** sebagai bahan fokus pengembangan selanjutnya.
+Fondasi Phase 0–7 (UI Material 3 Expressive, shell Android 17, NawakNgobrol/Studio/Voice, gateway, CI/CD + OTA APK) sudah selesai dan menjadi basis aplikasi saat ini. Di atasnya, mesin penalaran bertingkat, skill registry, verifier/eval, memori opt-in, serta fallback gambar/riset sudah aktif di produksi. Rincian capaian ada di [Delivery Milestones](docs/roadmap/milestones.md); pekerjaan yang belum selesai — provider video, aktivasi OmniRoute, migrasi share links, uji HP fisik, Play Store — ada di **[Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md)**.
 
 ## Lisensi & Hak Cipta
 

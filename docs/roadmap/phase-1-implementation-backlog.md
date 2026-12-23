@@ -1,3 +1,5 @@
+> **ARSIP HISTORIS** — Dokumen ini adalah catatan backlog fondasi UI yang sudah **selesai di v0.10.13-beta / Build 30** dan tidak lagi diperbarui. Status capaian terkini ada di [milestones.md](milestones.md) dan sisa pekerjaan di [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md). File ini akan dipindah ke arsip pada langkah perapihan berikutnya.
+
 # Phase 1.1 — Functional UI Foundation Backlog
 
 **Branch:** `main` (merged from foundation work)  
