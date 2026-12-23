@@ -44,7 +44,7 @@ export interface BffImageArtifact {
   downloadUrl: string;
   previewUrl: string;
   previewDataUrl?: string;
-  routeSource: 'cloudflare-workers-ai' | 'omniroute' | 'reframe-preserve';
+  routeSource: 'cloudflare-workers-ai' | 'omniroute' | 'gemini-image' | 'openai-image' | 'reframe-preserve';
   modeUsed?: 'generate' | 'edit' | 'reframe_aspect_ratio';
   targetDimensions?: { width: number; height: number };
   notice?: string;

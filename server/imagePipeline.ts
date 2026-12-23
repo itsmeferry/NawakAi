@@ -1,3 +1,4 @@
+import { GoogleGenAI, Modality } from '@google/genai';
 import { hasCloudflareImageConfig, serverConfig } from './config.ts';
 import { putObjectBuffer } from './storage.ts';
 import { dataStore } from './store.ts';
@@ -22,7 +23,7 @@ export interface GeneratedImageArtifact {
   downloadUrl: string;
   previewUrl: string;
   previewDataUrl?: string;
-  routeSource: 'cloudflare-workers-ai' | 'omniroute' | 'reframe-preserve';
+  routeSource: 'cloudflare-workers-ai' | 'omniroute' | 'gemini-image' | 'openai-image' | 'reframe-preserve';
   modeUsed: ImageWorkflowMode;
   targetDimensions: { width: number; height: number };
   notice?: string;
@@ -449,6 +450,224 @@ async function generateViaOmniRoute(params: {
   }
 }
 
+
+export interface ImageProviderFailure {
+  provider: string;
+  reason: string;
+}
+
+function shortProviderReason(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? 'gagal');
+  return raw
+    .replace(/(?:sk|ghp|AIza)[-_A-Za-z0-9]{8,}/g, '[redacted]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140) || 'gagal tanpa keterangan';
+}
+
+export function buildAggregatedImageErrorMessage(
+  failures: ImageProviderFailure[],
+  mode: 'generate' | 'edit'
+): string {
+  const detail = failures.map((f) => `${f.provider} (${f.reason})`).join('; ');
+  const base = `Semua layanan gambar gagal: ${detail}. Silakan coba lagi beberapa saat lagi.`;
+  return mode === 'edit'
+    ? `${base} Gambar asli tidak diganti dengan gambar baru.`
+    : base;
+}
+
+export function extractGeminiInlineImage(
+  response: unknown
+): { buffer: Buffer; mimeType: string; ext: string } | null {
+  const candidates = (response as { candidates?: Array<{ content?: { parts?: unknown[] } }> })
+    ?.candidates;
+  for (const candidate of candidates ?? []) {
+    for (const part of candidate.content?.parts ?? []) {
+      const inline = (part as { inlineData?: { data?: string; mimeType?: string } })?.inlineData;
+      if (inline?.data) {
+        const buffer = Buffer.from(inline.data, 'base64');
+        if (buffer.length === 0 || buffer.length > MAX_REMOTE_IMAGE_BYTES) return null;
+        const mimeType = (inline.mimeType || 'image/png').split(';')[0];
+        const ext = mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('webp') ? 'webp' : 'png';
+        return { buffer, mimeType, ext };
+      }
+    }
+  }
+  return null;
+}
+
+export function extractOpenAiImageData(
+  json: unknown
+): { b64?: string; url?: string } | null {
+  const first = (json as { data?: Array<{ b64_json?: string; url?: string }> })?.data?.[0];
+  if (!first?.b64_json && !first?.url) return null;
+  return { b64: first.b64_json, url: first.url };
+}
+
+async function generateViaGeminiImage(params: {
+  prompt: string;
+  mode: 'generate' | 'edit';
+  dimensions: ImageDimensions;
+  referenceImage?: { buffer: Buffer; mimeType: string } | null;
+}): Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }> {
+  const apiKey = serverConfig.geminiApiKey;
+  if (!apiKey) {
+    throw new ImageGenerationError('GEMINI_IMAGE_UNCONFIGURED', 'GEMINI_API_KEY belum diatur', 503);
+  }
+  if (params.mode === 'edit' && !params.referenceImage) {
+    throw new ImageGenerationError(
+      'REFERENCE_IMAGE_REQUIRED',
+      'Gambar referensi wajib dilampirkan untuk menyunting gambar.',
+      400
+    );
+  }
+  const model = serverConfig.geminiImageModel;
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  try {
+    const parts: Array<Record<string, unknown>> = [];
+    if (params.mode === 'edit' && params.referenceImage) {
+      parts.push({
+        inlineData: {
+          data: params.referenceImage.buffer.toString('base64'),
+          mimeType: params.referenceImage.mimeType,
+        },
+      });
+    }
+    parts.push({ text: params.prompt.slice(0, 1200) });
+    const response = await ai.models.generateContent({
+      model,
+      contents: [{ role: 'user', parts }],
+      config: {
+        responseModalities: [Modality.TEXT, Modality.IMAGE],
+        abortSignal: controller.signal,
+      },
+    });
+    const image = extractGeminiInlineImage(response);
+    if (!image) {
+      throw new ImageGenerationError(
+        'GEMINI_IMAGE_EMPTY',
+        'Gemini tidak mengembalikan data gambar',
+        502
+      );
+    }
+    return { ...image, model };
+  } catch (err) {
+    if (err instanceof ImageGenerationError) throw err;
+    const reason = controller.signal.aborted
+      ? 'timeout 45 detik'
+      : shortProviderReason(err);
+    throw new ImageGenerationError('GEMINI_IMAGE_FAILED', reason, 502);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function generateViaOpenAiImage(params: {
+  prompt: string;
+  mode: 'generate' | 'edit';
+  dimensions: ImageDimensions;
+  referenceImage?: { buffer: Buffer; mimeType: string } | null;
+}): Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }> {
+  const apiKey = serverConfig.openaiApiKey;
+  if (!apiKey) {
+    throw new ImageGenerationError('OPENAI_IMAGE_UNCONFIGURED', 'OPENAI_API_KEY belum diatur', 503);
+  }
+  if (params.mode === 'edit' && !params.referenceImage) {
+    throw new ImageGenerationError(
+      'REFERENCE_IMAGE_REQUIRED',
+      'Gambar referensi wajib dilampirkan untuk menyunting gambar.',
+      400
+    );
+  }
+  const model = serverConfig.openaiImageModel;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  try {
+    let res: Response;
+    if (params.mode === 'edit' && params.referenceImage) {
+      const form = new FormData();
+      const blob = new Blob([new Uint8Array(params.referenceImage.buffer)], {
+        type: params.referenceImage.mimeType,
+      });
+      const inExt = params.referenceImage.mimeType.includes('jpeg') ? 'jpg' : 'png';
+      form.append('image', blob, `source.${inExt}`);
+      form.append('prompt', params.prompt.slice(0, 1200));
+      form.append('model', model);
+      form.append('n', '1');
+      form.append('size', params.dimensions.size);
+      res = await fetch(`${serverConfig.openaiBaseUrl}/images/edits`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: controller.signal,
+        body: form,
+      });
+    } else {
+      res = await fetch(`${serverConfig.openaiBaseUrl}/images/generations`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          prompt: params.prompt.slice(0, 1200),
+          n: 1,
+          size: params.dimensions.size,
+        }),
+      });
+    }
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      let message = `HTTP ${res.status}`;
+      try {
+        const parsed = JSON.parse(errText) as { error?: { message?: string } };
+        if (parsed.error?.message) message = `HTTP ${res.status}: ${parsed.error.message}`;
+      } catch {
+        if (errText) message = `HTTP ${res.status}: ${errText}`;
+      }
+      throw new ImageGenerationError('OPENAI_IMAGE_FAILED', shortProviderReason(new Error(message)), 502);
+    }
+    const json = (await res.json()) as unknown;
+    const data = extractOpenAiImageData(json);
+    if (data?.b64) {
+      const buffer = Buffer.from(data.b64, 'base64');
+      if (buffer.length === 0 || buffer.length > MAX_REMOTE_IMAGE_BYTES) {
+        throw new ImageGenerationError('OPENAI_IMAGE_SIZE_INVALID', 'Ukuran gambar di luar batas wajar', 502);
+      }
+      return { buffer, mimeType: 'image/png', ext: 'png', model };
+    }
+    if (data?.url) {
+      if (!isAllowedExternalUrl(data.url, serverConfig.openaiBaseUrl)) {
+        throw new ImageGenerationError('INVALID_MEDIA_URL', 'URL gambar dari provider tidak valid', 502);
+      }
+      const imgRes = await fetch(data.url, { signal: controller.signal });
+      if (!imgRes.ok) {
+        throw new ImageGenerationError('REMOTE_IMAGE_FETCH_FAILED', `Gagal mengunduh gambar (${imgRes.status})`, 502);
+      }
+      const buffer = Buffer.from(await imgRes.arrayBuffer());
+      if (buffer.length === 0 || buffer.length > MAX_REMOTE_IMAGE_BYTES) {
+        throw new ImageGenerationError('OPENAI_IMAGE_SIZE_INVALID', 'Ukuran gambar di luar batas wajar', 502);
+      }
+      const mimeType = (imgRes.headers.get('content-type') || 'image/png').split(';')[0];
+      const ext = mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('webp') ? 'webp' : 'png';
+      return { buffer, mimeType, ext, model };
+    }
+    throw new ImageGenerationError('OPENAI_IMAGE_EMPTY', 'OpenAI tidak mengembalikan data gambar', 502);
+  } catch (err) {
+    if (err instanceof ImageGenerationError) throw err;
+    const reason = controller.signal.aborted ? 'timeout 45 detik' : shortProviderReason(err);
+    throw new ImageGenerationError('OPENAI_IMAGE_FAILED', reason, 502);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function buildEffectiveImagePrompt(
   prompt: string,
   aspectRatio?: ImageAspectRatio,
@@ -569,8 +788,10 @@ export async function generateOrEditImage(params: {
   const effectivePrompt = buildEffectiveImagePrompt(cleanedPrompt, aspectRatio, format);
   const cfConfigured = hasCloudflareImageConfig();
   const omniConfigured = Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey);
+  const geminiConfigured = Boolean(serverConfig.geminiApiKey);
+  const openAiConfigured = Boolean(serverConfig.openaiApiKey);
 
-  if (!cfConfigured && !omniConfigured) {
+  if (!cfConfigured && !omniConfigured && !geminiConfigured && !openAiConfigured) {
     throw new ImageGenerationError(
       'IMAGE_PROVIDER_UNCONFIGURED',
       'Layanan pembuatan gambar belum aktif di server saat ini. Silakan coba beberapa saat lagi.',
@@ -578,74 +799,100 @@ export async function generateOrEditImage(params: {
     );
   }
 
+  type ImageRouteSource = 'cloudflare-workers-ai' | 'omniroute' | 'gemini-image' | 'openai-image';
   let output: { buffer: Buffer; mimeType: string; ext: string; model: string } | null = null;
-  let routeSource: 'cloudflare-workers-ai' | 'omniroute' = 'cloudflare-workers-ai';
-  let lastError: Error | null = null;
+  let routeSource: ImageRouteSource = 'cloudflare-workers-ai';
+  const failures: ImageProviderFailure[] = [];
 
-  // 1. Primary provider: Cloudflare Workers AI (passes explicit width & height; strict no-fallback on edit)
-  if (cfConfigured) {
-    try {
-      output = await generateViaCloudflare({
-        prompt: effectivePrompt,
-        mode,
-        dimensions: targetDimensions,
-        referenceImage,
-      });
-      routeSource = 'cloudflare-workers-ai';
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error(String(err));
-      console.warn(`[imagePipeline] Cloudflare ${mode} failed: ${lastError.message.slice(0, 140)}`);
+  const providers: Array<{
+    name: string;
+    route: ImageRouteSource;
+    configured: boolean;
+    run: () => Promise<{ buffer: Buffer; mimeType: string; ext: string; model: string }>;
+  }> = [
+    {
+      name: 'Cloudflare',
+      route: 'cloudflare-workers-ai',
+      configured: cfConfigured,
+      run: () =>
+        generateViaCloudflare({
+          prompt: effectivePrompt,
+          mode,
+          dimensions: targetDimensions,
+          referenceImage,
+        }),
+    },
+    {
+      name: 'OmniRoute',
+      route: 'omniroute',
+      configured: omniConfigured,
+      run: () =>
+        generateViaOmniRoute({
+          prompt: effectivePrompt,
+          mode,
+          dimensions: targetDimensions,
+          referenceImage,
+        }),
+    },
+    {
+      name: 'Gemini',
+      route: 'gemini-image',
+      configured: geminiConfigured,
+      run: () =>
+        generateViaGeminiImage({
+          prompt: effectivePrompt,
+          mode,
+          dimensions: targetDimensions,
+          referenceImage,
+        }),
+    },
+    {
+      name: 'OpenAI',
+      route: 'openai-image',
+      configured: openAiConfigured,
+      run: () =>
+        generateViaOpenAiImage({
+          prompt: effectivePrompt,
+          mode,
+          dimensions: targetDimensions,
+          referenceImage,
+        }),
+    },
+  ];
+
+  // Berurutan: Cloudflare -> OmniRoute -> Gemini -> OpenAI. Untuk edit,
+  // gambar referensi selalu diteruskan ke provider mana pun yang dicoba.
+  for (const provider of providers) {
+    if (output) break;
+    if (!provider.configured) {
+      failures.push({ provider: provider.name, reason: 'belum terkonfigurasi di server' });
+      continue;
     }
-  }
-
-  // 2. Secondary provider: OmniRoute image endpoint (strict no-fallback from /images/edits to /images/generations)
-  if (!output && omniConfigured) {
     try {
-      output = await generateViaOmniRoute({
-        prompt: effectivePrompt,
-        mode,
-        dimensions: targetDimensions,
-        referenceImage,
-      });
-      routeSource = 'omniroute';
+      output = await provider.run();
+      routeSource = provider.route;
     } catch (err) {
-      lastError = err instanceof Error ? err : new Error(String(err));
-      console.warn(`[imagePipeline] OmniRoute ${mode} failed: ${lastError.message.slice(0, 140)}`);
+      const reason = shortProviderReason(err);
+      failures.push({ provider: provider.name, reason });
+      console.warn(`[imagePipeline] ${provider.name} ${mode} failed: ${reason.slice(0, 140)}`);
     }
   }
 
   if (!output) {
-    const errorCode =
-      mode === 'edit'
-        ? 'IMAGE_EDIT_PROVIDER_FAILED'
-        : lastError instanceof ImageGenerationError
-          ? lastError.code
-          : 'IMAGE_PROVIDER_FAILED';
-
+    const errorCode = mode === 'edit' ? 'IMAGE_EDIT_PROVIDER_FAILED' : 'IMAGE_PROVIDER_FAILED';
     await dataStore.addAuditLog({
       user_id: params.userId,
       job_id: null,
       operation: mode === 'edit' ? 'image.edit' : 'image.generate',
-      route_source: cfConfigured ? 'cloudflare-workers-ai' : 'omniroute',
-      model_name: serverConfig.cloudflareImageModel,
+      route_source: 'image-fallback-chain',
+      model_name: failures.map((f) => f.provider).join('+'),
       latency_ms: Date.now() - start,
       status: 'error',
       error_code: errorCode,
     });
-
-    if (mode === 'edit') {
-      throw new ImageGenerationError(
-        'IMAGE_EDIT_PROVIDER_FAILED',
-        'Provider edit gambar gagal memproses gambar referensi. Gambar asli tidak diganti dengan gambar baru — silakan coba lagi beberapa saat lagi.',
-        502
-      );
-    }
-    if (lastError instanceof ImageGenerationError) {
-      throw lastError;
-    }
     throw new ImageGenerationError(
-      'IMAGE_PROVIDER_FAILED',
-      lastError?.message || 'Gagal menghasilkan gambar dari layanan AI saat ini. Coba beberapa saat lagi.',
+      errorCode,
+      buildAggregatedImageErrorMessage(failures, mode),
       502
     );
   }
