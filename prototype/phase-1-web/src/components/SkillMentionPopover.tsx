@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Brain,
   FileText,
   Film,
   Globe,
@@ -21,6 +22,15 @@ export interface MentionSkillItem {
 }
 
 export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
+  {
+    // Tanpa toolMode: memilihnya menyisipkan teks "@Berpikir " ke composer,
+    // lalu router Ngobrol + server membaca isyarat Mode Berpikir dari teks itu.
+    id: 'mode-berpikir',
+    tag: 'Berpikir',
+    label: 'Mode Berpikir',
+    description: 'Analisis mendalam: bandingkan, hitung, putuskan',
+    icon: <Brain className="w-4 h-4" />,
+  },
   {
     id: 'riset-web',
     tag: 'RisetWeb',

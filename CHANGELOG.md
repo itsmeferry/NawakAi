@@ -26,6 +26,11 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.45-beta] - 2026-12-23
+
+### Fixed
+- `@Berpikir` kini muncul otomatis di popover mention saat mengetik `@` di NawakNgobrol; memilihnya menyisipkan teks `@Berpikir` ke composer dan mengaktifkan Mode Berpikir untuk pesan tersebut.
+
 ## [0.11.44-beta] - 2026-12-23
 
 ### Added
