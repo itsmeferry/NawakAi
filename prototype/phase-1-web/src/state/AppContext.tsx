@@ -5,7 +5,7 @@ import {
   INITIAL_PROJECTS,
   INITIAL_TASKS,
   resolveIconStyle,
-} from '../data/demoData';
+} from '../data/appData';
 import { NAWAK_CLONE_SUBSKILLS, SKILLS_CATALOG } from '../data/skillRegistry';
 import {
   APP_CURRENT_VERSION,
@@ -551,8 +551,8 @@ interface AppContextValue {
   updateSettings: (patch: Partial<SettingsState>) => void;
   submitFeedback: (message: string) => void;
   submitBugReport: (category: string, message: string) => void;
-  exportDemoData: () => string;
-  clearAllDemoData: () => void;
+  exportAppData: () => string;
+  clearAllAppData: () => void;
 
   previewArtifact: ArtifactSummary | null;
   setPreviewArtifact: (artifact: ArtifactSummary | null) => void;
@@ -1576,7 +1576,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const buildDemoAssistantReply = (
+  const buildLocalAssistantReply = (
     prompt: string,
     attachments?: AttachmentItem[],
     toolMode?: ComposerToolMode | null
@@ -2660,7 +2660,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: now,
       attachments,
     };
-    const replyMsg = buildDemoAssistantReply(prompt, attachments);
+    const replyMsg = buildLocalAssistantReply(prompt, attachments);
     const derivedConvTitle = deriveSmartTitle(prompt, 'Obrolan Baru', 40);
     const newConv: Conversation = {
       id: convId,
@@ -3257,9 +3257,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Laporan bug tersimpan & siap ditindaklanjuti.');
   };
 
-  const exportDemoData = () => JSON.stringify(persisted, null, 2);
+  const exportAppData = () => JSON.stringify(persisted, null, 2);
 
-  const clearAllDemoData = () => {
+  const clearAllAppData = () => {
     localStorage.removeItem(STORAGE_KEY);
     clearHabitProfile();
     setHabitVersion((v) => v + 1);
@@ -3414,8 +3414,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateSettings,
         submitFeedback,
         submitBugReport,
-        exportDemoData,
-        clearAllDemoData,
+        exportAppData,
+        clearAllAppData,
         previewArtifact,
         setPreviewArtifact,
         toastMessage,

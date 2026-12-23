@@ -55,7 +55,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { SAMPLE_ATTACHMENTS } from '../data/demoData';
+import { SAMPLE_ATTACHMENTS } from '../data/appData';
 import { useKeyboardOpen } from '../hooks/useAndroid17System';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { routeIntent } from '../services/intentRouter';

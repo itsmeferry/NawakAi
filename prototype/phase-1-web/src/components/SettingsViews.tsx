@@ -48,7 +48,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/demoData';
+import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/appData';
 import { APP_CURRENT_VERSION, APP_VERSION_CODE } from '../services/intentRouter';
 import {
   getDefaultOmniRouteBaseUrl,
@@ -155,8 +155,8 @@ export const SettingsView: React.FC = () => {
     activeIconStyle,
     settings,
     updateSettings,
-    exportDemoData,
-    clearAllDemoData,
+    exportAppData,
+    clearAllAppData,
     replayOnboarding,
     settingsSection: activeSection,
     setSettingsSection: setActiveSection,
@@ -575,7 +575,7 @@ export const SettingsView: React.FC = () => {
   };
 
   const handleDownloadExport = () => {
-    const json = exportDemoData();
+    const json = exportAppData();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -3822,7 +3822,7 @@ export const SettingsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        clearAllDemoData();
+                        clearAllAppData();
                         setConfirmClearModal(false);
                       }}
                       style={{

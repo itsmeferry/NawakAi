@@ -839,7 +839,7 @@ describe('NawakAi v0.11.36-beta Live React JSX/TSX Preview Runner', () => {
 
     assert.equal(isReactComponentCode(sampleWarkopReact), true);
     assert.equal(
-      isReactComponentCode('export default function Demo() { return (<div>Halo</div>); }'),
+      isReactComponentCode('export default function SampleApp() { return (<div>Halo</div>); }'),
       true
     );
     assert.equal(isReactComponentCode('<!doctype html><html><body>Full</body></html>'), false);

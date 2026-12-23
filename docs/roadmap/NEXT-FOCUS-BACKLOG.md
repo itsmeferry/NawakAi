@@ -55,5 +55,5 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.47-beta / Buil
 ### 8. Perapihan repository (berjalan)
 
 - Langkah 1–2 (wording dokumen + roadmap) selesai pada perubahan ini.
-- Berikutnya: rename `demoData.ts` dan identifier demo, arsip `docs/phase-1/`, dan terakhir rename direktori klien web `prototype/phase-1-web/` → `web/` (memerlukan penyesuaian CI, Capacitor, `server.ts`, dan konfigurasi deploy Render secara bersamaan).
+- Berikutnya: arsip `docs/phase-1/`, dan terakhir rename direktori klien web `prototype/phase-1-web/` → `web/` (memerlukan penyesuaian CI, Capacitor, `server.ts`, dan konfigurasi deploy Render secara bersamaan).
 - Kunci penyimpanan lokal pengguna (`nawakai_vnext_phase1_v5`) adalah nama legacy internal dan **tidak** diganti tanpa migrasi eksplisit, agar data pengguna tidak hilang.

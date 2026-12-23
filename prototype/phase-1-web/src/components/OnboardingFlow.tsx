@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { APP_COLOR_THEMES } from '../data/demoData';
+import { APP_COLOR_THEMES } from '../data/appData';
 import { LANGUAGE_OPTIONS } from '../utils/i18n';
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
