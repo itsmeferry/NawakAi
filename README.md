@@ -105,7 +105,7 @@ Voice bukan produk terpisah; ia menjadi cara lain untuk mengakses pengalaman Naw
 
 NawakAi dirancang agar pengguna tidak perlu menentukan model, agen, atau alat teknis secara manual. Pengguna menyampaikan tujuan; NawakAi membantu menentukan jalur, menjalankan tahapan yang diizinkan, lalu menyajikan hasil beserta statusnya.
 
-> **Catatan status:** bagian ini menjelaskan workflow produk yang dituju. Tidak semua tahap—terutama eksekusi backend, agent runtime, worker build, dan integrasi eksternal—sudah tersedia atau terverifikasi pada aplikasi saat ini; status terverifikasi diringkas di bagian Status pengembangan.
+> **Catatan status:** workflow pada gambar di atas aktif di **v0.11.48-beta** — NawakNgobrol, NawakStudio, dan NawakVoice terhubung ke server produksi, jalan pintas `@` berfungsi, dan memori pribadi bersifat opt-in (mati secara bawaan). Satu pengecualian jujur: `@BuatVideo` saat ini baru menghasilkan blueprint video karena provider render belum terkonfigurasi. Detail teknisnya ada di [docs/architecture](docs/architecture/) dan sisa pekerjaan di [roadmap](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 ### A. Alur umum: dari permintaan hingga hasil
 
