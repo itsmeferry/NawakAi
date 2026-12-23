@@ -48,6 +48,9 @@ export interface ReasoningPlan {
   suggestedTemplateSlug: string | null;
   source: 'llm-planner' | 'heuristic';
   plannerError?: string | null;
+  /** True bila planner LLM sengaja dilewati karena heuristik sudah yakin (bukan kegagalan). */
+  plannerSkipped?: boolean;
+  plannerDecisionReason?: string;
 }
 
 const VALID_INTENTS = new Set<ReasoningIntent>([
@@ -188,7 +191,9 @@ export function normalizeRegionalAndTypoPrompt(text: string): string {
   return out.replace(/\s+/g, ' ').trim();
 }
 
-function scoreTemplateForQuery(
+export const AUTO_TEMPLATE_MIN_SCORE = 5;
+
+export function scoreTemplateForQuery(
   tpl: PromptTemplateRecord,
   queryLower: string,
   intent: ReasoningIntent
@@ -226,7 +231,8 @@ function scoreTemplateForQuery(
     if (
       tpl.act_title.toLowerCase().includes(tok) ||
       tpl.pill_label.toLowerCase().includes(tok) ||
-      tpl.prompt_body.toLowerCase().includes(tok)
+      tpl.category.toLowerCase().includes(tok) ||
+      tpl.slug.includes(tok)
     ) {
       score += 2;
     }
@@ -263,12 +269,14 @@ export async function pickBestAutoTemplate(params: {
   }
   if (candidates.length === 0) return null;
 
-  const ranked = [...candidates].sort(
-    (a, b) =>
-      scoreTemplateForQuery(b, queryLower, params.intent) -
-      scoreTemplateForQuery(a, queryLower, params.intent)
-  );
-  return ranked[0] ?? null;
+  const ranked = [...candidates]
+    .map((tpl) => ({ tpl, score: scoreTemplateForQuery(tpl, queryLower, params.intent) }))
+    .sort((a, b) => b.score - a.score);
+  const best = ranked[0];
+  // Ambang relevansi: sapaan/chat ringan tanpa kaitan template tidak
+  // dipasangi template hanya karena skor dasar featured+surface.
+  if (!best || best.score < AUTO_TEMPLATE_MIN_SCORE) return null;
+  return best.tpl;
 }
 
 function buildDefaultThinkingPlan(intent: ReasoningIntent, prompt: string): string[] {
@@ -686,13 +694,136 @@ function normalizeParsedPlanner(
   };
 }
 
+
+export interface LlmPlannerDecision {
+  run: boolean;
+  reason: string;
+}
+
+const GREETING_RE =
+  /^(halo|hai|hei|hello|hi|assalamu'?alaikum|selamat\s+(pagi|siang|sore|malam)|pagi|siang|sore|malam)\b[\s\S]{0,60}$/i;
+const HISTORY_REFERENCE_RE =
+  /\b(yang\s+tadi|yang\s+sebelumnya|jawaban\s+sebelumnya|seperti\s+tadi|ubah\s+jadi|ganti\s+jadi|lanjutkan\s+yang|teruskan\s+yang|itu\s+tadi|tersebut\s+tadi)\b/i;
+const VAGUE_REFERENCE_RE =
+  /^(tolong\s+|bantu\s+|coba\s+)?(urus|kerjakan|buatkan|bikin|cek|lihat|jelaskan)?\s*(itu|ini|yang\s+itu|yang\s+ini)\b/i;
+const TYPO_MARKER_RE =
+  /\b(kucinh|smut|gmbr|vidio|tlg|bikinin|cariin|rangkumin|ringkesin|copad)\b/gi;
+const MULTI_INTENT_CUES: Array<[ReasoningIntent, RegExp]> = [
+  ['image', /\b(buat|buatkan|bikin|gambarkan)\b[^.]{0,40}\b(gambar|foto|poster|logo)\b/i],
+  ['video', /\b(buat|buatkan|bikin)\b[^.]{0,40}\b(video|klip|animasi)\b/i],
+  ['research', /\b(riset|cek fakta|cari di web|berita terbaru)\b/i],
+  ['studio', /\b(buatkan|bikin|bangun)\b[^.]{0,40}\b(website|web app|aplikasi|apk|game)\b/i],
+  ['pdf', /\b(pdf)\b/i],
+  ['summarize', /\b(ringkas|rangkum)\b/i],
+];
+
+/**
+ * Keputusan murni: planner LLM hanya dijalankan bila heuristik lokal belum
+ * cukup yakin. Chat ringan, sapaan, skill/mention eksplisit, dan intent
+ * media/riset/Studio yang jelas langsung memakai heuristik agar satu pesan
+ * tidak membayar dua panggilan LLM berurutan.
+ */
+export function decideLlmPlanner(
+  input: ReasoningPlanInput,
+  heuristic: ReasoningPlan
+): LlmPlannerDecision {
+  const prompt = input.prompt.trim();
+  const lower = prompt.toLowerCase();
+  const words = prompt.split(/\s+/).filter(Boolean);
+  const wordCount = words.length;
+  const hasAttachments = (input.attachments?.length ?? 0) > 0;
+  const explicitSkill = Boolean(
+    input.activeSkill && VALID_INTENTS.has(input.activeSkill as ReasoningIntent)
+  );
+  const explicitMention =
+    /@(RisetWeb|BuatGambar|BuatVideo|BuatPDF|RingkasDokumen|StudioBuilder|RencanaTugas)\b/i.test(
+      prompt
+    );
+  const regionalCount = (lower.match(new RegExp(REGIONAL_MARKER_REGEX.source, 'gi')) ?? [])
+    .length;
+  const typoCount = (lower.match(TYPO_MARKER_RE) ?? []).length;
+
+  // Klarifikasi heuristik sudah tepat untuk pesan sangat kabur tanpa konteks;
+  // planner LLM tidak menambah informasi apa pun di sini.
+  if (heuristic.clarificationNeeded) {
+    return { run: false, reason: 'klarifikasi-heuristik' };
+  }
+  if (GREETING_RE.test(prompt) && wordCount <= 8 && !hasAttachments) {
+    return { run: false, reason: 'sapaan-ringan' };
+  }
+  // Reformat verbatim atas jawaban terakhir adalah tugas deterministik.
+  if (isReformatOrCopyRequest(prompt) && (input.history?.length ?? 0) > 0) {
+    return { run: false, reason: 'reformat-verbatim' };
+  }
+
+  // Rujukan ke riwayat perlu resolusi konteks oleh planner.
+  if (HISTORY_REFERENCE_RE.test(prompt) && (input.history?.length ?? 0) > 0) {
+    return { run: true, reason: 'rujukan-riwayat' };
+  }
+  if (VAGUE_REFERENCE_RE.test(prompt) && wordCount <= 8 && !explicitSkill && !explicitMention) {
+    return { run: true, reason: 'rujukan-kabur' };
+  }
+  // Lampiran yang bunyi permintaannya generik perlu penafsiran planner;
+  // permintaan eksplisit (mis. ringkas dokumen ini) tidak.
+  if (
+    hasAttachments &&
+    !explicitSkill &&
+    !explicitMention &&
+    (wordCount <= 6 || /\b(cek|lihat|analisis|jelaskan)\b/i.test(lower)) &&
+    heuristic.intent === 'chat'
+  ) {
+    return { run: true, reason: 'lampiran-perlu-tafsir' };
+  }
+  // Bahasa daerah/Walikan atau typo yang pekat: normalisasi lokal mungkin
+  // belum cukup, planner membantu memahami maksudnya.
+  if (regionalCount >= 2 || typoCount >= 2 || (regionalCount >= 1 && typoCount >= 1)) {
+    return { run: true, reason: 'bahasa-daerah-atau-typo-pekat' };
+  }
+  // Tabrakan beberapa intent dalam satu pesan (mis. gambar + website).
+  const matchedIntents = MULTI_INTENT_CUES.filter(([, re]) => re.test(prompt)).map(
+    ([intent]) => intent
+  );
+  if (!explicitSkill && !explicitMention && new Set(matchedIntents).size >= 2) {
+    return { run: true, reason: 'intent-bertumpuk' };
+  }
+  // Prompt panjang/kompleks di Ngobrol; spesifikasi Studio yang panjang
+  // justru jelas dan tidak perlu dipadatkan planner.
+  const longThreshold = input.surface === 'STUDIO' ? 90 : 45;
+  if (wordCount > longThreshold || prompt.length > 600) {
+    return { run: true, reason: 'prompt-panjang-kompleks' };
+  }
+  if (heuristic.confidence < 0.6) {
+    return { run: true, reason: 'keyakinan-heuristik-rendah' };
+  }
+
+  if (explicitSkill || explicitMention) {
+    return { run: false, reason: 'skill-atau-mention-eksplisit' };
+  }
+  if (heuristic.intent !== 'chat') {
+    return { run: false, reason: 'intent-jelas' };
+  }
+  return { run: false, reason: 'chat-ringan-yakin' };
+}
+
+export function shouldRunLlmPlanner(
+  input: ReasoningPlanInput,
+  heuristic: ReasoningPlan
+): boolean {
+  return decideLlmPlanner(input, heuristic).run;
+}
+
 export async function planUserRequest(input: ReasoningPlanInput): Promise<ReasoningPlan> {
   const startedAt = Date.now();
   const fallback = heuristicPlan(input);
-  const llmOut = await runLlmPlannerWithBudget(input, fallback);
+  const plannerDecision = decideLlmPlanner(input, fallback);
+  const llmOut: LlmPlannerOutcome = plannerDecision.run
+    ? await runLlmPlannerWithBudget(input, fallback)
+    : { patch: null, modelUsed: null, errorSummary: null };
   const merged: ReasoningPlan = {
     ...fallback,
     ...(llmOut.patch ?? {}),
+    plannerSkipped: !plannerDecision.run,
+    plannerDecisionReason: plannerDecision.reason,
   };
 
   if (merged.source === 'heuristic' && llmOut.errorSummary) {
@@ -715,8 +846,12 @@ export async function planUserRequest(input: ReasoningPlanInput): Promise<Reason
     route_source: merged.source,
     model_name: llmOut.modelUsed ?? null,
     latency_ms: Date.now() - startedAt,
-    status: merged.source === 'llm-planner' ? 'ok' : 'fallback',
-    error_code: merged.source === 'heuristic' ? (merged.plannerError ?? 'FALLBACK').slice(0, 64) : null,
+    status:
+      merged.source === 'llm-planner' || merged.plannerSkipped ? 'ok' : 'fallback',
+    error_code:
+      merged.source === 'heuristic' && !merged.plannerSkipped
+        ? (merged.plannerError ?? 'FALLBACK').slice(0, 64)
+        : null,
     template_slug: merged.suggestedTemplateSlug,
   });
 

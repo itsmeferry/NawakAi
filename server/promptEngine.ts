@@ -234,6 +234,46 @@ const seedById = new Map<string, PromptTemplateRecord>(
   CURATED_SEED_TEMPLATES.map((t) => [t.id, t])
 );
 
+const seedBySlug = new Map<string, PromptTemplateRecord>(
+  CURATED_SEED_TEMPLATES.map((t) => [t.slug, t])
+);
+
+/**
+ * Resolusi template dari slug yang sudah dipilih sebelumnya (mis. oleh
+ * planner), agar pemilih template tidak dijalankan dua kali untuk satu
+ * pesan. Slug tidak dikenal menghasilkan null, bukan template tebakan.
+ */
+export async function getPromptTemplateBySlug(
+  slug: string
+): Promise<PromptTemplateRecord | null> {
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{2,79}$/.test(cleanSlug)) return null;
+
+  const seedHit = seedBySlug.get(cleanSlug);
+  if (seedHit) return seedHit;
+
+  if (serverConfig.supabaseEnabled) {
+    try {
+      const url =
+        `${serverConfig.supabaseUrl}/rest/v1/prompt_templates` +
+        `?slug=eq.${encodeURIComponent(cleanSlug)}` +
+        `&limit=1` +
+        `&select=id,slug,act_title,pill_label,surface,category,prompt_body,starter_text,icon,is_featured,is_custom`;
+      const res = await fetch(url, { headers: supabaseHeaders() });
+      if (res.ok) {
+        const rows = (await res.json()) as PromptTemplateRecord[];
+        if (Array.isArray(rows) && rows[0]) {
+          return rows[0];
+        }
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
 export async function getSuggestionsBySurface(
   surface: PromptSurface,
   limit = 6

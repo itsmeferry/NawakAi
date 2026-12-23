@@ -924,6 +924,7 @@ export async function sendChatViaOmniRoute(params: {
           prompt: `Susun Blueprint Sutradara Video AI siap pakai dalam Bahasa Indonesia untuk konsep: "${cleanVideoPrompt}". Sertakan [SPESIFIKASI FRAME & FORMAT] (${requestedVideoRatio} / 60fps), [ADEGAN UTAMA & GERAK KAMERA], [PENCAHAYAAN & WARNA], dan [AUDIO & RITME] yang ringkas dan praktis.`,
           comboTier: 'combo-structured',
           surface: 'NGOBROL',
+          templateSlug: null,
           signal: params.signal,
         });
         if (comp?.text?.trim()) {
@@ -1267,6 +1268,10 @@ export async function sendChatViaOmniRoute(params: {
         comboTier: effectiveDecision.comboTier,
         suggestionId: params.suggestionId,
         intent: effectiveToolMode ?? reasoningPlan?.intent ?? 'chat',
+        // Template sudah dipilih planner; teruskan keputusannya (termasuk
+        // null) agar server tidak memilih template kedua kalinya. Bila
+        // planner tidak terjangkau, field dikosongkan dan server memilih.
+        templateSlug: reasoningPlan ? reasoningPlan.suggestedTemplateSlug : undefined,
         surface: 'NGOBROL',
         signal: params.signal,
       });

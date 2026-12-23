@@ -89,6 +89,8 @@ export interface BffReasoningPlan {
   thinkingPlan: string[];
   suggestedTemplateSlug: string | null;
   source: 'llm-planner' | 'heuristic';
+  plannerSkipped?: boolean;
+  plannerDecisionReason?: string;
 }
 
 export interface BffOrchestratorResult {
@@ -626,6 +628,8 @@ export const bffClient = {
     comboTier?: string;
     suggestionId?: string;
     intent?: string;
+    /** Slug template hasil planner; null eksplisit = tanpa template. */
+    templateSlug?: string | null;
     surface?: 'NGOBROL' | 'STUDIO';
     signal?: AbortSignal;
   }): Promise<{ text: string; routeSource: string; model: string; latencyMs: number }> {
