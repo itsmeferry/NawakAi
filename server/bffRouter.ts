@@ -65,8 +65,9 @@ import {
   addMemory,
   clearAllMemories,
   deleteMemory,
+  getMemorySnapshot,
   isMemoryEnabled,
-  listMemories,
+  memoryStorageMode,
   retrieveOptInMemories,
   setMemoryConsent,
   updateMemory,
@@ -1499,52 +1500,110 @@ export function createBffRouter(): express.Router {
     }
   });
 
-  router.get('/memory', optionalAuth, (req: AuthedRequest, res) => {
-    const userId = req.auth?.sub || 'anon-preview';
-    res.json({ enabled: isMemoryEnabled(userId), items: listMemories(userId) });
+  // Opt-in memory is strictly per authenticated user: requireAuth on every
+  // endpoint, userId is always req.auth.sub (no anon-preview fallback).
+  // Responses carry `enabled` and `storage` ('supabase' | 'memory') so the
+  // client can tell durable storage from the in-process fallback.
+  router.get('/memory', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const snapshot = await getMemorySnapshot(req.auth!.sub);
+      res.json(snapshot);
+    } catch {
+      res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal membaca memory.' });
+    }
   });
 
-  router.patch('/memory/consent', optionalAuth, (req: AuthedRequest, res) => {
-    const userId = req.auth?.sub || 'anon-preview';
-    const enabled = Boolean(req.body?.enabled);
-    res.json(setMemoryConsent(userId, enabled));
+  router.patch('/memory/consent', requireAuth, async (req: AuthedRequest, res) => {
+    if (typeof req.body?.enabled !== 'boolean') {
+      res.status(400).json({
+        error: 'INVALID_CONSENT',
+        message: 'Kirim { enabled: true | false }.',
+      });
+      return;
+    }
+    try {
+      const out = await setMemoryConsent(req.auth!.sub, req.body.enabled);
+      res.json(out);
+    } catch {
+      res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal menyimpan consent memory.' });
+    }
   });
 
-  router.post('/memory', optionalAuth, (req: AuthedRequest, res) => {
-    const userId = req.auth?.sub || 'anon-preview';
+  router.post('/memory', requireAuth, async (req: AuthedRequest, res) => {
     const content = typeof req.body?.content === 'string' ? req.body.content : '';
     const category = ['preference', 'project', 'fact', 'workflow'].includes(req.body?.category)
       ? req.body.category
       : 'preference';
-    const out = addMemory({ userId, content, category });
-    if (!out.ok) {
-      res.status(400).json({ error: 'MEMORY_REJECTED', message: out.error });
-      return;
+    try {
+      const out = await addMemory({ userId: req.auth!.sub, content, category });
+      if (!out.ok) {
+        res.status(400).json({
+          error: 'MEMORY_REJECTED',
+          message: out.error,
+          enabled: out.enabled,
+          storage: out.storage,
+        });
+        return;
+      }
+      res.status(201).json({ item: out.item, enabled: out.enabled, storage: out.storage });
+    } catch {
+      res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal menyimpan memory.' });
     }
-    res.status(201).json({ item: out.item });
   });
 
-  router.patch('/memory/:id', optionalAuth, (req: AuthedRequest, res) => {
-    const userId = req.auth?.sub || 'anon-preview';
+  router.patch('/memory/:id', requireAuth, async (req: AuthedRequest, res) => {
     const content = typeof req.body?.content === 'string' ? req.body.content : '';
-    const updated = updateMemory(userId, req.params.id, content);
-    if (!updated) {
-      res.status(404).json({ error: 'MEMORY_NOT_FOUND' });
+    if (!content.trim()) {
+      res.status(400).json({ error: 'MEMORY_EMPTY', message: 'Isi memory tidak boleh kosong.' });
       return;
     }
-    res.json({ item: updated });
+    try {
+      const updated = await updateMemory(req.auth!.sub, req.params.id, content);
+      if (!updated) {
+        res.status(404).json({ error: 'MEMORY_NOT_FOUND' });
+        return;
+      }
+      res.json({ item: updated.item, storage: updated.storage });
+    } catch {
+      res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal memperbarui memory.' });
+    }
   });
 
-  router.delete('/memory/:id', optionalAuth, (req: AuthedRequest, res) => {
-    const userId = req.auth?.sub || 'anon-preview';
-    deleteMemory(userId, req.params.id);
-    res.json({ ok: true });
+  router.delete('/memory/:id', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const out = await deleteMemory(req.auth!.sub, req.params.id);
+      res.json({ ok: true, deleted: out.deleted, storage: out.storage });
+    } catch {
+      res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal menghapus memory.' });
+    }
   });
 
-  router.post('/memory/search', optionalAuth, (req: AuthedRequest, res) => {
-    const userId = req.auth?.sub || 'anon-preview';
+  // Clear-all: erases retained items; allowed while consent is off.
+  router.delete('/memory', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const userId = req.auth!.sub;
+      const out = await clearAllMemories(userId);
+      res.json({
+        ok: true,
+        cleared: out.cleared,
+        enabled: await isMemoryEnabled(userId),
+        storage: out.storage,
+      });
+    } catch {
+      res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal menghapus semua memory.' });
+    }
+  });
+
+  router.post('/memory/search', requireAuth, async (req: AuthedRequest, res) => {
+    const userId = req.auth!.sub;
     const query = typeof req.body?.query === 'string' ? req.body.query : '';
-    res.json({ enabled: isMemoryEnabled(userId), items: retrieveOptInMemories(userId, query, 5) });
+    try {
+      const enabled = await isMemoryEnabled(userId);
+      const items = enabled ? await retrieveOptInMemories(userId, query, 5) : [];
+      res.json({ enabled, storage: await memoryStorageMode(userId), items });
+    } catch {
+      res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal mencari memory.' });
+    }
   });
 
   router.post('/evals/run', optionalAuth, (_req, res) => {
@@ -1637,7 +1696,7 @@ export function createBffRouter(): express.Router {
       });
       return;
     }
-    clearAllMemories(req.auth!.sub);
+    await clearAllMemories(req.auth!.sub);
     res.json({ ok: true, deletedUserId: req.auth!.sub });
   });
 

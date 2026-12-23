@@ -140,6 +140,36 @@ export interface DbAuditLog {
   created_at: string;
 }
 
+// OPT-IN MEMORY (migration 005). user_id is the BFF auth subject (text, no FK
+// to users: the subject may come from an external identity provider).
+export type MemoryCategory = 'preference' | 'project' | 'fact' | 'workflow';
+
+export interface DbMemoryConsent {
+  user_id: string;
+  enabled: boolean;
+  updated_at: string;
+}
+
+export interface DbMemoryItem {
+  id: string;
+  user_id: string;
+  content: string;
+  category: MemoryCategory;
+  created_at: string;
+  updated_at: string;
+}
+
+// Where a memory read/write actually landed. 'memory' means in-process only
+// (Supabase not configured, or the Supabase call failed — e.g. migration 005
+// not applied yet) and must be reported honestly to callers: data held only
+// in process memory does not survive a restart.
+export type MemoryStorageMode = 'supabase' | 'memory';
+
+export interface MemoryStoredResult<T> {
+  value: T;
+  storage: MemoryStorageMode;
+}
+
 const nowIso = () => new Date().toISOString();
 const todayDate = () => new Date().toISOString().slice(0, 10);
 
@@ -179,6 +209,8 @@ const mem = {
   quotas: new Map<string, DbUsageQuota>(),
   auditLogs: [] as DbAuditLog[],
   sharedConversations: new Map<string, SharedConversationRecord>(),
+  memoryConsent: new Map<string, DbMemoryConsent>(),
+  memoryItems: new Map<string, DbMemoryItem>(),
 };
 
 export const dataStore = {
@@ -843,5 +875,178 @@ export const dataStore = {
       updated = true;
     }
     return updated;
+  },
+
+  // OPT-IN MEMORY (migration 005_user_memory.sql)
+  // Supabase first when configured; on any Supabase error (most likely
+  // migration 005 not applied yet) fall back to in-process maps and report
+  // storage='memory' so callers never claim durability they do not have.
+  // Successful Supabase writes are also cached in-process so a later
+  // transient Supabase failure still sees the last known state.
+  async getMemoryConsent(userId: string): Promise<MemoryStoredResult<DbMemoryConsent | null>> {
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<DbMemoryConsent[]>(
+          `user_memory_consent?user_id=eq.${encodeURIComponent(userId)}&limit=1`
+        );
+        if (rows) {
+          const value = rows[0] ?? null;
+          if (value) mem.memoryConsent.set(userId, value);
+          return { value, storage: 'supabase' };
+        }
+      } catch (err) {
+        console.warn(
+          '[store] supabase memory getMemoryConsent fallback (migration 005?):',
+          (err as Error).message
+        );
+      }
+    }
+    return { value: mem.memoryConsent.get(userId) ?? null, storage: 'memory' };
+  },
+
+  async setMemoryConsent(
+    userId: string,
+    enabled: boolean
+  ): Promise<MemoryStoredResult<DbMemoryConsent>> {
+    const record: DbMemoryConsent = { user_id: userId, enabled, updated_at: nowIso() };
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<DbMemoryConsent[]>('user_memory_consent', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+          body: JSON.stringify(record),
+        });
+        if (rows?.[0]) {
+          mem.memoryConsent.set(userId, rows[0]);
+          return { value: rows[0], storage: 'supabase' };
+        }
+      } catch (err) {
+        console.warn(
+          '[store] supabase memory setMemoryConsent fallback (migration 005?):',
+          (err as Error).message
+        );
+      }
+    }
+    mem.memoryConsent.set(userId, record);
+    return { value: record, storage: 'memory' };
+  },
+
+  async listMemoryItems(
+    userId: string,
+    limit = 200
+  ): Promise<MemoryStoredResult<DbMemoryItem[]>> {
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<DbMemoryItem[]>(
+          `user_memory_items?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=${limit}`
+        );
+        if (rows) {
+          for (const row of rows) mem.memoryItems.set(row.id, row);
+          return { value: rows, storage: 'supabase' };
+        }
+      } catch (err) {
+        console.warn(
+          '[store] supabase memory listMemoryItems fallback (migration 005?):',
+          (err as Error).message
+        );
+      }
+    }
+    const value = Array.from(mem.memoryItems.values())
+      .filter((item) => item.user_id === userId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, limit);
+    return { value, storage: 'memory' };
+  },
+
+  // Callers must scope `item.user_id` to the authenticated subject and, for
+  // updates, verify ownership first (memoryStore does): the upsert merges on
+  // the primary key, so an unchecked id could overwrite another user's row.
+  async upsertMemoryItem(item: DbMemoryItem): Promise<MemoryStoredResult<DbMemoryItem>> {
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<DbMemoryItem[]>('user_memory_items', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+          body: JSON.stringify(item),
+        });
+        if (rows?.[0]) {
+          mem.memoryItems.set(rows[0].id, rows[0]);
+          return { value: rows[0], storage: 'supabase' };
+        }
+      } catch (err) {
+        console.warn(
+          '[store] supabase memory upsertMemoryItem fallback (migration 005?):',
+          (err as Error).message
+        );
+      }
+    }
+    const existing = mem.memoryItems.get(item.id);
+    if (existing && existing.user_id !== item.user_id) {
+      // Never let an in-memory upsert steal another user's item.
+      return { value: existing, storage: 'memory' };
+    }
+    mem.memoryItems.set(item.id, item);
+    return { value: item, storage: 'memory' };
+  },
+
+  async deleteMemoryItem(
+    userId: string,
+    id: string
+  ): Promise<MemoryStoredResult<boolean>> {
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<DbMemoryItem[]>(
+          `user_memory_items?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}`,
+          { method: 'DELETE' }
+        );
+        if (rows) {
+          // Also drop any in-process copy (e.g. written during an earlier
+          // fallback) so it cannot resurrect on a later fallback read.
+          const cached = mem.memoryItems.get(id);
+          const hadCached = Boolean(cached && cached.user_id === userId);
+          if (hadCached) mem.memoryItems.delete(id);
+          return { value: rows.length > 0 || hadCached, storage: 'supabase' };
+        }
+      } catch (err) {
+        console.warn(
+          '[store] supabase memory deleteMemoryItem fallback (migration 005?):',
+          (err as Error).message
+        );
+      }
+    }
+    const existing = mem.memoryItems.get(id);
+    if (!existing || existing.user_id !== userId) return { value: false, storage: 'memory' };
+    mem.memoryItems.delete(id);
+    return { value: true, storage: 'memory' };
+  },
+
+  async clearMemoryItems(userId: string): Promise<MemoryStoredResult<number>> {
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<DbMemoryItem[]>(
+          `user_memory_items?user_id=eq.${encodeURIComponent(userId)}`,
+          { method: 'DELETE' }
+        );
+        if (rows) {
+          for (const [id, item] of mem.memoryItems.entries()) {
+            if (item.user_id === userId) mem.memoryItems.delete(id);
+          }
+          return { value: rows.length, storage: 'supabase' };
+        }
+      } catch (err) {
+        console.warn(
+          '[store] supabase memory clearMemoryItems fallback (migration 005?):',
+          (err as Error).message
+        );
+      }
+    }
+    let cleared = 0;
+    for (const [id, item] of mem.memoryItems.entries()) {
+      if (item.user_id === userId) {
+        mem.memoryItems.delete(id);
+        cleared += 1;
+      }
+    }
+    return { value: cleared, storage: 'memory' };
   },
 };

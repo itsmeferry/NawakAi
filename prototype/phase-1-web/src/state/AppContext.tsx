@@ -238,6 +238,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     dynamicSeedHex: '#2563EB',
     mascotPalette: 'auto',
     personalIntelligence: true,
+    memoryOptIn: false,
     autoCheckUpdates: true,
     micPermissionSimulated: false,
     filesPermissionSimulated: true,

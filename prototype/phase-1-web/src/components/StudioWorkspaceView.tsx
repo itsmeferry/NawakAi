@@ -1189,6 +1189,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         originSurface: 'Studio' as const,
         forcedMode: 'STUDIO' as const,
         channel: 'studio' as const,
+        memoryOptIn: settings.memoryOptIn ?? false,
       };
       const route = routeIntent(routingInput);
       const dispatchPayload = buildBffDispatchPayload(routingInput, route);
@@ -1629,7 +1630,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         }
       }
     },
-    [applyExtractedFiles, isPreviewIntent, project.id, selectedFilePath, updateProjectMessages]
+    [
+      applyExtractedFiles,
+      isPreviewIntent,
+      project.id,
+      selectedFilePath,
+      settings.memoryOptIn,
+      updateProjectMessages,
+    ]
   );
 
   // Hydrate persisted messages on project change & auto-dispatch ONLY once for brand-new projects
