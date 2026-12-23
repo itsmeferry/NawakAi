@@ -17,6 +17,7 @@ import {
   VERIFIED_OMNIROUTE_MODELS,
 } from './config.ts';
 import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
+import { extractAttachmentBuffer, MAX_EXTRACT_BYTES } from './attachmentExtract.ts';
 import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
@@ -809,6 +810,23 @@ export function createBffRouter(): express.Router {
       return;
     }
     res.json(info);
+  });
+
+  // Ekstraksi teks lampiran (PDF/DOCX/XLSX) tanpa menyimpan berkas.
+  router.post('/attachments/extract', optionalAuth, (req: AuthedRequest, res) => {
+    const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName : 'lampiran.bin';
+    const contentBase64 = typeof req.body?.contentBase64 === 'string' ? req.body.contentBase64 : '';
+    if (!contentBase64) {
+      res.status(400).json({ error: 'EMPTY_FILE', message: 'Konten berkas tidak ditemukan.' });
+      return;
+    }
+    const cleanB64 = contentBase64.includes(',') ? contentBase64.split(',')[1] : contentBase64;
+    const buffer = Buffer.from(cleanB64, 'base64');
+    if (buffer.length > MAX_EXTRACT_BYTES) {
+      res.json({ status: 'unavailable', extractedText: '', note: 'Berkas melebihi batas 10 MB.' });
+      return;
+    }
+    res.json(extractAttachmentBuffer(fileName, buffer));
   });
 
   router.post('/attachments/upload', requireAuth, async (req: AuthedRequest, res) => {

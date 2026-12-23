@@ -59,6 +59,12 @@ import { SAMPLE_ATTACHMENTS } from '../data/appData';
 import { useKeyboardOpen } from '../hooks/useAndroid17System';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { routeIntent } from '../services/intentRouter';
+import {
+  buildAttachmentPromptContext,
+  capExtractedText,
+  extractAttachmentContent,
+  MAX_ATTACHMENT_BYTES,
+} from '../services/attachmentText';
 import { resolveBffMediaUrl } from '../services/bffClient';
 import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { useApp } from '../state/AppContext';
@@ -881,6 +887,12 @@ export const NgobrolView: React.FC = () => {
     if (files.length === 0) return;
 
     files.forEach((file, idx) => {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        flashInlineStatus(
+          `${file.name} melebihi batas 10 MB dan tidak dilampirkan.`
+        );
+        return;
+      }
       const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
       const isImage =
         forcedType === 'image' ||
@@ -909,11 +921,23 @@ export const NgobrolView: React.FC = () => {
         const reader = new FileReader();
         reader.onload = () => {
           const dataUrl = typeof reader.result === 'string' ? reader.result : undefined;
-          setAttachments((prev) => [...prev, { ...baseItem, previewDataUrl: dataUrl }]);
+          setAttachments((prev) => [
+            ...prev,
+            { ...baseItem, previewDataUrl: dataUrl, extractionStatus: 'not_applicable' as const },
+          ]);
         };
         reader.readAsDataURL(file);
       } else {
-        setAttachments((prev) => [...prev, baseItem]);
+        const pending: AttachmentItem = { ...baseItem, extractionStatus: 'pending' };
+        setAttachments((prev) => [...prev, pending]);
+        void extractAttachmentContent(file).then((result) => {
+          setAttachments((prev) =>
+            prev.map((a) => (a.id === pending.id ? { ...a, ...result } : a))
+          );
+          if (result.extractionStatus === 'unavailable') {
+            flashInlineStatus(`Isi ${file.name} tidak terbaca; Nawak akan menyampaikannya dengan jujur.`);
+          }
+        });
       }
     });
 
@@ -3210,6 +3234,10 @@ export const NgobrolView: React.FC = () => {
                                     : 'doc',
                               sizeLabel: lib.sizeLabel,
                               previewSummary: lib.content.slice(0, 80),
+                              extractedText: capExtractedText(lib.content).text,
+                              extractionStatus: capExtractedText(lib.content).truncated
+                                ? ('partial' as const)
+                                : ('ready' as const),
                             };
                             if (!attachments.some((a) => a.id === item.id)) {
                               setAttachments((prev) => [...prev, item]);

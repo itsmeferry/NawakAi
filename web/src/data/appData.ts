@@ -281,6 +281,8 @@ export const SAMPLE_ATTACHMENTS: AttachmentItem[] = [
     type: 'pdf',
     sizeLabel: '1.4 MB',
     previewSummary: 'Ringkasan 8 halaman roadmap peluncuran fitur mobile dan target metrik pengguna.',
+    extractionStatus: 'unavailable',
+    extractionNote: 'Ini lampiran contoh; isi dokumen aslinya tidak tersedia.',
   },
   {
     id: 'att-img-wireframe',
@@ -295,6 +297,8 @@ export const SAMPLE_ATTACHMENTS: AttachmentItem[] = [
     type: 'code',
     sizeLabel: '18 KB',
     previewSummary: 'Komponen Jetpack Compose Material 3 dengan state hoisting dan tab navigasi.',
+    extractionStatus: 'unavailable',
+    extractionNote: 'Ini lampiran contoh; isi berkas aslinya tidak tersedia.',
   },
 ];
 

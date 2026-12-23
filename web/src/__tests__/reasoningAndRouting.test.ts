@@ -10,7 +10,14 @@ import {
 } from '../services/omnirouteService';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { LibraryItem } from '../types/nawakai';
+import type { AttachmentItem, LibraryItem } from '../types/nawakai';
+import {
+  buildAttachmentPromptContext,
+  capExtractedText,
+  classifyAttachment,
+  MAX_EXTRACTED_CHARS_PER_FILE,
+  MAX_EXTRACTED_CHARS_TOTAL,
+} from '../services/attachmentText';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -1574,5 +1581,49 @@ describe('NawakVoice penyatuan sebagian router/BFF', () => {
     assert.equal(spoken.length < long.length, true);
     assert.match(spoken, /Detail lengkapnya ada di transkrip\./);
     assert.equal(summarizeForSpeech('Jawaban singkat.'), 'Jawaban singkat.');
+  });
+});
+
+
+describe('attachment content extraction (step 1)', () => {
+  it('classifies readable formats', () => {
+    assert.equal(classifyAttachment('catatan.md'), 'text');
+    assert.equal(classifyAttachment('data.csv'), 'text');
+    assert.equal(classifyAttachment('main.kt'), 'text');
+    assert.equal(classifyAttachment('laporan.pdf'), 'pdf');
+    assert.equal(classifyAttachment('surat.docx'), 'docx');
+    assert.equal(classifyAttachment('tabel.xlsx'), 'xlsx');
+    assert.equal(classifyAttachment('foto.png'), 'image');
+    assert.equal(classifyAttachment('arsip.zip'), 'unsupported');
+  });
+
+  it('caps extracted text per file', () => {
+    const { text, truncated } = capExtractedText('a'.repeat(MAX_EXTRACTED_CHARS_PER_FILE + 500));
+    assert.equal(text.length, MAX_EXTRACTED_CHARS_PER_FILE);
+    assert.equal(truncated, true);
+  });
+
+  it('includes readable content in a delimited prompt block with total cap', () => {
+    const mk = (id: string, ch: string): AttachmentItem => ({
+      id, name: `${id}.txt`, type: 'doc', sizeLabel: '1 KB', previewSummary: 'text/plain',
+      extractedText: ch.repeat(MAX_EXTRACTED_CHARS_PER_FILE), extractionStatus: 'ready',
+    });
+    const ctx = buildAttachmentPromptContext([mk('a', 'a'), mk('b', 'b'), mk('c', 'c')]);
+    assert.match(ctx, /MULAI ISI Lampiran: a\.txt/);
+    assert.equal((ctx.match(/a/g) || []).length >= MAX_EXTRACTED_CHARS_PER_FILE, true);
+    // total cap: third file content does not fit, falls to unavailable note
+    assert.match(ctx, /c\.txt[\s\S]*TIDAK tersedia/);
+    assert.equal(ctx.length < MAX_EXTRACTED_CHARS_TOTAL + 2000, true);
+  });
+
+  it('tells the model not to invent unreadable document content', () => {
+    const ctx = buildAttachmentPromptContext([{
+      id: 'x', name: 'rahasia.pdf', type: 'pdf', sizeLabel: '2 MB',
+      previewSummary: 'application/pdf', extractionStatus: 'unavailable',
+      extractionNote: 'PDF hasil pindai.',
+    }]);
+    assert.match(ctx, /TIDAK tersedia dan TIDAK terbaca/);
+    assert.match(ctx, /Jangan mengarang/);
+    assert.doesNotMatch(ctx, /MULAI ISI/);
   });
 });

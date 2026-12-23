@@ -1,6 +1,7 @@
 import React from 'react';
 import { Code2, File, FileSpreadsheet, FileText, Image as ImageIcon, X } from 'lucide-react';
 import type { AttachmentItem } from '../types/nawakai';
+import { attachmentStatusLabel } from '../services/attachmentText';
 
 interface AttachmentPillProps {
   attachment: AttachmentItem;
@@ -126,8 +127,24 @@ export const AttachmentPill: React.FC<AttachmentPillProps> = ({
         </span>
       )}
 
+      <div className="min-w-0 flex flex-col">
+        <span className="text-xs font-medium truncate max-w-[140px]">{attachment.name}</span>
+        {attachmentStatusLabel(attachment) && (
+          <span
+            title={attachment.extractionNote}
+            style={{
+              color:
+                attachment.extractionStatus === 'unavailable'
+                  ? '#DC2626'
+                  : 'var(--md-on-surface-variant)',
+            }}
+            className="text-[9.5px] leading-tight truncate max-w-[140px]"
+          >
+            {attachmentStatusLabel(attachment)}
+          </span>
+        )}
+      </div>
       <div className="min-w-0 flex items-center gap-1.5">
-        <span className="text-xs font-medium truncate max-w-[118px]">{attachment.name}</span>
         {!isImageWithPreview && (
           <span
             style={{
