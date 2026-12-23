@@ -25,6 +25,19 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.49-beta] - 2026-12-24
+
+### Added
+- **Vision Foto di NawakNgobrol (PR #56)**: Foto/Kamera lampiran kini benar-benar dikirim ke model (downscale maks 1568px, maks 4 gambar, ~4 MB per gambar) dengan routing vision Gemini → OpenAI → OmniRoute; gambar yang dilewati atau gagal dinyatakan jujur, tidak ditebak. Terverifikasi live di produksi: gambar lingkaran merah dikenali benar dalam ~6 detik.
+- **Smart Nawak Agent Berpengaruh Nyata (PR #57)**: Toggle Labs tidak lagi sekadar label. ON: blok personalisasi (nickname, bahasa, zona waktu, gaya respons), histori percakapan 14 turn, pertanyaan ambigu/rumit lebih peka naik ke Mode Berpikir, dan memori pribadi hanya dipakai bila opt-in memori juga menyala. OFF: tanpa personalisasi, histori 4 turn, routing standar.
+
+### Fixed
+- **Isi Lampiran Benar-Benar Dibaca + Anti-Mengarang (PR #54)**: Format teks/kode dibaca di klien; DOCX/XLSX/PDF-teks diekstrak server tanpa dependensi baru; isi masuk prompt dengan batas aman, Pustaka tidak lagi hanya 80 karakter, batas 10 MB per file, dan lampiran yang tidak terbaca dinyatakan eksplisit agar model tidak mengarang isinya.
+- **Belajar Terpandu & Kanvas Tidak Lagi Ditolak Verifier (PR #55)**: Verifier kini menilai intent learning/canvas dengan kriteria strukturnya sendiri, budget model untuk jawaban terstruktur diperlonggar, dan kegagalan total provider dicoba sekali lagi dengan prompt ringkas sebelum menyerah. Terverifikasi live: prompt fotosintesis dijawab langkah demi langkah dalam ~12 detik.
+
+### Changed
+- **Workflow Umum di README (PR #53)**: Gambar workflow README diganti infografik berbahasa umum untuk publik, dengan catatan status yang jujur (termasuk `@BuatVideo` yang masih blueprint).
+
 ## [0.11.48-beta] - 2026-12-23
 
 ### Changed
