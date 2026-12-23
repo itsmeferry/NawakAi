@@ -306,7 +306,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
       reason:
         'Permintaan masih terlalu umum untuk memilih antara obrolan cepat (Ngobrol) atau pembangunan project (Studio).',
       confidence: 0.42,
-      suggestedSkills: ['skill-brainstorm', 'skill-task-planner'],
+      suggestedSkills: ['skill-copywriter', 'skill-task-planner'],
       requiresApproval: false,
       taskPlan: ['Minta satu klarifikasi singkat kepada pengguna'],
       executionMode,
@@ -330,9 +330,9 @@ export function routeIntent(input: RoutingInput): RoutingResult {
   let confidence = 0.78;
   let suggestedSkills = ['skill-copywriter', 'skill-research'];
   let taskPlan = [
-    'Intent Analyst memetakan permintaan ke NawakNgobrol',
-    'Ngobrol Specialist menyusun respons terstruktur & artifact siap pakai',
-    'QA Reviewer memverifikasi kejelasan keluaran',
+    'Analisis maksud memetakan permintaan ke NawakNgobrol',
+    'Eksekusi jawaban menyusun respons terstruktur & artifact siap pakai',
+    'Pemeriksaan hasil memverifikasi kejelasan keluaran',
   ];
 
   if (matchesStudio && !matchesNgobrol) {
@@ -342,9 +342,9 @@ export function routeIntent(input: RoutingInput): RoutingResult {
     confidence = 0.91;
     suggestedSkills = ['skill-nawak-clone', 'skill-android-scaffold', 'skill-web-builder', 'skill-code-debug'];
     taskPlan = [
-      'Intent Analyst mengklasifikasikan tugas pembangunan project',
-      'Planner menyusun daftar file & arsitektur',
-      'Studio Engineer menyiapkan workspace & pratinjau interaktif',
+      'Analisis maksud mengklasifikasikan tugas pembangunan project',
+      'Penyusunan rencana daftar file & arsitektur',
+      'Eksekusi kode menyiapkan workspace & pratinjau interaktif',
     ];
   } else if (matchesStudio && matchesNgobrol) {
     // Example: "buat gambar poster untuk website toko online" vs "bangun website toko online dengan ringkasan"
@@ -382,7 +382,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
       destination: 'NEEDS_CLARIFICATION',
       reason: 'Konteks singkat ini bisa berarti diskusi ringan atau pembuatan project. Perlu satu klarifikasi.',
       confidence: 0.51,
-      suggestedSkills: ['skill-brainstorm'],
+      suggestedSkills: ['skill-copywriter'],
       requiresApproval: false,
       taskPlan: ['Tanyakan workspace tujuan kepada pengguna'],
       executionMode,

@@ -465,6 +465,8 @@ interface AppContextValue {
   setDraftAttachments: React.Dispatch<React.SetStateAction<AttachmentItem[]>>;
   activeToolMode: ComposerToolMode | null;
   setActiveToolMode: (mode: ComposerToolMode | null) => void;
+  activeSkillId: string | null;
+  setActiveSkillId: (id: string | null) => void;
   generatingByConvId: Record<string, boolean>;
   generatingToolMode: ComposerToolMode | null;
   isGeneratingReply: boolean;
@@ -589,6 +591,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [draftComposerText, setDraftComposerText] = useState('');
   const [draftAttachments, setDraftAttachments] = useState<AttachmentItem[]>([]);
   const [activeToolMode, setActiveToolMode] = useState<ComposerToolMode | null>(null);
+  const [activeSkillId, setActiveSkillId] = useState<string | null>(null);
   const [generatingByConvId, setGeneratingByConvId] = useState<Record<string, boolean>>({});
   const [generatingToolModeByConvId, setGeneratingToolModeByConvId] = useState<
     Record<string, ComposerToolMode | null>
@@ -1708,6 +1711,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           history: historyTurns,
           attachments: params.attachments,
           toolMode: params.toolMode,
+          activeSkillId,
           aspectRatio: params.aspectRatio,
           outputFormat: params.outputFormat,
           settings: persisted.settings,
@@ -1964,6 +1968,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
 
     setActiveToolMode(null);
+    setActiveSkillId(null);
     if (persisted.settings.nawakCloneEnabled) {
       triggerNawakClonePipeline(clean, 'Ngobrol');
     }
@@ -3151,12 +3156,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const useSkill = (skill: SkillItem) => {
     bumpHabitSignal(skill.samplePrompt);
+    // Metadata registry skill bawaan dipakai dispatch pesan berikutnya;
+    // skill buatan pengguna tidak ada di registry dan tetap jalur lama.
+    setActiveSkillId(skill.targetSurface === 'ngobrol' ? skill.id : null);
     if (skill.id === 'skill-nawak-clone') {
       updateSettings({ nawakCloneEnabled: true });
       createStudioProject({
-        name: 'Nawak Clone · 11 Tahap',
+        name: 'Nawak Clone · 11 Aspek Panduan',
         type: 'web',
-        goal: `Gunakan skill Nawak Clone (11 tahap) untuk: ${skill.samplePrompt}`,
+        goal: `Gunakan skill Nawak Clone (11 aspek panduan) untuk: ${skill.samplePrompt}`,
         template: 'Modern Storefront Web',
         planSteps: NAWAK_CLONE_SUBSKILLS.map((sub, idx) => `${String(idx + 1).padStart(2, '0')} ${sub.name} — ${sub.summary}`),
         originSurface: 'Studio',
@@ -3345,6 +3353,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setDraftAttachments,
         activeToolMode,
         setActiveToolMode,
+        activeSkillId,
+        setActiveSkillId,
         generatingByConvId,
         generatingToolMode: persisted.activeConversationId
           ? (generatingToolModeByConvId[persisted.activeConversationId] ?? null)

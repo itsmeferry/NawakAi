@@ -772,7 +772,7 @@ export const NgobrolView: React.FC = () => {
       const studioGoal = isCloneRequest
         ? finalPrompt.includes('Nawak Clone')
           ? finalPrompt
-          : `Nawak Clone (11 tahap): ${finalPrompt}`
+          : `Nawak Clone (11 aspek panduan): ${finalPrompt}`
         : finalPrompt;
       createStudioProject({
         name: finalPrompt.replace(/\s+/g, ' ').slice(0, 32),

@@ -206,7 +206,10 @@ import {
   SKILL_REGISTRY,
   SKILL_REGISTRY_METADATA,
   getSkillById,
+  resolveActiveSkillDispatch,
 } from '../data/skillRegistry';
+import { refineNgobrolRoute, resolveNgobrolRoute } from '../services/ngobrolRoute';
+import { agentStageLabel } from '../types/nawakai';
 
 describe('NawakAi Bahasa Walikan Malangan & Bahasa Daerah routing', () => {
   it('normalizes Walikan Malangan, Javanese, Sundanese, Betawi, and daily typos accurately', () => {
@@ -1353,5 +1356,82 @@ describe('NawakNgobrol single text transport', () => {
     assert.equal(sendChat.includes('requestOmniRouteChatCompletions('), false);
     assert.equal(sendChat.includes('/api/gemini/generate'), false);
     assert.equal(sendChat.includes('tryDirectOmniRoute'), false);
+  });
+});
+
+
+describe('NawakAi registry runtime, label tahap, router tunggal', () => {
+  it('resolves active built-in skill metadata for dispatch', () => {
+    assert.deepEqual(resolveActiveSkillDispatch('skill-research'), {
+      skillId: 'skill-research',
+      reasoningIntent: 'research',
+      defaultExecutionMode: 'agentic_full',
+      templateSlug: 'nawak-cek-fakta',
+      targetSurface: 'ngobrol',
+    });
+    assert.equal(
+      resolveActiveSkillDispatch('skill-bahasa-daerah-walikan')?.templateSlug,
+      'nawak-bahasa-daerah-walikan'
+    );
+    assert.equal(resolveActiveSkillDispatch('custom-skill-1'), null);
+    assert.equal(resolveActiveSkillDispatch('skill-brainstorm'), null);
+    assert.equal(resolveActiveSkillDispatch(null), null);
+  });
+
+  it('active skill influences route; explicit toolMode wins', () => {
+    const research = resolveNgobrolRoute({
+      prompt: 'Tren baterai EV tahun ini',
+      activeSkillId: 'skill-research',
+    });
+    assert.equal(research.effectiveToolMode, 'research');
+    assert.equal(research.executionMode, 'agentic_full');
+    assert.equal(research.skillDispatch?.templateSlug, 'nawak-cek-fakta');
+
+    const explicit = resolveNgobrolRoute({
+      prompt: 'Buatkan gambar poster kopi',
+      toolMode: 'image',
+      activeSkillId: 'skill-research',
+    });
+    assert.equal(explicit.effectiveToolMode, 'image');
+  });
+
+  it('single route decision for light chat, thinking, studio handoff', () => {
+    const light = resolveNgobrolRoute({ prompt: 'Halo nawak, apa kabar?' });
+    assert.equal(light.decision.workflow, 'casual_chat');
+    assert.equal(light.decision.comboTier, 'combo-fast');
+    assert.equal(light.dispatch.route, 'chat');
+    assert.equal(light.executionMode, 'fast_agent');
+    // Planner tanpa perubahan material: keputusan yang sama dipakai ulang.
+    assert.equal(refineNgobrolRoute(light, { intent: 'chat' }), light);
+
+    const thinking = resolveNgobrolRoute({
+      prompt: 'Bandingkan kelebihan dan kekurangan sewa atau beli rumah, mana yang lebih baik untuk 5 tahun ke depan?',
+    });
+    assert.equal(thinking.dispatch.route, 'orchestrator_thinking');
+    assert.equal(thinking.executionMode, 'thinking_agent');
+
+    const studio = resolveNgobrolRoute({
+      prompt: 'Buatkan website toko online kopi lokal',
+    });
+    assert.equal(studio.decision.workflow, 'studio_handoff');
+    assert.equal(studio.decision.comboTier, 'combo-builder');
+
+    const refined = refineNgobrolRoute(light, { intent: 'research' });
+    assert.notEqual(refined, light);
+    assert.equal(refined.effectiveToolMode, 'research');
+  });
+
+  it('honest stage labels and no dangling suggested skills', () => {
+    assert.equal(agentStageLabel('Intent Analyst'), 'Analisis maksud');
+    assert.equal(agentStageLabel('Ngobrol Specialist'), 'Eksekusi jawaban');
+    assert.equal(agentStageLabel('Studio Engineer'), 'Eksekusi kode');
+    assert.equal(agentStageLabel('Research Agent'), 'Pencarian web');
+    assert.equal(agentStageLabel('QA Reviewer'), 'Pemeriksaan hasil');
+    for (const text of ['halo', 'bantu', 'cek']) {
+      const route = routeIntent({ text, originSurface: 'Ngobrol' });
+      for (const id of route.suggestedSkills) {
+        assert.ok(getSkillById(id), `suggested skill menggantung: ${id}`);
+      }
+    }
   });
 });

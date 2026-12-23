@@ -12,7 +12,8 @@ import type {
   ThinkingStep,
 } from '../types/nawakai';
 import { buildFallbackCinematicPrompt } from '../data/creativeTemplates';
-import { decideNgobrolDispatch, generateLocalAssistantPayload } from './intentRouter';
+import { generateLocalAssistantPayload } from './intentRouter';
+import { refineNgobrolRoute, resolveNgobrolRoute } from './ngobrolRoute';
 import {
   BffApiError,
   bffClient,
@@ -27,7 +28,8 @@ import {
   reframeImageDataUrlToAspectRatio,
   type ImageAspectRatio,
 } from '../utils/mediaIntent';
-import { classifyWorkflow, type WorkflowRouteDecision } from './workflowRouter';
+import type { WorkflowRouteDecision } from './workflowRouter';
+import { agentStageLabel } from '../types/nawakai';
 
 export function stripMediaMentionPrefix(raw: string): string {
   return raw
@@ -712,6 +714,7 @@ export async function sendChatViaOmniRoute(params: {
   history?: ChatTurnMessage[];
   attachments?: AttachmentItem[];
   toolMode?: ComposerToolMode | null;
+  activeSkillId?: string | null;
   aspectRatio?: '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
   outputFormat?: 'image' | 'webp_anim' | 'mp4' | 'webp_clip';
   settings?: Partial<SettingsState>;
@@ -733,14 +736,21 @@ export async function sendChatViaOmniRoute(params: {
   const personalIntelligence = params.settings?.personalIntelligence ?? true;
   const attachments = params.attachments ?? [];
 
-  const decision = classifyWorkflow(params.prompt, {
-    toolMode: params.toolMode,
+  const cleanPromptForRoute = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
+  const ngobrolRoute = resolveNgobrolRoute({
+    prompt: cleanPromptForRoute,
+    toolMode: params.toolMode ?? null,
     attachments,
-    routingStrategy,
-    language: params.language,
-    nickname: params.nickname,
-    personalIntelligence,
+    activeSkillId: params.activeSkillId ?? null,
+    workflowOptions: {
+      routingStrategy,
+      language: params.language,
+      nickname: params.nickname,
+      personalIntelligence,
+    },
   });
+  const decision = ngobrolRoute.decision;
+  const skillDispatch = ngobrolRoute.skillDispatch;
 
   const attachmentContext =
     attachments.length > 0
@@ -751,7 +761,7 @@ export async function sendChatViaOmniRoute(params: {
   const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
 
   const safeHistory = (params.history ?? []).slice(-14);
-  const cleanPrompt = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
+  const cleanPrompt = cleanPromptForRoute;
   const promptLower = cleanPrompt.toLowerCase();
   const imageAtt = attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl));
 
@@ -759,11 +769,7 @@ export async function sendChatViaOmniRoute(params: {
   // diarahkan ke orchestrator BFF (Planner → Specialist → QA Reviewer
   // + verifier). Chat ringan dan mode tool tetap jalur di bawah.
   // Bila orchestrator gagal, jatuh kembali ke jalur chat yang sudah ada.
-  const ngobrolDispatch = decideNgobrolDispatch({
-    prompt: cleanPrompt,
-    toolMode: params.toolMode ?? null,
-    attachments,
-  });
+  const ngobrolDispatch = ngobrolRoute.dispatch;
   if (ngobrolDispatch.route === 'orchestrator_thinking' && ngobrolDispatch.payload && !params.signal?.aborted) {
     try {
       params.onStepProgress?.(1, 'Jalur Berpikir · menyusun kerangka analisis');
@@ -788,7 +794,7 @@ export async function sendChatViaOmniRoute(params: {
           .map((step, idx) => ({
             id: `thinking-trace-${idx + 1}`,
             kind: idx === 0 ? 'intent' : step.agent === 'QA Reviewer' ? 'compose' : 'tool',
-            title: `${step.agent} · Jalur Berpikir`,
+            title: `${agentStageLabel(step.agent)} · Jalur Berpikir`,
             detail: scrubClientInternalTerms(step.action),
           }));
         return {
@@ -831,7 +837,7 @@ export async function sendChatViaOmniRoute(params: {
             type: a.type,
             previewSummary: a.previewSummary,
           })),
-          activeSkill: params.toolMode ?? null,
+          activeSkill: params.toolMode ?? skillDispatch?.reasoningIntent ?? null,
           surface: 'NGOBROL',
         },
         params.signal
@@ -850,6 +856,7 @@ export async function sendChatViaOmniRoute(params: {
     reasoningPlan?.clarificationNeeded &&
     reasoningPlan.clarificationQuestion &&
     !params.toolMode &&
+    !skillDispatch &&
     attachments.length === 0
   ) {
     const clarifySteps: ThinkingStep[] = (
@@ -875,23 +882,13 @@ export async function sendChatViaOmniRoute(params: {
     };
   }
 
-  const effectiveToolMode: ComposerToolMode | null =
-    params.toolMode ??
-    (reasoningPlan &&
-    ['research', 'image', 'video', 'pdf', 'summarize', 'task_plan', 'studio'].includes(
-      reasoningPlan.intent
-    )
-      ? (reasoningPlan.intent as ComposerToolMode)
-      : null);
-
-  const effectiveDecision = classifyWorkflow(reasoningPlan?.normalizedPrompt || cleanPrompt, {
-    toolMode: effectiveToolMode,
-    attachments,
-    routingStrategy,
-    language: params.language,
-    nickname: params.nickname,
-    personalIntelligence,
-  });
+  const refinedRoute = refineNgobrolRoute(
+    ngobrolRoute,
+    reasoningPlan,
+    params.toolMode ?? null
+  );
+  const effectiveToolMode: ComposerToolMode | null = refinedRoute.effectiveToolMode;
+  const effectiveDecision = refinedRoute.decision;
 
   const resolvedToolPrompt = (reasoningPlan?.toolPrompt || cleanPrompt).trim();
   const applyPlanSteps = (fallbackSteps: ThinkingStep[]): ThinkingStep[] => {
@@ -1224,11 +1221,16 @@ export async function sendChatViaOmniRoute(params: {
         history: safeHistory,
         comboTier: effectiveDecision.comboTier,
         suggestionId: params.suggestionId,
-        intent: effectiveToolMode ?? reasoningPlan?.intent ?? 'chat',
+        intent: effectiveToolMode ?? skillDispatch?.reasoningIntent ?? reasoningPlan?.intent ?? 'chat',
         // Template sudah dipilih planner; teruskan keputusannya (termasuk
         // null) agar server tidak memilih template kedua kalinya. Bila
         // planner tidak terjangkau, field dikosongkan dan server memilih.
-        templateSlug: reasoningPlan ? reasoningPlan.suggestedTemplateSlug : undefined,
+        templateSlug:
+          !params.toolMode && skillDispatch?.templateSlug
+            ? skillDispatch.templateSlug
+            : reasoningPlan
+              ? reasoningPlan.suggestedTemplateSlug
+              : undefined,
         surface: 'NGOBROL',
         signal: params.signal,
       });
