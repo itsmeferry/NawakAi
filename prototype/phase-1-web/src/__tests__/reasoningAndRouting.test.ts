@@ -187,7 +187,14 @@ describe('NawakAi honest offline fallback', () => {
 });
 
 import { routeIntent, normalizeClientRegionalPrompt } from '../services/intentRouter';
-import { SKILLS_CATALOG } from '../data/demoData';
+import {
+  SKILLS_CATALOG,
+  SKILL_EXECUTION_MODES,
+  SKILL_REASONING_INTENTS,
+  SKILL_REGISTRY,
+  SKILL_REGISTRY_METADATA,
+  getSkillById,
+} from '../data/skillRegistry';
 
 describe('NawakAi Bahasa Walikan Malangan & Bahasa Daerah routing', () => {
   it('normalizes Walikan Malangan, Javanese, Sundanese, Betawi, and daily typos accurately', () => {
@@ -1135,5 +1142,53 @@ describe('NawakAi v0.11.42-beta Studio multi-turn history & reformat lock helper
     };
     assert.equal(classifyStudioEditIntent('copad biar gampang disalin', ctx), 'MODIFY_EXISTING');
     assert.equal(classifyStudioEditIntent('format ulang dalam markdown', ctx), 'MODIFY_EXISTING');
+  });
+});
+
+
+describe('NawakAi skill registry', () => {
+  it('keeps built-in skill ids unique and fully registered', () => {
+    const ids = SKILLS_CATALOG.map((skill) => skill.id);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(SKILL_REGISTRY.length, SKILLS_CATALOG.length);
+    for (const skill of SKILLS_CATALOG) {
+      assert.ok(
+        SKILL_REGISTRY_METADATA[skill.id],
+        `Metadata registry hilang untuk ${skill.id}`
+      );
+      assert.equal(getSkillById(skill.id)?.id, skill.id);
+    }
+  });
+
+  it('uses only server reasoning intents and known execution modes', () => {
+    const allowedIntents = new Set<string>(SKILL_REASONING_INTENTS);
+    const allowedModes = new Set<string>(SKILL_EXECUTION_MODES);
+    assert.equal(allowedIntents.size, 10);
+    for (const entry of SKILL_REGISTRY) {
+      assert.equal(
+        allowedIntents.has(entry.reasoningIntent),
+        true,
+        `Intent tidak dikenal untuk ${entry.id}: ${entry.reasoningIntent}`
+      );
+      assert.equal(
+        allowedModes.has(entry.defaultExecutionMode),
+        true,
+        `Mode tidak dikenal untuk ${entry.id}: ${entry.defaultExecutionMode}`
+      );
+      assert.equal(
+        entry.templateSlug === null || entry.templateSlug.length > 0,
+        true
+      );
+    }
+  });
+
+  it('keeps Bahasa Daerah & Walikan registered for NawakNgobrol', () => {
+    const entry = getSkillById('skill-bahasa-daerah-walikan');
+    assert.ok(entry);
+    assert.equal(entry?.name, 'Bahasa Daerah & Walikan');
+    assert.equal(entry?.targetSurface, 'ngobrol');
+    assert.equal(entry?.reasoningIntent, 'chat');
+    assert.equal(entry?.defaultExecutionMode, 'fast_agent');
+    assert.equal(entry?.templateSlug, 'nawak-bahasa-daerah-walikan');
   });
 });

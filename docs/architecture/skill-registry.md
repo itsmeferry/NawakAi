@@ -1,0 +1,86 @@
+# Skill Registry NawakAi
+
+Dokumen ini menjelaskan sumber tunggal skill bawaan NawakAi dan cara
+menjaganya tetap sinkron dengan penalaran server serta template prompt.
+
+## Sumber tunggal
+
+`prototype/phase-1-web/src/data/skillRegistry.ts` adalah sumber tunggal
+untuk skill bawaan. File itu memuat:
+
+- `SKILLS_CATALOG` — katalog skill yang tampil di aplikasi, termasuk
+  `NAWAK_CLONE_SUBSKILLS` untuk pipeline Nawak Clone 11 tahap.
+- `SKILL_REGISTRY_METADATA` — metadata per skill: intent penalaran
+  server, mode eksekusi bawaan, dan slug template prompt bila ada.
+- `SKILL_REGISTRY` — gabungan katalog dan metadata, siap dibaca kode baru.
+- `getSkillById()` / `getSkillRegistryEntry()` — pencarian satu skill
+  berdasarkan `id`.
+- `SKILL_REASONING_INTENTS` dan `SKILL_EXECUTION_MODES` — daftar nilai
+  yang sah untuk intent dan mode.
+
+`prototype/phase-1-web/src/data/demoData.ts` hanya meneruskan
+(`re-export`) `SKILLS_CATALOG` dan `NAWAK_CLONE_SUBSKILLS` dari registry
+demi kompatibilitas pemanggil lama. Kode baru sebaiknya mengimpor
+langsung dari `skillRegistry.ts`, seperti `AppContext.tsx` dan test
+routing saat ini.
+
+Skill buatan pengguna (custom skill) tidak masuk registry ini; skill
+tersebut tetap digabung dengan katalog bawaan saat aplikasi berjalan.
+
+## Istilah yang dipakai
+
+- Permukaan aplikasi: **NawakNgobrol** (`ngobrol`), **NawakStudio**
+  (`studio`), dan **NawakVoice** (`voice`).
+- Mode eksekusi bawaan: `fast_agent` untuk tugas ringan satu langkah,
+  `agentic_full` untuk tugas multi-langkah, dan
+  `nawak_clone_11_stage` khusus pipeline Nawak Clone. Mode adalah nilai
+  awal; router tetap boleh menaikkan mode bila tugas membutuhkannya.
+- Intent penalaran mengikuti `ReasoningIntent` di
+  `server/reasoningEngine.ts`: `chat`, `research`, `image`, `video`,
+  `pdf`, `summarize`, `studio`, `task_plan`, `canvas`, dan `learning`.
+
+## Peta skill
+
+| Skill (`id`) | Intent | Mode bawaan | Permukaan | Slug template |
+| --- | --- | --- | --- | --- |
+| `skill-nawak-clone` | `studio` | `nawak_clone_11_stage` | NawakStudio | — |
+| `skill-copywriter` | `canvas` | `fast_agent` | NawakNgobrol | `nawak-tulis-caption` |
+| `skill-bahasa-daerah-walikan` | `chat` | `fast_agent` | NawakNgobrol | `nawak-bahasa-daerah-walikan` |
+| `skill-doc-writer` | `canvas` | `fast_agent` | NawakNgobrol | — |
+| `skill-pdf-summary` | `pdf` | `fast_agent` | NawakNgobrol | `nawak-rangkum-cepat` |
+| `skill-research` | `research` | `agentic_full` | NawakNgobrol | `nawak-cek-fakta` |
+| `skill-image-concept` | `image` | `fast_agent` | NawakNgobrol | — |
+| `skill-task-planner` | `task_plan` | `fast_agent` | NawakNgobrol | `nawak-susun-todo` |
+| `skill-android-scaffold` | `studio` | `agentic_full` | NawakStudio | — |
+| `skill-web-builder` | `studio` | `agentic_full` | NawakStudio | `nawak-buat-webapp` |
+| `skill-code-debug` | `studio` | `agentic_full` | NawakStudio | `nawak-audit-kode` |
+| `skill-data-matrix` | `canvas` | `fast_agent` | NawakNgobrol | — |
+| `skill-voice-command` | `chat` | `fast_agent` | NawakVoice | — |
+| `skill-read-aloud` | `summarize` | `fast_agent` | NawakVoice | — |
+
+Slug template `—` berarti belum ada template kurasi yang jelas padanannya
+di `server/promptEngine.ts`; di kode nilainya `null`, bukan slug kosong.
+
+## Aturan sinkronisasi
+
+Tiga tempat berikut harus berubah dalam satu perubahan yang sama bila
+salah satunya berubah:
+
+1. `prototype/phase-1-web/src/data/skillRegistry.ts` — katalog,
+   metadata intent/mode, dan slug template.
+2. `server/reasoningEngine.ts` — daftar `ReasoningIntent` di server.
+3. `server/promptEngine.ts` — template kurasi dan slug-nya.
+
+Menambah skill bawaan berarti: tambahkan entri katalog dan metadata di
+registry, pastikan intent-nya ada di server, dan isi `templateSlug`
+hanya bila template-nya benar-benar ada. Test registry di
+`prototype/phase-1-web/src/__tests__/reasoningAndRouting.test.ts`
+memeriksa keunikan `id`, kelengkapan metadata, kesahihan intent dan
+mode, serta keberadaan skill Bahasa Daerah & Walikan.
+
+## Di luar cakupan langkah ini
+
+Registry ini belum mengubah perilaku routing yang berjalan dan belum
+menambah mode eksekusi baru. Ia hanya menyatukan definisi skill agar
+langkah berikutnya — mode berpikir dan penguatan verifikasi — punya satu
+acuan yang sama di klien, server, dan dokumentasi.
