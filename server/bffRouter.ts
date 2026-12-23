@@ -28,7 +28,12 @@ import {
   retryJob,
 } from './jobQueue.ts';
 import { generateChatCompletion, getLlmDiagnostics } from './omnirouteClient.ts';
-import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
+import {
+  enrichSystemInstructionWithSuggestion,
+  getPromptTemplateBySlug,
+  type PromptSurface,
+  type PromptTemplateRecord,
+} from './promptEngine.ts';
 import {
   createPresignedUploadInfo,
   getObjectBuffer,
@@ -209,6 +214,33 @@ registerJobExecutor('chat', async (job, { setProgress }) => {
   });
   return { result: res as unknown as Record<string, unknown> };
 });
+
+/**
+ * Template dipilih satu kali per pesan: bila klien mengirim `templateSlug`
+ * (string hasil planner, atau null eksplisit berarti tanpa template),
+ * keputusan itu dipakai apa adanya. Pemilih otomatis hanya berjalan bila
+ * field tersebut tidak dikirim sama sekali (klien lama).
+ */
+async function resolveAutoTemplate(params: {
+  body: Record<string, unknown> | undefined;
+  prompt: string;
+  intent: ReasoningIntent;
+  surface: PromptSurface;
+  isReformatTask: boolean;
+}): Promise<PromptTemplateRecord | null> {
+  if (params.body?.suggestionId || params.isReformatTask) return null;
+  if (params.body && 'templateSlug' in params.body) {
+    const slug = params.body.templateSlug;
+    return typeof slug === 'string' && slug.trim()
+      ? getPromptTemplateBySlug(slug)
+      : null;
+  }
+  return pickBestAutoTemplate({
+    prompt: params.prompt,
+    intent: params.intent,
+    surface: params.surface,
+  });
+}
 
 export function createBffRouter(): express.Router {
   const router = express.Router();
@@ -578,13 +610,13 @@ export function createBffRouter(): express.Router {
     const isReformatTask = isReformatOrCopyRequest(prompt);
     const intentHint =
       typeof req.body?.intent === 'string' ? (req.body.intent as ReasoningIntent) : 'chat';
-    const autoTemplate = !req.body?.suggestionId && !isReformatTask
-      ? await pickBestAutoTemplate({
-          prompt,
-          intent: intentHint,
-          surface: req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL',
-        })
-      : null;
+    const autoTemplate = await resolveAutoTemplate({
+      body: req.body,
+      prompt,
+      intent: intentHint,
+      surface: req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL',
+      isReformatTask,
+    });
 
     const baseSys =
       typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : '';
@@ -635,13 +667,16 @@ export function createBffRouter(): express.Router {
 
     try {
       const isReformatTask = isReformatOrCopyRequest(prompt);
-      const autoTemplate = !req.body?.suggestionId && !isReformatTask
-        ? await pickBestAutoTemplate({
-            prompt,
-            intent: 'chat',
-            surface: req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL',
-          })
-        : null;
+      const autoTemplate = await resolveAutoTemplate({
+        body: req.body,
+        prompt,
+        intent:
+          typeof req.body?.intent === 'string'
+            ? (req.body.intent as ReasoningIntent)
+            : 'chat',
+        surface: req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL',
+        isReformatTask,
+      });
       const baseSys =
         typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : '';
       const enriched = await enrichSystemInstructionWithSuggestion({

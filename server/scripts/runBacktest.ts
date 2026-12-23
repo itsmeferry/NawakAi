@@ -26,6 +26,8 @@ interface ReasoningApiResponse {
     clarificationNeeded?: boolean;
     source?: string;
     suggestedTemplateSlug?: string | null;
+    plannerSkipped?: boolean;
+    plannerDecisionReason?: string;
   };
   error?: string;
   message?: string;
@@ -208,7 +210,11 @@ async function runLiveScenario(
     },
     35_000
   );
-  if (!planRes.ok || isTransientStatus(planRes.status) || planRes.data?.plan?.source === 'heuristic') {
+  if (
+    !planRes.ok ||
+    isTransientStatus(planRes.status) ||
+    (planRes.data?.plan?.source === 'heuristic' && !planRes.data?.plan?.plannerSkipped)
+  ) {
     await new Promise((r) => setTimeout(r, 4000));
     planRes = await fetchJsonWithTimeout<ReasoningApiResponse>(
       `${baseUrl}/api/bff/v1/reasoning/plan`,
@@ -233,7 +239,7 @@ async function runLiveScenario(
   if (!planRes.ok || !plan) {
     failureReasons.push(`Reasoning API gagal (HTTP ${planRes.status})`);
   } else {
-    if (plan.source === 'heuristic') {
+    if (plan.source === 'heuristic' && !plan.plannerSkipped) {
       failureReasons.push('Reasoning jatuh ke source="heuristic" (LLM planner tidak aktif)');
     }
     if (!scenario.expectedIntents.includes(plan.intent as never)) {
