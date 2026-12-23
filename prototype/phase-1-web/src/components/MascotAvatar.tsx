@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { resolveIconStyle } from '../data/demoData';
+import { resolveIconStyle } from '../data/appData';
 
 interface NawakAppIconProps {
   iconStyleId?: string;

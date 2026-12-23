@@ -19,7 +19,7 @@ untuk skill bawaan. File itu memuat:
 - `SKILL_REASONING_INTENTS` dan `SKILL_EXECUTION_MODES` — daftar nilai
   yang sah untuk intent dan mode.
 
-`prototype/phase-1-web/src/data/demoData.ts` hanya meneruskan
+`prototype/phase-1-web/src/data/appData.ts` hanya meneruskan
 (`re-export`) `SKILLS_CATALOG` dan `NAWAK_CLONE_SUBSKILLS` dari registry
 demi kompatibilitas pemanggil lama. Kode baru sebaiknya mengimpor
 langsung dari `skillRegistry.ts`, seperti `AppContext.tsx` dan test
