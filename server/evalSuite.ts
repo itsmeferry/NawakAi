@@ -5,7 +5,7 @@ import {
 } from './reasoningEngine.ts';
 import { validateUploadMeta } from './storage.ts';
 import { detectModeLocally } from './orchestrator.ts';
-import { verifyOutput } from './verifier.ts';
+import { finalizeVerifiedOutput, verifyOutput } from './verifier.ts';
 
 export type EvalSuiteCategory =
   | 'intent_routing'
@@ -651,10 +651,10 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
   cases.push({
     id: 'vf-03',
     suite: 'verifier',
-    name: 'Riset tanpa sitasi ditandai verifier',
-    passed: uncitedResearch.issues.some(
-      (issue) => issue.code === 'research_citations_missing'
-    ),
+    name: 'Riset tanpa sitasi ditolak verifier',
+    passed:
+      !uncitedResearch.approved &&
+      uncitedResearch.issues.some((issue) => issue.code === 'research_citations_missing'),
     detail: uncitedResearch.notes.join(' '),
   });
 
@@ -671,6 +671,49 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
       !placeholderOutput.approved &&
       placeholderOutput.issues.some((issue) => issue.code === 'placeholder_unfinished'),
     detail: placeholderOutput.notes.join(' '),
+  });
+
+  const weakThinking = verifyOutput({
+    output: 'Pilihan itu bagus dan langsung dijalankan saja mulai besok pagi tanpa menunggu lagi.',
+    intent: 'ngobrol',
+    executionMode: 'thinking_agent',
+  });
+  cases.push({
+    id: 'vf-05',
+    suite: 'verifier',
+    name: 'Mode Berpikir tanpa struktur ditolak verifier',
+    passed:
+      !weakThinking.approved &&
+      weakThinking.issues.some((issue) => issue.code === 'thinking_structure_weak'),
+    detail: weakThinking.notes.join(' '),
+  });
+
+  const degradedResearch = finalizeVerifiedOutput(
+    'Tren pembayaran digital naik tajam tahun ini dan adopsi di kota kecil ikut meningkat pesat.',
+    uncitedResearch
+  );
+  cases.push({
+    id: 'vf-06',
+    suite: 'verifier',
+    name: 'Loop habis: riset tanpa sitasi dikirim degraded dengan catatan QA',
+    passed:
+      degradedResearch.qaStatus === 'degraded' &&
+      !degradedResearch.qaApproved &&
+      degradedResearch.output.includes('Catatan QA NawakAi'),
+    detail: degradedResearch.output.slice(-160),
+  });
+
+  const blockedSecret = finalizeVerifiedOutput(
+    'Berikut tokennya: ' + 'ghp_' + '1234567890'.repeat(3),
+    secretOutput
+  );
+  cases.push({
+    id: 'vf-07',
+    suite: 'verifier',
+    name: 'Loop habis: kebocoran kredensial diganti teks aman (blocked)',
+    passed:
+      blockedSecret.qaStatus === 'blocked' && !blockedSecret.output.includes('ghp_'),
+    detail: blockedSecret.output,
   });
 
   const passed = cases.filter((c) => c.passed).length;

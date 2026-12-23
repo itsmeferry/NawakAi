@@ -2,9 +2,12 @@
  * Verifier QA Reviewer NawakAi.
  *
  * Pemeriksaan heuristik luring (tanpa LLM/jaringan) atas output sebelum
- * dinyatakan selesai. Hasilnya terstruktur: `approved` hanya false bila
- * ada isu berlevel `error`; isu `warning` dicatat sebagai catatan agar
- * keterbatasan output terlihat tanpa memblokir alur yang sah.
+ * dinyatakan selesai. Semua isu adalah `error`: `approved` false berarti
+ * output ditolak dan pemanggil wajib mengulang loop perbaikan. Bila loop
+ * habis, `finalizeVerifiedOutput` memastikan hasil akhir tidak dikirim
+ * diam-diam — kasus parah diganti teks aman (`blocked`), sedangkan
+ * kekurangan sitasi/struktur dikirim dengan catatan QA yang terlihat
+ * (`degraded`).
  */
 
 export type VerifierSeverity = 'error' | 'warning';
@@ -36,18 +39,77 @@ export interface VerifierInput {
   intent?: string;
   executionMode?: string;
   citations?: VerifierCitation[];
-  /**
-   * Bila true, output riset tanpa sitasi menjadi error. Bawaan false:
-   * sitasi kosong dicatat sebagai warning agar alur riset yang sedang
-   * memakai fallback lokal tidak berputar mengulang pencarian yang sama.
-   */
-  expectCitations?: boolean;
 }
+
+export type QaStatus = 'approved' | 'degraded' | 'blocked';
 
 export interface VerifierResult {
   approved: boolean;
+  /** `approved` bila lolos, `rejected` bila ada isu (wajib loop ulang). */
+  status: 'approved' | 'rejected';
   notes: string[];
   issues: VerifierIssue[];
+}
+
+export interface FinalizedOutput {
+  output: string;
+  qaApproved: boolean;
+  qaStatus: QaStatus;
+  notes: string[];
+}
+
+/** Isu parah: output tidak boleh tampil sama sekali, diganti teks aman. */
+const BLOCKING_CODES: ReadonlySet<VerifierIssue['code']> = new Set([
+  'output_too_short',
+  'secret_leak',
+  'placeholder_unfinished',
+  'internal_term_leak',
+]);
+
+const DEGRADED_CAVEATS: Partial<Record<VerifierIssue['code'], string>> = {
+  research_citations_missing:
+    'sitasi sumber belum dapat diverifikasi, jadi klaim faktual di atas belum terkonfirmasi ke sumber primer — periksa kembali sebelum dijadikan dasar keputusan',
+  thinking_structure_weak:
+    'struktur analisis dan kesimpulan Mode Berpikir belum terverifikasi, jadi jawaban di atas belum melewati pemeriksaan penalaran penuh',
+  studio_structure_missing:
+    'struktur file/langkah teknis Studio belum terverifikasi lengkap, jadi periksa kembali kelengkapan hasilnya sebelum dipakai',
+};
+
+/**
+ * Gerbang akhir setelah loop perbaikan habis (atau jalur cepat satu
+ * panggilan). Output lolos dikirim utuh; isu parah diganti teks aman;
+ * kekurangan sitasi/struktur dikirim dengan catatan QA yang terlihat
+ * dan status `degraded` — tidak pernah lolos diam-diam.
+ */
+export function finalizeVerifiedOutput(
+  output: string,
+  result: VerifierResult
+): FinalizedOutput {
+  if (result.approved) {
+    return { output, qaApproved: true, qaStatus: 'approved', notes: result.notes };
+  }
+  if (result.issues.some((issue) => BLOCKING_CODES.has(issue.code))) {
+    return {
+      output:
+        'Maaf, jawaban untuk permintaan ini belum bisa saya tampilkan karena hasil pemeriksaan QA menemukan masalah keamanan/kelengkapan. Silakan kirim ulang permintaannya, atau ubah sedikit rumusnya, dan saya coba lagi.',
+      qaApproved: false,
+      qaStatus: 'blocked',
+      notes: result.notes,
+    };
+  }
+  const caveats = result.issues
+    .map((issue) => DEGRADED_CAVEATS[issue.code])
+    .filter((text): text is string => Boolean(text));
+  const caveat =
+    caveats.length > 0
+      ? `\n\nCatatan QA NawakAi: ${caveats.join('; ')}.`
+      : '\n\nCatatan QA NawakAi: jawaban ini belum lolos pemeriksaan QA penuh.';
+  return {
+    output: `${output}${caveat}`,
+    qaApproved: false,
+    qaStatus: 'degraded',
+    notes: result.notes,
+  };
 }
 
 export const SECRET_LEAK_REGEX = /(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})/;
@@ -136,7 +198,7 @@ export function verifyOutput(input: VerifierInput): VerifierResult {
     if (!hasCitations) {
       issues.push({
         code: 'research_citations_missing',
-        severity: input.expectCitations ? 'error' : 'warning',
+        severity: 'error',
         message:
           'Output riset belum menyertakan sitasi; klaim faktualnya perlu diperiksa ke sumber primer.',
       });
@@ -146,7 +208,7 @@ export function verifyOutput(input: VerifierInput): VerifierResult {
   if (input.executionMode === 'thinking_agent' && !THINKING_STRUCTURE_PATTERN.test(output)) {
     issues.push({
       code: 'thinking_structure_weak',
-      severity: 'warning',
+      severity: 'error',
       message:
         'Output Mode Berpikir belum menunjukkan struktur analisis/kesimpulan yang jelas.',
     });
@@ -161,5 +223,5 @@ function toResult(issues: VerifierIssue[]): VerifierResult {
   if (approved && notes.length === 0) {
     notes.push('Validasi keamanan & kelengkapan output lolos QA Reviewer.');
   }
-  return { approved, notes, issues };
+  return { approved, status: approved ? 'approved' : 'rejected', notes, issues };
 }

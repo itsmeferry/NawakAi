@@ -47,7 +47,6 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.47-beta / Buil
 
 ### 7. Pengerasan mesin penalaran
 
-- Verifier saat ini mencatat dan memberi peringatan, tetapi belum benar-benar memblokir jawaban setelah loop habis (kecuali sensor kredensial); sitasi riset dan struktur Mode Berpikir masih berupa warning.
 - NawakVoice masih implementasi chat paralel (tanpa router/prompt BFF dan Mode Berpikir) demi latensi; satukan sebagian bila latensi tetap aman.
 - Tabrakan intent antar-lapis dan intent `canvas`/`learning` yang belum diproduksi heuristik perlu dirapikan.
 - Chat ringan `fast_agent` belum memakai memori opt-in.
@@ -55,4 +54,5 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.47-beta / Buil
 ### 8. Perapihan repository (berjalan)
 
 - Langkah 1–2 (wording dokumen + roadmap) selesai pada perubahan ini.
+- Berikutnya: rename direktori klien web `web/` → `web/` (memerlukan penyesuaian CI, Capacitor, `server.ts`, dan konfigurasi deploy Render secara bersamaan).
 - Kunci penyimpanan lokal pengguna (`nawakai_vnext_phase1_v5`) adalah nama legacy internal dan **tidak** diganti tanpa migrasi eksplisit, agar data pengguna tidak hilang.
