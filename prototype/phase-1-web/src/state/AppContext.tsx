@@ -1773,6 +1773,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           routeSource: result.routeSource,
           routeLabel: result.routeLabel,
           lightTaskSubtype: result.lightTaskSubtype,
+          executionMode: result.executionMode,
         };
 
         setPersisted((prev) => {

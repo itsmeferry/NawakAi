@@ -12,7 +12,7 @@ import type {
   ThinkingStep,
 } from '../types/nawakai';
 import { buildFallbackCinematicPrompt } from '../data/creativeTemplates';
-import { generateLocalAssistantPayload } from './intentRouter';
+import { decideNgobrolDispatch, generateLocalAssistantPayload } from './intentRouter';
 import {
   BffApiError,
   bffClient,
@@ -102,6 +102,7 @@ export interface OmniRouteChatResult {
   cinematicPromptCard?: CinematicPromptCardData;
   citations?: BffCitation[];
   isError?: boolean;
+  executionMode?: 'fast_agent' | 'thinking_agent' | 'agentic_full';
 }
 
 const DEFAULT_SETTINGS_KEY = 'nawakai_vnext_phase1_v5';
@@ -750,6 +751,69 @@ export async function sendChatViaOmniRoute(params: {
   const cleanPrompt = stripMediaMentionPrefix(params.prompt) || params.prompt.trim();
   const promptLower = cleanPrompt.toLowerCase();
   const imageAtt = attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl));
+
+  // Mode Berpikir (B1): prompt Ngobrol berisyarat analisis mendalam
+  // diarahkan ke orchestrator BFF (Planner → Specialist → QA Reviewer
+  // + verifier). Chat ringan dan mode tool tetap jalur di bawah.
+  // Bila orchestrator gagal, jatuh kembali ke jalur chat yang sudah ada.
+  const ngobrolDispatch = decideNgobrolDispatch({
+    prompt: cleanPrompt,
+    toolMode: params.toolMode ?? null,
+    attachments,
+  });
+  if (ngobrolDispatch.route === 'orchestrator_thinking' && ngobrolDispatch.payload && !params.signal?.aborted) {
+    try {
+      params.onStepProgress?.(1, 'Jalur Berpikir · menyusun kerangka analisis');
+      const orch = await bffClient.runOrchestrator(
+        {
+          prompt: enrichedPrompt,
+          mode: 'ngobrol',
+          executionMode: ngobrolDispatch.payload.executionMode,
+          conversationHistory: safeHistory,
+          activeAgents: ngobrolDispatch.payload.activeAgents,
+          requiresApproval: ngobrolDispatch.payload.requiresApproval,
+          options: ngobrolDispatch.payload.options,
+        },
+        params.signal
+      );
+      const orchOutput = scrubClientInternalTerms((orch.output || '').trim());
+      if (orchOutput && orch.routeSource !== 'local-safe') {
+        params.onStepProgress?.(2, 'Jalur Berpikir · memeriksa kesimpulan');
+        const traceSteps: ThinkingStep[] = (orch.trace ?? [])
+          .filter((step) => step.status !== 'skipped')
+          .slice(0, 5)
+          .map((step, idx) => ({
+            id: `thinking-trace-${idx + 1}`,
+            kind: idx === 0 ? 'intent' : step.agent === 'QA Reviewer' ? 'compose' : 'tool',
+            title: `${step.agent} · Jalur Berpikir`,
+            detail: scrubClientInternalTerms(step.action),
+          }));
+        return {
+          content: orchOutput,
+          workflow: 'light_task',
+          comboTier: 'combo-structured',
+          routeSource: orch.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
+          routeLabel: 'Jalur Berpikir',
+          thinkingSteps:
+            traceSteps.length > 0
+              ? traceSteps
+              : buildRouteThinkingSteps(decision, 'omniroute', attachments),
+          thinkingSummary: orch.qaApproved
+            ? 'Jalur Berpikir · terverifikasi QA'
+            : 'Jalur Berpikir · selesai dengan catatan QA',
+          codeBlock: extractFirstCodeBlock(orchOutput),
+          citations: orch.citations,
+          executionMode: 'thinking_agent',
+        };
+      }
+      // Output kosong/local-safe: lanjut ke jalur chat sebagai fallback jujur.
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
+        throw err;
+      }
+      // Orchestrator tidak terjangkau: fallback ke jalur chat yang sudah ada.
+    }
+  }
 
   // Layer 1: Fast Structured Reasoning Planner (<=2.6s timeout, graceful fallback to Layer 2 regex/heuristic)
   let reasoningPlan: BffReasoningPlan | null = null;

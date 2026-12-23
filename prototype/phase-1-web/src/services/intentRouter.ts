@@ -106,21 +106,60 @@ const AMBIGUOUS_PATTERNS = [
 /**
  * Isyarat Mode Berpikir (`thinking_agent`): tugas analisis yang butuh
  * penalaran lebih dalam tanpa eksekusi tool panjang — perbandingan,
- * keputusan, hitungan, dan pertimbangan risiko/manfaat. Daftar ini
- * harus selaras dengan `THINKING_CUE_PATTERNS` di
- * `server/orchestrator.ts`.
+ * keputusan, hitungan, dan pertimbangan risiko/manfaat.
+ *
+ * Penjaga salah-picu (S3): isyarat eksplisit (`@Berpikir`) dan isyarat
+ * kuat (pro/kontra, risiko/manfaat, bunga majemuk, keputusan terbaik)
+ * selalu masuk Mode Berpikir. Isyarat lemah (`bandingkan`, `hitung`,
+ * `sebaiknya … atau …`) hanya masuk bila prompt cukup kompleks:
+ * panjang, menyebut taruhan nyata (rumah, KPR, investasi, karier, …),
+ * atau hitungan non-trivial. Pertanyaan sepele seperti "Hitung 2+2
+ * berapa?" dan "sebaiknya makan nasi atau mie malam ini?" tetap
+ * `fast_agent`. Logika ini harus selaras antara klien
+ * (`intentRouter.ts`) dan server (`server/orchestrator.ts`).
  */
-const THINKING_CUE_PATTERNS = [
+const EXPLICIT_THINKING_PATTERNS = [
   /@(?:berpikir|thinking)\b/i,
   /\b(pikirkan baik-baik|berpikir mendalam|analisis mendalam|pertimbangkan dengan matang)\b/i,
-  /\b(bandingkan|perbandingan|kelebihan dan kekurangan|pro dan kontra|untung rugi|risiko dan manfaat|trade-?off)\b/i,
-  /\b(mana yang lebih baik|pilih mana|sebaiknya .{0,40}\batau\b|keputusan terbaik|ambil keputusan)\b/i,
-  /\b(hitung(?:kan)?|matematika|peluang|probabilitas|logika|persentase kenaikan|bunga majemuk)\b/i,
+];
+
+const STRONG_THINKING_PATTERNS = [
+  /\b(kelebihan dan kekurangan|pro dan kontra|untung rugi|risiko dan manfaat|trade-?off)\b/i,
+  /\b(keputusan terbaik|ambil keputusan)\b/i,
+  /\b(bunga majemuk|persentase kenaikan|probabilitas)\b/i,
   /\b(strategi|analisis|evaluasi|kaji)\b.{0,60}\b(risiko|dampak|biaya|manfaat|jangka panjang)\b/i,
 ];
 
-export function hasThinkingCues(textLower: string): boolean {
-  return THINKING_CUE_PATTERNS.some((re) => re.test(textLower));
+const WEAK_THINKING_PATTERNS = [
+  /\b(bandingkan|perbandingan)\b/i,
+  /\b(mana yang lebih baik|pilih mana|sebaiknya .{0,40}\batau\b)\b/i,
+  /\b(hitung(?:kan)?|matematika|peluang|logika)\b/i,
+];
+
+const THINKING_STAKES_PATTERN =
+  /\b(rumah|kpr|sewa|investasi|saham|reksa dana|bisnis|usaha|modal|karier|kerja|kuliah|jurusan|laptop|komputer|ponsel|mobil|motor|asuransi|gaji|tabungan|cicilan|pinjaman|kredit|bank|harga|biaya|anggaran|risiko|jangka panjang|kedai|toko|properti|tanah|pindah|resign|tenor|uang muka)\b/i;
+
+function hasNonTrivialMath(textLower: string): boolean {
+  const numbers = textLower.match(/\d[\d.,]*/g) ?? [];
+  const hasPercent = /\d\s*(%|persen)/.test(textLower);
+  const hasLargeNumber = numbers.some((n) => {
+    const value = Number(n.replace(/\./g, '').replace(',', '.'));
+    return Number.isFinite(value) && value >= 1000;
+  });
+  const hasMoneyScale = /\b(juta|miliar|triliun|ribu)\b/.test(textLower);
+  return (hasPercent && (hasLargeNumber || hasMoneyScale)) || numbers.length >= 3;
+}
+
+export function hasThinkingCues(text: string): boolean {
+  const textLower = text.toLowerCase();
+  if (EXPLICIT_THINKING_PATTERNS.some((re) => re.test(textLower))) return true;
+  if (STRONG_THINKING_PATTERNS.some((re) => re.test(textLower))) return true;
+  if (!WEAK_THINKING_PATTERNS.some((re) => re.test(textLower))) return false;
+  const wordCount = textLower.split(/\s+/).filter(Boolean).length;
+  if (wordCount >= 10) return true;
+  if (THINKING_STAKES_PATTERN.test(textLower)) return true;
+  if (hasNonTrivialMath(textLower)) return true;
+  return false;
 }
 
 function inferInputChannel(input: RoutingInput): InputChannel {
@@ -400,6 +439,74 @@ export function buildBffDispatchPayload(
             : 5,
       preferLowLatency: route.executionMode === 'fast_agent' || channel === 'voice',
     },
+  };
+}
+
+export interface NgobrolDispatchDecision {
+  /** `orchestrator_thinking` = kirim ke BFF POST /orchestrator/run. */
+  route: 'orchestrator_thinking' | 'chat';
+  executionMode: ExecutionMode;
+  reason: string;
+  payload?: BffDispatchPayload;
+}
+
+const NGOBROL_MEDIA_GENERATION_PATTERN =
+  /\b(buatkan|buat|bikin|generate|render)\b.{0,40}\b(gambar|image|poster|ilustrasi|video|klip|animasi)\b/i;
+
+/**
+ * Keputusan dispatch NawakNgobrol (B1): hanya prompt Ngobrol berisyarat
+ * Mode Berpikir yang diarahkan ke orchestrator BFF agar melewati
+ * Planner → Specialist → QA Reviewer dan verifier. Chat ringan, mode
+ * tool eksplisit (gambar/video/riset/pdf/Studio/dll.), lampiran kode,
+ * dan permintaan generasi media tetap jalur chat yang sudah ada.
+ */
+export function decideNgobrolDispatch(params: {
+  prompt: string;
+  toolMode?: ComposerToolMode | null;
+  attachments?: AttachmentItem[];
+  memoryOptIn?: boolean;
+}): NgobrolDispatchDecision {
+  if (params.toolMode) {
+    return {
+      route: 'chat',
+      executionMode: 'fast_agent',
+      reason: `Mode tool ${params.toolMode} tetap jalur khusus yang sudah ada.`,
+    };
+  }
+  if ((params.attachments ?? []).some((a) => a.type === 'code')) {
+    return {
+      route: 'chat',
+      executionMode: 'agentic_full',
+      reason: 'Lampiran kode tetap jalur Studio/eskalasi yang sudah ada.',
+    };
+  }
+  if (NGOBROL_MEDIA_GENERATION_PATTERN.test(params.prompt)) {
+    return {
+      route: 'chat',
+      executionMode: 'fast_agent',
+      reason: 'Permintaan generasi media tetap jalur gambar/video yang sudah ada.',
+    };
+  }
+  const input: RoutingInput = {
+    text: params.prompt,
+    originSurface: 'Ngobrol',
+    attachments: params.attachments,
+    toolMode: null,
+    memoryOptIn: params.memoryOptIn,
+  };
+  const route = routeIntent(input);
+  if (route.destination === 'NGOBROL' && route.executionMode === 'thinking_agent') {
+    return {
+      route: 'orchestrator_thinking',
+      executionMode: 'thinking_agent',
+      reason: 'Prompt Ngobrol berisyarat Mode Berpikir diarahkan ke orchestrator BFF.',
+      payload: buildBffDispatchPayload(input, route),
+    };
+  }
+  return {
+    route: 'chat',
+    executionMode: route.executionMode,
+    reason: 'Chat ringan atau tujuan non-Ngobrol tetap jalur chat yang sudah ada.',
   };
 }
 

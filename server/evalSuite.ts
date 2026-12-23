@@ -576,6 +576,24 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
       expected: 'thinking_agent',
     },
     {
+      id: 'md-light-math',
+      name: 'Hitungan sepele → fast_agent (penjaga S3)',
+      prompt: 'Hitung 2+2 berapa?',
+      expected: 'fast_agent',
+    },
+    {
+      id: 'md-light-compare',
+      name: 'Perbandingan ringan → fast_agent (penjaga S3)',
+      prompt: 'Bandingkan warna biru dan hijau, mana yang lucu?',
+      expected: 'fast_agent',
+    },
+    {
+      id: 'md-light-choice',
+      name: 'Pilihan ringan → fast_agent (penjaga S3)',
+      prompt: 'sebaiknya makan nasi atau mie malam ini?',
+      expected: 'fast_agent',
+    },
+    {
       id: 'md-agentic',
       name: 'Riset mendalam → agentic_full',
       prompt: 'Lakukan riset mendalam dan carikan info sumber terbaru soal QRIS',

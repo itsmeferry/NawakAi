@@ -15,23 +15,77 @@ selaras dengan kode di klien dan server.
 Pipeline Nawak Clone tetap memakai mode khusus
 `nawak_clone_11_stage` di NawakStudio.
 
-## Urutan pemilihan
+## Urutan pemilihan dan penjaga salah-picu
 
 Router klien (`prototype/phase-1-web/src/services/intentRouter.ts`) dan
-deteksi lokal server (`server/orchestrator.ts`) memakai urutan yang sama:
+deteksi lokal server (`server/orchestrator.ts`) memakai urutan dan
+logika isyarat yang sama (`hasThinkingCues` di kedua file, harus diubah
+bersamaan):
 
 1. Riset mendalam, tugas NawakStudio, lampiran kode, dan aksi berdampak
    tinggi selalu Mode Agentik, walau kalimatnya juga mengandung kata
    perbandingan.
-2. Di NawakNgobrol, isyarat berpikir — misalnya "bandingkan",
-   "kelebihan dan kekurangan", "mana yang lebih baik", "hitung",
-   "pertimbangkan dengan matang", atau mention `@Berpikir` — memilih
-   Mode Berpikir.
-3. Selain itu, Mode Cepat.
+2. Isyarat eksplisit (`@Berpikir`, `@thinking`, "pertimbangkan dengan
+   matang") dan isyarat kuat ("kelebihan dan kekurangan", "pro dan
+   kontra", "risiko dan manfaat", "keputusan terbaik", "bunga
+   majemuk") selalu Mode Berpikir di NawakNgobrol.
+3. Isyarat lemah ("bandingkan", "hitung", "sebaiknya … atau …") hanya
+   Mode Berpikir bila prompt cukup kompleks: panjang, menyebut taruhan
+   nyata (rumah, KPR, investasi, karier, cicilan, dan sejenisnya), atau
+   hitungan non-trivial. Pertanyaan sepele seperti "Hitung 2+2 berapa?",
+   "Bandingkan warna biru dan hijau, mana yang lucu?", dan "sebaiknya
+   makan nasi atau mie malam ini?" tetap Mode Cepat.
+4. Selain itu, Mode Cepat.
 
-Daftar isyarat berpikir ada di `THINKING_CUE_PATTERNS` pada kedua file
-di atas dan harus diubah bersamaan agar klien dan server tidak berbeda
-keputusan.
+## Dispatch NawakNgobrol ke orchestrator
+
+Prompt NawakNgobrol yang terpilih sebagai Mode Berpikir benar-benar
+dijalankan di orchestrator, bukan hanya dilabeli. Keputusan dispatch
+ada di `decideNgobrolDispatch` (`intentRouter.ts`) dan dipakai
+`sendChatViaOmniRoute` (`omnirouteService.ts`):
+
+- Prompt berisyarat Berpikir dikirim ke BFF `POST /orchestrator/run`
+  dengan `executionMode: "thinking_agent"`, riwayat percakapan,
+  `activeAgents`, `options`, dan `requiresApproval` dari
+  `buildBffDispatchPayload`. Jawaban ditampilkan dengan label
+  **Jalur Berpikir** dan langkah Planner → Specialist → QA Reviewer
+  dari trace orchestrator.
+- Chat ringan, mode tool eksplisit (gambar/video/riset/pdf/Studio dan
+  sejenisnya), lampiran kode, dan permintaan generasi media tetap
+  jalur chat/tool yang sudah ada.
+- Bila orchestrator gagal atau mengembalikan output kosong, aplikasi
+  jatuh kembali ke jalur chat yang sudah ada, bukan menampilkan error
+  mentah.
+
+## Kontrak lantai mode klien–server
+
+Mode pilihan klien adalah **lantai**, bukan saran
+(`resolveExecutionModeFloor` di `server/orchestrator.ts`):
+
+- Server tidak pernah menurunkan mode klien diam-diam: klien
+  `thinking_agent` tetap Berpikir walau deteksi lokal server ringan,
+  dan klien `agentic_full` tetap Agentik.
+- Server hanya boleh **menaikkan** mode untuk riset web, pembangunan
+  NawakStudio, Nawak Clone, atau aksi berdampak tinggi (mis. deploy,
+  hapus permanen, transfer, kirim email).
+- Tanpa `executionMode` dari klien, deteksi lokal server berlaku
+  seperti sebelumnya (payload lama tetap kompatibel).
+
+BFF (`server/bffRouter.ts`) meneruskan `options` (`useMemory`,
+`maxAgentLoops`), `activeAgents`, dan `requiresApproval` ke
+orchestrator pada `/orchestrator/run` maupun `/orchestrator/stream`:
+
+- `maxAgentLoops` dijepit ke anggaran mode (Cepat 1, Berpikir 3,
+  Agentik 5); permintaan di atas anggaran tidak menaikkan loop.
+- `options.useMemory: false` mematikan pengambilan memori opt-in untuk
+  run itu; persetujuan memori pengguna tetap menjadi gerbang utama.
+- `requiresApproval` (dari klien atau deteksi aksi berdampak tinggi di
+  server) dilaporkan apa adanya di hasil dan trace: orchestrator hanya
+  menyusun analisis/rencana dan menyatakan belum mengeksekusi aksi
+  keluar sampai pengguna memberi persetujuan eksplisit.
+
+NawakStudio mengirim `dispatchPayload.executionMode` apa adanya
+(bukan hardcode), dengan `nawak_clone_11_stage` untuk pipeline clone.
 
 ## Cara Mode Berpikir berjalan
 
@@ -44,8 +98,8 @@ QA Reviewer memeriksa hasilnya — dengan dua batas:
   ternyata butuh data live atau pembangunan project, mode naik ke
   Mode Agentik.
 
-Hasil orkestrator melaporkan `executionMode: "thinking_agent"` apa
-adanya, dan BFF (`server/bffRouter.ts`) menerima nilai itu pada
+Hasil orkestrator melaporkan `executionMode` dan
+`requestedExecutionMode` apa adanya, dan BFF menerima nilai mode pada
 `/orchestrator/run` maupun `/orchestrator/stream`.
 
 ## Hubungan dengan skill registry

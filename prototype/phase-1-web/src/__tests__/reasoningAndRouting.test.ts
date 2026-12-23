@@ -188,6 +188,8 @@ describe('NawakAi honest offline fallback', () => {
 
 import {
   buildBffDispatchPayload,
+  decideNgobrolDispatch,
+  hasThinkingCues,
   routeIntent,
   normalizeClientRegionalPrompt,
 } from '../services/intentRouter';
@@ -1256,5 +1258,78 @@ describe('NawakAi Mode Berpikir (thinking_agent)', () => {
     const payload = buildBffDispatchPayload(input, route);
     assert.equal(payload.executionMode, 'thinking_agent');
     assert.equal(payload.options.maxAgentLoops, 3);
+  });
+
+  it('keeps trivial comparison/math/choice prompts on fast_agent (S3 guard)', () => {
+    for (const text of [
+      'Hitung 2+2 berapa?',
+      'Bandingkan warna biru dan hijau, mana yang lucu?',
+      'sebaiknya makan nasi atau mie malam ini?',
+    ]) {
+      assert.equal(hasThinkingCues(text), false, text);
+      const route = routeIntent({ text, originSurface: 'Ngobrol' });
+      assert.equal(route.executionMode, 'fast_agent', text);
+      assert.equal(decideNgobrolDispatch({ prompt: text }).route, 'chat', text);
+    }
+  });
+
+  it('still routes genuine stakes/complex prompts to thinking_agent (S3 guard)', () => {
+    for (const text of [
+      'Bandingkan KPR bank A dan bank B',
+      'Hitung cicilan rumah 500 juta tenor 15 tahun bunga 6 persen',
+      'sebaiknya resign atau bertahan di kerjaan sekarang?',
+      '@Berpikir nasi atau mie?',
+    ]) {
+      assert.equal(hasThinkingCues(text), true, text);
+    }
+  });
+
+  it('dispatches thinking-cued Ngobrol prompts to the orchestrator (B1)', () => {
+    const decision = decideNgobrolDispatch({
+      prompt: 'Bandingkan kelebihan dan kekurangan sewa atau beli rumah, mana yang lebih baik untuk 5 tahun ke depan?',
+    });
+    assert.equal(decision.route, 'orchestrator_thinking');
+    assert.equal(decision.executionMode, 'thinking_agent');
+    assert.equal(decision.payload?.executionMode, 'thinking_agent');
+    assert.equal(decision.payload?.options.maxAgentLoops, 3);
+    assert.equal(decision.payload?.activeAgents.includes('QA Reviewer'), true);
+
+    const mention = decideNgobrolDispatch({
+      prompt: '@Berpikir apakah membuka kedai kopi kedua layak dilakukan tahun ini?',
+    });
+    assert.equal(mention.route, 'orchestrator_thinking');
+  });
+
+  it('keeps light chat, tool modes, media, and code attachments off the orchestrator (B1)', () => {
+    assert.equal(
+      decideNgobrolDispatch({ prompt: 'Halo nawak, apa kabar hari ini?' }).route,
+      'chat'
+    );
+    assert.equal(
+      decideNgobrolDispatch({
+        prompt: 'Bandingkan kelebihan dan kekurangan sewa atau beli rumah',
+        toolMode: 'research',
+      }).route,
+      'chat'
+    );
+    assert.equal(
+      decideNgobrolDispatch({ prompt: '@Berpikir buatkan gambar poster kopi' }).route,
+      'chat'
+    );
+    assert.equal(
+      decideNgobrolDispatch({
+        prompt: 'Bandingkan kelebihan dan kekurangan sewa atau beli rumah',
+        attachments: [
+          {
+            id: 'att-1',
+            name: 'main.ts',
+            type: 'code',
+            sizeLabel: '1 KB',
+            previewSummary: 'kode',
+          },
+        ],
+      }).route,
+      'chat'
+    );
   });
 });

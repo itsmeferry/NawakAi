@@ -66,7 +66,7 @@ import {
   setMemoryConsent,
   updateMemory,
 } from './memoryStore.ts';
-import { buildContextualStudioSteps, runMultiAgentOrchestrator, sanitizeActiveProjectContext, sanitizeConversationHistory, type ExecutionMode } from './orchestrator.ts';
+import { buildContextualStudioSteps, runMultiAgentOrchestrator, sanitizeActiveAgents, sanitizeActiveProjectContext, sanitizeConversationHistory, type ExecutionMode } from './orchestrator.ts';
 import {
   listNotificationHistory,
   registerPushDevice,
@@ -1304,6 +1304,35 @@ export function createBffRouter(): express.Router {
   // -------------------------------------------------------------------------
   // Phase 6 (Tasks #13–#15): Multi-Agent Orchestrator, Opt-In Memory & Evals
   // -------------------------------------------------------------------------
+  // Kontrak dispatch B2: options/activeAgents/requiresApproval dari
+  // klien diteruskan ke orchestrator, bukan dibuang. Payload lama
+  // tanpa field ini tetap diterima (semua opsional).
+  const parseOrchestratorDispatch = (body: Record<string, unknown> | undefined) => {
+    const rawOptions =
+      body?.options && typeof body.options === 'object'
+        ? (body.options as Record<string, unknown>)
+        : undefined;
+    const options = rawOptions
+      ? {
+          useMemory:
+            typeof rawOptions.useMemory === 'boolean' ? rawOptions.useMemory : undefined,
+          maxAgentLoops:
+            typeof rawOptions.maxAgentLoops === 'number' && Number.isFinite(rawOptions.maxAgentLoops)
+              ? rawOptions.maxAgentLoops
+              : undefined,
+          preferLowLatency:
+            typeof rawOptions.preferLowLatency === 'boolean'
+              ? rawOptions.preferLowLatency
+              : undefined,
+        }
+      : undefined;
+    return {
+      options,
+      activeAgents: sanitizeActiveAgents(body?.activeAgents),
+      requiresApproval: body?.requiresApproval === true,
+    };
+  };
+
   router.post('/orchestrator/run', optionalAuth, async (req: AuthedRequest, res) => {
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
     if (!prompt) {
@@ -1326,11 +1355,15 @@ export function createBffRouter(): express.Router {
       14
     );
     const activeProjectContext = sanitizeActiveProjectContext(req.body?.activeProjectContext);
+    const dispatch = parseOrchestratorDispatch(req.body);
     const result = await runMultiAgentOrchestrator({
       userId: req.auth?.sub || 'anon-preview',
       prompt,
       requestedMode,
       executionMode,
+      options: dispatch.options,
+      activeAgents: dispatch.activeAgents,
+      requiresApproval: dispatch.requiresApproval,
       conversationHistory,
       activeProjectContext,
     });
@@ -1389,11 +1422,15 @@ export function createBffRouter(): express.Router {
     );
     const activeProjectContext = sanitizeActiveProjectContext(req.body?.activeProjectContext);
     try {
+      const dispatch = parseOrchestratorDispatch(req.body);
       const result = await runMultiAgentOrchestrator({
         userId: req.auth?.sub || 'anon-preview',
         prompt,
         requestedMode,
         executionMode,
+        options: dispatch.options,
+        activeAgents: dispatch.activeAgents,
+        requiresApproval: dispatch.requiresApproval,
         conversationHistory,
         activeProjectContext,
         onPhase: (phase) => {

@@ -52,6 +52,9 @@ export interface OrchestratorStepTrace {
 export interface OrchestratorRunResult {
   runId: string;
   executionMode: ExecutionMode;
+  requestedExecutionMode?: ExecutionMode;
+  requiresApproval: boolean;
+  activeAgents?: string[];
   editIntent?: StudioEditIntent;
   maxAgentLoops: number;
   loopsUsed: number;
@@ -281,22 +284,62 @@ export function buildContextualStudioSteps(
 }
 
 /**
- * Isyarat Mode Berpikir (`thinking_agent`): perbandingan, keputusan,
- * hitungan, dan pertimbangan risiko/manfaat. Daftar ini harus selaras
- * dengan `THINKING_CUE_PATTERNS` di
- * `prototype/phase-1-web/src/services/intentRouter.ts`.
+ * Isyarat Mode Berpikir (`thinking_agent`): tugas analisis yang butuh
+ * penalaran lebih dalam tanpa eksekusi tool panjang — perbandingan,
+ * keputusan, hitungan, dan pertimbangan risiko/manfaat.
+ *
+ * Penjaga salah-picu (S3): isyarat eksplisit (`@Berpikir`) dan isyarat
+ * kuat (pro/kontra, risiko/manfaat, bunga majemuk, keputusan terbaik)
+ * selalu masuk Mode Berpikir. Isyarat lemah (`bandingkan`, `hitung`,
+ * `sebaiknya … atau …`) hanya masuk bila prompt cukup kompleks:
+ * panjang, menyebut taruhan nyata (rumah, KPR, investasi, karier, …),
+ * atau hitungan non-trivial. Pertanyaan sepele seperti "Hitung 2+2
+ * berapa?" dan "sebaiknya makan nasi atau mie malam ini?" tetap
+ * `fast_agent`. Logika ini harus selaras antara klien
+ * (`intentRouter.ts`) dan server (`server/orchestrator.ts`).
  */
-const THINKING_CUE_PATTERNS = [
+const EXPLICIT_THINKING_PATTERNS = [
   /@(?:berpikir|thinking)\b/i,
   /\b(pikirkan baik-baik|berpikir mendalam|analisis mendalam|pertimbangkan dengan matang)\b/i,
-  /\b(bandingkan|perbandingan|kelebihan dan kekurangan|pro dan kontra|untung rugi|risiko dan manfaat|trade-?off)\b/i,
-  /\b(mana yang lebih baik|pilih mana|sebaiknya .{0,40}\batau\b|keputusan terbaik|ambil keputusan)\b/i,
-  /\b(hitung(?:kan)?|matematika|peluang|probabilitas|logika|persentase kenaikan|bunga majemuk)\b/i,
+];
+
+const STRONG_THINKING_PATTERNS = [
+  /\b(kelebihan dan kekurangan|pro dan kontra|untung rugi|risiko dan manfaat|trade-?off)\b/i,
+  /\b(keputusan terbaik|ambil keputusan)\b/i,
+  /\b(bunga majemuk|persentase kenaikan|probabilitas)\b/i,
   /\b(strategi|analisis|evaluasi|kaji)\b.{0,60}\b(risiko|dampak|biaya|manfaat|jangka panjang)\b/i,
 ];
 
-export function hasThinkingCues(textLower: string): boolean {
-  return THINKING_CUE_PATTERNS.some((re) => re.test(textLower));
+const WEAK_THINKING_PATTERNS = [
+  /\b(bandingkan|perbandingan)\b/i,
+  /\b(mana yang lebih baik|pilih mana|sebaiknya .{0,40}\batau\b)\b/i,
+  /\b(hitung(?:kan)?|matematika|peluang|logika)\b/i,
+];
+
+const THINKING_STAKES_PATTERN =
+  /\b(rumah|kpr|sewa|investasi|saham|reksa dana|bisnis|usaha|modal|karier|kerja|kuliah|jurusan|laptop|komputer|ponsel|mobil|motor|asuransi|gaji|tabungan|cicilan|pinjaman|kredit|bank|harga|biaya|anggaran|risiko|jangka panjang|kedai|toko|properti|tanah|pindah|resign|tenor|uang muka)\b/i;
+
+function hasNonTrivialMath(textLower: string): boolean {
+  const numbers = textLower.match(/\d[\d.,]*/g) ?? [];
+  const hasPercent = /\d\s*(%|persen)/.test(textLower);
+  const hasLargeNumber = numbers.some((n) => {
+    const value = Number(n.replace(/\./g, '').replace(',', '.'));
+    return Number.isFinite(value) && value >= 1000;
+  });
+  const hasMoneyScale = /\b(juta|miliar|triliun|ribu)\b/.test(textLower);
+  return (hasPercent && (hasLargeNumber || hasMoneyScale)) || numbers.length >= 3;
+}
+
+export function hasThinkingCues(text: string): boolean {
+  const textLower = text.toLowerCase();
+  if (EXPLICIT_THINKING_PATTERNS.some((re) => re.test(textLower))) return true;
+  if (STRONG_THINKING_PATTERNS.some((re) => re.test(textLower))) return true;
+  if (!WEAK_THINKING_PATTERNS.some((re) => re.test(textLower))) return false;
+  const wordCount = textLower.split(/\s+/).filter(Boolean).length;
+  if (wordCount >= 10) return true;
+  if (THINKING_STAKES_PATTERN.test(textLower)) return true;
+  if (hasNonTrivialMath(textLower)) return true;
+  return false;
 }
 
 export function detectModeLocally(prompt: string, requestedMode?: string): {
@@ -328,11 +371,84 @@ export function detectModeLocally(prompt: string, requestedMode?: string): {
   return { mode: 'fast_agent', intent: 'ngobrol' };
 }
 
+const HIGH_IMPACT_PATTERNS = [
+  /\b(publish|deploy|release|hapus permanen|delete all|drop table|transfer|bayar|spend|kirim email|send message|push to main|merge main)\b/i,
+];
+
+export function hasHighImpactCues(prompt: string): boolean {
+  const lower = normalizeRegionalAndTypoPrompt(prompt).toLowerCase();
+  return HIGH_IMPACT_PATTERNS.some((re) => re.test(lower));
+}
+
+export const MODE_LOOP_BUDGET: Record<ExecutionMode, number> = {
+  fast_agent: 1,
+  thinking_agent: 3,
+  agentic_full: 5,
+  nawak_clone_11_stage: 5,
+};
+
+/** Anggaran loop mode adalah batas atas; permintaan klien dijepit ke dalamnya. */
+export function clampMaxAgentLoops(mode: ExecutionMode, requested?: number): number {
+  const budget = MODE_LOOP_BUDGET[mode];
+  if (!requested || !Number.isFinite(requested)) return budget;
+  return Math.max(1, Math.min(budget, Math.floor(requested)));
+}
+
+const KNOWN_AGENT_ROLES = new Set([
+  'Intent Analyst',
+  'Voice Interface Agent',
+  'Orchestrator',
+  'Planner',
+  'Ngobrol Specialist',
+  'Studio Engineer',
+  'Research Agent',
+  'Memory & Context Agent',
+  'QA Reviewer',
+]);
+
+export function sanitizeActiveAgents(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const clean = raw.filter(
+    (agent): agent is string => typeof agent === 'string' && KNOWN_AGENT_ROLES.has(agent)
+  );
+  return clean.length > 0 ? [...new Set(clean)] : undefined;
+}
+
+/**
+ * Kontrak lantai mode (B2): mode pilihan klien tidak pernah diturunkan
+ * diam-diam oleh server. Server hanya boleh menaikkan mode untuk riset
+ * web, pembangunan Studio, Nawak Clone, atau aksi berdampak tinggi.
+ * Tanpa mode klien, deteksi lokal server yang berlaku.
+ */
+export function resolveExecutionModeFloor(params: {
+  clientMode?: ExecutionMode;
+  localMode: ExecutionMode;
+  localIntent: 'ngobrol' | 'studio' | 'research' | 'voice';
+  highImpact?: boolean;
+}): { mode: ExecutionMode; intent: 'ngobrol' | 'studio' | 'research' | 'voice' } {
+  const { clientMode, localMode, localIntent } = params;
+  if (clientMode === 'nawak_clone_11_stage') {
+    return { mode: 'nawak_clone_11_stage', intent: 'studio' };
+  }
+  const serverUpgrade =
+    localIntent === 'research' || localIntent === 'studio' || Boolean(params.highImpact);
+  if (serverUpgrade) {
+    return { mode: 'agentic_full', intent: localIntent };
+  }
+  if (clientMode) {
+    return { mode: clientMode, intent: localIntent };
+  }
+  return { mode: localMode, intent: localIntent };
+}
+
 export async function runMultiAgentOrchestrator(params: {
   userId: string;
   prompt: string;
   requestedMode?: 'ngobrol' | 'studio' | 'research' | 'voice';
   executionMode?: ExecutionMode;
+  options?: { useMemory?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
+  activeAgents?: string[];
+  requiresApproval?: boolean;
   conversationHistory?: ConversationHistoryTurn[];
   activeProjectContext?: ActiveProjectContext | null;
   onPhase?: (phase: 'orchestrator' | 'planner' | 'specialist' | 'qa') => void;
@@ -345,15 +461,17 @@ export async function runMultiAgentOrchestrator(params: {
 
   const tIntent = Date.now();
   const localDetect = detectModeLocally(params.prompt, params.requestedMode);
-  // Mode Berpikir eksplisit dari klien dihormati selama tugasnya bukan
-  // riset web atau pembangunan Studio, yang tetap Mode Agentik.
-  const mode: ExecutionMode =
-    params.executionMode === 'nawak_clone_11_stage'
-      ? 'nawak_clone_11_stage'
-      : params.executionMode === 'thinking_agent' && localDetect.intent === 'ngobrol'
-        ? 'thinking_agent'
-        : localDetect.mode;
-  const intent = params.executionMode === 'nawak_clone_11_stage' ? 'studio' : localDetect.intent;
+  // Kontrak lantai mode (B2): mode klien adalah lantai, bukan saran.
+  // Server hanya menaikkan untuk riset/Studio/aksi berdampak tinggi.
+  const highImpact = hasHighImpactCues(params.prompt);
+  const requiresApproval = Boolean(params.requiresApproval) || highImpact;
+  const activeAgents = sanitizeActiveAgents(params.activeAgents);
+  const { mode, intent } = resolveExecutionModeFloor({
+    clientMode: params.executionMode,
+    localMode: localDetect.mode,
+    localIntent: localDetect.intent,
+    highImpact,
+  });
   const editIntent: StudioEditIntent | undefined =
     intent === 'studio'
       ? classifyStudioEditIntent(params.prompt, sanitizedProjectCtx)
@@ -368,6 +486,16 @@ export async function runMultiAgentOrchestrator(params: {
     status: 'done',
     durationMs: Math.max(1, Date.now() - tIntent),
   });
+
+  if (requiresApproval) {
+    trace.push({
+      agent: 'Orchestrator',
+      action:
+        'Aksi berdampak tinggi terdeteksi: persetujuan eksplisit pengguna diperlukan. Orchestrator hanya menyusun analisis/rencana dan tidak mengeksekusi aksi keluar.',
+      status: 'done',
+      durationMs: 1,
+    });
+  }
 
   const isRegionalOrWalikan = hasRegionalOrWalikanMarkers(params.prompt);
   const isReformatTask = isReformatOrCopyRequest(params.prompt) && sanitizedHistory.some((h) => h.role === 'assistant');
@@ -396,7 +524,10 @@ export async function runMultiAgentOrchestrator(params: {
 
   // Opt-in Memory Agent (never reads unless user explicitly opted in)
   const tMem = Date.now();
-  const memories = retrieveOptInMemories(params.userId, params.prompt, 3);
+  const memories =
+    params.options?.useMemory === false
+      ? []
+      : retrieveOptInMemories(params.userId, params.prompt, 3);
   if (memories.length > 0) {
     trace.push({
       agent: 'Memory & Context Agent',
@@ -409,6 +540,10 @@ export async function runMultiAgentOrchestrator(params: {
     memories.length > 0
       ? `\n\n[Konteks preferensi pengguna opt-in:\n${memories.map((m) => `- ${m.content}`).join('\n')}]`
       : '';
+
+  const approvalSuffix = requiresApproval
+    ? '\n\nCatatan persetujuan: aksi berdampak tinggi ini memerlukan persetujuan eksplisit Anda sebelum dijalankan. Saya belum mengeksekusinya.'
+    : '';
 
   if (mode === 'fast_agent') {
     const tSpec = Date.now();
@@ -437,12 +572,17 @@ export async function runMultiAgentOrchestrator(params: {
     return {
       runId,
       executionMode: 'fast_agent',
+      requestedExecutionMode: params.executionMode,
+      requiresApproval,
+      activeAgents,
       editIntent,
-      maxAgentLoops: 1,
+      maxAgentLoops: clampMaxAgentLoops('fast_agent', params.options?.maxAgentLoops),
       loopsUsed: 1,
       qaApproved: fastQa.approved,
       qaNotes: fastQa.notes,
-      output: hasSecretLeak(cleanText) ? '[Output disensor oleh proteksi keamanan]' : cleanText,
+      output: hasSecretLeak(cleanText)
+        ? '[Output disensor oleh proteksi keamanan]'
+        : `${cleanText}${approvalSuffix}`,
       routeSource: res.routeSource,
       usedMemoryCount: memories.length,
       appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
@@ -454,7 +594,7 @@ export async function runMultiAgentOrchestrator(params: {
   // -> QA Reviewer. Mode Berpikir dibatasi 3 loop dan tidak menjalankan
   // riset web; Mode Agentik memakai 5 loop.
   params.onPhase?.('orchestrator');
-  const maxAgentLoops = mode === 'thinking_agent' ? 3 : 5;
+  const maxAgentLoops = clampMaxAgentLoops(mode, params.options?.maxAgentLoops);
   const tOrch = Date.now();
   trace.push({
     agent: 'Orchestrator',
@@ -578,6 +718,9 @@ export async function runMultiAgentOrchestrator(params: {
   return {
     runId,
     executionMode: mode,
+    requestedExecutionMode: params.executionMode,
+    requiresApproval,
+    activeAgents,
     editIntent,
     maxAgentLoops,
     loopsUsed,
@@ -585,7 +728,7 @@ export async function runMultiAgentOrchestrator(params: {
     qaNotes: qaResult.notes,
     output: hasSecretLeak(finalCleanOutput)
       ? '[Output disensor oleh QA Reviewer]'
-      : finalCleanOutput,
+      : `${finalCleanOutput}${approvalSuffix}`,
     citations,
     routeSource,
     usedMemoryCount: memories.length,
