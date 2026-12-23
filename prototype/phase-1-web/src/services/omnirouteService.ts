@@ -57,6 +57,8 @@ export function scrubClientInternalTerms(text: string): string {
 export const PUBLIC_OMNIROUTE_RAILWAY_URL = 'https://omniroute-app-production-0845945b.up.railway.app/v1';
 export const DEFAULT_OMNIROUTE_MODEL = 'nawak-auto';
 export const FALLBACK_OMNIROUTE_MODEL = 'gemini/gemini-2.5-flash';
+/** Transport teks NawakNgobrol: satu jalur BFF, tanpa cabang langsung/proxy. */
+export const NGOBROL_TEXT_TRANSPORT = 'bff-chat-completions' as const;
 
 export interface OmniRouteConfig {
   enabled: boolean;
@@ -722,9 +724,10 @@ export async function sendChatViaOmniRoute(params: {
   onStepProgress?: (stepIdx: number, customTitle?: string) => void;
 }): Promise<OmniRouteChatResult> {
   const stored = loadOmniRouteConfigFromStorage();
-  const omniRouteEnabled = params.settings?.omniRouteEnabled ?? stored.enabled;
-  const baseUrl = (params.settings?.omniRouteBaseUrl ?? stored.baseUrl).trim();
-  const apiKey = params.settings?.omniRouteApiKey ?? stored.apiKey;
+  // Transport teks Ngobrol tunggal lewat BFF: konfigurasi gateway klien
+  // (omniRouteEnabled/baseUrl/apiKey) tidak lagi dipakai di jalur ini —
+  // gateway model kini hanya di sisi server. Pengaturan itu tetap dipakai
+  // NawakVoice dan fallback NawakStudio.
   const routingStrategy: RoutingStrategy =
     params.settings?.routingStrategy ?? stored.routingStrategy;
   const personalIntelligence = params.settings?.personalIntelligence ?? true;
@@ -1211,54 +1214,8 @@ export async function sendChatViaOmniRoute(params: {
     }
   }
 
-  const isNativePlatform =
-    typeof Capacitor !== 'undefined' &&
-    typeof Capacitor.isNativePlatform === 'function' &&
-    Capacitor.isNativePlatform();
-
-  // Helper: call OmniRoute Railway / configured endpoint with 'nawak-auto' -> 'gemini/gemini-2.5-flash' fallback,
-  // 45s timeout per request, and at least 1x automatic retry before giving up.
-  const tryDirectOmniRoute = async (): Promise<OmniRouteChatResult | null> => {
-    const directRes = await requestOmniRouteChatCompletions({
-      baseUrl,
-      apiKey,
-      messages: [
-        { role: 'system', content: decision.systemPrompt },
-        ...safeHistory.map((h) => ({ role: h.role, content: h.content })),
-        { role: 'user', content: enrichedPrompt },
-      ],
-      temperature:
-        decision.comboTier === 'combo-builder'
-          ? 0.35
-          : decision.comboTier === 'combo-structured'
-            ? 0.45
-            : 0.7,
-      signal: params.signal,
-    });
-    if (!directRes?.replyText) return null;
-    const codeBlock = extractFirstCodeBlock(directRes.replyText);
-    return {
-      content: directRes.replyText,
-      workflow: decision.workflow,
-      comboTier: decision.comboTier,
-      routeSource: 'omniroute',
-      routeLabel: `${decision.label} · ${directRes.modelUsed}`,
-      lightTaskSubtype: decision.lightTaskSubtype,
-      thinkingSteps: buildRouteThinkingSteps(decision, 'omniroute', attachments),
-      thinkingSummary: `${decision.label}`,
-      codeBlock,
-    };
-  };
-
-  // On Capacitor Android APK, prioritize direct public Railway OmniRoute first (no local /api proxy)
-  if (isNativePlatform && omniRouteEnabled && !params.signal?.aborted) {
-    const directNativeResult = await tryDirectOmniRoute();
-    if (directNativeResult) {
-      return directNativeResult;
-    }
-  }
-
-  // 0d. Wave 1/2 — BFF Control Plane Chat (with auto prompts.chat enrichment + PDF/Summarize artifacts)
+  // Transport teks Ngobrol tunggal: BFF /chat/completions (template planner,
+  // scrub istilah internal, dan fallback penyedia ditangani server).
   if (!params.signal?.aborted) {
     try {
       const bffRes = await bffClient.chatCompletion({
@@ -1343,84 +1300,12 @@ export async function sendChatViaOmniRoute(params: {
       if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
         throw err;
       }
-      // Fall through to direct OmniRoute / Gemini proxy / offline fallback
+      // BFF tidak terjangkau: jatuh ke fallback lokal jujur di bawah.
     }
   }
 
-  // 1. Direct OmniRoute Gateway (Web fallback when local BFF returns local-safe or offline)
-  if (!isNativePlatform && omniRouteEnabled && !params.signal?.aborted) {
-    const directWebResult = await tryDirectOmniRoute();
-    if (directWebResult) {
-      return directWebResult;
-    }
-  }
-
-  // 2. Secondary Fallback: Server-Side Gemini Proxy (/api/gemini/generate) — 45s timeout + 1x retry
-  for (let geminiAttempt = 0; geminiAttempt < 2; geminiAttempt++) {
-    if (params.signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-    const serverRoot = bffClient.resolveServerRootUrl();
-    if (isNativePlatform && !serverRoot) break;
-    const geminiTimed = composeTimedSignal(45000, params.signal);
-    try {
-      const res = await fetch(`${serverRoot}/api/gemini/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: geminiTimed.signal,
-        body: JSON.stringify({
-          prompt: enrichedPrompt,
-          systemInstruction: decision.systemPrompt,
-          history: safeHistory,
-          comboTier: decision.comboTier,
-          suggestionId: params.suggestionId,
-        }),
-      });
-
-      if (res.ok) {
-        const data = (await res.json()) as { text?: string; model?: string };
-        const replyText = (data.text ?? '').trim();
-        if (replyText) {
-          const codeBlock = extractFirstCodeBlock(replyText);
-          return {
-            content: replyText,
-            workflow: decision.workflow,
-            comboTier: decision.comboTier,
-            routeSource: 'gemini-direct',
-            routeLabel: `Jalur Cadangan · (${decision.workflow})`,
-            lightTaskSubtype: decision.lightTaskSubtype,
-            thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments),
-            thinkingSummary: `Jalur Cadangan · ${decision.label}`,
-            codeBlock,
-          };
-        }
-      }
-
-      const retryableGeminiStatus =
-        res.status === 408 ||
-        res.status === 429 ||
-        res.status === 502 ||
-        res.status === 503 ||
-        res.status === 504;
-      if (retryableGeminiStatus && geminiAttempt === 0) {
-        await new Promise((resolve) => globalThis.setTimeout(resolve, 800));
-        continue;
-      }
-      break;
-    } catch (err) {
-      if (geminiTimed.wasExternalAbort() || (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted)) {
-        throw err;
-      }
-      if (geminiAttempt === 0) {
-        await new Promise((resolve) => globalThis.setTimeout(resolve, 800));
-        continue;
-      }
-    } finally {
-      geminiTimed.cleanup();
-    }
-  }
-
-  // 3. Honest error status when all AI backends are unreachable (triggers UI "Coba lagi" button)
+  // Fallback lokal jujur bila BFF tidak terjangkau / local-safe
+  // (memicu tombol "Coba lagi" di UI).
   const local = buildWorkflowLocalFallback({
     prompt: params.prompt,
     decision,
