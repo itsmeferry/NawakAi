@@ -32,10 +32,10 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: prototype/phase-1-web/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
       - name: Install dependencies for backtest CLI
-        run: npm --prefix prototype/phase-1-web ci --no-audit --no-fund
+        run: npm --prefix web ci --no-audit --no-fund
 
       - name: Warm up Render backend (cold-start guard)
         env:
@@ -55,14 +55,14 @@ jobs:
         id: run_backtest
         env:
           NAWAK_BACKTEST_BASE_URL: ${{ vars.NAWAK_BACKTEST_BASE_URL || 'https://nawakai.onrender.com' }}
-          NODE_PATH: ${{ github.workspace }}/prototype/phase-1-web/node_modules
+          NODE_PATH: ${{ github.workspace }}/web/node_modules
         run: |
           SAMPLE_SIZE="${{ inputs.sample_size || '10' }}"
           SKIP_FLAG=""
           if [ "${{ inputs.skip_image }}" = "true" ]; then
             SKIP_FLAG="--skip-image"
           fi
-          npm --prefix prototype/phase-1-web run backtest -- --base-url "$NAWAK_BACKTEST_BASE_URL" --sample-size "$SAMPLE_SIZE" $SKIP_FLAG
+          npm --prefix web run backtest -- --base-url "$NAWAK_BACKTEST_BASE_URL" --sample-size "$SAMPLE_SIZE" $SKIP_FLAG
 
       - name: Publish Markdown summary to GitHub Step Summary
         if: always()

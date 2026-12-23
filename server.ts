@@ -429,7 +429,7 @@ async function startServer() {
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
-    const nestedRoot = path.resolve(__dirname, 'prototype/phase-1-web');
+    const nestedRoot = path.resolve(__dirname, 'web');
     const nestedConfig = path.resolve(nestedRoot, 'vite.config.ts');
     const viteRoot = fs.existsSync(nestedConfig) ? nestedRoot : __dirname;
     const viteConfigFile = fs.existsSync(nestedConfig)
@@ -491,7 +491,7 @@ export class ErrorOverlay extends HTMLElement {}
     });
     app.use(vite.middlewares);
   } else {
-    const nestedDist = path.resolve(__dirname, 'prototype/phase-1-web/dist');
+    const nestedDist = path.resolve(__dirname, 'web/dist');
     const rootDist = path.resolve(__dirname, 'dist');
     const distDir = fs.existsSync(nestedDist)
       ? nestedDist

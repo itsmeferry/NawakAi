@@ -17,7 +17,7 @@ Pipeline Nawak Clone tetap memakai mode khusus
 
 ## Urutan pemilihan dan penjaga salah-picu
 
-Router klien (`prototype/phase-1-web/src/services/intentRouter.ts`) dan
+Router klien (`web/src/services/intentRouter.ts`) dan
 deteksi lokal server (`server/orchestrator.ts`) memakai urutan dan
 logika isyarat yang sama (`hasThinkingCues` di kedua file, harus diubah
 bersamaan):
@@ -105,7 +105,7 @@ Hasil orkestrator melaporkan `executionMode` dan
 ## Hubungan dengan skill registry
 
 `thinking_agent` adalah nilai sah pada `SkillExecutionMode` di
-`prototype/phase-1-web/src/data/skillRegistry.ts`, sehingga metadata
+`web/src/data/skillRegistry.ts`, sehingga metadata
 skill dapat memakainya. Saat ini belum ada skill bawaan yang menjadikannya
 mode bawaan; pemilihan Mode Berpikir dilakukan router berdasarkan
 isi permintaan, bukan berdasarkan skill yang aktif.

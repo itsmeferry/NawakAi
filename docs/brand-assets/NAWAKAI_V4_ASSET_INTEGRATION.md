@@ -10,7 +10,7 @@ The extracted, committed resources are maintained in their runtime locations:
 - `app/src/main/res/mipmap-anydpi-v26/` — Android adaptive icon definitions.
 - `app/src/main/res/drawable-nodpi/` — mascot artwork and monochrome/tintable layers.
 - `app/src/main/res/values/` — supplied palette resources.
-- `prototype/phase-1-web/public/assets/nawakai/` — web/PWA mascot and launcher assets.
+- `web/public/assets/nawakai/` — web/PWA mascot and launcher assets.
 
 The Android adaptive icon uses its supplied foreground, background, and monochrome layers. Preserve the established background token `#181818`.
 
