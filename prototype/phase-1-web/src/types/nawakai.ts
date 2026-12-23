@@ -467,6 +467,28 @@ export type AgentRole =
   | 'QA Reviewer'
   | 'Memory & Context Agent';
 
+/**
+ * Label tahap yang ditampilkan ke pengguna. Id peran internal di atas
+ * dipertahankan untuk kompatibilitas payload/trace; label ini jujur soal
+ * pekerjaan nyata: satu eksekutor LLM, pencarian web sebagai tool, dan
+ * tahap lain berupa fungsi deterministik/koordinasi.
+ */
+export const AGENT_STAGE_LABELS: Record<AgentRole, string> = {
+  Orchestrator: 'Koordinasi',
+  'Intent Analyst': 'Analisis maksud',
+  Planner: 'Penyusunan rencana',
+  'Ngobrol Specialist': 'Eksekusi jawaban',
+  'Studio Engineer': 'Eksekusi kode',
+  'Voice Interface Agent': 'Antarmuka suara',
+  'Research Agent': 'Pencarian web',
+  'QA Reviewer': 'Pemeriksaan hasil',
+  'Memory & Context Agent': 'Konteks & memori',
+};
+
+export function agentStageLabel(role: string): string {
+  return AGENT_STAGE_LABELS[role as AgentRole] ?? role;
+}
+
 export interface AgentTimelineEntry {
   id: string;
   agent: AgentRole;

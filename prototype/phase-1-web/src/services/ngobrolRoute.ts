@@ -1,0 +1,115 @@
+import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
+import {
+  resolveActiveSkillDispatch,
+  type ActiveSkillDispatch,
+} from '../data/skillRegistry';
+import {
+  decideNgobrolDispatch,
+  type ExecutionMode,
+  type NgobrolDispatchDecision,
+} from './intentRouter';
+import {
+  classifyWorkflow,
+  type ClassifyWorkflowOptions,
+  type WorkflowRouteDecision,
+} from './workflowRouter';
+
+export interface NgobrolRoute {
+  decision: WorkflowRouteDecision;
+  dispatch: NgobrolDispatchDecision;
+  executionMode: ExecutionMode;
+  skillDispatch: ActiveSkillDispatch | null;
+  /** Tool mode efektif: pilihan eksplisit pengguna selalu menang. */
+  effectiveToolMode: ComposerToolMode | null;
+  prompt: string;
+  workflowOptions: ClassifyWorkflowOptions;
+}
+
+const SKILL_INTENT_TOOL_MODES: Partial<Record<string, ComposerToolMode>> = {
+  research: 'research',
+  image: 'image',
+  video: 'video',
+  pdf: 'pdf',
+  summarize: 'summarize',
+  studio: 'studio',
+  task_plan: 'task_plan',
+};
+
+/**
+ * Satu pintu keputusan NawakNgobrol: tier/workflow (classifyWorkflow),
+ * mode/dispatch (decideNgobrolDispatch), dan metadata skill aktif
+ * diselesaikan sekali di sini. workflowRouter tetap diekspor untuk
+ * NawakVoice/NawakStudio yang punya kebutuhan sendiri.
+ */
+export function resolveNgobrolRoute(params: {
+  prompt: string;
+  toolMode?: ComposerToolMode | null;
+  attachments?: AttachmentItem[];
+  activeSkillId?: string | null;
+  workflowOptions?: Omit<ClassifyWorkflowOptions, 'toolMode' | 'attachments'>;
+}): NgobrolRoute {
+  const skillDispatch = resolveActiveSkillDispatch(params.activeSkillId);
+  const effectiveToolMode =
+    params.toolMode ??
+    (skillDispatch
+      ? SKILL_INTENT_TOOL_MODES[skillDispatch.reasoningIntent] ?? null
+      : null);
+  const workflowOptions: ClassifyWorkflowOptions = {
+    ...params.workflowOptions,
+    toolMode: effectiveToolMode,
+    attachments: params.attachments,
+  };
+  const decision = classifyWorkflow(params.prompt, workflowOptions);
+  const dispatch = decideNgobrolDispatch({
+    prompt: params.prompt,
+    // Skill aktif yang memetakan ke tool khusus memakai jalur tool itu;
+    // skill chat/canvas tidak menghalangi Mode Berpikir.
+    toolMode: effectiveToolMode,
+    attachments: params.attachments,
+  });
+  const executionMode: ExecutionMode =
+    dispatch.route === 'orchestrator_thinking'
+      ? 'thinking_agent'
+      : skillDispatch?.defaultExecutionMode === 'agentic_full' ||
+          skillDispatch?.defaultExecutionMode === 'nawak_clone_11_stage'
+        ? 'agentic_full'
+        : dispatch.executionMode;
+  return {
+    decision,
+    dispatch,
+    executionMode,
+    skillDispatch,
+    effectiveToolMode,
+    prompt: params.prompt,
+    workflowOptions,
+  };
+}
+
+/**
+ * Setelah planner server: klasifikasi ulang hanya bila intent/tool mode
+ * berubah material. Bila tidak, objek rute yang sama dikembalikan agar
+ * keputusan awal dipakai ulang.
+ */
+export function refineNgobrolRoute(
+  route: NgobrolRoute,
+  planner: { intent?: string | null; normalizedPrompt?: string | null } | null,
+  explicitToolMode?: ComposerToolMode | null
+): NgobrolRoute {
+  if (!planner) return route;
+  const plannerToolMode =
+    planner.intent && SKILL_INTENT_TOOL_MODES[planner.intent]
+      ? SKILL_INTENT_TOOL_MODES[planner.intent] ?? null
+      : null;
+  const nextToolMode = explicitToolMode ?? route.effectiveToolMode ?? plannerToolMode;
+  if (nextToolMode === route.effectiveToolMode) return route;
+  const workflowOptions = { ...route.workflowOptions, toolMode: nextToolMode };
+  return {
+    ...route,
+    effectiveToolMode: nextToolMode,
+    workflowOptions,
+    decision: classifyWorkflow(
+      planner.normalizedPrompt || route.prompt,
+      workflowOptions
+    ),
+  };
+}

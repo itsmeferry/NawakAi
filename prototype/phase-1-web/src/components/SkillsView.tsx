@@ -257,7 +257,7 @@ export const SkillsView: React.FC = () => {
                             style={{ color: 'var(--md-primary)' }}
                             className="text-xs font-bold uppercase tracking-wider"
                           >
-                            11 Tahap Pipeline Otomatis Nawak Clone
+                            11 Aspek Panduan Nawak Clone
                           </span>
                           <span
                             style={{ color: 'var(--md-on-surface-variant)' }}
@@ -666,7 +666,7 @@ export const SkillsView: React.FC = () => {
                     }}
                     className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase"
                   >
-                    NAWAK CLONE · {featuredSkill.badge || '11 Tahap Otomatis'}
+                    NAWAK CLONE · {featuredSkill.badge || '11 Aspek Panduan'}
                   </span>
                   <span
                     style={{
@@ -802,7 +802,7 @@ export const SkillsView: React.FC = () => {
               }}
               className="min-h-[42px] px-4 rounded-xl border text-xs font-semibold nawak-row-interactive m3-transition m3-pressable"
             >
-              Detail 11 Tahap
+              Detail 11 Aspek
             </button>
             <button
               type="button"

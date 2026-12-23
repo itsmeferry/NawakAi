@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
-import type { AgentRole, TaskStatus } from '../types/nawakai';
+import { agentStageLabel, type AgentRole, type TaskStatus } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 
 const ALL_STATUSES: ('All' | TaskStatus)[] = [
@@ -97,7 +97,7 @@ export const TasksView: React.FC = () => {
           }}
           className="min-h-[40px] px-4 rounded-full border text-xs font-medium self-start sm:self-auto whitespace-nowrap shrink-0 nawak-row-interactive m3-transition m3-pressable"
         >
-          {showRolesInfo ? 'Tutup peran agen' : 'Lihat 9 peran agen'}
+          {showRolesInfo ? 'Tutup tahap kerja' : 'Lihat tahap kerja'}
         </button>
       </div>
 
@@ -116,7 +116,7 @@ export const TasksView: React.FC = () => {
             className="p-4 rounded-2xl border space-y-3 nawak-card-surface overflow-hidden"
           >
             <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-              Arsitektur koordinasi peran agen terpadu NawakAi:
+              Tahap kerja NawakAi: satu eksekutor LLM, pencarian web sebagai tool, tahap lain koordinasi dan pemeriksaan deterministik.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {AGENT_ROLES.map((item) => (
@@ -125,7 +125,7 @@ export const TasksView: React.FC = () => {
                   style={{ backgroundColor: 'var(--md-surface-container)' }}
                   className="p-3 rounded-xl text-xs space-y-0.5"
                 >
-                  <div className="font-semibold">{item.role}</div>
+                  <div className="font-semibold">{agentStageLabel(item.role)}</div>
                   <div style={{ color: 'var(--md-on-surface-variant)' }}>{item.summary}</div>
                 </div>
               ))}
@@ -342,7 +342,7 @@ export const TasksView: React.FC = () => {
                         }}
                         className="text-[11px] font-medium px-2.5 py-1 rounded-lg"
                       >
-                        {role}
+                        {agentStageLabel(role)}
                       </span>
                     ))}
                   </div>
@@ -355,7 +355,7 @@ export const TasksView: React.FC = () => {
                       className="p-3 rounded-xl border text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold">{ag.agent}</span>
+                        <span className="font-semibold">{agentStageLabel(ag.agent)}</span>
                         <span
                           style={{ color: 'var(--md-on-surface-variant)' }}
                           className="tabular-nums"

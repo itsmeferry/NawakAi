@@ -9,7 +9,8 @@ menjaganya tetap sinkron dengan penalaran server serta template prompt.
 untuk skill bawaan. File itu memuat:
 
 - `SKILLS_CATALOG` — katalog skill yang tampil di aplikasi, termasuk
-  `NAWAK_CLONE_SUBSKILLS` untuk pipeline Nawak Clone 11 tahap.
+  `NAWAK_CLONE_SUBSKILLS` untuk 11 aspek panduan Nawak Clone (aspek
+  panduan satu eksekusi, bukan 11 tahap eksekusi terpisah).
 - `SKILL_REGISTRY_METADATA` — metadata per skill: intent penalaran
   server, mode eksekusi bawaan, dan slug template prompt bila ada.
 - `SKILL_REGISTRY` — gabungan katalog dan metadata, siap dibaca kode baru.
@@ -80,9 +81,31 @@ hanya bila template-nya benar-benar ada. Test registry di
 memeriksa keunikan `id`, kelengkapan metadata, kesahihan intent dan
 mode, serta keberadaan skill Bahasa Daerah & Walikan.
 
-## Di luar cakupan langkah ini
+## Pemakaian saat runtime
 
-Registry ini menyatukan definisi skill agar mode eksekusi dan
-penguatan verifikasi berikutnya punya satu acuan yang sama di klien,
-server, dan dokumentasi. Belum ada skill yang memakai `thinking_agent`
-sebagai mode bawaan; mode itu dipilih router untuk tugas analisis.
+Skill bawaan yang dipilih lewat "Gunakan Skill" menjadi `activeSkillId`
+di aplikasi dan memengaruhi dispatch pesan berikutnya melalui
+`resolveActiveSkillDispatch()` + `resolveNgobrolRoute()`
+(`prototype/phase-1-web/src/services/ngobrolRoute.ts`, satu pintu
+keputusan tier/workflow, mode, dan skill untuk NawakNgobrol):
+
+- `reasoningIntent` diteruskan ke planner server sebagai `activeSkill`
+  dan, bila memetakan ke tool khusus (riset/gambar/video/pdf/ringkas/
+  Studio/rencana tugas), menjadi tool mode efektif.
+- `templateSlug` skill menang atas saran template planner untuk chat.
+- `defaultExecutionMode` `agentic_full`/`nawak_clone_11_stage` menaikkan
+  mode rute; Mode Berpikir dari isyarat prompt tetap berlaku untuk skill
+  chat/canvas.
+- Pilihan eksplisit pengguna (tool mode/@mention) selalu menang atas
+  metadata skill. Skill buatan pengguna tidak ada di registry dan tetap
+  memakai jalur lama.
+
+Label tahap yang ditampilkan ke pengguna (`AGENT_STAGE_LABELS` di
+`types/nawakai.ts`) jujur soal pekerjaan nyata: Analisis maksud,
+Koordinasi, Penyusunan rencana, Eksekusi jawaban/kode (satu eksekutor
+LLM), Pencarian web (tool), Konteks & memori, Pemeriksaan hasil, dan
+Antarmuka suara. Id peran internal dipertahankan untuk kompatibilitas
+payload/trace.
+
+Belum ada skill yang memakai `thinking_agent` sebagai mode bawaan; mode
+itu dipilih router untuk tugas analisis.

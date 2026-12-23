@@ -134,7 +134,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     id: 'skill-nawak-clone',
     name: 'Nawak Clone',
     shortDescription:
-      'Pipeline lengkap 11-tahap (Recon hingga Deploy) untuk menganalisis, membangun ulang, mengetes, rebranding, dan merilis aplikasi secara otomatis di latar belakang.',
+      'Panduan lengkap 11 aspek (Recon hingga Deploy) untuk menganalisis, membangun ulang, mengetes, rebranding, dan merilis aplikasi; aspek-aspek itu memandu satu eksekusi, bukan 11 tahap eksekusi terpisah.',
     fullDescription:
       'Menggabungkan seluruh 11 kapabilitas terstruktur dari Nawak Clone (Recon, Architect, Design, Build, Backend, Test, Diff, Entrepreneur, Brand, Launch, Deploy) menjadi satu mesin orkestrasi otomatis. Saat diaktifkan, setiap perintah Anda akan dieksekusi bertahap di latar belakang dari tahap pertama hingga selesai tanpa mengganggu layar aktif.',
     category: 'Coding & Development',
@@ -144,7 +144,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
       'Jalankan pipeline Nawak Clone lengkap: analisis arsitektur, bangun ulang antarmuka Material 3, uji alur, dan siapkan rilis produksi.',
     iconName: 'Layers',
     featured: true,
-    badge: '11 Tahap Otonom',
+    badge: '11 Aspek Panduan',
     subSkills: NAWAK_CLONE_SUBSKILLS,
   },
   {
@@ -417,4 +417,31 @@ export function getSkillRegistryEntry(
   skillId: string
 ): SkillRegistryEntry | undefined {
   return getSkillById(skillId);
+}
+
+export interface ActiveSkillDispatch {
+  skillId: string;
+  reasoningIntent: SkillReasoningIntent;
+  defaultExecutionMode: SkillExecutionMode;
+  templateSlug: string | null;
+  targetSurface: SkillItem['targetSurface'];
+}
+
+/**
+ * Metadata dispatch skill bawaan yang sedang aktif. Skill buatan pengguna
+ * dan id tak dikenal mengembalikan null agar jalur lama tidak berubah.
+ */
+export function resolveActiveSkillDispatch(
+  skillId?: string | null
+): ActiveSkillDispatch | null {
+  if (!skillId) return null;
+  const entry = getSkillById(skillId);
+  if (!entry) return null;
+  return {
+    skillId: entry.id,
+    reasoningIntent: entry.reasoningIntent,
+    defaultExecutionMode: entry.defaultExecutionMode,
+    templateSlug: entry.templateSlug,
+    targetSurface: entry.targetSurface,
+  };
 }
