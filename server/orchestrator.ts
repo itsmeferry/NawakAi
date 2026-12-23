@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { buildOptInMemoryBlock } from './memoryStore.ts';
-import { generateChatCompletion } from './omnirouteClient.ts';
+import { generateChatCompletion, type VisionImage } from './omnirouteClient.ts';
 import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
 import {
   detectCanvasLearningIntent,
@@ -65,6 +65,8 @@ export interface OrchestratorRunResult {
   output: string;
   citations?: Array<{ title: string; url: string; domain: string; snippet: string; verified: boolean }>;
   routeSource: string;
+  /** Gambar yang benar-benar dikirim ke penyedia vision (0 bila gagal). */
+  visionImageCount?: number;
   usedMemoryCount: number;
   appliedTemplateSlug?: string | null;
   trace: OrchestratorStepTrace[];
@@ -465,6 +467,8 @@ export async function runMultiAgentOrchestrator(params: {
   requiresApproval?: boolean;
   conversationHistory?: ConversationHistoryTurn[];
   activeProjectContext?: ActiveProjectContext | null;
+  /** Gambar lampiran tervalidasi untuk vision Specialist. */
+  images?: VisionImage[];
   onPhase?: (phase: 'orchestrator' | 'planner' | 'specialist' | 'qa') => void;
 }): Promise<OrchestratorRunResult> {
   const runId = `run_${crypto.randomUUID().slice(0, 10)}`;
@@ -577,6 +581,7 @@ export async function runMultiAgentOrchestrator(params: {
       systemInstruction: enrichedSystem.systemInstruction || undefined,
       comboTier: isReformatTask ? 'combo-structured' : 'combo-fast',
       templateSlug: enrichedSystem.appliedTemplateSlug,
+      images: params.images,
     });
     const cleanText = scrubInternalText(res.text);
     const fastQa = verifyOutput({ output: cleanText, intent, executionMode: mode });
@@ -613,6 +618,7 @@ export async function runMultiAgentOrchestrator(params: {
           ? fastFinal.output
           : `${fastFinal.output}${approvalSuffix}`,
       routeSource: res.routeSource,
+      visionImageCount: res.visionImageCount ?? 0,
       usedMemoryCount: memory.count,
       appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
       trace,
@@ -653,6 +659,7 @@ export async function runMultiAgentOrchestrator(params: {
 
   let output = '';
   let routeSource = 'local-safe';
+  let visionImageCount = 0;
   let citations: OrchestratorRunResult['citations'];
   let qaResult: ReturnType<typeof verifyOutput> = {
     approved: false,
@@ -712,9 +719,11 @@ export async function runMultiAgentOrchestrator(params: {
         systemInstruction: enrichedSystem.systemInstruction || undefined,
         comboTier: mode === 'thinking_agent' ? 'combo-structured' : 'combo-builder',
         templateSlug: enrichedSystem.appliedTemplateSlug,
+        images: params.images,
       });
       output = scrubInternalText(res.text);
       routeSource = res.routeSource;
+      visionImageCount = res.visionImageCount ?? visionImageCount;
       trace.push({
         agent: intent === 'studio' ? 'Studio Engineer' : 'Ngobrol Specialist',
         action:
@@ -752,6 +761,7 @@ export async function runMultiAgentOrchestrator(params: {
         prompt: `${params.prompt}\n\nJawab langsung dan ringkas (maksimal sekitar 300 kata), tetap terstruktur dengan langkah atau poin bernomor bila relevan.`,
         history: [],
         comboTier: 'combo-fast',
+        images: params.images,
       });
       trace.push({
         agent: 'Ngobrol Specialist',
@@ -762,6 +772,7 @@ export async function runMultiAgentOrchestrator(params: {
       if (retry.routeSource !== 'local-safe' && retry.text.trim()) {
         output = scrubInternalText(retry.text);
         routeSource = retry.routeSource;
+        visionImageCount = retry.visionImageCount ?? visionImageCount;
         qaResult = verifyOutput({ output, intent, executionMode: mode, citations });
       }
       break;
@@ -811,6 +822,7 @@ export async function runMultiAgentOrchestrator(params: {
         : `${finalized.output}${approvalSuffix}`,
     citations,
     routeSource,
+    visionImageCount,
     usedMemoryCount: memory.count,
     appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
     trace,

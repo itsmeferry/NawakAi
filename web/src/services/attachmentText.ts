@@ -3,6 +3,71 @@ import type { AttachmentItem } from '../types/nawakai';
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const MAX_EXTRACTED_CHARS_PER_FILE = 12_000;
 export const MAX_EXTRACTED_CHARS_TOTAL = 24_000;
+export const MAX_VISION_IMAGES = 4;
+export const MAX_VISION_IMAGE_BYTES = 4 * 1024 * 1024;
+const VISION_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+
+export interface VisionImagePayload {
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+}
+
+export interface SkippedVisionImage {
+  name: string;
+  reason: string;
+}
+
+/** Perkiraan byte terdekode dari data URL base64. */
+export function dataUrlApproxBytes(dataUrl: string): number {
+  const comma = dataUrl.indexOf(',');
+  if (comma < 0) return 0;
+  const b64 = dataUrl.slice(comma + 1).replace(/\s/g, '');
+  return Math.floor((b64.length * 3) / 4);
+}
+
+export function dataUrlMimeType(dataUrl: string): string {
+  const match = dataUrl.match(/^data:([^;,]+);base64,/i);
+  const mime = (match?.[1] || '').toLowerCase();
+  return mime === 'image/jpg' ? 'image/jpeg' : mime;
+}
+
+/**
+ * Pilih gambar lampiran yang layak dikirim ke penyedia vision
+ * (maks 4, maks ~4MB/gambar, format png/jpeg/webp/gif). Sisanya
+ * dilaporkan jujur agar prompt tidak mengklaim gambar terlihat.
+ * `dataUrlOverrides` dipakai hasil downscale per id lampiran.
+ */
+export function collectVisionImages(
+  attachments: AttachmentItem[],
+  dataUrlOverrides?: Map<string, string>
+): { images: VisionImagePayload[]; skipped: SkippedVisionImage[] } {
+  const images: VisionImagePayload[] = [];
+  const skipped: SkippedVisionImage[] = [];
+  for (const att of attachments) {
+    if (att.type !== 'image') continue;
+    const dataUrl = dataUrlOverrides?.get(att.id) || att.previewDataUrl || '';
+    if (!dataUrl.startsWith('data:')) {
+      skipped.push({ name: att.name, reason: 'data gambar tidak tersedia' });
+      continue;
+    }
+    if (images.length >= MAX_VISION_IMAGES) {
+      skipped.push({ name: att.name, reason: `melebihi batas ${MAX_VISION_IMAGES} gambar per pesan` });
+      continue;
+    }
+    const mimeType = dataUrlMimeType(dataUrl);
+    if (!VISION_MIME_TYPES.has(mimeType)) {
+      skipped.push({ name: att.name, reason: `format ${mimeType || 'tidak dikenal'} belum didukung untuk dibaca AI` });
+      continue;
+    }
+    if (dataUrlApproxBytes(dataUrl) > MAX_VISION_IMAGE_BYTES) {
+      skipped.push({ name: att.name, reason: 'ukuran gambar melebihi 4 MB' });
+      continue;
+    }
+    images.push({ name: att.name, mimeType, dataUrl });
+  }
+  return { images, skipped };
+}
 
 export type AttachmentExtractKind = 'text' | 'pdf' | 'docx' | 'xlsx' | 'image' | 'unsupported';
 
@@ -104,7 +169,10 @@ export async function extractAttachmentContent(file: File): Promise<AttachmentEx
  * (dengan batas total); yang tidak terbaca dinyatakan eksplisit agar model
  * tidak mengarang isi dokumen.
  */
-export function buildAttachmentPromptContext(attachments: AttachmentItem[]): string {
+export function buildAttachmentPromptContext(
+  attachments: AttachmentItem[],
+  options?: { visionIncludedNames?: ReadonlySet<string>; visionSkipped?: SkippedVisionImage[] }
+): string {
   if (attachments.length === 0) return '';
   let remaining = MAX_EXTRACTED_CHARS_TOTAL;
   const blocks: string[] = [];
@@ -119,9 +187,16 @@ export function buildAttachmentPromptContext(attachments: AttachmentItem[]): str
         `--- MULAI ISI ${header}${cut ? ' (sebagian, dipotong pada batas karakter)' : ''} ---\n${slice}\n--- AKHIR ISI ${att.name} ---`
       );
     } else if (att.type === 'image') {
-      blocks.push(
-        `${header}. Ini gambar; isi visualnya tidak disertakan dalam teks permintaan ini. Jangan mengarang isi gambar.`
-      );
+      if (options?.visionIncludedNames?.has(att.name)) {
+        blocks.push(
+          `${header}. Gambar ini DISERTAKAN dan dapat kamu lihat; jawab berdasarkan isi visualnya yang benar-benar terlihat, jangan mengarang detail yang tidak jelas.`
+        );
+      } else {
+        const skipped = options?.visionSkipped?.find((sk) => sk.name === att.name);
+        blocks.push(
+          `${header}. Ini gambar; isi visualnya TIDAK disertakan dalam permintaan ini${skipped ? ` (${skipped.reason})` : ''}. Kamu tidak melihat gambar ini. Jangan mengarang isinya; sampaikan jujur bila pengguna menanyakan isinya.`
+        );
+      }
     } else {
       blocks.push(
         `${header}. PENTING: isi berkas ini TIDAK tersedia dan TIDAK terbaca (${att.extractionNote || 'ekstraksi tidak tersedia'}). ` +

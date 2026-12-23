@@ -223,3 +223,39 @@ export async function shareMediaAsset(opts: {
   const copied = await copyTextSafely(resolved.startsWith('http') ? resolved : opts.title);
   return copied ? 'copied' : 'failed';
 }
+
+/**
+ * Kecilkan data URL gambar untuk vision: sisi terpanjang maks 1568px,
+ * JPEG kualitas 0.85 (PNG transparan dipertahankan bila sudah kecil).
+ * Gagal / bukan browser: kembalikan data URL asli.
+ */
+export async function downscaleDataUrlForVision(
+  dataUrl: string,
+  maxDimension = 1568
+): Promise<string> {
+  if (typeof document === 'undefined' || !dataUrl.startsWith('data:image/')) return dataUrl;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('load failed'));
+      el.src = dataUrl;
+    });
+    const w = img.naturalWidth || 0;
+    const h = img.naturalHeight || 0;
+    if (!w || !h) return dataUrl;
+    const scale = Math.min(1, maxDimension / Math.max(w, h));
+    // Sudah kecil: jangan encode ulang (hindari degradasi & kerja sia-sia).
+    if (scale === 1 && dataUrl.length < 1_500_000) return dataUrl;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const jpeg = canvas.toDataURL('image/jpeg', 0.85);
+    return jpeg.length < dataUrl.length ? jpeg : dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}

@@ -7,11 +7,126 @@ export interface OmniChatTurn {
   content: string;
 }
 
+/** Gambar lampiran untuk vision; dataBase64 tanpa prefix data:. */
+export interface VisionImage {
+  name?: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
+export interface SkippedVisionImage {
+  name: string;
+  reason: string;
+}
+
+export const MAX_VISION_IMAGES = 4;
+export const MAX_VISION_IMAGE_BYTES = 4 * 1024 * 1024;
+const VISION_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+
+export type OpenAiContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+
+export interface LlmMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string | OpenAiContentPart[];
+}
+
+/**
+ * Validasi gambar vision dari klien. Yang tidak lolos (format tidak
+ * didukung penyedia, >4MB, base64 rusak, melebihi 4 gambar) dilewati
+ * dengan alasan jujur — tidak pernah diklaim terlihat model.
+ */
+export function parseVisionImages(raw: unknown): {
+  images: VisionImage[];
+  skipped: SkippedVisionImage[];
+} {
+  const images: VisionImage[] = [];
+  const skipped: SkippedVisionImage[] = [];
+  if (!Array.isArray(raw)) return { images, skipped };
+  for (const item of raw) {
+    const name =
+      item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string'
+        ? ((item as { name: string }).name.trim().slice(0, 120) || 'gambar')
+        : 'gambar';
+    if (images.length >= MAX_VISION_IMAGES) {
+      skipped.push({ name, reason: `melebihi batas ${MAX_VISION_IMAGES} gambar per pesan` });
+      continue;
+    }
+    if (!item || typeof item !== 'object') {
+      skipped.push({ name, reason: 'data gambar tidak valid' });
+      continue;
+    }
+    const rec = item as { mimeType?: unknown; dataUrl?: unknown; dataBase64?: unknown };
+    let mimeType = typeof rec.mimeType === 'string' ? rec.mimeType.toLowerCase().trim() : '';
+    let dataBase64 = typeof rec.dataBase64 === 'string' ? rec.dataBase64.trim() : '';
+    if (!dataBase64 && typeof rec.dataUrl === 'string') {
+      const match = rec.dataUrl.trim().match(/^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/);
+      if (match) {
+        mimeType = mimeType || match[1].toLowerCase();
+        dataBase64 = match[2].replace(/\s/g, '');
+      }
+    }
+    if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
+    if (!VISION_MIME_TYPES.has(mimeType)) {
+      skipped.push({ name, reason: `format ${mimeType || 'tidak dikenal'} belum didukung untuk dibaca AI` });
+      continue;
+    }
+    if (!dataBase64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(dataBase64) || dataBase64.length % 4 !== 0) {
+      skipped.push({ name, reason: 'data gambar rusak' });
+      continue;
+    }
+    const approxBytes = Math.floor((dataBase64.length * 3) / 4);
+    if (approxBytes > MAX_VISION_IMAGE_BYTES) {
+      skipped.push({ name, reason: 'ukuran gambar melebihi 4 MB' });
+      continue;
+    }
+    images.push({ name, mimeType, dataBase64 });
+  }
+  return { images, skipped };
+}
+
+/** Pesan OpenAI-compatible: gambar ditempel ke pesan user terakhir. */
+export function buildVisionMessages(messages: OmniChatTurn[], images: VisionImage[]): LlmMessage[] {
+  if (images.length === 0) return messages;
+  const out: LlmMessage[] = messages.map((m) => ({ ...m }));
+  for (let i = out.length - 1; i >= 0; i -= 1) {
+    if (out[i].role === 'user') {
+      const text = typeof out[i].content === 'string' ? out[i].content : '';
+      out[i] = {
+        role: 'user',
+        content: [
+          { type: 'text', text },
+          ...images.map((img) => ({
+            type: 'image_url' as const,
+            image_url: { url: `data:${img.mimeType};base64,${img.dataBase64}` },
+          })),
+        ],
+      };
+      break;
+    }
+  }
+  return out;
+}
+
+/** Parts Gemini: teks prompt + inlineData per gambar. */
+export function buildGeminiVisionParts(
+  prompt: string,
+  images: VisionImage[]
+): Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> {
+  return [
+    { text: prompt },
+    ...images.map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.dataBase64 } })),
+  ];
+}
+
 export interface OmniChatResult {
   text: string;
   routeSource: 'omniroute' | 'gemini-fallback' | 'openai-fallback' | 'local-safe';
   model: string;
   latencyMs: number;
+  /** Jumlah gambar yang benar-benar dikirim ke penyedia vision yang menjawab. */
+  visionImageCount?: number;
 }
 
 export type LlmProvider = 'omniroute' | 'gemini-fallback' | 'openai-fallback';
@@ -154,6 +269,7 @@ export async function callGeminiTextWithFallback(params: {
   responseMimeType?: string;
   signal?: AbortSignal;
   perModelTimeoutMs?: number;
+  images?: VisionImage[];
 }): Promise<{ text: string; model: string }> {
   const ai = new GoogleGenAI({
     apiKey: params.apiKey,
@@ -173,7 +289,10 @@ export async function callGeminiTextWithFallback(params: {
       role: turn.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: turn.content.slice(0, idx === lastAssistantIdx ? 24000 : 8000) }],
     })),
-    { role: 'user', parts: [{ text: params.prompt.slice(0, 36000) }] },
+    {
+      role: 'user',
+      parts: buildGeminiVisionParts(params.prompt.slice(0, 36000), params.images ?? []),
+    },
   ];
 
   const perModelTimeoutMs = Math.max(1500, Math.min(20000, params.perModelTimeoutMs ?? 12000));
@@ -268,7 +387,7 @@ export interface LlmAttemptResult {
 export type OmniRouteAttemptResult = LlmAttemptResult;
 
 export async function callOmniRouteChatCompletion(params: {
-  messages: OmniChatTurn[];
+  messages: LlmMessage[];
   temperature: number;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -419,7 +538,7 @@ export async function callOmniRouteChatCompletion(params: {
 }
 
 export async function callOpenAiChatCompletion(params: {
-  messages: OmniChatTurn[];
+  messages: LlmMessage[];
   temperature: number;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -435,7 +554,7 @@ export async function callOpenAiChatCompletion(params: {
     };
   }
 
-  const effectiveTimeoutMs = Math.max(2000, Math.min(12000, params.timeoutMs ?? 8000));
+  const effectiveTimeoutMs = Math.max(2000, Math.min(30000, params.timeoutMs ?? 8000));
   let primaryErrorCode: string | null = null;
   let primaryErrorSummary: string | null = null;
   const recordPrimaryOpenAiError = (
@@ -574,11 +693,15 @@ export async function generateChatCompletion(params: {
   history?: OmniChatTurn[];
   comboTier?: string;
   templateSlug?: string | null;
+  /** Gambar lampiran tervalidasi; bila ada, jalur vision didahulukan. */
+  images?: VisionImage[];
 }): Promise<OmniChatResult> {
   const start = Date.now();
   const comboTier = params.comboTier || 'combo-fast';
   const temperature =
     comboTier === 'combo-builder' ? 0.35 : comboTier === 'combo-structured' ? 0.45 : 0.68;
+  const images = (params.images ?? []).slice(0, MAX_VISION_IMAGES);
+  const hasVision = images.length > 0;
 
   const messages: OmniChatTurn[] = [];
   if (params.systemInstruction?.trim()) {
@@ -599,47 +722,67 @@ export async function generateChatCompletion(params: {
     });
   });
   messages.push({ role: 'user', content: params.prompt.slice(0, 36000) });
+  const visionMessages = buildVisionMessages(messages, images);
 
-  // 1. Primary Execution Plane: OmniRoute Railway (nawak-auto -> groq/openai/gpt-oss-120b, <= 5s)
-  const omniOut = await callOmniRouteChatCompletion({
-    messages,
-    temperature,
-    timeoutMs: serverConfig.omniRouteTimeoutMs,
-  });
-  if (omniOut.ok && omniOut.text) {
-    const latencyMs = Date.now() - start;
+  const audit = async (
+    routeSource: LlmProvider,
+    model: string,
+    status: 'ok' | 'fallback' | 'error',
+    errorCode: string | null
+  ) => {
     await dataStore.addAuditLog({
       user_id: params.userId ?? null,
       job_id: params.jobId ?? null,
-      operation: 'chat.completion',
-      route_source: 'omniroute',
-      model_name: omniOut.model || serverConfig.omniRouteModel,
-      latency_ms: latencyMs,
-      status: 'ok',
-      error_code: null,
+      operation: hasVision ? 'chat.completion.vision' : 'chat.completion',
+      route_source: routeSource,
+      model_name: model,
+      latency_ms: Date.now() - start,
+      status,
+      error_code: errorCode,
       template_slug: params.templateSlug ?? null,
     });
-    return {
-      text: omniOut.text,
-      routeSource: 'omniroute',
-      model: omniOut.model || serverConfig.omniRouteModel,
-      latencyMs,
-    };
-  }
-  console.warn(
-    '[llm-router] OmniRoute chat gagal (code=%s), lanjut ke fallback Gemini API',
-    omniOut.errorCode || 'FAILED'
-  );
+  };
+  const done = (
+    text: string,
+    routeSource: OmniChatResult['routeSource'],
+    model: string
+  ): OmniChatResult => ({
+    text,
+    routeSource,
+    model,
+    latencyMs: Date.now() - start,
+    ...(hasVision ? { visionImageCount: images.length } : {}),
+  });
 
-  // 2. Secondary Fallback: Server-Side Gemini API (GEMINI_MODEL, default gemini-3.5-flash-lite)
-  const geminiKey = serverConfig.geminiApiKey;
-  if (geminiKey) {
+  const tryOmniRoute = async (): Promise<OmniChatResult | null> => {
+    const omniOut = await callOmniRouteChatCompletion({
+      messages: visionMessages,
+      temperature,
+      timeoutMs: serverConfig.omniRouteTimeoutMs,
+    });
+    if (omniOut.ok && omniOut.text) {
+      await audit('omniroute', omniOut.model || serverConfig.omniRouteModel, 'ok', null);
+      return done(omniOut.text, 'omniroute', omniOut.model || serverConfig.omniRouteModel);
+    }
+    console.warn(
+      '[llm-router] OmniRoute chat gagal (code=%s)',
+      omniOut.errorCode || 'FAILED'
+    );
+    return null;
+  };
+
+  const tryGemini = async (): Promise<OmniChatResult | null> => {
+    const geminiKey = serverConfig.geminiApiKey;
+    if (!geminiKey) {
+      console.warn('[llm-router] Gemini fallback dilewati (NOT_CONFIGURED)');
+      return null;
+    }
     // Jawaban terstruktur/panjang (Berpikir, Belajar, Kanvas, Studio)
-    // butuh waktu generate lebih lama; budget 12-15 dtk lama membuat
-    // Gemini timeout di tengah jawaban panjang lalu jatuh ke local-safe.
-    const geminiBudgetMs = comboTier === 'combo-fast' ? 15000 : 32000;
+    // dan vision butuh waktu generate lebih lama; budget 12-15 dtk lama
+    // membuat Gemini timeout di tengah jawaban lalu jatuh ke local-safe.
+    const structured = comboTier !== 'combo-fast' || hasVision;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), geminiBudgetMs);
+    const timer = setTimeout(() => controller.abort(), structured ? 32000 : 15000);
     try {
       const geminiResult = await callGeminiTextWithFallback({
         apiKey: geminiKey,
@@ -648,104 +791,82 @@ export async function generateChatCompletion(params: {
         history: params.history,
         temperature,
         signal: controller.signal,
-        perModelTimeoutMs: comboTier === 'combo-fast' ? 12000 : 28000,
+        perModelTimeoutMs: structured ? 28000 : 12000,
+        images,
       });
-      const latencyMs = Date.now() - start;
-      await dataStore.addAuditLog({
-        user_id: params.userId ?? null,
-        job_id: params.jobId ?? null,
-        operation: 'chat.completion',
-        route_source: 'gemini-fallback',
-        model_name: geminiResult.model,
-        latency_ms: latencyMs,
-        status: 'fallback',
-        error_code: null,
-        template_slug: params.templateSlug ?? null,
-      });
-      return {
-        text: geminiResult.text,
-        routeSource: 'gemini-fallback',
-        model: geminiResult.model,
-        latencyMs,
-      };
+      await audit('gemini-fallback', geminiResult.model, 'fallback', null);
+      return done(geminiResult.text, 'gemini-fallback', geminiResult.model);
     } catch (err) {
       const status = extractHttpStatus(err);
       const code = classifyLlmErrorCode(status, err);
-      const reason = sanitizeLogError(err);
       console.warn(
-        '[llm-router] Gemini fallback gagal (code=%s status=%s reason=%s), lanjut ke fallback OpenAI API',
+        '[llm-router] Gemini fallback gagal (code=%s status=%s reason=%s)',
         code,
         status ?? '-',
-        reason
+        sanitizeLogError(err)
       );
-      await dataStore.addAuditLog({
-        user_id: params.userId ?? null,
-        job_id: params.jobId ?? null,
-        operation: 'chat.completion',
-        route_source: 'gemini-fallback',
-        model_name: serverConfig.geminiFallbackModel,
-        latency_ms: Date.now() - start,
-        status: 'error',
-        error_code: code,
-        template_slug: params.templateSlug ?? null,
-      });
+      await audit('gemini-fallback', serverConfig.geminiFallbackModel, 'error', code);
+      return null;
     } finally {
       clearTimeout(timer);
     }
-  } else {
-    console.warn('[llm-router] Gemini fallback dilewati (NOT_CONFIGURED), lanjut ke fallback OpenAI API');
+  };
+
+  const tryOpenAi = async (): Promise<OmniChatResult | null> => {
+    const openAiOut = await callOpenAiChatCompletion({
+      messages: visionMessages,
+      temperature,
+      timeoutMs: hasVision ? 20000 : 8000,
+    });
+    if (openAiOut.ok && openAiOut.text) {
+      await audit(
+        'openai-fallback',
+        openAiOut.model || serverConfig.openaiFallbackModel,
+        'fallback',
+        null
+      );
+      return done(
+        openAiOut.text,
+        'openai-fallback',
+        openAiOut.model || serverConfig.openaiFallbackModel
+      );
+    }
+    console.warn(
+      '[llm-router] OpenAI fallback gagal (code=%s)',
+      openAiOut.errorCode || 'FAILED'
+    );
+    if (serverConfig.openaiApiKey) {
+      await audit(
+        'openai-fallback',
+        serverConfig.openaiFallbackModel,
+        'error',
+        openAiOut.errorCode || 'FAILED'
+      );
+    }
+    return null;
+  };
+
+  // Teks saja: OmniRoute -> Gemini -> OpenAI (seperti sebelumnya).
+  // Dengan gambar: Gemini (vision terbukti) -> OpenAI (image_url) ->
+  // OmniRoute (content parts OpenAI-compatible) terakhir, agar model
+  // teks-saja tidak menjawab seolah melihat gambar.
+  const order = hasVision
+    ? [tryGemini, tryOpenAi, tryOmniRoute]
+    : [tryOmniRoute, tryGemini, tryOpenAi];
+  for (const attempt of order) {
+    const result = await attempt();
+    if (result) return result;
   }
 
-  // 3. Tertiary Fallback: Official OpenAI API (OPENAI_API_KEY -> OPENAI_MODEL, default gpt-4o-mini)
-  const openAiOut = await callOpenAiChatCompletion({
-    messages,
-    temperature,
-    timeoutMs: 8000,
-  });
-  if (openAiOut.ok && openAiOut.text) {
-    const latencyMs = Date.now() - start;
-    await dataStore.addAuditLog({
-      user_id: params.userId ?? null,
-      job_id: params.jobId ?? null,
-      operation: 'chat.completion',
-      route_source: 'openai-fallback',
-      model_name: openAiOut.model || serverConfig.openaiFallbackModel,
-      latency_ms: latencyMs,
-      status: 'fallback',
-      error_code: null,
-      template_slug: params.templateSlug ?? null,
-    });
-    return {
-      text: openAiOut.text,
-      routeSource: 'openai-fallback',
-      model: openAiOut.model || serverConfig.openaiFallbackModel,
-      latencyMs,
-    };
-  }
-  console.warn(
-    '[llm-router] OpenAI fallback gagal (code=%s), kembali ke local-safe',
-    openAiOut.errorCode || 'FAILED'
-  );
-  if (serverConfig.openaiApiKey) {
-    await dataStore.addAuditLog({
-      user_id: params.userId ?? null,
-      job_id: params.jobId ?? null,
-      operation: 'chat.completion',
-      route_source: 'openai-fallback',
-      model_name: serverConfig.openaiFallbackModel,
-      latency_ms: Date.now() - start,
-      status: 'error',
-      error_code: openAiOut.errorCode || 'FAILED',
-      template_slug: params.templateSlug ?? null,
-    });
-  }
-
-  // 4. Honest service-unavailable status (no fake template answer boilerplate)
-  const latencyMs = Date.now() - start;
+  // Honest service-unavailable status (no fake template answer boilerplate).
+  // Untuk vision, tegaskan gambar belum terbaca — jangan mengarang isinya.
   return {
-    text: 'Maaf, koneksi ke server AI NawakAi belum dapat dijangkau saat ini. Periksa koneksi internet Anda lalu tekan "Coba lagi".',
+    text: hasVision
+      ? 'Maaf, gambar lampiranmu belum bisa dibaca saat ini karena layanan AI yang dapat melihat gambar sedang tidak terjangkau. Saya tidak akan menebak isinya. Periksa koneksi internet Anda lalu tekan "Coba lagi".'
+      : 'Maaf, koneksi ke server AI NawakAi belum dapat dijangkau saat ini. Periksa koneksi internet Anda lalu tekan "Coba lagi".',
     routeSource: 'local-safe',
     model: 'offline-safe',
-    latencyMs,
+    latencyMs: Date.now() - start,
+    ...(hasVision ? { visionImageCount: 0 } : {}),
   };
 }
