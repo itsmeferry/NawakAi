@@ -15,6 +15,8 @@ import {
   buildAttachmentPromptContext,
   capExtractedText,
   classifyAttachment,
+  collectVisionImages,
+  MAX_VISION_IMAGES,
   MAX_EXTRACTED_CHARS_PER_FILE,
   MAX_EXTRACTED_CHARS_TOTAL,
 } from '../services/attachmentText';
@@ -1625,5 +1627,48 @@ describe('attachment content extraction (step 1)', () => {
     assert.match(ctx, /TIDAK tersedia dan TIDAK terbaca/);
     assert.match(ctx, /Jangan mengarang/);
     assert.doesNotMatch(ctx, /MULAI ISI/);
+  });
+});
+
+describe('photo vision payload (step 3)', () => {
+  const img = (id: string, dataUrl: string): AttachmentItem => ({
+    id, name: `${id}.png`, type: 'image', sizeLabel: '1 MB',
+    previewSummary: 'image/png', previewDataUrl: dataUrl,
+    extractionStatus: 'not_applicable',
+  });
+  const tiny = 'data:image/png;base64,iVBORw==';
+
+  it('collects valid images, caps at 4, skips unsupported/oversize honestly', () => {
+    const atts = [
+      ...Array.from({ length: MAX_VISION_IMAGES + 1 }, (_, i) => img(`f${i}`, tiny)),
+      img('heic', 'data:image/heic;base64,iVBORw=='),
+      img('big', `data:image/png;base64,${'A'.repeat(6_000_000)}`),
+      { id: 'd', name: 'a.txt', type: 'doc' as const, sizeLabel: '1 KB', previewSummary: 'text/plain' },
+    ];
+    const { images, skipped } = collectVisionImages(atts);
+    assert.equal(images.length, MAX_VISION_IMAGES);
+    assert.equal(images[0].mimeType, 'image/png');
+    assert.equal(skipped.length, 3);
+    assert.match(skipped[0].reason, /batas 4 gambar/);
+  });
+
+  it('prompt context says included image can be seen, skipped cannot', () => {
+    const atts = [img('kucing', tiny), img('besar', tiny)];
+    const ctx = buildAttachmentPromptContext(atts, {
+      visionIncludedNames: new Set(['kucing.png']),
+      visionSkipped: [{ name: 'besar.png', reason: 'ukuran gambar melebihi 4 MB' }],
+    });
+    assert.match(ctx, /kucing\.png[\s\S]*DISERTAKAN dan dapat kamu lihat/);
+    assert.match(ctx, /besar\.png[\s\S]*TIDAK disertakan[\s\S]*melebihi 4 MB/);
+    assert.match(ctx, /Jangan mengarang isinya/);
+  });
+
+  it('downscaled override wins over original preview', () => {
+    const { images } = collectVisionImages(
+      [img('asli', `data:image/png;base64,${'A'.repeat(6_000_000)}`)],
+      new Map([['asli', 'data:image/jpeg;base64,/9j/']])
+    );
+    assert.equal(images.length, 1);
+    assert.equal(images[0].mimeType, 'image/jpeg');
   });
 });

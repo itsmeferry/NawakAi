@@ -28,7 +28,11 @@ import {
   registerJobExecutor,
   retryJob,
 } from './jobQueue.ts';
-import { generateChatCompletion, getLlmDiagnostics } from './omnirouteClient.ts';
+import {
+  generateChatCompletion,
+  getLlmDiagnostics,
+  parseVisionImages,
+} from './omnirouteClient.ts';
 import {
   enrichSystemInstructionWithSuggestion,
   getPromptTemplateBySlug,
@@ -243,6 +247,23 @@ async function resolveAutoTemplate(params: {
     intent: params.intent,
     surface: params.surface,
   });
+}
+
+
+/** Gambar vision dari body + catatan jujur untuk yang dilewati validasi. */
+function visionFromBody(body: unknown): {
+  images: ReturnType<typeof parseVisionImages>['images'];
+  skippedNote: string;
+  skippedCount: number;
+} {
+  const raw = (body as { images?: unknown } | null)?.images;
+  const { images, skipped } = parseVisionImages(raw);
+  const skippedNote = skipped.length
+    ? `\n\n[Catatan lampiran gambar: ${skipped
+        .map((sk) => `${sk.name} tidak disertakan (${sk.reason})`)
+        .join('; ')}. Jangan mengarang isi gambar yang tidak disertakan.]`
+    : '';
+  return { images, skippedNote, skippedCount: skipped.length };
 }
 
 export function createBffRouter(): express.Router {
@@ -640,13 +661,15 @@ export function createBffRouter(): express.Router {
       query: prompt,
       enabled: req.body?.options?.useMemory === true,
     });
+    const vision = visionFromBody(req.body);
     const effectivePrompt = isReformatTask
       ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
-      : `${prompt}${memory.block}`;
+      : `${prompt}${memory.block}${vision.skippedNote}`;
 
     const result = await generateChatCompletion({
       userId: req.auth?.sub,
       prompt: effectivePrompt,
+      images: vision.images,
       systemInstruction: enriched.systemInstruction || undefined,
       history,
       comboTier: isReformatTask
@@ -705,13 +728,15 @@ export function createBffRouter(): express.Router {
         query: prompt,
         enabled: req.body?.options?.useMemory === true,
       });
+      const vision = visionFromBody(req.body);
       const effectivePrompt = isReformatTask
         ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
-        : `${prompt}${memory.block}`;
+        : `${prompt}${memory.block}${vision.skippedNote}`;
 
       const result = await generateChatCompletion({
         userId: req.auth?.sub,
         prompt: effectivePrompt,
+        images: vision.images,
         systemInstruction: enriched.systemInstruction || undefined,
         history: Array.isArray(req.body?.history) ? req.body.history : [],
         comboTier: isReformatTask
@@ -1427,9 +1452,11 @@ export function createBffRouter(): express.Router {
     );
     const activeProjectContext = sanitizeActiveProjectContext(req.body?.activeProjectContext);
     const dispatch = parseOrchestratorDispatch(req.body);
+    const vision = visionFromBody(req.body);
     const result = await runMultiAgentOrchestrator({
+      images: vision.images,
       userId: req.auth?.sub || 'anon-preview',
-      prompt,
+      prompt: `${prompt}${vision.skippedNote}`,
       requestedMode,
       executionMode,
       reasoningIntent:
@@ -1496,9 +1523,11 @@ export function createBffRouter(): express.Router {
     const activeProjectContext = sanitizeActiveProjectContext(req.body?.activeProjectContext);
     try {
       const dispatch = parseOrchestratorDispatch(req.body);
+      const vision = visionFromBody(req.body);
       const result = await runMultiAgentOrchestrator({
+        images: vision.images,
         userId: req.auth?.sub || 'anon-preview',
-        prompt,
+        prompt: `${prompt}${vision.skippedNote}`,
         requestedMode,
         executionMode,
         options: dispatch.options,

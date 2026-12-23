@@ -1,4 +1,5 @@
-import { buildAttachmentPromptContext } from './attachmentText';
+import { buildAttachmentPromptContext, collectVisionImages } from './attachmentText';
+import { downscaleDataUrlForVision } from '../utils/imageEncoding';
 import { Capacitor } from '@capacitor/core';
 import type {
   ArtifactSummary,
@@ -755,7 +756,25 @@ export async function sendChatViaOmniRoute(params: {
   const decision = ngobrolRoute.decision;
   const skillDispatch = ngobrolRoute.skillDispatch;
 
-  const attachmentContext = buildAttachmentPromptContext(attachments);
+  // Vision: kecilkan foto besar lalu pilih yang layak (maks 4, ~4MB).
+  // Mode gambar/video memakai foto sebagai referensi media, bukan vision chat.
+  const wantsMediaReference =
+    params.toolMode === 'image' || params.toolMode === 'video';
+  const visionOverrides = new Map<string, string>();
+  if (!wantsMediaReference) {
+    for (const att of attachments) {
+      if (att.type === 'image' && att.previewDataUrl) {
+        visionOverrides.set(att.id, await downscaleDataUrlForVision(att.previewDataUrl));
+      }
+    }
+  }
+  const vision = wantsMediaReference
+    ? { images: [], skipped: [] }
+    : collectVisionImages(attachments, visionOverrides);
+  const attachmentContext = buildAttachmentPromptContext(attachments, {
+    visionIncludedNames: new Set(vision.images.map((img) => img.name)),
+    visionSkipped: vision.skipped,
+  });
   const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
 
   const safeHistory = (params.history ?? []).slice(-14);
@@ -781,6 +800,7 @@ export async function sendChatViaOmniRoute(params: {
           activeAgents: ngobrolDispatch.payload.activeAgents,
           requiresApproval: ngobrolDispatch.payload.requiresApproval,
           options: ngobrolDispatch.payload.options,
+          images: vision.images,
         },
         params.signal
       );
@@ -1234,6 +1254,7 @@ export async function sendChatViaOmniRoute(params: {
         // Chat ringan memakai memori opt-in yang sama dengan Mode Berpikir;
         // tamu/consent mati tetap ditolak di server.
         options: lightChatMemoryOptions(memoryOptIn),
+        images: vision.images,
         signal: params.signal,
       });
       if (bffRes.text && bffRes.routeSource !== 'local-safe') {

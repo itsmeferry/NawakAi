@@ -106,6 +106,7 @@ export interface BffOrchestratorResult {
   citations?: BffCitation[];
   routeSource: string;
   usedMemoryCount: number;
+  visionImageCount?: number;
   appliedTemplateSlug?: string | null;
   requiresApproval?: boolean;
   activeAgents?: string[];
@@ -690,8 +691,17 @@ export const bffClient = {
     surface?: 'NGOBROL' | 'STUDIO';
     /** Memori opt-in untuk chat ringan; server tetap memeriksa consent. */
     options?: { useMemory?: boolean };
+    /** Gambar lampiran untuk vision (maks 4, server memvalidasi ulang). */
+    images?: Array<{ name: string; mimeType: string; dataUrl: string }>;
     signal?: AbortSignal;
-  }): Promise<{ text: string; routeSource: string; model: string; latencyMs: number; usedMemoryCount?: number }> {
+  }): Promise<{
+    text: string;
+    routeSource: string;
+    model: string;
+    latencyMs: number;
+    usedMemoryCount?: number;
+    visionImageCount?: number;
+  }> {
     const { signal, ...payload } = params;
     return bffRequest(
       '/chat/completions',
@@ -716,6 +726,7 @@ export const bffClient = {
       requiresApproval?: boolean;
       options?: { useMemory?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
       activeProjectContext?: unknown;
+      images?: Array<{ name: string; mimeType: string; dataUrl: string }>;
     },
     signal?: AbortSignal
   ): Promise<BffOrchestratorResult> {
