@@ -301,20 +301,18 @@ async function generateViaCloudflare(params: {
   }
 
   try {
+    // flux-1-schnell schema only accepts prompt/steps/seed; width/height/num_steps -> HTTP 400.
     return await runCfModel(defaultModel, {
       prompt: params.prompt.slice(0, 1200),
-      width: params.dimensions.width,
-      height: params.dimensions.height,
-      steps: 6,
+      steps: 4,
     });
   } catch (err) {
     if (err instanceof ImageGenerationError && err.statusCode === 400) {
       console.warn(
-        `[imagePipeline] Cloudflare ${defaultModel} HTTP 400 with width/height; retrying with minimal num_steps payload`
+        `[imagePipeline] Cloudflare ${defaultModel} HTTP 400 with width/height; retrying with prompt-only payload`
       );
       return await runCfModel(defaultModel, {
         prompt: params.prompt.slice(0, 1200),
-        num_steps: 4,
       });
     }
     throw err;

@@ -26,6 +26,12 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.47-beta] - 2026-12-23
+
+### Fixed
+- **Payload Cloudflare flux-1-schnell diperbaiki** berdasarkan error live produksi: skema model hanya menerima `prompt`/`steps`/`seed`, sehingga `width`/`height` dan retry `num_steps` ditolak HTTP 400. Generate kini mengirim `prompt` + `steps: 4`, retry prompt-saja.
+- **Riset Bing RSS memakai locale Indonesia** (`cc=ID&setlang=id-ID&mkt=id-ID`) agar hasil dari server luar negeri tetap relevan untuk kueri Indonesia.
+
 ## [0.11.46-beta] - 2026-12-23
 
 ### Fixed
