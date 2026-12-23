@@ -1,6 +1,8 @@
-# NawakAi — Phase 1 Interactive Prototype
+# NawakAi — Web Client
 
-UI/UX foundation prototype for **NawakAi**, combining **NawakNgobrol**, **NawakStudio**, and **NawakVoice** with a shared local task context and deterministic preview router.
+Unified web client for **NawakAi**: a single codebase that powers the Web PWA and, wrapped by Capacitor, the Android app. It combines **NawakNgobrol**, **NawakStudio**, and **NawakVoice** with shared conversation/task state, the client-side intent/workflow routers, and the skill registry.
+
+Text chat, Mode Berpikir (`thinking_agent`), image, research, PDF, and Studio requests go through the production BFF (`https://nawakai.onrender.com`); no provider API keys live in this client. Local state (conversations, settings, library) persists on-device via `localStorage` + IndexedDB.
 
 ## Run Locally
 
@@ -9,16 +11,20 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. Note: `npm run dev`/`npm run start` run the legacy local preview server (`server.ts` in this folder); the canonical production BFF is the repository-root `server.ts`.
 
-## Verify Typecheck & Production Build
+## Verify Typecheck, Tests & Production Build
 
 ```bash
 npm run lint
+npm test
 npm run build
 ```
 
-## Phase 1 Scope Notes
+## Sync to Android
 
-- All responses, builds, and voice flows run in **local preview/demo mode** (`localStorage` persistence).
-- No live LLM gateway, shell execution, APK signing, or always-on microphone capture is enabled in Phase 1.
+```bash
+npm run cap:sync
+```
+
+Then build the Android app via Android Studio or Gradle (`:app:assembleDebug` / `:app:assembleRelease`), or let GitHub Actions (`android-ci.yml`) build and publish the APK on push to `main`.

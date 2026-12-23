@@ -1,6 +1,6 @@
 {
   "name": "NawakAi",
-  "description": "Personal AI work operating system combining NawakNgobrol, NawakStudio, and NawakVoice in a Phase 1 interactive UI/UX foundation.",
+  "description": "Personal AI work operating system combining NawakNgobrol, NawakStudio, and NawakVoice in one unified web and Android client.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

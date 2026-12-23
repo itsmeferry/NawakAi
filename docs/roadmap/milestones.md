@@ -1,32 +1,39 @@
-# NawakAi v4 Brand Asset Integration
+# Delivery Milestones — NawakAi
 
-The source package is the user-provided `NawakAi-v4-Launcher-and-Dynamic-Mascot-Pack.zip`.
+Dokumen ini mencatat capaian NawakAi yang sudah terverifikasi, per tahap. Pekerjaan yang belum selesai ada di [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md); riwayat versi lengkap ada di [CHANGELOG.md](../../CHANGELOG.md).
 
-## Required Android resource mapping
+Status saat dokumen ini diperbarui: **v0.11.47-beta / Build 80** (2026-12-23).
 
-Copy the package's `03-android-res/` contents into:
+## Fondasi (Phase 0–7, selesai)
 
-`app/src/main/res/`
+- **Phase 0** — Audit repository & Parity Lock.
+- **Phase 1** — Fondasi UI Material 3 Expressive, shell Android 17 (API 37), klien web/PWA/Capacitor satu codebase. Backlog historisnya diarsipkan di [phase-1-implementation-backlog.md](phase-1-implementation-backlog.md) (selesai di v0.10.13-beta).
+- **Phase 2** — Backend foundation: BFF produksi di Render (`https://nawakai.onrender.com`), Supabase DB/Auth/Storage, gateway client.
+- **Phase 3** — NawakNgobrol: chat, lampiran, skill `@mention`, dikte suara.
+- **Phase 4** — NawakStudio: workspace project, builder, handoff.
+- **Phase 5** — NawakVoice: streaming TTS, barge-in VAD, persona suara, kontrol Android 17 (di kode; uji HP fisik menyeluruh masih tersisa).
+- **Phase 6** — Agen & Nawak Clone: orchestrator server, katalog skill/MCP.
+- **Phase 7** — CI/CD: GitHub Actions membangun & merilis APK, OTA updater di aplikasi, versioning permanen ([VERSIONING.md](../../VERSIONING.md)).
 
-This includes:
-- `mipmap-mdpi` through `mipmap-xxxhdpi`
-- `mipmap-anydpi-v26` adaptive icon XML
-- `drawable-nodpi/nawakai_v4_mascot_monochrome.png`
-- `drawable-nodpi/nawakai_v4_mascot_tintable.png`
-- `values/nawakai_v4_palette.xml`
+Backend dan orkestrasi produksi (BFF Control Plane, dokumen/gambar/riset server-side, sandbox build Studio, approval gate, push FCM, audit keamanan) dibangun di atas fondasi ini dalam gelombang-gelombang berikutnya.
 
-The adaptive icon references the supplied foreground, background and monochrome layers. Keep the background token at `#181818`.
+## Mesin penalaran & skill registry (2026-12-23, PR #25–#33)
 
-## In-app mascot integration
+- **Skill registry tunggal** (PR #25) — 14 skill bawaan satu sumber kebenaran dengan metadata intent/mode/template.
+- **Mode Berpikir `thinking_agent`** (PR #26, #29) — mode penalaran di antara `fast_agent` dan `agentic_full`, terpicu `@Berpikir`/perbandingan/keputusan/hitungan, terhubung end-to-end dari NawakNgobrol ke orchestrator BFF.
+- **Verifier + eval terstruktur** (PR #27, #28) — QA Reviewer memeriksa kredensial, placeholder, sitasi, dan struktur; eval mencakup 10 intent, 3 mode, dan kasus verifier.
+- **Conditional planner + satu transport teks** (PR #30, #31) — chat ringan cukup 1 panggilan LLM; teks Ngobrol satu jalur lewat BFF `/chat/completions`.
+- **Label tahap jujur + registry runtime** (PR #32) — "Gunakan Skill" benar-benar mengarahkan pesan berikutnya; label agen menampilkan tahap nyata.
+- **Memori pribadi opt-in** (PR #33) — toggle Privasi mati secara bawaan, CRUD + hapus semua, migrasi Supabase `005_user_memory.sql` sudah dijalankan owner.
+- Rilis **v0.11.44-beta / Build 77** (PR #34) dan **v0.11.45-beta / Build 78** (PR #35, `@Berpikir` di popover `@mention`).
 
-The package's `04-integration-code-and-preview/NawakAiV4DynamicMascot.kt` provides the reference Compose implementation. It uses `nawakai_v4_mascot_tintable` with `BlendMode.Modulate` and animated theme color stops.
+## Keandalan media & riset (2026-12-23, PR #36–#37)
 
-The palette JSON defines 15 solid and gradient themes. Use Sky Cyan as the initial default; expose palette choice later under Appearance.
+- **Fallback gambar berantai** Cloudflare → OmniRoute → Gemini → OpenAI dengan pesan error jujur per provider (PR #36, v0.11.46-beta).
+- **Akar masalah gambar Cloudflare diperbaiki** (PR #37, v0.11.47-beta): skema flux-1-schnell hanya menerima `prompt`/`steps`/`seed`. Terverifikasi live: generate gambar HTTP 201 via Cloudflare.
+- **Fallback riset Bing RSS** tanpa kunci API dengan sitasi asli dan locale Indonesia (PR #36–#37). Terverifikasi live: `@RisetWeb` menjawab dengan 5 sitasi sumber Indonesia.
+- Audit `@skill` produksi: 7 dari 8 sehat; hanya `@BuatVideo` yang belum punya provider render.
 
-## Source preservation
+## Belum tercapai
 
-Keep the original package intact as the source of truth. Do not redraw, recompress destructively, rename source assets or replace the supplied mascot with a generic icon.
-
-## Import status
-
-The ZIP was located and inspected in the ChatGPT conversation. The GitHub connector used for this implementation supports UTF-8 text writes and Git blob writes, but it does not expose a direct binary file-upload path from the mounted conversation attachment. Therefore the original PNG files are **not yet committed** by this step. Do not treat this guide as proof that binary assets have been imported. Complete the binary transfer before release by committing the exact files listed above and validating adaptive/monochrome rendering on device.
+Lihat [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md): provider render video, aktivasi akun upstream OmniRoute (atau gateway sendiri), migrasi 004 untuk share links permanen, uji HP fisik menyeluruh, dan Play Store signing/publikasi.
