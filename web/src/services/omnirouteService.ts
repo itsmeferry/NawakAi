@@ -780,6 +780,7 @@ export async function sendChatViaOmniRoute(params: {
           prompt: enrichedPrompt,
           mode: 'ngobrol',
           executionMode: ngobrolDispatch.payload.executionMode,
+          intent: ngobrolDispatch.payload.intent,
           conversationHistory: safeHistory,
           activeAgents: ngobrolDispatch.payload.activeAgents,
           requiresApproval: ngobrolDispatch.payload.requiresApproval,

@@ -524,8 +524,9 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
 
 
   // 6. Cakupan intent penalaran (10 intent) — deterministik, luring.
-  // Intent canvas & learning dipilih lewat skill aktif, sesuai jalur
-  // registry skill; intent lain dikenali dari bunyi permintaannya.
+  // Semua intent dikenali dari bunyi permintaannya, termasuk
+  // canvas/learning yang kini diproduksi heuristik (presedensi:
+  // eksplisit > media/riset > canvas/learning kuat > berpikir > ringan).
   const intentCases: Array<{
     intent: ReasoningIntent;
     prompt: string;
@@ -539,8 +540,8 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
     { intent: 'summarize', prompt: 'Ringkas catatan rapat berikut ini' },
     { intent: 'studio', prompt: 'Buatkan website toko kopi sederhana' },
     { intent: 'task_plan', prompt: 'Buat checklist rencana belajar 7 hari' },
-    { intent: 'canvas', prompt: 'Tulis draf surat undangan resmi', activeSkill: 'canvas' },
-    { intent: 'learning', prompt: 'Ajarkan dasar pecahan untuk pemula', activeSkill: 'learning' },
+    { intent: 'canvas', prompt: 'Tulis draf surat undangan resmi' },
+    { intent: 'learning', prompt: 'Ajarkan dasar pecahan untuk pemula' },
   ];
   for (const intentCase of intentCases) {
     const plan = heuristicPlan({

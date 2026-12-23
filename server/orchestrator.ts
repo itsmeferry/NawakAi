@@ -3,6 +3,7 @@ import { retrieveOptInMemories } from './memoryStore.ts';
 import { generateChatCompletion } from './omnirouteClient.ts';
 import { enrichSystemInstructionWithSuggestion } from './promptEngine.ts';
 import {
+  detectCanvasLearningIntent,
   hasRegionalOrWalikanMarkers,
   isReformatOrCopyRequest,
   normalizeRegionalAndTypoPrompt,
@@ -345,14 +346,14 @@ export function hasThinkingCues(text: string): boolean {
 
 export function detectModeLocally(prompt: string, requestedMode?: string): {
   mode: ExecutionMode;
-  intent: 'ngobrol' | 'studio' | 'research' | 'voice';
+  intent: 'ngobrol' | 'studio' | 'research' | 'voice' | 'canvas' | 'learning';
 } {
   const normalized = normalizeRegionalAndTypoPrompt(prompt);
   const lower = normalized.toLowerCase();
   if (requestedMode === 'voice') return { mode: 'fast_agent', intent: 'voice' };
   if (
     requestedMode === 'research' ||
-    /(riset mendalam|cari di web|carikan\s+(?:info|informasi|wisata|tempat|berita|referensi)|sumber terbaru|referensi valid|bandingkan berita|@risetweb)/.test(
+    /(riset mendalam|riset\b|berita terbaru|cari di web|carikan\s+(?:info|informasi|wisata|tempat|berita|referensi)|sumber terbaru|referensi valid|bandingkan berita|@risetweb)/.test(
       lower
     )
   ) {
@@ -365,6 +366,16 @@ export function detectModeLocally(prompt: string, requestedMode?: string): {
     )
   ) {
     return { mode: 'agentic_full', intent: 'studio' };
+  }
+  // Presedensi: riset/Studio eksplisit di atas, lalu canvas/learning
+  // kuat (lantai thinking_agent: butuh struktur + QA loop, tanpa tool
+  // agentik), learning lemah tetap cepat, lalu isyarat berpikir.
+  const canvasLearning = detectCanvasLearningIntent(lower);
+  if (canvasLearning) {
+    return {
+      mode: canvasLearning.strong ? 'thinking_agent' : 'fast_agent',
+      intent: canvasLearning.intent,
+    };
   }
   if (hasThinkingCues(lower)) {
     return { mode: 'thinking_agent', intent: 'ngobrol' };
@@ -424,9 +435,9 @@ export function sanitizeActiveAgents(raw: unknown): string[] | undefined {
 export function resolveExecutionModeFloor(params: {
   clientMode?: ExecutionMode;
   localMode: ExecutionMode;
-  localIntent: 'ngobrol' | 'studio' | 'research' | 'voice';
+  localIntent: 'ngobrol' | 'studio' | 'research' | 'voice' | 'canvas' | 'learning';
   highImpact?: boolean;
-}): { mode: ExecutionMode; intent: 'ngobrol' | 'studio' | 'research' | 'voice' } {
+}): { mode: ExecutionMode; intent: 'ngobrol' | 'studio' | 'research' | 'voice' | 'canvas' | 'learning' } {
   const { clientMode, localMode, localIntent } = params;
   if (clientMode === 'nawak_clone_11_stage') {
     return { mode: 'nawak_clone_11_stage', intent: 'studio' };
@@ -446,6 +457,8 @@ export async function runMultiAgentOrchestrator(params: {
   userId: string;
   prompt: string;
   requestedMode?: 'ngobrol' | 'studio' | 'research' | 'voice';
+  /** Intent penalaran dari planner/klien (canvas/learning diteruskan, tidak dibuang). */
+  reasoningIntent?: string;
   executionMode?: ExecutionMode;
   options?: { useMemory?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
   activeAgents?: string[];
@@ -467,12 +480,20 @@ export async function runMultiAgentOrchestrator(params: {
   const highImpact = hasHighImpactCues(params.prompt);
   const requiresApproval = Boolean(params.requiresApproval) || highImpact;
   const activeAgents = sanitizeActiveAgents(params.activeAgents);
-  const { mode, intent } = resolveExecutionModeFloor({
+  const floor = resolveExecutionModeFloor({
     clientMode: params.executionMode,
     localMode: localDetect.mode,
     localIntent: localDetect.intent,
     highImpact,
   });
+  const mode = floor.mode;
+  // Intent canvas/learning dari planner/klien diteruskan bila deteksi
+  // lokal hanya melihat ngobrol; riset/Studio lokal tetap menang.
+  const intent =
+    floor.intent === 'ngobrol' &&
+    (params.reasoningIntent === 'canvas' || params.reasoningIntent === 'learning')
+      ? params.reasoningIntent
+      : floor.intent;
   const editIntent: StudioEditIntent | undefined =
     intent === 'studio'
       ? classifyStudioEditIntent(params.prompt, sanitizedProjectCtx)
@@ -505,7 +526,7 @@ export async function runMultiAgentOrchestrator(params: {
       ? null
       : await pickBestAutoTemplate({
           prompt: params.prompt,
-          intent: intent === 'studio' ? 'studio' : intent === 'research' ? 'research' : 'chat',
+          intent: intent === 'studio' ? 'studio' : intent === 'research' ? 'research' : intent === 'canvas' ? 'canvas' : intent === 'learning' ? 'learning' : 'chat',
           surface: intent === 'studio' ? 'STUDIO' : 'NGOBROL',
         });
 
@@ -673,8 +694,12 @@ export async function runMultiAgentOrchestrator(params: {
               editIntent: editIntent || 'CREATE_NEW',
               isQaRetry: loopsUsed > 1,
             })
-          : mode === 'thinking_agent'
-            ? `${params.prompt}${memoryBlock}\n\n[MODE BERPIKIR]\nPecah masalahnya, bandingkan alternatif yang relevan, periksa hitungan dan asumsi, lalu simpulkan dengan rekomendasi yang jelas. Bedakan fakta, perkiraan, dan opini. Jangan mengarang sumber atau angka.${
+          : intent === 'canvas'
+            ? `${params.prompt}${memoryBlock}\n\n[MODE CANVAS]\nSusun draf dokumen lengkap yang siap diedit: kerangka jelas, isi terstruktur per bagian. Tandai data yang belum diketahui dengan [isi: ...], jangan mengarang fakta.${loopsUsed > 1 ? '\n[Perbaikan QA: Lengkapi struktur dokumen.]' : ''}`
+            : intent === 'learning'
+              ? `${params.prompt}${memoryBlock}\n\n[MODE BELAJAR]\nAjarkan bertahap: konsep inti, contoh konkret, kesalahan umum, lalu latihan atau cek pemahaman singkat.${loopsUsed > 1 ? '\n[Perbaikan QA: Perjelas penjelasan dan contoh.]' : ''}`
+              : mode === 'thinking_agent'
+                ? `${params.prompt}${memoryBlock}\n\n[MODE BERPIKIR]\nPecah masalahnya, bandingkan alternatif yang relevan, periksa hitungan dan asumsi, lalu simpulkan dengan rekomendasi yang jelas. Bedakan fakta, perkiraan, dan opini. Jangan mengarang sumber atau angka.${
                 loopsUsed > 1 ? '\n[Perbaikan QA: Lengkapi analisis dan pertegas kesimpulan.]' : ''
               }`
             : `${params.prompt}${memoryBlock}${

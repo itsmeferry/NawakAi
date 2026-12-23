@@ -125,6 +125,35 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     is_custom: true,
   },
 
+  {
+    id: 'seed-ngobrol-draf-dokumen',
+    slug: 'nawak-draf-dokumen',
+    act_title: 'Penulis Draf Dokumen',
+    pill_label: 'Draf Dokumen',
+    surface: 'NGOBROL',
+    category: 'writing',
+    prompt_body:
+      'Susun draf dokumen lengkap yang siap diedit pengguna: judul/kerangka jelas, isi terstruktur per bagian, bahasa Indonesia formal yang lugas. Tandai bagian yang butuh data dari pengguna dengan [isi: ...] daripada mengarang fakta.',
+    starter_text: 'Tulis draf dokumen tentang: ',
+    icon: 'file-text',
+    is_featured: false,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-belajar-bertahap',
+    slug: 'nawak-belajar-bertahap',
+    act_title: 'Tutor Belajar Bertahap',
+    pill_label: 'Belajar Bertahap',
+    surface: 'NGOBROL',
+    category: 'learning',
+    prompt_body:
+      'Ajarkan topik pengguna bertahap dari konsep inti: penjelasan singkat, contoh konkret, kesalahan umum, lalu 2-3 latihan atau pertanyaan cek pemahaman. Sesuaikan tingkat kesulitan dengan yang diminta pengguna.',
+    starter_text: 'Ajarkan saya tentang: ',
+    icon: 'graduation-cap',
+    is_featured: false,
+    is_custom: true,
+  },
+
   // STUDIO (6 curated Indonesian pills)
   {
     id: 'seed-studio-buat-webapp',
