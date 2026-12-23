@@ -6,7 +6,7 @@ import type {
   RoutingResult,
 } from '../types/nawakai';
 
-export type ExecutionMode = 'fast_agent' | 'agentic_full';
+export type ExecutionMode = 'fast_agent' | 'thinking_agent' | 'agentic_full';
 export type InputChannel = 'chat' | 'voice' | 'studio';
 export type NawakAgentRole = AgentRole;
 
@@ -31,7 +31,7 @@ export interface BffDispatchPayload {
   stream: true;
   options: {
     useMemory: boolean;
-    maxAgentLoops: 1 | 5;
+    maxAgentLoops: 1 | 3 | 5;
     preferLowLatency: boolean;
   };
 }
@@ -103,6 +103,26 @@ const AMBIGUOUS_PATTERNS = [
   /^(bantu saya|help me|tolong|halo|hi|test|cek|mulai|apa saja|\?+)$/i,
 ];
 
+/**
+ * Isyarat Mode Berpikir (`thinking_agent`): tugas analisis yang butuh
+ * penalaran lebih dalam tanpa eksekusi tool panjang — perbandingan,
+ * keputusan, hitungan, dan pertimbangan risiko/manfaat. Daftar ini
+ * harus selaras dengan `THINKING_CUE_PATTERNS` di
+ * `server/orchestrator.ts`.
+ */
+const THINKING_CUE_PATTERNS = [
+  /@(?:berpikir|thinking)\b/i,
+  /\b(pikirkan baik-baik|berpikir mendalam|analisis mendalam|pertimbangkan dengan matang)\b/i,
+  /\b(bandingkan|perbandingan|kelebihan dan kekurangan|pro dan kontra|untung rugi|risiko dan manfaat|trade-?off)\b/i,
+  /\b(mana yang lebih baik|pilih mana|sebaiknya .{0,40}\batau\b|keputusan terbaik|ambil keputusan)\b/i,
+  /\b(hitung(?:kan)?|matematika|peluang|probabilitas|logika|persentase kenaikan|bunga majemuk)\b/i,
+  /\b(strategi|analisis|evaluasi|kaji)\b.{0,60}\b(risiko|dampak|biaya|manfaat|jangka panjang)\b/i,
+];
+
+export function hasThinkingCues(textLower: string): boolean {
+  return THINKING_CUE_PATTERNS.some((re) => re.test(textLower));
+}
+
 function inferInputChannel(input: RoutingInput): InputChannel {
   if (input.channel) return input.channel;
   if (input.originSurface === 'Voice') return 'voice';
@@ -110,7 +130,7 @@ function inferInputChannel(input: RoutingInput): InputChannel {
   return 'chat';
 }
 
-function resolveDualModePlan(params: {
+function resolveExecutionModePlan(params: {
   destination: RoutingDestination;
   channel: InputChannel;
   toolMode?: ComposerToolMode | null;
@@ -155,6 +175,22 @@ function resolveDualModePlan(params: {
     return { executionMode: 'agentic_full', activeAgents };
   }
 
+  const shouldUseThinking =
+    params.destination === 'NGOBROL' &&
+    !isSingleToolFast &&
+    hasThinkingCues(params.textLower);
+
+  if (shouldUseThinking) {
+    const activeAgents: NawakAgentRole[] = [
+      'Intent Analyst',
+      'Planner',
+      'Ngobrol Specialist',
+      ...(params.memoryOptIn ? (['Memory & Context Agent'] as NawakAgentRole[]) : []),
+      'QA Reviewer',
+    ];
+    return { executionMode: 'thinking_agent', activeAgents };
+  }
+
   const baseFastAgents: NawakAgentRole[] =
     params.channel === 'voice'
       ? ['Voice Interface Agent', 'Intent Analyst', 'Ngobrol Specialist']
@@ -180,7 +216,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
 
   if (input.forcedMode) {
     const isStudio = input.forcedMode === 'STUDIO';
-    const { executionMode, activeAgents } = resolveDualModePlan({
+    const { executionMode, activeAgents } = resolveExecutionModePlan({
       destination: input.forcedMode,
       channel,
       toolMode: input.toolMode,
@@ -217,7 +253,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
   }
 
   if (cleanText.length < 4 || AMBIGUOUS_PATTERNS.some((re) => re.test(cleanText))) {
-    const { executionMode, activeAgents } = resolveDualModePlan({
+    const { executionMode, activeAgents } = resolveExecutionModePlan({
       destination: 'NEEDS_CLARIFICATION',
       channel,
       toolMode: input.toolMode,
@@ -294,7 +330,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
     reason = 'Permintaan konsep visual atau poster diarahkan ke NawakNgobrol dengan pratinjau konsep lokal.';
     confidence = 0.87;
   } else if (cleanText.split(/\s+/).length <= 2 && !matchesNgobrol && !matchesStudio) {
-    const { executionMode, activeAgents } = resolveDualModePlan({
+    const { executionMode, activeAgents } = resolveExecutionModePlan({
       destination: 'NEEDS_CLARIFICATION',
       channel,
       toolMode: input.toolMode,
@@ -316,7 +352,7 @@ export function routeIntent(input: RoutingInput): RoutingResult {
     };
   }
 
-  const { executionMode, activeAgents } = resolveDualModePlan({
+  const { executionMode, activeAgents } = resolveExecutionModePlan({
     destination,
     channel,
     toolMode: input.toolMode,
@@ -356,7 +392,12 @@ export function buildBffDispatchPayload(
     stream: true,
     options: {
       useMemory,
-      maxAgentLoops: route.executionMode === 'fast_agent' ? 1 : 5,
+      maxAgentLoops:
+        route.executionMode === 'fast_agent'
+          ? 1
+          : route.executionMode === 'thinking_agent'
+            ? 3
+            : 5,
       preferLowLatency: route.executionMode === 'fast_agent' || channel === 'voice',
     },
   };

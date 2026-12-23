@@ -1316,7 +1316,9 @@ export function createBffRouter(): express.Router {
     const executionMode: ExecutionMode | undefined =
       req.body?.executionMode === 'nawak_clone_11_stage'
         ? 'nawak_clone_11_stage'
-        : req.body?.executionMode === 'fast_agent' || req.body?.executionMode === 'agentic_full'
+        : req.body?.executionMode === 'fast_agent' ||
+            req.body?.executionMode === 'thinking_agent' ||
+            req.body?.executionMode === 'agentic_full'
           ? req.body.executionMode
           : undefined;
     const conversationHistory = sanitizeConversationHistory(
@@ -1350,7 +1352,9 @@ export function createBffRouter(): express.Router {
     const executionMode: ExecutionMode | undefined =
       req.body?.executionMode === 'nawak_clone_11_stage'
         ? 'nawak_clone_11_stage'
-        : req.body?.executionMode === 'fast_agent' || req.body?.executionMode === 'agentic_full'
+        : req.body?.executionMode === 'fast_agent' ||
+            req.body?.executionMode === 'thinking_agent' ||
+            req.body?.executionMode === 'agentic_full'
           ? req.body.executionMode
           : undefined;
 

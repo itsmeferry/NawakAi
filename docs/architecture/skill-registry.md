@@ -31,10 +31,12 @@ tersebut tetap digabung dengan katalog bawaan saat aplikasi berjalan.
 
 - Permukaan aplikasi: **NawakNgobrol** (`ngobrol`), **NawakStudio**
   (`studio`), dan **NawakVoice** (`voice`).
-- Mode eksekusi bawaan: `fast_agent` untuk tugas ringan satu langkah,
-  `agentic_full` untuk tugas multi-langkah, dan
-  `nawak_clone_11_stage` khusus pipeline Nawak Clone. Mode adalah nilai
-  awal; router tetap boleh menaikkan mode bila tugas membutuhkannya.
+- Mode eksekusi: `fast_agent` (Mode Cepat) untuk tugas ringan satu
+  langkah, `thinking_agent` (Mode Berpikir) untuk analisis, perbandingan,
+  keputusan, dan hitungan, `agentic_full` (Mode Agentik) untuk tugas
+  multi-langkah, dan `nawak_clone_11_stage` khusus pipeline Nawak Clone.
+  Mode bawaan skill adalah nilai awal; router tetap boleh menaikkan mode
+  bila tugas membutuhkannya. Lihat `docs/architecture/thinking-agent.md`.
 - Intent penalaran mengikuti `ReasoningIntent` di
   `server/reasoningEngine.ts`: `chat`, `research`, `image`, `video`,
   `pdf`, `summarize`, `studio`, `task_plan`, `canvas`, dan `learning`.
@@ -80,7 +82,7 @@ mode, serta keberadaan skill Bahasa Daerah & Walikan.
 
 ## Di luar cakupan langkah ini
 
-Registry ini belum mengubah perilaku routing yang berjalan dan belum
-menambah mode eksekusi baru. Ia hanya menyatukan definisi skill agar
-langkah berikutnya — mode berpikir dan penguatan verifikasi — punya satu
-acuan yang sama di klien, server, dan dokumentasi.
+Registry ini menyatukan definisi skill agar mode eksekusi dan
+penguatan verifikasi berikutnya punya satu acuan yang sama di klien,
+server, dan dokumentasi. Belum ada skill yang memakai `thinking_agent`
+sebagai mode bawaan; mode itu dipilih router untuk tugas analisis.

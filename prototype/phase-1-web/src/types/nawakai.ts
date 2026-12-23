@@ -426,7 +426,7 @@ export interface VoiceActionCardData {
 
 export type RoutingDestination = 'NGOBROL' | 'STUDIO' | 'NEEDS_CLARIFICATION';
 
-export type ExecutionMode = 'fast_agent' | 'agentic_full';
+export type ExecutionMode = 'fast_agent' | 'thinking_agent' | 'agentic_full';
 
 export type InputChannel = 'chat' | 'voice' | 'studio';
 

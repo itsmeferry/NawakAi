@@ -13,7 +13,11 @@ import {
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 
-export type ExecutionMode = 'fast_agent' | 'agentic_full' | 'nawak_clone_11_stage';
+export type ExecutionMode =
+  | 'fast_agent'
+  | 'thinking_agent'
+  | 'agentic_full'
+  | 'nawak_clone_11_stage';
 export type StudioEditIntent = 'CREATE_NEW' | 'MODIFY_EXISTING';
 
 export interface ConversationHistoryTurn {
@@ -276,7 +280,26 @@ export function buildContextualStudioSteps(
   ];
 }
 
-function detectModeLocally(prompt: string, requestedMode?: string): {
+/**
+ * Isyarat Mode Berpikir (`thinking_agent`): perbandingan, keputusan,
+ * hitungan, dan pertimbangan risiko/manfaat. Daftar ini harus selaras
+ * dengan `THINKING_CUE_PATTERNS` di
+ * `prototype/phase-1-web/src/services/intentRouter.ts`.
+ */
+const THINKING_CUE_PATTERNS = [
+  /@(?:berpikir|thinking)\b/i,
+  /\b(pikirkan baik-baik|berpikir mendalam|analisis mendalam|pertimbangkan dengan matang)\b/i,
+  /\b(bandingkan|perbandingan|kelebihan dan kekurangan|pro dan kontra|untung rugi|risiko dan manfaat|trade-?off)\b/i,
+  /\b(mana yang lebih baik|pilih mana|sebaiknya .{0,40}\batau\b|keputusan terbaik|ambil keputusan)\b/i,
+  /\b(hitung(?:kan)?|matematika|peluang|probabilitas|logika|persentase kenaikan|bunga majemuk)\b/i,
+  /\b(strategi|analisis|evaluasi|kaji)\b.{0,60}\b(risiko|dampak|biaya|manfaat|jangka panjang)\b/i,
+];
+
+export function hasThinkingCues(textLower: string): boolean {
+  return THINKING_CUE_PATTERNS.some((re) => re.test(textLower));
+}
+
+export function detectModeLocally(prompt: string, requestedMode?: string): {
   mode: ExecutionMode;
   intent: 'ngobrol' | 'studio' | 'research' | 'voice';
 } {
@@ -298,6 +321,9 @@ function detectModeLocally(prompt: string, requestedMode?: string): {
     )
   ) {
     return { mode: 'agentic_full', intent: 'studio' };
+  }
+  if (hasThinkingCues(lower)) {
+    return { mode: 'thinking_agent', intent: 'ngobrol' };
   }
   return { mode: 'fast_agent', intent: 'ngobrol' };
 }
@@ -337,10 +363,14 @@ export async function runMultiAgentOrchestrator(params: {
 
   const tIntent = Date.now();
   const localDetect = detectModeLocally(params.prompt, params.requestedMode);
+  // Mode Berpikir eksplisit dari klien dihormati selama tugasnya bukan
+  // riset web atau pembangunan Studio, yang tetap Mode Agentik.
   const mode: ExecutionMode =
     params.executionMode === 'nawak_clone_11_stage'
       ? 'nawak_clone_11_stage'
-      : localDetect.mode;
+      : params.executionMode === 'thinking_agent' && localDetect.intent === 'ngobrol'
+        ? 'thinking_agent'
+        : localDetect.mode;
   const intent = params.executionMode === 'nawak_clone_11_stage' ? 'studio' : localDetect.intent;
   const editIntent: StudioEditIntent | undefined =
     intent === 'studio'
@@ -437,9 +467,11 @@ export async function runMultiAgentOrchestrator(params: {
     };
   }
 
-  // agentic_full: Orchestrator -> Planner -> Specialist -> QA Reviewer (maxAgentLoops: 5)
+  // thinking_agent / agentic_full: Orchestrator -> Planner -> Specialist
+  // -> QA Reviewer. Mode Berpikir dibatasi 3 loop dan tidak menjalankan
+  // riset web; Mode Agentik memakai 5 loop.
   params.onPhase?.('orchestrator');
-  const maxAgentLoops = 5;
+  const maxAgentLoops = mode === 'thinking_agent' ? 3 : 5;
   const tOrch = Date.now();
   trace.push({
     agent: 'Orchestrator',
@@ -460,7 +492,9 @@ export async function runMultiAgentOrchestrator(params: {
         ? 'Mengunci kode lama & merencanakan perubahan tepat sasaran sesuai permintaan.'
         : intent === 'studio'
           ? 'Menyusun rencana struktur file, verifikasi keamanan, dan build.'
-          : 'Menyusun rencana pencarian web, sintesis temuan, dan sitasi.',
+          : mode === 'thinking_agent'
+            ? 'Menyusun kerangka analisis, alternatif, dan kriteria keputusan.'
+            : 'Menyusun rencana pencarian web, sintesis temuan, dan sitasi.',
     status: 'done',
     durationMs: Math.max(1, Date.now() - tPlan),
   });
@@ -501,26 +535,32 @@ export async function runMultiAgentOrchestrator(params: {
               editIntent: editIntent || 'CREATE_NEW',
               isQaRetry: loopsUsed > 1,
             })
-          : `${params.prompt}${memoryBlock}${
-              loopsUsed > 1 ? '\n\n[Perbaikan QA: Sertakan detail dan langkah teknis konkret.]' : ''
-            }`;
+          : mode === 'thinking_agent'
+            ? `${params.prompt}${memoryBlock}\n\n[MODE BERPIKIR]\nPecah masalahnya, bandingkan alternatif yang relevan, periksa hitungan dan asumsi, lalu simpulkan dengan rekomendasi yang jelas. Bedakan fakta, perkiraan, dan opini. Jangan mengarang sumber atau angka.${
+                loopsUsed > 1 ? '\n[Perbaikan QA: Lengkapi analisis dan pertegas kesimpulan.]' : ''
+              }`
+            : `${params.prompt}${memoryBlock}${
+                loopsUsed > 1 ? '\n\n[Perbaikan QA: Sertakan detail dan langkah teknis konkret.]' : ''
+              }`;
 
       const res = await generateChatCompletion({
         userId: params.userId,
         prompt: composedPrompt,
         history: sanitizedHistory,
         systemInstruction: enrichedSystem.systemInstruction || undefined,
-        comboTier: 'combo-builder',
+        comboTier: mode === 'thinking_agent' ? 'combo-structured' : 'combo-builder',
         templateSlug: enrichedSystem.appliedTemplateSlug,
       });
       output = scrubInternalText(res.text);
       routeSource = res.routeSource;
       trace.push({
-        agent: 'Studio Engineer',
+        agent: intent === 'studio' ? 'Studio Engineer' : 'Ngobrol Specialist',
         action:
           editIntent === 'MODIFY_EXISTING'
             ? `Revisi inkremental percobaan #${loopsUsed} (histori ${sanitizedHistory.length} pesan).`
-            : `Penyusunan solusi teknis percobaan #${loopsUsed}.`,
+            : mode === 'thinking_agent'
+              ? `Analisis mendalam percobaan #${loopsUsed} (histori ${sanitizedHistory.length} pesan).`
+              : `Penyusunan solusi teknis percobaan #${loopsUsed}.`,
         status: loopsUsed > 1 ? 'retried' : 'done',
         durationMs: Math.max(1, Date.now() - tSpec),
       });

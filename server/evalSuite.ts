@@ -4,6 +4,7 @@ import {
   type ReasoningIntent,
 } from './reasoningEngine.ts';
 import { validateUploadMeta } from './storage.ts';
+import { detectModeLocally } from './orchestrator.ts';
 
 export type EvalSuiteCategory =
   | 'intent_routing'
@@ -355,17 +356,9 @@ export function buildBacktestSample(sampleSize = 10, skipImage = false): Backtes
   });
 }
 
-function classifyModeTest(prompt: string): 'fast_agent' | 'agentic_full' {
-  const normalized = normalizeRegionalAndTypoPrompt(prompt);
-  const lower = normalized.toLowerCase();
-  if (
-    /(riset mendalam|carikan\s+info|bangun aplikasi|buatkan aplikasi|buatkan apk|buatkan website|proyek studio|android apk)/.test(
-      lower
-    )
-  ) {
-    return 'agentic_full';
-  }
-  return 'fast_agent';
+function classifyModeTest(prompt: string): 'fast_agent' | 'thinking_agent' | 'agentic_full' {
+  const { mode } = detectModeLocally(prompt);
+  return mode === 'nawak_clone_11_stage' ? 'agentic_full' : mode;
 }
 
 export function runAutomatedEvalSuite(): EvalSuiteReport {
@@ -397,6 +390,17 @@ export function runAutomatedEvalSuite(): EvalSuiteReport {
     name: 'Riset Mendalam → agentic_full',
     passed: routeResearch === 'agentic_full',
     detail: `Hasil: ${routeResearch}`,
+  });
+
+  const routeThinking = classifyModeTest(
+    'Bandingkan kelebihan dan kekurangan sewa atau beli rumah, mana yang lebih baik?'
+  );
+  cases.push({
+    id: 'rt-04',
+    suite: 'intent_routing',
+    name: 'Perbandingan & keputusan → thinking_agent',
+    passed: routeThinking === 'thinking_agent',
+    detail: `Hasil: ${routeThinking}`,
   });
 
   // 2. Bahasa Walikan Malangan, Bahasa Daerah & Anti-Typo

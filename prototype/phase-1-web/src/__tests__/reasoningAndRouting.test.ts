@@ -186,7 +186,11 @@ describe('NawakAi honest offline fallback', () => {
   });
 });
 
-import { routeIntent, normalizeClientRegionalPrompt } from '../services/intentRouter';
+import {
+  buildBffDispatchPayload,
+  routeIntent,
+  normalizeClientRegionalPrompt,
+} from '../services/intentRouter';
 import {
   SKILLS_CATALOG,
   SKILL_EXECUTION_MODES,
@@ -1190,5 +1194,67 @@ describe('NawakAi skill registry', () => {
     assert.equal(entry?.reasoningIntent, 'chat');
     assert.equal(entry?.defaultExecutionMode, 'fast_agent');
     assert.equal(entry?.templateSlug, 'nawak-bahasa-daerah-walikan');
+  });
+});
+
+describe('NawakAi Mode Berpikir (thinking_agent)', () => {
+  it('keeps light chat on fast_agent', () => {
+    const route = routeIntent({
+      text: 'Halo nawak, apa kabar hari ini?',
+      originSurface: 'Ngobrol',
+    });
+    assert.equal(route.executionMode, 'fast_agent');
+  });
+
+  it('routes comparison and decision prompts to thinking_agent', () => {
+    const route = routeIntent({
+      text: 'Bandingkan kelebihan dan kekurangan sewa atau beli rumah, mana yang lebih baik untuk 5 tahun ke depan?',
+      originSurface: 'Ngobrol',
+    });
+    assert.equal(route.destination, 'NGOBROL');
+    assert.equal(route.executionMode, 'thinking_agent');
+    assert.equal(route.activeAgents.includes('Planner'), true);
+    assert.equal(route.activeAgents.includes('QA Reviewer'), true);
+  });
+
+  it('routes explicit @Berpikir mention and math prompts to thinking_agent', () => {
+    const mention = routeIntent({
+      text: '@Berpikir apakah membuka kedai kopi kedua layak dilakukan tahun ini?',
+      originSurface: 'Ngobrol',
+    });
+    assert.equal(mention.executionMode, 'thinking_agent');
+
+    const math = routeIntent({
+      text: 'Hitungkan bunga majemuk tabungan 10 juta selama 3 tahun',
+      originSurface: 'Ngobrol',
+    });
+    assert.equal(math.executionMode, 'thinking_agent');
+  });
+
+  it('keeps deep research and studio work on agentic_full', () => {
+    const research = routeIntent({
+      text: 'Lakukan riset mendalam dan bandingkan tren baterai EV 2026',
+      originSurface: 'Ngobrol',
+      toolMode: 'research',
+    });
+    assert.equal(research.executionMode, 'agentic_full');
+
+    const studio = routeIntent({
+      text: 'Buatkan aplikasi kasir Android untuk toko saya',
+      originSurface: 'Ngobrol',
+    });
+    assert.equal(studio.destination, 'STUDIO');
+    assert.equal(studio.executionMode, 'agentic_full');
+  });
+
+  it('dispatches thinking_agent to the BFF with a 3-loop budget', () => {
+    const input = {
+      text: 'Pertimbangkan dengan matang risiko dan manfaat pindah kerja tahun ini',
+      originSurface: 'Ngobrol' as const,
+    };
+    const route = routeIntent(input);
+    const payload = buildBffDispatchPayload(input, route);
+    assert.equal(payload.executionMode, 'thinking_agent');
+    assert.equal(payload.options.maxAgentLoops, 3);
   });
 });

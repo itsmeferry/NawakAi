@@ -41,17 +41,21 @@ export const SKILL_REASONING_INTENTS: readonly SkillReasoningIntent[] = [
 ];
 
 /**
- * Mode eksekusi bawaan skill. Nilai mengikuti istilah repo yang sudah ada;
- * mode berpikir (`thinking_agent`) adalah tahap berikutnya dan belum
- * dipakai sebagai mode bawaan skill mana pun di langkah ini.
+ * Mode eksekusi bawaan skill, mengikuti istilah repo:
+ * `fast_agent` (Mode Cepat), `thinking_agent` (Mode Berpikir),
+ * `agentic_full` (Mode Agentik), dan `nawak_clone_11_stage` khusus
+ * pipeline Nawak Clone. Belum ada skill yang memakai `thinking_agent`
+ * sebagai mode bawaan; mode itu dipilih router untuk tugas analisis.
  */
 export type SkillExecutionMode =
   | 'fast_agent'
+  | 'thinking_agent'
   | 'agentic_full'
   | 'nawak_clone_11_stage';
 
 export const SKILL_EXECUTION_MODES: readonly SkillExecutionMode[] = [
   'fast_agent',
+  'thinking_agent',
   'agentic_full',
   'nawak_clone_11_stage',
 ];
