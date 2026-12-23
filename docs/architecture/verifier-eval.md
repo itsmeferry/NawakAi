@@ -8,11 +8,12 @@ pipeline Studio (`nawak_clone_11_stage`).
 ## Verifier QA Reviewer
 
 Implementasi: `server/verifier.ts`, dipakai `server/orchestrator.ts`
-pada jalur cepat maupun jalur multi-agen. Bentuk hasil orkestrator tidak
-berubah: `qaApproved` dan `qaNotes` tetap ada. Verifier mengembalikan
-isu terstruktur (`code`, `severity`, `message`); `approved` hanya
-`false` bila ada isu berlevel `error`. Isu `warning` dicatat sebagai
-catatan agar keterbatasan output terlihat tanpa memblokir alur yang sah.
+pada jalur cepat maupun jalur multi-agen. Hasil orkestrator membawa
+`qaApproved`, `qaStatus` (`approved`/`degraded`/`blocked`), dan
+`qaNotes`. Semua isu verifier berlevel `error`: `approved` `false`
+berarti output **ditolak** dan loop perbaikan berjalan lagi. Bila loop
+habis, `finalizeVerifiedOutput` menjadi gerbang akhir — output tidak
+pernah dikirim diam-diam:
 
 | Pemeriksaan | Kode isu | Level |
 | --- | --- | --- |
@@ -21,16 +22,27 @@ catatan agar keterbatasan output terlihat tanpa memblokir alur yang sah.
 | Penanda belum selesai (`[insert …]`, `{{…}}`, `TODO:`, lorem ipsum) | `placeholder_unfinished` | error |
 | Nama variabel lingkungan / istilah internal server | `internal_term_leak` | error |
 | Output NawakStudio tanpa struktur file/langkah teknis | `studio_structure_missing` | error |
-| Output riset tanpa sitasi | `research_citations_missing` | warning, atau error bila `expectCitations` |
-| Output Mode Berpikir tanpa struktur analisis/kesimpulan | `thinking_structure_weak` | warning |
+| Output riset tanpa sitasi | `research_citations_missing` | error → degraded |
+| Output Mode Berpikir tanpa struktur analisis/kesimpulan | `thinking_structure_weak` | error → degraded |
+
+- **Blocked** (`output_too_short`, `secret_leak`,
+  `placeholder_unfinished`, `internal_term_leak`): output diganti teks
+  aman berbahasa Indonesia; isi aslinya tidak tampil sama sekali.
+  Sensor kredensial tetap berlaku.
+- **Degraded** (`research_citations_missing`,
+  `thinking_structure_weak`, `studio_structure_missing`): output tetap
+  dikirim setelah loop habis, tetapi ditempeli **Catatan QA NawakAi**
+  yang terlihat pengguna (mis. sitasi belum terverifikasi ke sumber
+  primer, struktur analisis belum terverifikasi), `qaApproved: false`,
+  dan trace QA Reviewer berstatus `failed`.
+- Jalur cepat `fast_agent` satu panggilan melewati gerbang yang sama.
 
 Catatan perilaku:
 
-- Riset tanpa sitasi secara bawaan adalah warning, bukan penolakan.
-  Alasannya: saat pencarian langsung sedang memakai fallback lokal,
-  mengulang pencarian yang sama di loop QA hanya membakar kuota tanpa
-  menambah sitasi. Pemanggil yang mewajibkan sitasi dapat menyalakan
-  `expectCitations`.
+- Riset tanpa sitasi ditolak dan memicu loop riset ulang. Pengecualian
+  hemat kuota: hasil fallback lokal (`local-safe`) tidak diulang —
+  pencarian yang sama tidak akan menambah sitasi — tetapi tetap
+  dikirim sebagai `degraded` dengan catatan QA, bukan lolos bersih.
 - Pemeriksaan istilah internal hanya menandai pola yang tidak ambigu
   (nama variabel lingkungan, `.env`, nama tabel internal). Kata umum
   tidak ditandai agar pembahasan teknis yang sah tidak terblokir.
@@ -57,8 +69,10 @@ Kategori kasus kini meliputi:
 - `mode_coverage` — satu kasus untuk tiap mode eksekusi:
   `fast_agent`, `thinking_agent`, `agentic_full`, memakai
   `detectModeLocally` orkestrator sebagai satu sumber keputusan.
-- `verifier` — output baik lolos, kebocoran kredensial ditolak, riset
-  tanpa sitasi ditandai, placeholder ditolak.
+- `verifier` — output baik lolos utuh, kebocoran kredensial dan
+  placeholder ditolak, riset tanpa sitasi dan Mode Berpikir tanpa
+  struktur ditolak, loop habis menghasilkan `degraded` bercatatan QA
+  atau `blocked` berteks aman.
 - Kategori lama tetap ada: `walikan_daerah`, `file_security`,
   `secret_guard`, `sandbox_policy`.
 
@@ -98,5 +112,6 @@ npm run lint
   manusia untuk keputusan penting.
 - Penanda struktur Mode Berpikir adalah daftar kata penanda
   (kesimpulan, rekomendasi, risiko, dan sejenisnya). Jawaban yang
-  terstruktur tanpa kata-kata itu akan menerima warning, dan jawaban
-  lemah yang kebetulan memakai kata itu dapat lolos tanpa warning.
+  terstruktur tanpa kata-kata itu akan ditolak lalu dikirim `degraded`
+  bercatatan QA setelah loop habis, dan jawaban lemah yang kebetulan
+  memakai kata itu dapat lolos.

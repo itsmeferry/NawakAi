@@ -100,6 +100,7 @@ export interface BffOrchestratorResult {
   maxAgentLoops: number;
   loopsUsed: number;
   qaApproved: boolean;
+  qaStatus?: 'approved' | 'degraded' | 'blocked';
   qaNotes: string[];
   output: string;
   citations?: BffCitation[];

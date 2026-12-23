@@ -12,7 +12,7 @@ import {
 } from './reasoningEngine.ts';
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
-import { hasSecretLeak, verifyOutput } from './verifier.ts';
+import { finalizeVerifiedOutput, verifyOutput, type QaStatus } from './verifier.ts';
 
 export type ExecutionMode =
   | 'fast_agent'
@@ -59,6 +59,7 @@ export interface OrchestratorRunResult {
   maxAgentLoops: number;
   loopsUsed: number;
   qaApproved: boolean;
+  qaStatus: QaStatus;
   qaNotes: string[];
   output: string;
   citations?: Array<{ title: string; url: string; domain: string; snippet: string; verified: boolean }>;
@@ -560,6 +561,7 @@ export async function runMultiAgentOrchestrator(params: {
     });
     const cleanText = scrubInternalText(res.text);
     const fastQa = verifyOutput({ output: cleanText, intent, executionMode: mode });
+    const fastFinal = finalizeVerifiedOutput(cleanText, fastQa);
     trace.push({
       agent: 'Ngobrol Specialist',
       action: isReformatTask
@@ -567,6 +569,12 @@ export async function runMultiAgentOrchestrator(params: {
         : `Eksekusi jalur cepat (histori ${sanitizedHistory.length} pesan).`,
       status: 'done',
       durationMs: Math.max(1, Date.now() - tSpec),
+    });
+    trace.push({
+      agent: 'QA Reviewer',
+      action: fastQa.notes.join(' '),
+      status: fastFinal.qaStatus === 'approved' ? 'done' : 'failed',
+      durationMs: 1,
     });
 
     return {
@@ -578,11 +586,13 @@ export async function runMultiAgentOrchestrator(params: {
       editIntent,
       maxAgentLoops: clampMaxAgentLoops('fast_agent', params.options?.maxAgentLoops),
       loopsUsed: 1,
-      qaApproved: fastQa.approved,
-      qaNotes: fastQa.notes,
-      output: hasSecretLeak(cleanText)
-        ? '[Output disensor oleh proteksi keamanan]'
-        : `${cleanText}${approvalSuffix}`,
+      qaApproved: fastFinal.qaApproved,
+      qaStatus: fastFinal.qaStatus,
+      qaNotes: fastFinal.notes,
+      output:
+        fastFinal.qaStatus === 'blocked'
+          ? fastFinal.output
+          : `${fastFinal.output}${approvalSuffix}`,
       routeSource: res.routeSource,
       usedMemoryCount: memories.length,
       appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
@@ -625,7 +635,12 @@ export async function runMultiAgentOrchestrator(params: {
   let output = '';
   let routeSource = 'local-safe';
   let citations: OrchestratorRunResult['citations'];
-  let qaResult = { approved: false, notes: [] as string[] };
+  let qaResult: ReturnType<typeof verifyOutput> = {
+    approved: false,
+    status: 'rejected',
+    notes: [],
+    issues: [],
+  };
   let loopsUsed = 0;
   const isNawakClone =
     mode === 'nawak_clone_11_stage' ||
@@ -715,6 +730,18 @@ export async function runMultiAgentOrchestrator(params: {
   });
 
   const finalCleanOutput = scrubInternalText(output);
+  const finalized = finalizeVerifiedOutput(finalCleanOutput, qaResult);
+  if (finalized.qaStatus !== 'approved') {
+    trace.push({
+      agent: 'QA Reviewer',
+      action:
+        finalized.qaStatus === 'blocked'
+          ? 'Loop perbaikan habis dan output tetap bermasalah; jawaban diganti teks aman (blocked).'
+          : 'Loop perbaikan habis; jawaban dikirim dengan catatan QA yang terlihat (degraded).',
+      status: 'failed',
+      durationMs: 1,
+    });
+  }
   return {
     runId,
     executionMode: mode,
@@ -724,11 +751,13 @@ export async function runMultiAgentOrchestrator(params: {
     editIntent,
     maxAgentLoops,
     loopsUsed,
-    qaApproved: qaResult.approved,
-    qaNotes: qaResult.notes,
-    output: hasSecretLeak(finalCleanOutput)
-      ? '[Output disensor oleh QA Reviewer]'
-      : `${finalCleanOutput}${approvalSuffix}`,
+    qaApproved: finalized.qaApproved,
+    qaStatus: finalized.qaStatus,
+    qaNotes: finalized.notes,
+    output:
+      finalized.qaStatus === 'blocked'
+        ? finalized.output
+        : `${finalized.output}${approvalSuffix}`,
     citations,
     routeSource,
     usedMemoryCount: memories.length,

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasSecretLeak, verifyOutput } from '../verifier.ts';
+import { finalizeVerifiedOutput, hasSecretLeak, verifyOutput } from '../verifier.ts';
 
 describe('NawakAi verifier QA Reviewer', () => {
   it('approves a complete, structured answer', () => {
@@ -63,29 +63,18 @@ describe('NawakAi verifier QA Reviewer', () => {
     assert.equal(structured.approved, true);
   });
 
-  it('flags research output without citations as a warning by default', () => {
+  it('rejects research output without citations', () => {
     const result = verifyOutput({
       output:
         'Tren pembayaran digital naik tajam tahun ini dan adopsi di kota kecil ikut meningkat pesat.',
       intent: 'research',
       executionMode: 'agentic_full',
       citations: [],
-    });
-    assert.equal(result.approved, true);
-    const issue = result.issues.find((item) => item.code === 'research_citations_missing');
-    assert.equal(issue?.severity, 'warning');
-  });
-
-  it('treats missing research citations as an error when expected', () => {
-    const result = verifyOutput({
-      output:
-        'Tren pembayaran digital naik tajam tahun ini dan adopsi di kota kecil ikut meningkat pesat.',
-      intent: 'research',
-      executionMode: 'agentic_full',
-      citations: [],
-      expectCitations: true,
     });
     assert.equal(result.approved, false);
+    assert.equal(result.status, 'rejected');
+    const issue = result.issues.find((item) => item.code === 'research_citations_missing');
+    assert.equal(issue?.severity, 'error');
   });
 
   it('accepts research output that carries citations', () => {
@@ -100,15 +89,59 @@ describe('NawakAi verifier QA Reviewer', () => {
     assert.deepEqual(result.issues, []);
   });
 
-  it('warns when Mode Berpikir output lacks analysis structure', () => {
+  it('rejects Mode Berpikir output that lacks analysis structure', () => {
     const weak = verifyOutput({
       output: 'Pilihan itu bagus dan langsung dijalankan saja mulai besok pagi tanpa menunggu lagi.',
       intent: 'ngobrol',
       executionMode: 'thinking_agent',
     });
-    assert.equal(weak.approved, true);
+    assert.equal(weak.approved, false);
+    assert.equal(weak.status, 'rejected');
     const issue = weak.issues.find((item) => item.code === 'thinking_structure_weak');
-    assert.equal(issue?.severity, 'warning');
+    assert.equal(issue?.severity, 'error');
+  });
+
+  it('ships uncited research with a visible QA caveat after loops are exhausted', () => {
+    const output =
+      'Tren pembayaran digital naik tajam tahun ini dan adopsi di kota kecil ikut meningkat pesat.';
+    const rejected = verifyOutput({
+      output,
+      intent: 'research',
+      executionMode: 'agentic_full',
+      citations: [],
+    });
+    const finalized = finalizeVerifiedOutput(output, rejected);
+    assert.equal(finalized.qaApproved, false);
+    assert.equal(finalized.qaStatus, 'degraded');
+    assert.ok(finalized.output.startsWith(output));
+    assert.match(finalized.output, /Catatan QA NawakAi: sitasi sumber belum dapat diverifikasi/);
+  });
+
+  it('ships weak Mode Berpikir output with a visible QA caveat after loops are exhausted', () => {
+    const output = 'Pilihan itu bagus dan langsung dijalankan saja mulai besok pagi tanpa menunggu lagi.';
+    const rejected = verifyOutput({ output, intent: 'ngobrol', executionMode: 'thinking_agent' });
+    const finalized = finalizeVerifiedOutput(output, rejected);
+    assert.equal(finalized.qaStatus, 'degraded');
+    assert.match(finalized.output, /struktur analisis dan kesimpulan Mode Berpikir belum terverifikasi/);
+  });
+
+  it('replaces severe output with safe text instead of shipping it', () => {
+    const leaked = 'Berikut tokennya: ' + 'ghp_' + '1234567890'.repeat(3);
+    const rejected = verifyOutput({ output: leaked, intent: 'ngobrol' });
+    const finalized = finalizeVerifiedOutput(leaked, rejected);
+    assert.equal(finalized.qaStatus, 'blocked');
+    assert.equal(finalized.qaApproved, false);
+    assert.ok(!finalized.output.includes('ghp_'));
+    assert.match(finalized.output, /belum bisa saya tampilkan/);
+  });
+
+  it('passes good output through finalize unchanged', () => {
+    const output =
+      'Kesimpulannya, opsi pertama lebih hemat karena biaya awalnya lebih rendah dan risikonya kecil.';
+    const approved = verifyOutput({ output, intent: 'ngobrol', executionMode: 'thinking_agent' });
+    const finalized = finalizeVerifiedOutput(output, approved);
+    assert.equal(finalized.qaStatus, 'approved');
+    assert.equal(finalized.output, output);
   });
 
   it('does not flag normal chat for missing citations or structure', () => {
