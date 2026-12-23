@@ -8,6 +8,9 @@ import {
   type BacktestScenario,
 } from '../evalSuite.ts';
 
+/** Jeda antar skenario dan sebelum retry cold-start, agar backtest tidak membebani server. */
+export const BACKTEST_SCENARIO_DELAY_MS = 4500;
+
 interface CliOptions {
   baseUrl: string;
   sampleSize: number;
@@ -269,7 +272,7 @@ async function runLiveScenario(
     55_000
   );
   if (!orchRes.ok || isTransientStatus(orchRes.status) || orchRes.data?.routeSource === 'local-safe') {
-    await new Promise((r) => setTimeout(r, 4500));
+    await new Promise((r) => setTimeout(r, BACKTEST_SCENARIO_DELAY_MS));
     orchRes = await fetchJsonWithTimeout<OrchestratorApiResponse>(
       `${baseUrl}/api/bff/v1/orchestrator/run`,
       {
@@ -564,7 +567,7 @@ async function main() {
   if (health.ok) {
     for (let i = 0; i < scenarios.length; i += 1) {
       if (i > 0) {
-        await new Promise((resolve) => setTimeout(resolve, 4500));
+        await new Promise((resolve) => setTimeout(resolve, BACKTEST_SCENARIO_DELAY_MS));
       }
       const scenario = scenarios[i];
       const { scenarioResult, imageResult } = await runLiveScenario(opts.baseUrl, scenario);
