@@ -661,6 +661,7 @@ export async function runMultiAgentOrchestrator(params: {
     issues: [],
   };
   let loopsUsed = 0;
+  let simplifiedRetryUsed = false;
   const isNawakClone =
     mode === 'nawak_clone_11_stage' ||
     /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(params.prompt);
@@ -695,7 +696,7 @@ export async function runMultiAgentOrchestrator(params: {
           : intent === 'canvas'
             ? `${params.prompt}${memoryBlock}\n\n[MODE CANVAS]\nSusun draf dokumen lengkap yang siap diedit: kerangka jelas, isi terstruktur per bagian. Tandai data yang belum diketahui dengan [isi: ...], jangan mengarang fakta.${loopsUsed > 1 ? '\n[Perbaikan QA: Lengkapi struktur dokumen.]' : ''}`
             : intent === 'learning'
-              ? `${params.prompt}${memoryBlock}\n\n[MODE BELAJAR]\nAjarkan bertahap: konsep inti, contoh konkret, kesalahan umum, lalu latihan atau cek pemahaman singkat.${loopsUsed > 1 ? '\n[Perbaikan QA: Perjelas penjelasan dan contoh.]' : ''}`
+              ? `${params.prompt}${memoryBlock}\n\n[MODE BELAJAR]\nAjarkan bertahap: konsep inti, contoh konkret, kesalahan umum, lalu latihan atau cek pemahaman singkat.${loopsUsed > 1 ? '\n[Perbaikan QA: Susun bertahap dengan langkah bernomor, contoh konkret, dan latihan singkat.]' : ''}`
               : mode === 'thinking_agent'
                 ? `${params.prompt}${memoryBlock}\n\n[MODE BERPIKIR]\nPecah masalahnya, bandingkan alternatif yang relevan, periksa hitungan dan asumsi, lalu simpulkan dengan rekomendasi yang jelas. Bedakan fakta, perkiraan, dan opini. Jangan mengarang sumber atau angka.${
                 loopsUsed > 1 ? '\n[Perbaikan QA: Lengkapi analisis dan pertegas kesimpulan.]' : ''
@@ -737,7 +738,34 @@ export async function runMultiAgentOrchestrator(params: {
       durationMs: Math.max(1, Date.now() - tQa),
     });
 
-    if (qaResult.approved || routeSource === 'local-safe') break;
+    if (qaResult.approved) break;
+    if (routeSource === 'local-safe') {
+      // Penyedia gagal total pada percobaan penuh (biasanya timeout saat
+      // generate jawaban panjang). Satu percobaan ulang yang disederhanakan
+      // — prompt ringkas tanpa template — jauh lebih baik daripada langsung
+      // menyerah ke local-safe. Hanya sekali, dan bukan untuk riset.
+      if (intent === 'research' || simplifiedRetryUsed) break;
+      simplifiedRetryUsed = true;
+      const tRetry = Date.now();
+      const retry = await generateChatCompletion({
+        userId: params.userId,
+        prompt: `${params.prompt}\n\nJawab langsung dan ringkas (maksimal sekitar 300 kata), tetap terstruktur dengan langkah atau poin bernomor bila relevan.`,
+        history: [],
+        comboTier: 'combo-fast',
+      });
+      trace.push({
+        agent: 'Ngobrol Specialist',
+        action: 'Percobaan ulang ringkas setelah penyedia gagal pada percobaan penuh.',
+        status: 'retried',
+        durationMs: Math.max(1, Date.now() - tRetry),
+      });
+      if (retry.routeSource !== 'local-safe' && retry.text.trim()) {
+        output = scrubInternalText(retry.text);
+        routeSource = retry.routeSource;
+        qaResult = verifyOutput({ output, intent, executionMode: mode, citations });
+      }
+      break;
+    }
   }
 
   await dataStore.addAuditLog({

@@ -115,3 +115,6 @@ npm run lint
   terstruktur tanpa kata-kata itu akan ditolak lalu dikirim `degraded`
   bercatatan QA setelah loop habis, dan jawaban lemah yang kebetulan
   memakai kata itu dapat lolos.
+
+
+Catatan 2026-12-23: intent `learning`/`canvas` (lantai `thinking_agent`) dinilai dengan struktur sesuai intent (`learning_structure_weak`: langkah/contoh/latihan; `canvas_structure_weak`: judul/bagian), bukan kata kunci kesimpulan Mode Berpikir. Budget Gemini untuk tier terstruktur/builder diperpanjang (32 dtk) dan orkestrator melakukan satu percobaan ulang ringkas sebelum menyerah ke local-safe.

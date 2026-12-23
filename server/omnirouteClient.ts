@@ -634,8 +634,12 @@ export async function generateChatCompletion(params: {
   // 2. Secondary Fallback: Server-Side Gemini API (GEMINI_MODEL, default gemini-3.5-flash-lite)
   const geminiKey = serverConfig.geminiApiKey;
   if (geminiKey) {
+    // Jawaban terstruktur/panjang (Berpikir, Belajar, Kanvas, Studio)
+    // butuh waktu generate lebih lama; budget 12-15 dtk lama membuat
+    // Gemini timeout di tengah jawaban panjang lalu jatuh ke local-safe.
+    const geminiBudgetMs = comboTier === 'combo-fast' ? 15000 : 32000;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(() => controller.abort(), geminiBudgetMs);
     try {
       const geminiResult = await callGeminiTextWithFallback({
         apiKey: geminiKey,
@@ -644,7 +648,7 @@ export async function generateChatCompletion(params: {
         history: params.history,
         temperature,
         signal: controller.signal,
-        perModelTimeoutMs: 12000,
+        perModelTimeoutMs: comboTier === 'combo-fast' ? 12000 : 28000,
       });
       const latencyMs = Date.now() - start;
       await dataStore.addAuditLog({
