@@ -15,6 +15,7 @@ import type {
 } from '../types/nawakai';
 import { buildFallbackCinematicPrompt } from '../data/creativeTemplates';
 import { generateLocalAssistantPayload, lightChatMemoryOptions } from './intentRouter';
+import { applySmartHistoryWindow } from './smartAgent';
 import { refineNgobrolRoute, resolveNgobrolRoute } from './ngobrolRoute';
 import {
   BffApiError,
@@ -777,7 +778,7 @@ export async function sendChatViaOmniRoute(params: {
   });
   const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
 
-  const safeHistory = (params.history ?? []).slice(-14);
+  const safeHistory = applySmartHistoryWindow(params.history, personalIntelligence);
   const cleanPrompt = cleanPromptForRoute;
   const promptLower = cleanPrompt.toLowerCase();
   const imageAtt = attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl));
@@ -1253,7 +1254,7 @@ export async function sendChatViaOmniRoute(params: {
         surface: 'NGOBROL',
         // Chat ringan memakai memori opt-in yang sama dengan Mode Berpikir;
         // tamu/consent mati tetap ditolak di server.
-        options: lightChatMemoryOptions(memoryOptIn),
+        options: lightChatMemoryOptions(personalIntelligence, memoryOptIn),
         images: vision.images,
         signal: params.signal,
       });

@@ -72,6 +72,7 @@ export function resolveNgobrolRoute(params: {
     toolMode: effectiveToolMode,
     attachments: params.attachments,
     memoryOptIn: params.memoryOptIn,
+    personalIntelligence: params.workflowOptions?.personalIntelligence,
   });
   const executionMode: ExecutionMode =
     dispatch.route === 'orchestrator_thinking'

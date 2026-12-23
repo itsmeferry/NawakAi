@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SMART_AGENT_SUBTEXT } from '../services/smartAgent';
 import {
   AlertCircle,
   Archive,
@@ -3433,7 +3434,7 @@ export const NgobrolView: React.FC = () => {
                           >
                             <Sparkles className="w-[18px] h-[18px]" />
                           </span>
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex flex-col min-w-0"><div className="flex items-center gap-2 min-w-0">
                             <span className="text-sm font-medium truncate">
                               Smart Nawak Agent
                             </span>
@@ -3443,6 +3444,10 @@ export const NgobrolView: React.FC = () => {
                             >
                               · Labs
                             </span>
+                          </div>
+                          <p className="text-[11px] leading-snug opacity-70 mt-0.5">
+                            {SMART_AGENT_SUBTEXT}
+                          </p>
                           </div>
                         </div>
                         <button

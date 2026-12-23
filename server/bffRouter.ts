@@ -659,7 +659,7 @@ export function createBffRouter(): express.Router {
     const memory = await buildOptInMemoryBlock({
       userId: req.auth?.sub,
       query: prompt,
-      enabled: req.body?.options?.useMemory === true,
+      enabled: req.body?.options?.useMemory === true && req.body?.options?.smartAgent !== false,
     });
     const vision = visionFromBody(req.body);
     const effectivePrompt = isReformatTask
@@ -726,7 +726,7 @@ export function createBffRouter(): express.Router {
       const memory = await buildOptInMemoryBlock({
         userId: req.auth?.sub,
         query: prompt,
-        enabled: req.body?.options?.useMemory === true,
+        enabled: req.body?.options?.useMemory === true && req.body?.options?.smartAgent !== false,
       });
       const vision = visionFromBody(req.body);
       const effectivePrompt = isReformatTask
@@ -1412,6 +1412,8 @@ export function createBffRouter(): express.Router {
       ? {
           useMemory:
             typeof rawOptions.useMemory === 'boolean' ? rawOptions.useMemory : undefined,
+          smartAgent:
+            typeof rawOptions.smartAgent === 'boolean' ? rawOptions.smartAgent : undefined,
           maxAgentLoops:
             typeof rawOptions.maxAgentLoops === 'number' && Number.isFinite(rawOptions.maxAgentLoops)
               ? rawOptions.maxAgentLoops
