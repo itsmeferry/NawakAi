@@ -24,6 +24,7 @@ import { computeCoverCropRect } from '../utils/mediaIntent';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
 import { detectVoiceIntent, thinkingChain, voiceGreeting } from '../services/voiceExpression';
+import { voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -1779,5 +1780,24 @@ describe('NawakVoice v12 expression & thinking', () => {
   it('greeting mengikuti waktu', () => {
     assert.match(voiceGreeting('Ferry', new Date(2026, 11, 24, 8)).headline, /Selamat pagi, Ferry/);
     assert.match(voiceGreeting('Ferry', new Date(2026, 11, 24, 20)).headline, /Selamat malam, Ferry/);
+  });
+});
+
+describe('karakter suara NawakVoice', () => {
+  it('9 kombinasi tempo/pitch/volume sesuai panduan', () => {
+    assert.equal(voiceCombo('nadia', 'santai').rate, 0.98);
+    assert.equal(voiceCombo('arga', 'fokus').pitch, 0.95);
+    assert.equal(voiceCombo('sena', 'malam').volume, 0.78);
+    assert.match(voiceCombo('sena', 'malam').greeting, /Sudah malam/);
+  });
+  it('kunci cache audio stabil dan membedakan suara/gaya', () => {
+    assert.equal(
+      voiceAudioCacheKey('Halo... apa kabar?', 'nadia', 'santai'),
+      voiceAudioCacheKey('  halo...   apa kabar? ', 'nadia', 'santai')
+    );
+    assert.notEqual(
+      voiceAudioCacheKey('Halo', 'nadia', 'santai'),
+      voiceAudioCacheKey('Halo', 'arga', 'santai')
+    );
   });
 });

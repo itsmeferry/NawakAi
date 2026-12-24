@@ -67,6 +67,7 @@ import { CameraCaptureModal } from './CameraCaptureModal';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
 import { detectVoiceIntent, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
+import { voiceCombo } from '../services/voiceCharacters';
 import { VoiceSettingsModal } from './VoiceSettingsSheet';
 
 function formatTimer(totalSeconds: number): string {
@@ -304,13 +305,14 @@ export const VoiceView: React.FC = () => {
   const computeEffectiveSpeechParams = useCallback(() => {
     const persona = getVoicePersonaConfig(settings.voicePersona);
     const preset = getVoicePresetConfig(settings.voicePreset);
+    const combo = voiceCombo(settings.voicePreset, settings.voicePersona);
     const effectiveRate = Math.max(
       0.72,
-      Math.min(1.5, persona.ttsRate * preset.ttsRateMultiplier * (settings.speechRate || 1.0))
+      Math.min(1.5, combo.rate * (settings.speechRate || 1.0))
     );
-    const effectivePitch = Math.max(0.75, Math.min(1.35, persona.ttsPitch * preset.ttsPitch));
+    const effectivePitch = Math.max(0.75, Math.min(1.35, combo.pitch));
     const locale = SPEECH_LOCALES[activeLanguage] || 'id-ID';
-    return { persona, effectiveRate, effectivePitch, locale };
+    return { persona, preset, combo, effectiveRate, effectivePitch, locale };
   }, [activeLanguage, settings.speechRate, settings.voicePersona, settings.voicePreset]);
 
   const processVoiceQuery = useCallback(
@@ -448,8 +450,10 @@ export const VoiceView: React.FC = () => {
               lang: locale,
               rate: effectiveRate,
               pitch: effectivePitch,
-              volume: persona.ttsVolume,
+              volume: voiceCombo(settings.voicePreset, settings.voicePersona).volume,
               voiceUri: settings.voiceTtsVoiceUri,
+              characterVoice: settings.voicePreset ?? 'nadia',
+              characterStyle: settings.voicePersona,
               onStart: () => {
                 if (mountedRef.current) {
                   setThinkingStep(null); setVoiceState('SPEAKING');
@@ -501,8 +505,10 @@ export const VoiceView: React.FC = () => {
         lang: locale,
         rate: effectiveRate,
         pitch: effectivePitch,
-        volume: persona.ttsVolume,
+        volume: voiceCombo(settings.voicePreset, settings.voicePersona).volume,
         voiceUri: settings.voiceTtsVoiceUri,
+        characterVoice: settings.voicePreset ?? 'nadia',
+        characterStyle: settings.voicePersona,
         onStart: () => {
           if (mountedRef.current && !abortCtrl.signal.aborted) {
             setThinkingStep(null); setVoiceState('SPEAKING');
@@ -946,11 +952,18 @@ export const VoiceView: React.FC = () => {
     voiceState === 'IDLE' &&
     livePhase === 'idle';
 
-  const lastTurn = transcriptTurns[transcriptTurns.length - 1];
-  const minimalTranscript =
-    (voiceState === 'LISTENING' && displayUserTranscript) ||
-    (lastTurn && lastTurn.text !== '...' ? lastTurn.text : '') ||
-    (showIdleHero ? '' : assistantSpeech);
+  // Satu panggung teks di atas mata: kata pengguna dan jawaban NawakAi
+  // bergantian di tempat yang sama, font + efek karaoke yang sama.
+  const stageIsUser =
+    voiceState === 'LISTENING' ||
+    ((voiceState === 'THINKING' || voiceState === 'WORKING' || voiceState === 'ROUTING') &&
+      Boolean(displayUserTranscript));
+  const stageText = showIdleHero
+    ? voiceGreeting(onboarding.nickname).headline
+    : stageIsUser
+      ? displayUserTranscript || assistantSpeech
+      : assistantSpeech;
+  const stageDimmed = stageIsUser && voiceState !== 'LISTENING';
 
   useLayoutEffect(() => {
     autoResizeComposerTextarea(composerTextareaRef.current);
@@ -1182,15 +1195,23 @@ export const VoiceView: React.FC = () => {
         <div className="max-w-2xl mx-auto min-h-full flex flex-col justify-center items-center space-y-4" onPointerDown={() => sessionActive && setControlsVisible(true)}>
           <div className="w-full flex flex-col items-center space-y-4 py-1">
             <div className="flex flex-col items-center text-center space-y-2 shrink-0 px-2">
-              <h1 className="text-[26px] sm:text-[32px] font-semibold leading-snug max-w-md">
-                {showIdleHero ? voiceGreeting(onboarding.nickname).headline : assistantSpeech}
-              </h1>
+              <button type="button" onClick={() => transcriptTurns.length > 0 && setTranscriptExpanded((v) => !v)}
+                aria-label={isEn ? 'Toggle full transcript' : 'Tampilkan atau sembunyikan transkrip lengkap'}
+                className="touch-manipulation max-w-md">
+                <h1 key={stageText} className="text-[26px] sm:text-[32px] font-semibold leading-snug"
+                  style={{ opacity: stageDimmed ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
+                  {stageText.split(/\s+/).filter(Boolean).map((word, i) => (
+                    <span key={i} className="inline-block" style={{
+                      animation: reducedMotion ? 'none' : `nawak-karaoke 480ms ease ${i * 160}ms both`,
+                    }}>{word}{i < stageText.split(/\s+/).filter(Boolean).length - 1 ? '\u00A0' : ''}</span>
+                  ))}
+                </h1>
+                <style>{`@keyframes nawak-karaoke { from { opacity: .25; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }`}</style>
+              </button>
               <p style={{ color: surfacePalette.muted }} className="text-sm">
                 {showIdleHero
                   ? `${voiceGreeting(onboarding.nickname).sub} · ${activePersona.label}`
-                  : displayUserTranscript && voiceState !== 'LISTENING'
-                    ? `“${displayUserTranscript}”`
-                    : activePersona.label}
+                  : activePersona.label}
               </p>
               <VoiceOrb
                 state={playingTurnId ? 'SPEAKING' : voiceState}
@@ -1267,22 +1288,6 @@ export const VoiceView: React.FC = () => {
                   </motion.div>
                 )}
               </AnimatePresence>
-
-              {!transcriptExpanded && minimalTranscript && (
-                <button
-                  type="button"
-                  onClick={() => setTranscriptExpanded(true)}
-                  aria-label={isEn ? 'Show full transcript' : 'Tampilkan transkrip lengkap'}
-                  className="w-full max-w-md text-center px-2 touch-manipulation"
-                >
-                  <span className="block text-[15px] leading-relaxed line-clamp-2">{minimalTranscript}</span>
-                  {transcriptTurns.length > 0 && (
-                    <span style={{ color: surfacePalette.muted }} className="block text-[11px] mt-1 opacity-70">
-                      {isEn ? 'Tap for transcript' : 'Ketuk untuk transkrip'}
-                    </span>
-                  )}
-                </button>
-              )}
 
               {transcriptExpanded && transcriptTurns.length > 0 ? (
                 <div className="w-full max-w-lg space-y-2.5">
@@ -1643,12 +1648,12 @@ export const VoiceView: React.FC = () => {
                 color: sessionActive ? 'var(--md-on-primary)' : surfacePalette.muted,
                 transition: 'background-color 320ms ease, color 320ms ease',
               }}>
-              {[0, 1].map((i) => (
+              {sessionActive && [0, 1].map((i) => (
                 <span key={i} aria-hidden="true" className="absolute inset-0 rounded-full pointer-events-none"
                   style={{
-                    border: `2px solid ${sessionActive ? 'var(--md-primary)' : surfacePalette.muted}`,
-                    opacity: sessionActive ? 0.55 : 0.22,
-                    animation: reducedMotion ? 'none' : `nawak-mic-halo ${sessionActive ? 1.5 : 2.8}s ease-out ${i * (sessionActive ? 0.75 : 1.4)}s infinite`,
+                    border: '2px solid var(--md-primary)',
+                    opacity: 0.55,
+                    animation: reducedMotion ? 'none' : `nawak-mic-halo 1.5s ease-out ${i * 0.75}s infinite`,
                   }} />
               ))}
               <Mic className="w-7 h-7 relative" />
