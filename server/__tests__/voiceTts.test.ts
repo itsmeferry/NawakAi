@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   VOICE_COMBOS,
   cleanSpokenText,
+  elevenLabsModel,
+  resolveVoiceId,
   synthesizeVoice,
   ttsCacheKey,
 } from '../voiceTts.ts';
@@ -109,4 +111,13 @@ test('kedua provider gagal + cache kosong -> error jujur untuk fallback perangka
   delete process.env.ELEVENLABS_API_KEY;
   delete process.env.AZURE_SPEECH_KEY;
   delete process.env.AZURE_SPEECH_REGION;
+});
+
+test('bawaan suara natural: multilingual_v2 + Matilda/Charlie/River', () => {
+  delete process.env.ELEVENLABS_MODEL;
+  delete process.env.ELEVENLABS_VOICE_NADIA;
+  assert.equal(elevenLabsModel(), 'eleven_multilingual_v2');
+  assert.equal(resolveVoiceId('nadia'), 'XrExE9yKIg1WjnnlVkGX');
+  assert.equal(resolveVoiceId('arga'), 'IKne3meq5aSn9XLyUdCD');
+  assert.equal(resolveVoiceId('sena'), 'SAz9YHcvj6GT2YYXdXww');
 });

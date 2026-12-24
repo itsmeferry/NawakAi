@@ -66,7 +66,7 @@ import {
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
-import { detectVoiceIntent, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
+import { chunkSubtitle, detectVoiceIntent, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
 import { voiceCombo } from '../services/voiceCharacters';
 import { VoiceSettingsModal } from './VoiceSettingsSheet';
 
@@ -964,6 +964,20 @@ export const VoiceView: React.FC = () => {
       ? displayUserTranscript || assistantSpeech
       : assistantSpeech;
   const stageDimmed = stageIsUser && voiceState !== 'LISTENING';
+  // Subtitle pendek bergantian: chunk maks ~7 kata, maju mengikuti tempo bicara.
+  const stageChunks = useMemo(() => chunkSubtitle(stageText), [stageText]);
+  const [stageChunkIdx, setStageChunkIdx] = useState(0);
+  useEffect(() => { setStageChunkIdx(0); }, [stageText]);
+  useEffect(() => {
+    if (reducedMotion || stageChunks.length <= 1) return;
+    if (voiceState === 'LISTENING') { setStageChunkIdx(stageChunks.length - 1); return; }
+    if (stageChunkIdx >= stageChunks.length - 1) return;
+    const words = stageChunks[stageChunkIdx].split(/\s+/).length;
+    const timer = window.setTimeout(() => setStageChunkIdx((i) => i + 1), Math.max(1400, words * 420));
+    return () => window.clearTimeout(timer);
+  }, [stageChunks, stageChunkIdx, voiceState, reducedMotion]);
+  const stageChunk = stageChunks[Math.min(stageChunkIdx, stageChunks.length - 1)] || stageText;
+  const thinkingLevelLabel = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High' }[settings.voiceThinkingLevel || 'minimal'];
 
   useLayoutEffect(() => {
     autoResizeComposerTextarea(composerTextareaRef.current);
@@ -1024,6 +1038,15 @@ export const VoiceView: React.FC = () => {
             className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-70 hover:opacity-100"
           >
             <Menu className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => { void triggerHapticLight(reducedMotion); setVoiceSettingsOpen(true); }}
+            aria-label={isEn ? 'Speaking style and thinking level' : 'Gaya bicara dan thinking level'}
+            style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg, fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif' }}
+            className="max-w-[62%] truncate px-4 py-2 rounded-full text-[13px] font-semibold m3-pressable touch-manipulation"
+          >
+            {activePersona.label} · {thinkingLevelLabel}
           </button>
           <button
             type="button"
@@ -1198,21 +1221,21 @@ export const VoiceView: React.FC = () => {
               <button type="button" onClick={() => transcriptTurns.length > 0 && setTranscriptExpanded((v) => !v)}
                 aria-label={isEn ? 'Toggle full transcript' : 'Tampilkan atau sembunyikan transkrip lengkap'}
                 className="touch-manipulation max-w-md">
-                <h1 key={stageText} className="text-[26px] sm:text-[32px] font-semibold leading-snug"
-                  style={{ opacity: stageDimmed ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
-                  {stageText.split(/\s+/).filter(Boolean).map((word, i) => (
+                <h1 key={stageChunk} className="text-[27px] sm:text-[32px] font-semibold leading-snug min-h-[2.6em] flex flex-wrap items-start justify-center content-start"
+                  style={{ opacity: stageDimmed ? 0.55 : 1, transition: 'opacity 300ms ease', fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', letterSpacing: '-0.01em' }}>
+                  {stageChunk.split(/\s+/).filter(Boolean).map((word, i) => (
                     <span key={i} className="inline-block" style={{
-                      animation: reducedMotion ? 'none' : `nawak-karaoke 480ms ease ${i * 160}ms both`,
+                      animation: reducedMotion ? 'none' : `nawak-karaoke 480ms ease ${i * 300}ms both`,
                     }}>{word}{i < stageText.split(/\s+/).filter(Boolean).length - 1 ? '\u00A0' : ''}</span>
                   ))}
                 </h1>
                 <style>{`@keyframes nawak-karaoke { from { opacity: .25; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }`}</style>
               </button>
-              <p style={{ color: surfacePalette.muted }} className="text-sm">
-                {showIdleHero
-                  ? `${voiceGreeting(onboarding.nickname).sub} · ${activePersona.label}`
-                  : activePersona.label}
-              </p>
+              {showIdleHero && (
+                <p style={{ color: surfacePalette.muted }} className="text-sm">
+                  {voiceGreeting(onboarding.nickname).sub}
+                </p>
+              )}
               <VoiceOrb
                 state={playingTurnId ? 'SPEAKING' : voiceState}
                 personaId={settings.voicePersona}

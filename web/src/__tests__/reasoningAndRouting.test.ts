@@ -23,7 +23,7 @@ import {
 import { computeCoverCropRect } from '../utils/mediaIntent';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
-import { detectVoiceIntent, thinkingChain, voiceGreeting } from '../services/voiceExpression';
+import { chunkSubtitle, detectVoiceIntent, thinkingChain, voiceGreeting } from '../services/voiceExpression';
 import { voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
@@ -1776,6 +1776,10 @@ describe('NawakVoice v12 expression & thinking', () => {
     assert.equal(thinkingChain('medium', intent).length, 2);
     assert.equal(thinkingChain('high', intent).length, 4);
     assert.equal(thinkingChain('high', intent)[3].expression, 'aha');
+    const chunks = chunkSubtitle('Halo Ferry, senang bisa ngobrol lagi denganmu hari ini. Mau kita beresin apa dulu sekarang?');
+    assert.ok(chunks.length >= 2 && chunks.every((c) => c.split(/\s+/).length <= 9));
+    assert.deepEqual(chunkSubtitle('Halo saja.'), ['Halo saja.']);
+    assert.deepEqual(chunkSubtitle('   '), []);
   });
   it('greeting mengikuti waktu', () => {
     assert.match(voiceGreeting('Ferry', new Date(2026, 11, 24, 8)).headline, /Selamat pagi, Ferry/);
