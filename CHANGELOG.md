@@ -25,6 +25,11 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.51-beta] - 2026-12-24
+
+### Changed
+- **Redesign NawakVoice Mata Berekspresi (PR #62)**: Layar suara kini menampilkan mata kapsul maskot langsung di tengah tanpa intro dan tanpa efek pixel, bentuk mengikuti expression pack (proud/blissful idle, curious mendengarkan, deep-thinking berpikir, happy ^ ^ berbicara, surprised saat diketuk), spring-physics dengan pandangan mengikuti sentuhan, kedip natural, reaksi amplitudo, dan glow dynamic color. Greeting mengikuti waktu dan teks jawaban tampil di atas mata; pill audio/status dan teks di atas mic dihapus. Bubble icon berpikir mungil muncul di kanan/kiri mata bergantian mengikuti perintah (ide, tanya, riset, musik, cuaca, kode, gambar, dokumen, cerita, hitung). Thinking Level mengubah rantai berpikir, urutan ekspresi, dan detail jawaban; Gaya Bicara + Pilihan Suara memengaruhi pitch/rate suara (Nadia ~1.10, Arga ~0.85, Sena ~0.95 lebih pelan). Kontrol mic tengah tanpa pause dengan halo redup saat tidak aktif dan vivid dynamic-color saat aktif; keyboard + X spring-in dan auto-hide ~3,5 detik. Logika suara/routing/settings tidak berubah.
+
 ## [0.11.50-beta] - 2026-12-24
 
 ### Changed
