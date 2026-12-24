@@ -430,6 +430,11 @@ export interface VoiceActionCardData {
   targetRoute?: RouteId;
   actionLabel?: string;
   a2aStage?: string;
+  /** Hasil tugas NawakVoice: pratinjau gambar/video dan unduhan dokumen. */
+  imageUrl?: string;
+  videoUrl?: string;
+  downloadUrl?: string;
+  detailText?: string;
 }
 
 export type RoutingDestination = 'NGOBROL' | 'STUDIO' | 'NEEDS_CLARIFICATION';

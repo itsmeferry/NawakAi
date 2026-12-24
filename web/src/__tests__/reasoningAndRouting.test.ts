@@ -27,6 +27,7 @@ import { resolveComposerToolMode } from '../services/ngobrolRoute';
 import { GAYA_BASE_SHAPES, INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
 import { MASCOT_PALETTE_TOKENS, MATERIAL_YOU_WALLPAPER_SEEDS, OFFICIAL_V4_COLOR_THEMES, resolvePaletteTheme } from '../theme/tokens';
 import { VOICE_COMBOS_CLIENT, voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
+import { detectVoiceTask } from '../services/voiceTaskEngine';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -1940,5 +1941,26 @@ describe('Unified Theme Sync, Burgundy Palette & Mascot Accent Tokens (v0.11.57-
       assert.ok(MASCOT_PALETTE_TOKENS[key]?.glow, `Missing glow for mascot preset ${key}`);
       assert.ok(MASCOT_PALETTE_TOKENS[key]?.ring, `Missing ring for mascot preset ${key}`);
     }
+  });
+});
+describe('NawakVoice task execution detection', () => {
+  it('routes work commands to real tool modes', () => {
+    assert.equal(detectVoiceTask('buatkan gambar kucing astronot')?.toolMode, 'image');
+    assert.equal(detectVoiceTask('tolong bikin video kucing berlari')?.toolMode, 'video');
+    assert.equal(detectVoiceTask('jadikan PDF laporan mingguan ini')?.toolMode, 'pdf');
+    assert.equal(detectVoiceTask('ringkas dokumen ini')?.toolMode, 'summarize');
+    assert.equal(detectVoiceTask('susun rencana tugas besok')?.toolMode, 'task_plan');
+    assert.equal(detectVoiceTask('riset berita terbaru soal AI')?.toolMode, 'research');
+    assert.equal(detectVoiceTask('buatkan aplikasi kasir sederhana')?.toolMode, 'studio');
+    assert.equal(detectVoiceTask('buka menu gambar')?.targetRoute, 'images');
+  });
+  it('does not execute how-questions or plain chat', () => {
+    assert.equal(detectVoiceTask('gimana cara buat gambar yang bagus?'), null);
+    assert.equal(detectVoiceTask('halo, apa kabar hari ini'), null);
+  });
+  it('edit needs a real attachment; destructive never auto-runs', () => {
+    assert.equal(detectVoiceTask('edit file ini jadi lebih rapi')?.kind, 'needs_attachment');
+    assert.equal(detectVoiceTask('edit gambar ini jadi malam', { hasImageAttachment: true })?.toolMode, 'image');
+    assert.equal(detectVoiceTask('hapus semua data riwayat')?.kind, 'destructive_confirm');
   });
 });
