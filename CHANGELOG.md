@@ -8,6 +8,9 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+### Changed
+- **NawakVoice lebih realtime (latensi)**: jalur suara cepat kini stream delta nyata dari BFF `/chat/stream` mengikuti router Groq → Gemini → OpenRouter → OpenAI (sebelumnya OmniRoute klien lalu Gemini stream, dan `/chat/stream` sendiri menunggu jawaban penuh baru mengirim kata per kata). Chunk TTS pertama lebih kecil (klausa koma ≥18 karakter), prefetch audio dimulai paralel saat chunk masuk antrean, subtitle tampil sinkron saat audio chunk mulai diputar (bukan saat teks tiba), jeda auto-commit STT 1250→850 ms (isolation 900→700 ms), dan ElevenLabs memakai `optimize_streaming_latency=2` (model natural `eleven_multilingual_v2` dan cache per kalimat tetap; level 2 menukar sedikit kualitas prosodi demi kecepatan generate).
+
 ### Repository Maintenance
 - Consolidated the NawakAi v4 asset integration guide under `docs/brand-assets/`; removed the redundant `assets/` archive/notes directory after the extracted runtime assets were confirmed in Android resources and web public assets.
 - Removed verified unused UI components, duplicate launcher PNG exports, inlined splash contour JSON, and the empty root placeholder.

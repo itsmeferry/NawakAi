@@ -325,6 +325,13 @@ describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', (
     assert.equal(chunks.length >= 2, true);
     assert.equal(remainder, 'Lanjut kalimat berikutnya');
 
+    // Chunk pertama lebih kecil: klausa koma pendek langsung jadi chunk
+    // agar TTS mulai sebelum kalimat selesai; tanpa firstChunk menunggu.
+    const early = extractSpeakableChunks('Baik Ferry, saya siapkan sekarang juga untukmu ya', false, { firstChunk: true });
+    assert.equal(early.chunks[0], 'Baik Ferry,');
+    const patient = extractSpeakableChunks('Baik Ferry, saya siapkan sekarang juga untukmu ya', false);
+    assert.equal(patient.chunks.length, 0);
+
     const themeAction = detectVoiceMcpAction('Tolong ubah ke dark mode sekarang', 'id');
     assert.equal(themeAction?.themeModeSwitch, 'dark');
   });

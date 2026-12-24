@@ -39,6 +39,7 @@ import {
 } from './jobQueue.ts';
 import {
   generateChatCompletion,
+  generateChatCompletionStream,
   getLlmDiagnostics,
   getProviderCooldowns,
   parseVisionImages,
@@ -764,24 +765,43 @@ export function createBffRouter(): express.Router {
         ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
         : `${prompt}${memory.block}${vision.skippedNote}`;
 
-      const result = await generateChatCompletion({
-        userId: req.auth?.sub,
-        prompt: effectivePrompt,
-        images: vision.images,
-        systemInstruction: enriched.systemInstruction || undefined,
-        history: Array.isArray(req.body?.history) ? req.body.history : [],
-        comboTier: isReformatTask
-          ? 'combo-structured'
-          : typeof req.body?.comboTier === 'string'
-            ? req.body.comboTier
-            : 'combo-fast',
-        templateSlug: enriched.appliedTemplateSlug,
-      });
-      const safeText = scrubInternalText(result.text);
-      const words = safeText.split(/(\s+)/);
-      for (let i = 0; i < words.length; i += 4) {
-        const delta = words.slice(i, i + 4).join('');
-        res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+      // Stream delta nyata (Groq dulu) agar NawakVoice bisa mulai TTS
+      // kalimat pertama selagi LLM menulis; vision/reformat tetap jalur
+      // non-stream yang sudah terbukti.
+      let result: { text: string; routeSource: string; model: string };
+      const canStream = !isReformatTask && vision.images.length === 0;
+      const streamed = canStream
+        ? await generateChatCompletionStream(
+            {
+              prompt: effectivePrompt,
+              systemInstruction: enriched.systemInstruction || undefined,
+              history: Array.isArray(req.body?.history) ? req.body.history : [],
+            },
+            (delta) => res.write(`data: ${JSON.stringify({ delta })}\n\n`)
+          )
+        : null;
+      if (streamed && streamed.text) {
+        result = streamed;
+      } else {
+        result = await generateChatCompletion({
+          userId: req.auth?.sub,
+          prompt: effectivePrompt,
+          images: vision.images,
+          systemInstruction: enriched.systemInstruction || undefined,
+          history: Array.isArray(req.body?.history) ? req.body.history : [],
+          comboTier: isReformatTask
+            ? 'combo-structured'
+            : typeof req.body?.comboTier === 'string'
+              ? req.body.comboTier
+              : 'combo-fast',
+          templateSlug: enriched.appliedTemplateSlug,
+        });
+        const safeText = scrubInternalText(result.text);
+        const words = safeText.split(/(\s+)/);
+        for (let i = 0; i < words.length; i += 4) {
+          const delta = words.slice(i, i + 4).join('');
+          res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+        }
       }
       res.write(
         `data: ${JSON.stringify({
