@@ -66,7 +66,7 @@ import {
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
-import { chunkSubtitle, detectVoiceIntent, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
+import { chunkSubtitle, detectVoiceIntent, resolveVoicePalette, stageWordDelayMs, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
 import { voiceCombo } from '../services/voiceCharacters';
 import { VoiceSettingsModal } from './VoiceSettingsSheet';
 
@@ -935,6 +935,34 @@ export const VoiceView: React.FC = () => {
     void processVoiceQuery(promptToSend, cameraAttachment?.summary);
   };
 
+  const handlePreviewVoiceText = useCallback(async (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    clearTimers();
+    await stopAllSpeechAndStreams();
+    if (!mountedRef.current) return;
+    const { effectiveRate, effectivePitch, locale, combo } = computeEffectiveSpeechParams();
+    setAssistantSpeech(clean);
+    setVoiceState('SPEAKING');
+    speechQueueRef.current.reset();
+    speechQueueRef.current.configure({
+      lang: locale,
+      rate: effectiveRate,
+      pitch: effectivePitch,
+      volume: combo.volume,
+      voiceUri: settings.voiceTtsVoiceUri,
+      characterVoice: settings.voicePreset ?? 'nadia',
+      characterStyle: settings.voicePersona,
+      onDrain: () => {
+        if (mountedRef.current && voiceStateRef.current === 'SPEAKING') {
+          setVoiceState('IDLE');
+        }
+      },
+    });
+    speechQueueRef.current.enqueue(clean);
+    speechQueueRef.current.markStreamComplete();
+  }, [clearTimers, computeEffectiveSpeechParams, settings.voicePersona, settings.voicePreset, settings.voiceTtsVoiceUri, stopAllSpeechAndStreams]);
+
   const handleCopyText = async (text: string) => {
     const ok = await copyTextSafely(text);
     if (ok) {
@@ -964,20 +992,104 @@ export const VoiceView: React.FC = () => {
       ? displayUserTranscript || assistantSpeech
       : assistantSpeech;
   const stageDimmed = stageIsUser && voiceState !== 'LISTENING';
-  // Subtitle pendek bergantian: chunk maks ~7 kata, maju mengikuti tempo bicara.
+  // Palet v14 (tersimpan di settings.voicePalette / localStorage) + sinkron dark mode.
+  const activeVoicePalette = resolveVoicePalette(settings.voicePalette, activeColorTheme.id);
+  const activeThinkingLevel = settings.voiceThinkingLevel || 'minimal';
+  const v14RootState: 'idle' | 'listening' | 'thinking' | 'speaking' =
+    voiceState === 'LISTENING' || voiceState === 'TRANSCRIBING'
+      ? 'listening'
+      : voiceState === 'THINKING' || voiceState === 'ROUTING' || voiceState === 'WORKING'
+        ? 'thinking'
+        : voiceState === 'SPEAKING' || Boolean(playingTurnId)
+          ? 'speaking'
+          : 'idle';
+  const isDarkSurface =
+    isNightPersona ||
+    onboarding.themeMode === 'dark' ||
+    (onboarding.themeMode === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches) ||
+    (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+
+  // Subtitle pendek bergantian (v14 exact): maks 7 kata, sentence-aware, rebalance orphan.
   const stageChunks = useMemo(() => chunkSubtitle(stageText), [stageText]);
+  const stageAllWords = useMemo(
+    () => stageText.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean),
+    [stageText]
+  );
   const [stageChunkIdx, setStageChunkIdx] = useState(0);
-  useEffect(() => { setStageChunkIdx(0); }, [stageText]);
+  const [stageWordIdx, setStageWordIdx] = useState(-1);
+
   useEffect(() => {
-    if (reducedMotion || stageChunks.length <= 1) return;
-    if (voiceState === 'LISTENING') { setStageChunkIdx(stageChunks.length - 1); return; }
-    if (stageChunkIdx >= stageChunks.length - 1) return;
-    const words = stageChunks[stageChunkIdx].split(/\s+/).length;
-    const timer = window.setTimeout(() => setStageChunkIdx((i) => i + 1), Math.max(1400, words * 420));
-    return () => window.clearTimeout(timer);
-  }, [stageChunks, stageChunkIdx, voiceState, reducedMotion]);
-  const stageChunk = stageChunks[Math.min(stageChunkIdx, stageChunks.length - 1)] || stageText;
-  const thinkingLevelLabel = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High' }[settings.voiceThinkingLevel || 'minimal'];
+    setStageChunkIdx(0);
+    if (reducedMotion || v14RootState === 'idle') {
+      setStageWordIdx(stageAllWords.length);
+      return;
+    }
+    setStageWordIdx(v14RootState === 'listening' ? stageAllWords.length - 1 : -1);
+  }, [stageText, reducedMotion, v14RootState, stageAllWords.length]);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    if (v14RootState === 'idle') {
+      if (stageChunks.length <= 1) return;
+      const timer = window.setTimeout(() => {
+        setStageChunkIdx((i) => (i + 1) % stageChunks.length);
+      }, 3000);
+      return () => window.clearTimeout(timer);
+    }
+    if (v14RootState === 'listening') {
+      setStageChunkIdx(Math.max(0, stageChunks.length - 1));
+      setStageWordIdx(Math.max(0, stageAllWords.length - 1));
+      return;
+    }
+    if (v14RootState === 'speaking') {
+      if (stageWordIdx >= stageAllWords.length - 1) return;
+      const nextIdx = stageWordIdx + 1;
+      const word = stageAllWords[nextIdx] || '';
+      const comboRate = voiceCombo(settings.voicePreset, settings.voicePersona).rate;
+      const delay = nextIdx === 0 ? 140 : stageWordDelayMs(word, 'speak', comboRate);
+      const timer = window.setTimeout(() => {
+        setStageWordIdx(nextIdx);
+        let acc = 0;
+        let ci = 0;
+        for (let k = 0; k < stageChunks.length; k++) {
+          const len = stageChunks[k].split(/\s+/).filter(Boolean).length;
+          if (nextIdx >= acc && nextIdx < acc + len) {
+            ci = k;
+            break;
+          }
+          acc += len;
+          ci = k;
+        }
+        setStageChunkIdx(ci);
+      }, delay);
+      return () => window.clearTimeout(timer);
+    }
+  }, [
+    reducedMotion,
+    v14RootState,
+    stageChunks,
+    stageAllWords,
+    stageChunkIdx,
+    stageWordIdx,
+    settings.voicePreset,
+    settings.voicePersona,
+  ]);
+
+  const safeChunkIdx = Math.min(stageChunkIdx, Math.max(0, stageChunks.length - 1));
+  const stageChunk = stageChunks[safeChunkIdx] || stageText;
+  const stageChunkWords = stageChunk.split(/\s+/).filter(Boolean);
+  let stageChunkWordOffset = 0;
+  for (let k = 0; k < safeChunkIdx; k++) {
+    stageChunkWordOffset += stageChunks[k].split(/\s+/).filter(Boolean).length;
+  }
+  const speakerBadgeLabel = stageIsUser
+    ? v14RootState === 'thinking' && thinkingStep
+      ? thinkingStep.label.toUpperCase()
+      : 'KAMU'
+    : 'NAWAKAI';
+  const thinkingLevelLabel = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High' }[activeThinkingLevel];
 
   useLayoutEffect(() => {
     autoResizeComposerTextarea(composerTextareaRef.current);
@@ -1007,13 +1119,19 @@ export const VoiceView: React.FC = () => {
 
   return (
     <div
+      data-palette={activeVoicePalette}
+      data-state={v14RootState}
+      data-thinking={activeThinkingLevel}
+      data-theme-mode={isDarkSurface ? 'dark' : 'light'}
       style={{
-        backgroundColor: surfacePalette.bg,
-        color: surfacePalette.fg,
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px))',
       }}
-      className="nawak-inchat-oled flex-1 min-h-0 flex flex-col justify-between relative overflow-hidden"
+      className={`nv14-root flex-1 min-h-0 flex flex-col justify-between relative overflow-hidden${composerOpen || cameraAttachment ? ' text-open' : ''}`}
     >
+      {/* Mockup v14 ambient dome & lighten layers */}
+      <div className="nv14-dome" aria-hidden="true" />
+      <div className="nv14-lighten" aria-hidden="true" />
+
       {/* Hidden gallery fallback for camera modal */}
       <input
         ref={cameraFallbackInputRef}
@@ -1027,39 +1145,39 @@ export const VoiceView: React.FC = () => {
         }}
       />
 
-      {/* Fullscreen-minimal header: ghost menu left, settings gear right */}
+      {/* Mockup v14 symmetric header: menu left, metaChip center, gear right */}
       <header className="relative z-20 w-full px-4 sm:px-6 pt-safe shrink-0">
-        <div className="max-w-3xl mx-auto py-2 flex items-center justify-between">
+        <div className="nv14-top max-w-3xl mx-auto py-2">
           <button
             type="button"
             onClick={() => { void triggerHapticLight(reducedMotion); setDrawerOpen(true); }}
             aria-label={t.openNavMenu}
-            style={{ color: surfacePalette.muted }}
-            className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-70 hover:opacity-100"
+            className="nv14-icon-btn touch-manipulation"
           >
             <Menu className="w-5 h-5" />
           </button>
           <button
             type="button"
             onClick={() => { void triggerHapticLight(reducedMotion); setVoiceSettingsOpen(true); }}
-            aria-label={isEn ? 'Speaking style and thinking level' : 'Gaya bicara dan thinking level'}
-            style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg, fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif' }}
-            className="max-w-[62%] truncate px-4 py-2 rounded-full text-[13px] font-semibold m3-pressable touch-manipulation"
+            aria-label={isEn ? 'Active configuration — tap to open Audio & Live settings' : 'Konfigurasi aktif — ketuk untuk membuka Pengaturan Audio dan Live'}
+            title="Pengaturan Audio & Live"
+            className="nv14-meta-chip touch-manipulation"
           >
-            {activePersona.label} · {thinkingLevelLabel}
+            <span className="nv14-dot" aria-hidden="true" />
+            <span className="truncate">{activePersona.shortLabel} · {thinkingLevelLabel}</span>
           </button>
           <button
             type="button"
             onClick={() => { void triggerHapticLight(reducedMotion); setVoiceSettingsOpen(true); }}
             aria-label={isEn ? 'Live Audio Settings' : 'Pengaturan Audio & Live'}
-            style={{ color: surfacePalette.muted }}
-            className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-70 hover:opacity-100"
+            title="Pengaturan Audio & Live"
+            className="nv14-icon-btn gear touch-manipulation"
           >
             <Settings className="w-5 h-5" />
           </button>
         </div>
         {inlineFeedback && (
-          <div role="status" style={{ color: surfacePalette.muted }} className="mx-auto max-w-[92%] text-center text-[11.5px] font-medium">
+          <div role="status" className="mx-auto max-w-[92%] mt-0.5 text-center text-[11.5px] font-semibold text-white/85">
             {inlineFeedback}
           </div>
         )}
@@ -1217,29 +1335,48 @@ export const VoiceView: React.FC = () => {
       >
         <div className="max-w-2xl mx-auto min-h-full flex flex-col justify-center items-center space-y-4" onPointerDown={() => sessionActive && setControlsVisible(true)}>
           <div className="w-full flex flex-col items-center space-y-4 py-1">
-            <div className="flex flex-col items-center text-center space-y-2 shrink-0 px-2">
-              <button type="button" onClick={() => transcriptTurns.length > 0 && setTranscriptExpanded((v) => !v)}
-                aria-label={isEn ? 'Toggle full transcript' : 'Tampilkan atau sembunyikan transkrip lengkap'}
-                className="touch-manipulation max-w-md">
-                <h1 key={stageChunk} className="text-[27px] sm:text-[32px] font-semibold leading-snug min-h-[2.6em] flex flex-wrap items-start justify-center content-start"
-                  style={{ opacity: stageDimmed ? 0.55 : 1, transition: 'opacity 300ms ease', fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', letterSpacing: '-0.01em' }}>
-                  {stageChunk.split(/\s+/).filter(Boolean).map((word, i) => (
-                    <span key={i} className="inline-block" style={{
-                      animation: reducedMotion ? 'none' : `nawak-karaoke 480ms ease ${i * 300}ms both`,
-                    }}>{word}{i < stageText.split(/\s+/).filter(Boolean).length - 1 ? '\u00A0' : ''}</span>
-                  ))}
-                </h1>
-                <style>{`@keyframes nawak-karaoke { from { opacity: .25; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }`}</style>
-              </button>
-              {showIdleHero && (
-                <p style={{ color: surfacePalette.muted }} className="text-sm">
-                  {voiceGreeting(onboarding.nickname).sub}
-                </p>
-              )}
+            <div className="flex flex-col items-center text-center shrink-0 px-2 w-full">
+              <section
+                className={`nv14-copy${stageDimmed ? ' opacity-80' : ''}`}
+                data-turn={stageIsUser ? 'user' : 'nawak'}
+                aria-live="polite"
+              >
+                <p key={speakerBadgeLabel} className="nv14-speaker-label">{speakerBadgeLabel}</p>
+                <button
+                  type="button"
+                  onClick={() => transcriptTurns.length > 0 && setTranscriptExpanded((v) => !v)}
+                  aria-label={isEn ? 'Toggle full transcript' : 'Tampilkan atau sembunyikan transkrip lengkap'}
+                  className="touch-manipulation block w-full bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <h1
+                    key={`${safeChunkIdx}-${stageChunk}`}
+                    className={`nv14-headline chunk-in ${stageChunkWords.length <= 4 ? 'size-xl' : 'size-l'}`}
+                  >
+                    {stageChunkWords.map((word, j) => {
+                      const gIdx = stageChunkWordOffset + j;
+                      const wordState =
+                        v14RootState === 'idle' || reducedMotion
+                          ? 'said'
+                          : v14RootState === 'thinking'
+                            ? 'said'
+                            : gIdx < stageWordIdx
+                              ? 'said'
+                              : gIdx === stageWordIdx
+                                ? 'now'
+                                : 'pending';
+                      return (
+                        <span key={`${gIdx}-${word}`} className={`nv14-word ${wordState}`}>
+                          {word}
+                        </span>
+                      );
+                    })}
+                  </h1>
+                </button>
+              </section>
               <VoiceOrb
                 state={playingTurnId ? 'SPEAKING' : voiceState}
                 personaId={settings.voicePersona}
-                nightMode={isNightPersona}
+                nightMode={isDarkSurface}
                 size={Math.max(240, orbSize + 60)}
                 audioLevel={orbAudioLevel}
                 bands={orbBands}
@@ -1247,6 +1384,7 @@ export const VoiceView: React.FC = () => {
                 expression={thinkingStep?.expression}
                 thinkingStep={voiceState === 'THINKING' || voiceState === 'WORKING' ? thinkingStep : null}
                 thinkingSide={thinkingSide}
+                thinkingLevel={activeThinkingLevel}
               />
             </div>
               {/* Action Card if triggered */}
@@ -1576,112 +1714,95 @@ export const VoiceView: React.FC = () => {
           )}
 
           {(composerOpen || cameraAttachment) && (
-          <form
-            onSubmit={handleSendComposer}
-            style={
-              isNightPersona
-                ? {
-                    backgroundColor: 'rgba(30, 31, 32, 0.96)',
-                    borderColor: 'rgba(255, 255, 255, 0.08)',
-                  }
-                : undefined
-            }
-            className="nawak-composer-capsule flex items-end gap-1.5"
-          >
-            <button type="button" onClick={() => setCameraModalOpen(true)}
-              aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
-              style={{ color: surfacePalette.muted }}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-pressable touch-manipulation">
-              <Camera className="w-5 h-5" />
-            </button>
-            <textarea
-              ref={composerTextareaRef}
-              rows={1}
-              enterKeyHint="enter"
-              value={composerInput}
-              onChange={(e) => setComposerInput(e.target.value)}
-              onKeyDown={(e) =>
-                handleComposerKeyDown(e, () => handleSendComposer(), settings.enterToSend)
-              }
-              placeholder={
-                isEn
-                  ? 'Type or speak to NawakAi...'
-                  : 'Ketik atau bicara dengan NawakAi...'
-              }
-              aria-label={t.voicePlaceholder}
-              style={{ color: surfacePalette.fg, height: '42px' }}
-              className="nawak-composer-textarea flex-1 min-w-0 bg-transparent px-1.5 resize-none min-h-[42px] max-h-[148px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] focus:outline-none"
-            />
-
-            <button
-              type="submit"
-              disabled={!composerInput.trim() && !cameraAttachment}
-              aria-label={t.sendLabel}
-              style={{
-                backgroundColor:
-                  composerInput.trim() || cameraAttachment
-                    ? 'var(--md-primary)'
-                    : surfacePalette.pillBg,
-                color:
-                  composerInput.trim() || cameraAttachment
-                    ? 'var(--md-on-primary)'
-                    : surfacePalette.muted,
-              }}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable disabled:opacity-50 touch-manipulation"
-            >
-              <ArrowUp className="w-[18px] h-[18px]" />
-            </button>
-          </form>
+            <form onSubmit={handleSendComposer} className="nv14-text-row">
+              <button
+                type="button"
+                onClick={() => setCameraModalOpen(true)}
+                aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
+                className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 text-white/75 hover:text-white touch-manipulation"
+              >
+                <Camera className="w-[18px] h-[18px]" />
+              </button>
+              <textarea
+                ref={composerTextareaRef}
+                rows={1}
+                enterKeyHint="enter"
+                value={composerInput}
+                onChange={(e) => setComposerInput(e.target.value)}
+                onKeyDown={(e) =>
+                  handleComposerKeyDown(e, () => handleSendComposer(), settings.enterToSend)
+                }
+                placeholder={
+                  isEn
+                    ? 'Write a message for NawakVoice…'
+                    : 'Tulis pesan untuk NawakVoice…'
+                }
+                aria-label={t.voicePlaceholder}
+                style={{ height: '38px' }}
+                className="resize-none min-h-[38px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere]"
+              />
+              <button
+                type="submit"
+                disabled={!composerInput.trim() && !cameraAttachment}
+                aria-label={t.sendLabel}
+                className="nv14-send-btn touch-manipulation"
+              >
+                <ArrowUp className="w-[18px] h-[18px]" />
+              </button>
+            </form>
           )}
-
-          <div className="relative flex items-center justify-center" style={{ minHeight: 84 }}>
-            <AnimatePresence>
-              {sessionActive && controlsVisible && (
-                <motion.button key="kbd" type="button"
-                  initial={reducedMotion ? false : { opacity: 0, x: 44, scale: 0.5, rotate: 14, filter: 'blur(6px)' }}
-                  animate={{ opacity: 1, x: 0, scale: 1, rotate: 0, filter: 'blur(0px)' }}
-                  exit={reducedMotion ? undefined : { opacity: 0, x: 44, scale: 0.5, rotate: 14, filter: 'blur(6px)' }}
-                  transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 24, delay: 0.03 }}
-                  onClick={() => { void triggerHapticLight(reducedMotion); setComposerOpen((v) => !v); }}
-                  aria-label={isEn ? 'Type instead' : 'Ketik pesan'}
-                  style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}
-                  className="absolute left-[calc(50%-104px)] w-12 h-12 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation">
-                  <Keyboard className="w-5 h-5" />
-                </motion.button>
-              )}
-              {sessionActive && controlsVisible && (
-                <motion.button key="end" type="button"
-                  initial={reducedMotion ? false : { opacity: 0, x: -44, scale: 0.5, rotate: -14, filter: 'blur(6px)' }}
-                  animate={{ opacity: 1, x: 0, scale: 1, rotate: 0, filter: 'blur(0px)' }}
-                  exit={reducedMotion ? undefined : { opacity: 0, x: -44, scale: 0.5, rotate: -14, filter: 'blur(6px)' }}
-                  transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 24, delay: 0.09 }}
-                  onClick={handleEndSession}
-                  aria-label={isEn ? 'End session' : 'Akhiri sesi'}
-                  style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}
-                  className="absolute right-[calc(50%-104px)] w-12 h-12 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation">
-                  <X className="w-5 h-5" />
-                </motion.button>
-              )}
-            </AnimatePresence>
-            <button type="button" onClick={handleMicButtonTap}
-              aria-label={sessionActive ? (isEn ? 'Talk to NawakAi' : 'Bicara dengan NawakAi') : (isEn ? 'Start talking' : 'Mulai bicara')}
-              className="relative w-16 h-16 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
-              style={{
-                backgroundColor: sessionActive ? 'var(--md-primary)' : surfacePalette.pillBg,
-                color: sessionActive ? 'var(--md-on-primary)' : surfacePalette.muted,
-                transition: 'background-color 320ms ease, color 320ms ease',
-              }}>
-              {sessionActive && [0, 1].map((i) => (
-                <span key={i} aria-hidden="true" className="absolute inset-0 rounded-full pointer-events-none"
+          <div className="nv14-voice-wrap">
+            <div
+              className="nv14-voice-dock"
+              data-session={sessionActive ? 'on' : 'off'}
+              data-controls={sessionActive && controlsVisible ? 'show' : 'hide'}
+            >
+              <button
+                type="button"
+                className="nv14-dock-btn kb touch-manipulation"
+                onClick={() => { void triggerHapticLight(reducedMotion); setComposerOpen((v) => !v); }}
+                aria-label={isEn ? 'Type message' : 'Ketik pesan'}
+                title={isEn ? 'Type message' : 'Ketik pesan'}
+                tabIndex={sessionActive && controlsVisible ? 0 : -1}
+                aria-hidden={!(sessionActive && controlsVisible)}
+              >
+                <Keyboard className="w-5 h-5" />
+              </button>
+              <div className="nv14-voice-center">
+                <span className="nv14-voice-ring" aria-hidden="true" />
+                <span className="nv14-voice-ring r2" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={handleMicButtonTap}
+                  aria-label={
+                    v14RootState === 'speaking'
+                      ? 'NawakVoice berbicara — ketuk untuk menyela'
+                      : v14RootState === 'listening'
+                        ? 'Mendengarkan — ketuk kalau selesai bicara'
+                        : v14RootState === 'thinking'
+                          ? 'NawakVoice berpikir'
+                          : 'Bicara langsung dengan NawakVoice — ketuk untuk mulai'
+                  }
+                  className="nv14-voice-btn touch-manipulation"
                   style={{
-                    border: '2px solid var(--md-primary)',
-                    opacity: 0.55,
-                    animation: reducedMotion ? 'none' : `nawak-mic-halo 1.5s ease-out ${i * 0.75}s infinite`,
-                  }} />
-              ))}
-              <Mic className="w-7 h-7 relative" />
-            </button>
-            <style>{`@keyframes nawak-mic-halo { from { transform: scale(1); opacity: .5; } to { transform: scale(1.75); opacity: 0; } }`}</style>
+                    transform: `scale(${(1 + orbAudioLevel * 0.07).toFixed(4)})`,
+                  }}
+                >
+                  <Mic className="w-[27px] h-[27px]" />
+                </button>
+              </div>
+              <button
+                type="button"
+                className="nv14-dock-btn close touch-manipulation"
+                onClick={handleEndSession}
+                aria-label={isEn ? 'End voice session' : 'Akhiri sesi bicara'}
+                title={isEn ? 'End session' : 'Akhiri sesi'}
+                tabIndex={sessionActive && controlsVisible ? 0 : -1}
+                aria-hidden={!(sessionActive && controlsVisible)}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
       </footer>
@@ -1712,7 +1833,9 @@ export const VoiceView: React.FC = () => {
       <VoiceSettingsModal
         open={voiceSettingsOpen}
         onClose={() => setVoiceSettingsOpen(false)}
-        nightMode={isNightPersona}
+        nightMode={isDarkSurface}
+        palette={activeVoicePalette}
+        onPreviewVoice={(text) => { void handlePreviewVoiceText(text); }}
         onOpenAudioSheet={() => {
           void refreshAudioDevices();
           setAudioSheetOpen(true);

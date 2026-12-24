@@ -636,6 +636,7 @@ export type VoiceModelEngineId =
   | 'gemini-pro';
 
 export type VoiceThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';
+export type VoicePaletteId = 'ungu' | 'samudra' | 'hijau' | 'terracotta';
 
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
@@ -647,6 +648,7 @@ export interface SettingsState {
   voiceSystemInstructions?: string;
   voiceTtsVoiceUri?: string;
   voiceThinkingLevel?: VoiceThinkingLevel;
+  voicePalette?: VoicePaletteId;
   voiceToolsFunctionCalling?: boolean;
   voiceToolsAutoResponse?: boolean;
   voiceToolsWebSearch?: boolean;

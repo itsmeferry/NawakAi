@@ -25,6 +25,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.54-beta] - 2026-12-24
+- **Build Code**: `87`
+- **Redesign NawakVoice Mockup v14 (Parity 100%)**:
+  - **Dynamic Color System**: Menambahkan `web/src/styles/nawakvoice-v14.css` dengan 4 palet exact v14 (`ungu`, `samudra`, `hijau`, `terracotta`) yang tersinkron dengan tema light/dark (`--g1`, `--g2`, `--g3`, `--glow`, `--accent`, `--eye`, dll.) serta disimpan di `settings.voicePalette`.
+  - **Header Pill & Voice Dock**: Merapikan header simetris `44px 1fr 44px` dengan pill aktif `Gaya · Thinking Level` di tengah, serta `voiceDock` dengan cincin aktif, tombol `kbBtn` / `closeBtn` spring staggered, dan `textRow` pill.
+  - **Eye Mascot & Expression Pack (`VoiceOrb.tsx`)**: Menerapkan hierarki penuh v14 (`halo`, `ring1`, `ring2`, `orbit`, 6 `sparkle`, `eyeShadow`, `thoughtBubble` dengan icon SVG `currentColor` per intent, `eyesLean -> eyesGaze -> eyesBounce`) dengan fisika pegas rAF, gaze tracking, kedip natural ganda, poke bounce, dan baseline `santai` / `fokus` / `malam`.
+  - **Subtitle Karaoke Chunk Pendek & 9 Profil Suara**: Menyamakan algoritma `chunkSubtitle` (maks 7 kata, pecah di akhir kalimat >=4 kata, rebalance orphan), memuat `Plus Jakarta Sans` bobot `400;500;600;700;800`, melengkapi 9 profil karakter suara (`Nadia`/`Arga`/`Sena` × `Santai`/`Fokus`/`Malam`) beserta aturan anti-AI lisan, tombol `Dengarkan contoh suara`, ringkasan konfigurasi, dan tanpa Global Toast floating pill.
+
 ## [0.11.53-beta] - 2026-12-24
 
 - NawakVoice v14: pill header tengah atas Gaya Bicara + Thinking Level, mata ditelusuri ulang dari expression pack resmi, subtitle Plus Jakarta Sans chunk pendek bergantian karaoke (PR #66).

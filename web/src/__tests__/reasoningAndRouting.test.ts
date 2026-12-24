@@ -23,8 +23,8 @@ import {
 import { computeCoverCropRect } from '../utils/mediaIntent';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
-import { chunkSubtitle, detectVoiceIntent, thinkingChain, voiceGreeting } from '../services/voiceExpression';
-import { voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
+import { GAYA_BASE_SHAPES, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, detectVoiceIntent, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
+import { VOICE_COMBOS_CLIENT, voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -285,9 +285,9 @@ import {
 import type { RouteId, SettingsState } from '../types/nawakai';
 
 describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', () => {
-  it('exposes bumped v0.11.53-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.53-beta');
-    assert.equal(APP_VERSION_CODE, 86);
+  it('exposes bumped v0.11.54-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.54-beta');
+    assert.equal(APP_VERSION_CODE, 87);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -1775,7 +1775,7 @@ describe('NawakVoice v12 expression & thinking', () => {
     assert.equal(thinkingChain('low', intent).length, 1);
     assert.equal(thinkingChain('medium', intent).length, 2);
     assert.equal(thinkingChain('high', intent).length, 4);
-    assert.equal(thinkingChain('high', intent)[3].expression, 'aha');
+    assert.equal(thinkingChain('high', intent)[3].expression, 'excited');
     const chunks = chunkSubtitle('Halo Ferry, senang bisa ngobrol lagi denganmu hari ini. Mau kita beresin apa dulu sekarang?');
     assert.ok(chunks.length >= 2 && chunks.every((c) => c.split(/\s+/).length <= 9));
     assert.deepEqual(chunkSubtitle('Halo saja.'), ['Halo saja.']);
@@ -1803,5 +1803,35 @@ describe('karakter suara NawakVoice', () => {
       voiceAudioCacheKey('Halo', 'nadia', 'santai'),
       voiceAudioCacheKey('Halo', 'arga', 'santai')
     );
+  });
+});
+
+describe('NawakVoice Mockup v14 parity', () => {
+  it('exposes exact v14 palettes, thinking scales, and expression baseline shapes', () => {
+    assert.deepEqual([...VOICE_PALETTES], ['ungu', 'samudra', 'hijau', 'terracotta']);
+    assert.equal(resolveVoicePalette(undefined, 'sky'), 'samudra');
+    assert.equal(resolveVoicePalette('terracotta', 'sky'), 'terracotta');
+    assert.deepEqual(VOICE_THINKING_SCALES, { minimal: 0.82, low: 0.92, medium: 1.0, high: 1.08 });
+    assert.equal(GAYA_BASE_SHAPES.fokus[0].lid, 0.4);
+    assert.equal(GAYA_BASE_SHAPES.malam[0].lid, 0.46);
+  });
+
+  it('chunks subtitles max 7 words with orphan rebalancing', () => {
+    const chunks = chunkSubtitle('Satu dua tiga empat lima enam tujuh delapan');
+    assert.equal(chunks.length, 2);
+    assert.ok(chunks.every((c) => c.split(/\s+/).length <= 7));
+    assert.equal(chunks[1].split(/\s+/).length >= 3, true);
+  });
+
+  it('provides all 9 character profiles with anti-AI spoken prompts and responses', () => {
+    for (const v of ['nadia', 'arga', 'sena'] as const) {
+      for (const s of ['santai', 'fokus', 'malam'] as const) {
+        const combo = VOICE_COMBOS_CLIENT[v][s];
+        assert.ok(combo.greeting.length > 10);
+        assert.ok(combo.response.length > 10);
+        assert.ok(combo.personaPrompt.length > 10);
+        assert.ok(combo.stylePrompt.length > 10);
+      }
+    }
   });
 });

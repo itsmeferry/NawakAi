@@ -1,69 +1,324 @@
-import type { VoiceThinkingLevel } from '../types/nawakai';
+import type { VoicePaletteId, VoicePersonaId, VoiceThinkingLevel } from '../types/nawakai';
 
 export type VoiceIntentIcon =
-  | 'ide' | 'tanya' | 'riset' | 'musik' | 'cuaca'
-  | 'kode' | 'gambar' | 'dokumen' | 'cerita' | 'hitung';
+  | 'ide'
+  | 'tanya'
+  | 'riset'
+  | 'musik'
+  | 'cuaca'
+  | 'kode'
+  | 'gambar'
+  | 'dokumen'
+  | 'cerita'
+  | 'hitung';
+
+export type VoiceThoughtIcon = VoiceIntentIcon | 'gear' | 'tanya';
 
 export type VoiceEyeExpression =
-  | 'proud' | 'blissful' | 'curious' | 'deepThinking' | 'happy'
-  | 'surprised' | 'focused' | 'cozy' | 'aha' | 'excited' | 'shy';
+  | 'proud'
+  | 'blissful'
+  | 'curious'
+  | 'deepThinking'
+  | 'happy'
+  | 'surprised'
+  | 'focused'
+  | 'cozy'
+  | 'aha'
+  | 'excited'
+  | 'shy';
 
-const INTENT_RULES: Array<{ icon: VoiceIntentIcon; pattern: RegExp; expression: VoiceEyeExpression }> = [
-  { icon: 'musik', pattern: /\b(musik|lagu|nyanyi|playlist|dengarkan)\b/i, expression: 'blissful' },
-  { icon: 'cuaca', pattern: /\b(cuaca|hujan|panas|mendung|suhu|ramalan)\b/i, expression: 'cozy' },
-  { icon: 'kode', pattern: /\b(kode|coding|program|aplikasi|website|bug|studio|bangun|buat app)\b/i, expression: 'focused' },
-  { icon: 'gambar', pattern: /\b(gambar|foto|ilustrasi|poster|desain|visual)\b/i, expression: 'excited' },
-  { icon: 'dokumen', pattern: /\b(dokumen|pdf|ringkas|ringkasan|file|laporan|surat)\b/i, expression: 'deepThinking' },
-  { icon: 'riset', pattern: /\b(riset|cari|carikan|berita|info|informasi|sumber|referensi|terbaru)\b/i, expression: 'focused' },
-  { icon: 'hitung', pattern: /\b(hitung|berapa|kalkulator|tambah|kurang|kali|bagi|persen)\b/i, expression: 'focused' },
-  { icon: 'cerita', pattern: /\b(cerita|dongeng|kisah|cinta|puisi|syair)\b/i, expression: 'shy' },
-  { icon: 'ide', pattern: /\b(ide|rencana|gagasan|brainstorm|saran|usul)\b/i, expression: 'aha' },
-  { icon: 'tanya', pattern: /\b(kenapa|mengapa|bagaimana|apa|siapa|kapan|dimana|di mana)\b|\?/i, expression: 'curious' },
+export interface EyeShapeSpec {
+  sx: number;
+  sy: number;
+  rot: number;
+  ty?: number;
+  lid?: number;
+}
+
+export const VOICE_PALETTES: readonly VoicePaletteId[] = [
+  'ungu',
+  'samudra',
+  'hijau',
+  'terracotta',
+] as const;
+
+export const VOICE_PALETTE_META: Record<
+  VoicePaletteId,
+  { id: VoicePaletteId; label: string; descId: string; descEn: string }
+> = {
+  ungu: { id: 'ungu', label: 'Ungu', descId: 'Bawaan v14', descEn: 'Default v14' },
+  samudra: { id: 'samudra', label: 'Samudra', descId: 'Biru tenang', descEn: 'Calm ocean' },
+  hijau: { id: 'hijau', label: 'Hijau', descId: 'Teduh alami', descEn: 'Fresh teal' },
+  terracotta: { id: 'terracotta', label: 'Terracotta', descId: 'Hangat senja', descEn: 'Warm clay' },
+};
+
+/** Pemetaan palet tema global NawakAi ke palet v14 bila user belum memilih khusus. */
+export function resolveVoicePalette(
+  voicePalette?: VoicePaletteId,
+  appThemeId?: string
+): VoicePaletteId {
+  if (voicePalette && VOICE_PALETTES.includes(voicePalette)) return voicePalette;
+  if (!appThemeId) return 'ungu';
+  const id = appThemeId.toLowerCase();
+  if (id === 'sky' || id === 'sky_cyan' || id === 'vibrant_azure' || id === 'samudra') return 'samudra';
+  if (id === 'mint_seafoam' || id === 'aqua_turquoise' || id === 'slate' || id === 'hijau') return 'hijau';
+  if (id === 'warm_butter' || id === 'coral_salmon' || id === 'elan' || id === 'terracotta') return 'terracotta';
+  return 'ungu';
+}
+
+export const VOICE_THINKING_SCALES: Record<VoiceThinkingLevel, number> = {
+  minimal: 0.82,
+  low: 0.92,
+  medium: 1.0,
+  high: 1.08,
+};
+
+export const VOICE_THINKING_MS: Record<VoiceThinkingLevel, number> = {
+  minimal: 650,
+  low: 1500,
+  medium: 2800,
+  high: 4600,
+};
+
+export const VOICE_IDLE_LEVEL_SQUINT: Record<VoiceThinkingLevel, number> = {
+  minimal: 1,
+  low: 0.97,
+  medium: 0.9,
+  high: 0.8,
+};
+
+export const VOICE_SPEAK_BOUNCE_BY_LEVEL: Record<VoiceThinkingLevel, number> = {
+  minimal: 0.65,
+  low: 0.9,
+  medium: 1.15,
+  high: 1.35,
+};
+
+export const VOICE_DART_MS_BY_LEVEL: Record<VoiceThinkingLevel, number> = {
+  minimal: 950,
+  low: 760,
+  medium: 600,
+  high: 380,
+};
+
+/** Baseline bentuk mata idle per Gaya Bicara (Mockup v14 exact values). */
+export const GAYA_BASE_SHAPES: Record<VoicePersonaId, [EyeShapeSpec, EyeShapeSpec]> = {
+  santai: [
+    { sx: 1, sy: 1, rot: 0, ty: 0, lid: 0 },
+    { sx: 1, sy: 1, rot: 0, ty: 0, lid: 0 },
+  ],
+  fokus: [
+    { sx: 1.16, sy: 0.62, rot: 5, ty: 0, lid: 0.4 },
+    { sx: 1.16, sy: 0.62, rot: -5, ty: 0, lid: 0.4 },
+  ],
+  malam: [
+    { sx: 1.24, sy: 0.52, rot: -2, ty: 0, lid: 0.46 },
+    { sx: 1.24, sy: 0.52, rot: 2, ty: 0, lid: 0.46 },
+  ],
+};
+
+/** Ekspresi mata listening per Thinking Level (Mockup v14 exact values). */
+export const VOICE_LISTENING_BY_LEVEL: Record<VoiceThinkingLevel, [EyeShapeSpec, EyeShapeSpec]> = {
+  minimal: [
+    { sx: 1.02, sy: 1.04, rot: -2, ty: 0, lid: 0 },
+    { sx: 1.02, sy: 1.04, rot: 2, ty: 0, lid: 0 },
+  ],
+  low: [
+    { sx: 1.02, sy: 1.12, rot: -11, ty: 4, lid: 0 },
+    { sx: 0.84, sy: 0.6, rot: 8, ty: -7, lid: 0 },
+  ],
+  medium: [
+    { sx: 1.04, sy: 0.95, rot: -6, ty: 2, lid: 0 },
+    { sx: 0.9, sy: 0.74, rot: 7, ty: -4, lid: 0 },
+  ],
+  high: [
+    { sx: 1.14, sy: 0.52, rot: 6, ty: 0, lid: 0.36 },
+    { sx: 1.14, sy: 0.52, rot: -6, ty: 0, lid: 0.36 },
+  ],
+};
+
+/** Definisi ekspresi mata dari Expression Pack v14. */
+export const VOICE_EXPR_DEFS: Record<
+  VoiceEyeExpression,
+  { shape: [EyeShapeSpec, EyeShapeSpec]; arc: 0 | 1 }
+> = {
+  proud: {
+    shape: [
+      { sx: 1, sy: 1, rot: 0, ty: 0, lid: 0 },
+      { sx: 1, sy: 1, rot: 0, ty: 0, lid: 0 },
+    ],
+    arc: 0,
+  },
+  happy: {
+    shape: [
+      { sx: 1.02, sy: 0.92, rot: -2, ty: 0, lid: 0 },
+      { sx: 1.02, sy: 0.92, rot: 2, ty: 0, lid: 0 },
+    ],
+    arc: 1,
+  },
+  blissful: {
+    shape: [
+      { sx: 1.04, sy: 0.9, rot: -2, ty: 0, lid: 0 },
+      { sx: 1.04, sy: 0.9, rot: 2, ty: 0, lid: 0 },
+    ],
+    arc: 1,
+  },
+  curious: {
+    shape: [
+      { sx: 1.02, sy: 1.12, rot: -11, ty: 4, lid: 0 },
+      { sx: 0.84, sy: 0.6, rot: 8, ty: -7, lid: 0 },
+    ],
+    arc: 0,
+  },
+  deepThinking: {
+    shape: [
+      { sx: 1.28, sy: 0.3, rot: -6, ty: 6, lid: 0 },
+      { sx: 0.94, sy: 0.76, rot: 10, ty: -6, lid: 0 },
+    ],
+    arc: 0,
+  },
+  focused: {
+    shape: [
+      { sx: 1.16, sy: 0.46, rot: 7, ty: 0, lid: 0.42 },
+      { sx: 1.16, sy: 0.46, rot: -7, ty: 0, lid: 0.42 },
+    ],
+    arc: 0,
+  },
+  cozy: {
+    shape: [
+      { sx: 1.24, sy: 0.52, rot: -2, ty: 0, lid: 0.46 },
+      { sx: 1.24, sy: 0.52, rot: 2, ty: 0, lid: 0.46 },
+    ],
+    arc: 0,
+  },
+  surprised: {
+    shape: [
+      { sx: 1.08, sy: 1.14, rot: -2, ty: 0, lid: 0 },
+      { sx: 1.08, sy: 1.14, rot: 2, ty: 0, lid: 0 },
+    ],
+    arc: 0,
+  },
+  aha: {
+    shape: [
+      { sx: 1.08, sy: 1.14, rot: -2, ty: 0, lid: 0 },
+      { sx: 1.08, sy: 1.14, rot: 2, ty: 0, lid: 0 },
+    ],
+    arc: 0,
+  },
+  excited: {
+    shape: [
+      { sx: 1.1, sy: 1.12, rot: -3, ty: 0, lid: 0 },
+      { sx: 1.1, sy: 1.12, rot: 3, ty: 0, lid: 0 },
+    ],
+    arc: 1,
+  },
+  shy: {
+    shape: [
+      { sx: 1.08, sy: 0.85, rot: -4, ty: 0, lid: 0 },
+      { sx: 1.08, sy: 0.85, rot: 4, ty: 0, lid: 0 },
+    ],
+    arc: 1,
+  },
+};
+
+export const THINKING_DESCRIPTIONS: Record<VoiceThinkingLevel, { title: string; body: string }> = {
+  minimal: {
+    title: 'Minimal — instan.',
+    body: 'Kilasan bubble kecil, mata proud → happy, jawaban satu kalimat.',
+  },
+  low: {
+    title: 'Low — singkat.',
+    body: 'Satu icon, mata curious, jawaban ringkas.',
+  },
+  medium: {
+    title: 'Medium — dua tahap.',
+    body: 'Icon perintah → bola lampu, deep-thinking → aha, jawaban lebih lengkap.',
+  },
+  high: {
+    title: 'High — mendalam.',
+    body: 'Rantai icon perintah → ? → gear → bola lampu, ekspresi bersiklus, teks bertahap di atas mata, jawaban paling detail.',
+  },
+};
+
+const INTENT_RULES: Array<{
+  icon: VoiceIntentIcon;
+  pattern: RegExp;
+  expression: VoiceEyeExpression;
+  thinkStatus: string;
+}> = [
+  { icon: 'musik', pattern: /\b(musik|lagu|nyanyi|playlist|dengarkan|putar)\b/i, expression: 'blissful', thinkStatus: 'Memilih musik' },
+  { icon: 'cuaca', pattern: /\b(cuaca|hujan|panas|mendung|dingin|suhu|ramalan)\b/i, expression: 'cozy', thinkStatus: 'Mengecek cuaca' },
+  { icon: 'kode', pattern: /\b(kode|coding|program|aplikasi|website|bug|error|script|studio|bangun|buat app)\b/i, expression: 'focused', thinkStatus: 'Meracik kode' },
+  { icon: 'gambar', pattern: /\b(gambar|foto|lukis|ilustrasi|poster|desain|visual)\b/i, expression: 'excited', thinkStatus: 'Melukis gambar' },
+  { icon: 'dokumen', pattern: /\b(dokumen|pdf|ringkas|ringkasan|artikel|file|laporan|surat)\b/i, expression: 'deepThinking', thinkStatus: 'Membaca dokumen' },
+  { icon: 'riset', pattern: /\b(riset|cari|carikan|berita|info|informasi|sumber|referensi|terbaru)\b/i, expression: 'focused', thinkStatus: 'Meriset sumber' },
+  { icon: 'hitung', pattern: /\b(hitung|berapa|kalkulator|tambah|kurang|kali|bagi|persen)\b|%|\d+\s*[+\-x*/]/i, expression: 'focused', thinkStatus: 'Menghitung' },
+  { icon: 'cerita', pattern: /\b(cerita|dongeng|kisah|cinta|puisi|syair)\b/i, expression: 'shy', thinkStatus: 'Mengarang cerita' },
+  { icon: 'ide', pattern: /\b(ide|konten|rencana|gagasan|brainstorm|saran|usul)\b/i, expression: 'aha', thinkStatus: 'Meramu ide' },
+  { icon: 'tanya', pattern: /\b(kenapa|mengapa|bagaimana|apa|siapa|kapan|dimana|di mana)\b|\?/i, expression: 'curious', thinkStatus: 'Mencari jawaban' },
 ];
 
-export function detectVoiceIntent(prompt: string): { icon: VoiceIntentIcon; expression: VoiceEyeExpression } {
+export function detectVoiceIntent(prompt: string): {
+  icon: VoiceIntentIcon;
+  expression: VoiceEyeExpression;
+  thinkStatus: string;
+} {
   const text = prompt.trim();
   for (const rule of INTENT_RULES) {
-    if (rule.pattern.test(text)) return { icon: rule.icon, expression: rule.expression };
+    if (rule.pattern.test(text)) {
+      return { icon: rule.icon, expression: rule.expression, thinkStatus: rule.thinkStatus };
+    }
   }
-  return { icon: 'tanya', expression: 'curious' };
+  return { icon: 'tanya', expression: 'curious', thinkStatus: 'Mencari jawaban' };
 }
 
 export interface ThinkingStep {
   label: string;
-  icon: VoiceIntentIcon | 'gear' | 'tanya';
+  icon: VoiceThoughtIcon;
   expression: VoiceEyeExpression;
   holdMs: number;
 }
 
-/** Rantai berpikir per Thinking Level: makin tinggi, makin banyak tahap + ekspresi. */
+/** Rantai berpikir per Thinking Level sesuai Mockup v14. */
 export function thinkingChain(
   level: VoiceThinkingLevel | undefined,
-  intent: { icon: VoiceIntentIcon; expression: VoiceEyeExpression }
+  intent: { icon: VoiceIntentIcon; expression: VoiceEyeExpression; thinkStatus?: string }
 ): ThinkingStep[] {
+  const baseStatus = intent.thinkStatus || 'Memikirkan';
   switch (level) {
     case 'high':
       return [
-        { label: 'Memahami perintah…', icon: intent.icon, expression: 'deepThinking', holdMs: 900 },
-        { label: 'Menimbang pilihan…', icon: 'tanya', expression: 'focused', holdMs: 900 },
-        { label: 'Menyusun jawaban…', icon: 'gear', expression: intent.expression, holdMs: 800 },
-        { label: 'Aha, ketemu!', icon: 'ide', expression: 'aha', holdMs: 550 },
+        { label: 'Memahami perintah…', icon: intent.icon, expression: 'deepThinking', holdMs: 1200 },
+        { label: 'Menimbang pilihan…', icon: 'tanya', expression: 'focused', holdMs: 1200 },
+        { label: 'Menyusun jawaban…', icon: 'gear', expression: 'deepThinking', holdMs: 1200 },
+        { label: 'Aha, ketemu!', icon: 'ide', expression: 'excited', holdMs: 1000 },
       ];
     case 'medium':
       return [
-        { label: 'Memikirkan…', icon: intent.icon, expression: 'deepThinking', holdMs: 800 },
-        { label: 'Aha, ketemu!', icon: 'ide', expression: 'aha', holdMs: 500 },
+        { label: `${baseStatus} · Medium`, icon: intent.icon, expression: 'deepThinking', holdMs: 1500 },
+        { label: 'Menyusun jawaban…', icon: 'ide', expression: 'aha', holdMs: 1300 },
       ];
     case 'low':
-      return [{ label: 'Memikirkan…', icon: intent.icon, expression: 'curious', holdMs: 650 }];
+      return [
+        { label: `${baseStatus} · Low`, icon: intent.icon, expression: 'curious', holdMs: 1500 },
+      ];
     default:
-      return [{ label: 'Sebentar…', icon: intent.icon, expression: 'proud', holdMs: 350 }];
+      return [
+        { label: `${baseStatus} · Minimal`, icon: intent.icon, expression: 'proud', holdMs: 650 },
+      ];
   }
 }
 
 export function voiceGreeting(nickname: string, date = new Date()): { headline: string; sub: string } {
   const hour = date.getHours();
-  const part = hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 19 ? 'Selamat sore' : 'Selamat malam';
+  const part =
+    hour < 11
+      ? 'Selamat pagi'
+      : hour < 15
+        ? 'Selamat siang'
+        : hour < 19
+          ? 'Selamat sore'
+          : 'Selamat malam';
   const name = nickname.trim() || 'Ferry';
   const variants = [
     'Mau ngobrol apa hari ini?',
@@ -75,20 +330,44 @@ export function voiceGreeting(nickname: string, date = new Date()): { headline: 
   return { headline: `${part}, ${name}.`, sub };
 }
 
-/** Potong subtitle jadi chunk pendek bergantian (maks ~7 kata), hormati tanda baca. */
+/**
+ * Potong subtitle menjadi chunk pendek bergantian (Mockup v14 exact algorithm):
+ * - maksimal 7 kata per chunk
+ * - pecah di akhir kalimat (. ! ? …) jika chunk >= 4 kata
+ * - rebalance orphan: jika chunk terakhir <= 2 kata dan chunk sebelumnya > 4 kata,
+ *   tarik kata dari akhir chunk sebelumnya agar seimbang.
+ */
 export function chunkSubtitle(text: string, maxWords = 7): string[] {
   const words = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   if (!words.length) return [];
-  const chunks: string[] = []; let cur: string[] = [];
+  const chunks: string[][] = [];
+  let cur: string[] = [];
   for (const w of words) {
     cur.push(w);
-    if (cur.length >= maxWords || (/[.!?…]$/.test(w) && cur.length >= 3)) {
-      chunks.push(cur.join(' ')); cur = [];
+    if (cur.length >= maxWords || (/[.!?…]$/.test(w) && cur.length >= 4)) {
+      chunks.push(cur);
+      cur = [];
     }
   }
   if (cur.length) {
-    if (chunks.length && cur.length <= 2) chunks[chunks.length - 1] += ' ' + cur.join(' ');
-    else chunks.push(cur.join(' '));
+    if (cur.length <= 2 && chunks.length && chunks[chunks.length - 1].length > 4) {
+      const prev = chunks[chunks.length - 1];
+      const move = Math.ceil((prev.length + cur.length) / 2) - cur.length;
+      if (move > 0) {
+        cur = prev.splice(prev.length - move, move).concat(cur);
+      }
+    }
+    chunks.push(cur);
   }
-  return chunks;
+  return chunks.map((c) => c.join(' '));
+}
+
+/** Hitung durasi jeda karaoke per kata mengikuti tempo suara dan tanda baca (v14). */
+export function stageWordDelayMs(word: string, mode: 'listen' | 'speak', rate = 1): number {
+  const safeRate = Math.max(0.7, Math.min(1.6, rate || 1));
+  let d = mode === 'listen' ? 460 : (330 + word.length * 26) / safeRate;
+  if (/\.\.\.$|…$/.test(word)) d += 460 / safeRate;
+  else if (/[.!?]$/.test(word)) d += 420 / safeRate;
+  else if (/,$/.test(word)) d += 210 / safeRate;
+  return d;
 }
