@@ -21,7 +21,7 @@ import {
   MAX_EXTRACTED_CHARS_TOTAL,
 } from '../services/attachmentText';
 import { computeCoverCropRect } from '../utils/mediaIntent';
-import { buildStructuredTemplatePrompt, DEFAULT_IMAGE_SUBJECT_OPTIONS } from '../data/creativeTemplates';
+import { DEFAULT_IMAGE_SUBJECT_OPTIONS } from '../data/creativeTemplates';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
 import { GAYA_BASE_SHAPES, INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
