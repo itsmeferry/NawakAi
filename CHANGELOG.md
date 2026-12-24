@@ -25,6 +25,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.58-beta] - 2026-12-24
+
+- **Build Code**: `91`
+- **NawakVoice Benar-Benar Mengerjakan Tugas (PR #71, ter-merge sebagai PR #72 setelah resolusi konflik dengan v0.11.57-beta)**:
+  - Perintah kerja suara kini dieksekusi lewat pipeline NawakNgobrol yang sama: buat/edit gambar, buat video (blueprint sutradara jujur selama provider render belum terkonfigurasi), buat PDF/dokumen, ringkas dokumen, rencana tugas, riset web bersitasi, Studio Builder, Kanvas, dan Belajar Terpandu.
+  - Hasil tampil di kartu hasil NawakVoice (pratinjau gambar/video, unduh, detail), tersimpan ke Pustaka, transkrip, dan riwayat, dengan konfirmasi lisan.
+  - Toggle Function Calling OFF = tugas tidak dieksekusi (dijelaskan lisan); Auto Function Response OFF = hasil tampil tanpa dibacakan; Pencarian Web OFF = riset tidak jalan. Edit file/foto butuh lampiran nyata, tindakan destruktif tidak auto-jalan, dan menu bisa dibuka via suara.
+
 ## [0.11.57-beta] - 2026-12-24
 
 - **Build Code**: `90`
