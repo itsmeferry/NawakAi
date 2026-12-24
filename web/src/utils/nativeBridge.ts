@@ -54,6 +54,12 @@ interface NawakSystemBridgePlugin {
   }): Promise<{ speaking: boolean; utteranceId?: string }>;
   stopSpeaking(): Promise<{ stopped: boolean }>;
   requestCameraPermission(): Promise<{ granted: boolean }>;
+  setLauncherIconTheme?(opts: { themeId: string }): Promise<{
+    applied: boolean;
+    alias: string;
+    themeId: string;
+  }>;
+  getLauncherIconTheme?(): Promise<{ themeId: string; alias: string }>;
   saveFileToDevice(opts: {
     url?: string;
     base64?: string;
@@ -104,6 +110,21 @@ export function isNativeApp(): boolean {
     return Capacitor.isNativePlatform();
   } catch {
     return false;
+  }
+}
+
+export async function syncNativeLauncherIconTheme(themeId: string): Promise<{
+  applied: boolean;
+  alias?: string;
+  themeId: string;
+}> {
+  if (!isNativeApp() || !NawakSystemBridge.setLauncherIconTheme) {
+    return { applied: false, themeId };
+  }
+  try {
+    return await NawakSystemBridge.setLauncherIconTheme({ themeId });
+  } catch {
+    return { applied: false, themeId };
   }
 }
 

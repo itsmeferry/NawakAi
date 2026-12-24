@@ -8,13 +8,13 @@
       name="description"
       content="Personal AI work operating system combining NawakNgobrol, NawakStudio, and NawakVoice."
     />
-    <meta name="theme-color" content="#F6F8FC" />
+    <meta name="theme-color" content="#6E0F22" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="NawakAi" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:title" content="NawakAi — Personal AI Work OS" />
     <meta
@@ -75,6 +75,7 @@
             mint_seafoam: { l: ['#F2FCF9', '#0B231E', '#117A63'], d: ['#081613', '#E9F8F4', '#86E3CE'] },
             warm_butter: { l: ['#FDF9F1', '#261C09', '#94620B'], d: ['#181207', '#FAF3E6', '#FFDD95'] },
             coral_salmon: { l: ['#FDF4F3', '#290E0C', '#B03429'], d: ['#190B0A', '#FAECEA', '#FC887B'] },
+            burgundy: { l: ['#FDF6F8', '#3D0819', '#7B1E3A'], d: ['#000000', '#F5E7EB', '#F2B6C6'] },
           };
           var rawPair = (prePaintBg[palette] || prePaintBg.material_you)[isDark ? 'd' : 'l'];
           var pair = isDark ? ['#000000', '#E6E8EC', rawPair[2]] : rawPair;
@@ -84,6 +85,22 @@
           root.style.setProperty('--md-sys-color-background', pair[0]);
           root.style.setProperty('--md-sys-color-on-background', pair[1]);
           root.style.setProperty('--md-sys-color-primary', pair[2]);
+          var preLauncherBg = {
+            burgundy: 'linear-gradient(135deg, #2B060E 0%, #6E0F22 50%, #9E1B32 100%)',
+            sky_cyan: 'linear-gradient(135deg, #07314A 0%, #0F5E83 50%, #38A3C7 100%)',
+            periwinkle_indigo: 'linear-gradient(135deg, #1B1F54 0%, #3E43A6 50%, #6970E6 100%)',
+            aqua_turquoise: 'linear-gradient(135deg, #063B3D 0%, #0C7578 50%, #24B6B8 100%)',
+            vibrant_azure: 'linear-gradient(135deg, #0A2654 0%, #1655A6 50%, #1A94D9 100%)',
+            mint_seafoam: 'linear-gradient(135deg, #0B3D32 0%, #15755F 50%, #3CB595 100%)',
+            warm_butter: 'linear-gradient(135deg, #4A2B09 0%, #9C5A11 50%, #D98E2B 100%)',
+            coral_salmon: 'linear-gradient(135deg, #4A141E 0%, #9B3042 50%, #D96566 100%)',
+            sky: 'linear-gradient(135deg, #07314A 0%, #0F5E83 50%, #38A3C7 100%)',
+            slate: 'linear-gradient(135deg, #06141B 0%, #253745 50%, #4A5C6A 100%)',
+            twilight: 'linear-gradient(135deg, #0E1B48 0%, #253B74 50%, #6F7FB8 100%)',
+            elan: 'linear-gradient(135deg, #2B060E 0%, #531B24 50%, #8C4A52 100%)',
+            fae_opal: 'linear-gradient(135deg, #2D1036 0%, #6850AD 50%, #B85B62 100%)'
+          };
+          root.style.setProperty('--md-launcher-bg', preLauncherBg[palette] || preLauncherBg.burgundy);
           var themeMeta = document.querySelector('meta[name="theme-color"]');
           if (themeMeta) themeMeta.setAttribute('content', pair[0]);
           root.dataset.surface = ob.surfaceStyle || 'glass';

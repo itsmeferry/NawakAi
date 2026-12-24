@@ -1606,3 +1606,28 @@ export const MASCOT_PALETTE_TOKENS: Record<Exclude<import('../types/nawakai').Ma
 export const NAWAKAI_THEME_VERSION = '0.11.61-beta';
 export const NAWAKAI_BUILD_CODE = 94;
 
+export const LAUNCHER_ICON_GRADIENTS: Record<string, string> = {
+  burgundy: 'linear-gradient(135deg, #2B060E 0%, #6E0F22 50%, #9E1B32 100%)',
+  sky_cyan: 'linear-gradient(135deg, #07314A 0%, #0F5E83 50%, #38A3C7 100%)',
+  periwinkle_indigo: 'linear-gradient(135deg, #1B1F54 0%, #3E43A6 50%, #6970E6 100%)',
+  aqua_turquoise: 'linear-gradient(135deg, #063B3D 0%, #0C7578 50%, #24B6B8 100%)',
+  vibrant_azure: 'linear-gradient(135deg, #0A2654 0%, #1655A6 50%, #1A94D9 100%)',
+  mint_seafoam: 'linear-gradient(135deg, #0B3D32 0%, #15755F 50%, #3CB595 100%)',
+  warm_butter: 'linear-gradient(135deg, #4A2B09 0%, #9C5A11 50%, #D98E2B 100%)',
+  coral_salmon: 'linear-gradient(135deg, #4A141E 0%, #9B3042 50%, #D96566 100%)',
+  sky: 'linear-gradient(135deg, #07314A 0%, #0F5E83 50%, #38A3C7 100%)',
+  slate: 'linear-gradient(135deg, #06141B 0%, #253745 50%, #4A5C6A 100%)',
+  twilight: 'linear-gradient(135deg, #0E1B48 0%, #253B74 50%, #6F7FB8 100%)',
+  elan: 'linear-gradient(135deg, #2B060E 0%, #531B24 50%, #8C4A52 100%)',
+  fae_opal: 'linear-gradient(135deg, #2D1036 0%, #6850AD 50%, #B85B62 100%)',
+};
+
+export function resolveLauncherIconGradient(
+  themeId: string,
+  tokens?: Pick<SemanticTokenSet, 'primary' | 'tertiary'>
+): string {
+  if (themeId === 'material_you' && tokens) {
+    return `linear-gradient(135deg, color-mix(in srgb, ${tokens.primary} 42%, #0A0A0E) 0%, ${tokens.primary} 55%, color-mix(in srgb, ${tokens.tertiary} 72%, ${tokens.primary}) 100%)`;
+  }
+  return LAUNCHER_ICON_GRADIENTS[themeId] ?? LAUNCHER_ICON_GRADIENTS.burgundy;
+}
