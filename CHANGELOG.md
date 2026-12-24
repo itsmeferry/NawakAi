@@ -8,6 +8,11 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.60-beta] - 2026-12-24
+
+- **Build Code**: `93`
+- **NawakVoice realtime + suara desain (PR #75)**: stream delta nyata BFF Groq-first, chunk TTS pertama dari klausa pendek, prefetch audio paralel, subtitle sinkron audio, endpointing STT native dari interim stabil 650 ms, normalisasi teks lisan agar tanda baca tidak terbaca, bahasa lisan lebih luwes, dan tuning ElevenLabs lebih natural. Suara Nadia/Arga/Sena kini memakai voice hasil Voice Design owner dari master voice guide (dikonfigurasi via env Render `ELEVENLABS_VOICE_*`, terverifikasi generate live + cache).
+
 ### Changed
 - **NawakVoice lebih realtime (latensi)**: jalur suara cepat kini stream delta nyata dari BFF `/chat/stream` mengikuti router Groq → Gemini → OpenRouter → OpenAI (sebelumnya OmniRoute klien lalu Gemini stream, dan `/chat/stream` sendiri menunggu jawaban penuh baru mengirim kata per kata). Chunk TTS pertama lebih kecil (klausa koma ≥18 karakter), prefetch audio dimulai paralel saat chunk masuk antrean, subtitle tampil sinkron saat audio chunk mulai diputar (bukan saat teks tiba), jeda auto-commit STT 1250→850 ms (isolation 900→700 ms), dan ElevenLabs memakai `optimize_streaming_latency=2` (model natural `eleven_multilingual_v2` dan cache per kalimat tetap; level 2 menukar sedikit kualitas prosodi demi kecepatan generate).
 
