@@ -209,7 +209,8 @@ export const VoiceView: React.FC = () => {
   } = useSpeechDictation({
     language: activeLanguage,
     reducedMotion,
-    autoCommitSilenceMs: 1250,
+    autoCommitSilenceMs: settings.voiceActivationMode==='isolation'?900:1250,
+    activationMode: settings.voiceActivationMode ?? 'default',
     onStopCommit: (captured) => {
       if (!mountedRef.current) return;
       const clean = captured.trim();
@@ -454,6 +455,7 @@ export const VoiceView: React.FC = () => {
               voiceUri: settings.voiceTtsVoiceUri,
               characterVoice: settings.voicePreset ?? 'nadia',
               characterStyle: settings.voicePersona,
+              playbackRate: settings.speechRate || 1,
               onStart: () => {
                 if (mountedRef.current) {
                   setThinkingStep(null); setVoiceState('SPEAKING');
@@ -509,6 +511,7 @@ export const VoiceView: React.FC = () => {
         voiceUri: settings.voiceTtsVoiceUri,
         characterVoice: settings.voicePreset ?? 'nadia',
         characterStyle: settings.voicePersona,
+        playbackRate: settings.speechRate || 1,
         onStart: () => {
           if (mountedRef.current && !abortCtrl.signal.aborted) {
             setThinkingStep(null); setVoiceState('SPEAKING');

@@ -1581,6 +1581,13 @@ describe('NawakVoice penyatuan sebagian router/BFF', () => {
     }
   });
 
+  it('honors voice engine and web-search toggles', () => {
+    assert.equal(decideVoiceRoute('Bandingkan A dan B', { engine: 'combo-fast' }).path, 'direct_fast');
+    assert.equal(decideVoiceRoute('Halo', { engine: 'combo-structured' }).path, 'bff_thinking');
+    assert.notEqual(decideVoiceRoute('Riset berita terbaru', { webSearch: false }).path, 'bff_research');
+    assert.equal(decideVoiceRoute('Harga beras hari ini berapa?', { webSearch: true }).path, 'bff_research');
+  });
+
   it('summarizes long BFF output for speech while keeping it bounded', () => {
     const long = Array.from({ length: 12 }, (_, i) =>
       `Kalimat analisis nomor ${i + 1} menjelaskan pertimbangan biaya, risiko, dan manfaat jangka panjang secara cukup rinci.`

@@ -205,16 +205,24 @@ export async function queryAvailableAudioDevices(): Promise<AudioOutputDeviceInf
   ];
 }
 
+let preferredAudioSinkId = '';
+export function getPreferredAudioSinkId(): string { return preferredAudioSinkId; }
 export async function selectAudioOutputDevice(deviceId: string): Promise<boolean> {
   if (isNativeApp()) {
     try {
       const res = await NawakSystemBridge.setPreferredAudioDevice({ deviceId });
       return Boolean(res?.routed);
-    } catch {
-      return false;
-    }
+    } catch { return false; }
   }
-  return true;
+  // Web: hanya klaim berhasil bila setSinkId benar-benar diterima browser.
+  if (deviceId === 'default-speaker' || deviceId === 'default') { preferredAudioSinkId=''; return true; }
+  try {
+    const probe = new Audio() as HTMLAudioElement & { setSinkId?: (id:string)=>Promise<void> };
+    if (!probe.setSinkId) return false;
+    await probe.setSinkId(deviceId);
+    preferredAudioSinkId = deviceId;
+    return true;
+  } catch { return false; }
 }
 
 export async function enterInteractiveVoicePip(): Promise<{
