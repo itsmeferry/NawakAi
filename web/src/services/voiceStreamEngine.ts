@@ -122,6 +122,24 @@ export function cleanSpeechChunk(raw: string): string {
     .replace(/[*_`#>~•]/g, '')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
     .replace(/\bsebagai (asisten )?AI[,.]?\s*/gi, '')
+    // Normalisasi lisan: tanda baca TIDAK boleh terbaca sebagai kata
+    // ("koma"/"titik"). Chunk klausa berakhir koma, elipsis, titik koma,
+    // kutip, kurung, persen, versi/ribuan bertitik adalah pemicunya di
+    // ElevenLabs multilingual + TTS perangkat. Sisakan hanya . ? ! akhir
+    // kalimat untuk intonasi; koma internal jadi jeda napas alami.
+    .replace(/\bv(\d+)\.(\d+)\.(\d+)\b/gi, 'versi $1 $2 $3')
+    .replace(/(\d)\.(\d{3})\b/g, '$1$2')
+    .replace(/(\d),(\d)/g, '$1 koma $2')
+    .replace(/%/g, ' persen')
+    .replace(/\s&\s/g, ' dan ')
+    .replace(/\.{2,}|…/g, ',')
+    .replace(/[;:]/g, ',')
+    .replace(/["'“”‘’«»()\[\]{}<>|\\/+=@#$^]/g, ' ')
+    .replace(/\s+,/g, ',')
+    .replace(/,+/g, ',')
+    .replace(/([.!?])[,\s]+/g, '$1 ')
+    .replace(/[,\s]+$/, '')
+    .replace(/^[,\s]+/, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

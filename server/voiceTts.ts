@@ -34,7 +34,7 @@ export interface VoiceCombo {
 
 export const VOICE_COMBOS: Record<VoiceCharacterId, Record<VoiceStyleId, VoiceCombo>> = {
   nadia: {
-    santai: { rate: 0.98, pitch: 1.02, volume: 0.95, stability: 0.38, style: 0.42, greeting: 'Eh hai... gimana harimu sejauh ini? Ada hal yang lagi pengin kamu beresin atau cerita dulu aja?' },
+    santai: { rate: 0.98, pitch: 1.02, volume: 0.95, stability: 0.32, style: 0.5, greeting: 'Eh hai... gimana harimu sejauh ini? Ada hal yang lagi pengin kamu beresin atau cerita dulu aja?' },
     fokus: { rate: 1.02, pitch: 1.0, volume: 0.98, stability: 0.5, style: 0.28, greeting: 'Sip, aku siap. Mau fokus beresin apa dulu nih?' },
     malam: { rate: 0.88, pitch: 0.98, volume: 0.82, stability: 0.58, style: 0.22, greeting: 'Halo... masih belum tidur ya? Nggak apa-apa, pelan-pelan aja malam ini.' },
   },
@@ -121,6 +121,24 @@ export function cleanSpokenText(raw: string): string {
     .replace(/^\s*(tentu saja|tentu|baiklah)[,.]?\s+(saya dapat membantu|aku bisa bantu)[^.]*\.\s*/i, '')
     .replace(/\bsebagai (asisten )?AI[,.]?\s*/gi, '')
     .replace(/\s*apakah ada hal lain yang bisa saya bantu[^?]*\?\s*$/i, '')
+    // Normalisasi lisan: tanda baca TIDAK boleh terbaca sebagai kata
+    // ("koma"/"titik"). Chunk klausa berakhir koma, elipsis, titik koma,
+    // kutip, kurung, persen, versi/ribuan bertitik adalah pemicunya di
+    // ElevenLabs multilingual + TTS perangkat. Sisakan hanya . ? ! akhir
+    // kalimat untuk intonasi; koma internal jadi jeda napas alami.
+    .replace(/\bv(\d+)\.(\d+)\.(\d+)\b/gi, 'versi $1 $2 $3')
+    .replace(/(\d)\.(\d{3})\b/g, '$1$2')
+    .replace(/(\d),(\d)/g, '$1 koma $2')
+    .replace(/%/g, ' persen')
+    .replace(/\s&\s/g, ' dan ')
+    .replace(/\.{2,}|…/g, ',')
+    .replace(/[;:]/g, ',')
+    .replace(/["'“”‘’«»()\[\]{}<>|\\/+=@#$^]/g, ' ')
+    .replace(/\s+,/g, ',')
+    .replace(/,+/g, ',')
+    .replace(/([.!?])[,\s]+/g, '$1 ')
+    .replace(/[,\s]+$/, '')
+    .replace(/^[,\s]+/, '')
     .replace(/\s+/g, ' ')
     .trim();
   if (text && !/[.!?…]$/.test(text)) text += '.';
@@ -335,7 +353,7 @@ async function generateElevenLabs(
   spokenText: string, combo: VoiceCombo
 ): Promise<Buffer> {
   const res = await doFetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128&optimize_streaming_latency=2`,
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128&optimize_streaming_latency=1`,
     {
       method: 'POST',
       headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
@@ -345,9 +363,9 @@ async function generateElevenLabs(
         ...(model.includes('flash') || model.includes('turbo') ? { language_code: 'id' } : {}),
         voice_settings: {
           stability: combo.stability,
-          similarity_boost: 0.8,
+          similarity_boost: 0.75,
           style: combo.style,
-          use_speaker_boost: true,
+          use_speaker_boost: false,
           speed: Math.max(0.7, Math.min(1.2, combo.rate)),
         },
       }),

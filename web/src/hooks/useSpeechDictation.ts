@@ -304,6 +304,16 @@ export function useSpeechDictation({
           transcriptRef.current = clean;
           setLiveTranscript(clean);
           setStatusHint('');
+          // Endpointing klien: jalur native sebelumnya TIDAK punya timer
+          // silence, jadi commit menunggu onResults Android (endpointing
+          // default lambat, bisa 2-3 dtk). Interim yang stabil selama
+          // autoCommitSilenceMs langsung commit dari teks interim terakhir.
+          if (autoCommitSilenceMs && autoCommitSilenceMs > 0) {
+            if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current);
+            silenceTimerRef.current = window.setTimeout(() => {
+              if (isDictatingRef.current && transcriptRef.current.trim()) stopAndCommit('edit');
+            }, autoCommitSilenceMs);
+          }
         },
         onLevel: (level) => {
           nativeLevelRef.current = level;

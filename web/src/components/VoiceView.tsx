@@ -213,7 +213,7 @@ export const VoiceView: React.FC = () => {
   } = useSpeechDictation({
     language: activeLanguage,
     reducedMotion,
-    autoCommitSilenceMs: settings.voiceActivationMode==='isolation'?700:850,
+    autoCommitSilenceMs: settings.voiceActivationMode==='isolation'?550:650,
     activationMode: settings.voiceActivationMode ?? 'default',
     onStopCommit: (captured) => {
       if (!mountedRef.current) return;
