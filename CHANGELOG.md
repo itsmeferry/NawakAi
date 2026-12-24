@@ -25,6 +25,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.59-beta] - 2026-12-24
+
+- **Build Code**: `92`
+- **Smart Multi-Provider LLM Router + Circuit Breaker (server BFF)**:
+  - Router chat/planner kini berprioritas otomatis **Groq → Gemini (`gemini-3.5-flash-lite`) → OpenRouter (model gratis) → OpenAI (`gpt-4o-mini`) → OmniRoute**, dapat diatur lewat `LLM_PRIMARY_PROVIDER` (`auto|groq|gemini|openrouter|openai|omniroute`). Adapter Groq/OpenRouter OpenAI-compatible baru di `server/omnirouteClient.ts`; kontrak API frontend (`chat/completions`, `chat/stream`, orchestrator) tidak berubah, dan jalur vision tetap Gemini → OpenAI → OmniRoute.
+  - **OmniRoute nonaktif secara bawaan**: hanya dipakai bila `OMNIROUTE_ENABLED=true` dan `OMNIROUTE_BASE_URL` terisi; selain itu dilewati sepenuhnya (0 ms) di chat, planner, riset, dan gambar — tidak ada lagi penantian ~4,5 detik untuk HTTP 503 `ALL_ACCOUNTS_INACTIVE`.
+  - **Circuit breaker per provider**: gagal 429/502/503/timeout → cooldown 60 detik, 401/403 → 5 menit; request berikutnya langsung melompat ke provider sehat. Sukses membersihkan cooldown.
+  - Konfigurasi baru di `server/config.ts` + `.env.example`: `GROQ_API_KEY/BASE_URL/MODELS`, `OPENROUTER_API_KEY/BASE_URL/MODELS` (kunci hanya di server). Diagnostics `/api/bff/v1/health` dan `/api/bff/v1/diagnostics/llm` menampilkan boolean `groqConfigured`/`openRouterConfigured`/`geminiFallbackConfigured`/`openaiFallbackConfigured`/`omniRouteEnabled`, urutan prioritas aktif, dan status cooldown tiap provider tanpa membocorkan nilai key.
+  - Unit test baru `server/__tests__/llmRouterPriority.test.ts` (prioritas, skip OmniRoute, cooldown) dan penyesuaian tes fallback lama ke perilaku router baru.
+
 ## [0.11.58-beta] - 2026-12-24
 
 - **Build Code**: `91`

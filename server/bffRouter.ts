@@ -11,7 +11,9 @@ import {
 } from './auth.ts';
 import {
   hasCloudflareImageConfig,
+  hasGroqConfig,
   hasOpenAiFallbackConfig,
+  hasOpenRouterConfig,
   hasVideoProviderConfig,
   serverConfig,
   VERIFIED_OMNIROUTE_MODELS,
@@ -38,7 +40,9 @@ import {
 import {
   generateChatCompletion,
   getLlmDiagnostics,
+  getProviderCooldowns,
   parseVisionImages,
+  resolveLlmProviderPriority,
 } from './omnirouteClient.ts';
 import {
   enrichSystemInstructionWithSuggestion,
@@ -288,6 +292,14 @@ export function createBffRouter(): express.Router {
       storeMode: dataStore.mode(),
       storageProvider: serverConfig.supabaseEnabled ? 'supabase' : 'local',
       omniRouteConfigured: Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey),
+      omniRouteEnabled: serverConfig.omniRouteEnabled,
+      llmPrimaryProvider: serverConfig.llmPrimaryProvider,
+      llmProviderPriority: resolveLlmProviderPriority(),
+      groqConfigured: hasGroqConfig(),
+      groqModels: serverConfig.groqModels,
+      openRouterConfigured: hasOpenRouterConfig(),
+      openRouterModels: serverConfig.openRouterModels,
+      providerCooldowns: getProviderCooldowns(),
       cloudflareImageConfigured: hasCloudflareImageConfig(),
       videoProviderConfigured: hasVideoProviderConfig(),
       elevenLabsConfigured: hasElevenLabsConfig(),
@@ -306,6 +318,8 @@ export function createBffRouter(): express.Router {
       lastOmniRouteErrorCode: llmDiag.lastOmniRouteErrorCode,
       lastGeminiErrorCode: llmDiag.lastGeminiErrorCode,
       lastOpenAiErrorCode: llmDiag.lastOpenAiErrorCode,
+      lastGroqErrorCode: llmDiag.lastGroqErrorCode,
+      lastOpenRouterErrorCode: llmDiag.lastOpenRouterErrorCode,
       lastSuccessProvider: llmDiag.lastSuccessProvider,
       lastSuccessModel: llmDiag.lastSuccessModel,
       lastSuccessAt: llmDiag.lastSuccessAt,
@@ -317,6 +331,14 @@ export function createBffRouter(): express.Router {
     res.json({
       ok: true,
       omniRouteConfigured: Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey),
+      omniRouteEnabled: serverConfig.omniRouteEnabled,
+      llmPrimaryProvider: serverConfig.llmPrimaryProvider,
+      llmProviderPriority: resolveLlmProviderPriority(),
+      groqConfigured: hasGroqConfig(),
+      groqModels: serverConfig.groqModels,
+      openRouterConfigured: hasOpenRouterConfig(),
+      openRouterModels: serverConfig.openRouterModels,
+      providerCooldowns: getProviderCooldowns(),
       omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
       omniRouteFallbackModels: serverConfig.omniRouteFallbackModels,
       verifiedOmniRouteModels: VERIFIED_OMNIROUTE_MODELS,

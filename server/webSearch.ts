@@ -176,7 +176,7 @@ export async function runLiveWebResearch(params: {
   const cleanQuery = params.query.trim();
 
   // 1. Try OmniRoute web search endpoint if configured (strictly <= 5s timeout)
-  if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
+  if (serverConfig.omniRouteEnabled && serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
     const controller = new AbortController();
     const timeoutMs = Math.min(OMNIROUTE_MAX_TIMEOUT_MS, serverConfig.omniRouteTimeoutMs);
     const timer = setTimeout(() => controller.abort(), timeoutMs);

@@ -40,7 +40,17 @@ const savedEnv = {
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
   OPENAI_MODEL: process.env.OPENAI_MODEL,
   OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
+  OMNIROUTE_ENABLED: process.env.OMNIROUTE_ENABLED,
+  OMNIROUTE_BASE_URL: process.env.OMNIROUTE_BASE_URL,
+  LLM_PRIMARY_PROVIDER: process.env.LLM_PRIMARY_PROVIDER,
+  GROQ_API_KEY: process.env.GROQ_API_KEY,
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
 };
+
+function enableOmniRouteForTest() {
+  process.env.OMNIROUTE_ENABLED = 'true';
+  process.env.OMNIROUTE_BASE_URL = 'https://omniroute.test/v1';
+}
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -127,6 +137,7 @@ describe('server/omnirouteClient 3-tier routing, sanitization & error preservati
 
   it('does not overwrite initial HTTP_429 / HTTP_400 error with HTTP_404 from subsequent model', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-secret-omniroute-key-should-never-appear';
+    enableOmniRouteForTest();
     console.warn = () => {};
 
     let callCount = 0;
@@ -153,6 +164,7 @@ describe('server/omnirouteClient 3-tier routing, sanitization & error preservati
 
   it('logs sanitized HTTP errors without exposing API keys and updates diagnostics snapshot', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-secret-omniroute-key-should-never-appear';
+    enableOmniRouteForTest();
     const warnings: string[] = [];
     console.warn = (...args: unknown[]) => {
       warnings.push(args.map((a) => String(a)).join(' '));
@@ -184,6 +196,7 @@ describe('server/omnirouteClient 3-tier routing, sanitization & error preservati
 
   it('aborts hanging OmniRoute requests within timeout and records TIMEOUT', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-valid-shape-test-key-1234567890';
+    enableOmniRouteForTest();
     console.warn = () => {};
 
     globalThis.fetch = (_url, init) =>
@@ -207,8 +220,9 @@ describe('server/omnirouteClient 3-tier routing, sanitization & error preservati
     assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, 'TIMEOUT');
   });
 
-  it('falls back from OmniRoute -> Gemini -> OpenAI API in generateChatCompletion', async () => {
+  it('auto priority reaches OpenAI before OmniRoute in generateChatCompletion (no OmniRoute wait)', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-valid-omni-key-123456789012345';
+    enableOmniRouteForTest();
     delete process.env.GEMINI_API_KEY;
     process.env.OPENAI_API_KEY = 'sk-proj-secret-openai-key-never-log-123456';
     delete process.env.OPENAI_MODEL;
@@ -246,12 +260,12 @@ describe('server/omnirouteClient 3-tier routing, sanitization & error preservati
     assert.equal(out.routeSource, 'openai-fallback');
     assert.equal(out.model, 'gpt-4o-mini');
     assert.equal(out.text, 'Halo dari OpenAI fallback!');
-    assert.deepEqual(calledModels, ['nawak-auto', 'groq/openai/gpt-oss-120b', 'gpt-4o-mini']);
+    assert.deepEqual(calledModels, ['gpt-4o-mini']);
     assert.ok(calledUrls.some((u) => u.includes('api.openai.com/v1/chat/completions')));
-    assert.ok(warnings.some((w) => w.includes('503')));
+    assert.equal(calledUrls.some((u) => u.includes('omniroute')), false);
     assert.equal(warnings.some((w) => w.includes('sk-proj-secret-openai')), false);
     assert.equal(getLlmDiagnostics().lastSuccessProvider, 'openai-fallback');
-    assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, 'HTTP_503');
+    assert.equal(getLlmDiagnostics().lastOmniRouteErrorCode, null);
   });
 
   it('records lastOpenAiErrorCode safely when OpenAI fails', async () => {
@@ -284,6 +298,7 @@ describe('server/omnirouteClient 3-tier routing, sanitization & error preservati
 describe('server/reasoningEngine, webSearch & runBacktest spacing', () => {
   it('succeeds via OpenAI fallback planner when OmniRoute fails and Gemini is unset', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-valid-shape-test-key-1234567890';
+    enableOmniRouteForTest();
     delete process.env.GEMINI_API_KEY;
     process.env.OPENAI_API_KEY = 'sk-proj-test-openai-key-1234567890';
     console.warn = () => {};
@@ -325,6 +340,7 @@ describe('server/reasoningEngine, webSearch & runBacktest spacing', () => {
 
   it('exposes safe plannerError on heuristic fallback and logs warning on search errors', async () => {
     process.env.OMNIROUTE_API_KEY = 'sk-valid-shape-test-key-1234567890';
+    enableOmniRouteForTest();
     delete process.env.GEMINI_API_KEY;
     process.env.OPENAI_API_KEY = 'sk-proj-test-openai-key-1234567890';
     const warnings: string[] = [];

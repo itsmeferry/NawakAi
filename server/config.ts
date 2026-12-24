@@ -21,6 +21,53 @@ export const VALID_FREE_TIER_GEMINI_MODELS = [
 
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
+export type LlmPrimaryProvider =
+  | 'auto'
+  | 'groq'
+  | 'gemini'
+  | 'openrouter'
+  | 'openai'
+  | 'omniroute';
+
+export const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+export const DEFAULT_GROQ_MODELS = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b'] as const;
+export const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+// Daftar model gratis OpenRouter dapat berubah; urutan ini dapat ditimpa
+// kapan pun lewat OPENROUTER_MODELS di server tanpa mengubah kode.
+export const DEFAULT_OPENROUTER_MODELS = [
+  'openrouter/free',
+  'meta-llama/llama-3.3-70b-instruct:free',
+  'openai/gpt-oss-120b:free',
+] as const;
+
+export function resolveLlmPrimaryProvider(raw?: string): LlmPrimaryProvider {
+  const candidate = (raw ?? '').trim().toLowerCase();
+  return candidate === 'groq' ||
+    candidate === 'gemini' ||
+    candidate === 'openrouter' ||
+    candidate === 'openai' ||
+    candidate === 'omniroute'
+    ? candidate
+    : 'auto';
+}
+
+/**
+ * OmniRoute hanya aktif bila OMNIROUTE_ENABLED persis "true" DAN base URL
+ * terisi. Kosong/tidak diset = nonaktif, sehingga router melewatinya
+ * sepenuhnya (0 ms) alih-alih menunggu timeout/503 upstream.
+ */
+export function resolveOmniRouteEnabled(rawEnabled?: string, rawBaseUrl?: string): boolean {
+  return (rawEnabled ?? '').trim().toLowerCase() === 'true' && Boolean((rawBaseUrl ?? '').trim());
+}
+
+export function parseModelList(raw: string | undefined, defaults: readonly string[]): string[] {
+  const parsed = (raw ?? '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return Array.from(new Set(parsed.length > 0 ? parsed : [...defaults]));
+}
+
 export const VERIFIED_OMNIROUTE_MODELS = [
   'nawak-auto',
   'groq/openai/gpt-oss-120b',
@@ -103,8 +150,14 @@ export const serverConfig = {
   refreshTtlSeconds: Math.max(3600, Number(process.env.BFF_REFRESH_TTL_SECONDS) || 604800),
   signedUrlSecret: getEnv('BFF_SIGNED_URL_SECRET', ephemeralSignedUrlSecret),
 
+  get llmPrimaryProvider(): LlmPrimaryProvider {
+    return resolveLlmPrimaryProvider(process.env.LLM_PRIMARY_PROVIDER);
+  },
+  get omniRouteEnabled(): boolean {
+    return resolveOmniRouteEnabled(process.env.OMNIROUTE_ENABLED, process.env.OMNIROUTE_BASE_URL);
+  },
   get omniRouteBaseUrl(): string {
-    return getEnv('OMNIROUTE_BASE_URL', 'https://omniroute-app-production-0845945b.up.railway.app/v1').replace(/\/+$/, '');
+    return getEnv('OMNIROUTE_BASE_URL', '').replace(/\/+$/, '');
   },
   get omniRouteA2aUrl(): string {
     return getEnv('OMNIROUTE_A2A_URL', 'https://omniroute-app-production-0845945b.up.railway.app/a2a').replace(/\/+$/, '');
@@ -161,6 +214,29 @@ export const serverConfig = {
     return Array.from(new Set([resolveOpenAiModel(process.env.OPENAI_MODEL), DEFAULT_OPENAI_MODEL]));
   },
 
+  // Kunci Groq/OpenRouter hanya dibaca di server; tidak pernah dikirim ke
+  // client maupun diagnostics (diagnostics hanya menampilkan boolean).
+  get groqApiKey(): string | null {
+    const key = process.env.GROQ_API_KEY?.trim();
+    return key ? key : null;
+  },
+  get groqBaseUrl(): string {
+    return getEnv('GROQ_BASE_URL', DEFAULT_GROQ_BASE_URL).replace(/\/+$/, '');
+  },
+  get groqModels(): string[] {
+    return parseModelList(process.env.GROQ_MODELS, DEFAULT_GROQ_MODELS);
+  },
+  get openRouterApiKey(): string | null {
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    return key ? key : null;
+  },
+  get openRouterBaseUrl(): string {
+    return getEnv('OPENROUTER_BASE_URL', DEFAULT_OPENROUTER_BASE_URL).replace(/\/+$/, '');
+  },
+  get openRouterModels(): string[] {
+    return parseModelList(process.env.OPENROUTER_MODELS, DEFAULT_OPENROUTER_MODELS);
+  },
+
   supabaseUrl: getEnv('SUPABASE_URL', '').replace(/\/+$/, ''),
   supabaseServiceRoleKey: getEnv('SUPABASE_SERVICE_ROLE_KEY', ''),
   supabaseStorageBucket: getEnv('SUPABASE_STORAGE_BUCKET', 'nawakai-artifacts'),
@@ -193,7 +269,17 @@ export const serverConfig = {
 };
 
 export function hasRealOmniRouteKey(): boolean {
-  return Boolean(serverConfig.omniRouteApiKey && serverConfig.omniRouteBaseUrl);
+  return Boolean(
+    serverConfig.omniRouteEnabled && serverConfig.omniRouteApiKey && serverConfig.omniRouteBaseUrl
+  );
+}
+
+export function hasGroqConfig(): boolean {
+  return Boolean(serverConfig.groqApiKey);
+}
+
+export function hasOpenRouterConfig(): boolean {
+  return Boolean(serverConfig.openRouterApiKey);
 }
 
 export function hasOpenAiFallbackConfig(): boolean {
