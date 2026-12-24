@@ -666,20 +666,37 @@ async function generateViaOpenAiImage(params: {
   }
 }
 
+const STYLE_TAG_HINTS: Record<string,string> = {
+  wrappedup:'aesthetic wrapped fabric and packaging texture, soft studio light',
+  evergreenfable:'elegant fairytale illustration, emerald and soft gold palette',
+  'batik-neon':'modern parang batik motif, cinematic cyan-amber neon light',
+  'clay-3d':'soft claymation 3D figure, warm studio light, tactile matte clay',
+  'editorial-glass':'frosted glass geometry, clean Swiss editorial poster typography',
+  'arsitektur-tropis':'modern tropical architecture render, teak wood, golden hour',
+  'studio-produk':'cream travertine podium, crisp commercial leaf shadows',
+  'anime-sinematik':'widescreen anime illustration, sharp rim light, dramatic sky',
+};
+export function expandStyleTags(prompt: string): string {
+  return prompt.replace(/@([a-z0-9][a-z0-9_-]*)/gi, (m, tag) => {
+    const hint = STYLE_TAG_HINTS[String(tag).toLowerCase()];
+    return hint ? `${m} (${hint})` : m;
+  });
+}
 function buildEffectiveImagePrompt(
   prompt: string,
   aspectRatio?: ImageAspectRatio,
   format?: ImageOutputFormat
 ): string {
   const cues: string[] = [];
-  if (aspectRatio && aspectRatio !== '1:1') {
+  if (aspectRatio) {
     cues.push(`aspect ratio ${aspectRatio} framing`);
   }
   if (format === 'webp_anim') {
     cues.push('dynamic lively motion aesthetic, crisp high-detail keyframes');
   }
-  if (cues.length === 0) return prompt;
-  return `${prompt} (${cues.join(', ')})`.slice(0, 1200);
+  if (format === 'image') cues.push('high detail, sharp focus');
+  const expanded = expandStyleTags(prompt);
+  return `${expanded} (${cues.join(', ')})`.slice(0, 1200);
 }
 
 export async function generateOrEditImage(params: {

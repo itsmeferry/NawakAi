@@ -21,6 +21,7 @@ import {
   MAX_EXTRACTED_CHARS_TOTAL,
 } from '../services/attachmentText';
 import { computeCoverCropRect } from '../utils/mediaIntent';
+import { DEFAULT_IMAGE_SUBJECT_OPTIONS } from '../data/creativeTemplates';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
 import { GAYA_BASE_SHAPES, INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
@@ -1891,5 +1892,18 @@ describe('NawakVoice v14 Patched (27 WebP Eyes & Pitch Semitones)', () => {
     assert.equal(VOICE_COMBOS_CLIENT.sena.santai.pitchSemitones, -0.2);
     assert.equal(VOICE_COMBOS_CLIENT.sena.fokus.pitchSemitones, -0.3);
     assert.equal(VOICE_COMBOS_CLIENT.sena.malam.pitchSemitones, -0.5);
+  });
+});
+
+describe('Images hub prompt wiring', () => {
+  it('subject options match hub sheet', () => {
+    assert.deepEqual(DEFAULT_IMAGE_SUBJECT_OPTIONS.slice(0,5), ['kartu','undangan','poster','sampul buku','ilustrasi']);
+  });
+  it('subject+style survive with detail', () => {
+    const p = buildStructuredTemplatePrompt({subjectType:'kartu', styleTag:'evergreenfable', detailText:'lebaran'});
+    assert.match(p, /kartu/); assert.match(p, /@evergreenfable/); assert.match(p, /lebaran/);
+  });
+  it('subject survives without style', () => {
+    assert.match(buildStructuredTemplatePrompt({subjectType:'poster', styleTag:'bebas', detailText:'konser'}), /poster/);
   });
 });

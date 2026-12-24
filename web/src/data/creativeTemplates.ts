@@ -518,6 +518,8 @@ export const VIDEO_TEMPLATES: VideoTemplateItem[] = [
   },
 ];
 
+export const DEFAULT_IMAGE_SUBJECT_OPTIONS = ['kartu','undangan','poster','sampul buku','ilustrasi','gambar','potret'];
+
 export function formatTemplateBadge(actionVerb: string, styleTag: string): string {
   const cleanVerb = actionVerb.trim() || 'Buat';
   const cleanTag = styleTag.trim().replace(/^@+/, '') || 'bebas';
@@ -538,15 +540,12 @@ export function buildStructuredTemplatePrompt(params: {
   const detail = params.detailText.trim();
   const stylePreset = STYLE_PRESET_OPTIONS.find((s) => s.tag === tag);
 
-  if (detail && tag && tag !== 'bebas') {
-    const hint = stylePreset ? ` (${stylePreset.promptHint})` : '';
-    return `${verb} ${subject} bergaya @${tag}${hint} dengan detail: ${detail}`;
-  }
+  const stylePart = tag && tag !== 'bebas' ? ` bergaya @${tag}${stylePreset ? ` (${stylePreset.promptHint})` : ''}` : '';
   if (detail) {
-    return detail;
+    return `${verb} ${subject}${stylePart} dengan detail: ${detail}`;
   }
   if (params.basePromptTemplate?.trim()) {
-    return params.basePromptTemplate.trim();
+    return `${params.basePromptTemplate.trim()} Subjek: ${subject}.${stylePart ? ` Gaya:${stylePart}.` : ''}`;
   }
   if (tag && tag !== 'bebas') {
     const hint = stylePreset ? ` — ${stylePreset.promptHint}` : '';

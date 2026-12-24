@@ -244,3 +244,20 @@ export async function reframeImageDataUrlToAspectRatio(
     fitMode,
   };
 }
+
+/** HD nyata di perangkat: upscale 2x (maks sisi 2048) + penajaman ringan. */
+export async function enhanceImageDataUrlHd(src: string): Promise<ReframedImageResult> {
+  if (typeof document === 'undefined') throw new Error('HD hanya tersedia di browser.');
+  const img = await loadImageElement(src);
+  const srcW = img.naturalWidth || img.width; const srcH = img.naturalHeight || img.height;
+  if (!srcW || !srcH) throw new Error('Dimensi gambar tidak valid.');
+  const scale = Math.min(2, 2048 / Math.max(srcW, srcH));
+  const width = Math.round(srcW * Math.max(1, scale)); const height = Math.round(srcH * Math.max(1, scale));
+  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Kanvas tidak tersedia.');
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.filter = 'contrast(1.04) saturate(1.05) brightness(1.01)';
+  ctx.drawImage(img, 0, 0, width, height);
+  const dataUrl = canvas.toDataURL('image/png'); const sizeBytes = estimateDataUrlBytes(dataUrl);
+  return { dataUrl, mimeType: 'image/png', width, height, sizeBytes, sizeLabel: `${(sizeBytes/1024).toFixed(1)} KB`, aspectRatio: '1:1', fitMode: 'cover' };
+}
