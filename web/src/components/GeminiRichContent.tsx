@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { copyTextSafely } from '../utils/nativeBridge';
+import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 
 interface GeminiCodeBlockProps {
   language?: string;
@@ -303,7 +304,7 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
   onToggleChecklist,
   onToast,
 }) => {
-  const blocks = parseMarkdownBlocks(text);
+  const blocks = parseMarkdownBlocks(dedupeConsecutiveCodeBlocks(text));
 
   return (
     <div

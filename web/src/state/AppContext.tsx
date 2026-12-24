@@ -1924,9 +1924,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .trim();
     if (!clean) return;
     void triggerHapticLight(reducedMotion);
+    // toolMode null eksplisit = tanpa mode (mis. lampiran dokumen membatalkan
+    // mode media lama); jangan hidupkan lagi activeToolMode yang tertinggal.
     const effectiveTool =
-      (toolMode !== undefined && toolMode !== null ? toolMode : activeToolMode) ??
-      inferredMentionTool;
+      toolMode !== undefined ? toolMode : (activeToolMode ?? inferredMentionTool);
     bumpHabitSignal(clean);
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const existingConv = persisted.conversations.find((c) => c.id === conversationId);
