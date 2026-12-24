@@ -400,3 +400,34 @@ textarea::placeholder {
   animation: none !important;
   transition: none !important;
 }
+
+@keyframes nawakWaveScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.nawak-wave-track {
+  will-change: transform;
+  animation: nawakWaveScroll 2.2s linear infinite;
+}
+
+.nawak-wave-track-slow {
+  will-change: transform;
+  animation: nawakWaveScroll 3.1s linear infinite reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nawak-wave-track,
+  .nawak-wave-track-slow {
+    animation: none !important;
+  }
+}
+
+:root[data-reduced-motion="true"] .nawak-wave-track,
+:root[data-reduced-motion="true"] .nawak-wave-track-slow {
+  animation: none !important;
+}

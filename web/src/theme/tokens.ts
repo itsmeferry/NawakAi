@@ -1603,6 +1603,6 @@ export const MASCOT_PALETTE_TOKENS: Record<Exclude<import('../types/nawakai').Ma
   },
 };
 
-export const NAWAKAI_THEME_VERSION = '0.11.60-beta';
-export const NAWAKAI_BUILD_CODE = 93;
+export const NAWAKAI_THEME_VERSION = '0.11.61-beta';
+export const NAWAKAI_BUILD_CODE = 94;
 

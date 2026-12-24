@@ -14,7 +14,6 @@ import {
   Home,
   Image as ImageIcon,
   Layers,
-  LayoutGrid,
   Library,
   Menu,
   MessageSquare,
@@ -60,6 +59,37 @@ interface GlobalSearchSpeechRecognition {
 
 interface AppShellProps {
   children: React.ReactNode;
+}
+
+function SkillsShapesIcon({ className = 'w-[18px] h-[18px]' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Kiri atas: belah ketupat (diamond) */}
+      <rect
+        x="4.1"
+        y="4.1"
+        width="5.6"
+        height="5.6"
+        rx="1"
+        transform="rotate(45 6.9 6.9)"
+      />
+      {/* Kanan atas: segitiga (triangle) */}
+      <path d="M17.1 3.6L20.6 9.8H13.6L17.1 3.6Z" />
+      {/* Kiri bawah: lingkaran (circle) */}
+      <circle cx="6.9" cy="17.1" r="3.2" />
+      {/* Kanan bawah: persegi membulat (rounded square) */}
+      <rect x="13.8" y="13.9" width="6.5" height="6.5" rx="1.4" />
+    </svg>
+  );
 }
 
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
@@ -757,7 +787,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const drawerMainItems: { id: RouteId; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'home', label: t.navHome, icon: <Home className="w-[18px] h-[18px]" /> },
     { id: 'library', label: t.navLibrary, icon: <Library className="w-[18px] h-[18px]" /> },
-    { id: 'skills', label: t.navSkills, icon: <LayoutGrid className="w-[18px] h-[18px]" /> },
+    { id: 'skills', label: t.navSkills, icon: <SkillsShapesIcon className="w-[18px] h-[18px]" /> },
     {
       id: 'tasks',
       label: t.navTasks,

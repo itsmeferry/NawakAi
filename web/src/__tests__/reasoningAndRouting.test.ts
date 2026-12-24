@@ -288,9 +288,9 @@ import {
 import type { RouteId, SettingsState } from '../types/nawakai';
 
 describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', () => {
-  it('exposes bumped v0.11.60-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.60-beta');
-    assert.equal(APP_VERSION_CODE, 93);
+  it('exposes bumped v0.11.61-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.61-beta');
+    assert.equal(APP_VERSION_CODE, 94);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -327,9 +327,9 @@ describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', (
 
     // Chunk pertama lebih kecil: klausa koma pendek langsung jadi chunk
     // agar TTS mulai sebelum kalimat selesai; tanpa firstChunk menunggu.
-    const early = extractSpeakableChunks('Baik Ferry, saya siapkan sekarang juga untukmu ya', false, { firstChunk: true });
-    assert.equal(early.chunks[0], 'Baik Ferry,');
-    const patient = extractSpeakableChunks('Baik Ferry, saya siapkan sekarang juga untukmu ya', false);
+    const early = extractSpeakableChunks('Baik Ferry siap bantu, saya siapkan sekarang', false, { firstChunk: true });
+    assert.equal(early.chunks[0], 'Baik Ferry siap bantu');
+    const patient = extractSpeakableChunks('Baik Ferry siap bantu, saya siapkan sekarang', false);
     assert.equal(patient.chunks.length, 0);
 
     const themeAction = detectVoiceMcpAction('Tolong ubah ke dark mode sekarang', 'id');

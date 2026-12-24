@@ -111,6 +111,18 @@ class NawakSystemPlugin : Plugin() {
         notifyListeners("dynamicColorChanged", data)
     }
 
+    @Volatile
+    private var lastOtaNotifyTimeMs: Long = 0L
+
+    @Volatile
+    private var lastOtaNotifyProgress: Int = -1
+
+    private fun cancelLegacyOtaAvailableNotification() {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        manager.cancel(LEGACY_OTA_AVAILABLE_NOTIFICATION_ID)
+    }
+
     private fun emitOtaProgress(
         status: String,
         progress: Int,
@@ -133,25 +145,41 @@ class NawakSystemPlugin : Plugin() {
         val cleanVer = versionLabel.trim().removePrefix("v").ifEmpty { "terbaru" }
         when (status) {
             "downloading" -> {
-                val sizeInfo = if (totalBytes > 0L) {
-                    val dlMb = downloadedBytes / (1024.0 * 1024.0)
-                    val totalMb = totalBytes / (1024.0 * 1024.0)
-                    String.format(Locale.US, "%.1f / %.1f MB", dlMb, totalMb)
-                } else {
-                    message.ifEmpty { "Mengunduh pembaruan..." }
+                val nowMs = SystemClock.elapsedRealtime()
+                val isEdge = clampedProgress == 0 || clampedProgress == 100
+                val deltaPct = clampedProgress - lastOtaNotifyProgress
+                val elapsedMs = nowMs - lastOtaNotifyTimeMs
+                if (clampedProgress == 0) {
+                    cancelLegacyOtaAvailableNotification()
+                    lastOtaNotifyProgress = -1
+                    lastOtaNotifyTimeMs = 0L
                 }
-                postNotification(
-                    id = OTA_NOTIFICATION_ID,
-                    channelId = CHANNEL_APP_UPDATES,
-                    title = "Mengunduh NawakAi v$cleanVer ($clampedProgress%)",
-                    body = sizeInfo,
-                    progress = clampedProgress,
-                    max = 100,
-                    ongoing = true,
-                    contentIntentOverride = installPendingIntent
-                )
+                if (isEdge || deltaPct >= 3 || elapsedMs >= 700L) {
+                    lastOtaNotifyProgress = clampedProgress
+                    lastOtaNotifyTimeMs = nowMs
+                    val sizeInfo = if (totalBytes > 0L) {
+                        val dlMb = downloadedBytes / (1024.0 * 1024.0)
+                        val totalMb = totalBytes / (1024.0 * 1024.0)
+                        String.format(Locale.US, "%.1f / %.1f MB", dlMb, totalMb)
+                    } else {
+                        message.ifEmpty { "Mengunduh pembaruan..." }
+                    }
+                    postNotification(
+                        id = OTA_NOTIFICATION_ID,
+                        channelId = CHANNEL_APP_UPDATES,
+                        title = "Mengunduh NawakAi v$cleanVer ($clampedProgress%)",
+                        body = sizeInfo,
+                        progress = clampedProgress,
+                        max = 100,
+                        ongoing = true,
+                        contentIntentOverride = installPendingIntent
+                    )
+                }
             }
             "installing" -> {
+                cancelLegacyOtaAvailableNotification()
+                lastOtaNotifyProgress = -1
+                lastOtaNotifyTimeMs = 0L
                 postNotification(
                     id = OTA_NOTIFICATION_ID,
                     channelId = CHANNEL_APP_UPDATES,
@@ -164,6 +192,9 @@ class NawakSystemPlugin : Plugin() {
                 )
             }
             "permission_required" -> {
+                cancelLegacyOtaAvailableNotification()
+                lastOtaNotifyProgress = -1
+                lastOtaNotifyTimeMs = 0L
                 postNotification(
                     id = OTA_NOTIFICATION_ID,
                     channelId = CHANNEL_APP_UPDATES,
@@ -176,6 +207,9 @@ class NawakSystemPlugin : Plugin() {
                 )
             }
             "error" -> {
+                cancelLegacyOtaAvailableNotification()
+                lastOtaNotifyProgress = -1
+                lastOtaNotifyTimeMs = 0L
                 postNotification(
                     id = OTA_NOTIFICATION_ID,
                     channelId = CHANNEL_APP_UPDATES,
@@ -192,14 +226,23 @@ class NawakSystemPlugin : Plugin() {
     @PluginMethod
     fun notifyAppUpdateAvailable(call: PluginCall) {
         val rawVersion = call.getString("version")?.trim().orEmpty().removePrefix("v")
+        val prefs = context.getSharedPreferences(OTA_PREFS_NAME, Context.MODE_PRIVATE)
+        if (rawVersion.isNotEmpty()) {
+            val lastNotified = prefs.getString(OTA_PREFS_LAST_NOTIFIED_VERSION, "").orEmpty()
+            if (lastNotified == rawVersion) {
+                call.resolve(JSObject().apply { put("posted", false) })
+                return
+            }
+        }
         val title = call.getString("title")?.trim().orEmpty().ifEmpty {
             if (rawVersion.isNotEmpty()) "Update NawakAi v$rawVersion tersedia" else "Update NawakAi tersedia"
         }
         val body = call.getString("body")?.trim().orEmpty().ifEmpty {
             "Versi terbaru siap diunduh dan dipasang dari GitHub Releases."
         }
+        cancelLegacyOtaAvailableNotification()
         val posted = postNotification(
-            id = OTA_AVAILABLE_NOTIFICATION_ID,
+            id = OTA_NOTIFICATION_ID,
             channelId = CHANNEL_APP_UPDATES,
             title = title,
             body = body,
@@ -207,6 +250,9 @@ class NawakSystemPlugin : Plugin() {
             max = 0,
             ongoing = false
         )
+        if (posted && rawVersion.isNotEmpty()) {
+            prefs.edit().putString(OTA_PREFS_LAST_NOTIFIED_VERSION, rawVersion).apply()
+        }
         call.resolve(JSObject().apply { put("posted", posted) })
     }
 
@@ -1366,7 +1412,9 @@ class NawakSystemPlugin : Plugin() {
         private const val CHANNEL_BUBBLES = "nawak_chat_bubbles"
         private const val CHANNEL_APP_UPDATES = "nawak_app_updates"
         private const val BUBBLE_NOTIFICATION_ID = 4200
-        private const val OTA_AVAILABLE_NOTIFICATION_ID = 4201
+        private const val LEGACY_OTA_AVAILABLE_NOTIFICATION_ID = 4201
         private const val OTA_NOTIFICATION_ID = 4202
+        private const val OTA_PREFS_NAME = "nawak_ota_prefs"
+        private const val OTA_PREFS_LAST_NOTIFIED_VERSION = "last_notified_version"
     }
 }

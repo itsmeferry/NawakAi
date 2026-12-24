@@ -8,6 +8,22 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.61-beta] - 2026-12-24
+
+- **Build Code**: `94`
+
+### Changed
+- **Hapus label internal di UI**: menghapus seluruh teks `Update APK`, `Build **`, dan `(**)` dari tampilan UI aplikasi (`SettingsViews.tsx`, `AboutHelpView`, subtitle pencarian, dan footer modal masukan) dengan tetap mempertahankan `versionCode = 94` di `app/build.gradle.kts`, `intentRouter.ts`, dan `tokens.ts`.
+- **Perombakan kartu `App Updates` (`Tentang NawakAi`)**: menyisakan **1 indikator unduhan tunggal** berupa animasi **circular wave SVG+CSS** (GPU-accelerated, `var(--md-primary)`) pada pill kanan teks `App Updates` dengan 5 state mulus (`Up to Date`, `Memeriksa...`, `Unduh`, `circular wave XX%`, dan centang selesai pasang). Menghapus linear progress bar kedua, menghapus persen pada tombol bawah (`Periksa Update Sekarang`), serta menghapus kartu `Aplikasi Android (Capacitor) · Native APK`.
+- **Ganti ikon menu `Keahlian` di drawer**: mengganti `LayoutGrid` dengan komponen inline SVG `SkillsShapesIcon` (4 bentuk geometris stroke-only: belah ketupat, segitiga, lingkaran, persegi membulat).
+- **Penataan `Profil` → `Pengaturan` & search bar fixed**: memindahkan pengelompokan `Preferensi` dan `Dukungan` ke `Pengaturan` tanpa baris duplikat (halaman `Profil` fokus pada kartu identitas dan grup `Akun`), serta memindahkan search bar `Cari pengaturan` ke luar container `overflow-y-auto` agar tetap *fixed* di atas daftar dengan padding aman `env(safe-area-inset-bottom)`.
+
+### Fixed
+- **Notifikasi ganda update APK Android (`NawakSystemPlugin.kt`)**: menyatukan ID notifikasi ketersediaan update dan progres download ke 1 ID (`OTA_NOTIFICATION_ID = 4202`), membatalkan ID lama `4201`, menjaga `.setOnlyAlertOnce(true)`, menambahkan throttle progres (`≥3%` atau `≥700 ms`, selalu kirim `0%` & `100%`), serta melakukan dedupe notifikasi `"Update tersedia"` per versi via `SharedPreferences`.
+
+### Removed
+- **Fitur `Ikon Aplikasi (34 Gaya)` & 33 aset alternatif**: menghapus UI pemilih gaya ikon, state/filter `iconGroupFilter`, metadata pencarian, dan array `APP_ICON_STYLES` di `appData.ts` (resolver diarahkan aman ke `00_default_master_icon.webp`), serta menghapus 33 file `.webp` alternatif di `web/public/assets/nawakai/icons/` (seluruh 27 aset mata `web/public/assets/nawak-eyes/`, ikon launcher `res/mipmap-*`, dan ikon PWA/favicon tetap utuh).
+
 ## [0.11.60-beta] - 2026-12-24
 
 - **Build Code**: `93`

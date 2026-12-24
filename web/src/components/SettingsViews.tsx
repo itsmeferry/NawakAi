@@ -48,8 +48,8 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { APP_COLOR_THEMES, APP_ICON_STYLES } from '../data/appData';
-import { APP_CURRENT_VERSION, APP_VERSION_CODE } from '../services/intentRouter';
+import { APP_COLOR_THEMES } from '../data/appData';
+import { APP_CURRENT_VERSION } from '../services/intentRouter';
 import {
   getDefaultOmniRouteBaseUrl,
   testOmniRouteConnection,
@@ -63,7 +63,6 @@ import {
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
 import type {
-  AppIconGroup,
   MascotPalettePreset,
   RoutingStrategy,
   SettingsSection,
@@ -72,8 +71,114 @@ import type {
 import { COPY, LANGUAGE_OPTIONS } from '../utils/i18n';
 import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
-import { PWAInstallButton } from './PWAInstallBanner';
 import { VoiceSettingsContent } from './VoiceSettingsSheet';
+
+interface CircularWaveDownloadBadgeProps {
+  progress: number;
+  label?: string;
+}
+
+const CircularWaveDownloadBadge: React.FC<CircularWaveDownloadBadgeProps> = ({
+  progress,
+  label,
+}) => {
+  const clamped = Math.max(0, Math.min(100, Math.round(progress)));
+  const size = 34;
+  const strokeWidth = 2.5;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - clamped / 100);
+  const waveTranslateY = 34 - (clamped / 100) * 32;
+  const clipId = 'nawak-ota-wave-clip';
+
+  return (
+    <div
+      aria-label={label ?? `${clamped}%`}
+      className="inline-flex items-center gap-2 shrink-0"
+    >
+      <div className="relative w-[34px] h-[34px] shrink-0">
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 34 34"
+          className="block"
+          aria-hidden="true"
+        >
+          <defs>
+            <clipPath id={clipId}>
+              <circle cx="17" cy="17" r="13.2" />
+            </clipPath>
+          </defs>
+          <circle
+            cx="17"
+            cy="17"
+            r="13.2"
+            fill="color-mix(in srgb, var(--md-primary) 14%, var(--md-surface-container-high))"
+          />
+          <g clipPath={`url(#${clipId})`}>
+            <g
+              style={{
+                transform: `translate3d(0, ${waveTranslateY}px, 0)`,
+                transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              <g className="nawak-wave-track-slow" opacity={0.42}>
+                <path
+                  d="M0 4 Q8.5 0 17 4 T34 4 T51 4 T68 4 V40 H0 Z"
+                  fill="var(--md-primary)"
+                />
+              </g>
+              <g className="nawak-wave-track" opacity={0.85}>
+                <path
+                  d="M0 5 Q8.5 9 17 5 T34 5 T51 5 T68 5 V40 H0 Z"
+                  fill="var(--md-primary)"
+                />
+              </g>
+            </g>
+          </g>
+          <circle
+            cx="17"
+            cy="17"
+            r={radius}
+            fill="none"
+            stroke="color-mix(in srgb, var(--md-primary) 22%, transparent)"
+            strokeWidth={strokeWidth}
+          />
+          <circle
+            cx="17"
+            cy="17"
+            r={radius}
+            fill="none"
+            stroke="var(--md-primary)"
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            style={{
+              transform: 'rotate(-90deg)',
+              transformOrigin: '17px 17px',
+              transition: 'stroke-dashoffset 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          />
+        </svg>
+        <span
+          style={{
+            color: clamped >= 58 ? 'var(--md-on-primary)' : 'var(--md-on-surface)',
+          }}
+          className="absolute inset-0 inline-flex items-center justify-center text-[10px] font-mono font-semibold tabular-nums leading-none pointer-events-none"
+        >
+          {clamped}
+        </span>
+      </div>
+      <span
+        style={{ color: 'var(--md-primary)' }}
+        className="text-[11px] font-mono font-semibold tabular-nums whitespace-nowrap"
+      >
+        {clamped}%
+      </span>
+    </div>
+  );
+};
 
 interface M3SwitchProps {
   checked: boolean;
@@ -150,10 +255,8 @@ export const SettingsView: React.FC = () => {
     setLanguage,
     setAppColorTheme,
     setSurfaceStyle,
-    setAppIconStyle,
     activeColorTheme,
     activeTokens,
-    activeIconStyle,
     settings,
     updateSettings,
     exportAppData,
@@ -191,9 +294,6 @@ export const SettingsView: React.FC = () => {
   const [feedbackModalKind, setFeedbackModalKind] = useState<'bug' | 'feedback' | null>(null);
   const [bugCategory, setBugCategory] = useState('UI / Tampilan');
   const [feedbackText, setFeedbackText] = useState('');
-  const [iconGroupFilter, setIconGroupFilter] = useState<
-    'all' | 'signature' | Extract<AppIconGroup, 'sky' | 'slate' | 'twilight' | 'elan'>
-  >('all');
   const [isTestingOmni, setIsTestingOmni] = useState(false);
   const [omniTestResult, setOmniTestResult] = useState<OmniRouteHealthResult | null>(null);
   const [settingsSearchMode, setSettingsSearchMode] = useState(false);
@@ -423,54 +523,6 @@ export const SettingsView: React.FC = () => {
     registerBackInterceptor,
   ]);
 
-  const iconFilterPills: {
-    id: typeof iconGroupFilter;
-    label: string;
-    count: number;
-  }[] = useMemo(
-    () => [
-      { id: 'all', label: copy.allLabel, count: APP_ICON_STYLES.length },
-      {
-        id: 'signature',
-        label: 'Khas',
-        count: APP_ICON_STYLES.filter(
-          (i) => i.group === 'master' || i.group === 'gradient' || i.group === 'unique'
-        ).length,
-      },
-      {
-        id: 'sky',
-        label: 'Langit',
-        count: APP_ICON_STYLES.filter((i) => i.group === 'sky').length,
-      },
-      {
-        id: 'slate',
-        label: 'Batu',
-        count: APP_ICON_STYLES.filter((i) => i.group === 'slate').length,
-      },
-      {
-        id: 'twilight',
-        label: 'Senja',
-        count: APP_ICON_STYLES.filter((i) => i.group === 'twilight').length,
-      },
-      {
-        id: 'elan',
-        label: 'Elegan',
-        count: APP_ICON_STYLES.filter((i) => i.group === 'elan').length,
-      },
-    ],
-    [copy.allLabel]
-  );
-
-  const filteredIcons = useMemo(() => {
-    if (iconGroupFilter === 'all') return APP_ICON_STYLES;
-    if (iconGroupFilter === 'signature') {
-      return APP_ICON_STYLES.filter(
-        (i) => i.group === 'master' || i.group === 'gradient' || i.group === 'unique'
-      );
-    }
-    return APP_ICON_STYLES.filter((i) => i.group === iconGroupFilter);
-  }, [iconGroupFilter]);
-
   const selectedLanguageOption = useMemo(
     () => LANGUAGE_OPTIONS.find((opt) => opt.code === onboarding.language) ?? LANGUAGE_OPTIONS[0],
     [onboarding.language]
@@ -501,7 +553,7 @@ export const SettingsView: React.FC = () => {
     {
       id: 'personalization',
       label: copy.settingsPersonalization,
-      subtitle: `${onboarding.themeMode === 'system' ? 'Sistem' : onboarding.themeMode === 'light' ? 'Terang' : 'Gelap'} · ${activeColorTheme.name} · ${activeIconStyle.name}`,
+      subtitle: `${onboarding.themeMode === 'system' ? 'Sistem' : onboarding.themeMode === 'light' ? 'Terang' : 'Gelap'} · ${activeColorTheme.name}`,
       icon: <Palette className="w-4 h-4" />,
     },
     {
@@ -560,7 +612,7 @@ export const SettingsView: React.FC = () => {
     {
       id: 'about',
       label: copy.navAbout,
-      subtitle: `v${APP_CURRENT_VERSION.replace(/-beta$/i, '')} · Build ${APP_VERSION_CODE}`,
+      subtitle: `v${APP_CURRENT_VERSION.replace(/-beta$/i, '')}`,
       icon: <HelpCircle className="w-4 h-4" />,
     },
   ];
@@ -591,7 +643,7 @@ export const SettingsView: React.FC = () => {
     (s) => s.hex.toUpperCase() === settings.dynamicSeedHex.toUpperCase()
   );
 
-  const cleanVersionLabel = `v${APP_CURRENT_VERSION.replace(/-beta$/i, '')} (Build ${APP_VERSION_CODE})`;
+  const cleanVersionLabel = `v${APP_CURRENT_VERSION.replace(/-beta$/i, '')}`;
 
   const releaseNotesBullets = useMemo(() => {
     if (updateInfo?.isNewer && updateInfo.notes?.trim()) {
@@ -604,16 +656,16 @@ export const SettingsView: React.FC = () => {
     }
     return isEn
       ? [
-          'Clean About NawakAi redesign with live Android update notifications',
-          'Divider-free Settings cards with soft rounded press feedback',
-          'Centered Settings header & static in-flow search bar',
-          'Pinned Studio projects unified in Pinned & full LIFO swipe-back',
+          'Single circular wave download indicator inside App Updates',
+          'Fixed Settings search bar & cleaner Profile layout',
+          'Single non-duplicate Android update notification with progress bar',
+          'Refined Skills geometric icon & slimmer asset bundle',
         ]
       : [
-          'Desain ulang Tentang NawakAi & notifikasi update APK di notification bar',
-          'Menu Pengaturan bersih tanpa garis pemisah dengan highlight membulat halus',
-          'Header Pengaturan simetris & search bar statis di dalam alur scroll',
-          'Proyek Studio tersemat masuk ke Disematkan & perbaikan LIFO swipe-back',
+          'Indikator unduhan circular wave tunggal di kartu App Updates',
+          'Search bar Pengaturan fixed & penataan ulang menu Profil',
+          'Perbaikan notifikasi ganda update Android dengan progress bar',
+          'Ikon geometris baru Keahlian & pengurangan ukuran aset aplikasi',
         ];
   }, [isEn, updateInfo]);
 
@@ -664,7 +716,7 @@ export const SettingsView: React.FC = () => {
               Version
             </span>
             <span className="text-[13.5px] font-mono font-semibold tabular-nums">
-              v{APP_CURRENT_VERSION} ({APP_VERSION_CODE})
+              v{APP_CURRENT_VERSION}
             </span>
           </div>
 
@@ -706,7 +758,7 @@ export const SettingsView: React.FC = () => {
           </a>
         </div>
 
-        {/* App Updates (Update APK) Card */}
+        {/* App Updates Card */}
         <div
           style={{
             backgroundColor: 'var(--md-surface-container-low)',
@@ -714,10 +766,10 @@ export const SettingsView: React.FC = () => {
           }}
           className="rounded-[26px] p-5 space-y-4"
         >
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
               <div className="font-display font-semibold text-[15px]">
-                App Updates (Update APK)
+                App Updates
               </div>
               <div
                 style={{ color: 'var(--md-on-surface-variant)' }}
@@ -726,41 +778,107 @@ export const SettingsView: React.FC = () => {
                 {cleanVersionLabel}
               </div>
             </div>
-            <span
-              style={{
-                backgroundColor:
-                  hasUpdate || isDownloadingUpdate
-                    ? 'var(--md-primary-container)'
-                    : 'var(--md-surface-container-high)',
-                color:
-                  hasUpdate || isDownloadingUpdate
-                    ? 'var(--md-on-primary-container)'
-                    : 'var(--md-success)',
-              }}
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
-            >
-              {isCheckingUpdate ? (
-                <>
-                  <RefreshCw className="w-3 h-3 animate-spin" />
-                  <span>{isEn ? 'Checking...' : 'Memeriksa...'}</span>
-                </>
-              ) : isDownloadingUpdate && otaProgress ? (
-                <>
-                  <Download className="w-3 h-3 animate-bounce" />
-                  <span>{otaProgress.progress}%</span>
-                </>
-              ) : hasUpdate ? (
-                <>
-                  <Download className="w-3 h-3" />
-                  <span>{isEn ? 'Update Available' : 'Update Tersedia'}</span>
-                </>
+
+            {isCheckingUpdate ? (
+              <span
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface-variant)',
+                }}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+              >
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                <span>{isEn ? 'Checking...' : 'Memeriksa...'}</span>
+              </span>
+            ) : isDownloadingUpdate && otaProgress ? (
+              <CircularWaveDownloadBadge
+                progress={otaProgress.progress}
+                label={
+                  isEn
+                    ? `Downloading ${otaProgress.progress}%`
+                    : `Mengunduh ${otaProgress.progress}%`
+                }
+              />
+            ) : hasUpdate &&
+              updateInfo &&
+              (otaProgress?.status === 'installing' ||
+                otaProgress?.status === 'permission_required' ||
+                (otaProgress?.progress ?? 0) >= 100) ? (
+              isNativeApp() ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    void installAppUpdate();
+                  }}
+                  aria-label={isEn ? 'Install update' : 'Pasang pembaruan'}
+                  style={{
+                    backgroundColor: 'var(--md-primary-container)',
+                    color: 'var(--md-on-primary-container)',
+                  }}
+                  className="w-[34px] h-[34px] rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
+                >
+                  <Check style={{ color: 'var(--md-success)' }} className="w-4 h-4 stroke-[2.5]" />
+                </button>
               ) : (
-                <>
-                  <CheckCircle2 className="w-3 h-3" />
-                  <span>Up to Date</span>
-                </>
-              )}
-            </span>
+                <a
+                  href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={isEn ? 'Install update' : 'Pasang pembaruan'}
+                  style={{
+                    backgroundColor: 'var(--md-primary-container)',
+                    color: 'var(--md-on-primary-container)',
+                  }}
+                  className="w-[34px] h-[34px] rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
+                >
+                  <Check style={{ color: 'var(--md-success)' }} className="w-4 h-4 stroke-[2.5]" />
+                </a>
+              )
+            ) : hasUpdate && updateInfo ? (
+              isNativeApp() ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    void installAppUpdate();
+                  }}
+                  style={{
+                    backgroundColor: 'var(--md-primary-container)',
+                    color: 'var(--md-on-primary-container)',
+                  }}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap m3-transition m3-pressable touch-manipulation"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Update' : 'Unduh'}</span>
+                </button>
+              ) : (
+                <a
+                  href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    backgroundColor: 'var(--md-primary-container)',
+                    color: 'var(--md-on-primary-container)',
+                  }}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap m3-transition m3-pressable touch-manipulation"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Update' : 'Unduh'}</span>
+                </a>
+              )
+            ) : (
+              <span
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-success)',
+                }}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Up to Date</span>
+              </span>
+            )}
           </div>
 
           <div
@@ -770,30 +888,6 @@ export const SettingsView: React.FC = () => {
             <span>Last checked</span>
             <span className="font-mono tabular-nums">{lastCheckedDisplay}</span>
           </div>
-
-          {isDownloadingUpdate && otaProgress && (
-            <div className="space-y-1.5">
-              <div
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="text-[11px] flex items-center justify-between gap-2"
-              >
-                <span className="truncate">
-                  {otaProgress.message ||
-                    (isEn ? 'Downloading APK update...' : 'Mengunduh update APK...')}
-                </span>
-                <span className="font-mono tabular-nums shrink-0">{otaProgress.progress}%</span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-black/20 overflow-hidden">
-                <div
-                  style={{
-                    width: `${Math.max(4, otaProgress.progress)}%`,
-                    backgroundColor: 'var(--md-primary)',
-                  }}
-                  className="h-full rounded-full transition-all duration-200"
-                />
-              </div>
-            </div>
-          )}
 
           {/* Compact Checklist Box: Apa yang Baru */}
           <div
@@ -820,69 +914,29 @@ export const SettingsView: React.FC = () => {
             </ul>
           </div>
 
-          {/* Single Full-Width Primary Pill Button */}
-          {hasUpdate && updateInfo ? (
-            isNativeApp() ? (
-              <button
-                type="button"
-                disabled={isDownloadingUpdate}
-                onClick={() => void installAppUpdate()}
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="w-full min-h-[46px] px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity duration-150 active:opacity-80 disabled:opacity-60"
-              >
-                <Download className={`w-4 h-4 ${isDownloadingUpdate ? 'animate-bounce' : ''}`} />
-                <span>
-                  {isDownloadingUpdate
-                    ? `${otaProgress?.progress ?? 0}%`
-                    : isEn
-                      ? 'Download & Install'
-                      : 'Unduh & Pasang'}
-                </span>
-              </button>
-            ) : (
-              <a
-                href={updateInfo.apkDownloadUrl || updateInfo.releaseUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="w-full min-h-[46px] px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity duration-150 active:opacity-80"
-              >
-                <Download className="w-4 h-4" />
-                <span>{isEn ? 'Download & Install' : 'Unduh & Pasang'}</span>
-              </a>
-            )
-          ) : (
-            <button
-              type="button"
-              onClick={handleCheckUpdates}
-              disabled={isCheckingUpdate}
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-              }}
-              className="w-full min-h-[46px] px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity duration-150 active:opacity-80 hover:opacity-95 disabled:opacity-60"
-            >
-              <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
-              <span>
-                {isCheckingUpdate
-                  ? isEn
-                    ? 'Checking for Updates...'
-                    : 'Memeriksa Update...'
-                  : isEn
-                    ? 'Check for Updates'
-                    : 'Periksa Update Sekarang'}
-              </span>
-            </button>
-          )}
+          {/* Single Full-Width Primary Pill Button (strictly Check for Updates — no % or bar) */}
+          <button
+            type="button"
+            onClick={handleCheckUpdates}
+            disabled={isCheckingUpdate || isDownloadingUpdate}
+            style={{
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
+            }}
+            className="w-full min-h-[46px] px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity duration-150 active:opacity-80 hover:opacity-95 disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+            <span>
+              {isCheckingUpdate
+                ? isEn
+                  ? 'Checking for Updates...'
+                  : 'Memeriksa Update...'
+                : isEn
+                  ? 'Check for Updates'
+                  : 'Periksa Update Sekarang'}
+            </span>
+          </button>
         </div>
-
-        <PWAInstallButton variant="card" />
       </div>
     );
   };
@@ -1597,137 +1651,6 @@ export const SettingsView: React.FC = () => {
             </div>
           </section>
 
-          {/* Card 3: 34 App Icons with Horizontal Category Pills & Horizontal Scroll Strip */}
-          <section
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="rounded-[28px] border p-4 sm:p-6 space-y-4 nawak-card-surface"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="font-display font-bold text-base sm:text-lg">
-                  {isEn ? `App Icon (${APP_ICON_STYLES.length} Styles)` : `Ikon Aplikasi (${APP_ICON_STYLES.length} Gaya)`}
-                </h2>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5 truncate">
-                  {isEn
-                    ? 'Choose NawakAi launcher icon by collection'
-                    : 'Pilih ikon peluncur NawakAi berdasarkan kategori'}
-                </p>
-              </div>
-              <span
-                style={{
-                  backgroundColor: 'var(--md-primary-container)',
-                  color: 'var(--md-on-primary-container)',
-                }}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
-              >
-                {activeIconStyle.name}
-              </span>
-            </div>
-
-            {/* Horizontal Category Pills */}
-            <div
-              data-no-drawer-swipe="true"
-              className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
-            >
-              {iconFilterPills.map((pill) => {
-                const active = iconGroupFilter === pill.id;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    onClick={() => {
-                      void triggerHapticLight(reducedMotion);
-                      setIconGroupFilter(pill.id);
-                    }}
-                    style={
-                      active
-                        ? {
-                            backgroundColor: 'var(--md-primary)',
-                            color: 'var(--md-on-primary)',
-                            borderColor: 'var(--md-primary)',
-                          }
-                        : {
-                            backgroundColor: 'var(--md-surface-container)',
-                            color: 'var(--md-on-surface-variant)',
-                            borderColor: 'var(--md-outline-variant)',
-                          }
-                    }
-                    className="min-h-[34px] px-3.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 m3-transition m3-pressable touch-manipulation"
-                  >
-                    <span>{pill.label}</span>
-                    <span className="text-[10px] opacity-75">{pill.count}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Tidy Horizontal Icon Strip */}
-            <div
-              data-no-drawer-swipe="true"
-              style={{ backgroundColor: 'var(--md-surface-container)' }}
-              className="p-3 rounded-[22px] flex items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory"
-            >
-              {filteredIcons.map((iconOpt) => {
-                const selected = onboarding.appIconStyle === iconOpt.id;
-                return (
-                  <button
-                    key={iconOpt.id}
-                    type="button"
-                    onClick={() => {
-                      void triggerHapticLight(reducedMotion);
-                      setAppIconStyle(iconOpt.id);
-                      flashInlineStatus(`Ikon aplikasi diubah ke ${iconOpt.name}.`);
-                    }}
-                    style={
-                      selected
-                        ? {
-                            backgroundColor: 'var(--md-surface-container-highest)',
-                            borderColor: 'var(--md-primary)',
-                          }
-                        : {
-                            backgroundColor: 'var(--md-surface-container-low)',
-                            borderColor: 'var(--md-outline-variant)',
-                          }
-                    }
-                    className="w-[82px] shrink-0 snap-start rounded-2xl border p-2.5 flex flex-col items-center justify-between gap-2 group focus:outline-none m3-transition m3-pressable touch-manipulation"
-                  >
-                    <div
-                      className={`relative m3-transition ${
-                        selected ? 'scale-105' : 'group-hover:scale-105'
-                      }`}
-                    >
-                      <NawakAppIcon iconStyleId={iconOpt.id} size={50} />
-                      {selected && (
-                        <span
-                          style={{
-                            backgroundColor: 'var(--md-primary)',
-                            color: 'var(--md-on-primary)',
-                          }}
-                          className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full inline-flex items-center justify-center shadow"
-                        >
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      style={{
-                        color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
-                      }}
-                      className={`text-[11px] leading-tight text-center truncate w-full ${
-                        selected ? 'font-semibold' : ''
-                      }`}
-                    >
-                      {iconOpt.name}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
         </div>
       );
     }
@@ -1772,7 +1695,7 @@ export const SettingsView: React.FC = () => {
                   {onboarding.nickname || 'Pengguna Lokal'}
                 </div>
                 <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                  Palet {activeColorTheme.name} · Ikon {activeIconStyle.name} · Profil Lokal
+                  Palet {activeColorTheme.name} · Profil Lokal
                 </div>
               </div>
             </div>
@@ -3134,7 +3057,7 @@ export const SettingsView: React.FC = () => {
 
   const sectionGroups: { title: string; ids: SettingsSection[] }[] = [
     {
-      title: isEn ? 'General' : 'Umum',
+      title: isEn ? 'Preferences' : 'Preferensi',
       ids: ['personalization', 'language', 'notifications'],
     },
     {
@@ -3146,7 +3069,7 @@ export const SettingsView: React.FC = () => {
       ids: ['privacy', 'data'],
     },
     {
-      title: isEn ? 'About' : 'Tentang',
+      title: isEn ? 'Support' : 'Dukungan',
       ids: ['about'],
     },
   ];
@@ -3206,16 +3129,6 @@ export const SettingsView: React.FC = () => {
         subtitleEn: 'Personalization · Card depth & glass effect',
         keywords: ['permukaan', 'surface', 'glass', 'tonal', 'kaca', 'kartu', 'card'],
         icon: <Layers className="w-4 h-4" />,
-      },
-      {
-        id: 'sub-app-icon',
-        section: 'personalization',
-        titleId: 'Gaya Ikon Aplikasi (34 Desain)',
-        titleEn: 'App Icon Style (34 Designs)',
-        subtitleId: 'Personalisasi · Ikon Khas, Langit, Batu, Senja & Elegan',
-        subtitleEn: 'Personalization · Signature, Sky, Slate, Twilight & Elan',
-        keywords: ['ikon', 'icon', 'logo', 'app icon', '34', 'langit', 'senja', 'elegan'],
-        icon: <Palette className="w-4 h-4" />,
       },
       {
         id: 'sub-reduced-motion',
@@ -3402,8 +3315,8 @@ export const SettingsView: React.FC = () => {
         section: 'about',
         titleId: 'Cek Pembaruan APK & Tentang NawakAi',
         titleEn: 'Check APK Updates & About NawakAi',
-        subtitleId: `Tentang · v${APP_CURRENT_VERSION.replace(/-beta$/i, '')} (Build ${APP_VERSION_CODE}) & GitHub Releases`,
-        subtitleEn: `About · v${APP_CURRENT_VERSION.replace(/-beta$/i, '')} (Build ${APP_VERSION_CODE}) & GitHub Releases`,
+        subtitleId: `Tentang · v${APP_CURRENT_VERSION.replace(/-beta$/i, '')} & GitHub Releases`,
+        subtitleEn: `About · v${APP_CURRENT_VERSION.replace(/-beta$/i, '')} & GitHub Releases`,
         keywords: ['tentang', 'about', 'versi', 'version', 'build', 'cek pembaruan', 'update', 'github', 'changelog'],
         icon: <HelpCircle className="w-4 h-4" />,
       },
@@ -3438,13 +3351,14 @@ export const SettingsView: React.FC = () => {
       style={{ backgroundColor: 'var(--md-background)' }}
       className="relative flex-1 min-h-0 h-full w-full overflow-hidden flex flex-col"
     >
-      {/* Unified Floating Transparent Frosted Header + Top Gradient Fade */}
+      {/* Fixed Header (shrink-0 outside scroll container) */}
       <header
         style={{
           paddingTop:
             'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+          backgroundColor: 'var(--md-background)',
         }}
-        className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6"
+        className="relative shrink-0 z-40 px-4 sm:px-6 pb-3"
       >
         <div className="w-full max-w-6xl mx-auto grid grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2">
           <button
@@ -3497,11 +3411,89 @@ export const SettingsView: React.FC = () => {
         </div>
       </header>
 
+      {/* Fixed Search Bar (stays pinned above scrollable list) */}
+      <div
+        style={{ backgroundColor: 'var(--md-background)' }}
+        className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} shrink-0 z-30 px-4 sm:px-6 pb-3`}
+      >
+        <div className="w-full max-w-6xl mx-auto">
+          <div className="md:max-w-[calc(41.666667%-0.625rem)]">
+            {!settingsSearchMode ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  setSettingsSearchMode(true);
+                }}
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface-variant)',
+                }}
+                className="w-full min-h-[48px] px-4 rounded-full flex items-center gap-3 text-left shadow-sm m3-transition m3-pressable hover:brightness-95"
+              >
+                <Search className="w-[18px] h-[18px] shrink-0" />
+                <span className="text-[14.5px] font-normal">
+                  {isEn ? 'Search settings' : 'Cari pengaturan'}
+                </span>
+              </button>
+            ) : (
+              <div
+                style={{
+                  backgroundColor: 'var(--md-surface-container-high)',
+                  color: 'var(--md-on-surface)',
+                }}
+                className="w-full min-h-[48px] px-1.5 rounded-full flex items-center gap-1.5 shadow-sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    setSettingsSearchMode(false);
+                    setSettingsSearchQuery('');
+                  }}
+                  aria-label={isEn ? 'Close settings search' : 'Tutup pencarian pengaturan'}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
+                >
+                  <ArrowLeft className="w-[18px] h-[18px]" />
+                </button>
+                <input
+                  ref={settingsSearchInputRef}
+                  type="text"
+                  inputMode="search"
+                  role="searchbox"
+                  value={settingsSearchQuery}
+                  onChange={(e) => setSettingsSearchQuery(e.target.value)}
+                  placeholder={isEn ? 'Search settings' : 'Cari pengaturan'}
+                  aria-label={isEn ? 'Search settings' : 'Cari pengaturan'}
+                  style={{ color: 'var(--md-on-surface)' }}
+                  className="flex-1 min-w-0 bg-transparent text-[14.5px] focus:outline-none placeholder:opacity-60"
+                />
+                {settingsSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsSearchQuery('');
+                      settingsSearchInputRef.current?.focus();
+                    }}
+                    aria-label={isEn ? 'Clear search' : 'Bersihkan pencarian'}
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div
         ref={settingsScrollRef}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-10">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-10">
           {inlineStatus && (
             <div
               role="status"
@@ -3691,76 +3683,6 @@ export const SettingsView: React.FC = () => {
             ))
           )}
 
-          {/* Static In-Flow Settings Search Pill */}
-          <div className="pt-1 pb-2">
-            {!settingsSearchMode ? (
-              <button
-                type="button"
-                onClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  setSettingsSearchMode(true);
-                }}
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  color: 'var(--md-on-surface-variant)',
-                }}
-                className="w-full min-h-[48px] px-4 rounded-full flex items-center gap-3 text-left shadow-sm m3-transition m3-pressable hover:brightness-95"
-              >
-                <Search className="w-[18px] h-[18px] shrink-0" />
-                <span className="text-[14.5px] font-normal">
-                  {isEn ? 'Search settings' : 'Cari pengaturan'}
-                </span>
-              </button>
-            ) : (
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="w-full min-h-[48px] px-1.5 rounded-full flex items-center gap-1.5 shadow-sm"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    setSettingsSearchMode(false);
-                    setSettingsSearchQuery('');
-                  }}
-                  aria-label={isEn ? 'Close settings search' : 'Tutup pencarian pengaturan'}
-                  style={{ color: 'var(--md-on-surface)' }}
-                  className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
-                >
-                  <ArrowLeft className="w-[18px] h-[18px]" />
-                </button>
-                <input
-                  ref={settingsSearchInputRef}
-                  type="text"
-                  inputMode="search"
-                  role="searchbox"
-                  value={settingsSearchQuery}
-                  onChange={(e) => setSettingsSearchQuery(e.target.value)}
-                  placeholder={isEn ? 'Search settings' : 'Cari pengaturan'}
-                  aria-label={isEn ? 'Search settings' : 'Cari pengaturan'}
-                  style={{ color: 'var(--md-on-surface)' }}
-                  className="flex-1 min-w-0 bg-transparent text-[14.5px] focus:outline-none placeholder:opacity-60"
-                />
-                {settingsSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSettingsSearchQuery('');
-                      settingsSearchInputRef.current?.focus();
-                    }}
-                    aria-label={isEn ? 'Clear search' : 'Bersihkan pencarian'}
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
         </div>
 
         <div className={`${mobileDetailOpen ? 'block' : 'hidden md:block'} md:col-span-7 space-y-3`}>
@@ -3901,7 +3823,7 @@ export const SettingsView: React.FC = () => {
                             : copy.sendFeedbackTitle}
                         </h3>
                         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-                          NawakAi v{APP_CURRENT_VERSION} · Build {APP_VERSION_CODE}
+                          NawakAi v{APP_CURRENT_VERSION}
                         </p>
                       </div>
                     </div>
@@ -4123,7 +4045,6 @@ export const ProfileView: React.FC = () => {
   const {
     onboarding,
     updateOnboarding,
-    replayOnboarding,
     logoutLocalSession,
     activeColorTheme,
     settings,
@@ -4140,7 +4061,6 @@ export const ProfileView: React.FC = () => {
   const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
   const [editingName, setEditingName] = useState(false);
-  const [palettePickerOpen, setPalettePickerOpen] = useState(false);
   const [manageProfileOpen, setManageProfileOpen] = useState(false);
   const [editFieldModal, setEditFieldModal] = useState<'name' | 'email' | 'phone' | 'age' | null>(null);
   const [fieldDraft, setFieldDraft] = useState('');
@@ -4164,8 +4084,7 @@ export const ProfileView: React.FC = () => {
       !editFieldModal &&
       !logoutConfirmOpen &&
       !addAccountSheetOpen &&
-      !manageProfileOpen &&
-      !palettePickerOpen
+      !manageProfileOpen
     ) {
       return;
     }
@@ -4186,10 +4105,6 @@ export const ProfileView: React.FC = () => {
         setManageProfileOpen(false);
         return true;
       }
-      if (palettePickerOpen) {
-        setPalettePickerOpen(false);
-        return true;
-      }
       return false;
     });
   }, [
@@ -4197,7 +4112,6 @@ export const ProfileView: React.FC = () => {
     editFieldModal,
     logoutConfirmOpen,
     manageProfileOpen,
-    palettePickerOpen,
     registerBackInterceptor,
   ]);
 
@@ -4219,21 +4133,6 @@ export const ProfileView: React.FC = () => {
         ? 'Smart'
         : 'Pintar'
       : activeLangOption.nativeName;
-  const activeThemeLabel =
-    onboarding.themeMode === 'system'
-      ? isEn
-        ? 'System'
-        : 'Sistem'
-      : onboarding.themeMode === 'light'
-        ? isEn
-          ? 'Light'
-          : 'Terang'
-        : isEn
-          ? 'Dark'
-          : 'Gelap';
-  const activeMascotLabel =
-    MASCOT_PALETTE_OPTIONS.find((p) => p.id === (settings.mascotPalette ?? 'auto'))?.label ??
-    'Otomatis Sistem';
 
   const openSettingsSection = (section: SettingsSection) => {
     void triggerHapticLight(reducedMotion);
@@ -5074,232 +4973,6 @@ export const ProfileView: React.FC = () => {
         </div>
       </div>
 
-      {/* Section 2: Preferensi */}
-      <div className="space-y-2">
-        <div
-          style={{ color: 'var(--md-on-surface-variant)' }}
-          className="px-1.5 text-xs font-semibold"
-        >
-          {isEn ? 'Preferences' : 'Preferensi'}
-        </div>
-        <div
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="rounded-[26px] p-1.5 space-y-0.5 isolate"
-        >
-          <button
-            type="button"
-            onClick={() => openSettingsSection('personalization')}
-            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <span
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-              >
-                <SunMoon className="w-4 h-4" />
-              </span>
-              <span className="text-[14.5px] font-medium truncate">
-                {isEn ? 'Theme & Appearance' : 'Tema & Tampilan'}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="text-xs font-medium"
-              >
-                {activeThemeLabel}
-              </span>
-              <ChevronRight
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="w-4 h-4 shrink-0"
-              />
-            </div>
-          </button>
-
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                void triggerHapticLight(reducedMotion);
-                setPalettePickerOpen((v) => !v);
-              }}
-              className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <span
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-high)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                >
-                  <Palette className="w-4 h-4" />
-                </span>
-                <span className="text-[14.5px] font-medium truncate">
-                  {isEn ? 'Mascot Palette' : 'Palet Maskot'}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-xs font-medium"
-                >
-                  {activeMascotLabel}
-                </span>
-                <ChevronRight
-                  style={{ color: 'var(--md-on-surface-variant)' }}
-                  className={`w-4 h-4 shrink-0 m3-transition ${palettePickerOpen ? 'rotate-90' : ''}`}
-                />
-              </div>
-            </button>
-
-            {palettePickerOpen && (
-              <div className="px-4 pb-4 pt-1 grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {MASCOT_PALETTE_OPTIONS.map((preset) => {
-                  const selected = (settings.mascotPalette ?? 'auto') === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        void triggerHapticLight(reducedMotion);
-                        updateSettings({ mascotPalette: preset.id });
-                        flashProfileStatus(`Palet Maskot: ${preset.label}`);
-                      }}
-                      style={{
-                        backgroundColor: selected
-                          ? 'var(--md-surface-container-highest)'
-                          : 'var(--md-surface-container)',
-                        borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="min-h-[50px] px-2 py-1.5 rounded-2xl border flex flex-col items-center justify-center gap-1 text-center m3-transition m3-pressable touch-manipulation"
-                    >
-                      <span
-                        className="w-4 h-4 rounded-full shadow-xs shrink-0"
-                        style={{ background: preset.gradient }}
-                      />
-                      <span className="text-[11px] font-medium truncate max-w-full">
-                        {preset.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHapticLight(reducedMotion);
-              replayOnboarding();
-            }}
-            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <span
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </span>
-              <span className="text-[14.5px] font-medium truncate">
-                {isEn ? 'Replay Onboarding' : 'Ulangi Pengenalan (Onboarding)'}
-              </span>
-            </div>
-            <ChevronRight
-              style={{ color: 'var(--md-on-surface-variant)' }}
-              className="w-4 h-4 shrink-0"
-            />
-          </button>
-        </div>
-      </div>
-
-      {/* Section 3: Dukungan */}
-      <div className="space-y-2">
-        <div
-          style={{ color: 'var(--md-on-surface-variant)' }}
-          className="px-1.5 text-xs font-semibold"
-        >
-          {isEn ? 'Support' : 'Dukungan'}
-        </div>
-        <div
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="rounded-[26px] p-1.5 space-y-0.5 isolate"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHapticLight(reducedMotion);
-              navigate('settings');
-            }}
-            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <span
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-              >
-                <Settings className="w-4 h-4" />
-              </span>
-              <span className="text-[14.5px] font-medium truncate">
-                {isEn ? 'All Settings' : 'Semua Pengaturan'}
-              </span>
-            </div>
-            <ChevronRight
-              style={{ color: 'var(--md-on-surface-variant)' }}
-              className="w-4 h-4 shrink-0"
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openSettingsSection('about')}
-            className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <span
-                style={{
-                  backgroundColor: 'var(--md-surface-container-high)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-              >
-                <HelpCircle className="w-4 h-4" />
-              </span>
-              <span className="text-[14.5px] font-medium truncate">{copy.navAbout}</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="text-xs font-mono"
-              >
-                v{APP_CURRENT_VERSION.replace(/-beta$/i, '')}
-              </span>
-              <ChevronRight
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="w-4 h-4 shrink-0"
-              />
-            </div>
-          </button>
-        </div>
-      </div>
         </div>
       </div>
     </div>
@@ -5339,7 +5012,7 @@ export const AboutHelpView: React.FC = () => {
             Version
           </span>
           <span className="text-[13.5px] font-mono font-semibold tabular-nums">
-            v{APP_CURRENT_VERSION} ({APP_VERSION_CODE})
+            v{APP_CURRENT_VERSION}
           </span>
         </div>
         <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
