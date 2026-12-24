@@ -23,6 +23,7 @@ import {
 import { computeCoverCropRect } from '../utils/mediaIntent';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
+import { detectVoiceIntent, thinkingChain, voiceGreeting } from '../services/voiceExpression';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -1756,5 +1757,27 @@ describe('phone-test fixes 2026-12-24', () => {
     assert.equal(resolveComposerToolMode({ activeToolMode: 'video', detectedMode: null, attachments: img }), 'video');
     assert.equal(resolveComposerToolMode({ activeToolMode: 'research', detectedMode: null, attachments: doc }), 'research');
     assert.equal(resolveComposerToolMode({ activeToolMode: null, detectedMode: null }), null);
+  });
+});
+
+describe('NawakVoice v12 expression & thinking', () => {
+  it('icon berpikir mengikuti perintah user', () => {
+    assert.equal(detectVoiceIntent('kasih ide konten').icon, 'ide');
+    assert.equal(detectVoiceIntent('putar lagu santai').icon, 'musik');
+    assert.equal(detectVoiceIntent('cuaca hari ini bagaimana').icon, 'cuaca');
+    assert.equal(detectVoiceIntent('tolong ringkas dokumen ini').icon, 'dokumen');
+    assert.equal(detectVoiceIntent('hitung 15 persen dari 200').icon, 'hitung');
+  });
+  it('thinking level mengubah rantai berpikir', () => {
+    const intent = detectVoiceIntent('kasih ide');
+    assert.equal(thinkingChain('minimal', intent).length, 1);
+    assert.equal(thinkingChain('low', intent).length, 1);
+    assert.equal(thinkingChain('medium', intent).length, 2);
+    assert.equal(thinkingChain('high', intent).length, 4);
+    assert.equal(thinkingChain('high', intent)[3].expression, 'aha');
+  });
+  it('greeting mengikuti waktu', () => {
+    assert.match(voiceGreeting('Ferry', new Date(2026, 11, 24, 8)).headline, /Selamat pagi, Ferry/);
+    assert.match(voiceGreeting('Ferry', new Date(2026, 11, 24, 20)).headline, /Selamat malam, Ferry/);
   });
 });
