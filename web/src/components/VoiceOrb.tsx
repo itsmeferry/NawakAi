@@ -1,222 +1,185 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Calculator, CloudSun, Code2, FileText, Heart, HelpCircle,
+  Image as ImageIcon, Lightbulb, Music, Search, Settings,
+} from 'lucide-react';
 import { useApp } from '../state/AppContext';
-import type { NawakMascotExpression, VoicePersonaId, VoiceState } from '../types/nawakai';
+import type { VoicePersonaId, VoiceState } from '../types/nawakai';
+import type { ThinkingStep, VoiceEyeExpression } from '../services/voiceExpression';
 
 interface VoiceOrbProps {
   state: VoiceState;
   personaId?: VoicePersonaId;
-  expressionOverride?: NawakMascotExpression | null;
   nightMode?: boolean;
   size?: number;
   audioLevel?: number;
   bands?: [number, number, number];
   onPressOrb?: () => void;
+  expression?: VoiceEyeExpression;
+  thinkingStep?: ThinkingStep | null;
+  thinkingSide?: 'left' | 'right';
 }
 
-type Rgb = [number, number, number];
+const ICONS = {
+  ide: Lightbulb, tanya: HelpCircle, riset: Search, musik: Music,
+  cuaca: CloudSun, kode: Code2, gambar: ImageIcon, dokumen: FileText,
+  cerita: Heart, hitung: Calculator, gear: Settings,
+} as const;
 
-function hexToRgb(hex: string): Rgb {
-  const clean = hex.replace('#', '');
-  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
-  const n = Number.parseInt(full.slice(0, 6), 16);
-  if (Number.isNaN(n)) return [79, 179, 218];
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function mix(a: Rgb, b: Rgb, t: number): Rgb {
-  return [
-    Math.round(a[0] + (b[0] - a[0]) * t),
-    Math.round(a[1] + (b[1] - a[1]) * t),
-    Math.round(a[2] + (b[2] - a[2]) * t),
-  ];
-}
-
-interface Particle { x: number; y: number; z: number; seed: number; size: number }
-
-const PARTICLE_COUNT = 850;
-
-function buildParticles(): Particle[] {
-  const pts: Particle[] = [];
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < PARTICLE_COUNT; i += 1) {
-    const y = 1 - (i / (PARTICLE_COUNT - 1)) * 2;
-    const radius = Math.sqrt(Math.max(0, 1 - y * y));
-    const theta = golden * i;
-    const seed = ((i * 2654435761) % 1000) / 1000;
-    pts.push({ x: Math.cos(theta) * radius, y, z: Math.sin(theta) * radius, seed, size: 0.8 + seed * 1.5 });
-  }
-  return pts;
-}
+const EYE_SHAPES: Record<VoiceEyeExpression, { l: [number, number]; r: [number, number]; arc: number; tilt: number }> = {
+  proud: { l: [1, 1], r: [1, 1], arc: 0, tilt: 0 },
+  blissful: { l: [1, 0.55], r: [1, 0.55], arc: 1, tilt: 0 },
+  happy: { l: [1.05, 0.5], r: [1.05, 0.5], arc: 1, tilt: 0 },
+  curious: { l: [1.12, 1.18], r: [0.92, 0.95], arc: 0, tilt: -4 },
+  deepThinking: { l: [1, 0.42], r: [1, 0.6], arc: 0, tilt: 3 },
+  focused: { l: [0.95, 0.62], r: [0.95, 0.62], arc: 0, tilt: 0 },
+  cozy: { l: [1, 0.45], r: [1, 0.45], arc: 0.35, tilt: 0 },
+  surprised: { l: [1.25, 1.3], r: [1.25, 1.3], arc: 0, tilt: 0 },
+  aha: { l: [1.18, 1.22], r: [1.18, 1.22], arc: 0.25, tilt: -2 },
+  excited: { l: [1.1, 1.05], r: [1.1, 1.05], arc: 0.7, tilt: -3 },
+  shy: { l: [0.95, 0.7], r: [0.95, 0.7], arc: 0.55, tilt: 2 },
+};
 
 /**
- * NawakVoice particle/pixel sphere (redesign 2026-12-24).
- * Dotted sphere per Ferry's reference, glowing in the app's dynamic color
- * palette (primary -> voiceOrbBase -> tertiary), reacting to voice state
- * and live amplitude. Pure canvas; voice logic untouched.
+ * Mata maskot NawakAi (redesign NawakVoice v12, ACC Ferry 2026-12-24).
+ * Tanpa intro, tanpa pixel: kapsul flat navy sesuai expression pack,
+ * spring-physics rAF, pandangan mengikuti sentuhan, kedip natural,
+ * amplitudo-reactive, bubble icon berpikir mungil di samping mata.
  */
 export const VoiceOrb: React.FC<VoiceOrbProps> = ({
-  state,
-  nightMode = false,
-  size = 320,
-  audioLevel = 0,
-  bands = [0, 0, 0],
-  onPressOrb,
+  state, personaId, nightMode = false, size = 260, audioLevel = 0,
+  onPressOrb, expression, thinkingStep = null, thinkingSide = 'right',
 }) => {
   const { activeTokens, reducedMotion } = useApp();
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [pressed, setPressed] = useState(false);
-  const particles = useMemo(buildParticles, []);
+  const rootRef = useRef<HTMLButtonElement | null>(null);
+  const eyesRef = useRef<HTMLDivElement | null>(null);
+  const gazeTarget = useRef({ x: 0, y: 0 });
+  const gaze = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
+  const [blinking, setBlinking] = useState(false);
+  const [poked, setPoked] = useState(false);
 
-  const isError = state === 'ERROR';
-  const isPaused = state === 'PAUSED' || state === 'CANCELLED';
-  const isThinking = state === 'THINKING' || state === 'ROUTING' || state === 'WORKING';
-  const isListening = state === 'LISTENING' || state === 'TRANSCRIBING';
-  const isSpeaking = state === 'SPEAKING';
-
-  const colors = useMemo(() => {
-    if (isError) {
-      const err = hexToRgb(activeTokens.error);
-      return { from: err, mid: err, to: hexToRgb(activeTokens.voiceOrbHighlight), glow: activeTokens.error };
-    }
-    return {
-      from: hexToRgb(activeTokens.primary),
-      mid: hexToRgb(activeTokens.voiceOrbBase),
-      to: hexToRgb(activeTokens.tertiary),
-      glow: activeTokens.voiceOrbGlow,
-    };
-  }, [activeTokens, isError]);
-
-  const liveRef = useRef({ state, audioLevel, bands, colors, nightMode, isPaused });
-  liveRef.current = { state, audioLevel, bands, colors, nightMode, isPaused };
+  const baseExpression: VoiceEyeExpression = expression ?? (
+    state === 'LISTENING' || state === 'TRANSCRIBING' ? 'curious'
+    : state === 'THINKING' || state === 'ROUTING' || state === 'WORKING' ? 'deepThinking'
+    : state === 'SPEAKING' ? 'happy'
+    : state === 'ERROR' ? 'surprised'
+    : personaId === 'malam' ? 'cozy'
+    : personaId === 'fokus' ? 'focused' : 'proud');
+  const shape = EYE_SHAPES[poked ? 'surprised' : baseExpression];
+  const amp = Math.min(1, Math.max(0, audioLevel));
+  const eyeColor = nightMode ? '#E6E8EC' : '#10233B';
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(size * dpr);
-    canvas.height = Math.round(size * dpr);
+    if (reducedMotion) return;
+    let alive = true; let timer = 0;
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        if (!alive) return;
+        setBlinking(true);
+        window.setTimeout(() => alive && setBlinking(false), 130);
+        if (Math.random() < 0.25) {
+          window.setTimeout(() => alive && setBlinking(true), 260);
+          window.setTimeout(() => alive && setBlinking(false), 390);
+        }
+        schedule();
+      }, 2200 + Math.random() * 2800);
+    };
+    schedule();
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [reducedMotion]);
 
+  useEffect(() => {
+    if (thinkingStep) gazeTarget.current = { x: thinkingSide === 'right' ? 0.85 : -0.85, y: -0.7 };
+  }, [thinkingStep, thinkingSide]);
+
+  useEffect(() => {
+    if (reducedMotion) return;
     let raf = 0;
-    let running = true;
-    let angle = 0;
-    let smoothed = 0;
-    let last = performance.now();
-
-    const draw = (now: number) => {
-      if (!running) return;
-      const dt = Math.min(50, now - last);
-      last = now;
-      const live = liveRef.current;
-      const level = reducedMotion ? 0 : Math.max(0, Math.min(1, live.audioLevel));
-      smoothed += (level - smoothed) * 0.18;
-      const amp = smoothed;
-      const [low, mid, high] = live.bands;
-      const thinking = live.state === 'THINKING' || live.state === 'ROUTING' || live.state === 'WORKING';
-      const listening = live.state === 'LISTENING' || live.state === 'TRANSCRIBING';
-      const speaking = live.state === 'SPEAKING';
-
-      if (!reducedMotion) {
-        angle += dt * (thinking ? 0.0011 : listening || speaking ? 0.00045 + amp * 0.0006 : 0.00022);
+    const tick = () => {
+      const g = gaze.current; const t = gazeTarget.current;
+      g.vx += (t.x - g.x) * 0.16; g.vy += (t.y - g.y) * 0.16;
+      g.vx *= 0.72; g.vy *= 0.72; g.x += g.vx; g.y += g.vy;
+      if (eyesRef.current) {
+        eyesRef.current.style.transform = `translate(${g.x * 16}px, ${g.y * 11}px) rotate(${g.x * 3}deg)`;
       }
-
-      const w = canvas.width;
-      const cx = w / 2;
-      const cy = canvas.height / 2;
-      ctx.clearRect(0, 0, w, canvas.height);
-
-      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * 0.5);
-      glow.addColorStop(0, live.colors.glow);
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.save();
-      ctx.globalAlpha = Math.min(0.85, live.isPaused ? 0.1 : 0.22 + amp * 0.4 + (thinking ? 0.12 : 0));
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, canvas.height);
-      ctx.restore();
-
-      const breathe = reducedMotion ? 0 : Math.sin(now * 0.0011) * 0.012;
-      const stateScale = thinking
-        ? 0.92 + Math.sin(now * 0.0022) * 0.02
-        : listening
-          ? 1 + amp * 0.16 + low * 0.04
-          : speaking
-            ? 1 + amp * 0.13 + mid * 0.04
-            : 1 + breathe;
-      const baseR = w * 0.36 * stateScale * (live.isPaused ? 0.96 : 1);
-      const tilt = 0.42;
-      const cosT = Math.cos(tilt);
-      const sinT = Math.sin(tilt);
-      const swirl = thinking && !reducedMotion ? Math.sin(now * 0.0016) * 0.35 : 0;
-
-      const projected = particles.map((p) => {
-        const a = angle + swirl * p.y;
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        const x1 = p.x * ca + p.z * sa;
-        const z1 = -p.x * sa + p.z * ca;
-        return { p, x: x1, y: p.y * cosT - z1 * sinT, z: p.y * sinT + z1 * cosT };
-      });
-      projected.sort((m, n) => m.z - n.z);
-
-      for (const { p, x, y, z } of projected) {
-        const depth = (z + 1) / 2;
-        const jitter = reducedMotion || !(listening || speaking)
-          ? 0
-          : Math.sin(now * 0.012 + p.seed * Math.PI * 2) * amp * 0.045 * (0.4 + high);
-        const r = baseR * (1 + jitter);
-        const dot = Math.max(1, p.size * dpr * (0.55 + depth * 0.85) * (1 + amp * 0.5));
-        const t = Math.max(0, Math.min(1, ((p.y + 1) / 2) * 0.75 + p.seed * 0.25));
-        const rgb = t < 0.5
-          ? mix(live.colors.from, live.colors.mid, t * 2)
-          : mix(live.colors.mid, live.colors.to, (t - 0.5) * 2);
-        const alpha = (live.isPaused ? 0.35 : 0.25 + depth * 0.75) * (live.nightMode ? 0.92 : 1);
-        ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha.toFixed(3)})`;
-        ctx.fillRect(cx + x * r - dot / 2, cy + y * r - dot / 2, dot, dot);
-      }
-
-      if (!reducedMotion && !document.hidden) raf = requestAnimationFrame(draw);
-      else raf = 0;
+      raf = requestAnimationFrame(tick);
     };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [reducedMotion]);
 
-    const onVisibility = () => {
-      if (!document.hidden && running && !raf && !reducedMotion) {
-        last = performance.now();
-        raf = requestAnimationFrame(draw);
-      }
+  const handlePointer = (e: React.PointerEvent) => {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    gazeTarget.current = {
+      x: Math.max(-1, Math.min(1, (e.clientX - (rect.left + rect.width / 2)) / (rect.width * 0.9))),
+      y: Math.max(-1, Math.min(1, (e.clientY - (rect.top + rect.height / 2)) / (rect.height * 0.9))),
     };
-    document.addEventListener('visibilitychange', onVisibility);
-    raf = requestAnimationFrame(draw);
-    return () => {
-      running = false;
-      if (raf) cancelAnimationFrame(raf);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [particles, reducedMotion, size]);
+  };
+
+  const eyeW = size * 0.13; const eyeH = size * 0.34; const gap = size * 0.16;
+  const bounce = state === 'SPEAKING' ? 1 + amp * 0.14 : state === 'LISTENING' ? 1 + amp * 0.1 : 1;
+  const ThinkingIcon = thinkingStep ? ICONS[thinkingStep.icon] : null;
+  const trans = reducedMotion ? 'none' : 'transform 260ms cubic-bezier(.34,1.56,.64,1), opacity 220ms ease';
+
+  const renderEye = (side: 'l' | 'r') => {
+    const [sx, sy] = shape[side];
+    return (
+      <div key={side} className="relative" style={{ width: eyeW, height: eyeH }}>
+        <div style={{
+          backgroundColor: eyeColor, opacity: 1 - shape.arc,
+          transform: `scale(${sx}, ${blinking ? 0.06 : sy * bounce})`, transition: trans,
+        }} className="absolute inset-0 rounded-full" />
+        <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible"
+          style={{ opacity: shape.arc, transform: `scale(${sx * 1.25}, ${blinking ? 0.2 : bounce})`, transition: trans }}>
+          <path d="M8 68 Q50 14 92 68" fill="none" stroke={eyeColor} strokeWidth="17" strokeLinecap="round" />
+        </svg>
+      </div>
+    );
+  };
 
   return (
-    <button
-      type="button"
-      onClick={onPressOrb}
-      onPointerDown={() => setPressed(true)}
-      onPointerUp={() => setPressed(false)}
-      onPointerCancel={() => setPressed(false)}
-      onPointerLeave={() => setPressed(false)}
-      aria-label="Orb NawakVoice — ketuk untuk berbicara atau jeda"
-      data-voice-state={state}
-      style={{
-        width: size,
-        height: size,
-        transform: pressed && !reducedMotion ? 'scale(0.97)' : 'scale(1)',
-        transition: reducedMotion ? 'none' : 'transform 140ms cubic-bezier(0.16, 1, 0.3, 1)',
-        opacity: isPaused ? 0.75 : 1,
-      }}
-      className="relative flex items-center justify-center select-none rounded-full focus:outline-none cursor-pointer touch-manipulation"
-    >
-      <canvas ref={canvasRef} aria-hidden="true" style={{ width: size, height: size }} className="pointer-events-none" />
-      {(isListening || isSpeaking || isThinking) && (
-        <span className="sr-only">{isListening ? 'Mendengarkan' : isSpeaking ? 'Berbicara' : 'Berpikir'}</span>
+    <button ref={rootRef} type="button" aria-label="Mata NawakAi"
+      onClick={() => { setPoked(true); window.setTimeout(() => setPoked(false), 650); onPressOrb?.(); }}
+      onPointerMove={handlePointer} onPointerDown={handlePointer}
+      className="relative inline-flex items-center justify-center touch-manipulation select-none"
+      style={{ width: size, height: size * 0.72 }}>
+      <span aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{
+        width: size * 0.78, height: size * 0.78,
+        background: `radial-gradient(circle, ${activeTokens.voiceOrbGlow} 0%, transparent 68%)`,
+        opacity: state === 'IDLE' ? 0.5 : 0.9,
+        transform: `scale(${1 + amp * 0.18})`,
+        transition: reducedMotion ? 'none' : 'transform 180ms ease, opacity 300ms ease',
+      }} />
+      <div ref={eyesRef} className="relative flex items-center will-change-transform" style={{ gap }}>
+        {renderEye('l')}{renderEye('r')}
+      </div>
+      {thinkingStep && ThinkingIcon && (
+        <span aria-hidden="true" className="absolute pointer-events-none"
+          style={{ top: '2%', [thinkingSide === 'right' ? 'right' : 'left']: '4%' } as React.CSSProperties}>
+          <span key={thinkingStep.label} className="flex items-center justify-center rounded-full shadow-lg" style={{
+            width: 50, height: 50,
+            backgroundColor: activeTokens.primaryContainer, color: activeTokens.onPrimaryContainer,
+            animation: reducedMotion ? 'none' : 'nawak-think-pop 420ms cubic-bezier(.34,1.56,.64,1), nawak-think-bob 1.6s ease-in-out 420ms infinite',
+          }}>
+            <ThinkingIcon className="w-6 h-6" />
+          </span>
+          <span className="absolute rounded-full" style={{
+            width: 10, height: 10, bottom: -14,
+            [thinkingSide === 'right' ? 'left' : 'right']: 6,
+            backgroundColor: activeTokens.primaryContainer, opacity: 0.75,
+          } as React.CSSProperties} />
+          <span className="absolute rounded-full" style={{
+            width: 6, height: 6, bottom: -24,
+            [thinkingSide === 'right' ? 'left' : 'right']: -2,
+            backgroundColor: activeTokens.primaryContainer, opacity: 0.5,
+          } as React.CSSProperties} />
+        </span>
       )}
+      <style>{`
+        @keyframes nawak-think-pop { from { transform: scale(.4) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        @keyframes nawak-think-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+      `}</style>
     </button>
   );
 };

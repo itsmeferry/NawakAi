@@ -66,6 +66,7 @@ import {
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
+import { detectVoiceIntent, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
 import { VoiceSettingsModal } from './VoiceSettingsSheet';
 
 function formatTimer(totalSeconds: number): string {
@@ -152,6 +153,9 @@ export const VoiceView: React.FC = () => {
   const [menuOpenTurnId, setMenuOpenTurnId] = useState<string | null>(null);
   const [transcriptExpanded, setTranscriptExpanded] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(false);
+  const [thinkingStep, setThinkingStep] = useState<ThinkingStep | null>(null);
+  const [thinkingSide, setThinkingSide] = useState<'left' | 'right'>('right');
   const [orbSize, setOrbSize] = useState(() => {
     if (typeof window === 'undefined') return 320;
     return Math.max(220, Math.min(window.innerWidth * 0.8, window.innerHeight * 0.44, 360));
@@ -330,7 +334,22 @@ export const VoiceView: React.FC = () => {
       setActionCard(null);
       setVoiceState('THINKING');
       setLivePhase((prev) => (prev === 'idle' ? 'connected' : prev));
-      setAssistantSpeech(t.voiceThinking);
+      const intent = detectVoiceIntent(clean);
+      setThinkingSide((prev) => (prev === 'right' ? 'left' : 'right'));
+      const chain = thinkingChain(settings.voiceThinkingLevel, intent);
+      setThinkingStep(chain[0]);
+      setAssistantSpeech(chain[0].label);
+      let chainDelay = 0;
+      chain.slice(1).forEach((step) => {
+        chainDelay += step.holdMs;
+        const tid = window.setTimeout(() => {
+          if (mountedRef.current && voiceStateRef.current === 'THINKING') {
+            setThinkingStep(step);
+            setAssistantSpeech(step.label);
+          }
+        }, chainDelay);
+        timersRef.current.push(tid);
+      });
       setTranscriptTurns((prev) => [
         ...prev.slice(-16),
         { id: userTurnId, role: 'user', text: clean, createdAt: nowTime },
@@ -433,7 +452,7 @@ export const VoiceView: React.FC = () => {
               voiceUri: settings.voiceTtsVoiceUri,
               onStart: () => {
                 if (mountedRef.current) {
-                  setVoiceState('SPEAKING');
+                  setThinkingStep(null); setVoiceState('SPEAKING');
                   startWebBargeInIfSupported();
                 }
               },
@@ -486,7 +505,7 @@ export const VoiceView: React.FC = () => {
         voiceUri: settings.voiceTtsVoiceUri,
         onStart: () => {
           if (mountedRef.current && !abortCtrl.signal.aborted) {
-            setVoiceState('SPEAKING');
+            setThinkingStep(null); setVoiceState('SPEAKING');
             startWebBargeInIfSupported();
           }
         },
@@ -538,7 +557,7 @@ export const VoiceView: React.FC = () => {
             if (speakerOnRef.current) {
               if (!startedSpeaking) {
                 startedSpeaking = true;
-                setVoiceState('SPEAKING');
+                setThinkingStep(null); setVoiceState('SPEAKING');
                 startWebBargeInIfSupported();
               }
               speechQueueRef.current.enqueue(chunk);
@@ -656,6 +675,14 @@ export const VoiceView: React.FC = () => {
     voiceState === 'ROUTING' ||
     voiceState === 'WORKING' ||
     voiceState === 'SPEAKING';
+
+  const sessionActive = isLiveActive || livePhase !== 'idle' || handsFreeMode;
+  useEffect(() => {
+    if (!sessionActive || composerOpen) return;
+    setControlsVisible(true);
+    const tid = window.setTimeout(() => setControlsVisible(false), 3500);
+    return () => window.clearTimeout(tid);
+  }, [sessionActive, composerOpen, voiceState]);
 
   // Live session timer (mm:ss) active while live session or connecting is active
   useEffect(() => {
@@ -836,46 +863,18 @@ export const VoiceView: React.FC = () => {
 
   const handleOrbTap = () => {
     void triggerHapticLight(reducedMotion);
-    if (voiceState === 'SPEAKING') {
-      handleBargeInTriggered();
-      return;
-    }
-    if (voiceState === 'LISTENING') {
-      if (liveTranscript.trim()) {
-        stopToEdit();
-      } else {
-        cancelDictation();
-        setVoiceState('PAUSED');
-        setAssistantSpeech(isEn ? 'Voice session paused.' : 'Sesi Audio Live dijeda.');
-      }
-      return;
-    }
-    if (voiceState === 'THINKING' || voiceState === 'ROUTING' || voiceState === 'WORKING') {
-      return;
-    }
-    void startListeningSession();
+    setControlsVisible(true);
+    if (voiceState === 'SPEAKING') { handleBargeInTriggered(); return; }
+    if (voiceState === 'LISTENING' || voiceState === 'THINKING' || voiceState === 'ROUTING' || voiceState === 'WORKING') return;
+    handleStartLiveCall();
   };
 
   const handleMicButtonTap = () => {
     void triggerHapticLight(reducedMotion);
-    if (voiceState === 'LISTENING') {
-      if (liveTranscript.trim()) {
-        stopToEdit();
-      } else {
-        cancelDictation();
-        setVoiceState('PAUSED');
-        setAssistantSpeech(isEn ? 'Voice session paused.' : 'Sesi Audio Live dijeda.');
-      }
-      return;
-    }
-    if (voiceState === 'SPEAKING') {
-      clearTimers();
-      void stopAllSpeechAndStreams();
-      void abandonNativeVoiceAudioFocus();
-      setVoiceState('PAUSED');
-      return;
-    }
-    void startListeningSession();
+    setControlsVisible(true);
+    if (voiceState === 'SPEAKING') { handleBargeInTriggered(); return; }
+    if (voiceState === 'LISTENING' || voiceState === 'THINKING' || voiceState === 'ROUTING' || voiceState === 'WORKING') return;
+    handleStartLiveCall();
   };
 
   const handleStartLiveCall = () => {
@@ -897,6 +896,9 @@ export const VoiceView: React.FC = () => {
     setSessionSeconds(0);
     setTranscript('');
     setActionCard(null);
+    setThinkingStep(null);
+    setHandsFreeMode(false);
+    setControlsVisible(false);
     setAssistantSpeech(t.voiceGreeting);
   };
 
@@ -944,20 +946,6 @@ export const VoiceView: React.FC = () => {
     voiceState === 'IDLE' &&
     livePhase === 'idle';
 
-  const voiceStatusText =
-    livePhase === 'connecting'
-      ? isEn ? 'Connecting...' : 'Menghubungkan...'
-      : voiceState === 'LISTENING' || voiceState === 'TRANSCRIBING'
-        ? isEn ? 'Listening...' : 'Mendengarkan...'
-        : voiceState === 'THINKING' || voiceState === 'ROUTING' || voiceState === 'WORKING'
-          ? isEn ? 'Thinking...' : 'Berpikir...'
-          : voiceState === 'SPEAKING' || playingTurnId
-            ? isEn ? 'Speaking...' : 'Berbicara...'
-            : voiceState === 'PAUSED'
-              ? isEn ? 'Paused' : 'Dijeda'
-              : voiceState === 'ERROR'
-                ? isEn ? 'Something went wrong' : 'Ada kendala'
-                : '';
   const lastTurn = transcriptTurns[transcriptTurns.length - 1];
   const minimalTranscript =
     (voiceState === 'LISTENING' && displayUserTranscript) ||
@@ -1191,51 +1179,32 @@ export const VoiceView: React.FC = () => {
         ref={transcriptBoxRef}
         className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 py-3 nawak-scroll-160hz"
       >
-        <div className="max-w-2xl mx-auto min-h-full flex flex-col justify-center items-center space-y-4">
-          {showIdleHero ? (
-            <div className="w-full flex flex-col items-center text-center space-y-3 py-2">
+        <div className="max-w-2xl mx-auto min-h-full flex flex-col justify-center items-center space-y-4" onPointerDown={() => sessionActive && setControlsVisible(true)}>
+          <div className="w-full flex flex-col items-center space-y-4 py-1">
+            <div className="flex flex-col items-center text-center space-y-2 shrink-0 px-2">
+              <h1 className="text-[26px] sm:text-[32px] font-semibold leading-snug max-w-md">
+                {showIdleHero ? voiceGreeting(onboarding.nickname).headline : assistantSpeech}
+              </h1>
+              <p style={{ color: surfacePalette.muted }} className="text-sm">
+                {showIdleHero
+                  ? `${voiceGreeting(onboarding.nickname).sub} · ${activePersona.label}`
+                  : displayUserTranscript && voiceState !== 'LISTENING'
+                    ? `“${displayUserTranscript}”`
+                    : activePersona.label}
+              </p>
               <VoiceOrb
                 state={playingTurnId ? 'SPEAKING' : voiceState}
                 personaId={settings.voicePersona}
-                expressionOverride={expressionOverride}
                 nightMode={isNightPersona}
-                size={orbSize}
+                size={Math.max(240, orbSize + 60)}
                 audioLevel={orbAudioLevel}
                 bands={orbBands}
                 onPressOrb={handleOrbTap}
+                expression={thinkingStep?.expression}
+                thinkingStep={voiceState === 'THINKING' || voiceState === 'WORKING' ? thinkingStep : null}
+                thinkingSide={thinkingSide}
               />
-              <p style={{ color: surfacePalette.muted }} className="text-sm">
-                {isEn ? 'Tap the orb or mic to talk' : 'Ketuk orb atau mikrofon untuk bicara'}
-              </p>
-              <p style={{ color: surfacePalette.muted }} className="text-[11px] opacity-70">
-                {activePersona.label} · {activePersona.shortLabel}
-              </p>
             </div>
-          ) : (
-            <div className="w-full flex flex-col items-center space-y-4 py-1">
-              <div className="flex flex-col items-center space-y-2 shrink-0">
-                <VoiceOrb
-                  state={playingTurnId ? 'SPEAKING' : voiceState}
-                  personaId={settings.voicePersona}
-                  expressionOverride={expressionOverride}
-                  nightMode={isNightPersona}
-                  size={orbSize}
-                  audioLevel={orbAudioLevel}
-                  bands={orbBands}
-                  onPressOrb={handleOrbTap}
-                />
-
-                {voiceStatusText && (
-                  <p style={{ color: surfacePalette.muted }} className="text-sm font-medium" role="status">
-                    {voiceStatusText}
-                    {isLiveActive ? ` · ${formatTimer(sessionSeconds)}` : ''}
-                  </p>
-                )}
-                <p style={{ color: surfacePalette.muted }} className="text-[11px] opacity-70 -mt-1">
-                  {activePersona.label}{lastTurn?.routeLabel ? ` · ${lastTurn.routeLabel}` : ''}
-                </p>
-              </div>
-
               {/* Action Card if triggered */}
               <AnimatePresence>
                 {actionCard && (
@@ -1320,6 +1289,12 @@ export const VoiceView: React.FC = () => {
                   <div className="flex justify-center">
                     <button type="button" onClick={() => setTranscriptExpanded(false)} style={{ color: surfacePalette.muted }} className="text-[11px] font-medium px-3 py-1 touch-manipulation">
                       {isEn ? 'Hide transcript' : 'Sembunyikan transkrip'}
+                    </button>
+                    <button type="button" aria-label={speakerOn ? 'Bisukan suara' : 'Aktifkan suara'}
+                      onClick={() => { const next = !speakerOn; setSpeakerOn(next); if (!next && voiceState === 'SPEAKING') { void stopAllSpeechAndStreams(); setVoiceState('IDLE'); } }}
+                      style={{ color: speakerOn ? surfacePalette.muted : 'var(--md-error)' }}
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center touch-manipulation">
+                      {speakerOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                     </button>
                   </div>
                   {transcriptTurns.slice(-8).map((turn) => {
@@ -1527,8 +1502,7 @@ export const VoiceView: React.FC = () => {
                   {isEn ? 'Hide transcript' : 'Sembunyikan transkrip'}
                 </button>
               ) : null}
-            </div>
-          )}
+          </div>
         </div>
       </main>
 
@@ -1586,6 +1560,12 @@ export const VoiceView: React.FC = () => {
             }
             className="nawak-composer-capsule flex items-end gap-1.5"
           >
+            <button type="button" onClick={() => setCameraModalOpen(true)}
+              aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
+              style={{ color: surfacePalette.muted }}
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-pressable touch-manipulation">
+              <Camera className="w-5 h-5" />
+            </button>
             <textarea
               ref={composerTextareaRef}
               rows={1}
@@ -1626,76 +1606,54 @@ export const VoiceView: React.FC = () => {
           </form>
           )}
 
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => {
-                if (isLiveActive || livePhase !== 'idle' || voiceState !== 'IDLE') handleEndSession();
-                else navigate('home');
-              }}
-              aria-label={isLiveActive || voiceState !== 'IDLE' ? (isEn ? 'End session' : 'Akhiri sesi') : (isEn ? 'Close' : 'Tutup')}
-              style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}
-              className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => { void triggerHapticLight(reducedMotion); setComposerOpen((v) => !v); }}
-                aria-label={isEn ? 'Type instead' : 'Ketik pesan'}
-                style={{ color: surfacePalette.muted }}
-                className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-80 hover:opacity-100"
-              >
-                <Keyboard className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => { void triggerHapticLight(reducedMotion); setCameraModalOpen(true); }}
-                aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
-                style={{ color: surfacePalette.muted }}
-                className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-80 hover:opacity-100"
-              >
-                <Camera className="w-5 h-5" />
-              </button>
-              {(isLiveActive || transcriptTurns.length > 0) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    const next = !speakerOn;
-                    setSpeakerOn(next);
-                    if (!next && voiceState === 'SPEAKING') {
-                      void stopAllSpeechAndStreams();
-                      setVoiceState('IDLE');
-                    }
-                  }}
-                  aria-label={speakerOn ? 'Bisukan suara' : 'Aktifkan suara'}
-                  style={{ color: speakerOn ? surfacePalette.muted : 'var(--md-error)' }}
-                  className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-80 hover:opacity-100"
-                >
-                  {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
-                </button>
+          <div className="relative flex items-center justify-center" style={{ minHeight: 84 }}>
+            <AnimatePresence>
+              {sessionActive && controlsVisible && (
+                <motion.button key="kbd" type="button"
+                  initial={reducedMotion ? false : { opacity: 0, x: 44, scale: 0.5, rotate: 14, filter: 'blur(6px)' }}
+                  animate={{ opacity: 1, x: 0, scale: 1, rotate: 0, filter: 'blur(0px)' }}
+                  exit={reducedMotion ? undefined : { opacity: 0, x: 44, scale: 0.5, rotate: 14, filter: 'blur(6px)' }}
+                  transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 24, delay: 0.03 }}
+                  onClick={() => { void triggerHapticLight(reducedMotion); setComposerOpen((v) => !v); }}
+                  aria-label={isEn ? 'Type instead' : 'Ketik pesan'}
+                  style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}
+                  className="absolute left-[calc(50%-104px)] w-12 h-12 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation">
+                  <Keyboard className="w-5 h-5" />
+                </motion.button>
               )}
-            </div>
-
-            <button
-              type="button"
-              onClick={showIdleHero ? handleStartLiveCall : handleMicButtonTap}
-              aria-label={voiceState === 'LISTENING' ? 'Jeda mikrofon' : 'Mulai bicara'}
+              {sessionActive && controlsVisible && (
+                <motion.button key="end" type="button"
+                  initial={reducedMotion ? false : { opacity: 0, x: -44, scale: 0.5, rotate: -14, filter: 'blur(6px)' }}
+                  animate={{ opacity: 1, x: 0, scale: 1, rotate: 0, filter: 'blur(0px)' }}
+                  exit={reducedMotion ? undefined : { opacity: 0, x: -44, scale: 0.5, rotate: -14, filter: 'blur(6px)' }}
+                  transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 24, delay: 0.09 }}
+                  onClick={handleEndSession}
+                  aria-label={isEn ? 'End session' : 'Akhiri sesi'}
+                  style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}
+                  className="absolute right-[calc(50%-104px)] w-12 h-12 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation">
+                  <X className="w-5 h-5" />
+                </motion.button>
+              )}
+            </AnimatePresence>
+            <button type="button" onClick={handleMicButtonTap}
+              aria-label={sessionActive ? (isEn ? 'Talk to NawakAi' : 'Bicara dengan NawakAi') : (isEn ? 'Start talking' : 'Mulai bicara')}
+              className="relative w-16 h-16 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
               style={{
-                backgroundColor: voiceState === 'LISTENING' ? 'var(--md-primary)' : surfacePalette.pillBg,
-                color: voiceState === 'LISTENING' ? 'var(--md-on-primary)' : surfacePalette.fg,
-              }}
-              className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
-            >
-              {voiceState === 'LISTENING' || voiceState === 'SPEAKING' ? (
-                <Pause className="w-5 h-5" />
-              ) : (
-                <Mic className="w-5 h-5" />
-              )}
+                backgroundColor: sessionActive ? 'var(--md-primary)' : surfacePalette.pillBg,
+                color: sessionActive ? 'var(--md-on-primary)' : surfacePalette.muted,
+                transition: 'background-color 320ms ease, color 320ms ease',
+              }}>
+              {[0, 1].map((i) => (
+                <span key={i} aria-hidden="true" className="absolute inset-0 rounded-full pointer-events-none"
+                  style={{
+                    border: `2px solid ${sessionActive ? 'var(--md-primary)' : surfacePalette.muted}`,
+                    opacity: sessionActive ? 0.55 : 0.22,
+                    animation: reducedMotion ? 'none' : `nawak-mic-halo ${sessionActive ? 1.5 : 2.8}s ease-out ${i * (sessionActive ? 0.75 : 1.4)}s infinite`,
+                  }} />
+              ))}
+              <Mic className="w-7 h-7 relative" />
             </button>
+            <style>{`@keyframes nawak-mic-halo { from { transform: scale(1); opacity: .5; } to { transform: scale(1.75); opacity: 0; } }`}</style>
           </div>
         </div>
       </footer>

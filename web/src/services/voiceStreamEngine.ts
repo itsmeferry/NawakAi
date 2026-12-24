@@ -88,7 +88,7 @@ export const VOICE_PRESETS: Record<VoicePresetId, VoicePresetConfig> = {
     label: 'Arga',
     descId: 'Tegas & Jelas',
     descEn: 'Crisp & Clear',
-    ttsPitch: 0.92,
+    ttsPitch: 0.82,
     ttsRateMultiplier: 1.04,
   },
   sena: {
@@ -96,8 +96,8 @@ export const VOICE_PRESETS: Record<VoicePresetId, VoicePresetConfig> = {
     label: 'Sena',
     descId: 'Tenang & Hangat',
     descEn: 'Calm & Soothing',
-    ttsPitch: 0.98,
-    ttsRateMultiplier: 0.96,
+    ttsPitch: 0.91,
+    ttsRateMultiplier: 0.90,
   },
 };
 
@@ -547,12 +547,12 @@ export async function streamVoiceReply(params: {
 
   const thinkingHint =
     params.settings.voiceThinkingLevel === 'high'
-      ? 'Berpikir mendalam dan analisis terstruktur sebelum menjawab lisan.'
+      ? 'Berpikir mendalam: pahami perintah, timbang pilihan, lalu jawab lisan lebih detail dan terstruktur (kesimpulan dulu, lalu alasan/langkah).'
       : params.settings.voiceThinkingLevel === 'medium'
         ? 'Berikan pertimbangan seimbang sebelum merangkum jawaban lisan.'
         : params.settings.voiceThinkingLevel === 'low'
           ? 'Berikan penalaran singkat namun informatif.'
-          : 'Utamakan respons cepat berlatensi rendah.';
+          : 'Utamakan respons cepat berlatensi rendah, jawaban lisan singkat 1-2 kalimat.';
 
   const activeToolsList: string[] = [];
   if (params.settings.voiceToolsFunctionCalling !== false) activeToolsList.push('Function Calling');
