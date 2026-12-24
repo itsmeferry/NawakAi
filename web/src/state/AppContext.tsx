@@ -871,9 +871,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map((d) => ({ ...d, active: d.id === id }))
     );
     const chosen = audioDevices.find((d) => d.id === id);
-    if (ok && chosen) {
-      showToast(`Audio NawakVoice dialihkan ke ${chosen.label}`);
-    }
+    if (chosen) showToast(ok ? `Audio NawakVoice dialihkan ke ${chosen.label}` : `Perangkat ${chosen.label} tidak dapat dipilih di browser ini; audio tetap di keluaran bawaan.`);
   };
 
   const refreshOmniRouteBackgroundSync = async (

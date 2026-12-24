@@ -31,7 +31,7 @@ import {
   type ChatTurnMessage,
 } from './omnirouteService';
 import { classifyWorkflow } from './workflowRouter';
-import { isNativeApp, speakSentenceChunk, stopAssistantSpeech } from '../utils/nativeBridge';
+import { getPreferredAudioSinkId, isNativeApp, speakSentenceChunk, stopAssistantSpeech } from '../utils/nativeBridge';
 
 export const VOICE_PERSONAS: Record<VoicePersonaId, VoicePersonaConfig> = {
   santai: {
@@ -204,9 +204,11 @@ const VOICE_EXPLICIT_THINKING_PATTERN =
 const VOICE_RESEARCH_PATTERN =
   /(@risetweb\b|\briset(?: mendalam| web)?\b|\bdeep research\b|\bcari di web\b|\bcarikan\s+(?:info|informasi|berita|referensi|sumber)\b|\bberita terbaru\b|\binfo(?:rmasi)? terbaru\b|\bsumber terbaru\b|\breferensi valid\b|\bbandingkan berita\b)/i;
 
-export function decideVoiceRoute(prompt: string): VoiceRouteDecision {
+export function decideVoiceRoute(prompt: string, opts?: { engine?: string; webSearch?: boolean }): VoiceRouteDecision {
   const text = prompt.trim();
-  if (VOICE_RESEARCH_PATTERN.test(text)) {
+  const engine = opts?.engine || 'auto';
+  const wantsResearch = VOICE_RESEARCH_PATTERN.test(text) || (opts?.webSearch === true && /\b(siapa|kapan|berapa|harga|cuaca|terbaru|hari ini)\b/i.test(text));
+  if (wantsResearch && opts?.webSearch !== false && engine !== 'combo-fast' && engine !== 'gemini-flash') {
     return {
       path: 'bff_research',
       executionMode: 'agentic_full',
@@ -222,6 +224,8 @@ export function decideVoiceRoute(prompt: string): VoiceRouteDecision {
       reason: 'Cue eksplisit Mode Berpikir dari suara/teks dihormati lewat orchestrator BFF.',
     };
   }
+  if (engine === 'combo-fast' || engine === 'gemini-flash') return { path:'direct_fast', executionMode:'fast_agent', label: engine==='gemini-flash'?'Gemini Flash · Langsung':'Nawak Fast · Langsung', reason:'Mesin suara pilihan pengguna memaksa jalur stream langsung.' };
+  if (engine === 'combo-structured') return { path:'bff_thinking', executionMode:'thinking_agent', label:'Nawak Pro · BFF', reason:'Nawak Pro memakai orchestrator BFF dengan verifier.' };
   const dispatch = decideNgobrolDispatch({ prompt: text });
   if (dispatch.route === 'orchestrator_thinking') {
     return {
@@ -598,7 +602,7 @@ export async function streamVoiceReply(params: {
   // 0. Jalur BFF untuk Mode Berpikir / riset: router yang sama dengan
   // NawakNgobrol, prompt template + verifier server. Prompt ringan
   // tidak menyentuh cabang ini sehingga TTFA suara tidak berubah.
-  const voiceRoute = decideVoiceRoute(params.prompt);
+  const voiceRoute = decideVoiceRoute(params.prompt, { engine: params.settings.voiceModelEngine, webSearch: params.settings.voiceToolsWebSearch });
   let bffFallbackNote: string | undefined;
   if (voiceRoute.path !== 'direct_fast' && !params.signal.aborted) {
     const timeoutCtrl = new AbortController();
@@ -612,7 +616,7 @@ export async function streamVoiceReply(params: {
         '[NawakVoice] Pengguna berbicara lewat suara. Jawab dengan kesimpulan/inti lebih dulu, ringkas dan alami untuk dibacakan (sekitar 100-140 kata), tanpa tabel dan tanpa membacakan URL; sitasi tetap cantumkan di teks bila riset.\n\n';
       const result = await bffClient.runOrchestrator(
         {
-          prompt: spokenInstruction + params.prompt.trim(),
+          prompt: spokenInstruction + `[Instruksi suara pengguna]\n${voiceSystemPrompt}\n\n[Permintaan]\n` + params.prompt.trim(),
           mode: voiceRoute.path === 'bff_research' ? 'research' : 'voice',
           executionMode: voiceRoute.executionMode,
           conversationHistory: params.history.slice(-6),
@@ -623,7 +627,7 @@ export async function streamVoiceReply(params: {
           options: {
             useMemory: smartMemoryEnabled(params.settings.personalIntelligence, params.settings.memoryOptIn),
             smartAgent: params.settings.personalIntelligence !== false,
-            maxAgentLoops: voiceRoute.path === 'bff_research' ? 3 : 2,
+            maxAgentLoops: params.settings.voiceThinkingLevel==='high'?4:params.settings.voiceThinkingLevel==='medium'?3:params.settings.voiceThinkingLevel==='low'?2:1,
             preferLowLatency: true,
           },
         },
@@ -760,7 +764,7 @@ export async function streamVoiceReply(params: {
           prompt: params.prompt.trim(),
           systemInstruction: voiceSystemPrompt,
           history: safeHistory,
-          comboTier: decision.comboTier,
+          comboTier: resolvedTier,
         }),
       });
       window.clearTimeout(connectTimer);
@@ -834,6 +838,7 @@ export class VoiceSpeechQueue {
   private voiceUri?: string;
   private characterVoice: 'nadia' | 'arga' | 'sena' = 'nadia';
   private characterStyle: 'santai' | 'fokus' | 'malam' = 'santai';
+  private playbackRate = 1;
   private generatedDisabled = false;
   private currentAudio: HTMLAudioElement | null = null;
   private prefetched = new Map<string, Promise<Blob | null>>();
@@ -848,6 +853,7 @@ export class VoiceSpeechQueue {
     voiceUri?: string;
     characterVoice?: 'nadia' | 'arga' | 'sena';
     characterStyle?: 'santai' | 'fokus' | 'malam';
+    playbackRate?: number;
     onStart?: () => void;
     onDrain?: () => void;
   }) {
@@ -858,6 +864,7 @@ export class VoiceSpeechQueue {
     this.voiceUri = opts.voiceUri;
     if (opts.characterVoice) this.characterVoice = opts.characterVoice;
     if (opts.characterStyle) this.characterStyle = opts.characterStyle;
+    if (opts.playbackRate) this.playbackRate = Math.max(0.8, Math.min(1.4, opts.playbackRate));
     this.onStartCb = opts.onStart;
     this.onDrainCb = opts.onDrain;
   }
@@ -936,6 +943,9 @@ export class VoiceSpeechQueue {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.volume = Math.max(0, Math.min(1, this.volume));
+      audio.playbackRate = this.playbackRate;
+      const sink = getPreferredAudioSinkId();
+      if (sink && 'setSinkId' in audio) void (audio as HTMLAudioElement & {setSinkId:(id:string)=>Promise<void>}).setSinkId(sink).catch(()=>{});
       this.currentAudio = audio;
       const finish = (result: 'done' | 'interrupted') => {
         URL.revokeObjectURL(url);

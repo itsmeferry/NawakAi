@@ -46,6 +46,7 @@ export interface UseSpeechDictationOptions {
   onInfoToast?: (message: string) => void;
   onErrorState?: (message: string) => void;
   autoCommitSilenceMs?: number;
+  activationMode?: 'default'|'isolation'|'push_to_talk';
 }
 
 const BAR_COUNT = 15;
@@ -67,6 +68,7 @@ export function useSpeechDictation({
   onInfoToast,
   onErrorState,
   autoCommitSilenceMs,
+  activationMode = 'default',
 }: UseSpeechDictationOptions) {
   const [isDictating, setIsDictating] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
@@ -199,7 +201,7 @@ export function useSpeechDictation({
     if (isNativeApp()) return;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: activationMode==='isolation', autoGainControl: activationMode!=='isolation' } });
       if (!isDictatingRef.current) {
         stream.getTracks().forEach((tr) => tr.stop());
         return;
