@@ -122,14 +122,51 @@ export function buildGeminiVisionParts(
 
 export interface OmniChatResult {
   text: string;
-  routeSource: 'omniroute' | 'gemini-fallback' | 'openai-fallback' | 'local-safe';
+  routeSource:
+    | 'groq'
+    | 'openrouter'
+    | 'omniroute'
+    | 'gemini-fallback'
+    | 'openai-fallback'
+    | 'local-safe';
   model: string;
   latencyMs: number;
   /** Jumlah gambar yang benar-benar dikirim ke penyedia vision yang menjawab. */
   visionImageCount?: number;
 }
 
-export type LlmProvider = 'omniroute' | 'gemini-fallback' | 'openai-fallback';
+export type LlmProvider =
+  | 'groq'
+  | 'openrouter'
+  | 'omniroute'
+  | 'gemini-fallback'
+  | 'openai-fallback';
+
+/** Nama provider yang tampil di diagnostics/prioritas router. */
+export type LlmRouterProvider = 'groq' | 'gemini' | 'openrouter' | 'openai' | 'omniroute';
+
+const AUTO_PROVIDER_PRIORITY: LlmRouterProvider[] = [
+  'groq',
+  'gemini',
+  'openrouter',
+  'openai',
+  'omniroute',
+];
+
+/**
+ * Urutan prioritas aktif. "auto": Groq -> Gemini -> OpenRouter -> OpenAI ->
+ * OmniRoute. Provider utama eksplisit naik ke depan, sisanya tetap jadi
+ * fallback berurutan. OmniRoute hanya masuk daftar bila diaktifkan
+ * (OMNIROUTE_ENABLED=true + base URL terisi); selain itu dilewati total.
+ */
+export function resolveLlmProviderPriority(): LlmRouterProvider[] {
+  const primary = serverConfig.llmPrimaryProvider;
+  const ordered =
+    primary === 'auto'
+      ? [...AUTO_PROVIDER_PRIORITY]
+      : [primary, ...AUTO_PROVIDER_PRIORITY.filter((p) => p !== primary)];
+  return ordered.filter((p) => p !== 'omniroute' || serverConfig.omniRouteEnabled);
+}
 
 export interface LlmDiagnosticSnapshot {
   lastLlmErrorCode: string | null;
@@ -140,6 +177,8 @@ export interface LlmDiagnosticSnapshot {
   lastOmniRouteErrorCode: string | null;
   lastGeminiErrorCode: string | null;
   lastOpenAiErrorCode: string | null;
+  lastGroqErrorCode: string | null;
+  lastOpenRouterErrorCode: string | null;
   lastSuccessProvider: LlmProvider | null;
   lastSuccessModel: string | null;
   lastSuccessAt: string | null;
@@ -154,6 +193,8 @@ const llmDiagnostics: LlmDiagnosticSnapshot = {
   lastOmniRouteErrorCode: null,
   lastGeminiErrorCode: null,
   lastOpenAiErrorCode: null,
+  lastGroqErrorCode: null,
+  lastOpenRouterErrorCode: null,
   lastSuccessProvider: null,
   lastSuccessModel: null,
   lastSuccessAt: null,
@@ -172,9 +213,123 @@ export function resetLlmDiagnostics(): void {
   llmDiagnostics.lastOmniRouteErrorCode = null;
   llmDiagnostics.lastGeminiErrorCode = null;
   llmDiagnostics.lastOpenAiErrorCode = null;
+  llmDiagnostics.lastGroqErrorCode = null;
+  llmDiagnostics.lastOpenRouterErrorCode = null;
+  resetProviderCircuitBreakers();
   llmDiagnostics.lastSuccessProvider = null;
   llmDiagnostics.lastSuccessModel = null;
   llmDiagnostics.lastSuccessAt = null;
+}
+
+// ---------------------------------------------------------------------------
+// Circuit breaker per provider (in-memory): provider yang baru gagal
+// 429/502/503/timeout diistirahatkan 60 detik, 401/403 selama 5 menit,
+// sehingga request berikutnya langsung melompat ke provider sehat tanpa
+// membayar timeout yang sama berulang kali.
+// ---------------------------------------------------------------------------
+
+export const PROVIDER_COOLDOWN_MS = 60_000;
+export const PROVIDER_AUTH_COOLDOWN_MS = 5 * 60_000;
+
+interface ProviderCooldown {
+  until: number;
+  errorCode: string;
+  lastFailureAt: string;
+}
+
+const providerCooldowns = new Map<LlmProvider, ProviderCooldown>();
+
+export function cooldownMsForFailure(status: number | null, errorCode: string): number {
+  if (status === 401 || status === 403 || errorCode === 'HTTP_401' || errorCode === 'HTTP_403') {
+    return PROVIDER_AUTH_COOLDOWN_MS;
+  }
+  if (
+    status === 429 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    errorCode === 'TIMEOUT' ||
+    errorCode === 'HTTP_429' ||
+    errorCode === 'HTTP_502' ||
+    errorCode === 'HTTP_503' ||
+    errorCode === 'HTTP_504'
+  ) {
+    return PROVIDER_COOLDOWN_MS;
+  }
+  return 0;
+}
+
+export function recordProviderFailure(
+  provider: LlmProvider,
+  status: number | null,
+  errorCode: string,
+  now: number = Date.now()
+): void {
+  const cooldownMs = cooldownMsForFailure(status, errorCode);
+  if (cooldownMs <= 0) return;
+  providerCooldowns.set(provider, {
+    until: now + cooldownMs,
+    errorCode,
+    lastFailureAt: new Date(now).toISOString(),
+  });
+}
+
+export function clearProviderCooldown(provider: LlmProvider): void {
+  providerCooldowns.delete(provider);
+}
+
+export function resetProviderCircuitBreakers(): void {
+  providerCooldowns.clear();
+}
+
+export function getProviderCooldownRemainingMs(
+  provider: LlmProvider,
+  now: number = Date.now()
+): number {
+  const entry = providerCooldowns.get(provider);
+  if (!entry) return 0;
+  const remaining = entry.until - now;
+  if (remaining <= 0) {
+    providerCooldowns.delete(provider);
+    return 0;
+  }
+  return remaining;
+}
+
+export interface ProviderCooldownStatus {
+  coolingDown: boolean;
+  cooldownRemainingMs: number;
+  cooldownUntil: string | null;
+  lastErrorCode: string | null;
+  lastFailureAt: string | null;
+}
+
+/** Status cooldown semua provider untuk diagnostics (tanpa nilai key). */
+export function getProviderCooldowns(
+  now: number = Date.now()
+): Record<LlmRouterProvider, ProviderCooldownStatus> {
+  const byRouter: Record<LlmRouterProvider, LlmProvider> = {
+    groq: 'groq',
+    gemini: 'gemini-fallback',
+    openrouter: 'openrouter',
+    openai: 'openai-fallback',
+    omniroute: 'omniroute',
+  };
+  const out = {} as Record<LlmRouterProvider, ProviderCooldownStatus>;
+  for (const [routerName, provider] of Object.entries(byRouter) as Array<
+    [LlmRouterProvider, LlmProvider]
+  >) {
+    const remaining = getProviderCooldownRemainingMs(provider, now);
+    const entry = providerCooldowns.get(provider);
+    out[routerName] = {
+      coolingDown: remaining > 0,
+      cooldownRemainingMs: remaining,
+      cooldownUntil: remaining > 0 && entry ? new Date(entry.until).toISOString() : null,
+      lastErrorCode: entry?.errorCode ?? null,
+      lastFailureAt: entry?.lastFailureAt ?? null,
+    };
+  }
+  return out;
 }
 
 export function sanitizeLogError(err: unknown): string {
@@ -188,6 +343,7 @@ export function sanitizeLogError(err: unknown): string {
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
     .replace(/AIza[0-9A-Za-z_-]{16,}/g, '[REDACTED_KEY]')
     .replace(/sk-[A-Za-z0-9_-]{16,}/g, '[REDACTED_KEY]')
+    .replace(/gsk_[A-Za-z0-9_-]{16,}/g, '[REDACTED_KEY]')
     .replace(/ghp_[A-Za-z0-9_-]{16,}/g, '[REDACTED_TOKEN]')
     .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]')
     .replace(/(x-goog-api-key\s*[:=]\s*)[^\s,;]+/gi, '$1[REDACTED]')
@@ -248,6 +404,10 @@ export function recordLlmDiagnosticError(
     llmDiagnostics.lastOmniRouteErrorCode = code;
   } else if (provider === 'gemini-fallback') {
     llmDiagnostics.lastGeminiErrorCode = code;
+  } else if (provider === 'groq') {
+    llmDiagnostics.lastGroqErrorCode = code;
+  } else if (provider === 'openrouter') {
+    llmDiagnostics.lastOpenRouterErrorCode = code;
   } else {
     llmDiagnostics.lastOpenAiErrorCode = code;
   }
@@ -255,6 +415,7 @@ export function recordLlmDiagnosticError(
 }
 
 export function recordLlmDiagnosticSuccess(provider: LlmProvider, model: string): void {
+  clearProviderCooldown(provider);
   llmDiagnostics.lastSuccessProvider = provider;
   llmDiagnostics.lastSuccessModel = model;
   llmDiagnostics.lastSuccessAt = new Date().toISOString();
@@ -386,178 +547,48 @@ export interface LlmAttemptResult {
 
 export type OmniRouteAttemptResult = LlmAttemptResult;
 
-export async function callOmniRouteChatCompletion(params: {
+interface OpenAiCompatibleParams {
+  provider: LlmProvider;
+  /** Label pendek untuk log/errorSummary, mis. 'groq', 'openai', 'omniroute'. */
+  label: string;
+  baseUrl: string;
+  apiKey: string | null;
+  models: string[];
   messages: LlmMessage[];
   temperature: number;
-  timeoutMs?: number;
-  signal?: AbortSignal;
-}): Promise<LlmAttemptResult> {
-  if (!serverConfig.omniRouteBaseUrl || !serverConfig.omniRouteApiKey) {
-    console.warn('[omniroute] skipped request: OMNIROUTE_API_KEY not configured');
-    return {
-      ok: false,
-      errorCode: 'NOT_CONFIGURED',
-      errorSummary: 'omniroute:NOT_CONFIGURED',
-    };
-  }
-
-  const effectiveTimeoutMs = Math.min(
-    OMNIROUTE_MAX_TIMEOUT_MS,
-    Math.max(1500, params.timeoutMs ?? serverConfig.omniRouteTimeoutMs)
-  );
-
-  let primaryErrorCode: string | null = null;
-  let primaryErrorSummary: string | null = null;
-  const recordPrimaryOmniError = (
-    model: string,
-    status: number | null,
-    errOrReason: unknown,
-    code: string
-  ) => {
-    if (!primaryErrorCode || (primaryErrorCode === 'HTTP_404' && code !== 'HTTP_404')) {
-      primaryErrorCode = code;
-      primaryErrorSummary = `omniroute:${code}`;
-      recordLlmDiagnosticError('omniroute', model, status, errOrReason);
-    }
-  };
-
-  for (const model of serverConfig.omniRouteFallbackModels) {
-    if (params.signal?.aborted) {
-      return { ok: false, errorCode: 'TIMEOUT', errorSummary: 'omniroute:TIMEOUT' };
-    }
-
-    let stopModelLoop = false;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
-    const onOuterAbort = () => controller.abort();
-    params.signal?.addEventListener('abort', onOuterAbort, { once: true });
-
-    try {
-      const res = await fetch(`${serverConfig.omniRouteBaseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${serverConfig.omniRouteApiKey}`,
-          'X-Nawak-Agent': serverConfig.omniRouteAgentId,
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model,
-          temperature: params.temperature,
-          messages: params.messages,
-        }),
-      });
-
-      if (res.ok) {
-        let data: {
-          model?: string;
-          choices?: Array<{ message?: { content?: string }; text?: string }>;
-        } | null = null;
-        try {
-          data = (await res.json()) as {
-            model?: string;
-            choices?: Array<{ message?: { content?: string }; text?: string }>;
-          };
-        } catch (jsonErr) {
-          const code = classifyLlmErrorCode(res.status, jsonErr);
-          recordPrimaryOmniError(model, res.status, jsonErr, code);
-          console.warn(
-            '[omniroute] invalid JSON response model=%s status=%d reason=%s',
-            model,
-            res.status,
-            sanitizeLogError(jsonErr)
-          );
-          continue;
-        }
-
-        const usedModel = data?.model || model;
-        const text = (data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '').trim();
-        if (text) {
-          recordLlmDiagnosticSuccess('omniroute', usedModel);
-          return { ok: true, text, model: usedModel };
-        }
-
-        const code = classifyLlmErrorCode(res.status, 'EMPTY_RESPONSE');
-        recordPrimaryOmniError(model, res.status, 'EMPTY_RESPONSE', code);
-        console.warn('[omniroute] empty completion model=%s status=%d', model, res.status);
-      } else {
-        const errSnippet = await res.text().catch((readErr) => {
-          console.warn(
-            '[omniroute] failed reading error body model=%s status=%d reason=%s',
-            model,
-            res.status,
-            sanitizeLogError(readErr)
-          );
-          return '';
-        });
-        const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
-        const code = classifyLlmErrorCode(res.status, reason);
-        recordPrimaryOmniError(model, res.status, reason, code);
-        console.warn(
-          '[omniroute] http failure model=%s status=%d code=%s reason=%s',
-          model,
-          res.status,
-          code,
-          reason
-        );
-        if (res.status === 401 || res.status === 403) {
-          stopModelLoop = true;
-        }
-      }
-    } catch (err) {
-      const status = extractHttpStatus(err);
-      const isTimeout = controller.signal.aborted && !params.signal?.aborted;
-      const errForDiag = isTimeout ? new Error(`TIMEOUT after ${effectiveTimeoutMs}ms`) : err;
-      const code = classifyLlmErrorCode(status, errForDiag);
-      recordPrimaryOmniError(model, status, errForDiag, code);
-      console.warn(
-        '[omniroute] request error model=%s code=%s status=%s timeoutMs=%d reason=%s',
-        model,
-        code,
-        status ?? '-',
-        effectiveTimeoutMs,
-        sanitizeLogError(errForDiag)
-      );
-      // Timeout or connection failure hits the same Railway host — stop retrying same host
-      stopModelLoop = true;
-    } finally {
-      clearTimeout(timer);
-      params.signal?.removeEventListener('abort', onOuterAbort);
-    }
-
-    if (stopModelLoop) {
-      break;
-    }
-  }
-
-  return {
-    ok: false,
-    errorCode: primaryErrorCode ?? 'REQUEST_FAILED',
-    errorSummary: primaryErrorSummary ?? 'omniroute:REQUEST_FAILED',
-  };
-}
-
-export async function callOpenAiChatCompletion(params: {
-  messages: LlmMessage[];
-  temperature: number;
-  timeoutMs?: number;
+  timeoutMs: number;
   signal?: AbortSignal;
   responseFormatJson?: boolean;
-}): Promise<LlmAttemptResult> {
-  const apiKey = serverConfig.openaiApiKey;
-  if (!apiKey) {
-    console.warn('[openai] skipped fallback: OPENAI_API_KEY not configured');
-    return {
-      ok: false,
-      errorCode: 'NOT_CONFIGURED',
-      errorSummary: 'openai:NOT_CONFIGURED',
-    };
+  extraHeaders?: Record<string, string>;
+}
+
+/**
+ * Adapter OpenAI-compatible bersama untuk Groq, OpenRouter, OpenAI, dan
+ * OmniRoute. Menghormati circuit breaker: provider yang sedang cooldown
+ * langsung dilewati tanpa fetch sama sekali.
+ */
+export async function callOpenAiCompatibleChatCompletion(
+  params: OpenAiCompatibleParams
+): Promise<LlmAttemptResult> {
+  const { provider, label } = params;
+  if (!params.baseUrl || !params.apiKey) {
+    console.warn('[%s] skipped request: API key/base URL not configured', label);
+    return { ok: false, errorCode: 'NOT_CONFIGURED', errorSummary: `${label}:NOT_CONFIGURED` };
+  }
+  const cooldownRemainingMs = getProviderCooldownRemainingMs(provider);
+  if (cooldownRemainingMs > 0) {
+    console.warn(
+      '[%s] skipped request: circuit breaker cooldown %dms remaining',
+      label,
+      cooldownRemainingMs
+    );
+    return { ok: false, errorCode: 'COOLDOWN', errorSummary: `${label}:COOLDOWN` };
   }
 
-  const effectiveTimeoutMs = Math.max(2000, Math.min(30000, params.timeoutMs ?? 8000));
   let primaryErrorCode: string | null = null;
+  let primaryErrorStatus: number | null = null;
   let primaryErrorSummary: string | null = null;
-  const recordPrimaryOpenAiError = (
+  const recordPrimaryError = (
     model: string,
     status: number | null,
     errOrReason: unknown,
@@ -565,28 +596,30 @@ export async function callOpenAiChatCompletion(params: {
   ) => {
     if (!primaryErrorCode || (primaryErrorCode === 'HTTP_404' && code !== 'HTTP_404')) {
       primaryErrorCode = code;
-      primaryErrorSummary = `openai:${code}`;
-      recordLlmDiagnosticError('openai-fallback', model, status, errOrReason);
+      primaryErrorStatus = status;
+      primaryErrorSummary = `${label}:${code}`;
+      recordLlmDiagnosticError(provider, model, status, errOrReason);
     }
   };
 
-  for (const model of serverConfig.openaiFallbackModels) {
+  for (const model of params.models) {
     if (params.signal?.aborted) {
-      return { ok: false, errorCode: 'TIMEOUT', errorSummary: 'openai:TIMEOUT' };
+      return { ok: false, errorCode: 'TIMEOUT', errorSummary: `${label}:TIMEOUT` };
     }
 
     let stopModelLoop = false;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
+    const timer = setTimeout(() => controller.abort(), params.timeoutMs);
     const onOuterAbort = () => controller.abort();
     params.signal?.addEventListener('abort', onOuterAbort, { once: true });
 
     try {
-      const res = await fetch(`${serverConfig.openaiBaseUrl}/chat/completions`, {
+      const res = await fetch(`${params.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${params.apiKey}`,
+          ...(params.extraHeaders ?? {}),
         },
         signal: controller.signal,
         body: JSON.stringify({
@@ -609,9 +642,10 @@ export async function callOpenAiChatCompletion(params: {
           };
         } catch (jsonErr) {
           const code = classifyLlmErrorCode(res.status, jsonErr);
-          recordPrimaryOpenAiError(model, res.status, jsonErr, code);
+          recordPrimaryError(model, res.status, jsonErr, code);
           console.warn(
-            '[openai] invalid JSON response model=%s status=%d reason=%s',
+            '[%s] invalid JSON response model=%s status=%d reason=%s',
+            label,
             model,
             res.status,
             sanitizeLogError(jsonErr)
@@ -622,17 +656,18 @@ export async function callOpenAiChatCompletion(params: {
         const usedModel = data?.model || model;
         const text = (data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '').trim();
         if (text) {
-          recordLlmDiagnosticSuccess('openai-fallback', usedModel);
+          recordLlmDiagnosticSuccess(provider, usedModel);
           return { ok: true, text, model: usedModel };
         }
 
         const code = classifyLlmErrorCode(res.status, 'EMPTY_RESPONSE');
-        recordPrimaryOpenAiError(model, res.status, 'EMPTY_RESPONSE', code);
-        console.warn('[openai] empty completion model=%s status=%d', model, res.status);
+        recordPrimaryError(model, res.status, 'EMPTY_RESPONSE', code);
+        console.warn('[%s] empty completion model=%s status=%d', label, model, res.status);
       } else {
         const errSnippet = await res.text().catch((readErr) => {
           console.warn(
-            '[openai] failed reading error body model=%s status=%d reason=%s',
+            '[%s] failed reading error body model=%s status=%d reason=%s',
+            label,
             model,
             res.status,
             sanitizeLogError(readErr)
@@ -641,9 +676,10 @@ export async function callOpenAiChatCompletion(params: {
         });
         const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
         const code = classifyLlmErrorCode(res.status, reason);
-        recordPrimaryOpenAiError(model, res.status, reason, code);
+        recordPrimaryError(model, res.status, reason, code);
         console.warn(
-          '[openai] http failure model=%s status=%d code=%s reason=%s',
+          '[%s] http failure model=%s status=%d code=%s reason=%s',
+          label,
           model,
           res.status,
           code,
@@ -656,17 +692,19 @@ export async function callOpenAiChatCompletion(params: {
     } catch (err) {
       const status = extractHttpStatus(err);
       const isTimeout = controller.signal.aborted && !params.signal?.aborted;
-      const errForDiag = isTimeout ? new Error(`TIMEOUT after ${effectiveTimeoutMs}ms`) : err;
+      const errForDiag = isTimeout ? new Error(`TIMEOUT after ${params.timeoutMs}ms`) : err;
       const code = classifyLlmErrorCode(status, errForDiag);
-      recordPrimaryOpenAiError(model, status, errForDiag, code);
+      recordPrimaryError(model, status, errForDiag, code);
       console.warn(
-        '[openai] request error model=%s code=%s status=%s timeoutMs=%d reason=%s',
+        '[%s] request error model=%s code=%s status=%s timeoutMs=%d reason=%s',
+        label,
         model,
         code,
         status ?? '-',
-        effectiveTimeoutMs,
+        params.timeoutMs,
         sanitizeLogError(errForDiag)
       );
+      // Timeout/koneksi putus mengenai host yang sama — berhenti mencoba model lain.
       stopModelLoop = true;
     } finally {
       clearTimeout(timer);
@@ -678,11 +716,107 @@ export async function callOpenAiChatCompletion(params: {
     }
   }
 
+  const finalCode = primaryErrorCode ?? 'REQUEST_FAILED';
+  recordProviderFailure(provider, primaryErrorStatus, finalCode);
   return {
     ok: false,
-    errorCode: primaryErrorCode ?? 'REQUEST_FAILED',
-    errorSummary: primaryErrorSummary ?? 'openai:REQUEST_FAILED',
+    errorCode: finalCode,
+    errorSummary: primaryErrorSummary ?? `${label}:REQUEST_FAILED`,
   };
+}
+
+export async function callGroqChatCompletion(params: {
+  messages: LlmMessage[];
+  temperature: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  responseFormatJson?: boolean;
+}): Promise<LlmAttemptResult> {
+  return callOpenAiCompatibleChatCompletion({
+    provider: 'groq',
+    label: 'groq',
+    baseUrl: serverConfig.groqBaseUrl,
+    apiKey: serverConfig.groqApiKey,
+    models: serverConfig.groqModels,
+    messages: params.messages,
+    temperature: params.temperature,
+    timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 10000)),
+    signal: params.signal,
+    responseFormatJson: params.responseFormatJson,
+  });
+}
+
+export async function callOpenRouterChatCompletion(params: {
+  messages: LlmMessage[];
+  temperature: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  responseFormatJson?: boolean;
+}): Promise<LlmAttemptResult> {
+  return callOpenAiCompatibleChatCompletion({
+    provider: 'openrouter',
+    label: 'openrouter',
+    baseUrl: serverConfig.openRouterBaseUrl,
+    apiKey: serverConfig.openRouterApiKey,
+    models: serverConfig.openRouterModels,
+    messages: params.messages,
+    temperature: params.temperature,
+    timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 12000)),
+    signal: params.signal,
+    responseFormatJson: params.responseFormatJson,
+    extraHeaders: {
+      'HTTP-Referer': serverConfig.appUrl,
+      'X-Title': 'NawakAi',
+    },
+  });
+}
+
+export async function callOmniRouteChatCompletion(params: {
+  messages: LlmMessage[];
+  temperature: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}): Promise<LlmAttemptResult> {
+  // Nonaktif (default) = dilewati sepenuhnya, 0 ms, tanpa fetch.
+  if (!serverConfig.omniRouteEnabled) {
+    return { ok: false, errorCode: 'DISABLED', errorSummary: 'omniroute:DISABLED' };
+  }
+  return callOpenAiCompatibleChatCompletion({
+    provider: 'omniroute',
+    label: 'omniroute',
+    baseUrl: serverConfig.omniRouteBaseUrl,
+    apiKey: serverConfig.omniRouteApiKey || null,
+    models: serverConfig.omniRouteFallbackModels,
+    messages: params.messages,
+    temperature: params.temperature,
+    timeoutMs: Math.min(
+      OMNIROUTE_MAX_TIMEOUT_MS,
+      Math.max(1500, params.timeoutMs ?? serverConfig.omniRouteTimeoutMs)
+    ),
+    signal: params.signal,
+    extraHeaders: { 'X-Nawak-Agent': serverConfig.omniRouteAgentId },
+  });
+}
+
+export async function callOpenAiChatCompletion(params: {
+  messages: LlmMessage[];
+  temperature: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  responseFormatJson?: boolean;
+}): Promise<LlmAttemptResult> {
+  return callOpenAiCompatibleChatCompletion({
+    provider: 'openai-fallback',
+    label: 'openai',
+    baseUrl: serverConfig.openaiBaseUrl,
+    apiKey: serverConfig.openaiApiKey,
+    models: serverConfig.openaiFallbackModels,
+    messages: params.messages,
+    temperature: params.temperature,
+    timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 8000)),
+    signal: params.signal,
+    responseFormatJson: params.responseFormatJson,
+  });
 }
 
 export async function generateChatCompletion(params: {
@@ -772,6 +906,10 @@ export async function generateChatCompletion(params: {
   };
 
   const tryGemini = async (): Promise<OmniChatResult | null> => {
+    if (getProviderCooldownRemainingMs('gemini-fallback') > 0) {
+      console.warn('[llm-router] Gemini dilewati (circuit breaker cooldown)');
+      return null;
+    }
     const geminiKey = serverConfig.geminiApiKey;
     if (!geminiKey) {
       console.warn('[llm-router] Gemini fallback dilewati (NOT_CONFIGURED)');
@@ -805,6 +943,7 @@ export async function generateChatCompletion(params: {
         status ?? '-',
         sanitizeLogError(err)
       );
+      recordProviderFailure('gemini-fallback', status, code);
       await audit('gemini-fallback', serverConfig.geminiFallbackModel, 'error', code);
       return null;
     } finally {
@@ -812,47 +951,76 @@ export async function generateChatCompletion(params: {
     }
   };
 
-  const tryOpenAi = async (): Promise<OmniChatResult | null> => {
-    const openAiOut = await callOpenAiChatCompletion({
-      messages: visionMessages,
-      temperature,
-      timeoutMs: hasVision ? 20000 : 8000,
-    });
-    if (openAiOut.ok && openAiOut.text) {
-      await audit(
-        'openai-fallback',
-        openAiOut.model || serverConfig.openaiFallbackModel,
-        'fallback',
-        null
-      );
-      return done(
-        openAiOut.text,
-        'openai-fallback',
-        openAiOut.model || serverConfig.openaiFallbackModel
-      );
+  const tryOpenAiCompatible = (
+    provider: 'groq' | 'openrouter' | 'openai-fallback',
+    label: string,
+    call: () => Promise<LlmAttemptResult>,
+    configured: boolean,
+    fallbackModel: string
+  ) => async (): Promise<OmniChatResult | null> => {
+    const out = await call();
+    if (out.ok && out.text) {
+      await audit(provider, out.model || fallbackModel, 'fallback', null);
+      return done(out.text, provider, out.model || fallbackModel);
     }
-    console.warn(
-      '[llm-router] OpenAI fallback gagal (code=%s)',
-      openAiOut.errorCode || 'FAILED'
-    );
-    if (serverConfig.openaiApiKey) {
-      await audit(
-        'openai-fallback',
-        serverConfig.openaiFallbackModel,
-        'error',
-        openAiOut.errorCode || 'FAILED'
-      );
+    console.warn('[llm-router] %s gagal (code=%s)', label, out.errorCode || 'FAILED');
+    if (configured && out.errorCode !== 'COOLDOWN') {
+      await audit(provider, fallbackModel, 'error', out.errorCode || 'FAILED');
     }
     return null;
   };
 
-  // Teks saja: OmniRoute -> Gemini -> OpenAI (seperti sebelumnya).
+  const structured = comboTier !== 'combo-fast';
+  const attempts: Record<LlmRouterProvider, () => Promise<OmniChatResult | null>> = {
+    groq: tryOpenAiCompatible(
+      'groq',
+      'Groq',
+      () =>
+        callGroqChatCompletion({
+          messages,
+          temperature,
+          timeoutMs: structured ? 20000 : 10000,
+        }),
+      Boolean(serverConfig.groqApiKey),
+      serverConfig.groqModels[0]
+    ),
+    gemini: tryGemini,
+    openrouter: tryOpenAiCompatible(
+      'openrouter',
+      'OpenRouter',
+      () =>
+        callOpenRouterChatCompletion({
+          messages,
+          temperature,
+          timeoutMs: structured ? 24000 : 12000,
+        }),
+      Boolean(serverConfig.openRouterApiKey),
+      serverConfig.openRouterModels[0]
+    ),
+    openai: tryOpenAiCompatible(
+      'openai-fallback',
+      'OpenAI',
+      () =>
+        callOpenAiChatCompletion({
+          messages: visionMessages,
+          temperature,
+          timeoutMs: hasVision ? 20000 : 8000,
+        }),
+      Boolean(serverConfig.openaiApiKey),
+      serverConfig.openaiFallbackModel
+    ),
+    omniroute: tryOmniRoute,
+  };
+
+  // Teks saja: urutan prioritas router (auto: Groq -> Gemini -> OpenRouter
+  // -> OpenAI -> OmniRoute hanya bila diaktifkan). Groq/OpenRouter menerima
+  // pesan teks saja.
   // Dengan gambar: Gemini (vision terbukti) -> OpenAI (image_url) ->
-  // OmniRoute (content parts OpenAI-compatible) terakhir, agar model
+  // OmniRoute (content parts, hanya bila diaktifkan) terakhir, agar model
   // teks-saja tidak menjawab seolah melihat gambar.
   const order = hasVision
-    ? [tryGemini, tryOpenAi, tryOmniRoute]
-    : [tryOmniRoute, tryGemini, tryOpenAi];
+    ? [attempts.gemini, attempts.openai, attempts.omniroute]
+    : resolveLlmProviderPriority().map((p) => attempts[p]);
   for (const attempt of order) {
     const result = await attempt();
     if (result) return result;

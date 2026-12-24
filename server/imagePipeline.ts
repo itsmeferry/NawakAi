@@ -802,7 +802,9 @@ export async function generateOrEditImage(params: {
 
   const effectivePrompt = buildEffectiveImagePrompt(cleanedPrompt, aspectRatio, format);
   const cfConfigured = hasCloudflareImageConfig();
-  const omniConfigured = Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey);
+  const omniConfigured = Boolean(
+    serverConfig.omniRouteEnabled && serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey
+  );
   const geminiConfigured = Boolean(serverConfig.geminiApiKey);
   const openAiConfigured = Boolean(serverConfig.openaiApiKey);
 

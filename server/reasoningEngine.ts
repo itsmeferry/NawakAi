@@ -1,10 +1,15 @@
 import {
   callGeminiTextWithFallback,
+  callGroqChatCompletion,
   callOmniRouteChatCompletion,
   callOpenAiChatCompletion,
+  callOpenRouterChatCompletion,
   classifyLlmErrorCode,
   extractHttpStatus,
+  getProviderCooldownRemainingMs,
   recordLlmDiagnosticError,
+  recordProviderFailure,
+  resolveLlmProviderPriority,
   sanitizeLogError,
 } from './omnirouteClient.ts';
 import { serverConfig } from './config.ts';
@@ -556,139 +561,151 @@ async function runLlmPlannerWithBudget(
 
   const errorParts: string[] = [];
 
-  // 1. Primary Planner: Fast OmniRoute Railway (nawak-auto -> groq/openai/gpt-oss-120b, <= 5s)
-  if (serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
-    const omniOut = await callOmniRouteChatCompletion({
-      temperature: 0.15,
-      timeoutMs: serverConfig.omniRouteTimeoutMs,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are a fast JSON intent & typo-correction planner for NawakAi. Output valid JSON only.',
-        },
-        { role: 'user', content: plannerPrompt },
-      ],
-    });
-    if (omniOut.ok && omniOut.text) {
-      const parsed = parseJsonObjectSafe(omniOut.text);
-      if (parsed) {
-        return {
-          patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
-          modelUsed: omniOut.model || serverConfig.omniRouteModel,
-          errorSummary: null,
-        };
-      }
-      recordLlmDiagnosticError('omniroute', omniOut.model ?? null, null, 'INVALID_JSON_PLANNER');
-      console.warn(
-        '[reasoningEngine] OmniRoute planner returned non-JSON payload model=%s, lanjut ke Gemini API',
-        omniOut.model ?? '-'
-      );
-      errorParts.push('omniroute:INVALID_RESPONSE');
-    } else if (omniOut.errorSummary) {
-      console.warn(
-        '[reasoningEngine] OmniRoute planner gagal (%s), lanjut ke Gemini API',
-        omniOut.errorSummary
-      );
-      errorParts.push(omniOut.errorSummary);
-    }
-  } else {
-    console.warn('[reasoningEngine] OmniRoute planner dilewati (NOT_CONFIGURED), lanjut ke Gemini API');
-    errorParts.push('omniroute:NOT_CONFIGURED');
-  }
+  // Planner mengikuti prioritas router yang sama dengan chat (auto: Groq ->
+  // Gemini -> OpenRouter -> OpenAI -> OmniRoute hanya bila diaktifkan),
+  // sehingga tidak ada lagi penantian OmniRoute 503 di jalur planner.
+  const plannerMessages = [
+    {
+      role: 'system' as const,
+      content:
+        'You are a fast JSON intent & typo-correction planner for NawakAi. Output valid JSON only.',
+    },
+    { role: 'user' as const, content: plannerPrompt },
+  ];
 
-  // 2. Secondary Planner: Valid free-tier Gemini API (GEMINI_MODEL, default gemini-3.5-flash-lite)
-  if (serverConfig.geminiApiKey) {
-    const geminiCtrl = new AbortController();
-    const geminiTimer = setTimeout(() => geminiCtrl.abort(), 13000);
-    try {
-      const res = await callGeminiTextWithFallback({
-        apiKey: serverConfig.geminiApiKey,
-        prompt: plannerPrompt,
-        systemInstruction:
-          'You are a fast JSON intent & typo-correction planner for NawakAi. Respond ONLY with valid JSON.',
-        responseMimeType: 'application/json',
-        temperature: 0.15,
-        signal: geminiCtrl.signal,
-        perModelTimeoutMs: 12000,
-      });
-      const parsed = parseJsonObjectSafe(res.text);
-      if (parsed) {
-        return {
-          patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
-          modelUsed: res.model,
-          errorSummary: null,
-        };
-      }
-      recordLlmDiagnosticError('gemini-fallback', res.model, null, 'INVALID_JSON_PLANNER');
-      console.warn(
-        '[reasoningEngine] Gemini planner returned non-JSON payload model=%s, lanjut ke OpenAI API',
-        res.model
-      );
-      errorParts.push('gemini:INVALID_RESPONSE');
-    } catch (err) {
-      const status = extractHttpStatus(err);
-      const code = classifyLlmErrorCode(status, err);
-      console.warn(
-        '[reasoningEngine] Gemini planner gagal (code=%s status=%s reason=%s), lanjut ke OpenAI API',
-        code,
-        status ?? '-',
-        sanitizeLogError(err)
-      );
-      errorParts.push(`gemini:${code}`);
-    } finally {
-      clearTimeout(geminiTimer);
-    }
-  } else {
-    console.warn('[reasoningEngine] Gemini planner dilewati (NOT_CONFIGURED), lanjut ke OpenAI API');
-    errorParts.push('gemini:NOT_CONFIGURED');
-  }
+  type PlannerAttempt = () => Promise<{
+    text: string | null;
+    model: string | null;
+    errorSummary: string | null;
+    diagnosticProvider: 'groq' | 'openrouter' | 'omniroute' | 'gemini-fallback' | 'openai-fallback';
+  }>;
 
-  // 3. Tertiary Planner: Official OpenAI API (OPENAI_API_KEY -> OPENAI_MODEL, default gpt-4o-mini)
-  if (serverConfig.openaiApiKey) {
-    const openAiOut = await callOpenAiChatCompletion({
-      temperature: 0.15,
-      timeoutMs: 6000,
-      responseFormatJson: true,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are a fast JSON intent & typo-correction planner for NawakAi. Output valid JSON only.',
-        },
-        { role: 'user', content: plannerPrompt },
-      ],
-    });
-    if (openAiOut.ok && openAiOut.text) {
-      const parsed = parseJsonObjectSafe(openAiOut.text);
+  const compatibleAttempt = (
+    label: string,
+    diagnosticProvider: 'groq' | 'openrouter' | 'omniroute' | 'openai-fallback',
+    configured: boolean,
+    fallbackModel: string,
+    call: () => Promise<{ ok: boolean; text?: string; model?: string; errorSummary?: string }>
+  ): PlannerAttempt => async () => {
+    if (!configured) {
+      console.warn('[reasoningEngine] %s planner dilewati (NOT_CONFIGURED)', label);
+      return { text: null, model: null, errorSummary: `${label}:NOT_CONFIGURED`, diagnosticProvider };
+    }
+    const out = await call();
+    if (out.ok && out.text) {
+      return { text: out.text, model: out.model || fallbackModel, errorSummary: null, diagnosticProvider };
+    }
+    console.warn('[reasoningEngine] %s planner gagal (%s)', label, out.errorSummary || 'FAILED');
+    return {
+      text: null,
+      model: null,
+      errorSummary: out.errorSummary || `${label}:FAILED`,
+      diagnosticProvider,
+    };
+  };
+
+  const plannerAttempts: Record<string, PlannerAttempt> = {
+    groq: compatibleAttempt('groq', 'groq', Boolean(serverConfig.groqApiKey), serverConfig.groqModels[0], () =>
+      callGroqChatCompletion({ temperature: 0.15, timeoutMs: 8000, responseFormatJson: true, messages: plannerMessages })
+    ),
+    gemini: async () => {
+      if (!serverConfig.geminiApiKey) {
+        console.warn('[reasoningEngine] Gemini planner dilewati (NOT_CONFIGURED)');
+        return { text: null, model: null, errorSummary: 'gemini:NOT_CONFIGURED', diagnosticProvider: 'gemini-fallback' as const };
+      }
+      if (getProviderCooldownRemainingMs('gemini-fallback') > 0) {
+        return { text: null, model: null, errorSummary: 'gemini:COOLDOWN', diagnosticProvider: 'gemini-fallback' as const };
+      }
+      const geminiCtrl = new AbortController();
+      const geminiTimer = setTimeout(() => geminiCtrl.abort(), 13000);
+      try {
+        const res = await callGeminiTextWithFallback({
+          apiKey: serverConfig.geminiApiKey,
+          prompt: plannerPrompt,
+          systemInstruction:
+            'You are a fast JSON intent & typo-correction planner for NawakAi. Respond ONLY with valid JSON.',
+          responseMimeType: 'application/json',
+          temperature: 0.15,
+          signal: geminiCtrl.signal,
+          perModelTimeoutMs: 12000,
+        });
+        return { text: res.text, model: res.model, errorSummary: null, diagnosticProvider: 'gemini-fallback' as const };
+      } catch (err) {
+        const status = extractHttpStatus(err);
+        const code = classifyLlmErrorCode(status, err);
+        recordProviderFailure('gemini-fallback', status, code);
+        console.warn(
+          '[reasoningEngine] Gemini planner gagal (code=%s status=%s reason=%s)',
+          code,
+          status ?? '-',
+          sanitizeLogError(err)
+        );
+        return { text: null, model: null, errorSummary: `gemini:${code}`, diagnosticProvider: 'gemini-fallback' as const };
+      } finally {
+        clearTimeout(geminiTimer);
+      }
+    },
+    openrouter: compatibleAttempt(
+      'openrouter',
+      'openrouter',
+      Boolean(serverConfig.openRouterApiKey),
+      serverConfig.openRouterModels[0],
+      () =>
+        callOpenRouterChatCompletion({
+          temperature: 0.15,
+          timeoutMs: 10000,
+          responseFormatJson: true,
+          messages: plannerMessages,
+        })
+    ),
+    openai: compatibleAttempt(
+      'openai',
+      'openai-fallback',
+      Boolean(serverConfig.openaiApiKey),
+      serverConfig.openaiFallbackModel,
+      () =>
+        callOpenAiChatCompletion({
+          temperature: 0.15,
+          timeoutMs: 6000,
+          responseFormatJson: true,
+          messages: plannerMessages,
+        })
+    ),
+    omniroute: compatibleAttempt(
+      'omniroute',
+      'omniroute',
+      Boolean(serverConfig.omniRouteEnabled && serverConfig.omniRouteApiKey),
+      serverConfig.omniRouteModel,
+      () =>
+        callOmniRouteChatCompletion({
+          temperature: 0.15,
+          timeoutMs: serverConfig.omniRouteTimeoutMs,
+          messages: plannerMessages,
+        })
+    ),
+  };
+
+  for (const provider of resolveLlmProviderPriority()) {
+    const attempt = await plannerAttempts[provider]();
+    if (attempt.text) {
+      const parsed = parseJsonObjectSafe(attempt.text);
       if (parsed) {
         return {
           patch: normalizeParsedPlanner(parsed, fallback, input.activeSkill),
-          modelUsed: openAiOut.model || serverConfig.openaiFallbackModel,
+          modelUsed: attempt.model,
           errorSummary: null,
         };
       }
-      recordLlmDiagnosticError(
-        'openai-fallback',
-        openAiOut.model ?? null,
-        null,
-        'INVALID_JSON_PLANNER'
-      );
+      recordLlmDiagnosticError(attempt.diagnosticProvider, attempt.model, null, 'INVALID_JSON_PLANNER');
       console.warn(
-        '[reasoningEngine] OpenAI planner returned non-JSON payload model=%s, fallback ke heuristic',
-        openAiOut.model ?? '-'
+        '[reasoningEngine] %s planner returned non-JSON payload model=%s, lanjut provider berikutnya',
+        provider,
+        attempt.model ?? '-'
       );
-      errorParts.push('openai:INVALID_RESPONSE');
-    } else if (openAiOut.errorSummary) {
-      console.warn(
-        '[reasoningEngine] OpenAI planner gagal (%s), fallback ke heuristic',
-        openAiOut.errorSummary
-      );
-      errorParts.push(openAiOut.errorSummary);
+      errorParts.push(`${provider}:INVALID_RESPONSE`);
+    } else if (attempt.errorSummary) {
+      errorParts.push(attempt.errorSummary);
     }
-  } else {
-    console.warn('[reasoningEngine] OpenAI planner dilewati (NOT_CONFIGURED), fallback ke heuristic');
-    errorParts.push('openai:NOT_CONFIGURED');
   }
 
   return {
