@@ -2,7 +2,7 @@
 
 Dokumen ini mencatat capaian NawakAi yang sudah terverifikasi, per tahap. Pekerjaan yang belum selesai ada di [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md); riwayat versi lengkap ada di [CHANGELOG.md](../../CHANGELOG.md).
 
-Status saat dokumen ini diperbarui: **v0.11.49-beta / Build 82** (2026-12-24).
+Status saat dokumen ini diperbarui: **v0.11.50-beta / Build 83** (2026-12-24).
 
 ## Fondasi (Phase 0–7, selesai)
 
