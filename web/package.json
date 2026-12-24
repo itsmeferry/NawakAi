@@ -1,7 +1,7 @@
 {
   "name": "nawakai-web",
   "private": true,
-  "version": "0.11.55-beta",
+  "version": "0.11.56-beta",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
