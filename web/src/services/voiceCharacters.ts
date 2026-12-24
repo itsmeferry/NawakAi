@@ -9,6 +9,7 @@ import type { VoicePersonaId, VoicePresetId } from '../types/nawakai';
 export interface VoiceComboClient {
   rate: number;
   pitch: number;
+  pitchSemitones: number;
   volume: number;
   greeting: string;
   response: string;
@@ -60,6 +61,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     santai: {
       rate: 0.98,
       pitch: 1.02,
+      pitchSemitones: 0.3,
       volume: 0.95,
       greeting: 'Eh hai... gimana harimu sejauh ini? Ada hal yang lagi pengin kamu beresin, atau cerita dulu aja?',
       response: 'Oh iya, ide itu enak banget sih... biar nggak kewalahan, gimana kalau kita rapikan dari satu bagian kecil dulu?',
@@ -69,6 +71,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     fokus: {
       rate: 1.02,
       pitch: 1.0,
+      pitchSemitones: 0.0,
       volume: 0.98,
       greeting: 'Sip, aku siap. Mau fokus beresin apa dulu nih?',
       response: 'Oke, intinya ada dua langkah. Pertama beresin prioritas utamanya, terus kita cek ulang hasilnya biar langsung aman.',
@@ -78,6 +81,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     malam: {
       rate: 0.88,
       pitch: 0.98,
+      pitchSemitones: -0.2,
       volume: 0.82,
       greeting: 'Halo... masih belum tidur ya? Nggak apa-apa, pelan-pelan aja malam ini.',
       response: 'Hari ini sudah cukup panjang buat kamu... tarik napas sebentar ya. Kalau capek, sisanya bisa banget dilanjut besok pagi.',
@@ -89,6 +93,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     santai: {
       rate: 0.97,
       pitch: 0.96,
+      pitchSemitones: -0.7,
       volume: 0.94,
       greeting: 'Santai aja, lagi luang nih? Mau bahas apa kita sekarang?',
       response: 'Tenang, nggak seribet kelihatannya kok... sini kita urai satu-satu biar kelihatan gampangnya.',
@@ -98,6 +103,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     fokus: {
       rate: 1.0,
       pitch: 0.95,
+      pitchSemitones: -0.8,
       volume: 0.98,
       greeting: 'Siap. Sebutkan saja target utamanya, kita susun cepat.',
       response: 'Fokusnya satu dulu. Selesaikan bagian inti ini sampai beres, baru kita geser ke langkah berikutnya.',
@@ -107,6 +113,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     malam: {
       rate: 0.86,
       pitch: 0.93,
+      pitchSemitones: -1.2,
       volume: 0.8,
       greeting: 'Malam... rileks sebentar. Kamu nggak harus terus mikir keras di jam segini.',
       response: 'Letakkan dulu yang bikin berat... biarkan badanmu istirahat malam ini. Besok pikiran yang jernih akan jauh lebih membantu.',
@@ -118,6 +125,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     santai: {
       rate: 0.94,
       pitch: 0.99,
+      pitchSemitones: -0.2,
       volume: 0.9,
       greeting: 'Hai... senang dengar suaramu. Ada yang lagi kepikiran hari ini?',
       response: 'Oke... kedengarannya menarik juga. Kamu pengin kita mulai dari bagian yang paling bikin penasaran dulu?',
@@ -127,6 +135,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     fokus: {
       rate: 0.98,
       pitch: 0.98,
+      pitchSemitones: -0.3,
       volume: 0.94,
       greeting: 'Kita mulai pelan tapi pasti ya... fokus ke satu hal dulu.',
       response: 'Biar perhatianmu nggak pecah, cukup bereskan bagian ini dulu. Setelah itu aku temani lanjut ke tahap berikutnya.',
@@ -136,6 +145,7 @@ export const VOICE_COMBOS_CLIENT: Record<VoicePresetId, Record<VoicePersonaId, V
     malam: {
       rate: 0.82,
       pitch: 0.97,
+      pitchSemitones: -0.5,
       volume: 0.78,
       greeting: 'Sudah malam... nggak perlu terburu-buru. Aku di sini kalau kamu mau cerita pelan-pelan.',
       response: 'Lepas pelan-pelan ya... nggak semuanya harus selesai malam ini. Kamu sudah berusaha dengan baik hari ini.',

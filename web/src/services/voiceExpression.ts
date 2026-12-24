@@ -35,6 +35,146 @@ export interface EyeShapeSpec {
   lid?: number;
 }
 
+/** Koleksi lengkap 27 file WebP mata transparan (webp-white/) di /assets/nawak-eyes/ */
+export const NAWAK_EYE_ASSETS = [
+  '01_happy_squish.webp',
+  '02_curious_lean.webp',
+  '03_excited_tall.webp',
+  '04_cheeky_wink.webp',
+  '05_goofy_cross_eyes.webp',
+  '06_focused_squint.webp',
+  '07_dancing_happy.webp',
+  '08_alert_peek.webp',
+  '09_cozy_half_lidded.webp',
+  '10_joyful_hop.webp',
+  '11_playful_wink_tilt.webp',
+  '12_relaxed_puddle.webp',
+  '13_surprised_wide.webp',
+  '14_curious_up_peek.webp',
+  '15_proud_steady.webp',
+  '16_laughing_out_loud.webp',
+  '17_shy_bashful.webp',
+  '18_excited_diagonal_jump.webp',
+  '19_deep_thinking.webp',
+  '20_speedy_determined.webp',
+  '21_goofy_mismatched.webp',
+  '22_aha_alert.webp',
+  '23_cool_smug.webp',
+  '24_chubby_bounce.webp',
+  '25_sneaky_side_peek.webp',
+  '26_laser_focused.webp',
+  '27_blissful_smile.webp',
+] as const;
+
+export type NawakEyeFile = (typeof NAWAK_EYE_ASSETS)[number];
+
+export function nawakEyeUrl(file: NawakEyeFile): string {
+  return `/assets/nawak-eyes/${file}`;
+}
+
+/** Mapping 10 intent thought bubble -> pasangan mata WebP asli (Patched Spec v14 §7) */
+export const INTENT_EYE_MAP: Record<VoiceIntentIcon, NawakEyeFile> = {
+  ide: '22_aha_alert.webp',
+  tanya: '02_curious_lean.webp',
+  riset: '19_deep_thinking.webp',
+  musik: '07_dancing_happy.webp',
+  cuaca: '12_relaxed_puddle.webp',
+  kode: '26_laser_focused.webp',
+  gambar: '14_curious_up_peek.webp',
+  dokumen: '20_speedy_determined.webp',
+  cerita: '27_blissful_smile.webp',
+  hitung: '06_focused_squint.webp',
+};
+
+/** Mapping variasi listening, speaking, poke, dan emosi tambahan (Patched Spec v14 §6) */
+export const STATE_EYE_MAP = {
+  idle: {
+    santai: '15_proud_steady.webp' as NawakEyeFile,
+    fokus: '06_focused_squint.webp' as NawakEyeFile,
+    malam: '09_cozy_half_lidded.webp' as NawakEyeFile,
+    relaxed: '12_relaxed_puddle.webp' as NawakEyeFile,
+  },
+  listening: [
+    '02_curious_lean.webp',
+    '08_alert_peek.webp',
+    '25_sneaky_side_peek.webp',
+  ] as const,
+  speaking: {
+    santai: ['01_happy_squish.webp', '24_chubby_bounce.webp', '10_joyful_hop.webp'] as const,
+    fokus: ['20_speedy_determined.webp'] as const,
+    malam: ['27_blissful_smile.webp'] as const,
+  },
+  poke: [
+    '13_surprised_wide.webp',
+    '04_cheeky_wink.webp',
+    '16_laughing_out_loud.webp',
+  ] as const,
+  pokeWinkAlt: '11_playful_wink_tilt.webp' as NawakEyeFile,
+  excited: ['03_excited_tall.webp', '18_excited_diagonal_jump.webp'] as const,
+  shy: '17_shy_bashful.webp' as NawakEyeFile,
+  cool: '23_cool_smug.webp' as NawakEyeFile,
+  goofy: ['05_goofy_cross_eyes.webp', '21_goofy_mismatched.webp'] as const,
+} as const;
+
+export const EXPRESSION_EYE_MAP: Record<VoiceEyeExpression, NawakEyeFile> = {
+  proud: '15_proud_steady.webp',
+  blissful: '27_blissful_smile.webp',
+  curious: '02_curious_lean.webp',
+  deepThinking: '19_deep_thinking.webp',
+  happy: '01_happy_squish.webp',
+  surprised: '13_surprised_wide.webp',
+  focused: '06_focused_squint.webp',
+  cozy: '09_cozy_half_lidded.webp',
+  aha: '22_aha_alert.webp',
+  excited: '03_excited_tall.webp',
+  shy: '17_shy_bashful.webp',
+};
+
+/** Pilih file WebP mata terbaik berdasarkan state, gaya, intent, poke phase, dan variasi. */
+export function resolveNawakEyeFile(params: {
+  v14State: 'idle' | 'listening' | 'thinking' | 'speaking';
+  gaya: VoicePersonaId;
+  expression?: VoiceEyeExpression;
+  thoughtIcon?: VoiceThoughtIcon | null;
+  pokePhase?: 0 | 1 | 2 | 3;
+  idleRelaxed?: boolean;
+  isError?: boolean;
+  variantIdx?: number;
+}): NawakEyeFile {
+  const {
+    v14State,
+    gaya,
+    expression,
+    thoughtIcon,
+    pokePhase = 0,
+    idleRelaxed = false,
+    isError = false,
+    variantIdx = 0,
+  } = params;
+
+  if (pokePhase === 1) return STATE_EYE_MAP.poke[0];
+  if (pokePhase === 2) return variantIdx % 2 === 1 ? STATE_EYE_MAP.pokeWinkAlt : STATE_EYE_MAP.poke[1];
+  if (pokePhase === 3) return STATE_EYE_MAP.poke[2];
+  if (isError) return STATE_EYE_MAP.goofy[variantIdx % STATE_EYE_MAP.goofy.length];
+
+  if (v14State === 'thinking') {
+    if (thoughtIcon && thoughtIcon !== 'gear') {
+      return INTENT_EYE_MAP[thoughtIcon];
+    }
+    if (thoughtIcon === 'gear') return '26_laser_focused.webp';
+    return expression ? EXPRESSION_EYE_MAP[expression] : '19_deep_thinking.webp';
+  }
+  if (v14State === 'listening') {
+    return STATE_EYE_MAP.listening[variantIdx % STATE_EYE_MAP.listening.length];
+  }
+  if (v14State === 'speaking') {
+    const pool = STATE_EYE_MAP.speaking[gaya] ?? STATE_EYE_MAP.speaking.santai;
+    return pool[variantIdx % pool.length];
+  }
+  if (idleRelaxed) return STATE_EYE_MAP.idle.relaxed;
+  return STATE_EYE_MAP.idle[gaya] ?? STATE_EYE_MAP.idle.santai;
+}
+
 export const VOICE_PALETTES: readonly VoicePaletteId[] = [
   'ungu',
   'samudra',
@@ -137,7 +277,6 @@ export const VOICE_LISTENING_BY_LEVEL: Record<VoiceThinkingLevel, [EyeShapeSpec,
   ],
 };
 
-/** Definisi ekspresi mata dari Expression Pack v14. */
 export const VOICE_EXPR_DEFS: Record<
   VoiceEyeExpression,
   { shape: [EyeShapeSpec, EyeShapeSpec]; arc: 0 | 1 }

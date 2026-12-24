@@ -434,7 +434,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
         </button>
 
         <p id="voiceNote" className="text-[12px] leading-relaxed text-white/65 px-0.5" aria-live="polite">
-          Karakter <strong className="text-white/90">{VOICE_PRESET_LABELS[activePresetId].name} · {VOICE_PERSONAS[activeStyleId].label}</strong>: tempo {activeCombo.rate.toFixed(2)}×, pitch {activeCombo.pitch.toFixed(2)}, volume {activeCombo.volume.toFixed(2)}.{' '}
+          Karakter <strong className="text-white/90">{VOICE_PRESET_LABELS[activePresetId].name} · {VOICE_PERSONAS[activeStyleId].label}</strong>: tempo {activeCombo.rate.toFixed(2)}×, pitch {activeCombo.pitchSemitones >= 0 ? "+" : ""}{activeCombo.pitchSemitones.toFixed(1)} st, volume {activeCombo.volume.toFixed(2)}.{' '}
           Suara natural (ElevenLabs server-side) aktif otomatis bila dikonfigurasi di server.{' '}
           {hasIdDeviceVoice
             ? `Fallback suara Bahasa Indonesia terdeteksi${detectedIdVoice ? ` (${detectedIdVoice.name})` : ''}.`
@@ -492,7 +492,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
         <strong className="text-white">{thinkingLabels[activeThinkingLevel]}</strong> ·{' '}
         <strong className="text-white">{VOICE_PERSONAS[activeStyleId].label}</strong> · Suara{' '}
         <strong className="text-white">{VOICE_PRESET_LABELS[activePresetId].name}</strong> (tempo{' '}
-        {activeCombo.rate.toFixed(2)}× · pitch {activeCombo.pitch.toFixed(2)} · volume{' '}
+        {activeCombo.rate.toFixed(2)}× · {activeCombo.pitchSemitones >= 0 ? "+" : ""}{activeCombo.pitchSemitones.toFixed(1)} st · volume{' '}
         {activeCombo.volume.toFixed(2)}) · Aktivasi{' '}
         <strong className="text-white">{activationLabel}</strong>
       </p>

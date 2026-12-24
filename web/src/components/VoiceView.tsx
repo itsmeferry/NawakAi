@@ -885,6 +885,8 @@ export const VoiceView: React.FC = () => {
 
   const handleStartLiveCall = () => {
     void triggerHapticLight(reducedMotion);
+    composerTextareaRef.current?.blur();
+    setComposerOpen(false);
     setSessionSeconds(0);
     setLivePhase('connecting');
     setHandsFreeMode(true);
@@ -916,6 +918,9 @@ export const VoiceView: React.FC = () => {
     const summary = `Frame kamera terpasang (${file.name}, ${Math.max(1, Math.round(file.size / 1024))} KB). Jawab dengan konteks visual kamera pengguna secara alami.`;
     setCameraAttachment({ name: file.name, previewUrl, summary });
     setCameraModalOpen(false);
+    if ((voiceState === 'IDLE' || voiceState === 'ERROR') && !sessionActive) {
+      setComposerOpen(true);
+    }
     flashInlineFeedback(isEn ? 'Camera frame ready for Live Audio.' : 'Frame kamera siap dibahas di Audio Live.');
   };
 
@@ -930,6 +935,8 @@ export const VoiceView: React.FC = () => {
         : 'Lihat frame kamera yang baru saya bagikan dan berikan tanggapan singkat.');
     setComposerInput('');
     resetComposerTextareaHeight(composerTextareaRef.current);
+    composerTextareaRef.current?.blur();
+    setComposerOpen(false);
     cancelDictation();
     void triggerHapticLight(reducedMotion);
     void processVoiceQuery(promptToSend, cameraAttachment?.summary);
@@ -1089,6 +1096,14 @@ export const VoiceView: React.FC = () => {
       ? thinkingStep.label.toUpperCase()
       : 'KAMU'
     : 'NAWAKAI';
+  // Patched Spec §5.2: .nv14-text-row auto-hides whenever mic/session is active or state !== idle
+  const isTextRowOpen = composerOpen && v14RootState === 'idle' && !sessionActive;
+  useEffect(() => {
+    if (v14RootState !== 'idle' || sessionActive) {
+      composerTextareaRef.current?.blur();
+      setComposerOpen(false);
+    }
+  }, [v14RootState, sessionActive]);
   const thinkingLevelLabel = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High' }[activeThinkingLevel];
 
   useLayoutEffect(() => {
@@ -1121,12 +1136,13 @@ export const VoiceView: React.FC = () => {
     <div
       data-palette={activeVoicePalette}
       data-state={v14RootState}
+      data-session={sessionActive ? 'on' : 'off'}
       data-thinking={activeThinkingLevel}
       data-theme-mode={isDarkSurface ? 'dark' : 'light'}
       style={{
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px))',
       }}
-      className={`nv14-root flex-1 min-h-0 flex flex-col justify-between relative overflow-hidden${composerOpen || cameraAttachment ? ' text-open' : ''}`}
+      className={`nv14-root flex-1 min-h-0 flex flex-col justify-between relative overflow-hidden${isTextRowOpen ? ' text-open' : ''}`}
     >
       {/* Mockup v14 ambient dome & lighten layers */}
       <div className="nv14-dome" aria-hidden="true" />
@@ -1385,6 +1401,7 @@ export const VoiceView: React.FC = () => {
                 thinkingStep={voiceState === 'THINKING' || voiceState === 'WORKING' ? thinkingStep : null}
                 thinkingSide={thinkingSide}
                 thinkingLevel={activeThinkingLevel}
+                isError={voiceState === 'ERROR'}
               />
             </div>
               {/* Action Card if triggered */}
@@ -1713,44 +1730,49 @@ export const VoiceView: React.FC = () => {
             </div>
           )}
 
-          {(composerOpen || cameraAttachment) && (
-            <form onSubmit={handleSendComposer} className="nv14-text-row">
-              <button
-                type="button"
-                onClick={() => setCameraModalOpen(true)}
-                aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
-                className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 text-white/75 hover:text-white touch-manipulation"
-              >
-                <Camera className="w-[18px] h-[18px]" />
-              </button>
-              <textarea
-                ref={composerTextareaRef}
-                rows={1}
-                enterKeyHint="enter"
-                value={composerInput}
-                onChange={(e) => setComposerInput(e.target.value)}
-                onKeyDown={(e) =>
-                  handleComposerKeyDown(e, () => handleSendComposer(), settings.enterToSend)
-                }
-                placeholder={
-                  isEn
-                    ? 'Write a message for NawakVoice…'
-                    : 'Tulis pesan untuk NawakVoice…'
-                }
-                aria-label={t.voicePlaceholder}
-                style={{ height: '38px' }}
-                className="resize-none min-h-[38px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere]"
-              />
-              <button
-                type="submit"
-                disabled={!composerInput.trim() && !cameraAttachment}
-                aria-label={t.sendLabel}
-                className="nv14-send-btn touch-manipulation"
-              >
-                <ArrowUp className="w-[18px] h-[18px]" />
-              </button>
-            </form>
-          )}
+          <form
+            onSubmit={handleSendComposer}
+            className={`nv14-text-row${isTextRowOpen ? '' : ' is-hidden'}`}
+            aria-hidden={!isTextRowOpen}
+          >
+            <button
+              type="button"
+              tabIndex={isTextRowOpen ? 0 : -1}
+              onClick={() => setCameraModalOpen(true)}
+              aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 text-white/75 hover:text-white touch-manipulation"
+            >
+              <Camera className="w-[18px] h-[18px]" />
+            </button>
+            <textarea
+              ref={composerTextareaRef}
+              rows={1}
+              tabIndex={isTextRowOpen ? 0 : -1}
+              enterKeyHint="enter"
+              value={composerInput}
+              onChange={(e) => setComposerInput(e.target.value)}
+              onKeyDown={(e) =>
+                handleComposerKeyDown(e, () => handleSendComposer(), settings.enterToSend)
+              }
+              placeholder={
+                isEn
+                  ? 'Write a message for NawakVoice…'
+                  : 'Tulis pesan untuk NawakVoice…'
+              }
+              aria-label={t.voicePlaceholder}
+              style={{ height: '38px' }}
+              className="resize-none min-h-[38px] max-h-[120px] overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere]"
+            />
+            <button
+              type="submit"
+              tabIndex={isTextRowOpen ? 0 : -1}
+              disabled={!composerInput.trim() && !cameraAttachment}
+              aria-label={t.sendLabel}
+              className="nv14-send-btn touch-manipulation"
+            >
+              <ArrowUp className="w-[18px] h-[18px]" />
+            </button>
+          </form>
           <div className="nv14-voice-wrap">
             <div
               className="nv14-voice-dock"
@@ -1760,11 +1782,29 @@ export const VoiceView: React.FC = () => {
               <button
                 type="button"
                 className="nv14-dock-btn kb touch-manipulation"
-                onClick={() => { void triggerHapticLight(reducedMotion); setComposerOpen((v) => !v); }}
+                onClick={() => {
+                  void triggerHapticLight(reducedMotion);
+                  if (sessionActive || v14RootState !== 'idle') {
+                    handleEndSession();
+                    setComposerOpen(true);
+                    window.setTimeout(() => composerTextareaRef.current?.focus(), 140);
+                    return;
+                  }
+                  setComposerOpen((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      window.setTimeout(() => composerTextareaRef.current?.focus(), 120);
+                    } else {
+                      composerTextareaRef.current?.blur();
+                    }
+                    return next;
+                  });
+                }}
                 aria-label={isEn ? 'Type message' : 'Ketik pesan'}
+                aria-pressed={isTextRowOpen}
                 title={isEn ? 'Type message' : 'Ketik pesan'}
-                tabIndex={sessionActive && controlsVisible ? 0 : -1}
-                aria-hidden={!(sessionActive && controlsVisible)}
+                tabIndex={!sessionActive || controlsVisible ? 0 : -1}
+                aria-hidden={sessionActive && !controlsVisible}
               >
                 <Keyboard className="w-5 h-5" />
               </button>

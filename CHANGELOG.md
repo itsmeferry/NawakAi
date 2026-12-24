@@ -25,6 +25,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.55-beta] - 2026-12-24
+
+- **Build Code**: `88`
+- **NawakVoice v14 Patched (Spec Terkunci)**:
+  - **Hapus Pill `.nv14-speaker-label`**: Label pembicara (`NAWAKAI` / `KAMU`) kini berupa teks dinamis uppercase bersih tanpa border, background pill, box-shadow, atau titik dot (`::before`).
+  - **Auto-Hide `.nv14-text-row` Mengikuti Status Mic**: Kotak ketik otomatis tersembunyi (`opacity: 0`, `max-height: 0`, `pointer-events: none`, `blur()`, `tabIndex={-1}`) saat mic/sesi aktif atau state berada di `listening`, `thinking`, maupun `speaking`. Hanya terbuka saat `idle` ketika tombol keyboard ditekan, dan menutup otomatis saat mic diaktifkan atau pesan dikirim.
+  - **27 Mata Asli WebP Transparan (`webp-white/`)**: Menambahkan 27 aset mata asli ke `web/public/assets/nawak-eyes/`, menonaktifkan rendering CSS `.nv14-eye-capsule` / `.nv14-eye-arc`, dan menggantinya dengan `<img className="nv14-real-eye-img" />` lengkap dengan preloading, fisika lean/gaze/breath/kedip cepat (`scaleY(0.07)`), variasi `idle`/`relaxed`/`listening`/`speaking`, reaksi *poke* 3 tahap, serta status error ringan.
+  - **10 Thought Bubble SVG Intent & 9 Karakter Suara**: Menyelaraskan ikon SVG `cuaca` (awan + matahari) dan `cerita` (buku terbuka) beserta pasangan WebP untuk seluruh 10 intent, serta menambahkan metadata `pitchSemitones` exact untuk 9 kombinasi karakter suara (`Nadia`/`Arga`/`Sena` × `Santai`/`Fokus`/`Malam`).
+
 ## [0.11.54-beta] - 2026-12-24
 - **Build Code**: `87`
 - **Redesign NawakVoice Mockup v14 (Parity 100%)**:

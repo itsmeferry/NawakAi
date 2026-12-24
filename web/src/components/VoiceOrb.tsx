@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type {
   VoicePersonaId,
@@ -6,13 +6,11 @@ import type {
   VoiceThinkingLevel,
 } from '../types/nawakai';
 import {
-  GAYA_BASE_SHAPES,
+  NAWAK_EYE_ASSETS,
   VOICE_DART_MS_BY_LEVEL,
-  VOICE_EXPR_DEFS,
-  VOICE_IDLE_LEVEL_SQUINT,
-  VOICE_LISTENING_BY_LEVEL,
   VOICE_SPEAK_BOUNCE_BY_LEVEL,
-  type EyeShapeSpec,
+  nawakEyeUrl,
+  resolveNawakEyeFile,
   type ThinkingStep,
   type VoiceEyeExpression,
   type VoiceThoughtIcon,
@@ -31,6 +29,7 @@ export interface VoiceOrbProps {
   thinkingStep?: ThinkingStep | null;
   thinkingSide?: 'left' | 'right';
   thinkingLevel?: VoiceThinkingLevel;
+  isError?: boolean;
 }
 
 interface SpringState {
@@ -73,7 +72,7 @@ function renderThoughtIconSvg(icon: VoiceThoughtIcon): React.ReactNode {
         <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <g className="qmark">
             <path d="M15 17a9 9 0 0 1 18 1c0 6-9 7-9 13" />
-            <circle cx="24" cy="39" r="2.2" fill="currentColor" stroke="none" />
+            <circle cx="24" cy="40" r="2.2" fill="currentColor" stroke="none" />
           </g>
         </svg>
       );
@@ -98,11 +97,18 @@ function renderThoughtIconSvg(icon: VoiceThoughtIcon): React.ReactNode {
       );
     case 'cuaca':
       return (
-        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <g className="rays">
-            <path d="M24 5v5M24 38v5M5 24h5M38 24h5M10.5 10.5l3.5 3.5M34 34l3.5 3.5M37.5 10.5L34 14M14 34l-3.5 3.5" />
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <g className="sun-peek">
+            <circle cx="18" cy="18" r="6" fill="currentColor" fillOpacity="0.16" />
+            <path d="M18 6v3M7 18h3M10.2 10.2l2.1 2.1M25.8 10.2l-2.1 2.1" />
           </g>
-          <circle cx="24" cy="24" r="9" fill="currentColor" fillOpacity="0.18" />
+          <path
+            className="cloud"
+            d="M16 37h19a7 7 0 0 0 1.4-13.86A10 10 0 0 0 17.3 20.5a6.8 6.8 0 0 0-1.3 13.5"
+            fill="currentColor"
+            fillOpacity="0.14"
+          />
+          <path className="cloud" d="M16 37a7 7 0 0 1-.6-13.97" />
         </svg>
       );
     case 'kode':
@@ -132,8 +138,20 @@ function renderThoughtIconSvg(icon: VoiceThoughtIcon): React.ReactNode {
       );
     case 'cerita':
       return (
-        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path className="heart" d="M24 41S7 30.5 7 18.6A8.6 8.6 0 0 1 24 13a8.6 8.6 0 0 1 17 5.6C41 30.5 24 41 24 41z" fill="currentColor" fillOpacity="0.22" />
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path
+            className="book-page"
+            d="M24 13c-3.5-2.6-8.6-3.4-14.5-2.2A2.5 2.5 0 0 0 7.5 13v22.5a2 2 0 0 0 2.4 2c5.4-1 10.2-.1 14.1 2.5"
+            fill="currentColor"
+            fillOpacity="0.14"
+          />
+          <path
+            className="book-page"
+            d="M24 13c3.5-2.6 8.6-3.4 14.5-2.2a2.5 2.5 0 0 1 2 2.2v22.5a2 2 0 0 1-2.4 2c-5.4-1-10.2-.1-14.1 2.5"
+            fill="currentColor"
+            fillOpacity="0.14"
+          />
+          <path d="M24 13v27" />
         </svg>
       );
     case 'hitung':
@@ -170,10 +188,12 @@ function simulatedVoiceAmp(tMs: number, mode: 'speaking' | 'listening'): number 
   return Math.min(1, Math.max(0, syllable * texture * gate * 1.25));
 }
 
+const IDLE_RELAX_MS = 18_000;
+
 /**
- * Mata maskot NawakVoice v14 — 100% identik dengan NawakVoice-Mockup-v14:
- * halo + ring1 + ring2 + orbit + 6 sparkle + eyeShadow + thoughtBubble
- * + hierarki spring-physics eyesLean -> eyesGaze -> eyesBounce -> capsules/arcs.
+ * Mata maskot NawakVoice v14 Patched:
+ * halo + ring1 + ring2 + orbit + 6 sparkle + eyeShadow + thoughtBubble (10 SVG intent)
+ * + 27 aset WebP mata transparan asli (webp-white/) dengan fisika spring lean/gaze/breath/blink.
  */
 export const VoiceOrb: React.FC<VoiceOrbProps> = ({
   state,
@@ -186,6 +206,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
   thinkingStep = null,
   thinkingSide = 'right',
   thinkingLevel = 'minimal',
+  isError = false,
 }) => {
   const { reducedMotion } = useApp();
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -196,14 +217,70 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
   const eyesLeanRef = useRef<HTMLDivElement | null>(null);
   const eyesGazeRef = useRef<HTMLDivElement | null>(null);
   const eyesBounceRef = useRef<HTMLDivElement | null>(null);
-  const eyeRefs = useRef<[HTMLDivElement | null, HTMLDivElement | null]>([null, null]);
-  const capRefs = useRef<[HTMLDivElement | null, HTMLDivElement | null]>([null, null]);
-  const arcRefs = useRef<[SVGSVGElement | null, SVGSVGElement | null]>([null, null]);
+  const realEyeWrapRef = useRef<HTMLDivElement | null>(null);
   const sparkleRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const thoughtRef = useRef<HTMLDivElement | null>(null);
 
+  const v14State = mapStateToV14(state);
+  const effectiveIsError = isError || state === 'ERROR';
+
+  const [pokePhase, setPokePhase] = useState<0 | 1 | 2 | 3>(0);
+  const [pokeCount, setPokeCount] = useState(0);
+  const [idleRelaxed, setIdleRelaxed] = useState(false);
+  const [variantIdx, setVariantIdx] = useState(0);
+
+  const pokeTimersRef = useRef<number[]>([]);
+  const idleTimerRef = useRef<number | null>(null);
+
+  // Preload all 27 transparent WebP eye assets once for zero-flicker swaps
+  useEffect(() => {
+    const preloaded: HTMLImageElement[] = [];
+    for (const file of NAWAK_EYE_ASSETS) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = nawakEyeUrl(file);
+      preloaded.push(img);
+    }
+    return () => {
+      preloaded.length = 0;
+    };
+  }, []);
+
+  // Track long idle state -> switch smoothly to 12_relaxed_puddle.webp
+  useEffect(() => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+    if (v14State !== 'idle' || pokePhase !== 0 || effectiveIsError) {
+      setIdleRelaxed(false);
+      return;
+    }
+    idleTimerRef.current = window.setTimeout(() => {
+      setIdleRelaxed(true);
+    }, IDLE_RELAX_MS);
+    return () => {
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
+    };
+  }, [v14State, pokePhase, effectiveIsError, personaId]);
+
+  // Subtle expression cycling during listening (02/08/25) & speaking santai (01/24/10)
+  useEffect(() => {
+    if (reducedMotion || (v14State !== 'listening' && v14State !== 'speaking')) {
+      setVariantIdx(0);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setVariantIdx((v) => v + 1);
+    }, 3200);
+    return () => window.clearInterval(id);
+  }, [v14State, reducedMotion]);
+
   const propsRef = useRef({
-    v14State: mapStateToV14(state),
+    v14State,
     personaId,
     audioLevel,
     expression,
@@ -211,9 +288,10 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     thinkingSide,
     thinkingLevel,
     reducedMotion,
+    pokePhase,
   });
   propsRef.current = {
-    v14State: mapStateToV14(state),
+    v14State,
     personaId,
     audioLevel,
     expression,
@@ -221,6 +299,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     thinkingSide,
     thinkingLevel,
     reducedMotion,
+    pokePhase,
   };
 
   const simRef = useRef({
@@ -230,11 +309,6 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     leanScale: makeSpring(1),
     squashX: makeSpring(1),
     squashY: makeSpring(1),
-    eyeScale: [
-      { sx: makeSpring(1), sy: makeSpring(1), rot: makeSpring(0), ty: makeSpring(0), lid: makeSpring(0) },
-      { sx: makeSpring(1), sy: makeSpring(1), rot: makeSpring(0), ty: makeSpring(0), lid: makeSpring(0) },
-    ],
-    arcMix: makeSpring(0),
     amp: 0,
     ampSlow: 0,
     pointer: null as { x: number; y: number } | null,
@@ -246,16 +320,16 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     dartAt: 0,
     nodAt: 0,
     nodStart: -1e9,
-    pokePhase: 0,
+    pokePhase: 0 as 0 | 1 | 2 | 3,
     sparkleEnergy: 0,
-    nextSmileAt: 0,
-    smileUntil: 0,
     blinkStart: -1e9,
     blinkDur: 240,
     nextBlinkAt: 0,
     doubleBlink: false,
-    timers: [] as number[],
   });
+
+  // Keep simRef pokePhase synchronized
+  simRef.current.pokePhase = pokePhase;
 
   // Trigger quick thought bubble pop animation on step change
   useEffect(() => {
@@ -281,7 +355,6 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
   useEffect(() => {
     const sim = simRef.current;
     const now = performance.now();
-    sim.nextSmileAt = now + 5200;
     sim.nextBlinkAt = now + 1400;
     if (reducedMotion) return;
     const t1 = window.setTimeout(() => {
@@ -326,15 +399,15 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     };
   }, []);
 
-  // Main 60/120Hz rAF spring loop
+  // Main 60/120Hz rAF spring loop (GPU-only transform + opacity)
   useEffect(() => {
     const sim = simRef.current;
     let raf = 0;
     let lastT = performance.now();
 
-    const startBlink = (isDouble: boolean, v14State: string) => {
+    const startBlink = (isDouble: boolean, curState: string) => {
       sim.blinkStart = performance.now();
-      sim.blinkDur = v14State === 'thinking' ? 360 : 250;
+      sim.blinkDur = curState === 'thinking' ? 340 : 230;
       sim.doubleBlink = isDouble;
     };
 
@@ -353,28 +426,37 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       const dt = Math.min(0.033, Math.max(0.001, (t - lastT) / 1000));
       lastT = t;
       const s = t / 1000;
-      const { v14State, personaId: gaya, audioLevel: liveAmp, expression: exprOverride, thinkingSide: side, thinkingLevel: level, reducedMotion: reduced } = p;
+      const {
+        v14State: curState,
+        personaId: gaya,
+        audioLevel: liveAmp,
+        thinkingSide: side,
+        thinkingLevel: level,
+        reducedMotion: reduced,
+        pokePhase: curPoke,
+      } = p;
 
       // Amplitude (attack fast, release smooth)
       let ampTarget = 0;
-      if (!reduced && v14State === 'listening') {
+      if (!reduced && curState === 'listening') {
         ampTarget = Math.max(liveAmp * 0.95, simulatedVoiceAmp(t, 'listening') * 0.48);
-      } else if (!reduced && v14State === 'speaking') {
+      } else if (!reduced && curState === 'speaking') {
         ampTarget = Math.max(liveAmp, simulatedVoiceAmp(t, 'speaking') * 0.85);
       }
       ampTarget = Math.min(1, ampTarget);
       sim.amp += (ampTarget - sim.amp) * (ampTarget > sim.amp ? 0.42 : 0.14);
       sim.ampSlow += (sim.amp - sim.ampSlow) * 0.055;
 
-      // Blink scheduling
-      if (!reduced && t > sim.nextBlinkAt && v14State !== 'speaking' && sim.pokePhase === 0) {
-        startBlink(Math.random() < 0.26, v14State);
-        sim.nextBlinkAt = t + 2100 + Math.random() * 2600;
+      // Fast blink scheduling (scaleY down to 0.07)
+      if (!reduced && t > sim.nextBlinkAt && curPoke === 0) {
+        startBlink(Math.random() < 0.24, curState);
+        sim.nextBlinkAt =
+          t + (curState === 'speaking' ? 2800 : 2100) + Math.random() * 2500;
       }
-      const blinkValue = blinkAt(t);
+      const blinkValue = reduced ? 1 : blinkAt(t);
       if (sim.doubleBlink && t - sim.blinkStart > sim.blinkDur + 90) {
         sim.doubleBlink = false;
-        startBlink(false, v14State);
+        startBlink(false, curState);
       }
 
       // Gaze target
@@ -388,14 +470,14 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       } else if (sim.gazeOverride && t < sim.gazeOverrideUntil) {
         gx = sim.gazeOverride.x;
         gy = sim.gazeOverride.y;
-        gazeStiff = 170;
+        gazeStiff = 140;
         gazeDamp = 17;
-      } else if (v14State === 'thinking') {
+      } else if (curState === 'thinking') {
         if (t > sim.dartAt) {
           const dartMs = VOICE_DART_MS_BY_LEVEL[level] ?? 600;
           sim.dartAt = t + dartMs + Math.random() * (dartMs * 0.65);
           const dir = side === 'right' ? 1 : -1;
-          sim.dart = { x: dir * (13 + Math.random() * 6), y: -15 - Math.random() * 5 };
+          sim.dart = { x: dir * (13 + Math.random() * 6), y: -12 - Math.random() * 5 };
         }
         gx = sim.dart.x;
         gy = sim.dart.y;
@@ -406,13 +488,13 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         gy = sim.pointer.y * 10;
         gazeStiff = 110;
         gazeDamp = 16;
-      } else if (v14State === 'idle' || v14State === 'listening') {
+      } else if (curState === 'idle' || curState === 'listening') {
         if (t > sim.wanderAt) {
-          sim.wanderAt = t + 1500 + Math.random() * 1900;
+          sim.wanderAt = t + 1600 + Math.random() * 2000;
           sim.wander =
-            Math.random() < 0.3
+            Math.random() < 0.34
               ? { x: 0, y: 0 }
-              : { x: (Math.random() - 0.5) * 24, y: (Math.random() - 0.5) * 13 };
+              : { x: (Math.random() - 0.5) * 20, y: (Math.random() - 0.5) * 11 };
         }
         gx = sim.wander.x;
         gy = sim.wander.y;
@@ -421,7 +503,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       }
 
       let nodY = 0;
-      if (!reduced && v14State === 'listening') {
+      if (!reduced && curState === 'listening') {
         if (t > sim.nodAt) {
           sim.nodAt = t + 2400 + Math.random() * 1800;
           sim.nodStart = t;
@@ -429,96 +511,54 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         const np = (t - sim.nodStart) / 520;
         if (np >= 0 && np <= 1) nodY = Math.sin(np * Math.PI * 2) * 5.5 * (1 - np * 0.4);
       }
+
       stepSpring(sim.gazeX, gx, gazeStiff, gazeDamp, dt);
       stepSpring(sim.gazeY, gy, gazeStiff, gazeDamp, dt);
 
-      // Lean toward pointer / state
+      // Lean toward pointer / state / poke
       let leanTarget = 0;
       let scaleTarget = 1;
       if (!reduced && sim.pointer) leanTarget = sim.pointer.x * 5.5;
-      if (v14State === 'thinking' && !reduced) {
+      if (curState === 'thinking' && !reduced) {
         const leanAmp = level === 'high' ? 4.2 : level === 'medium' ? 3.2 : level === 'minimal' ? 1.2 : 2.4;
         const dir = side === 'right' ? 1 : -1;
         leanTarget += dir * (leanAmp * 0.7 + Math.sin(s * (level === 'high' ? 2.1 : 1.35)) * leanAmp * 0.55);
       }
-      if (v14State === 'listening' && !reduced) leanTarget += -3;
-      if (v14State === 'listening') scaleTarget = 1.055 + sim.amp * 0.045;
-      if (sim.pokePhase === 1) scaleTarget = 1.1;
+      if (curState === 'listening' && !reduced) leanTarget += -2.8;
+      if (curState === 'listening') scaleTarget = 1.05 + sim.amp * 0.045;
+      if (curState === 'speaking') scaleTarget = 1.02 + sim.amp * 0.055;
+      if (curPoke === 1) scaleTarget = 1.1;
+      else if (curPoke === 2) leanTarget += 6;
+      else if (curPoke === 3) scaleTarget = 1.07;
+
       stepSpring(sim.leanRot, leanTarget, 70, 13, dt);
       stepSpring(sim.leanScale, scaleTarget, 110, 14, dt);
       stepSpring(sim.squashX, 1, 190, 15, dt);
       stepSpring(sim.squashY, 1, 190, 15, dt);
-
-      // Eye shape morph
-      let shape: [EyeShapeSpec, EyeShapeSpec] = GAYA_BASE_SHAPES.santai;
-      let arcTarget = v14State === 'speaking' ? 1 : 0;
-
-      if (v14State === 'thinking') {
-        const def = exprOverride ? VOICE_EXPR_DEFS[exprOverride] : VOICE_EXPR_DEFS.deepThinking;
-        shape = def.shape;
-        arcTarget = def.arc;
-      } else if (v14State === 'listening') {
-        shape = VOICE_LISTENING_BY_LEVEL[level] ?? VOICE_EXPR_DEFS.curious.shape;
-        arcTarget = 0;
-      } else if (v14State === 'speaking') {
-        shape = VOICE_EXPR_DEFS.happy.shape;
-        arcTarget = 1;
-      } else if (v14State === 'idle' && sim.pokePhase === 0) {
-        const base = GAYA_BASE_SHAPES[gaya] ?? GAYA_BASE_SHAPES.santai;
-        const squint = VOICE_IDLE_LEVEL_SQUINT[level] ?? 1;
-        const inward = level === 'high' ? 4 : level === 'medium' ? 2 : 0;
-        shape = [
-          { sx: base[0].sx, sy: base[0].sy * squint, rot: base[0].rot + inward, ty: base[0].ty || 0, lid: base[0].lid || 0 },
-          { sx: base[1].sx, sy: base[1].sy * squint, rot: base[1].rot - inward, ty: base[1].ty || 0, lid: base[1].lid || 0 },
-        ];
-        if (!reduced && gaya !== 'fokus') {
-          if (t > sim.nextSmileAt) {
-            sim.smileUntil = t + (gaya === 'malam' ? 1500 : 1000);
-            sim.nextSmileAt = t + (gaya === 'malam' ? 9000 : 6500) + Math.random() * 4500;
-          }
-          if (t < sim.smileUntil) arcTarget = 1;
-        }
-      }
-
-      if (sim.pokePhase === 1) {
-        shape = VOICE_EXPR_DEFS.surprised.shape;
-        arcTarget = 0;
-      } else if (sim.pokePhase === 2) {
-        arcTarget = 1;
-      }
-
-      const stiff = sim.pokePhase === 1 ? 300 : 96;
-      for (let i = 0; i < 2; i++) {
-        stepSpring(sim.eyeScale[i].sx, shape[i].sx, stiff, 15, dt);
-        stepSpring(sim.eyeScale[i].sy, shape[i].sy, stiff, 15, dt);
-        stepSpring(sim.eyeScale[i].rot, shape[i].rot, 84, 14, dt);
-        stepSpring(sim.eyeScale[i].ty, shape[i].ty || 0, 96, 15, dt);
-        stepSpring(sim.eyeScale[i].lid, shape[i].lid || 0, 96, 15, dt);
-      }
-      stepSpring(sim.arcMix, arcTarget, 150, 17, dt);
-      const arc = Math.max(0, Math.min(1, sim.arcMix.x));
 
       // Breathing & bounce
       let breathY = 0;
       let breathScale = 1;
       let bounceY = 0;
       if (!reduced) {
-        if (v14State === 'idle') {
+        if (curState === 'idle') {
           breathY = Math.sin(s * 1.65) * 5;
-          breathScale = 1 + Math.sin(s * 1.65) * 0.014;
+          breathScale = 1 + Math.sin(s * 1.65) * 0.015;
         }
-        if (v14State === 'listening') bounceY = -sim.amp * 7 + nodY;
-        if (v14State === 'speaking') {
+        if (curState === 'listening') bounceY = -sim.amp * 7 + nodY;
+        if (curState === 'speaking') {
           const gayaEnergy = gaya === 'fokus' ? 0.5 : gaya === 'malam' ? 0.32 : 1;
-          bounceY = (-sim.amp * 17 + Math.sin(s * 6.2) * 2.2) * gayaEnergy * (VOICE_SPEAK_BOUNCE_BY_LEVEL[level] ?? 1);
+          bounceY =
+            (-sim.amp * 15 + Math.sin(s * 6.2) * 2.2) *
+            gayaEnergy *
+            (VOICE_SPEAK_BOUNCE_BY_LEVEL[level] ?? 1);
         }
-        if (v14State === 'thinking') {
+        if (curState === 'thinking') {
           const thinkTempo = level === 'high' ? 2.4 : level === 'medium' ? 1.8 : 1.35;
           breathY = Math.sin(s * thinkTempo + 1) * (level === 'minimal' ? 2.5 : 4);
         }
-        if (sim.pokePhase === 2) {
-          bounceY += -Math.abs(Math.sin(s * 11)) * 13;
-        }
+        if (curPoke === 1) bounceY += -10;
+        else if (curPoke === 3) bounceY += -Math.abs(Math.sin(s * 12)) * 12;
       }
 
       // Apply transforms (GPU-only)
@@ -534,26 +574,10 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         eyesBounceRef.current.style.transform =
           `translate3d(0,${(breathY + bounceY).toFixed(2)}px,0)`;
       }
-
-      for (let j = 0; j < 2; j++) {
-        const blinkSquash = 1 - (1 - blinkValue) * (1 - arc);
-        const eyeEl = eyeRefs.current[j];
-        const capEl = capRefs.current[j];
-        const arcEl = arcRefs.current[j];
-        if (eyeEl) {
-          eyeEl.style.transform =
-            `translateY(${sim.eyeScale[j].ty.x.toFixed(2)}px) rotate(${sim.eyeScale[j].rot.x.toFixed(2)}deg) scale(${(sim.eyeScale[j].sx.x * (1 + (1 - blinkSquash) * 0.07)).toFixed(4)},${(sim.eyeScale[j].sy.x * blinkSquash).toFixed(4)})`;
-        }
-        if (capEl) {
-          capEl.style.opacity = (1 - arc).toFixed(3);
-          capEl.style.transform = `scaleY(${(1 - arc * 0.45).toFixed(3)})`;
-          const lidPct = Math.max(0, Math.min(0.6, sim.eyeScale[j].lid.x)) * 100;
-          capEl.style.clipPath = lidPct > 0.5 ? `inset(${lidPct.toFixed(1)}% 0 0 0)` : '';
-        }
-        if (arcEl) {
-          arcEl.style.opacity = arc.toFixed(3);
-          arcEl.style.transform = `translate(-50%,-50%) scale(${(0.55 + arc * 0.45 + sim.amp * 0.07).toFixed(3)})`;
-        }
+      if (realEyeWrapRef.current) {
+        const sx = 1 + (1 - blinkValue) * 0.04;
+        const sy = blinkValue;
+        realEyeWrapRef.current.style.transform = `scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
       }
 
       // Halo, rings & shadow ride the voice amplitude
@@ -578,7 +602,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
 
       // Sparkles: speaking shimmer + poke burst
       sim.sparkleEnergy = Math.max(0, sim.sparkleEnergy - dt * 0.85);
-      const sparkleBase = v14State === 'speaking' && !reduced ? sim.amp * 0.85 : 0;
+      const sparkleBase = curState === 'speaking' && !reduced ? sim.amp * 0.85 : 0;
       for (let k = 0; k < 6; k++) {
         const el = sparkleRefs.current[k];
         if (!el) continue;
@@ -594,8 +618,8 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     raf = window.requestAnimationFrame(loop);
     return () => {
       window.cancelAnimationFrame(raf);
-      sim.timers.forEach((id) => window.clearTimeout(id));
-      sim.timers = [];
+      pokeTimersRef.current.forEach((id) => window.clearTimeout(id));
+      pokeTimersRef.current = [];
     };
   }, []);
 
@@ -616,34 +640,67 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         sim.leanRot.v += px * 14;
       }
     }
-    const v14State = propsRef.current.v14State;
+    setIdleRelaxed(false);
     if (v14State === 'idle' || v14State === 'listening') {
-      sim.pokePhase = 1;
+      pokeTimersRef.current.forEach((id) => window.clearTimeout(id));
+      pokeTimersRef.current = [];
+      setPokeCount((c) => c + 1);
+      setPokePhase(1);
       sim.sparkleEnergy = 1;
       sim.gazeOverride = { x: lookX, y: lookY };
-      sim.gazeOverrideUntil = performance.now() + 1100;
+      sim.gazeOverrideUntil = performance.now() + 1350;
       sim.leanScale.v += 2.6;
       const t1 = window.setTimeout(() => {
-        sim.pokePhase = 2;
+        setPokePhase(2);
         sim.sparkleEnergy = Math.max(sim.sparkleEnergy, 0.9);
       }, 240);
       const t2 = window.setTimeout(() => {
-        sim.pokePhase = 0;
-      }, 1040);
-      sim.timers.push(t1, t2);
+        setPokePhase(3);
+        sim.sparkleEnergy = 1;
+      }, 780);
+      const t3 = window.setTimeout(() => {
+        setPokePhase(0);
+      }, 1380);
+      pokeTimersRef.current.push(t1, t2, t3);
     }
   };
 
-  const v14State = mapStateToV14(state);
   const thoughtIconKey: VoiceThoughtIcon = thinkingStep?.icon ?? 'ide';
   const thoughtDataIntent = thoughtIconKey === 'gear' ? 'proses' : thoughtIconKey;
   const showThought = Boolean(thinkingStep) && (v14State === 'thinking' || v14State === 'speaking');
+
+  const activeEyeFile = useMemo(
+    () =>
+      resolveNawakEyeFile({
+        v14State,
+        gaya: personaId,
+        expression,
+        thoughtIcon: showThought || v14State === 'thinking' ? thoughtIconKey : null,
+        pokePhase,
+        idleRelaxed,
+        isError: effectiveIsError,
+        variantIdx: pokePhase === 2 ? pokeCount : variantIdx,
+      }),
+    [
+      v14State,
+      personaId,
+      expression,
+      showThought,
+      thoughtIconKey,
+      pokePhase,
+      idleRelaxed,
+      effectiveIsError,
+      pokeCount,
+      variantIdx,
+    ]
+  );
 
   return (
     <div
       ref={stageRef}
       className="nv14-eye-stage"
       data-state={v14State}
+      data-eye-asset={activeEyeFile}
       data-night={nightMode ? 'true' : 'false'}
       aria-label="Mata maskot NawakAi"
     >
@@ -698,35 +755,14 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         <div ref={eyesLeanRef} className="nv14-eyes-lean">
           <div ref={eyesGazeRef} className="nv14-eyes-gaze">
             <div ref={eyesBounceRef} className="nv14-eyes-bounce" role="img" aria-label="Dua mata maskot NawakAi">
-              <div
-                ref={(el) => { eyeRefs.current[0] = el; }}
-                className="nv14-eye left"
-                aria-hidden="true"
-              >
-                <div ref={(el) => { capRefs.current[0] = el; }} className="nv14-eye-capsule" />
-                <svg
-                  ref={(el) => { arcRefs.current[0] = el; }}
-                  className="nv14-eye-arc"
-                  viewBox="0 0 86 52"
-                  aria-hidden="true"
-                >
-                  <path d="M10 44 A33 33 0 0 1 76 44" />
-                </svg>
-              </div>
-              <div
-                ref={(el) => { eyeRefs.current[1] = el; }}
-                className="nv14-eye right"
-                aria-hidden="true"
-              >
-                <div ref={(el) => { capRefs.current[1] = el; }} className="nv14-eye-capsule" />
-                <svg
-                  ref={(el) => { arcRefs.current[1] = el; }}
-                  className="nv14-eye-arc"
-                  viewBox="0 0 86 52"
-                  aria-hidden="true"
-                >
-                  <path d="M10 44 A33 33 0 0 1 76 44" />
-                </svg>
+              <div ref={realEyeWrapRef} className="nv14-real-eye-wrap">
+                <img
+                  className="nv14-real-eye-img"
+                  src={nawakEyeUrl(activeEyeFile)}
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                />
               </div>
             </div>
           </div>
