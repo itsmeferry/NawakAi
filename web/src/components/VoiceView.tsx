@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Copy,
   Headphones,
+  Keyboard,
   Layers,
   Loader2,
   Menu,
@@ -21,13 +22,10 @@ import {
   Mic,
   MoreVertical,
   Pause,
-  PhoneCall,
   Play,
-  Radio,
   RefreshCw,
-  SlidersHorizontal,
+  Settings,
   Speaker,
-  Video,
   Volume2,
   VolumeX,
   X,
@@ -152,13 +150,11 @@ export const VoiceView: React.FC = () => {
   const [playElapsedSec, setPlayElapsedSec] = useState(0);
   const [playTotalSec, setPlayTotalSec] = useState(4);
   const [menuOpenTurnId, setMenuOpenTurnId] = useState<string | null>(null);
+  const [transcriptExpanded, setTranscriptExpanded] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [orbSize, setOrbSize] = useState(() => {
-    if (typeof window === 'undefined') return 188;
-    const h = window.innerHeight;
-    const w = window.innerWidth;
-    if (h < 680 || w < 360) return 148;
-    if (h < 780) return 168;
-    return 188;
+    if (typeof window === 'undefined') return 320;
+    return Math.max(220, Math.min(window.innerWidth * 0.8, window.innerHeight * 0.44, 360));
   });
 
   const voiceStateRef = useRef<VoiceState>('IDLE');
@@ -948,7 +944,25 @@ export const VoiceView: React.FC = () => {
     voiceState === 'IDLE' &&
     livePhase === 'idle';
 
-  const showLiveStatusPill = isLiveActive || livePhase !== 'idle' || voiceState === 'PAUSED';
+  const voiceStatusText =
+    livePhase === 'connecting'
+      ? isEn ? 'Connecting...' : 'Menghubungkan...'
+      : voiceState === 'LISTENING' || voiceState === 'TRANSCRIBING'
+        ? isEn ? 'Listening...' : 'Mendengarkan...'
+        : voiceState === 'THINKING' || voiceState === 'ROUTING' || voiceState === 'WORKING'
+          ? isEn ? 'Thinking...' : 'Berpikir...'
+          : voiceState === 'SPEAKING' || playingTurnId
+            ? isEn ? 'Speaking...' : 'Berbicara...'
+            : voiceState === 'PAUSED'
+              ? isEn ? 'Paused' : 'Dijeda'
+              : voiceState === 'ERROR'
+                ? isEn ? 'Something went wrong' : 'Ada kendala'
+                : '';
+  const lastTurn = transcriptTurns[transcriptTurns.length - 1];
+  const minimalTranscript =
+    (voiceState === 'LISTENING' && displayUserTranscript) ||
+    (lastTurn && lastTurn.text !== '...' ? lastTurn.text : '') ||
+    (showIdleHero ? '' : assistantSpeech);
 
   useLayoutEffect(() => {
     autoResizeComposerTextarea(composerTextareaRef.current);
@@ -998,183 +1012,33 @@ export const VoiceView: React.FC = () => {
         }}
       />
 
-      {/* Sticky Top Header */}
-      <header
-        style={{
-          borderColor: surfacePalette.cardBorder,
-        }}
-        className="nawak-header-scrim relative z-20 w-full px-4 sm:px-6 pt-safe pb-2 shrink-0"
-      >
-        <div className="max-w-3xl mx-auto py-2.5 flex items-center justify-between gap-2">
+      {/* Fullscreen-minimal header: ghost menu left, settings gear right */}
+      <header className="relative z-20 w-full px-4 sm:px-6 pt-safe shrink-0">
+        <div className="max-w-3xl mx-auto py-2 flex items-center justify-between">
           <button
             type="button"
-            onClick={() => {
-              void triggerHapticLight(reducedMotion);
-              setDrawerOpen(true);
-            }}
+            onClick={() => { void triggerHapticLight(reducedMotion); setDrawerOpen(true); }}
             aria-label={t.openNavMenu}
-            style={{
-              backgroundColor: surfacePalette.cardBg,
-              borderColor: surfacePalette.cardBorder,
-              color: surfacePalette.fg,
-            }}
-            className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive shrink-0 touch-manipulation"
+            style={{ color: surfacePalette.muted }}
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-70 hover:opacity-100"
           >
             <Menu className="w-5 h-5" />
           </button>
-
-          <div className="flex flex-col items-center justify-center text-center select-none min-w-0">
-            <span className="font-display font-bold text-base leading-tight tracking-tight truncate">
-              {isEn ? 'Audio · Live' : 'Audio · Live'}
-            </span>
-            <span
-              style={{ color: surfacePalette.muted }}
-              className="text-[11px] font-medium leading-none mt-0.5 truncate"
-            >
-              {activePersona.label} · {activePersona.shortLabel}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                void triggerHapticLight(reducedMotion);
-                void refreshAudioDevices();
-                setAudioSheetOpen((prev) => !prev);
-              }}
-              aria-label={isEn ? 'Audio output' : 'Perangkat audio'}
-              style={{
-                backgroundColor: audioSheetOpen ? surfacePalette.pillActiveBg : surfacePalette.cardBg,
-                borderColor: surfacePalette.cardBorder,
-                color: audioSheetOpen ? surfacePalette.pillActiveFg : surfacePalette.fg,
-              }}
-              className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive touch-manipulation"
-            >
-              <Radio className="w-[18px] h-[18px]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                void triggerHapticLight(reducedMotion);
-                setVoiceSettingsOpen(true);
-              }}
-              aria-label={isEn ? 'Live Audio Settings' : 'Pengaturan Audio & Live'}
-              style={{
-                backgroundColor: voiceSettingsOpen
-                  ? surfacePalette.pillActiveBg
-                  : surfacePalette.cardBg,
-                borderColor: surfacePalette.cardBorder,
-                color: voiceSettingsOpen ? surfacePalette.pillActiveFg : surfacePalette.fg,
-              }}
-              className="w-11 h-11 rounded-full border inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive touch-manipulation"
-            >
-              <SlidersHorizontal className="w-[18px] h-[18px]" />
-            </button>
-          </div>
-        </div>
-
-        {inlineFeedback && (
-          <div
-            role="status"
-            style={{
-              backgroundColor: surfacePalette.pillBg,
-              borderColor: surfacePalette.cardBorder,
-              color: surfacePalette.fg,
-            }}
-            className="mx-auto mt-1 max-w-[92%] px-3 py-1 rounded-full border text-[11.5px] font-medium text-center"
+          <button
+            type="button"
+            onClick={() => { void triggerHapticLight(reducedMotion); setVoiceSettingsOpen(true); }}
+            aria-label={isEn ? 'Live Audio Settings' : 'Pengaturan Audio & Live'}
+            style={{ color: surfacePalette.muted }}
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-70 hover:opacity-100"
           >
+            <Settings className="w-5 h-5" />
+          </button>
+        </div>
+        {inlineFeedback && (
+          <div role="status" style={{ color: surfacePalette.muted }} className="mx-auto max-w-[92%] text-center text-[11.5px] font-medium">
             {inlineFeedback}
           </div>
         )}
-
-        {/* Connecting -> Stream aktif Live Status Pill with Session Timer */}
-        <AnimatePresence>
-          {showLiveStatusPill && (
-            <motion.div
-              key="live-status-pill"
-              initial={reducedMotion ? false : { opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
-              className="max-w-md mx-auto pb-2 flex justify-center"
-            >
-              <div
-                style={{
-                  backgroundColor: surfacePalette.cardBg,
-                  borderColor: surfacePalette.cardBorder,
-                }}
-                className="inline-flex items-center gap-2.5 pl-3 pr-1.5 py-1.5 rounded-full border shadow-xs"
-              >
-                <span
-                  style={{
-                    backgroundColor:
-                      livePhase === 'connecting'
-                        ? '#F59E0B'
-                        : voiceState === 'PAUSED'
-                          ? 'var(--md-outline)'
-                          : '#10B981',
-                  }}
-                  className={`w-2 h-2 rounded-full ${
-                    isLiveActive && !reducedMotion ? 'animate-pulse' : ''
-                  }`}
-                />
-                <span className="text-xs font-semibold">
-                  {livePhase === 'connecting'
-                    ? isEn
-                      ? 'Connecting...'
-                      : 'Menghubungkan...'
-                    : voiceState === 'PAUSED'
-                      ? isEn
-                        ? 'Paused'
-                        : 'Dijeda'
-                      : isEn
-                        ? 'Stream active'
-                        : 'Stream aktif'}
-                </span>
-                <span
-                  style={{ color: surfacePalette.muted }}
-                  className="text-xs font-mono tabular-nums"
-                >
-                  {formatTimer(sessionSeconds)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    const next = !speakerOn;
-                    setSpeakerOn(next);
-                    if (!next && voiceState === 'SPEAKING') {
-                      void stopAllSpeechAndStreams();
-                      setVoiceState('IDLE');
-                    }
-                  }}
-                  aria-label={speakerOn ? 'Bisukan suara' : 'Aktifkan suara'}
-                  style={{
-                    backgroundColor: speakerOn ? surfacePalette.pillBg : 'var(--md-error-container)',
-                    color: speakerOn ? surfacePalette.fg : 'var(--md-on-error-container)',
-                  }}
-                  className="w-7 h-7 rounded-full inline-flex items-center justify-center"
-                >
-                  {speakerOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleEndSession}
-                  aria-label={isEn ? 'End live stream' : 'Akhiri stream langsung'}
-                  style={{
-                    backgroundColor: 'var(--md-error-container)',
-                    color: 'var(--md-on-error-container)',
-                  }}
-                  className="w-7 h-7 rounded-full inline-flex items-center justify-center"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </header>
 
       {/* Audio Output / Hands-free Sheet */}
@@ -1329,88 +1193,23 @@ export const VoiceView: React.FC = () => {
       >
         <div className="max-w-2xl mx-auto min-h-full flex flex-col justify-center items-center space-y-4">
           {showIdleHero ? (
-            <div className="w-full flex flex-col items-center text-center space-y-5 py-2">
-              <div className="space-y-1.5 max-w-md">
-                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                  {isEn ? 'Talk Live with NawakAi' : 'Ngobrol Langsung bareng NawakAi'}
-                </h1>
-                <p style={{ color: surfacePalette.muted }} className="text-xs sm:text-sm leading-relaxed">
-                  {isEn
-                    ? 'Speak naturally, stream your camera, or type below with real-time voice playback.'
-                    : 'Bicara santai, bagikan kamera, atau ketik di bawah dengan balasan suara langsung.'}
-                </p>
-              </div>
-
+            <div className="w-full flex flex-col items-center text-center space-y-3 py-2">
               <VoiceOrb
                 state={playingTurnId ? 'SPEAKING' : voiceState}
                 personaId={settings.voicePersona}
                 expressionOverride={expressionOverride}
                 nightMode={isNightPersona}
-                size={Math.min(orbSize, 178)}
+                size={orbSize}
                 audioLevel={orbAudioLevel}
                 bands={orbBands}
                 onPressOrb={handleOrbTap}
               />
-
-              {/* 2 Side-by-Side Flat UI Tonal Cards */}
-              <div className="grid grid-cols-2 gap-3 w-full max-w-md pt-1">
-                <button
-                  type="button"
-                  onClick={handleStartLiveCall}
-                  style={{
-                    backgroundColor: surfacePalette.pillActiveBg,
-                    borderColor: surfacePalette.cardBorder,
-                    color: surfacePalette.pillActiveFg,
-                  }}
-                  className="rounded-[24px] border p-4 text-left flex flex-col justify-between min-h-[112px] m3-transition m3-pressable touch-manipulation"
-                >
-                  <span
-                    style={{
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
-                    }}
-                    className="w-10 h-10 rounded-2xl inline-flex items-center justify-center shadow-xs"
-                  >
-                    <PhoneCall className="w-5 h-5" />
-                  </span>
-                  <div className="pt-3">
-                    <div className="font-display font-bold text-sm">Call Live</div>
-                    <div className="text-[11px] opacity-80 mt-0.5">
-                      {isEn ? 'Talk hands-free' : 'Langsung bicara'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerHapticLight(reducedMotion);
-                    setCameraModalOpen(true);
-                  }}
-                  style={{
-                    backgroundColor: surfacePalette.cardBg,
-                    borderColor: surfacePalette.cardBorder,
-                    color: surfacePalette.fg,
-                  }}
-                  className="rounded-[24px] border p-4 text-left flex flex-col justify-between min-h-[112px] m3-transition m3-pressable nawak-row-interactive touch-manipulation"
-                >
-                  <span
-                    style={{
-                      backgroundColor: surfacePalette.pillBg,
-                      color: surfacePalette.fg,
-                    }}
-                    className="w-10 h-10 rounded-2xl inline-flex items-center justify-center"
-                  >
-                    <Video className="w-5 h-5" />
-                  </span>
-                  <div className="pt-3">
-                    <div className="font-display font-bold text-sm">Stream Camera</div>
-                    <div style={{ color: surfacePalette.muted }} className="text-[11px] mt-0.5">
-                      {isEn ? 'Share camera view' : 'Bagikan kamera'}
-                    </div>
-                  </div>
-                </button>
-              </div>
+              <p style={{ color: surfacePalette.muted }} className="text-sm">
+                {isEn ? 'Tap the orb or mic to talk' : 'Ketuk orb atau mikrofon untuk bicara'}
+              </p>
+              <p style={{ color: surfacePalette.muted }} className="text-[11px] opacity-70">
+                {activePersona.label} · {activePersona.shortLabel}
+              </p>
             </div>
           ) : (
             <div className="w-full flex flex-col items-center space-y-4 py-1">
@@ -1420,35 +1219,21 @@ export const VoiceView: React.FC = () => {
                   personaId={settings.voicePersona}
                   expressionOverride={expressionOverride}
                   nightMode={isNightPersona}
-                  size={Math.min(orbSize, 148)}
+                  size={orbSize}
                   audioLevel={orbAudioLevel}
                   bands={orbBands}
                   onPressOrb={handleOrbTap}
                 />
 
-                {/* 5-bar voice reactive indicator */}
-                <div className="flex items-center justify-center gap-1.5 h-4" aria-hidden="true">
-                  {(voiceState === 'LISTENING' || voiceState === 'SPEAKING' || Boolean(playingTurnId)) &&
-                    [
-                      orbBands[0],
-                      (orbBands[0] + orbBands[1]) / 2,
-                      orbAudioLevel,
-                      orbBands[1],
-                      orbBands[2],
-                    ].map((val, i) => (
-                      <span
-                        key={i}
-                        className="w-1 h-4 rounded-full origin-bottom nawak-gpu-layer"
-                        style={{
-                          background: isNightPersona
-                            ? 'linear-gradient(to top, #5B83D9, #A4C2FF)'
-                            : 'linear-gradient(to top, var(--md-voice-orb-base), var(--md-voice-orb-highlight))',
-                          transform: `scaleY(${Math.max(0.22, reducedMotion ? 0.45 : val)})`,
-                          transition: reducedMotion ? 'none' : 'transform 70ms linear',
-                        }}
-                      />
-                    ))}
-                </div>
+                {voiceStatusText && (
+                  <p style={{ color: surfacePalette.muted }} className="text-sm font-medium" role="status">
+                    {voiceStatusText}
+                    {isLiveActive ? ` · ${formatTimer(sessionSeconds)}` : ''}
+                  </p>
+                )}
+                <p style={{ color: surfacePalette.muted }} className="text-[11px] opacity-70 -mt-1">
+                  {activePersona.label}{lastTurn?.routeLabel ? ` · ${lastTurn.routeLabel}` : ''}
+                </p>
               </div>
 
               {/* Action Card if triggered */}
@@ -1514,24 +1299,29 @@ export const VoiceView: React.FC = () => {
                 )}
               </AnimatePresence>
 
-              {/* Live Dictation Chip */}
-              {displayUserTranscript && voiceState === 'LISTENING' && (
-                <div className="w-full max-w-lg flex justify-end">
-                  <div
-                    style={{
-                      backgroundColor: surfacePalette.pillActiveBg,
-                      color: surfacePalette.pillActiveFg,
-                    }}
-                    className="max-w-[85%] rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-medium"
-                  >
-                    “{displayUserTranscript}”
-                  </div>
-                </div>
+              {!transcriptExpanded && minimalTranscript && (
+                <button
+                  type="button"
+                  onClick={() => setTranscriptExpanded(true)}
+                  aria-label={isEn ? 'Show full transcript' : 'Tampilkan transkrip lengkap'}
+                  className="w-full max-w-md text-center px-2 touch-manipulation"
+                >
+                  <span className="block text-[15px] leading-relaxed line-clamp-2">{minimalTranscript}</span>
+                  {transcriptTurns.length > 0 && (
+                    <span style={{ color: surfacePalette.muted }} className="block text-[11px] mt-1 opacity-70">
+                      {isEn ? 'Tap for transcript' : 'Ketuk untuk transkrip'}
+                    </span>
+                  )}
+                </button>
               )}
 
-              {/* Real-Time Transcript Cards + Compact Inline Audio Player */}
-              {transcriptTurns.length > 0 ? (
+              {transcriptExpanded && transcriptTurns.length > 0 ? (
                 <div className="w-full max-w-lg space-y-2.5">
+                  <div className="flex justify-center">
+                    <button type="button" onClick={() => setTranscriptExpanded(false)} style={{ color: surfacePalette.muted }} className="text-[11px] font-medium px-3 py-1 touch-manipulation">
+                      {isEn ? 'Hide transcript' : 'Sembunyikan transkrip'}
+                    </button>
+                  </div>
                   {transcriptTurns.slice(-8).map((turn) => {
                     if (turn.role === 'user') {
                       return (
@@ -1727,30 +1517,30 @@ export const VoiceView: React.FC = () => {
                     );
                   })}
                 </div>
-              ) : (
-                <p
-                  style={{ color: surfacePalette.fg }}
-                  className="font-display text-base font-medium leading-relaxed text-center max-w-md px-2"
+              ) : transcriptExpanded ? (
+                <button
+                  type="button"
+                  onClick={() => setTranscriptExpanded(false)}
+                  style={{ color: surfacePalette.muted }}
+                  className="text-[11px] font-medium px-3 py-1.5 touch-manipulation"
                 >
-                  {voiceState === 'LISTENING' && statusHint && !displayUserTranscript
-                    ? statusHint
-                    : assistantSpeech}
-                </p>
-              )}
+                  {isEn ? 'Hide transcript' : 'Sembunyikan transkrip'}
+                </button>
+              ) : null}
             </div>
           )}
         </div>
       </main>
 
-      {/* Persistent Bottom Composer */}
+      {/* Fullscreen-minimal controls: X bottom-left, mic bottom-right */}
       <footer
         style={{
           paddingBottom:
-            'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)) + 0.75rem)',
+            'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)) + 1rem)',
         }}
-        className="nawak-composer-dock-scrim relative z-20 w-full px-4 sm:px-6 shrink-0"
+        className="relative z-20 w-full px-6 sm:px-8 shrink-0"
       >
-        <div className="max-w-2xl mx-auto space-y-2">
+        <div className="max-w-2xl mx-auto space-y-3">
           {cameraAttachment && (
             <div className="flex items-center">
               <div
@@ -1783,6 +1573,7 @@ export const VoiceView: React.FC = () => {
             </div>
           )}
 
+          {(composerOpen || cameraAttachment) && (
           <form
             onSubmit={handleSendComposer}
             style={
@@ -1795,22 +1586,6 @@ export const VoiceView: React.FC = () => {
             }
             className="nawak-composer-capsule flex items-end gap-1.5"
           >
-            <button
-              type="button"
-              onClick={() => {
-                void triggerHapticLight(reducedMotion);
-                setCameraModalOpen(true);
-              }}
-              aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
-              style={{
-                backgroundColor: surfacePalette.pillBg,
-                color: surfacePalette.fg,
-              }}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-pressable touch-manipulation"
-            >
-              <Camera className="w-[18px] h-[18px]" />
-            </button>
-
             <textarea
               ref={composerTextareaRef}
               rows={1}
@@ -1831,33 +1606,6 @@ export const VoiceView: React.FC = () => {
             />
 
             <button
-              type="button"
-              onClick={handleMicButtonTap}
-              aria-label={voiceState === 'LISTENING' ? 'Jeda mikrofon' : 'Mulai bicara'}
-              style={{
-                backgroundColor:
-                  voiceState === 'LISTENING'
-                    ? 'var(--md-primary)'
-                    : voiceState === 'PAUSED'
-                      ? 'var(--md-warning)'
-                      : surfacePalette.pillBg,
-                color:
-                  voiceState === 'LISTENING'
-                    ? 'var(--md-on-primary)'
-                    : voiceState === 'PAUSED'
-                      ? 'var(--md-on-warning)'
-                      : surfacePalette.fg,
-              }}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 m3-transition m3-pressable touch-manipulation"
-            >
-              {voiceState === 'LISTENING' || voiceState === 'SPEAKING' ? (
-                <Pause className="w-[18px] h-[18px]" />
-              ) : (
-                <Mic className="w-[18px] h-[18px]" />
-              )}
-            </button>
-
-            <button
               type="submit"
               disabled={!composerInput.trim() && !cameraAttachment}
               aria-label={t.sendLabel}
@@ -1876,6 +1624,79 @@ export const VoiceView: React.FC = () => {
               <ArrowUp className="w-[18px] h-[18px]" />
             </button>
           </form>
+          )}
+
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                if (isLiveActive || livePhase !== 'idle' || voiceState !== 'IDLE') handleEndSession();
+                else navigate('home');
+              }}
+              aria-label={isLiveActive || voiceState !== 'IDLE' ? (isEn ? 'End session' : 'Akhiri sesi') : (isEn ? 'Close' : 'Tutup')}
+              style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}
+              className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { void triggerHapticLight(reducedMotion); setComposerOpen((v) => !v); }}
+                aria-label={isEn ? 'Type instead' : 'Ketik pesan'}
+                style={{ color: surfacePalette.muted }}
+                className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-80 hover:opacity-100"
+              >
+                <Keyboard className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => { void triggerHapticLight(reducedMotion); setCameraModalOpen(true); }}
+                aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
+                style={{ color: surfacePalette.muted }}
+                className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-80 hover:opacity-100"
+              >
+                <Camera className="w-5 h-5" />
+              </button>
+              {(isLiveActive || transcriptTurns.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerHapticLight(reducedMotion);
+                    const next = !speakerOn;
+                    setSpeakerOn(next);
+                    if (!next && voiceState === 'SPEAKING') {
+                      void stopAllSpeechAndStreams();
+                      setVoiceState('IDLE');
+                    }
+                  }}
+                  aria-label={speakerOn ? 'Bisukan suara' : 'Aktifkan suara'}
+                  style={{ color: speakerOn ? surfacePalette.muted : 'var(--md-error)' }}
+                  className="w-11 h-11 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation opacity-80 hover:opacity-100"
+                >
+                  {speakerOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={showIdleHero ? handleStartLiveCall : handleMicButtonTap}
+              aria-label={voiceState === 'LISTENING' ? 'Jeda mikrofon' : 'Mulai bicara'}
+              style={{
+                backgroundColor: voiceState === 'LISTENING' ? 'var(--md-primary)' : surfacePalette.pillBg,
+                color: voiceState === 'LISTENING' ? 'var(--md-on-primary)' : surfacePalette.fg,
+              }}
+              className="w-12 h-12 rounded-full inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
+            >
+              {voiceState === 'LISTENING' || voiceState === 'SPEAKING' ? (
+                <Pause className="w-5 h-5" />
+              ) : (
+                <Mic className="w-5 h-5" />
+              )}
+            </button>
+          </div>
         </div>
       </footer>
 
