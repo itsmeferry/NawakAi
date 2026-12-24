@@ -25,6 +25,27 @@ export interface NgobrolRoute {
   workflowOptions: ClassifyWorkflowOptions;
 }
 
+/**
+ * Mode alat composer bersifat sekali pakai. Prioritas saat kirim:
+ * 1. @mention yang baru diketik selalu menang atas mode lama yang tertinggal.
+ * 2. Lampiran dokumen (pdf/doc/code) membatalkan mode media lama
+ *    (video/gambar) — dokumen yang dilampirkan adalah intent eksplisit.
+ * 3. Selain itu mode aktif yang dipilih pengguna dipakai untuk pesan ini,
+ *    lalu dibersihkan pemanggil setelah terkirim.
+ */
+export function resolveComposerToolMode(params: {
+  activeToolMode: ComposerToolMode | null;
+  detectedMode: ComposerToolMode | null;
+  attachments?: AttachmentItem[];
+}): ComposerToolMode | null {
+  if (params.detectedMode) return params.detectedMode;
+  const hasDocument = (params.attachments ?? []).some((a) => a.type !== 'image');
+  if (hasDocument && (params.activeToolMode === 'video' || params.activeToolMode === 'image')) {
+    return null;
+  }
+  return params.activeToolMode;
+}
+
 const SKILL_INTENT_TOOL_MODES: Partial<Record<string, ComposerToolMode>> = {
   research: 'research',
   image: 'image',

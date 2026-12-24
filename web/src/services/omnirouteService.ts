@@ -1092,17 +1092,17 @@ export async function sendChatViaOmniRoute(params: {
     const targetDims = mapAspectRatioToDimensions(requestedRatio);
     const requestedFormat = params.outputFormat === 'webp_anim' ? 'webp_anim' : 'image';
     try {
-      // Preserve 100% of original subject via Canvas smart pad-blur reframe instead of img2img/flux regeneration
+      // Reframe isi penuh (cover crop tengah) via Canvas, bukan img2img/flux regeneration
       if (mediaIntent === 'reframe_aspect_ratio' && imageAtt?.previewDataUrl) {
         params.onStepProgress?.(1, `Menyesuaikan bingkai ke rasio ${requestedRatio} (${targetDims.size})`);
         const reframed = await reframeImageDataUrlToAspectRatio(
           imageAtt.previewDataUrl,
           requestedRatio,
-          'pad_blur'
+          'cover'
         );
         params.onStepProgress?.(2, 'Menyiapkan pratinjau & unduhan');
         return {
-          content: `Bingkai gambar berhasil disesuaikan ke rasio **${requestedRatio}** (${reframed.width}×${reframed.height}) sambil mempertahankan subjek asli secara utuh.`,
+          content: `Bingkai gambar berhasil disesuaikan ke rasio **${requestedRatio}** (${reframed.width}×${reframed.height}) dengan foto mengisi penuh frame (crop tengah).`,
           workflow: decision.workflow,
           comboTier: decision.comboTier,
           routeSource: 'gemini-direct',

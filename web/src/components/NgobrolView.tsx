@@ -60,6 +60,7 @@ import { SAMPLE_ATTACHMENTS } from '../data/appData';
 import { useKeyboardOpen } from '../hooks/useAndroid17System';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { routeIntent } from '../services/intentRouter';
+import { resolveComposerToolMode } from '../services/ngobrolRoute';
 import {
   buildAttachmentPromptContext,
   capExtractedText,
@@ -753,12 +754,14 @@ export const NgobrolView: React.FC = () => {
     const rawText = (overrideText ?? inputText).trim();
     if ((!rawText && attachments.length === 0) || isActiveConvGenerating) return;
     const { detectedMode, cleanedText } = parseSkillMention(rawText);
-    const effectiveToolMode = activeToolMode ?? detectedMode;
-    if (detectedMode && !activeToolMode) {
-      setActiveToolMode(detectedMode);
-    }
+    const effectiveToolMode = resolveComposerToolMode({
+      activeToolMode,
+      detectedMode,
+      attachments,
+    });
     // If user typed only "@NamaSkill" and hit Enter without prompt, convert to pill cleanly
     if (!cleanedText && detectedMode && attachments.length === 0) {
+      setActiveToolMode(detectedMode);
       setInputText('');
       window.setTimeout(() => {
         textareaRef.current?.focus({ preventScroll: true });
@@ -843,6 +846,7 @@ export const NgobrolView: React.FC = () => {
       activeSuggestionId ?? undefined
     );
     setInputText('');
+    setActiveToolMode(null);
     setActiveSuggestionId(null);
     setAttachments([]);
     setAttachSheetOpen(false);

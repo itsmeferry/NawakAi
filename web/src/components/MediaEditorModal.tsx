@@ -123,6 +123,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [selectedRatio, setSelectedRatio] = useState<'16:9' | '4:3' | '1:1' | '3:4' | '9:16'>('1:1');
+  const [reframeFitMode, setReframeFitMode] = useState<'cover' | 'pad_blur'>('cover');
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -145,6 +146,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
     setEditPrompt('');
     setPins([]);
     setSelectedRatio(initRatio);
+    setReframeFitMode('cover');
     setMenuOpen(false);
     setIsApplying(false);
   }, [target]);
@@ -229,10 +231,10 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
           requestedMode: overrideRatio ? 'reframe_aspect_ratio' : undefined,
         });
 
-        // Pure aspect-ratio changes preserve 100% of original subject via Canvas pad-blur (never img2img/flux)
+        // Reframe murni via Canvas: default isi penuh (cover), pad-blur hanya pilihan eksplisit
         if (intent === 'reframe_aspect_ratio') {
           const targetRatio = overrideRatio || extractRequestedAspectRatio(basePrompt, finalRatio) || finalRatio;
-          const reframed = await reframeImageDataUrlToAspectRatio(dataUrl, targetRatio, 'pad_blur');
+          const reframed = await reframeImageDataUrlToAspectRatio(dataUrl, targetRatio, reframeFitMode);
           const nextRevision: ImageRevisionItem = {
             id: `rev-${Date.now()}`,
             url: reframed.dataUrl,
@@ -267,7 +269,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
             aspectRatio: targetRatio,
           });
 
-          flashInlineStatus(`Rasio diubah ke ${targetRatio} (${reframed.width}×${reframed.height}) tanpa mengubah subjek asli.`, 'ok');
+          flashInlineStatus(`Rasio diubah ke ${targetRatio} (${reframed.width}×${reframed.height}) ${reframeFitMode === 'cover' ? 'mengisi penuh frame.' : 'dengan latar blur, subjek utuh.'}`, 'ok');
           return;
         }
 
@@ -339,6 +341,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
       currentRev,
       isApplying,
       selectedRatio,
+      reframeFitMode,
       activeTab,
       pins,
       reducedMotion,
@@ -665,6 +668,27 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                     <span>@{preset.tag}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'resize' && (
+              <div className="flex items-center gap-2 pb-0.5">
+                {([
+                  { id: 'cover', label: 'Penuhi frame' },
+                  { id: 'pad_blur', label: 'Latar blur' },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={isApplying}
+                    onClick={() => setReframeFitMode(opt.id)}
+                    style={reframeFitMode === opt.id ? { backgroundColor: 'var(--md-primary-container)', color: 'var(--md-on-primary-container)' } : undefined}
+                    className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 m3-pressable touch-manipulation ${reframeFitMode === opt.id ? '' : 'bg-white/12 hover:bg-white/20 border border-white/15 text-white'}`}
+                  >
+                    {reframeFitMode === opt.id && <Check className="w-3.5 h-3.5" />}
+                    <span>{opt.label}</span>
                   </button>
                 ))}
               </div>

@@ -20,6 +20,9 @@ import {
   MAX_EXTRACTED_CHARS_PER_FILE,
   MAX_EXTRACTED_CHARS_TOTAL,
 } from '../services/attachmentText';
+import { computeCoverCropRect } from '../utils/mediaIntent';
+import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
+import { resolveComposerToolMode } from '../services/ngobrolRoute';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -1720,5 +1723,38 @@ describe('Smart Nawak Agent · Labs efek nyata', () => {
     const history = Array.from({ length: 20 }, (_, i) => i);
     assert.equal(applySmartHistoryWindow(history, true).length, 14);
     assert.equal(applySmartHistoryWindow(history, false).length, 4);
+  });
+});
+
+describe('phone-test fixes 2026-12-24', () => {
+  it('cover crop rect fills 9:16 from landscape, centered', () => {
+    assert.deepEqual(computeCoverCropRect(1024, 576, 576, 1024), { sx: 350, sy: 0, sw: 324, sh: 576 });
+    assert.deepEqual(computeCoverCropRect(576, 1024, 1024, 576), { sx: 0, sy: 350, sw: 576, sh: 324 });
+    assert.deepEqual(computeCoverCropRect(800, 800, 1024, 1024), { sx: 0, sy: 0, sw: 800, sh: 800 });
+    const r = computeCoverCropRect(1200, 900, 576, 1024);
+    assert.ok(Math.abs(r.sw / r.sh - 576 / 1024) < 0.01);
+  });
+
+  it('dedupes identical consecutive fenced blocks only', () => {
+    const block = '```markdown\nLaporan RT\n```';
+    assert.equal(dedupeConsecutiveCodeBlocks(`Siap!\n\n${block}\n\n${block}`), `Siap!\n\n${block}`);
+    const other = '```markdown\nLain\n```';
+    assert.equal(dedupeConsecutiveCodeBlocks(`${block}\n\n${other}`), `${block}\n\n${other}`);
+    assert.equal(
+      dedupeConsecutiveCodeBlocks(`${block}\n\nteks\n\n${block}`),
+      `${block}\n\nteks\n\n${block}`
+    );
+    assert.equal(dedupeConsecutiveCodeBlocks('halo'), 'halo');
+  });
+
+  it('tool mode: mention wins, document cancels stale media mode', () => {
+    const doc = [{ type: 'pdf' }] as AttachmentItem[];
+    const img = [{ type: 'image' }] as AttachmentItem[];
+    assert.equal(resolveComposerToolMode({ activeToolMode: 'video', detectedMode: 'summarize', attachments: doc }), 'summarize');
+    assert.equal(resolveComposerToolMode({ activeToolMode: 'video', detectedMode: null, attachments: doc }), null);
+    assert.equal(resolveComposerToolMode({ activeToolMode: 'image', detectedMode: null, attachments: doc }), null);
+    assert.equal(resolveComposerToolMode({ activeToolMode: 'video', detectedMode: null, attachments: img }), 'video');
+    assert.equal(resolveComposerToolMode({ activeToolMode: 'research', detectedMode: null, attachments: doc }), 'research');
+    assert.equal(resolveComposerToolMode({ activeToolMode: null, detectedMode: null }), null);
   });
 });
