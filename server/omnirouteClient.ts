@@ -1038,3 +1038,147 @@ export async function generateChatCompletion(params: {
     ...(hasVision ? { visionImageCount: 0 } : {}),
   };
 }
+
+/**
+ * Streaming delta nyata mengikuti prioritas router yang sama
+ * (auto: Groq -> Gemini -> OpenRouter -> OpenAI -> OmniRoute bila aktif).
+ * Provider pertama yang mengirim delta menang; kegagalan sebelum delta
+ * pertama jatuh ke provider berikutnya, kegagalan di tengah stream
+ * menghentikan (tidak mengulang jawaban dari awal). Dipakai NawakVoice
+ * agar kalimat pertama bisa di-TTS selagi LLM masih menulis.
+ */
+export async function generateChatCompletionStream(
+  params: {
+    prompt: string;
+    systemInstruction?: string;
+    history?: OmniChatTurn[];
+    temperature?: number;
+    signal?: AbortSignal;
+  },
+  onDelta: (delta: string) => void
+): Promise<{ text: string; routeSource: LlmProvider | 'local-safe'; model: string; latencyMs: number }> {
+  const start = Date.now();
+  const temperature = params.temperature ?? 0.68;
+  const messages: LlmMessage[] = [];
+  if (params.systemInstruction?.trim()) messages.push({ role: 'system', content: params.systemInstruction.trim() });
+  for (const h of (params.history ?? []).filter((t) => t.content.trim()).slice(-6)) {
+    messages.push({ role: h.role, content: h.content.slice(0, 8000) });
+  }
+  messages.push({ role: 'user', content: params.prompt.slice(0, 36000) });
+
+  const streamOpenAiCompatible = async (cfg: {
+    provider: LlmProvider; label: string; baseUrl: string; apiKey: string | null;
+    models: string[]; extraHeaders?: Record<string, string>;
+  }): Promise<{ text: string; model: string } | null> => {
+    if (!cfg.baseUrl || !cfg.apiKey) return null;
+    if (getProviderCooldownRemainingMs(cfg.provider) > 0) return null;
+    for (const model of cfg.models) {
+      if (params.signal?.aborted) return null;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      const onOuter = () => controller.abort();
+      params.signal?.addEventListener('abort', onOuter, { once: true });
+      let emitted = '';
+      try {
+        const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}`, Accept: 'text/event-stream', ...(cfg.extraHeaders ?? {}) },
+          signal: controller.signal,
+          body: JSON.stringify({ model, temperature, stream: true, messages }),
+        });
+        if (!res.ok || !res.body) {
+          const code = classifyLlmErrorCode(res.status, `HTTP_${res.status}`);
+          recordLlmDiagnosticError(cfg.provider, model, res.status, new Error(code));
+          if (res.status === 401 || res.status === 403) { recordProviderFailure(cfg.provider, res.status, code); return null; }
+          continue;
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split(/\r?\n/);
+          buf = lines.pop() ?? '';
+          for (const line of lines) {
+            const t = line.trim();
+            if (!t.startsWith('data:')) continue;
+            const payload = t.slice(5).trim();
+            if (payload === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(payload) as { choices?: Array<{ delta?: { content?: string }; text?: string }> };
+              const delta = parsed.choices?.[0]?.delta?.content ?? parsed.choices?.[0]?.text ?? '';
+              if (delta) { emitted += delta; onDelta(delta); }
+            } catch { /* baris parsial */ }
+          }
+        }
+        if (emitted.trim()) {
+          recordLlmDiagnosticSuccess(cfg.provider, model);
+          return { text: emitted.trim(), model };
+        }
+      } catch (err) {
+        if (emitted.trim()) return { text: emitted.trim(), model };
+        const status = extractHttpStatus(err);
+        const code = classifyLlmErrorCode(status, err);
+        recordLlmDiagnosticError(cfg.provider, model, status, err);
+        recordProviderFailure(cfg.provider, status, code);
+        return null;
+      } finally {
+        clearTimeout(timer);
+        params.signal?.removeEventListener('abort', onOuter);
+      }
+    }
+    return null;
+  };
+
+  const streamGemini = async (): Promise<{ text: string; model: string } | null> => {
+    const apiKey = serverConfig.geminiApiKey;
+    if (!apiKey || getProviderCooldownRemainingMs('gemini-fallback') > 0) return null;
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
+    const contents = [
+      ...(params.history ?? []).filter((t) => t.content.trim()).slice(-6).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content.slice(0, 8000) }] })),
+      { role: 'user', parts: [{ text: params.prompt.slice(0, 36000) }] },
+    ];
+    for (const model of serverConfig.geminiFallbackModels) {
+      let emitted = '';
+      try {
+        const stream = await ai.models.generateContentStream({
+          model, contents,
+          config: { ...(params.systemInstruction ? { systemInstruction: params.systemInstruction } : {}), temperature, abortSignal: params.signal },
+        });
+        for await (const chunk of stream) {
+          const delta = chunk.text ?? '';
+          if (delta) { emitted += delta; onDelta(delta); }
+        }
+        if (emitted.trim()) { recordLlmDiagnosticSuccess('gemini-fallback', model); return { text: emitted.trim(), model }; }
+      } catch (err) {
+        if (emitted.trim()) return { text: emitted.trim(), model };
+        const status = extractHttpStatus(err);
+        recordLlmDiagnosticError('gemini-fallback', model, status, err);
+        recordProviderFailure('gemini-fallback', status, classifyLlmErrorCode(status, err));
+        return null;
+      }
+    }
+    return null;
+  };
+
+  const attempts: Record<LlmRouterProvider, () => Promise<{ text: string; model: string; routeSource: LlmProvider } | null>> = {
+    groq: async () => { const r = await streamOpenAiCompatible({ provider: 'groq', label: 'groq', baseUrl: serverConfig.groqBaseUrl, apiKey: serverConfig.groqApiKey, models: serverConfig.groqModels }); return r && { ...r, routeSource: 'groq' as const }; },
+    gemini: async () => { const r = await streamGemini(); return r && { ...r, routeSource: 'gemini-fallback' as const }; },
+    openrouter: async () => { const r = await streamOpenAiCompatible({ provider: 'openrouter', label: 'openrouter', baseUrl: serverConfig.openRouterBaseUrl, apiKey: serverConfig.openRouterApiKey, models: serverConfig.openRouterModels, extraHeaders: { 'HTTP-Referer': serverConfig.appUrl, 'X-Title': 'NawakAi' } }); return r && { ...r, routeSource: 'openrouter' as const }; },
+    openai: async () => { const r = await streamOpenAiCompatible({ provider: 'openai-fallback', label: 'openai', baseUrl: serverConfig.openaiBaseUrl, apiKey: serverConfig.openaiApiKey, models: serverConfig.openaiFallbackModels }); return r && { ...r, routeSource: 'openai-fallback' as const }; },
+    omniroute: async () => {
+      if (!serverConfig.omniRouteEnabled) return null;
+      const r = await streamOpenAiCompatible({ provider: 'omniroute', label: 'omniroute', baseUrl: serverConfig.omniRouteBaseUrl, apiKey: serverConfig.omniRouteApiKey, models: serverConfig.omniRouteFallbackModels, extraHeaders: { 'X-Nawak-Agent': serverConfig.omniRouteAgentId } });
+      return r && { ...r, routeSource: 'omniroute' as const };
+    },
+  };
+
+  for (const provider of resolveLlmProviderPriority()) {
+    if (params.signal?.aborted) break;
+    const result = await attempts[provider]();
+    if (result) return { ...result, latencyMs: Date.now() - start };
+  }
+  return { text: '', routeSource: 'local-safe', model: 'offline-safe', latencyMs: Date.now() - start };
+}

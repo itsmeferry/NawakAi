@@ -132,7 +132,8 @@ export function cleanSpeechChunk(raw: string): string {
  */
 export function extractSpeakableChunks(
   buffer: string,
-  forceFlush = false
+  forceFlush = false,
+  opts?: { firstChunk?: boolean }
 ): { chunks: string[]; remainder: string } {
   const chunks: string[] = [];
   let working = buffer;
@@ -158,9 +159,13 @@ export function extractSpeakableChunks(
     }
   }
 
-  // If buffer grew beyond ~52 chars without sentence punctuation, split on natural comma/colon pause
-  if (!forceFlush && working.length >= 52) {
-    const clauseMatch = /^(.{36,}?[,;:])\s+(.*)$/s.exec(working);
+  // Chunk pertama sengaja lebih kecil (klausa koma >=18 char / buffer >=28)
+  // agar TTS mulai generate jauh sebelum kalimat pertama selesai ditulis LLM;
+  // chunk berikutnya tetap >=52/36 demi prosodi alami.
+  const clauseBufferMin = opts?.firstChunk && chunks.length === 0 ? 28 : 52;
+  const clauseMin = opts?.firstChunk && chunks.length === 0 ? 18 : 36;
+  if (!forceFlush && working.length >= clauseBufferMin) {
+    const clauseMatch = new RegExp(`^(.{${clauseMin},}?[,;:])\\s+(.*)$`, 's').exec(working);
     if (clauseMatch) {
       const cleaned = cleanSpeechChunk(clauseMatch[1]);
       if (cleaned) chunks.push(cleaned);
@@ -579,14 +584,18 @@ export async function streamVoiceReply(params: {
 
   let sentenceBuffer = '';
   let accumulated = '';
+  let emittedChunks = 0;
 
   const handleDelta = (delta: string) => {
     accumulated += delta;
     params.onDelta(accumulated, delta);
     sentenceBuffer += delta;
-    const { chunks, remainder } = extractSpeakableChunks(sentenceBuffer, false);
+    const { chunks, remainder } = extractSpeakableChunks(sentenceBuffer, false, {
+      firstChunk: emittedChunks === 0,
+    });
     sentenceBuffer = remainder;
     for (const chunk of chunks) {
+      emittedChunks += 1;
       params.onSentenceChunk(chunk);
     }
   };
@@ -670,7 +679,45 @@ export async function streamVoiceReply(params: {
         ? 'combo-structured'
         : decision.comboTier;
 
-  // 1. Primary: OmniRoute /v1/chat/completions (stream: true)
+  // 1. Primary: BFF /chat/stream — router server Groq -> Gemini ->
+  // OpenRouter -> OpenAI (stream delta nyata), tanpa menunggu OmniRoute.
+  if (!params.signal.aborted && selectedEngine !== 'gemini-flash' && selectedEngine !== 'gemini-pro') {
+    const timeoutCtrl = new AbortController();
+    const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
+    params.signal.addEventListener('abort', onExternalAbort, { once: true });
+    const connectTimer = window.setTimeout(() => {
+      if (!accumulated) timeoutCtrl.abort(new Error('BFF voice stream connect timeout'));
+    }, 6500);
+    try {
+      const res = await fetch(`${getBffServerRoot()}/api/bff/v1/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        signal: timeoutCtrl.signal,
+        body: JSON.stringify({
+          prompt: params.prompt.trim(),
+          systemInstruction: voiceSystemPrompt,
+          history: safeHistory,
+          comboTier: 'combo-fast',
+          options: { useMemory: smartMemoryEnabled(params.settings.personalIntelligence, params.settings.memoryOptIn), smartAgent: params.settings.personalIntelligence !== false },
+        }),
+      });
+      window.clearTimeout(connectTimer);
+      if (res.ok && res.body) {
+        await consumeOpenAISseStream(res, params.signal, handleDelta);
+        if (accumulated.trim()) {
+          flushRemaining();
+          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: 'Suara Cepat · BFF Stream', transcriptNote: bffFallbackNote };
+        }
+      }
+    } catch (err) {
+      if (params.signal.aborted) throw err;
+    } finally {
+      window.clearTimeout(connectTimer);
+      params.signal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+
+  // 2. OmniRoute klien (hanya bila diaktifkan pengguna) /v1/chat/completions
   if (omniEnabled && endpoints.valid && selectedEngine !== 'gemini-flash' && selectedEngine !== 'gemini-pro') {
     const maxAttempts = Math.max(1, Math.min(keys.length || 1, 2));
     const model = resolveComboModelName(resolvedTier);
@@ -743,7 +790,7 @@ export async function streamVoiceReply(params: {
     }
   }
 
-  // 2. Secondary: Server-side Gemini SSE stream (/api/gemini/stream)
+  // 3. Secondary: Server-side Gemini SSE stream (/api/gemini/stream)
   if (!params.signal.aborted) {
     const timeoutCtrl = new AbortController();
     const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
@@ -795,7 +842,7 @@ export async function streamVoiceReply(params: {
     throw new DOMException('Aborted', 'AbortError');
   }
 
-  // 3. Fast Local Fallback (chunked cleanly for immediate <200ms TTFA)
+  // 4. Fast Local Fallback (chunked cleanly for immediate <200ms TTFA)
   const local = generateLocalAssistantPayload({
     prompt: params.prompt,
     personalIntelligence: params.settings.personalIntelligence,
@@ -843,6 +890,7 @@ export class VoiceSpeechQueue {
   private currentAudio: HTMLAudioElement | null = null;
   private prefetched = new Map<string, Promise<Blob | null>>();
   private onStartCb?: () => void;
+  private onChunkStartCb?: (chunk: string) => void;
   private onDrainCb?: () => void;
 
   configure(opts: {
@@ -855,6 +903,7 @@ export class VoiceSpeechQueue {
     characterStyle?: 'santai' | 'fokus' | 'malam';
     playbackRate?: number;
     onStart?: () => void;
+    onChunkStart?: (chunk: string) => void;
     onDrain?: () => void;
   }) {
     this.lang = opts.lang;
@@ -866,6 +915,7 @@ export class VoiceSpeechQueue {
     if (opts.characterStyle) this.characterStyle = opts.characterStyle;
     if (opts.playbackRate) this.playbackRate = Math.max(0.8, Math.min(1.4, opts.playbackRate));
     this.onStartCb = opts.onStart;
+    this.onChunkStartCb = opts.onChunkStart;
     this.onDrainCb = opts.onDrain;
   }
 
@@ -881,6 +931,12 @@ export class VoiceSpeechQueue {
     const cleaned = cleanSpeechChunk(chunk);
     if (!cleaned) return;
     this.queue.push(cleaned);
+    // Prefetch paralel sejak chunk masuk antrean (bukan menunggu chunk
+    // sebelumnya selesai diputar) agar jeda antar kalimat ~0.
+    if (!this.generatedDisabled) {
+      if (!this.abortCtrl || this.abortCtrl.signal.aborted) this.abortCtrl = new AbortController();
+      void this.fetchGenerated(cleaned, this.abortCtrl.signal);
+    }
     if (!this.active) {
       void this.drain();
     }
@@ -983,6 +1039,7 @@ export class VoiceSpeechQueue {
         const blob = await this.fetchGenerated(nextChunk, signal);
         if (signal.aborted) { this.active = false; return; }
         if (blob) {
+          this.onChunkStartCb?.(nextChunk);
           const result = await this.playBlob(blob, signal);
           if (result === 'interrupted' || signal.aborted) { this.active = false; return; }
           played = true;
@@ -994,6 +1051,7 @@ export class VoiceSpeechQueue {
         }
       }
       if (!played) {
+        this.onChunkStartCb?.(nextChunk);
         const result = await speakSentenceChunk(nextChunk, this.lang, {
           rate: this.rate,
           pitch: this.pitch,

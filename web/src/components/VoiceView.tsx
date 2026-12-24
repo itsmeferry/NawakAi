@@ -213,7 +213,7 @@ export const VoiceView: React.FC = () => {
   } = useSpeechDictation({
     language: activeLanguage,
     reducedMotion,
-    autoCommitSilenceMs: settings.voiceActivationMode==='isolation'?900:1250,
+    autoCommitSilenceMs: settings.voiceActivationMode==='isolation'?700:850,
     activationMode: settings.voiceActivationMode ?? 'default',
     onStopCommit: (captured) => {
       if (!mountedRef.current) return;
@@ -389,6 +389,7 @@ export const VoiceView: React.FC = () => {
           characterVoice: settings.voicePreset ?? 'nadia',
           characterStyle: settings.voicePersona,
           playbackRate: settings.speechRate || 1,
+          onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
           onStart: () => {
             if (mountedRef.current) {
               setThinkingStep(null);
@@ -676,7 +677,8 @@ export const VoiceView: React.FC = () => {
               characterVoice: settings.voicePreset ?? 'nadia',
               characterStyle: settings.voicePersona,
               playbackRate: settings.speechRate || 1,
-              onStart: () => {
+              onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
+          onStart: () => {
                 if (mountedRef.current) {
                   setThinkingStep(null); setVoiceState('SPEAKING');
                   startWebBargeInIfSupported();
@@ -776,7 +778,9 @@ export const VoiceView: React.FC = () => {
           signal: abortCtrl.signal,
           onDelta: (fullText) => {
             if (!mountedRef.current || abortCtrl.signal.aborted) return;
-            setAssistantSpeech(fullText);
+            // Subtitle mengikuti audio (onChunkStart), bukan teks yang
+            // datang lebih dulu; speaker mati = teks tampil langsung.
+            if (!speakerOnRef.current) setAssistantSpeech(fullText);
             setTranscriptTurns((prev) =>
               prev.map((turn) => (turn.id === assistantTurnId ? { ...turn, text: fullText } : turn))
             );
@@ -800,7 +804,7 @@ export const VoiceView: React.FC = () => {
         const transcriptReply = result.transcriptNote
           ? `${finalReply}\n\n${result.transcriptNote}`
           : finalReply;
-        setAssistantSpeech(finalReply);
+        if (!speakerOnRef.current || !speechQueueRef.current.isBusy()) setAssistantSpeech(finalReply);
         setTranscriptTurns((prev) =>
           prev.map((turn) =>
             turn.id === assistantTurnId
