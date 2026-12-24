@@ -10,12 +10,10 @@ import {
   Headphones,
   Mic,
   Moon,
-  Palette,
   Radio,
   RefreshCw,
   Sparkles,
   Speaker,
-  Terminal,
   Volume2,
   Wrench,
   X,
@@ -24,14 +22,11 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { VOICE_PERSONAS, VOICE_PRESETS } from '../services/voiceStreamEngine';
 import {
-  DEFAULT_VOICE_SYSTEM_INSTRUCTIONS,
   VOICE_PRESET_LABELS,
   voiceCombo,
 } from '../services/voiceCharacters';
 import {
   THINKING_DESCRIPTIONS,
-  VOICE_PALETTES,
-  VOICE_PALETTE_META,
   resolveVoicePalette,
 } from '../services/voiceExpression';
 import { useApp } from '../state/AppContext';
@@ -60,12 +55,9 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
   onOpenAudioSheet,
   onOpenCalibration,
   onPreviewVoice,
-  nightMode = false,
-  paletteOverride,
 }) => {
   const {
     activeLanguage,
-    activeColorTheme,
     reducedMotion,
     settings,
     updateSettings,
@@ -121,9 +113,6 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
     settings.voiceActivationMode === 'isolation' ? 'isolation' : 'default';
   const activeModelEngine: VoiceModelEngineId = settings.voiceModelEngine ?? 'auto';
   const activeThinkingLevel: VoiceThinkingLevel = settings.voiceThinkingLevel ?? 'minimal';
-  const activePaletteId: VoicePaletteId =
-    paletteOverride ?? resolveVoicePalette(settings.voicePalette, activeColorTheme.id);
-
   const activeCombo = voiceCombo(activePresetId, activeStyleId);
   const rate = Math.max(0.8, Math.min(1.4, settings.speechRate || 1.0));
   const ratePct = ((rate - 0.8) / 0.6) * 100;
@@ -220,6 +209,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
   ];
 
   const voicePresetCards: VoicePresetId[] = ['nadia', 'arga', 'sena'];
+
   const activationCards: { id: VoiceActivationMode; label: string; desc: string }[] = [
     {
       id: 'default',
@@ -247,42 +237,22 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
     { id: 'high', label: 'High' },
   ];
 
-  return (
-    <div className="space-y-6 text-[#f4f2ff]">
-      {/* Dynamic Color Palette (Mockup v14) */}
-      <div className="space-y-2.5">
-        <div className="text-[15.5px] font-extrabold tracking-[-0.01em] flex items-center gap-2 text-white/95">
-          <Palette className="w-[18px] h-[18px] opacity-85" />
-          <span>{isEn ? 'Voice Dynamic Color' : 'Dynamic Color NawakVoice'}</span>
-        </div>
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Pilih palet dynamic color">
-          {VOICE_PALETTES.map((pid) => {
-            const meta = VOICE_PALETTE_META[pid];
-            const active = activePaletteId === pid;
-            return (
-              <button
-                key={pid}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  void triggerHapticLight(reducedMotion);
-                  updateSettings({ voicePalette: pid });
-                  flashFeedback(`Palet warna: ${meta.label}`);
-                }}
-                className="nv14-set-card min-h-[72px] p-2.5 flex flex-col items-center justify-center gap-1.5 text-center touch-manipulation"
-              >
-                <span className={`nv14-swatch ${pid}`} aria-hidden="true" />
-                <span className="text-[11.5px] font-extrabold text-white/90">{meta.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+  const sectionTitleStyle: React.CSSProperties = { color: 'var(--md-on-surface)' };
+  const mutedTextStyle: React.CSSProperties = { color: 'var(--md-on-surface-variant)' };
+  const tonalCardStyle: React.CSSProperties = {
+    backgroundColor: 'var(--md-surface-container)',
+    color: 'var(--md-on-surface)',
+  };
 
+  return (
+    <div className="space-y-6" style={{ color: 'var(--md-on-surface)' }}>
       {/* Model & Mesin Suara */}
-      <div className="space-y-2.5">
-        <div className="text-[15.5px] font-extrabold tracking-[-0.01em] flex items-center gap-2 text-white/95">
-          <Cpu className="w-[18px] h-[18px] opacity-85" />
+      <section className="space-y-2.5">
+        <div
+          className="text-[15px] font-bold tracking-[-0.01em] flex items-center gap-2 px-0.5"
+          style={sectionTitleStyle}
+        >
+          <Cpu className="w-[18px] h-[18px]" style={{ color: 'var(--md-primary)' }} />
           <span>{isEn ? 'Model Engine' : 'Model & Mesin Suara'}</span>
         </div>
         <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Model dan mesin suara">
@@ -297,40 +267,28 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                   void triggerHapticLight(reducedMotion);
                   updateSettings({ voiceModelEngine: engine.id });
                 }}
-                className="nv14-set-card touch-manipulation"
+                className="nv14-set-card rounded-2xl touch-manipulation active:scale-[0.98]"
               >
-                <strong className="block text-[14px] font-extrabold leading-tight">{engine.label}</strong>
-                <span className="block mt-1 text-[11.5px] leading-snug text-white/65">{engine.desc}</span>
+                <strong className="block text-[13.5px] font-bold leading-tight">{engine.label}</strong>
+                <span className="nv14-set-card-sub block mt-1 text-[11.5px] leading-snug">
+                  {engine.desc}
+                </span>
               </button>
             );
           })}
         </div>
-      </div>
-
-      {/* System Instructions */}
-      <div className="space-y-2.5">
-        <div className="text-[15.5px] font-extrabold tracking-[-0.01em] flex items-center gap-2 text-white/95">
-          <Terminal className="w-[18px] h-[18px] opacity-85" />
-          <span>System Instructions</span>
-        </div>
-        <textarea
-          rows={4}
-          enterKeyHint="enter"
-          value={settings.voiceSystemInstructions ?? ''}
-          onChange={(e) => updateSettings({ voiceSystemInstructions: e.target.value })}
-          placeholder={DEFAULT_VOICE_SYSTEM_INSTRUCTIONS}
-          aria-label="System Instructions"
-          className="w-full rounded-[19px] border border-white/15 bg-white/[0.05] px-4 py-3 text-[13.5px] leading-relaxed text-white placeholder:text-white/45 resize-none focus:outline-none focus:ring-2 focus:ring-[var(--glow)]"
-        />
-      </div>
+      </section>
 
       {/* Thinking Level */}
-      <div className="space-y-2.5">
-        <div className="text-[15.5px] font-extrabold tracking-[-0.01em] flex items-center gap-2 text-white/95">
-          <Brain className="w-[18px] h-[18px] opacity-85" />
+      <section className="space-y-2.5">
+        <div
+          className="text-[15px] font-bold tracking-[-0.01em] flex items-center gap-2 px-0.5"
+          style={sectionTitleStyle}
+        >
+          <Brain className="w-[18px] h-[18px]" style={{ color: 'var(--md-primary)' }} />
           <span>Thinking Level</span>
         </div>
-        <div className="nv14-segmented" role="group" aria-label="Thinking Level">
+        <div className="nv14-segmented rounded-full" role="group" aria-label="Thinking Level">
           {thinkingLevels.map((lvl) => {
             const active = activeThinkingLevel === lvl.id;
             return (
@@ -342,22 +300,25 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                   void triggerHapticLight(reducedMotion);
                   updateSettings({ voiceThinkingLevel: lvl.id });
                 }}
-                className="touch-manipulation"
+                className="touch-manipulation active:scale-[0.97]"
               >
                 {lvl.label}
               </button>
             );
           })}
         </div>
-        <p className="text-[12.5px] leading-relaxed text-white/70 px-0.5" aria-live="polite">
-          <strong className="text-white/95">{THINKING_DESCRIPTIONS[activeThinkingLevel].title}</strong>{' '}
+        <p className="text-[12.5px] leading-relaxed px-1" style={mutedTextStyle} aria-live="polite">
+          <strong style={sectionTitleStyle}>{THINKING_DESCRIPTIONS[activeThinkingLevel].title}</strong>{' '}
           {THINKING_DESCRIPTIONS[activeThinkingLevel].body}
         </p>
-      </div>
+      </section>
 
       {/* Gaya Bicara */}
-      <div className="space-y-2.5">
-        <div className="text-[15.5px] font-extrabold tracking-[-0.01em] text-white/95">
+      <section className="space-y-2.5">
+        <div
+          className="text-[15px] font-bold tracking-[-0.01em] px-0.5"
+          style={sectionTitleStyle}
+        >
           {isEn ? 'Speaking Style' : 'Gaya Bicara'}
         </div>
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Gaya bicara">
@@ -372,22 +333,30 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                   void triggerHapticLight(reducedMotion);
                   updateSettings({ voicePersona: item.id });
                 }}
-                className="nv14-set-card touch-manipulation"
+                className="nv14-set-card rounded-3xl touch-manipulation active:scale-[0.98]"
               >
-                <span className="inline-flex mb-2" style={{ color: active ? 'var(--glow)' : 'rgba(255,255,255,0.72)' }}>
+                <span
+                  className="inline-flex mb-2"
+                  style={{ color: active ? 'var(--md-primary)' : 'var(--md-on-surface-variant)' }}
+                >
                   {item.icon}
                 </span>
-                <strong className="block text-[13.5px] font-extrabold leading-tight">{item.label}</strong>
-                <span className="block mt-1 text-[11px] leading-snug text-white/65">{item.subtitle}</span>
+                <strong className="block text-[13px] font-bold leading-tight">{item.label}</strong>
+                <span className="nv14-set-card-sub block mt-1 text-[11px] leading-snug">
+                  {item.subtitle}
+                </span>
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Pilihan Suara (3 voices + Test Voice + Natural Voice Info) */}
-      <div className="space-y-2.5">
-        <div className="text-[15.5px] font-extrabold tracking-[-0.01em] text-white/95">
+      {/* Pilihan Suara */}
+      <section className="space-y-2.5">
+        <div
+          className="text-[15px] font-bold tracking-[-0.01em] px-0.5"
+          style={sectionTitleStyle}
+        >
           {isEn ? 'Voice Picker' : 'Pilihan Suara'}
         </div>
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Pilihan suara">
@@ -404,10 +373,10 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                   void triggerHapticLight(reducedMotion);
                   updateSettings({ voicePreset: id });
                 }}
-                className="nv14-set-card touch-manipulation"
+                className="nv14-set-card rounded-3xl touch-manipulation active:scale-[0.98]"
               >
-                <strong className="block text-[14px] font-extrabold leading-tight">{preset.label}</strong>
-                <span className="block mt-1 text-[11px] leading-snug text-white/65">
+                <strong className="block text-[13.5px] font-bold leading-tight">{preset.label}</strong>
+                <span className="nv14-set-card-sub block mt-1 text-[11px] leading-snug">
                   {meta.elevenLabsLabel}
                 </span>
               </button>
@@ -419,7 +388,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
           id="voiceTestBtn"
           type="button"
           onClick={handleTestVoice}
-          className="nv14-voice-test touch-manipulation"
+          className="nv14-voice-test rounded-full touch-manipulation active:scale-[0.98]"
         >
           <Volume2 className="w-[18px] h-[18px] shrink-0" />
           <span>
@@ -433,8 +402,14 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
           </span>
         </button>
 
-        <p id="voiceNote" className="text-[12px] leading-relaxed text-white/65 px-0.5" aria-live="polite">
-          Karakter <strong className="text-white/90">{VOICE_PRESET_LABELS[activePresetId].name} · {VOICE_PERSONAS[activeStyleId].label}</strong>: tempo {activeCombo.rate.toFixed(2)}×, pitch {activeCombo.pitchSemitones >= 0 ? "+" : ""}{activeCombo.pitchSemitones.toFixed(1)} st, volume {activeCombo.volume.toFixed(2)}.{' '}
+        <p id="voiceNote" className="text-[12px] leading-relaxed px-1" style={mutedTextStyle} aria-live="polite">
+          Karakter{' '}
+          <strong style={sectionTitleStyle}>
+            {VOICE_PRESET_LABELS[activePresetId].name} · {VOICE_PERSONAS[activeStyleId].label}
+          </strong>
+          : tempo {activeCombo.rate.toFixed(2)}×, pitch{' '}
+          {activeCombo.pitchSemitones >= 0 ? '+' : ''}
+          {activeCombo.pitchSemitones.toFixed(1)} st, volume {activeCombo.volume.toFixed(2)}.{' '}
           Suara natural (ElevenLabs server-side) aktif otomatis bila dikonfigurasi di server.{' '}
           {hasIdDeviceVoice
             ? `Fallback suara Bahasa Indonesia terdeteksi${detectedIdVoice ? ` (${detectedIdVoice.name})` : ''}.`
@@ -446,21 +421,29 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
             aria-label={isEn ? 'System TTS voice' : 'Suara perangkat TTS'}
             value={settings.voiceTtsVoiceUri || ''}
             onChange={(e) => updateSettings({ voiceTtsVoiceUri: e.target.value })}
-            className="w-full min-h-[44px] rounded-2xl border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white focus:outline-none"
+            style={{
+              backgroundColor: 'var(--md-surface-container)',
+              color: 'var(--md-on-surface)',
+              borderColor: 'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+            }}
+            className="w-full min-h-[48px] rounded-2xl border px-3.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
           >
-            <option value="" className="bg-[#15151e] text-white">Otomatis Sesuai Bahasa Perangkat</option>
+            <option value="">Otomatis Sesuai Bahasa Perangkat</option>
             {systemVoices.map((v) => (
-              <option key={v.voiceURI} value={v.voiceURI} className="bg-[#15151e] text-white">
+              <option key={v.voiceURI} value={v.voiceURI}>
                 {v.name} ({v.lang})
               </option>
             ))}
           </select>
         )}
-      </div>
+      </section>
 
       {/* Aktivasi Suara */}
-      <div className="space-y-2.5">
-        <div className="text-[15.5px] font-extrabold tracking-[-0.01em] text-white/95">
+      <section className="space-y-2.5">
+        <div
+          className="text-[15px] font-bold tracking-[-0.01em] px-0.5"
+          style={sectionTitleStyle}
+        >
           {isEn ? 'Voice Activation' : 'Aktivasi Suara'}
         </div>
         <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Aktivasi suara">
@@ -476,63 +459,71 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                   updateSettings({ voiceActivationMode: mode.id });
                   flashFeedback(`Aktivasi suara: ${mode.label}`);
                 }}
-                className="nv14-set-card touch-manipulation"
+                className="nv14-set-card rounded-2xl touch-manipulation active:scale-[0.98]"
               >
-                <strong className="block text-[14px] font-extrabold leading-tight">{mode.label}</strong>
-                <span className="block mt-1 text-[11.5px] leading-snug text-white/65">{mode.desc}</span>
+                <strong className="block text-[13.5px] font-bold leading-tight">{mode.label}</strong>
+                <span className="nv14-set-card-sub block mt-1 text-[11.5px] leading-snug">
+                  {mode.desc}
+                </span>
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Ringkasan Konfigurasi Aktif (Mockup v14 settingsSummary) */}
-      <p id="settingsSummary" className="nv14-sheet-summary" aria-live="polite">
-        Aktif: <strong className="text-white">{modelLabels[activeModelEngine]}</strong> · Thinking{' '}
-        <strong className="text-white">{thinkingLabels[activeThinkingLevel]}</strong> ·{' '}
-        <strong className="text-white">{VOICE_PERSONAS[activeStyleId].label}</strong> · Suara{' '}
-        <strong className="text-white">{VOICE_PRESET_LABELS[activePresetId].name}</strong> (tempo{' '}
-        {activeCombo.rate.toFixed(2)}× · {activeCombo.pitchSemitones >= 0 ? "+" : ""}{activeCombo.pitchSemitones.toFixed(1)} st · volume{' '}
-        {activeCombo.volume.toFixed(2)}) · Aktivasi{' '}
-        <strong className="text-white">{activationLabel}</strong>
+      {/* Ringkasan Konfigurasi Aktif */}
+      <p id="settingsSummary" className="nv14-sheet-summary rounded-2xl" aria-live="polite">
+        Aktif: <strong style={sectionTitleStyle}>{modelLabels[activeModelEngine]}</strong> · Thinking{' '}
+        <strong style={sectionTitleStyle}>{thinkingLabels[activeThinkingLevel]}</strong> ·{' '}
+        <strong style={sectionTitleStyle}>{VOICE_PERSONAS[activeStyleId].label}</strong> · Suara{' '}
+        <strong style={sectionTitleStyle}>{VOICE_PRESET_LABELS[activePresetId].name}</strong> (tempo{' '}
+        {activeCombo.rate.toFixed(2)}× · {activeCombo.pitchSemitones >= 0 ? '+' : ''}
+        {activeCombo.pitchSemitones.toFixed(1)} st · volume {activeCombo.volume.toFixed(2)}) · Aktivasi{' '}
+        <strong style={sectionTitleStyle}>{activationLabel}</strong>
       </p>
 
-      {/* Kecepatan (Speed Slider preserved) */}
-      <div className="space-y-2">
-        <div className="text-[14px] font-bold text-white/90 px-0.5">
+      {/* Pengali Kecepatan */}
+      <section className="space-y-2">
+        <div className="text-[14px] font-bold px-0.5" style={sectionTitleStyle}>
           {isEn ? 'Speed Multiplier' : 'Pengali Kecepatan'}
         </div>
         <div className="pt-8 relative select-none">
           <div
             style={{
               left: `calc(18px + (100% - 36px) * ${ratePct / 100})`,
-              backgroundColor: 'color-mix(in srgb, var(--g2) 45%, #15151e)',
-              borderColor: 'color-mix(in srgb, var(--glow) 60%, transparent)',
-              color: '#ffffff',
+              backgroundColor: 'var(--md-primary-container)',
+              color: 'var(--md-on-primary-container)',
             }}
-            className="absolute top-0 -translate-x-1/2 px-2.5 py-0.5 rounded-full border text-xs font-bold tabular-nums pointer-events-none"
+            className="absolute top-0 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums pointer-events-none"
           >
             {rate.toFixed(1)}x
           </div>
-          <div className="relative h-11 rounded-full overflow-hidden flex items-center bg-white/[0.06] border border-white/10">
+          <div
+            style={{ backgroundColor: 'var(--md-surface-container-high)' }}
+            className="relative h-12 rounded-full overflow-hidden flex items-center"
+          >
             <div
               style={{
                 width: `calc(18px + (100% - 36px) * ${ratePct / 100})`,
-                background: 'linear-gradient(90deg, color-mix(in srgb, var(--g2) 30%, transparent), color-mix(in srgb, var(--glow) 45%, transparent))',
+                backgroundColor: 'var(--md-primary-container)',
               }}
               className="absolute inset-y-0 left-0 pointer-events-none"
             />
             <div className="relative z-10 w-full px-[18px] flex items-center justify-between pointer-events-none">
               {SPEED_DOTS.map((stepVal) => (
-                <span key={stepVal} className="w-1.5 h-1.5 rounded-full bg-white/35" />
+                <span
+                  key={stepVal}
+                  style={{ backgroundColor: 'var(--md-on-surface-variant)', opacity: 0.35 }}
+                  className="w-1.5 h-1.5 rounded-full"
+                />
               ))}
             </div>
             <div
               style={{
                 left: `calc(18px + (100% - 36px) * ${ratePct / 100})`,
-                backgroundColor: 'var(--glow)',
+                backgroundColor: 'var(--md-primary)',
               }}
-              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-6 rounded-full pointer-events-none z-10"
+              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-7 rounded-full pointer-events-none z-10"
             />
             <input
               type="range"
@@ -546,10 +537,10 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
             />
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Existing NawakAi Device Controls */}
-      <div className="space-y-2.5 pt-1">
+      {/* Kontrol Perangkat NawakAi */}
+      <section className="space-y-2.5">
         <button
           type="button"
           onClick={() => {
@@ -560,26 +551,38 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
               setInlineAudioOpen((prev) => !prev);
             }
           }}
-          className="w-full min-h-[52px] px-4 py-3 rounded-2xl border border-white/15 bg-white/[0.045] flex items-center justify-between gap-3 text-left touch-manipulation"
+          style={tonalCardStyle}
+          className="w-full min-h-[56px] px-4 py-3 rounded-2xl flex items-center justify-between gap-3 text-left touch-manipulation transition-transform active:scale-[0.98]"
         >
           <div className="min-w-0">
-            <div className="text-[13.5px] font-semibold truncate text-white">
+            <div className="text-[13.5px] font-semibold truncate">
               {isEn ? 'Select Audio Device' : 'Pilih Perangkat Audio'}
             </div>
             {activeAudioDev && (
-              <div className="text-[11px] truncate text-white/60">{activeAudioDev.label}</div>
+              <div className="text-[11.5px] truncate" style={mutedTextStyle}>
+                {activeAudioDev.label}
+              </div>
             )}
           </div>
-          <Radio className="w-[18px] h-[18px] shrink-0 text-white/65" />
+          <Radio className="w-[18px] h-[18px] shrink-0" style={{ color: 'var(--md-primary)' }} />
         </button>
 
         {!onOpenAudioSheet && inlineAudioOpen && (
-          <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-2.5 space-y-1.5">
+          <div
+            style={{ backgroundColor: 'var(--md-surface-container-high)' }}
+            className="rounded-2xl p-2.5 space-y-1.5"
+          >
             <div className="flex items-center justify-between px-1 pb-1">
-              <span className="text-[11px] font-semibold text-white/65">
+              <span className="text-[11px] font-semibold" style={mutedTextStyle}>
                 {isEn ? 'Available Outputs' : 'Perangkat Audio Tersedia'}
               </span>
-              <button type="button" onClick={() => void refreshAudioDevices()} aria-label="Segarkan perangkat audio" className="p-1 rounded-lg">
+              <button
+                type="button"
+                onClick={() => void refreshAudioDevices()}
+                aria-label="Segarkan perangkat audio"
+                style={{ color: 'var(--md-on-surface-variant)' }}
+                className="p-1.5 rounded-full active:scale-[0.94]"
+              >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -593,7 +596,18 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                     void selectAudioDevice(dev.id);
                     setInlineAudioOpen(false);
                   }}
-                  className={`w-full px-3 py-2 rounded-xl flex items-center justify-between text-xs font-medium ${selected ? 'bg-white/15 text-white' : 'bg-white/[0.04] text-white/80'}`}
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: 'var(--md-primary-container)',
+                          color: 'var(--md-on-primary-container)',
+                        }
+                      : {
+                          backgroundColor: 'var(--md-surface-container)',
+                          color: 'var(--md-on-surface)',
+                        }
+                  }
+                  className="w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition-transform active:scale-[0.98]"
                 >
                   <span className="flex items-center gap-2 truncate">
                     {dev.type === 'bluetooth' ? (
@@ -619,19 +633,26 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
             if (onOpenCalibration) onOpenCalibration();
             else setCalibrationOpen(true);
           }}
-          className="w-full min-h-[52px] px-4 py-3 rounded-2xl border border-white/15 bg-white/[0.045] flex items-center justify-between gap-3 text-left touch-manipulation"
+          style={tonalCardStyle}
+          className="w-full min-h-[56px] px-4 py-3 rounded-2xl flex items-center justify-between gap-3 text-left touch-manipulation transition-transform active:scale-[0.98]"
         >
-          <div className="text-[13.5px] font-semibold truncate text-white">
+          <div className="text-[13.5px] font-semibold truncate">
             {isEn ? 'Microphone Calibration & Latency' : 'Kalibrasi Mikrofon & Latensi'}
           </div>
-          <span className="inline-flex items-center gap-1.5 shrink-0 text-white/65">
+          <span
+            className="inline-flex items-center gap-1.5 shrink-0"
+            style={{ color: 'var(--md-primary)' }}
+          >
             <Gauge className="w-[18px] h-[18px]" />
             <Mic className="w-[16px] h-[16px]" />
           </span>
         </button>
 
-        <div className="w-full min-h-[52px] px-4 py-2.5 rounded-2xl border border-white/15 bg-white/[0.045] flex items-center justify-between gap-3">
-          <span className="text-[13.5px] font-semibold truncate text-white">
+        <div
+          style={tonalCardStyle}
+          className="w-full min-h-[56px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3"
+        >
+          <span className="text-[13.5px] font-semibold truncate">
             {isEn ? 'Open App in Voice Mode' : 'Buka Aplikasi di Mode Suara'}
           </span>
           <button
@@ -643,22 +664,36 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
               void triggerHapticLight(reducedMotion);
               const next = !settings.openAppInVoiceMode;
               updateSettings({ openAppInVoiceMode: next });
-              flashFeedback(next ? 'Aplikasi akan langsung terbuka di Mode Suara.' : 'Aplikasi akan terbuka di Beranda.');
+              flashFeedback(
+                next
+                  ? 'Aplikasi akan langsung terbuka di Mode Suara.'
+                  : 'Aplikasi akan terbuka di Beranda.'
+              );
             }}
             style={{
-              backgroundColor: settings.openAppInVoiceMode ? 'var(--g2)' : 'rgba(255,255,255,0.12)',
-              borderColor: settings.openAppInVoiceMode ? 'var(--glow)' : 'rgba(255,255,255,0.2)',
+              backgroundColor: settings.openAppInVoiceMode
+                ? 'var(--md-primary)'
+                : 'var(--md-surface-container-highest)',
+              borderColor: settings.openAppInVoiceMode
+                ? 'var(--md-primary)'
+                : 'var(--md-outline)',
             }}
-            className="relative w-[52px] h-[32px] rounded-full border inline-flex items-center shrink-0 touch-manipulation transition-colors"
+            className="relative w-[52px] h-[32px] rounded-full border inline-flex items-center shrink-0 touch-manipulation transition-colors active:scale-[0.96]"
           >
             <span
               style={{
+                backgroundColor: settings.openAppInVoiceMode
+                  ? 'var(--md-on-primary)'
+                  : 'var(--md-outline)',
+                color: settings.openAppInVoiceMode
+                  ? 'var(--md-primary)'
+                  : 'transparent',
                 transform: settings.openAppInVoiceMode
                   ? 'translate3d(23px, 0, 0) scale(1)'
                   : 'translate3d(3px, 0, 0) scale(0.75)',
-                transition: reducedMotion ? 'none' : 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)',
+                transition: reducedMotion ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
-              className="w-6 h-6 rounded-full bg-white text-[#15151e] inline-flex items-center justify-center shadow-xs"
+              className="w-6 h-6 rounded-full inline-flex items-center justify-center shadow-xs"
             >
               {settings.openAppInVoiceMode && <Check className="w-3.5 h-3.5 stroke-[3]" />}
             </span>
@@ -666,19 +701,22 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
         </div>
 
         {inlineFeedback && (
-          <div role="status" className="nv14-sheet-summary py-2.5 text-[12px] font-semibold">
+          <div role="status" className="nv14-sheet-summary rounded-2xl py-2.5 text-[12px] font-semibold">
             {inlineFeedback}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Live Tools Toggles */}
-      <div className="space-y-2">
-        <div className="text-[14px] font-extrabold text-white/95 px-0.5 flex items-center gap-1.5">
-          <Wrench className="w-4 h-4 opacity-80" />
+      <section className="space-y-2.5">
+        <div
+          className="text-[14.5px] font-bold px-0.5 flex items-center gap-2"
+          style={sectionTitleStyle}
+        >
+          <Wrench className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
           <span>Tools</span>
         </div>
-        <div className="rounded-2xl border border-white/15 bg-white/[0.045] divide-y divide-white/10 overflow-hidden">
+        <div className="space-y-2">
           {[
             {
               key: 'voiceToolsFunctionCalling' as const,
@@ -697,7 +735,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
               label: isEn ? 'Web Search / Grounding' : 'Pencarian Web / Grounding',
               desc: isEn ? 'Include live factual context' : 'Sertakan konteks web terkini',
               val: Boolean(settings.voiceToolsWebSearch),
-              icon: <Globe className="w-3.5 h-3.5 opacity-75" />,
+              icon: <Globe className="w-3.5 h-3.5" style={{ color: 'var(--md-primary)' }} />,
             },
           ].map((tool) => (
             <button
@@ -707,28 +745,38 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                 void triggerHapticLight(reducedMotion);
                 updateSettings({ [tool.key]: !tool.val });
               }}
-              className="w-full min-h-[52px] px-4 py-2.5 flex items-center justify-between gap-3 text-left touch-manipulation"
+              style={tonalCardStyle}
+              className="w-full min-h-[56px] px-4 py-3 rounded-2xl flex items-center justify-between gap-3 text-left touch-manipulation transition-transform active:scale-[0.98]"
             >
               <div className="min-w-0">
-                <div className="text-xs font-semibold flex items-center gap-1.5 text-white">
+                <div className="text-[13px] font-semibold flex items-center gap-1.5">
                   {tool.icon}
                   <span>{tool.label}</span>
                 </div>
-                <div className="text-[11px] truncate text-white/60">{tool.desc}</div>
+                <div className="text-[11.5px] truncate" style={mutedTextStyle}>
+                  {tool.desc}
+                </div>
               </div>
               <span
-                style={{
-                  backgroundColor: tool.val ? 'var(--g2)' : 'rgba(255,255,255,0.1)',
-                  color: tool.val ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                }}
-                className="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0"
+                style={
+                  tool.val
+                    ? {
+                        backgroundColor: 'var(--md-primary-container)',
+                        color: 'var(--md-on-primary-container)',
+                      }
+                    : {
+                        backgroundColor: 'var(--md-surface-container-highest)',
+                        color: 'var(--md-on-surface-variant)',
+                      }
+                }
+                className="px-3 py-1 rounded-full text-[11px] font-bold shrink-0"
               >
                 {tool.val ? 'ON' : 'OFF'}
               </span>
             </button>
           ))}
         </div>
-      </div>
+      </section>
 
       {!onOpenCalibration && (
         <VoiceCalibrationDrawer open={calibrationOpen} onClose={() => setCalibrationOpen(false)} />
@@ -756,14 +804,14 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
   nightMode = false,
   palette,
 }) => {
-  const { activeLanguage, activeColorTheme, reducedMotion, settings } = useApp();
+  const { activeLanguage, activeColorTheme, reducedMotion } = useApp();
   const isEn = activeLanguage === 'en';
   const dragStartY = useRef<number | null>(null);
   const [dragDy, setDragDy] = useState(0);
   const [dragging, setDragging] = useState(false);
 
   const activePaletteId =
-    palette ?? resolveVoicePalette(settings.voicePalette, activeColorTheme.id);
+    palette ?? resolveVoicePalette(undefined, activeColorTheme.id);
 
   useEffect(() => {
     if (!open) {
@@ -803,7 +851,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
           exit={reducedMotion ? undefined : { opacity: 0 }}
           transition={{ duration: reducedMotion ? 0 : 0.22 }}
           onClick={onClose}
-          className="nv14-sheet-wrap fixed inset-0 z-[120] bg-[#04040a]/60 backdrop-blur-[3px] flex items-end justify-center"
+          className="nv14-sheet-wrap fixed inset-0 z-[120] backdrop-blur-[3px] flex items-end justify-center"
         >
           <motion.section
             key="voice-settings-sheet"
@@ -816,7 +864,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
             transition={
               dragging || reducedMotion
                 ? { duration: 0 }
-                : { duration: 0.42, ease: [0.2, 0.9, 0.25, 1] }
+                : { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
             }
             onClick={(e) => e.stopPropagation()}
             style={{
@@ -834,7 +882,10 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
             >
               <div className="nv14-sheet-handle" aria-hidden="true" />
               <div className="flex items-center justify-between gap-3">
-                <h3 className="m-0 text-[22px] font-extrabold tracking-[-0.02em] text-white truncate">
+                <h3
+                  className="m-0 text-[21px] font-extrabold tracking-[-0.02em] truncate"
+                  style={{ color: 'var(--md-on-surface)' }}
+                >
                   {isEn ? 'Live Audio Settings' : 'Pengaturan Audio & Live'}
                 </h3>
                 <button
@@ -844,13 +895,12 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
                     onClose();
                   }}
                   aria-label={isEn ? 'Close voice settings' : 'Tutup pengaturan suara'}
-                  className="nv14-sheet-close touch-manipulation"
+                  className="nv14-sheet-close touch-manipulation active:scale-[0.94]"
                 >
                   <X className="w-[19px] h-[19px]" />
                 </button>
               </div>
             </div>
-
             <div className="flex-1 overflow-y-auto px-5 py-5 overscroll-contain nawak-scroll-160hz">
               <VoiceSettingsContent
                 nightMode={nightMode}

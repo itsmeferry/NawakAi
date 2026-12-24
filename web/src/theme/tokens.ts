@@ -1046,6 +1046,80 @@ export const OFFICIAL_V4_COLOR_THEMES: AppColorTheme[] = [
     tertiaryHex: '#F2908F',
     swatchGradient: 'linear-gradient(135deg, #DAA1C2 0%, #FC887B 50%, #F2908F 100%)',
   }),
+  (() => {
+    const base = makeOfficialPalette({
+      id: 'burgundy',
+      name: 'Burgundi',
+      subtitle: 'Deep Burgundy (#4A0E23 · #7B1E3A · #F2B6C6)',
+      seedHex: '#7B1E3A',
+      secondaryHex: '#B23A5A',
+      tertiaryHex: '#F2B6C6',
+      swatchGradient: 'linear-gradient(135deg, #4A0E23 0%, #7B1E3A 46%, #B23A5A 78%, #F2B6C6 100%)',
+    });
+    return {
+      ...base,
+      accentHex: '#7B1E3A',
+      accentSoftHex: 'rgba(178, 58, 90, 0.16)',
+      ringColor: '#B23A5A',
+      light: {
+        ...base.light,
+        primary: '#7B1E3A',
+        onPrimary: '#FFFFFF',
+        primaryContainer: '#FAD8E2',
+        onPrimaryContainer: '#3D0819',
+        secondary: '#6E3E4B',
+        onSecondary: '#FFFFFF',
+        secondaryContainer: '#F6DCE3',
+        onSecondaryContainer: '#2B1119',
+        tertiary: '#8F344E',
+        onTertiary: '#FFFFFF',
+        tertiaryContainer: '#FDE4EB',
+        onTertiaryContainer: '#3B0B1A',
+        background: '#FCF6F8',
+        onBackground: '#231318',
+        surface: '#FCF6F8',
+        onSurface: '#231318',
+        surfaceVariant: '#F2E4E8',
+        onSurfaceVariant: '#5B3F47',
+        surfaceContainerLowest: '#FFFFFF',
+        surfaceContainerLow: '#F9EFF2',
+        surfaceContainer: '#F3E6EA',
+        surfaceContainerHigh: '#ECDBE0',
+        surfaceContainerHighest: '#E4CFD6',
+        outline: '#87646E',
+        outlineVariant: '#D9BDC5',
+        inverseSurface: '#361F26',
+        inverseOnSurface: '#FCEEF2',
+        inversePrimary: '#F2B6C6',
+        navigationContainer: '#F5E8EC',
+        navigationSelected: '#F3CDD8',
+        voiceOrbBase: '#7B1E3A',
+        voiceOrbHighlight: '#F2B6C6',
+        voiceOrbRibbon: '#B23A5A',
+        voiceOrbGlow: 'rgba(178, 58, 90, 0.42)',
+      },
+      dark: {
+        ...base.dark,
+        primary: '#F2B6C6',
+        onPrimary: '#4A0E23',
+        primaryContainer: '#691832',
+        onPrimaryContainer: '#FFE6ED',
+        secondary: '#DFB5C0',
+        onSecondary: '#3F1F29',
+        secondaryContainer: '#4E2732',
+        onSecondaryContainer: '#F8DDE4',
+        tertiary: '#F5A4BC',
+        onTertiary: '#4A0E23',
+        tertiaryContainer: '#631B32',
+        onTertiaryContainer: '#FFE2EA',
+        inversePrimary: '#7B1E3A',
+        voiceOrbBase: '#B23A5A',
+        voiceOrbHighlight: '#F2B6C6',
+        voiceOrbRibbon: '#7B1E3A',
+        voiceOrbGlow: 'rgba(242, 182, 198, 0.42)',
+      },
+    };
+  })(),
 ];
 
 export const ALL_COLOR_THEMES: AppColorTheme[] = [
@@ -1068,6 +1142,7 @@ export const MATERIAL_YOU_WALLPAPER_SEEDS: { label: string; hex: string }[] = [
   { label: 'Amber Sunset', hex: '#F59E0B' },
   { label: 'Warm Butter', hex: '#FFDD95' },
   { label: 'Cobalt Royal', hex: '#4338CA' },
+  { label: 'Burgundi', hex: '#7B1E3A' },
 ];
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {
@@ -1362,6 +1437,7 @@ export function resolvePaletteTheme(id?: string, dynamicSeedHex?: string): AppCo
     zamrud: 'slate',
     violet: 'twilight',
     koral: 'fae_opal',
+    burgundi: 'burgundy',
   };
   const mappedId = legacyMap[id ?? ''] ?? id;
   if (mappedId === 'material_you') {
@@ -1466,9 +1542,67 @@ export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, s
     // Keep backwards compatibility vars synced cleanly
     '--nawak-accent': tokens.primary,
     '--nawak-accent-soft': tokens.primaryContainer,
+    '--nawak-mascot-primary': tokens.voiceOrbBase,
+    '--nawak-mascot-secondary': tokens.voiceOrbRibbon,
+    '--nawak-mascot-highlight': tokens.voiceOrbHighlight,
+    '--nawak-mascot-glow': tokens.voiceOrbGlow,
+    '--nawak-mascot-ring': tokens.voiceOrbHighlight,
   };
 }
 
-export const NAWAKAI_THEME_VERSION = '0.11.56-beta';
-export const NAWAKAI_BUILD_CODE = 89;
+export interface MascotPaletteTokens {
+  primary: string;
+  secondary: string;
+  highlight: string;
+  glow: string;
+  ring: string;
+}
+
+export const MASCOT_PALETTE_TOKENS: Record<Exclude<import('../types/nawakai').MascotPalettePreset, 'auto'>, MascotPaletteTokens> = {
+  ocean: {
+    primary: '#0EA5E9',
+    secondary: '#0284C7',
+    highlight: '#7DD3FC',
+    glow: 'rgba(56, 189, 248, 0.50)',
+    ring: '#38BDF8',
+  },
+  sakura: {
+    primary: '#EC4899',
+    secondary: '#A855F7',
+    highlight: '#F9A8D4',
+    glow: 'rgba(236, 72, 153, 0.48)',
+    ring: '#F472B6',
+  },
+  emerald: {
+    primary: '#10B981',
+    secondary: '#14B8A6',
+    highlight: '#6EE7B7',
+    glow: 'rgba(16, 185, 129, 0.48)',
+    ring: '#34D399',
+  },
+  amber: {
+    primary: '#F59E0B',
+    secondary: '#EA580C',
+    highlight: '#FDE68A',
+    glow: 'rgba(245, 158, 11, 0.48)',
+    ring: '#FBBF24',
+  },
+  plasma: {
+    primary: '#7C3AED',
+    secondary: '#EC4899',
+    highlight: '#DDD6FE',
+    glow: 'rgba(139, 92, 246, 0.50)',
+    ring: '#A78BFA',
+  },
+  burgundy: {
+    primary: '#7B1E3A',
+    secondary: '#B23A5A',
+    highlight: '#F2B6C6',
+    glow: 'rgba(178, 58, 90, 0.52)',
+    ring: '#F2B6C6',
+  },
+};
+
+export const NAWAKAI_THEME_VERSION = '0.11.57-beta';
+export const NAWAKAI_BUILD_CODE = 90;
 

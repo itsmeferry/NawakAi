@@ -1,4 +1,4 @@
-import type { VoicePaletteId, VoicePersonaId, VoiceThinkingLevel } from '../types/nawakai';
+import type { AppColorTheme, VoicePaletteId, VoicePersonaId, VoiceThinkingLevel } from '../types/nawakai';
 
 export type VoiceIntentIcon =
   | 'ide'
@@ -180,6 +180,7 @@ export const VOICE_PALETTES: readonly VoicePaletteId[] = [
   'samudra',
   'hijau',
   'terracotta',
+  'burgundy',
 ] as const;
 
 export const VOICE_PALETTE_META: Record<
@@ -190,20 +191,83 @@ export const VOICE_PALETTE_META: Record<
   samudra: { id: 'samudra', label: 'Samudra', descId: 'Biru tenang', descEn: 'Calm ocean' },
   hijau: { id: 'hijau', label: 'Hijau', descId: 'Teduh alami', descEn: 'Fresh teal' },
   terracotta: { id: 'terracotta', label: 'Terracotta', descId: 'Hangat senja', descEn: 'Warm clay' },
+  burgundy: { id: 'burgundy', label: 'Burgundi', descId: 'Deep wine elegan', descEn: 'Deep burgundy' },
 };
 
-/** Pemetaan palet tema global NawakAi ke palet v14 bila user belum memilih khusus. */
+/**
+ * Selalu menurunkan palet NawakVoice 100% dari tema umum aktif (Pengaturan Umum -> Personalisasi & Tema).
+ * Argumen pertama dipertahankan opsional untuk kompatibilitas mundur, namun tidak lagi meng-override tema aktif.
+ */
 export function resolveVoicePalette(
-  voicePalette?: VoicePaletteId,
+  _voicePalette?: VoicePaletteId,
   appThemeId?: string
 ): VoicePaletteId {
-  if (voicePalette && VOICE_PALETTES.includes(voicePalette)) return voicePalette;
-  if (!appThemeId) return 'ungu';
-  const id = appThemeId.toLowerCase();
+  const id = (appThemeId || '').toLowerCase();
+  if (id === 'burgundy' || id === 'burgundi') return 'burgundy';
   if (id === 'sky' || id === 'sky_cyan' || id === 'vibrant_azure' || id === 'samudra') return 'samudra';
-  if (id === 'mint_seafoam' || id === 'aqua_turquoise' || id === 'slate' || id === 'hijau') return 'hijau';
+  if (id === 'mint_seafoam' || id === 'aqua_turquoise' || id === 'slate' || id === 'hijau' || id === 'zamrud') return 'hijau';
   if (id === 'warm_butter' || id === 'coral_salmon' || id === 'elan' || id === 'terracotta') return 'terracotta';
   return 'ungu';
+}
+
+/**
+ * Turunkan CSS custom properties gradien NawakVoice langsung dari tema umum aktif
+ * (termasuk tema Burgundi dan Material You custom wallpaper seed) dalam mode Terang/Gelap.
+ */
+export function deriveVoiceThemeVars(
+  theme: AppColorTheme,
+  isDark: boolean
+): Record<string, string> {
+  const tokens = isDark ? theme.dark : theme.light;
+  const isBurgundy = theme.id === 'burgundy';
+
+  const g1 = isBurgundy
+    ? isDark
+      ? '#280713'
+      : '#4A0E23'
+    : isDark
+      ? `color-mix(in srgb, ${tokens.primaryContainer} 52%, #050509)`
+      : `color-mix(in srgb, ${tokens.primary} 56%, #0b1020)`;
+
+  const g2 = isBurgundy
+    ? '#7B1E3A'
+    : isDark
+      ? `color-mix(in srgb, ${tokens.primary} 48%, ${tokens.primaryContainer})`
+      : tokens.primary;
+
+  const g3 = isBurgundy
+    ? '#B23A5A'
+    : tokens.voiceOrbHighlight || tokens.secondary || tokens.primary;
+
+  const glow = isBurgundy
+    ? '#F2B6C6'
+    : `color-mix(in srgb, ${tokens.voiceOrbHighlight || tokens.primary} 78%, white)`;
+
+  const accent = isBurgundy
+    ? isDark
+      ? '#F2B6C6'
+      : '#7B1E3A'
+    : tokens.primary;
+
+  const pageBg = tokens.background;
+  const pageBg2 = tokens.surfaceContainerLow || tokens.surface;
+
+  return {
+    '--nv-g1': g1,
+    '--nv-g2': g2,
+    '--nv-g3': g3,
+    '--nv-glow': glow,
+    '--nv-accent': accent,
+    '--nv-page-bg': pageBg,
+    '--nv-page-bg-2': pageBg2,
+    '--g1': g1,
+    '--g2': g2,
+    '--g3': g3,
+    '--glow': glow,
+    '--accent': accent,
+    '--page-bg': pageBg,
+    '--page-bg-2': pageBg2,
+  };
 }
 
 export const VOICE_THINKING_SCALES: Record<VoiceThinkingLevel, number> = {

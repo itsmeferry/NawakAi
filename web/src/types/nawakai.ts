@@ -26,7 +26,8 @@ export type AppColorThemeId =
   | 'vibrant_azure'
   | 'mint_seafoam'
   | 'warm_butter'
-  | 'coral_salmon';
+  | 'coral_salmon'
+  | 'burgundy';
 
 export type SurfaceStyle = 'glass' | 'solid';
 
@@ -626,7 +627,8 @@ export type MascotPalettePreset =
   | 'sakura'
   | 'emerald'
   | 'amber'
-  | 'plasma';
+  | 'plasma'
+  | 'burgundy';
 
 export type VoiceModelEngineId =
   | 'auto'
@@ -636,7 +638,7 @@ export type VoiceModelEngineId =
   | 'gemini-pro';
 
 export type VoiceThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';
-export type VoicePaletteId = 'ungu' | 'samudra' | 'hijau' | 'terracotta';
+export type VoicePaletteId = 'ungu' | 'samudra' | 'hijau' | 'terracotta' | 'burgundy';
 
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';

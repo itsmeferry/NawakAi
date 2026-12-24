@@ -802,3 +802,59 @@ a.nawak-card-surface:active {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+ * Android 17 Mascot Palette Presets (root.dataset.nawakPalette)
+ * Drives mascot glow, ring, orb, and highlight accents globally.
+ * ========================================================================== */
+:root[data-nawak-palette="ocean"] {
+  --nawak-mascot-primary: #0ea5e9;
+  --nawak-mascot-secondary: #0284c7;
+  --nawak-mascot-highlight: #7dd3fc;
+  --nawak-mascot-glow: rgba(56, 189, 248, 0.50);
+  --nawak-mascot-ring: #38bdf8;
+}
+:root[data-nawak-palette="sakura"] {
+  --nawak-mascot-primary: #ec4899;
+  --nawak-mascot-secondary: #a855f7;
+  --nawak-mascot-highlight: #f9a8d4;
+  --nawak-mascot-glow: rgba(236, 72, 153, 0.48);
+  --nawak-mascot-ring: #f472b6;
+}
+:root[data-nawak-palette="emerald"] {
+  --nawak-mascot-primary: #10b981;
+  --nawak-mascot-secondary: #14b8a6;
+  --nawak-mascot-highlight: #6ee7b7;
+  --nawak-mascot-glow: rgba(16, 185, 129, 0.48);
+  --nawak-mascot-ring: #34d399;
+}
+:root[data-nawak-palette="amber"] {
+  --nawak-mascot-primary: #f59e0b;
+  --nawak-mascot-secondary: #ea580c;
+  --nawak-mascot-highlight: #fde68a;
+  --nawak-mascot-glow: rgba(245, 158, 11, 0.48);
+  --nawak-mascot-ring: #fbbf24;
+}
+:root[data-nawak-palette="plasma"] {
+  --nawak-mascot-primary: #7c3aed;
+  --nawak-mascot-secondary: #ec4899;
+  --nawak-mascot-highlight: #ddd6fe;
+  --nawak-mascot-glow: rgba(139, 92, 246, 0.50);
+  --nawak-mascot-ring: #a78bfa;
+}
+:root[data-nawak-palette="burgundy"] {
+  --nawak-mascot-primary: #7b1e3a;
+  --nawak-mascot-secondary: #b23a5a;
+  --nawak-mascot-highlight: #f2b6c6;
+  --nawak-mascot-glow: rgba(178, 58, 90, 0.52);
+  --nawak-mascot-ring: #f2b6c6;
+}
+/* Global mascot highlight/glow hooks */
+:root[data-nawak-palette] .nawak-splash-glow,
+:root[data-nawak-palette] .nawak-mascot-glow {
+  background: radial-gradient(circle, var(--nawak-mascot-glow) 0%, transparent 70%);
+}
+:root[data-nawak-palette] .nawak-mascot-ring {
+  border-color: var(--nawak-mascot-ring);
+  box-shadow: 0 0 18px var(--nawak-mascot-glow);
+}

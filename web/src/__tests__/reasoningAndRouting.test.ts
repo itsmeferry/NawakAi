@@ -24,7 +24,8 @@ import { computeCoverCropRect } from '../utils/mediaIntent';
 import { DEFAULT_IMAGE_SUBJECT_OPTIONS } from '../data/creativeTemplates';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
-import { GAYA_BASE_SHAPES, INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
+import { GAYA_BASE_SHAPES, INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
+import { MASCOT_PALETTE_TOKENS, MATERIAL_YOU_WALLPAPER_SEEDS, OFFICIAL_V4_COLOR_THEMES, resolvePaletteTheme } from '../theme/tokens';
 import { VOICE_COMBOS_CLIENT, voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
@@ -286,9 +287,9 @@ import {
 import type { RouteId, SettingsState } from '../types/nawakai';
 
 describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', () => {
-  it('exposes bumped v0.11.56-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.56-beta');
-    assert.equal(APP_VERSION_CODE, 89);
+  it('exposes bumped v0.11.57-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.57-beta');
+    assert.equal(APP_VERSION_CODE, 90);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -1816,9 +1817,10 @@ describe('karakter suara NawakVoice', () => {
 
 describe('NawakVoice Mockup v14 parity', () => {
   it('exposes exact v14 palettes, thinking scales, and expression baseline shapes', () => {
-    assert.deepEqual([...VOICE_PALETTES], ['ungu', 'samudra', 'hijau', 'terracotta']);
+    assert.deepEqual([...VOICE_PALETTES], ['ungu', 'samudra', 'hijau', 'terracotta', 'burgundy']);
     assert.equal(resolveVoicePalette(undefined, 'sky'), 'samudra');
-    assert.equal(resolveVoicePalette('terracotta', 'sky'), 'terracotta');
+    assert.equal(resolveVoicePalette('terracotta', 'sky'), 'samudra');
+    assert.equal(resolveVoicePalette('ungu', 'burgundy'), 'burgundy');
     assert.deepEqual(VOICE_THINKING_SCALES, { minimal: 0.82, low: 0.92, medium: 1.0, high: 1.08 });
     assert.equal(GAYA_BASE_SHAPES.fokus[0].lid, 0.4);
     assert.equal(GAYA_BASE_SHAPES.malam[0].lid, 0.46);
@@ -1905,5 +1907,38 @@ describe('Images hub prompt wiring', () => {
   });
   it('subject survives without style', () => {
     assert.match(buildStructuredTemplatePrompt({subjectType:'poster', styleTag:'bebas', detailText:'konser'}), /poster/);
+  });
+});
+
+describe('Unified Theme Sync, Burgundy Palette & Mascot Accent Tokens (v0.11.57-beta)', () => {
+  it('adds Burgundy theme to OFFICIAL_V4_COLOR_THEMES and MATERIAL_YOU_WALLPAPER_SEEDS', () => {
+    const burgundy = OFFICIAL_V4_COLOR_THEMES.find((t) => t.id === 'burgundy');
+    assert.ok(burgundy, 'Missing burgundy theme');
+    assert.equal(burgundy.light.primary, '#7B1E3A');
+    assert.equal(burgundy.dark.primary, '#F2B6C6');
+    assert.ok(MATERIAL_YOU_WALLPAPER_SEEDS.some((seed) => seed.hex === '#7B1E3A'));
+  });
+
+  it('always derives NawakVoice CSS vars from active general theme including Burgundy', () => {
+    const burgundy = resolvePaletteTheme('burgundy');
+    const lightVars = deriveVoiceThemeVars(burgundy, false);
+    const darkVars = deriveVoiceThemeVars(burgundy, true);
+    assert.equal(lightVars['--nv-g1'], '#4A0E23');
+    assert.equal(lightVars['--nv-g2'], '#7B1E3A');
+    assert.equal(lightVars['--nv-g3'], '#B23A5A');
+    assert.equal(lightVars['--nv-glow'], '#F2B6C6');
+    assert.equal(darkVars['--nv-g1'], '#280713');
+    assert.equal(darkVars['--nv-glow'], '#F2B6C6');
+    const matYou = resolvePaletteTheme('material_you', '#10B981');
+    const matVars = deriveVoiceThemeVars(matYou, false);
+    assert.equal(matVars['--nv-accent'], matYou.light.primary);
+  });
+
+  it('wires all 6 Android 17 mascot palette presets including burgundy', () => {
+    for (const key of ['ocean', 'sakura', 'emerald', 'amber', 'plasma', 'burgundy'] as const) {
+      assert.ok(MASCOT_PALETTE_TOKENS[key]?.primary, `Missing primary for mascot preset ${key}`);
+      assert.ok(MASCOT_PALETTE_TOKENS[key]?.glow, `Missing glow for mascot preset ${key}`);
+      assert.ok(MASCOT_PALETTE_TOKENS[key]?.ring, `Missing ring for mascot preset ${key}`);
+    }
   });
 });

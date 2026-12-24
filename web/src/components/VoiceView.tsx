@@ -66,7 +66,7 @@ import {
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
-import { chunkSubtitle, detectVoiceIntent, resolveVoicePalette, stageWordDelayMs, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
+import { chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, resolveVoicePalette, stageWordDelayMs, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
 import { voiceCombo } from '../services/voiceCharacters';
 import { VoiceSettingsModal } from './VoiceSettingsSheet';
 
@@ -1008,7 +1008,7 @@ export const VoiceView: React.FC = () => {
       : assistantSpeech;
   const stageDimmed = stageIsUser && voiceState !== 'LISTENING';
   // Palet v14 (tersimpan di settings.voicePalette / localStorage) + sinkron dark mode.
-  const activeVoicePalette = resolveVoicePalette(settings.voicePalette, activeColorTheme.id);
+  const activeVoicePalette = resolveVoicePalette(undefined, activeColorTheme.id);
   const activeThinkingLevel = settings.voiceThinkingLevel || 'minimal';
   const v14RootState: 'idle' | 'listening' | 'thinking' | 'speaking' =
     voiceState === 'LISTENING' || voiceState === 'TRANSCRIBING'
@@ -1025,6 +1025,10 @@ export const VoiceView: React.FC = () => {
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-color-scheme: dark)').matches) ||
     (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+  const voiceThemeVars = useMemo(
+    () => deriveVoiceThemeVars(activeColorTheme, isDarkSurface),
+    [activeColorTheme, isDarkSurface]
+  );
 
   // Subtitle pendek bergantian (v14 exact): maks 7 kata, sentence-aware, rebalance orphan.
   const stageChunks = useMemo(() => chunkSubtitle(stageText), [stageText]);
@@ -1104,6 +1108,35 @@ export const VoiceView: React.FC = () => {
       ? thinkingStep.label.toUpperCase()
       : 'KAMU'
     : 'NAWAKAI';
+  // Vertical teleprompter rolling cue history (NawakAi <-> User)
+  const activeCueKey = `${stageIsUser ? 'user' : 'nawak'}|${safeChunkIdx}|${stageChunk}`;
+  const [teleHistory, setTeleHistory] = useState<{
+    current: { key: string; speaker: string; text: string; turn: 'nawak' | 'user' } | null;
+    prev: { key: string; speaker: string; text: string; turn: 'nawak' | 'user' } | null;
+  }>({ current: null, prev: null });
+  useEffect(() => {
+    const cleanText = stageChunk.trim();
+    if (!cleanText) return;
+    const nextCue = {
+      key: activeCueKey,
+      speaker: stageIsUser ? 'KAMU' : 'NAWAKAI',
+      text: cleanText,
+      turn: (stageIsUser ? 'user' : 'nawak') as 'nawak' | 'user',
+    };
+    setTeleHistory((state) => {
+      if (state.current?.text === nextCue.text && state.current?.turn === nextCue.turn) {
+        return state;
+      }
+      return {
+        prev: state.current,
+        current: nextCue,
+      };
+    });
+  }, [activeCueKey, stageChunk, stageIsUser]);
+  const telePrevCue =
+    !showIdleHero && teleHistory.prev && teleHistory.prev.text !== stageChunk.trim()
+      ? teleHistory.prev
+      : null;
   // Patched Spec §5.2: .nv14-text-row auto-hides whenever mic/session is active or state !== idle
   const isTextRowOpen = composerOpen && v14RootState === 'idle' && !sessionActive;
   useEffect(() => {
@@ -1148,6 +1181,7 @@ export const VoiceView: React.FC = () => {
       data-thinking={activeThinkingLevel}
       data-theme-mode={isDarkSurface ? 'dark' : 'light'}
       style={{
+        ...(voiceThemeVars as React.CSSProperties),
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px))',
       }}
       className={`nv14-root flex-1 min-h-0 flex flex-col justify-between relative overflow-hidden${isTextRowOpen ? ' text-open' : ''}`}
@@ -1357,8 +1391,8 @@ export const VoiceView: React.FC = () => {
         ref={transcriptBoxRef}
         className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 py-3 nawak-scroll-160hz"
       >
-        <div className="max-w-2xl mx-auto min-h-full flex flex-col justify-center items-center space-y-4" onPointerDown={() => sessionActive && setControlsVisible(true)}>
-          <div className="w-full flex flex-col items-center space-y-4 py-1">
+        <div className="max-w-2xl mx-auto min-h-full flex flex-col justify-start items-center pt-1 sm:pt-3 pb-2 space-y-2" onPointerDown={() => sessionActive && setControlsVisible(true)}>
+          <div className="w-full flex flex-col items-center gap-3 sm:gap-5 pt-1">
             <div className="flex flex-col items-center text-center shrink-0 px-2 w-full">
               <section
                 className={`nv14-copy${stageDimmed ? ' opacity-80' : ''}`}
@@ -1372,29 +1406,37 @@ export const VoiceView: React.FC = () => {
                   aria-label={isEn ? 'Toggle full transcript' : 'Tampilkan atau sembunyikan transkrip lengkap'}
                   className="touch-manipulation block w-full bg-transparent border-0 p-0 cursor-pointer"
                 >
-                  <h1
-                    key={`${safeChunkIdx}-${stageChunk}`}
-                    className={`nv14-headline chunk-in ${stageChunkWords.length <= 4 ? 'size-xl' : 'size-l'}`}
-                  >
-                    {stageChunkWords.map((word, j) => {
-                      const gIdx = stageChunkWordOffset + j;
-                      const wordState =
-                        v14RootState === 'idle' || reducedMotion
-                          ? 'said'
-                          : v14RootState === 'thinking'
+                  <div className="nv14-teleprompter">
+                    {telePrevCue && (
+                      <p key={`prev-${telePrevCue.key}`} className="nv14-cue-prev" aria-hidden="true">
+                        <span className="nv14-cue-prev-tag">{telePrevCue.speaker}</span>
+                        <span>{telePrevCue.text}</span>
+                      </p>
+                    )}
+                    <h1
+                      key={`${safeChunkIdx}-${stageChunk}`}
+                      className={`nv14-headline chunk-in ${stageChunkWords.length <= 4 ? 'size-xl' : 'size-l'}`}
+                    >
+                      {stageChunkWords.map((word, j) => {
+                        const gIdx = stageChunkWordOffset + j;
+                        const wordState =
+                          v14RootState === 'idle' || reducedMotion
                             ? 'said'
-                            : gIdx < stageWordIdx
+                            : v14RootState === 'thinking'
                               ? 'said'
-                              : gIdx === stageWordIdx
-                                ? 'now'
-                                : 'pending';
-                      return (
-                        <span key={`${gIdx}-${word}`} className={`nv14-word ${wordState}`}>
-                          {word}
-                        </span>
-                      );
-                    })}
-                  </h1>
+                              : gIdx < stageWordIdx
+                                ? 'said'
+                                : gIdx === stageWordIdx
+                                  ? 'now'
+                                  : 'pending';
+                        return (
+                          <span key={`${gIdx}-${word}`} className={`nv14-word ${wordState}`}>
+                            {word}
+                          </span>
+                        );
+                      })}
+                    </h1>
+                  </div>
                 </button>
               </section>
               <VoiceOrb

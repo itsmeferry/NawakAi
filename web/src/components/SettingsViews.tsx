@@ -137,6 +137,7 @@ const MASCOT_PALETTE_OPTIONS: {
   { id: 'emerald', label: 'Zamrud', gradient: 'linear-gradient(135deg, #10b981, #14b8a6)' },
   { id: 'amber', label: 'Amber', gradient: 'linear-gradient(135deg, #f59e0b, #f97316)' },
   { id: 'plasma', label: 'Plasma', gradient: 'linear-gradient(135deg, #7c3aed, #ec4899)' },
+  { id: 'burgundy', label: 'Burgundi', gradient: 'linear-gradient(135deg, #4A0E23, #B23A5A, #F2B6C6)' },
 ];
 
 export const SettingsView: React.FC = () => {

@@ -25,6 +25,16 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.57-beta] - 2026-12-24
+
+- **Build Code**: `90`
+- **Tema Terpadu, Burgundi, Palet Maskot Hidup, Redesign Settings Sheet & Subtitle Teleprompter**:
+  - **Sinkronisasi Tema Umum ke NawakVoice**: Menghapus section "Dynamic Color NawakVoice" di `VoiceSettingsSheet.tsx`; `resolveVoicePalette` dan `deriveVoiceThemeVars` kini selalu menurunkan token warna (`--g1`, `--g2`, `--g3`, `--glow`, `--accent`, background Light/Dark) langsung dari tema umum aktif termasuk Material You wallpaper seed.
+  - **Palet Warna Burgundi**: Menambahkan tema `burgundy` (`#4A0E23` / `#7B1E3A` / `#B23A5A` / highlight rose-blush `#F2B6C6`) ke `OFFICIAL_V4_COLOR_THEMES`, `MATERIAL_YOU_WALLPAPER_SEEDS`, dan mapping NawakVoice Light/Dark berkontras WCAG AA.
+  - **Palet Maskot Android 17 Aktif**: Menghubungkan `root.dataset.nawakPalette` ke token CSS `--nawak-mascot-*` dan `--md-voice-orb-*` secara instan untuk seluruh 6 preset (`Samudra`, `Sakura`, `Zamrud`, `Amber`, `Plasma`, `Burgundi`) plus `Otomatis Sistem`.
+  - **Redesign Pengaturan Audio & Live (M3 Expressive)**: Menghapus blok textarea "System Instructions" (perilaku karakter anti-AI otomatis dari `voiceCharacters.ts` tetap aktif) dan mengganti seluruh styling gelap hardcoded dengan token adaptif Material You / M3 Expressive (`--md-surface-container-low`, `--md-surface-container`, `--md-primary-container`, `--md-on-surface`, `--md-on-surface-variant`) tanpa divider kasar dan tanpa Global Toast.
+  - **Subtitle Teleprompter Bergulir**: Menaikkan posisi blok subtitle agar lebih lega di atas mata maskot dan menambahkan efek teleprompter vertikal (`mask-image` pudar atas, animasi `translateY + opacity` easing `cubic-bezier(.22,1,.36,1)`) bergantian halus antara `NAWAKAI` dan `KAMU`, tetap hormati `prefers-reduced-motion`.
+
 ## [0.11.56-beta] - 2026-12-24
 
 - **Build Code**: `89`

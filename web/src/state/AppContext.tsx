@@ -27,7 +27,7 @@ import {
   sendChatViaOmniRoute,
 } from '../services/omnirouteService';
 import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
-import { resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
+import { MASCOT_PALETTE_TOKENS, resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
   AppColorTheme,
   AppColorThemeId,
@@ -1036,8 +1036,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     root.dataset.surface = persisted.onboarding.surfaceStyle;
     root.dataset.reducedMotion = String(reducedMotion);
-    if (persisted.settings.mascotPalette && persisted.settings.mascotPalette !== 'auto') {
-      root.dataset.nawakPalette = persisted.settings.mascotPalette;
+    const activeMascotPalette = persisted.settings.mascotPalette;
+    if (activeMascotPalette && activeMascotPalette !== 'auto' && MASCOT_PALETTE_TOKENS[activeMascotPalette]) {
+      const mp = MASCOT_PALETTE_TOKENS[activeMascotPalette];
+      root.dataset.nawakPalette = activeMascotPalette;
+      root.style.setProperty('--nawak-mascot-primary', mp.primary);
+      root.style.setProperty('--nawak-mascot-secondary', mp.secondary);
+      root.style.setProperty('--nawak-mascot-highlight', mp.highlight);
+      root.style.setProperty('--nawak-mascot-glow', mp.glow);
+      root.style.setProperty('--nawak-mascot-ring', mp.ring);
+      root.style.setProperty('--md-voice-orb-base', mp.primary);
+      root.style.setProperty('--md-voice-orb-ribbon', mp.secondary);
+      root.style.setProperty('--md-voice-orb-highlight', mp.highlight);
+      root.style.setProperty('--md-voice-orb-glow', mp.glow);
     } else {
       delete root.dataset.nawakPalette;
     }
