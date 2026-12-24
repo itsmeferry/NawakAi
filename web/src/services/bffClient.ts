@@ -714,13 +714,13 @@ export const bffClient = {
     );
   },
 
-  /** Suara hasil generate satu kalimat (ElevenLabs di server, ada cache). */
+  /** Suara hasil generate satu kalimat (cache -> ElevenLabs -> Azure di server). */
   async synthesizeVoice(params: {
     text: string;
     voice: 'nadia' | 'arga' | 'sena';
     style: 'santai' | 'fokus' | 'malam';
     signal?: AbortSignal;
-  }): Promise<{ blob: Blob; cache: string; volume: number }> {
+  }): Promise<{ blob: Blob; cache: string; provider: string; volume: number }> {
     const token = loadStoredBffSession()?.accessToken;
     const res = await rawFetch(
       '/voice/tts',
@@ -741,6 +741,7 @@ export const bffClient = {
     return {
       blob: await res.blob(),
       cache: res.headers.get('x-nawak-tts-cache') || 'generated',
+      provider: res.headers.get('x-nawak-tts-provider') || 'cache',
       volume: Number(res.headers.get('x-nawak-tts-volume')) || 1,
     };
   },

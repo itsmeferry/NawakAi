@@ -911,6 +911,9 @@ export class VoiceSpeechQueue {
     const promise = (async (): Promise<Blob | null> => {
       const cached = await getCachedVoiceAudio(key);
       if (cached) return cached;
+      // Cache kosong + provider server sudah gagal di sesi ini:
+      // jangan panggil server lagi, klien jatuh ke suara perangkat.
+      if (this.generatedDisabled) return null;
       try {
         const { blob } = await bffClient.synthesizeVoice({
           text: chunk,
@@ -963,7 +966,10 @@ export class VoiceSpeechQueue {
       if (upcoming && !this.generatedDisabled) void this.fetchGenerated(upcoming, signal);
 
       let played = false;
-      if (!this.generatedDisabled) {
+      {
+        // Cache perangkat selalu dicek dulu, bahkan setelah provider
+        // server gagal; suara perangkat hanya untuk kalimat yang
+        // belum tersimpan di cache.
         const blob = await this.fetchGenerated(nextChunk, signal);
         if (signal.aborted) { this.active = false; return; }
         if (blob) {
@@ -971,8 +977,9 @@ export class VoiceSpeechQueue {
           if (result === 'interrupted' || signal.aborted) { this.active = false; return; }
           played = true;
         } else {
-          // Provider tidak terkonfigurasi/kuota habis: jujur jatuh ke
-          // suara perangkat untuk sisa sesi, jangan coba berulang-ulang.
+          // Cache kosong dan ElevenLabs+Azure gagal/belum terkonfigurasi:
+          // suara perangkat untuk kalimat ini, server tidak dicoba
+          // berulang dalam sesi (cache tetap dipakai untuk kalimat lain).
           this.generatedDisabled = true;
         }
       }

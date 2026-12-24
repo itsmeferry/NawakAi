@@ -2,7 +2,10 @@ import crypto from 'node:crypto';
 import { getEnv, serverConfig } from './config.ts';
 
 /**
- * Suara hasil generate NawakVoice (ElevenLabs) + cache per kalimat.
+ * Suara hasil generate NawakVoice + cache per kalimat.
+ * Urutan: cache (memori/Supabase) -> ElevenLabs -> Azure Speech.
+ * Suara perangkat di klien hanya bila cache kosong dan kedua provider
+ * gagal/belum terkonfigurasi.
  *
  * Karakter mengikuti Panduan Karakter Suara NawakAi: 3 suara
  * (Nadia/Arga/Sena) x 3 gaya (Nawak Santai/Fokus/Malam) = 9 kombinasi
@@ -72,6 +75,36 @@ export function hasElevenLabsConfig(): boolean {
   return Boolean(getEnv('ELEVENLABS_API_KEY'));
 }
 
+export function hasAzureSpeechConfig(): boolean {
+  return Boolean(getEnv('AZURE_SPEECH_KEY') && getEnv('AZURE_SPEECH_REGION'));
+}
+
+export type TtsProvider = 'elevenlabs' | 'azure';
+
+/** Suara neural Indonesia Azure: Gadis (Nadia/Sena), Ardi (Arga). */
+export function azureVoiceName(voice: VoiceCharacterId): string {
+  return voice === 'arga' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+}
+
+function escapeXml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
+/** SSML Azure dari matriks panduan: rate %, pitch semitone, volume 0-100. */
+export function buildAzureSsml(text: string, voice: VoiceCharacterId, combo: VoiceCombo): string {
+  const ratePct = Math.round((combo.rate - 1) * 100);
+  const pitchSt = 12 * Math.log2(combo.pitch);
+  const pitch = `${pitchSt >= 0 ? '+' : ''}${pitchSt.toFixed(2)}st`;
+  const volume = Math.round(combo.volume * 100);
+  // Sena memakai Gadis yang dilembutkan: pitch sedikit lebih rendah.
+  const body = escapeXml(text).replace(/\.\.\./g, '<break time="400ms"/>');
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="id-ID">` +
+    `<voice name="${azureVoiceName(voice)}">` +
+    `<prosody rate="${ratePct >= 0 ? '+' : ''}${ratePct}%" pitch="${pitch}" volume="${volume}">${body}</prosody>` +
+    `</voice></speak>`;
+}
+
 /** Aturan anti-AI panduan: jangan bacakan format visual / basa-basi robot. */
 export function cleanSpokenText(raw: string): string {
   let text = raw
@@ -120,9 +153,9 @@ export function ttsCacheKey(params: {
 
 // --- Cache lapis 1: memori proses (LRU terbatas) ---
 const MAX_MEMORY_CACHE = 240;
-const memoryCache = new Map<string, Buffer>();
+const memoryCache = new Map<string, { audio: Buffer; provider: TtsProvider | 'cache' }>();
 
-function memoryGet(key: string): Buffer | null {
+function memoryGet(key: string): { audio: Buffer; provider: TtsProvider | 'cache' } | null {
   const hit = memoryCache.get(key);
   if (!hit) return null;
   memoryCache.delete(key);
@@ -130,14 +163,14 @@ function memoryGet(key: string): Buffer | null {
   return hit;
 }
 
-function memorySet(key: string, buf: Buffer): void {
+function memorySet(key: string, buf: Buffer, provider: TtsProvider | 'cache' = 'cache'): void {
   if (memoryCache.has(key)) memoryCache.delete(key);
   while (memoryCache.size >= MAX_MEMORY_CACHE) {
     const oldest = memoryCache.keys().next().value;
     if (!oldest) break;
     memoryCache.delete(oldest);
   }
-  memoryCache.set(key, buf);
+  memoryCache.set(key, { audio: buf, provider });
 }
 
 // --- Cache lapis 2: Supabase Storage (bucket yang sudah dipakai lampiran) ---
@@ -163,7 +196,22 @@ async function supabaseCacheGet(key: string): Promise<Buffer | null> {
   }
 }
 
-async function supabaseCachePut(key: string, buf: Buffer): Promise<void> {
+async function supabaseCacheProvider(key: string): Promise<TtsProvider | 'cache'> {
+  if (!serverConfig.supabaseEnabled) return 'cache';
+  try {
+    const res = await fetch(`${supabaseObjectUrl(key)}.json`, {
+      headers: {
+        apikey: serverConfig.supabaseServiceRoleKey,
+        Authorization: `Bearer ${serverConfig.supabaseServiceRoleKey}`,
+      },
+    });
+    if (!res.ok) return 'cache';
+    const meta = (await res.json()) as { provider?: string };
+    return meta.provider === 'azure' || meta.provider === 'elevenlabs' ? meta.provider : 'cache';
+  } catch { return 'cache'; }
+}
+
+async function supabaseCachePut(key: string, buf: Buffer, provider: TtsProvider): Promise<void> {
   if (!serverConfig.supabaseEnabled) return;
   try {
     await fetch(supabaseObjectUrl(key), {
@@ -175,6 +223,16 @@ async function supabaseCachePut(key: string, buf: Buffer): Promise<void> {
         'x-upsert': 'true',
       },
       body: new Uint8Array(buf),
+    });
+    await fetch(`${supabaseObjectUrl(key)}.json`, {
+      method: 'POST',
+      headers: {
+        apikey: serverConfig.supabaseServiceRoleKey,
+        Authorization: `Bearer ${serverConfig.supabaseServiceRoleKey}`,
+        'Content-Type': 'application/json',
+        'x-upsert': 'true',
+      },
+      body: JSON.stringify({ provider, cachedAt: new Date().toISOString() }),
     });
   } catch {
     // Cache persisten gagal tidak boleh menggagalkan suara.
@@ -194,6 +252,7 @@ export class VoiceTtsError extends Error {
 export interface SynthesizeResult {
   audio: Buffer;
   cache: 'memory' | 'supabase' | 'generated';
+  provider: TtsProvider | 'cache';
   combo: VoiceCombo;
   spokenText: string;
 }
@@ -217,34 +276,68 @@ export async function synthesizeVoice(params: {
   const model = elevenLabsModel();
   const key = ttsCacheKey({ text: spokenText, voice, style, voiceId, model, combo });
 
+  // 1) Cache selalu dicek pertama, sebelum provider mana pun.
   const mem = memoryGet(key);
-  if (mem) return { audio: mem, cache: 'memory', combo, spokenText };
+  if (mem) return { audio: mem.audio, cache: 'memory', provider: mem.provider, combo, spokenText };
 
   const stored = await supabaseCacheGet(key);
   if (stored) {
-    memorySet(key, stored);
-    return { audio: stored, cache: 'supabase', combo, spokenText };
-  }
-
-  const apiKey = getEnv('ELEVENLABS_API_KEY');
-  if (!apiKey) {
-    throw new VoiceTtsError(
-      'TTS_NOT_CONFIGURED',
-      'Suara hasil generate belum dikonfigurasi di server (ELEVENLABS_API_KEY).',
-      503
-    );
+    const provider = await supabaseCacheProvider(key);
+    memorySet(key, stored, provider);
+    return { audio: stored, cache: 'supabase', provider, combo, spokenText };
   }
 
   const doFetch = params.fetchImpl ?? fetch;
+  const failures: string[] = [];
+
+  // 2) ElevenLabs (utama).
+  const elevenKey = getEnv('ELEVENLABS_API_KEY');
+  if (elevenKey) {
+    try {
+      const audio = await generateElevenLabs(doFetch, elevenKey, voiceId, model, spokenText, combo);
+      memorySet(key, audio, 'elevenlabs');
+      void supabaseCachePut(key, audio, 'elevenlabs');
+      return { audio, cache: 'generated', provider: 'elevenlabs', combo, spokenText };
+    } catch (err) {
+      failures.push(err instanceof Error ? err.message : 'ElevenLabs gagal.');
+    }
+  }
+
+  // 3) Azure Speech (cadangan saat kuota ElevenLabs habis/gagal).
+  if (hasAzureSpeechConfig()) {
+    try {
+      const audio = await generateAzure(doFetch, spokenText, voice, combo);
+      memorySet(key, audio, 'azure');
+      void supabaseCachePut(key, audio, 'azure');
+      return { audio, cache: 'generated', provider: 'azure', combo, spokenText };
+    } catch (err) {
+      failures.push(err instanceof Error ? err.message : 'Azure Speech gagal.');
+    }
+  }
+
+  if (!elevenKey && !hasAzureSpeechConfig()) {
+    throw new VoiceTtsError(
+      'TTS_NOT_CONFIGURED',
+      'Suara hasil generate belum dikonfigurasi di server (ELEVENLABS_API_KEY / AZURE_SPEECH_KEY+AZURE_SPEECH_REGION).',
+      503
+    );
+  }
+  throw new VoiceTtsError(
+    'TTS_ALL_PROVIDERS_FAILED',
+    `Semua provider suara gagal dan kalimat belum ada di cache. ${failures.join(' ')}`.slice(0, 400),
+    502
+  );
+}
+
+async function generateElevenLabs(
+  doFetch: typeof fetch, apiKey: string, voiceId: string, model: string,
+  spokenText: string, combo: VoiceCombo
+): Promise<Buffer> {
   const res = await doFetch(
     `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
     {
       method: 'POST',
-      headers: {
-        'xi-api-key': apiKey,
-        'Content-Type': 'application/json',
-        Accept: 'audio/mpeg',
-      },
+      headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
       body: JSON.stringify({
         text: spokenText,
         model_id: model,
@@ -259,31 +352,57 @@ export async function synthesizeVoice(params: {
       }),
     }
   ).catch((err: Error) => {
-    throw new VoiceTtsError('TTS_PROVIDER_UNREACHABLE', `Provider suara tidak terjangkau: ${err.message}`);
+    throw new VoiceTtsError('TTS_PROVIDER_UNREACHABLE', `ElevenLabs tidak terjangkau: ${err.message}`);
   });
-
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     throw new VoiceTtsError(
-      res.status === 401 ? 'TTS_PROVIDER_AUTH' : res.status === 429 ? 'TTS_PROVIDER_QUOTA' : 'TTS_PROVIDER_ERROR',
-      `Provider suara menolak generate (HTTP ${res.status}). ${detail.slice(0, 180)}`,
+      res.status === 429 ? 'TTS_PROVIDER_QUOTA' : 'TTS_PROVIDER_ERROR',
+      `ElevenLabs menolak generate (HTTP ${res.status}). ${detail.slice(0, 140)}`,
       res.status === 429 ? 429 : 502
     );
   }
-
   const audio = Buffer.from(await res.arrayBuffer());
-  if (audio.length === 0) {
-    throw new VoiceTtsError('TTS_PROVIDER_EMPTY', 'Provider suara mengembalikan audio kosong.');
+  if (audio.length === 0) throw new VoiceTtsError('TTS_PROVIDER_EMPTY', 'ElevenLabs mengembalikan audio kosong.');
+  return audio;
+}
+
+async function generateAzure(
+  doFetch: typeof fetch, spokenText: string, voice: VoiceCharacterId, combo: VoiceCombo
+): Promise<Buffer> {
+  const region = getEnv('AZURE_SPEECH_REGION');
+  const res = await doFetch(
+    `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`,
+    {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': getEnv('AZURE_SPEECH_KEY'),
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+        'User-Agent': 'NawakAi',
+      },
+      body: buildAzureSsml(spokenText, voice, combo),
+    }
+  ).catch((err: Error) => {
+    throw new VoiceTtsError('TTS_AZURE_UNREACHABLE', `Azure Speech tidak terjangkau: ${err.message}`);
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new VoiceTtsError(
+      res.status === 429 ? 'TTS_AZURE_QUOTA' : 'TTS_AZURE_ERROR',
+      `Azure Speech menolak generate (HTTP ${res.status}). ${detail.slice(0, 140)}`,
+      res.status === 429 ? 429 : 502
+    );
   }
-  memorySet(key, audio);
-  void supabaseCachePut(key, audio);
-  return { audio, cache: 'generated', combo, spokenText };
+  const audio = Buffer.from(await res.arrayBuffer());
+  if (audio.length === 0) throw new VoiceTtsError('TTS_AZURE_EMPTY', 'Azure Speech mengembalikan audio kosong.');
+  return audio;
 }
 
 let prewarmStarted = false;
 /** Generate sapaan 9 kombinasi sekali per proses agar sapaan pertama instan dari cache. */
 export function prewarmVoiceGreetings(): void {
-  if (prewarmStarted || !hasElevenLabsConfig()) return;
+  if (prewarmStarted || (!hasElevenLabsConfig() && !hasAzureSpeechConfig())) return;
   prewarmStarted = true;
   void (async () => {
     for (const voice of Object.keys(VOICE_COMBOS) as VoiceCharacterId[]) {

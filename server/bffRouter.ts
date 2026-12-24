@@ -19,6 +19,7 @@ import {
 import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
 import { extractAttachmentBuffer, MAX_EXTRACT_BYTES } from './attachmentExtract.ts';
 import {
+  hasAzureSpeechConfig,
   hasElevenLabsConfig,
   prewarmVoiceGreetings,
   synthesizeVoice,
@@ -290,6 +291,7 @@ export function createBffRouter(): express.Router {
       cloudflareImageConfigured: hasCloudflareImageConfig(),
       videoProviderConfigured: hasVideoProviderConfig(),
       elevenLabsConfigured: hasElevenLabsConfig(),
+      azureSpeechConfigured: hasAzureSpeechConfig(),
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
       geminiFallbackModel: serverConfig.geminiFallbackModel,
       geminiFallbackModels: serverConfig.geminiFallbackModels,
@@ -845,7 +847,7 @@ export function createBffRouter(): express.Router {
   });
 
   // Ekstraksi teks lampiran (PDF/DOCX/XLSX) tanpa menyimpan berkas.
-  // Suara hasil generate NawakVoice (ElevenLabs) + cache per kalimat.
+  // Suara hasil generate NawakVoice: cache -> ElevenLabs -> Azure Speech.
   // Klien mengirim satu kalimat per permintaan dan memutar berurutan,
   // jadi kalimat pertama terdengar sambil berikutnya disiapkan.
   const voiceTtsSchema = z.object({
@@ -864,6 +866,7 @@ export function createBffRouter(): express.Router {
       prewarmVoiceGreetings();
       res.setHeader('Content-Type', 'audio/mpeg');
       res.setHeader('X-Nawak-Tts-Cache', result.cache);
+      res.setHeader('X-Nawak-Tts-Provider', result.provider);
       res.setHeader('X-Nawak-Tts-Volume', String(result.combo.volume));
       res.setHeader('Cache-Control', 'private, max-age=86400');
       res.send(result.audio);
