@@ -714,6 +714,38 @@ export const bffClient = {
     );
   },
 
+  /** Suara hasil generate satu kalimat (cache -> ElevenLabs -> Azure di server). */
+  async synthesizeVoice(params: {
+    text: string;
+    voice: 'nadia' | 'arga' | 'sena';
+    style: 'santai' | 'fokus' | 'malam';
+    signal?: AbortSignal;
+  }): Promise<{ blob: Blob; cache: string; provider: string; volume: number }> {
+    const token = loadStoredBffSession()?.accessToken;
+    const res = await rawFetch(
+      '/voice/tts',
+      {
+        method: 'POST',
+        body: JSON.stringify({ text: params.text, voice: params.voice, style: params.style }),
+        signal: params.signal,
+      },
+      token,
+      { timeoutMs: 30_000 }
+    );
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+      const err = new Error(detail?.message || `Generate suara gagal (HTTP ${res.status}).`);
+      err.name = detail?.error || 'TTS_FAILED';
+      throw err;
+    }
+    return {
+      blob: await res.blob(),
+      cache: res.headers.get('x-nawak-tts-cache') || 'generated',
+      provider: res.headers.get('x-nawak-tts-provider') || 'cache',
+      volume: Number(res.headers.get('x-nawak-tts-volume')) || 1,
+    };
+  },
+
   // Multi-agent orchestrator (Mode Berpikir dari NawakNgobrol, Studio)
   async runOrchestrator(
     params: {

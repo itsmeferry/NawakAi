@@ -67,7 +67,14 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     : personaId === 'fokus' ? 'focused' : 'proud');
   const shape = EYE_SHAPES[poked ? 'surprised' : baseExpression];
   const amp = Math.min(1, Math.max(0, audioLevel));
-  const eyeColor = nightMode ? '#E6E8EC' : '#10233B';
+  // Mata putih di latar gelap (dark mode / persona malam), navy di terang.
+  const bgHex = String(activeTokens.background || '#FFFFFF').replace('#', '');
+  const bgLuminance = bgHex.length >= 6
+    ? (0.2126 * parseInt(bgHex.slice(0, 2), 16)
+      + 0.7152 * parseInt(bgHex.slice(2, 4), 16)
+      + 0.0722 * parseInt(bgHex.slice(4, 6), 16)) / 255
+    : 1;
+  const eyeColor = nightMode || bgLuminance < 0.45 ? '#FFFFFF' : '#10233B';
 
   useEffect(() => {
     if (reducedMotion) return;

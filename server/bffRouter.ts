@@ -18,6 +18,13 @@ import {
 } from './config.ts';
 import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
 import { extractAttachmentBuffer, MAX_EXTRACT_BYTES } from './attachmentExtract.ts';
+import {
+  hasAzureSpeechConfig,
+  hasElevenLabsConfig,
+  prewarmVoiceGreetings,
+  synthesizeVoice,
+  VoiceTtsError,
+} from './voiceTts.ts';
 import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
@@ -283,6 +290,8 @@ export function createBffRouter(): express.Router {
       omniRouteConfigured: Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey),
       cloudflareImageConfigured: hasCloudflareImageConfig(),
       videoProviderConfigured: hasVideoProviderConfig(),
+      elevenLabsConfigured: hasElevenLabsConfig(),
+      azureSpeechConfigured: hasAzureSpeechConfig(),
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
       geminiFallbackModel: serverConfig.geminiFallbackModel,
       geminiFallbackModels: serverConfig.geminiFallbackModels,
@@ -838,6 +847,38 @@ export function createBffRouter(): express.Router {
   });
 
   // Ekstraksi teks lampiran (PDF/DOCX/XLSX) tanpa menyimpan berkas.
+  // Suara hasil generate NawakVoice: cache -> ElevenLabs -> Azure Speech.
+  // Klien mengirim satu kalimat per permintaan dan memutar berurutan,
+  // jadi kalimat pertama terdengar sambil berikutnya disiapkan.
+  const voiceTtsSchema = z.object({
+    text: z.string().min(1).max(1200),
+    voice: z.enum(['nadia', 'arga', 'sena']).optional(),
+    style: z.enum(['santai', 'fokus', 'malam']).optional(),
+  });
+  router.post('/voice/tts', optionalAuth, async (req: AuthedRequest, res) => {
+    const parsed = voiceTtsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_INPUT', message: 'Teks suara diperlukan.' });
+      return;
+    }
+    try {
+      const result = await synthesizeVoice(parsed.data);
+      prewarmVoiceGreetings();
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('X-Nawak-Tts-Cache', result.cache);
+      res.setHeader('X-Nawak-Tts-Provider', result.provider);
+      res.setHeader('X-Nawak-Tts-Volume', String(result.combo.volume));
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+      res.send(result.audio);
+    } catch (err) {
+      if (err instanceof VoiceTtsError) {
+        res.status(err.status).json({ error: err.code, message: err.message });
+        return;
+      }
+      res.status(502).json({ error: 'TTS_FAILED', message: 'Generate suara gagal.' });
+    }
+  });
+
   router.post('/attachments/extract', optionalAuth, (req: AuthedRequest, res) => {
     const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName : 'lampiran.bin';
     const contentBase64 = typeof req.body?.contentBase64 === 'string' ? req.body.contentBase64 : '';

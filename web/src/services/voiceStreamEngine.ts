@@ -17,7 +17,12 @@ import {
   type ExecutionMode,
 } from './intentRouter';
 import { smartMemoryEnabled } from './smartAgent';
-import { bffClient } from './bffClient';
+import { bffClient, getBffServerRoot } from './bffClient';
+import {
+  getCachedVoiceAudio,
+  putCachedVoiceAudio,
+  voiceAudioCacheKey,
+} from './voiceCharacters';
 import { MCP_TOOLS_CATALOG } from './omniRouteMcp';
 import {
   loadOmniRouteConfigFromStorage,
@@ -112,7 +117,11 @@ export function cleanSpeechChunk(raw: string): string {
   return raw
     .replace(/```[\s\S]*?```/g, ' kode disiapkan di layar. ')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/^\s*[-*+•]\s+/gm, '')
     .replace(/[*_`#>~•]/g, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/\bsebagai (asisten )?AI[,.]?\s*/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -740,7 +749,7 @@ export async function streamVoiceReply(params: {
     }, 6500);
 
     try {
-      const res = await fetch('/api/gemini/stream', {
+      const res = await fetch(`${getBffServerRoot()}/api/gemini/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -823,6 +832,11 @@ export class VoiceSpeechQueue {
   private pitch = 1.02;
   private volume = 1.0;
   private voiceUri?: string;
+  private characterVoice: 'nadia' | 'arga' | 'sena' = 'nadia';
+  private characterStyle: 'santai' | 'fokus' | 'malam' = 'santai';
+  private generatedDisabled = false;
+  private currentAudio: HTMLAudioElement | null = null;
+  private prefetched = new Map<string, Promise<Blob | null>>();
   private onStartCb?: () => void;
   private onDrainCb?: () => void;
 
@@ -832,6 +846,8 @@ export class VoiceSpeechQueue {
     pitch: number;
     volume: number;
     voiceUri?: string;
+    characterVoice?: 'nadia' | 'arga' | 'sena';
+    characterStyle?: 'santai' | 'fokus' | 'malam';
     onStart?: () => void;
     onDrain?: () => void;
   }) {
@@ -840,6 +856,8 @@ export class VoiceSpeechQueue {
     this.pitch = opts.pitch;
     this.volume = opts.volume;
     this.voiceUri = opts.voiceUri;
+    if (opts.characterVoice) this.characterVoice = opts.characterVoice;
+    if (opts.characterStyle) this.characterStyle = opts.characterStyle;
     this.onStartCb = opts.onStart;
     this.onDrainCb = opts.onDrain;
   }
@@ -873,11 +891,62 @@ export class VoiceSpeechQueue {
     this.streamDone = true;
     this.active = false;
     this.abortCtrl?.abort();
+    if (this.currentAudio) {
+      this.currentAudio.pause();
+      this.currentAudio.removeAttribute('src');
+      this.currentAudio = null;
+    }
     await stopAssistantSpeech();
   }
 
   isBusy(): boolean {
     return this.active || this.queue.length > 0;
+  }
+
+  /** Ambil audio kalimat: cache perangkat dulu, lalu generate di server. */
+  private fetchGenerated(chunk: string, signal: AbortSignal): Promise<Blob | null> {
+    const key = voiceAudioCacheKey(chunk, this.characterVoice, this.characterStyle);
+    const existing = this.prefetched.get(key);
+    if (existing) return existing;
+    const promise = (async (): Promise<Blob | null> => {
+      const cached = await getCachedVoiceAudio(key);
+      if (cached) return cached;
+      // Cache kosong + provider server sudah gagal di sesi ini:
+      // jangan panggil server lagi, klien jatuh ke suara perangkat.
+      if (this.generatedDisabled) return null;
+      try {
+        const { blob } = await bffClient.synthesizeVoice({
+          text: chunk,
+          voice: this.characterVoice,
+          style: this.characterStyle,
+          signal,
+        });
+        void putCachedVoiceAudio(key, blob);
+        return blob;
+      } catch {
+        return null;
+      }
+    })();
+    this.prefetched.set(key, promise);
+    return promise;
+  }
+
+  private playBlob(blob: Blob, signal: AbortSignal): Promise<'done' | 'interrupted'> {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.volume = Math.max(0, Math.min(1, this.volume));
+      this.currentAudio = audio;
+      const finish = (result: 'done' | 'interrupted') => {
+        URL.revokeObjectURL(url);
+        if (this.currentAudio === audio) this.currentAudio = null;
+        resolve(result);
+      };
+      audio.onended = () => finish('done');
+      audio.onerror = () => finish('done');
+      signal.addEventListener('abort', () => { audio.pause(); finish('interrupted'); }, { once: true });
+      audio.play().catch(() => finish('done'));
+    });
   }
 
   private async drain() {
@@ -892,16 +961,40 @@ export class VoiceSpeechQueue {
     while (this.queue.length > 0 && !signal.aborted) {
       const nextChunk = this.queue.shift();
       if (!nextChunk) continue;
-      const result = await speakSentenceChunk(nextChunk, this.lang, {
-        rate: this.rate,
-        pitch: this.pitch,
-        volume: this.volume,
-        voiceUri: this.voiceUri,
-        signal,
-      });
-      if (result === 'interrupted' || signal.aborted) {
-        this.active = false;
-        return;
+      // Siapkan kalimat berikutnya selagi kalimat ini diputar.
+      const upcoming = this.queue[0];
+      if (upcoming && !this.generatedDisabled) void this.fetchGenerated(upcoming, signal);
+
+      let played = false;
+      {
+        // Cache perangkat selalu dicek dulu, bahkan setelah provider
+        // server gagal; suara perangkat hanya untuk kalimat yang
+        // belum tersimpan di cache.
+        const blob = await this.fetchGenerated(nextChunk, signal);
+        if (signal.aborted) { this.active = false; return; }
+        if (blob) {
+          const result = await this.playBlob(blob, signal);
+          if (result === 'interrupted' || signal.aborted) { this.active = false; return; }
+          played = true;
+        } else {
+          // Cache kosong dan ElevenLabs+Azure gagal/belum terkonfigurasi:
+          // suara perangkat untuk kalimat ini, server tidak dicoba
+          // berulang dalam sesi (cache tetap dipakai untuk kalimat lain).
+          this.generatedDisabled = true;
+        }
+      }
+      if (!played) {
+        const result = await speakSentenceChunk(nextChunk, this.lang, {
+          rate: this.rate,
+          pitch: this.pitch,
+          volume: this.volume,
+          voiceUri: this.voiceUri,
+          signal,
+        });
+        if (result === 'interrupted' || signal.aborted) {
+          this.active = false;
+          return;
+        }
       }
     }
 
