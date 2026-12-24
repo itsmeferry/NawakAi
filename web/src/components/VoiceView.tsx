@@ -39,7 +39,10 @@ import {
   getVoicePersonaConfig,
   getVoicePresetConfig,
   streamVoiceReply,
+  summarizeForSpeech,
 } from '../services/voiceStreamEngine';
+import { detectVoiceTask } from '../services/voiceTaskEngine';
+import { sendChatViaOmniRoute } from '../services/omnirouteService';
 import { useApp } from '../state/AppContext';
 import type {
   NawakMascotExpression,
@@ -98,6 +101,7 @@ export const VoiceView: React.FC = () => {
     checkForAppUpdates,
     executeMcpTool,
     saveVoiceExchangeToHistory,
+    addLibraryItem,
     handoffVoiceToNgobrol,
     handoffVoiceToStudio,
     draftComposerText,
@@ -363,6 +367,222 @@ export const VoiceView: React.FC = () => {
       const abortCtrl = new AbortController();
       streamAbortRef.current = abortCtrl;
 
+      // ── Eksekusi tugas NawakVoice ──────────────────────────────────
+      // Perintah kerja (buat gambar/video/PDF, ringkas, rencana tugas,
+      // riset, Studio, buka menu) benar-benar dijalankan lewat pipeline
+      // NawakNgobrol yang sama, bukan dijawab teks. Toggle Function
+      // Calling OFF = tidak ada eksekusi; Auto Function Response OFF =
+      // hasil tampil di layar tanpa dibacakan.
+      const speakTaskText = (text: string) => {
+        if (!speakerOnRef.current || settings.voiceToolsAutoResponse === false) {
+          setThinkingStep(null);
+          setVoiceState('IDLE');
+          return;
+        }
+        speechQueueRef.current.reset();
+        speechQueueRef.current.configure({
+          lang: locale,
+          rate: effectiveRate,
+          pitch: effectivePitch,
+          volume: voiceCombo(settings.voicePreset, settings.voicePersona).volume,
+          voiceUri: settings.voiceTtsVoiceUri,
+          characterVoice: settings.voicePreset ?? 'nadia',
+          characterStyle: settings.voicePersona,
+          playbackRate: settings.speechRate || 1,
+          onStart: () => {
+            if (mountedRef.current) {
+              setThinkingStep(null);
+              setVoiceState('SPEAKING');
+              startWebBargeInIfSupported();
+            }
+          },
+          onDrain: () => {
+            bargeInMonitorRef.current.stop();
+            if (mountedRef.current && voiceStateRef.current === 'SPEAKING') setVoiceState('IDLE');
+          },
+        });
+        speechQueueRef.current.enqueue(summarizeForSpeech(text));
+        speechQueueRef.current.markStreamComplete();
+      };
+
+      const cameraAtt = cameraAttachmentRef.current;
+      const voiceTask = detectVoiceTask(clean, {
+        hasImageAttachment: Boolean(cameraAtt?.previewUrl),
+      });
+      if (voiceTask) {
+        const cardId = `task-${Date.now()}`;
+        const finishWithText = (text: string, status: 'completed' | 'error', summary: string) => {
+          setAssistantSpeech(text);
+          setActionCard({
+            id: cardId,
+            toolId: `voice-task-${voiceTask.kind}`,
+            toolName: voiceTask.title,
+            status,
+            title: voiceTask.title,
+            summary,
+            targetRoute: voiceTask.targetRoute,
+            actionLabel: voiceTask.actionLabel,
+            a2aStage: status === 'completed' ? 'Completed' : 'Error',
+            detailText: text,
+          });
+          setTranscriptTurns((prev) => [
+            ...prev,
+            { id: assistantTurnId, role: 'assistant', text, createdAt: nowTime, routeLabel: `NawakVoice · ${voiceTask.title}` },
+          ]);
+          voiceConvIdRef.current = saveVoiceExchangeToHistory({
+            conversationId: voiceConvIdRef.current,
+            userText: clean,
+            assistantText: text,
+            personaLabel: persona.label,
+            routeLabel: `NawakVoice · ${voiceTask.title}`,
+          });
+          speakTaskText(text);
+        };
+
+        if (settings.voiceToolsFunctionCalling === false) {
+          finishWithText(
+            'Perintah tugas belum saya jalankan karena Function Calling sedang mati di Pengaturan Audio & Live. Aktifkan dulu ya, lalu ulangi perintahnya.',
+            'error',
+            'Function Calling mati — tugas tidak dieksekusi.'
+          );
+          return;
+        }
+        if (voiceTask.kind === 'research' && settings.voiceToolsWebSearch === false) {
+          finishWithText(
+            'Riset web belum saya jalankan karena Pencarian Web sedang mati di Pengaturan Audio & Live. Aktifkan dulu ya.',
+            'error',
+            'Pencarian Web mati — riset tidak dieksekusi.'
+          );
+          return;
+        }
+        if (!voiceTask.toolMode) {
+          // Aksi lokal: buka menu / butuh lampiran / konfirmasi destruktif.
+          if (voiceTask.kind === 'open_menu' && voiceTask.targetRoute) {
+            finishWithText(voiceTask.spokenStart, 'completed', voiceTask.spokenStart);
+            navigate(voiceTask.targetRoute);
+            return;
+          }
+          finishWithText(voiceTask.spokenStart, 'completed', voiceTask.title);
+          return;
+        }
+
+        setVoiceState('WORKING');
+        setAssistantSpeech(voiceTask.spokenStart);
+        setActionCard({
+          id: cardId,
+          toolId: `voice-task-${voiceTask.kind}`,
+          toolName: voiceTask.title,
+          status: 'running',
+          title: voiceTask.title,
+          summary: voiceTask.spokenStart,
+          a2aStage: 'Menjalankan tugas',
+        });
+        try {
+          const attachments = cameraAtt?.previewUrl
+            ? [{
+                id: `voice-cam-${Date.now()}`,
+                name: cameraAtt.name || 'foto-suara.jpg',
+                type: 'image' as const,
+                sizeLabel: 'Foto',
+                previewSummary: cameraAtt.summary || 'Foto dari sesi NawakVoice',
+                previewDataUrl: cameraAtt.previewUrl,
+                mimeType: 'image/jpeg',
+              }]
+            : [];
+          const result = await sendChatViaOmniRoute({
+            prompt: clean,
+            history: priorHistory,
+            attachments,
+            toolMode: voiceTask.toolMode,
+            settings,
+            language: activeLanguage,
+            nickname: onboarding.nickname,
+            themeName: activeColorTheme.name,
+            signal: abortCtrl.signal,
+            onStepProgress: (_step, customTitle) => {
+              if (!mountedRef.current || abortCtrl.signal.aborted || !customTitle) return;
+              setAssistantSpeech(customTitle);
+              setActionCard((prev) => (prev && prev.id === cardId ? { ...prev, summary: customTitle, a2aStage: customTitle } : prev));
+            },
+          });
+          if (!mountedRef.current || abortCtrl.signal.aborted) return;
+          const content = (result.content || '').trim() || 'Tugas selesai.';
+          const imageUrl = result.generatedImagePreviewDataUrl || result.generatedImageUrl;
+          const downloadUrl =
+            result.generatedImageDownloadUrl || result.generatedVideoDownloadUrl || result.artifact?.downloadUrl;
+          // Simpan hasil ke Pustaka agar bisa dibuka lagi di luar sesi suara.
+          if (imageUrl) {
+            addLibraryItem({
+              title: result.imagePreviewLabel || `${voiceTask.title} dari NawakVoice`,
+              kind: 'image',
+              sourceSurface: 'Voice',
+              sizeLabel: result.mediaAspectRatio || 'Gambar',
+              content: clean,
+              previewUrl: imageUrl,
+              downloadUrl,
+            });
+          } else if (result.generatedVideoUrl) {
+            addLibraryItem({
+              title: `${voiceTask.title} dari NawakVoice`,
+              kind: 'video',
+              sourceSurface: 'Voice',
+              sizeLabel: result.mediaAspectRatio || 'Video',
+              content: clean,
+              previewUrl: result.generatedVideoPosterUrl,
+              downloadUrl,
+            });
+          } else if (result.artifact || result.cinematicPromptCard) {
+            addLibraryItem({
+              title: result.artifact?.title || result.cinematicPromptCard?.title || voiceTask.title,
+              kind: 'document',
+              sourceSurface: 'Voice',
+              sizeLabel: result.artifact?.sizeLabel || 'Dokumen',
+              content: result.cinematicPromptCard?.promptText || result.artifact?.previewContent || content,
+              downloadUrl,
+              mimeType: result.artifact?.mimeType,
+            });
+          }
+          setAssistantSpeech(content);
+          setActionCard({
+            id: cardId,
+            toolId: `voice-task-${voiceTask.kind}`,
+            toolName: voiceTask.title,
+            status: result.isError ? 'error' : 'completed',
+            title: voiceTask.title,
+            summary: result.routeLabel || voiceTask.title,
+            targetRoute: voiceTask.kind === 'studio' ? 'studio' : undefined,
+            actionLabel: voiceTask.kind === 'studio' ? 'Buka Studio' : undefined,
+            a2aStage: result.isError ? 'Error' : 'Completed',
+            imageUrl,
+            videoUrl: result.generatedVideoUrl,
+            downloadUrl,
+            detailText: content,
+          });
+          setTranscriptTurns((prev) => [
+            ...prev,
+            { id: assistantTurnId, role: 'assistant', text: content, createdAt: nowTime, routeLabel: result.routeLabel },
+          ]);
+          voiceConvIdRef.current = saveVoiceExchangeToHistory({
+            conversationId: voiceConvIdRef.current,
+            userText: clean,
+            assistantText: content,
+            personaLabel: persona.label,
+            routeLabel: result.routeLabel,
+          });
+          speakTaskText(content);
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') return;
+          if (!mountedRef.current) return;
+          finishWithText(
+            'Maaf, tugasnya gagal dijalankan barusan. Coba ulangi perintahnya sebentar lagi ya.',
+            'error',
+            'Tugas gagal dijalankan.'
+          );
+          return;
+        }
+      }
+
       const mcpMatch =
         settings.voiceToolsFunctionCalling !== false
           ? detectVoiceMcpAction(clean, activeLanguage)
@@ -627,6 +847,8 @@ export const VoiceView: React.FC = () => {
       clearTimers,
       computeEffectiveSpeechParams,
       executeMcpTool,
+      addLibraryItem,
+      navigate,
       handoffVoiceToStudio,
       onboarding.nickname,
       refreshAudioDevices,
@@ -1452,6 +1674,28 @@ export const VoiceView: React.FC = () => {
                         <div style={{ color: surfacePalette.muted }} className="text-[11px] line-clamp-1 mt-0.5">
                           {actionCard.summary}
                         </div>
+                        {actionCard.imageUrl && (
+                          <button type="button" onClick={() => setTranscriptExpanded(true)} className="block mt-2 touch-manipulation" aria-label="Lihat hasil gambar di transkrip">
+                            <img src={actionCard.imageUrl} alt={actionCard.title} className="w-full max-w-[260px] rounded-xl object-cover" />
+                          </button>
+                        )}
+                        {actionCard.videoUrl && (
+                          <video src={actionCard.videoUrl} controls playsInline className="w-full max-w-[260px] rounded-xl mt-2" />
+                        )}
+                        {(actionCard.downloadUrl || actionCard.detailText) && actionCard.status === 'completed' && (
+                          <div className="flex gap-2 mt-2">
+                            {actionCard.downloadUrl && (
+                              <a href={actionCard.downloadUrl} download target="_blank" rel="noreferrer" className="min-h-[30px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center" style={{ backgroundColor: surfacePalette.pillActiveBg, color: surfacePalette.pillActiveFg }}>
+                                Unduh hasil
+                              </a>
+                            )}
+                            {actionCard.detailText && (
+                              <button type="button" onClick={() => setTranscriptExpanded(true)} className="min-h-[30px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center touch-manipulation" style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}>
+                                Lihat detail
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                     {actionCard.targetRoute && (
