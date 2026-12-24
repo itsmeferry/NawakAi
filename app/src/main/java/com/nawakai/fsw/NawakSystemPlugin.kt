@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -1407,6 +1408,96 @@ class NawakSystemPlugin : Plugin() {
         call.resolve(result)
     }
 
+    private fun resolveLauncherAliasKey(rawThemeId: String?): String {
+        return when (rawThemeId?.trim()?.lowercase(Locale.US)) {
+            "burgundy", "elan", "material_you", "", null -> "burgundy"
+            "sky_cyan", "sky", "samudra", "zamudra" -> "sky_cyan"
+            "periwinkle_indigo", "twilight", "violet" -> "periwinkle_indigo"
+            "aqua_turquoise" -> "aqua_turquoise"
+            "vibrant_azure", "slate", "zamrud" -> "vibrant_azure"
+            "mint_seafoam" -> "mint_seafoam"
+            "warm_butter" -> "warm_butter"
+            "coral_salmon", "fae_opal", "koral" -> "coral_salmon"
+            else -> "burgundy"
+        }
+    }
+
+    @PluginMethod
+    fun setLauncherIconTheme(call: PluginCall) {
+        val requestedTheme = call.getString("themeId")
+        val targetKey = resolveLauncherAliasKey(requestedTheme)
+        val targetAliasName = LAUNCHER_ALIAS_MAP[targetKey] ?: LAUNCHER_ALIAS_MAP.getValue("burgundy")
+        val prefs = context.getSharedPreferences(LAUNCHER_ICON_PREFS_NAME, Context.MODE_PRIVATE)
+        val pm = context.packageManager
+        val pkgName = context.packageName
+
+        val targetComponent = ComponentName(pkgName, "$pkgName$targetAliasName")
+        val targetState = pm.getComponentEnabledSetting(targetComponent)
+        val targetIsEffectivelyEnabled =
+            targetState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                (targetState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && targetKey == "burgundy")
+
+        var anyOtherEnabled = false
+        for ((key, aliasName) in LAUNCHER_ALIAS_MAP) {
+            if (key == targetKey) continue
+            val comp = ComponentName(pkgName, "$pkgName$aliasName")
+            val state = pm.getComponentEnabledSetting(comp)
+            val isEnabled =
+                state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                    (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && key == "burgundy")
+            if (isEnabled) {
+                anyOtherEnabled = true
+                break
+            }
+        }
+
+        val lastSavedKey = prefs.getString(LAUNCHER_ICON_PREF_KEY, "burgundy").orEmpty()
+        if (targetIsEffectivelyEnabled && !anyOtherEnabled && lastSavedKey == targetKey) {
+            call.resolve(JSObject().apply {
+                put("applied", false)
+                put("alias", targetAliasName)
+                put("themeId", targetKey)
+            })
+            return
+        }
+
+        try {
+            // Enable the target alias FIRST so there is never a window with zero launcher icons
+            pm.setComponentEnabledSetting(
+                targetComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+            for ((key, aliasName) in LAUNCHER_ALIAS_MAP) {
+                if (key == targetKey) continue
+                val comp = ComponentName(pkgName, "$pkgName$aliasName")
+                pm.setComponentEnabledSetting(
+                    comp,
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+            prefs.edit().putString(LAUNCHER_ICON_PREF_KEY, targetKey).apply()
+            call.resolve(JSObject().apply {
+                put("applied", true)
+                put("alias", targetAliasName)
+                put("themeId", targetKey)
+            })
+        } catch (e: Exception) {
+            call.reject("Gagal mengganti ikon launcher: ${e.message ?: "unknown error"}")
+        }
+    }
+
+    @PluginMethod
+    fun getLauncherIconTheme(call: PluginCall) {
+        val prefs = context.getSharedPreferences(LAUNCHER_ICON_PREFS_NAME, Context.MODE_PRIVATE)
+        val activeKey = prefs.getString(LAUNCHER_ICON_PREF_KEY, "burgundy").orEmpty().ifEmpty { "burgundy" }
+        call.resolve(JSObject().apply {
+            put("themeId", activeKey)
+            put("alias", LAUNCHER_ALIAS_MAP[activeKey] ?: LAUNCHER_ALIAS_MAP.getValue("burgundy"))
+        })
+    }
+
     companion object {
         private const val CHANNEL_LIVE_UPDATES = "nawak_live_updates"
         private const val CHANNEL_BUBBLES = "nawak_chat_bubbles"
@@ -1416,5 +1507,17 @@ class NawakSystemPlugin : Plugin() {
         private const val OTA_NOTIFICATION_ID = 4202
         private const val OTA_PREFS_NAME = "nawak_ota_prefs"
         private const val OTA_PREFS_LAST_NOTIFIED_VERSION = "last_notified_version"
+        private const val LAUNCHER_ICON_PREFS_NAME = "nawak_launcher_icon_prefs"
+        private const val LAUNCHER_ICON_PREF_KEY = "active_theme_id"
+        private val LAUNCHER_ALIAS_MAP = linkedMapOf(
+            "burgundy" to ".LauncherAliasBurgundy",
+            "sky_cyan" to ".LauncherAliasSkyCyan",
+            "periwinkle_indigo" to ".LauncherAliasPeriwinkleIndigo",
+            "aqua_turquoise" to ".LauncherAliasAquaTurquoise",
+            "vibrant_azure" to ".LauncherAliasVibrantAzure",
+            "mint_seafoam" to ".LauncherAliasMintSeafoam",
+            "warm_butter" to ".LauncherAliasWarmButter",
+            "coral_salmon" to ".LauncherAliasCoralSalmon"
+        )
     }
 }

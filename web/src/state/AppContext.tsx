@@ -27,7 +27,7 @@ import {
   sendChatViaOmniRoute,
 } from '../services/omnirouteService';
 import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
-import { MASCOT_PALETTE_TOKENS, resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
+import { MASCOT_PALETTE_TOKENS, resolveLauncherIconGradient, resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
   AppColorTheme,
   AppColorThemeId,
@@ -79,6 +79,7 @@ import {
   subscribeAppResume,
   subscribeNativeSystemEvents,
   subscribeVoiceHardwareEvents,
+  syncNativeLauncherIconTheme,
   syncNativeStatusBar,
   triggerHapticLight,
   triggerNativeBackgroundSync,
@@ -632,6 +633,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
   ]);
   const [selectedAudioDeviceId, setSelectedAudioDeviceId] = useState<string>('default-speaker');
+  const lastLauncherThemeRef = useRef<string | null>(null);
   const backInterceptorsRef = useRef<Set<() => boolean>>(new Set());
   const [backInterceptorCount, setBackInterceptorCount] = useState(0);
   const routeHistoryRef = useRef<RouteId[]>([]);
@@ -1034,6 +1036,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     for (const [key, value] of Object.entries(vars)) {
       root.style.setProperty(key, value);
     }
+    root.style.setProperty(
+      '--md-launcher-bg',
+      resolveLauncherIconGradient(activeColorTheme.id, activeTokens)
+    );
     root.dataset.surface = persisted.onboarding.surfaceStyle;
     root.dataset.reducedMotion = String(reducedMotion);
     const activeMascotPalette = persisted.settings.mascotPalette;
@@ -1057,7 +1063,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       themeMeta.setAttribute('content', activeTokens.background);
     }
     void syncNativeStatusBar(activeThemeResolved === 'dark', activeTokens.background);
+    if (lastLauncherThemeRef.current === null) {
+      lastLauncherThemeRef.current = activeColorTheme.id;
+    } else if (lastLauncherThemeRef.current !== activeColorTheme.id) {
+      lastLauncherThemeRef.current = activeColorTheme.id;
+      void syncNativeLauncherIconTheme(activeColorTheme.id);
+    }
   }, [
+    activeColorTheme.id,
     activeThemeResolved,
     activeTokens,
     persisted.onboarding.surfaceStyle,
