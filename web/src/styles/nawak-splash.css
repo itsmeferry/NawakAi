@@ -11,7 +11,11 @@
    ========================================================================== */
 
 :root {
-  --nawak-splash-bg: #000000;
+  --nawak-splash-bg: #2B060E;
+  --nawak-burgundy-deep: #2B060E;
+  --nawak-burgundy: #6E0F22;
+  --nawak-burgundy-bright: #9E1B32;
+  --nawak-splash-accent: var(--md-primary, #E8B4B8);
   --nawak-splash-duration: 4400ms;
   --nawak-mascot-final: clamp(68px, min(19.5vw, 9.5dvh), 92px);
   /* Edge-to-edge FULL Muka Mascot (zero black gap feel, both eyes uncropped) */
@@ -30,7 +34,8 @@
   inset: 0;
   width: 100vw;
   height: 100dvh;
-  background: var(--nawak-splash-bg);
+  background:
+    radial-gradient(120% 90% at 50% 38%, var(--nawak-burgundy-bright) 0%, var(--nawak-burgundy) 42%, var(--nawak-burgundy-deep) 78%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -55,8 +60,8 @@
   opacity: 0;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(99, 102, 241, 0.24) 0%,
-    rgba(6, 182, 212, 0.12) 32%,
+    rgba(232, 180, 184, 0.28) 0%,
+    rgba(158, 27, 50, 0.20) 32%,
     rgba(0, 0, 0, 0) 64%
   );
   will-change: opacity;
@@ -354,6 +359,41 @@
   }
 }
 
+
+/* --- Burgundy splash revision: particles, breathing, expressions --- */
+.nawak-splash-particles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.nawak-splash-particles span{position:absolute;left:calc(6% + var(--i)*6.6%);bottom:-12px;width:5px;height:5px;border-radius:999px;background:rgba(232,180,184,.55);opacity:0;will-change:transform,opacity}
+.nawak-splash-root.is-playing .nawak-splash-particles span{animation:nawakParticleRise 4400ms ease-out forwards;animation-delay:calc(var(--i)*110ms)}
+@keyframes nawakParticleRise{0%{opacity:0;transform:translate3d(0,0,0) scale(.6)}18%{opacity:.8}70%{opacity:.35}100%{opacity:0;transform:translate3d(14px,-72dvh,0) scale(1.15)}}
+.nawak-mascot-breathe{position:absolute;inset:0;transform-origin:50% 72%;will-change:transform}
+.nawak-splash-root.is-playing .nawak-mascot-breathe{animation:nawakBreathe 4400ms cubic-bezier(.37,0,.2,1) forwards}
+@keyframes nawakBreathe{0%,100%{transform:scale(1,1)}10%{transform:scale(1.012,.988)}20%{transform:scale(.994,1.008)}30%{transform:scale(1.01,.99)}40%{transform:scale(1,1)}58%{transform:scale(1.035,.955)}64%{transform:scale(.985,1.02)}70%,100%{transform:scale(1,1)}}
+/* expression-pack eyes (white webp) tinted deep burgundy-navy on the white body */
+.nawak-eye-expression{opacity:0;filter:brightness(0) invert(9%) sepia(38%) saturate(2400%) hue-rotate(315deg) brightness(.72)}
+.nawak-splash-root.is-playing .nawak-eye-happy{animation:nawakEyeHappy 4400ms ease-in-out forwards}
+.nawak-splash-root.is-playing .nawak-eye-blissful{animation:nawakEyeBlissful 4400ms ease-in-out forwards}
+@keyframes nawakEyeHappy{0%,54%{opacity:0;transform:scale(.96)}60%,70%{opacity:1;transform:scale(1)}76%,100%{opacity:0;transform:scale(1.01)}}
+@keyframes nawakEyeBlissful{0%,72%{opacity:0;transform:scale(.98)}80%,100%{opacity:1;transform:scale(1)}}
+/* gaze: open eyes glance left/right between blinks, then yield to expressions */
+.nawak-splash-root.is-playing .nawak-eye-open{animation:nawakEyeOpenGaze 4400ms cubic-bezier(.4,0,.2,1) forwards}
+@keyframes nawakEyeOpenGaze{
+0%,9%{opacity:1;transform:translateX(0) scaleY(1)}
+12.5%,16.5%{opacity:0;transform:translateX(0) scaleY(.42)}
+20%{opacity:1;transform:translateX(0) scaleY(1)}
+23%{opacity:1;transform:translateX(-1.6%) scaleY(1)}
+26%{opacity:1;transform:translateX(1.6%) scaleY(1)}
+27.5%,31.5%{opacity:0;transform:translateX(0) scaleY(.42)}
+35%,54%{opacity:1;transform:translateX(0) scaleY(1)}
+60%,100%{opacity:0;transform:translateX(0) scaleY(1)}}
+/* wordmark per letter */
+.nawak-splash-wordmark{opacity:1;transform:none;animation:none!important}
+.nawak-splash-wordmark span{display:inline-block;opacity:0;transform:translate3d(0,14px,0) scale(.92);will-change:transform,opacity}
+.nawak-splash-root.is-playing .nawak-splash-wordmark span{animation:nawakLetterIn 620ms cubic-bezier(.22,1.4,.36,1) forwards;animation-delay:calc(2330ms + var(--i)*70ms)}
+@keyframes nawakLetterIn{to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+/* loader palette accent */
+.nawak-splash-loader-track{background:rgba(232,180,184,.22)}
+.nawak-splash-loader-fill{background:linear-gradient(90deg,var(--nawak-burgundy-bright),#E8B4B8);box-shadow:0 0 12px rgba(158,27,50,.65)}
+
 /* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
   .nawak-mascot-hd,
@@ -362,13 +402,20 @@
   .nawak-splash-glow,
   .nawak-splash-wordmark,
   .nawak-splash-loader,
-  .nawak-splash-loader-fill {
+  .nawak-splash-loader-fill,
+  .nawak-splash-particles span,
+  .nawak-mascot-breathe,
+  .nawak-eye-expression,
+  .nawak-splash-wordmark span {
     animation: none !important;
   }
+  .nawak-splash-particles { display: none; }
+  .nawak-eye-blissful { opacity: 1; }
+  .nawak-splash-wordmark span { opacity: 1; transform: none; }
   .nawak-mascot-hd {
     transform: translate3d(-50%, -50%, 0) scale(var(--nawak-end-scale));
   }
-  .nawak-eye-open { opacity: 1; }
+  .nawak-eye-open { opacity: 0; }
   .nawak-eye-closed { opacity: 0; }
   .nawak-splash-glow { opacity: 0.72; }
   .nawak-splash-wordmark {

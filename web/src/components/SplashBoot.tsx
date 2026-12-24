@@ -140,9 +140,15 @@ export const SplashBoot: React.FC = () => {
       className={rootClassName}
     >
       <div className="nawak-splash-glow" aria-hidden="true" />
+      <div className="nawak-splash-particles" aria-hidden="true">
+        {Array.from({ length: 14 }).map((_, i) => (
+          <span key={i} style={{ '--i': i } as React.CSSProperties} />
+        ))}
+      </div>
       <div className="nawak-splash-lockup">
         <div ref={slotRef} className="nawak-mascot-slot">
           <div ref={hdRef} className="nawak-mascot-hd">
+           <div className="nawak-mascot-breathe">
             <img
               className="nawak-mascot-body"
               src="/splash/assets/mascot_eyeless_ultra_hd.png"
@@ -169,10 +175,33 @@ export const SplashBoot: React.FC = () => {
               loading="eager"
               draggable={false}
             />
+            <img
+              className="nawak-eye-patch nawak-eye-expression nawak-eye-happy"
+              src="/assets/nawak-eyes/01_happy_squish.webp"
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              loading="eager"
+              draggable={false}
+            />
+            <img
+              className="nawak-eye-patch nawak-eye-expression nawak-eye-blissful"
+              src="/assets/nawak-eyes/27_blissful_smile.webp"
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              loading="eager"
+              draggable={false}
+            />
+           </div>
           </div>
         </div>
-        <div ref={wmRef} className="nawak-splash-wordmark">
-          NawakAi
+        <div ref={wmRef} className="nawak-splash-wordmark" aria-label="NawakAi">
+          {'NawakAi'.split('').map((ch, i) => (
+            <span key={i} aria-hidden="true" style={{ '--i': i } as React.CSSProperties}>
+              {ch}
+            </span>
+          ))}
         </div>
       </div>
       <div className="nawak-splash-loader" aria-hidden="true">
