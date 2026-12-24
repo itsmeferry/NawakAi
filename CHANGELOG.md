@@ -25,6 +25,12 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.56-beta] - 2026-12-24
+
+- **Build Code**: `89`
+- Audit Pengaturan Audio & Live: pilihan Model & Mesin Suara, System Instructions, dan Thinking Level kini berpengaruh nyata di kedua jalur suara; Isolation memakai constraint mikrofon, Kecepatan berlaku untuk audio hasil generate, pilihan perangkat audio web sungguhan, dan toggle Pencarian Web menggerbang/memici riset suara (PR #68).
+- Audit menu Images: subjek visual selalu masuk prompt, @Style diekspansi di server, hasil gambar di-cover-crop ke rasio persis, Gambar HD upscale 2x + penajaman di perangkat, koleksi dilabeli template contoh, dan Bagikan menyertakan rasio + gaya (PR #69).
+
 ## [0.11.55-beta] - 2026-12-24
 
 - **Build Code**: `88`
