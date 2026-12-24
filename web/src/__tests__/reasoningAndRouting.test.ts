@@ -8,7 +8,7 @@ import {
   scrubClientInternalTerms,
   stripMediaMentionPrefix,
 } from '../services/omnirouteService';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { AttachmentItem, LibraryItem } from '../types/nawakai';
 import {
@@ -23,8 +23,8 @@ import {
 import { computeCoverCropRect } from '../utils/mediaIntent';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
-import { chunkSubtitle, detectVoiceIntent, thinkingChain, voiceGreeting } from '../services/voiceExpression';
-import { voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
+import { GAYA_BASE_SHAPES, INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
+import { VOICE_COMBOS_CLIENT, voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
 
 describe('NawakAi @mention pill & smart auto-title cleanup', () => {
   it('strips @ skill mentions and conversational prefixes for clean thread titles', () => {
@@ -285,9 +285,9 @@ import {
 import type { RouteId, SettingsState } from '../types/nawakai';
 
 describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', () => {
-  it('exposes bumped v0.11.53-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.53-beta');
-    assert.equal(APP_VERSION_CODE, 86);
+  it('exposes bumped v0.11.55-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.55-beta');
+    assert.equal(APP_VERSION_CODE, 87);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
@@ -1782,7 +1782,7 @@ describe('NawakVoice v12 expression & thinking', () => {
     assert.equal(thinkingChain('low', intent).length, 1);
     assert.equal(thinkingChain('medium', intent).length, 2);
     assert.equal(thinkingChain('high', intent).length, 4);
-    assert.equal(thinkingChain('high', intent)[3].expression, 'aha');
+    assert.equal(thinkingChain('high', intent)[3].expression, 'excited');
     const chunks = chunkSubtitle('Halo Ferry, senang bisa ngobrol lagi denganmu hari ini. Mau kita beresin apa dulu sekarang?');
     assert.ok(chunks.length >= 2 && chunks.every((c) => c.split(/\s+/).length <= 9));
     assert.deepEqual(chunkSubtitle('Halo saja.'), ['Halo saja.']);
@@ -1810,5 +1810,86 @@ describe('karakter suara NawakVoice', () => {
       voiceAudioCacheKey('Halo', 'nadia', 'santai'),
       voiceAudioCacheKey('Halo', 'arga', 'santai')
     );
+  });
+});
+
+describe('NawakVoice Mockup v14 parity', () => {
+  it('exposes exact v14 palettes, thinking scales, and expression baseline shapes', () => {
+    assert.deepEqual([...VOICE_PALETTES], ['ungu', 'samudra', 'hijau', 'terracotta']);
+    assert.equal(resolveVoicePalette(undefined, 'sky'), 'samudra');
+    assert.equal(resolveVoicePalette('terracotta', 'sky'), 'terracotta');
+    assert.deepEqual(VOICE_THINKING_SCALES, { minimal: 0.82, low: 0.92, medium: 1.0, high: 1.08 });
+    assert.equal(GAYA_BASE_SHAPES.fokus[0].lid, 0.4);
+    assert.equal(GAYA_BASE_SHAPES.malam[0].lid, 0.46);
+  });
+
+  it('chunks subtitles max 7 words with orphan rebalancing', () => {
+    const chunks = chunkSubtitle('Satu dua tiga empat lima enam tujuh delapan');
+    assert.equal(chunks.length, 2);
+    assert.ok(chunks.every((c) => c.split(/\s+/).length <= 7));
+    assert.equal(chunks[1].split(/\s+/).length >= 3, true);
+  });
+
+  it('provides all 9 character profiles with anti-AI spoken prompts and responses', () => {
+    for (const v of ['nadia', 'arga', 'sena'] as const) {
+      for (const s of ['santai', 'fokus', 'malam'] as const) {
+        const combo = VOICE_COMBOS_CLIENT[v][s];
+        assert.ok(combo.greeting.length > 10);
+        assert.ok(combo.response.length > 10);
+        assert.ok(combo.personaPrompt.length > 10);
+        assert.ok(combo.stylePrompt.length > 10);
+      }
+    }
+  });
+});
+
+describe('NawakVoice v14 Patched (27 WebP Eyes & Pitch Semitones)', () => {
+  it('ships all 27 transparent WebP eye assets in web/public/assets/nawak-eyes/', () => {
+    assert.equal(NAWAK_EYE_ASSETS.length, 27);
+    assert.equal(new Set(NAWAK_EYE_ASSETS).size, 27);
+    for (const file of NAWAK_EYE_ASSETS) {
+      const url = new URL(`../../public/assets/nawak-eyes/${file}`, import.meta.url);
+      assert.equal(existsSync(fileURLToPath(url)), true, `Missing WebP eye asset: ${file}`);
+      assert.equal(nawakEyeUrl(file), `/assets/nawak-eyes/${file}`);
+    }
+  });
+
+  it('maps all 10 thought bubble intents and state/poke variations to valid WebP files', () => {
+    const assetSet = new Set<string>(NAWAK_EYE_ASSETS);
+    const expectedIntents = ['ide', 'tanya', 'riset', 'musik', 'cuaca', 'kode', 'gambar', 'dokumen', 'cerita', 'hitung'] as const;
+    assert.equal(expectedIntents.length, 10);
+    for (const intent of expectedIntents) {
+      assert.ok(assetSet.has(INTENT_EYE_MAP[intent]), `Invalid asset for intent ${intent}`);
+    }
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'santai' }), '15_proud_steady.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'fokus' }), '06_focused_squint.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'malam' }), '09_cozy_half_lidded.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'santai', idleRelaxed: true }), '12_relaxed_puddle.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'listening', gaya: 'santai', variantIdx: 0 }), '02_curious_lean.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'listening', gaya: 'santai', variantIdx: 1 }), '08_alert_peek.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'listening', gaya: 'santai', variantIdx: 2 }), '25_sneaky_side_peek.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'speaking', gaya: 'santai', variantIdx: 0 }), '01_happy_squish.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'speaking', gaya: 'fokus' }), '20_speedy_determined.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'speaking', gaya: 'malam' }), '27_blissful_smile.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'thinking', gaya: 'santai', thoughtIcon: 'cuaca' }), '12_relaxed_puddle.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'thinking', gaya: 'santai', thoughtIcon: 'cerita' }), '27_blissful_smile.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'santai', pokePhase: 1 }), STATE_EYE_MAP.poke[0]);
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'santai', pokePhase: 2, variantIdx: 0 }), '04_cheeky_wink.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'santai', pokePhase: 2, variantIdx: 1 }), '11_playful_wink_tilt.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'santai', pokePhase: 3 }), '16_laughing_out_loud.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'santai', isError: true, variantIdx: 0 }), '05_goofy_cross_eyes.webp');
+    assert.equal(resolveNawakEyeFile({ v14State: 'idle', gaya: 'santai', isError: true, variantIdx: 1 }), '21_goofy_mismatched.webp');
+  });
+
+  it('exposes exact pitchSemitones metadata for all 9 character combos', () => {
+    assert.equal(VOICE_COMBOS_CLIENT.nadia.santai.pitchSemitones, 0.3);
+    assert.equal(VOICE_COMBOS_CLIENT.nadia.fokus.pitchSemitones, 0.0);
+    assert.equal(VOICE_COMBOS_CLIENT.nadia.malam.pitchSemitones, -0.2);
+    assert.equal(VOICE_COMBOS_CLIENT.arga.santai.pitchSemitones, -0.7);
+    assert.equal(VOICE_COMBOS_CLIENT.arga.fokus.pitchSemitones, -0.8);
+    assert.equal(VOICE_COMBOS_CLIENT.arga.malam.pitchSemitones, -1.2);
+    assert.equal(VOICE_COMBOS_CLIENT.sena.santai.pitchSemitones, -0.2);
+    assert.equal(VOICE_COMBOS_CLIENT.sena.fokus.pitchSemitones, -0.3);
+    assert.equal(VOICE_COMBOS_CLIENT.sena.malam.pitchSemitones, -0.5);
   });
 });
