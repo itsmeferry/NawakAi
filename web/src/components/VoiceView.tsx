@@ -692,6 +692,11 @@ export const VoiceView: React.FC = () => {
     const tid = window.setTimeout(() => setControlsVisible(false), 3500);
     return () => window.clearTimeout(tid);
   }, [sessionActive, composerOpen, voiceState]);
+  useEffect(() => {
+    if (!sessionActive || composerOpen || !controlsVisible) return;
+    const tid = window.setTimeout(() => setControlsVisible(false), 3500);
+    return () => window.clearTimeout(tid);
+  }, [sessionActive, composerOpen, controlsVisible]);
 
   // Live session timer (mm:ss) active while live session or connecting is active
   useEffect(() => {
@@ -1806,8 +1811,8 @@ export const VoiceView: React.FC = () => {
                 aria-label={isEn ? 'Type message' : 'Ketik pesan'}
                 aria-pressed={isTextRowOpen}
                 title={isEn ? 'Type message' : 'Ketik pesan'}
-                tabIndex={!sessionActive || controlsVisible ? 0 : -1}
-                aria-hidden={sessionActive && !controlsVisible}
+                tabIndex={sessionActive && controlsVisible ? 0 : -1}
+                aria-hidden={!(sessionActive && controlsVisible)}
               >
                 <Keyboard className="w-5 h-5" />
               </button>
