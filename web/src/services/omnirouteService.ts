@@ -28,7 +28,7 @@ import {
   classifyMediaIntent,
   extractRequestedAspectRatio,
   mapAspectRatioToDimensions,
-  reframeImageDataUrlToAspectRatio,
+  enhanceImageDataUrlHd, reframeImageDataUrlToAspectRatio,
   type ImageAspectRatio,
 } from '../utils/mediaIntent';
 import type { WorkflowRouteDecision } from './workflowRouter';
@@ -1150,15 +1150,27 @@ export async function sendChatViaOmniRoute(params: {
           );
 
       params.onStepProgress?.(2, 'Menyiapkan pratinjau & unduhan');
-      const resolvedPreviewUrl =
-        resolveBffMediaUrl(image.previewUrl || image.downloadUrl) || image.previewDataUrl || '';
-      const resolvedDownloadUrl =
-        resolveBffMediaUrl(image.downloadUrl || image.previewUrl) || image.previewDataUrl || '';
+      // Rasio & HD nyata: provider (Cloudflare flux) mengabaikan dimensi, jadi
+      // hasil di-cover-crop ke rasio persis lalu di-upscale HD di perangkat.
+      let processedDataUrl = image.previewDataUrl || '';
+      let processedDims = targetDims.size;
+      if (processedDataUrl) {
+        try {
+          const reframed = await reframeImageDataUrlToAspectRatio(processedDataUrl, requestedRatio, 'cover');
+          processedDataUrl = reframed.dataUrl; processedDims = `${reframed.width}x${reframed.height}`;
+          if (requestedFormat === 'image') {
+            const hd = await enhanceImageDataUrlHd(processedDataUrl);
+            processedDataUrl = hd.dataUrl; processedDims = `${hd.width}x${hd.height} HD`;
+          }
+        } catch { /* pratinjau asli tetap dipakai */ }
+      }
+      const resolvedPreviewUrl = processedDataUrl || resolveBffMediaUrl(image.previewUrl || image.downloadUrl) || '';
+      const resolvedDownloadUrl = processedDataUrl || resolveBffMediaUrl(image.downloadUrl || image.previewUrl) || '';
       const contentText = image.notice
         ? image.notice
         : hasRefImage
           ? `Gambar untuk "${cleanImagePrompt.slice(0, 120)}" berhasil diperbarui.`
-          : `Gambar **${requestedRatio}** (${targetDims.size}) untuk "${cleanImagePrompt.slice(0, 120)}" berhasil dibuat.`;
+          : `Gambar **${requestedRatio}** (${processedDims}) untuk "${cleanImagePrompt.slice(0, 120)}" berhasil dibuat.`;
       return {
         content: contentText,
         workflow: decision.workflow,
@@ -1173,7 +1185,7 @@ export async function sendChatViaOmniRoute(params: {
         thinkingSummary: `Gambar siap (${image.sizeLabel})`,
         imagePreviewLabel: image.title,
         generatedImageUrl: resolvedPreviewUrl,
-        generatedImagePreviewDataUrl: image.previewDataUrl,
+        generatedImagePreviewDataUrl: processedDataUrl || image.previewDataUrl,
         generatedImageDownloadUrl: resolvedDownloadUrl,
         mediaAspectRatio: requestedRatio,
         mediaOutputFormat: requestedFormat,

@@ -25,6 +25,7 @@ import {
   STYLE_PRESET_OPTIONS,
   buildOrderedImageCarousel,
   buildStructuredTemplatePrompt,
+  DEFAULT_IMAGE_SUBJECT_OPTIONS,
   formatTemplateBadge,
   getImageCategoryProgress,
   type ImageCategory,
@@ -56,7 +57,7 @@ const FORMAT_OPTIONS: Array<{
   label: string;
   desc: string;
 }> = [
-  { id: 'image', label: 'Gambar (PNG/WebP)', desc: 'Resolusi tinggi tajam tanpa kompresi berlebih' },
+  { id: 'image', label: 'Gambar (PNG/WebP)', desc: 'Upscale 2x + penajaman di perangkat setelah render (maks 2048px)' },
   {
     id: 'webp_anim',
     label: 'Efek Gerak (PNG)',
@@ -450,7 +451,7 @@ export const ImagesHubView: React.FC = () => {
   const handleShareTemplate = async (item: ImageTemplateItem, e: React.MouseEvent) => {
     e.stopPropagation();
     void triggerHapticLight(reducedMotion);
-    const shareText = item.promptTemplate || item.title;
+    const shareText = `${item.promptTemplate || item.title} (Rasio ${item.recommendedRatio} · @${item.styleTag})`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
@@ -597,7 +598,7 @@ export const ImagesHubView: React.FC = () => {
   const activeSubjectOptions =
     activeTemplate?.subjectOptions && activeTemplate.subjectOptions.length > 0
       ? activeTemplate.subjectOptions
-      : ['gambar', 'kartu', 'poster', 'potret', 'ilustrasi'];
+      : DEFAULT_IMAGE_SUBJECT_OPTIONS;
 
   return (
     <div
@@ -720,7 +721,7 @@ export const ImagesHubView: React.FC = () => {
                 style={{ color: 'var(--md-on-surface-variant)' }}
                 className="text-xs font-semibold tracking-wide"
               >
-                {activeCategory === 'Unggulan' ? 'Inspirasi & Template Pilihan' : `Koleksi ${activeCategory}`}
+                {activeCategory === 'Unggulan' ? 'Template contoh pilihan' : `Template contoh ${activeCategory}`}
               </span>
               <span
                 style={{ color: 'var(--md-on-surface-variant)' }}
