@@ -25,6 +25,11 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ### Changed (Sebelumnya)
 - **Pembaruan Status Milestone Phase 0–7 & Pemisahan Backlog Lanjutan (`milestones.md`, `phase-1-implementation-backlog.md`, `NEXT-FOCUS-BACKLOG.md`, `README.md`):** Mencatat penyelesaian seluruh **Phase 0 – Phase 7** cakupan aplikasi klien Android/Web Hybrid, gateway AI lokal, dan CI/CD hingga `v0.10.15-beta` (`Build 32`), sekaligus memisahkan item yang belum dikerjakan (backend produksi, *remote build worker*, uji perangkat fisik, orkestrator server, dan audit keamanan/rilis publik) ke dokumen tersendiri [`docs/roadmap/NEXT-FOCUS-BACKLOG.md`](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
+## [0.11.53-beta] - 2026-12-24
+
+- NawakVoice v14: pill header tengah atas Gaya Bicara + Thinking Level, mata ditelusuri ulang dari expression pack resmi, subtitle Plus Jakarta Sans chunk pendek bergantian karaoke (PR #66).
+- Suara lebih natural: model bawaan eleven_multilingual_v2, voice bawaan Matilda/Charlie/River, pengaturan stability/style diturunkan (PR #66).
+
 ## [0.11.52-beta] - 2026-12-24
 
 - NawakVoice: mata putih di mode gelap, mic idle tanpa efek, satu panggung teks karaoke di atas mata (PR #64).
