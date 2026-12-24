@@ -74,3 +74,21 @@ export function voiceGreeting(nickname: string, date = new Date()): { headline: 
   const sub = variants[date.getDate() % variants.length];
   return { headline: `${part}, ${name}.`, sub };
 }
+
+/** Potong subtitle jadi chunk pendek bergantian (maks ~7 kata), hormati tanda baca. */
+export function chunkSubtitle(text: string, maxWords = 7): string[] {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const chunks: string[] = []; let cur: string[] = [];
+  for (const w of words) {
+    cur.push(w);
+    if (cur.length >= maxWords || (/[.!?…]$/.test(w) && cur.length >= 3)) {
+      chunks.push(cur.join(' ')); cur = [];
+    }
+  }
+  if (cur.length) {
+    if (chunks.length && cur.length <= 2) chunks[chunks.length - 1] += ' ' + cur.join(' ');
+    else chunks.push(cur.join(' '));
+  }
+  return chunks;
+}

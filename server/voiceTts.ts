@@ -34,33 +34,34 @@ export interface VoiceCombo {
 
 export const VOICE_COMBOS: Record<VoiceCharacterId, Record<VoiceStyleId, VoiceCombo>> = {
   nadia: {
-    santai: { rate: 0.98, pitch: 1.02, volume: 0.95, stability: 0.45, style: 0.35, greeting: 'Eh hai... gimana harimu sejauh ini? Ada hal yang lagi pengin kamu beresin atau cerita dulu aja?' },
-    fokus: { rate: 1.02, pitch: 1.0, volume: 0.98, stability: 0.6, style: 0.2, greeting: 'Sip, aku siap. Mau fokus beresin apa dulu nih?' },
-    malam: { rate: 0.88, pitch: 0.98, volume: 0.82, stability: 0.7, style: 0.15, greeting: 'Halo... masih belum tidur ya? Nggak apa-apa, pelan-pelan aja malam ini.' },
+    santai: { rate: 0.98, pitch: 1.02, volume: 0.95, stability: 0.38, style: 0.42, greeting: 'Eh hai... gimana harimu sejauh ini? Ada hal yang lagi pengin kamu beresin atau cerita dulu aja?' },
+    fokus: { rate: 1.02, pitch: 1.0, volume: 0.98, stability: 0.5, style: 0.28, greeting: 'Sip, aku siap. Mau fokus beresin apa dulu nih?' },
+    malam: { rate: 0.88, pitch: 0.98, volume: 0.82, stability: 0.58, style: 0.22, greeting: 'Halo... masih belum tidur ya? Nggak apa-apa, pelan-pelan aja malam ini.' },
   },
   arga: {
-    santai: { rate: 0.97, pitch: 0.96, volume: 0.94, stability: 0.55, style: 0.25, greeting: 'Santai aja, lagi luang nih? Mau bahas apa kita sekarang?' },
-    fokus: { rate: 1.0, pitch: 0.95, volume: 0.98, stability: 0.7, style: 0.1, greeting: 'Siap. Sebutkan saja target utamanya, kita susun cepat.' },
-    malam: { rate: 0.86, pitch: 0.93, volume: 0.8, stability: 0.75, style: 0.1, greeting: 'Malam... rileks sebentar. Kamu nggak harus terus mikir keras di jam segini.' },
+    santai: { rate: 0.97, pitch: 0.96, volume: 0.94, stability: 0.45, style: 0.35, greeting: 'Santai aja, lagi luang nih? Mau bahas apa kita sekarang?' },
+    fokus: { rate: 1.0, pitch: 0.95, volume: 0.98, stability: 0.58, style: 0.18, greeting: 'Siap. Sebutkan saja target utamanya, kita susun cepat.' },
+    malam: { rate: 0.86, pitch: 0.93, volume: 0.8, stability: 0.62, style: 0.15, greeting: 'Malam... rileks sebentar. Kamu nggak harus terus mikir keras di jam segini.' },
   },
   sena: {
-    santai: { rate: 0.94, pitch: 0.99, volume: 0.9, stability: 0.6, style: 0.2, greeting: 'Hai... senang dengar suaramu. Ada yang lagi kepikiran hari ini?' },
+    santai: { rate: 0.94, pitch: 0.99, volume: 0.9, stability: 0.5, style: 0.3, greeting: 'Hai... senang dengar suaramu. Ada yang lagi kepikiran hari ini?' },
     fokus: { rate: 0.98, pitch: 0.98, volume: 0.94, stability: 0.7, style: 0.1, greeting: 'Kita mulai pelan tapi pasti ya... fokus ke satu hal dulu.' },
-    malam: { rate: 0.82, pitch: 0.97, volume: 0.78, stability: 0.8, style: 0.05, greeting: 'Sudah malam... nggak perlu terburu-buru. Aku di sini kalau kamu mau cerita pelan-pelan.' },
+    malam: { rate: 0.82, pitch: 0.97, volume: 0.78, stability: 0.65, style: 0.12, greeting: 'Sudah malam... nggak perlu terburu-buru. Aku di sini kalau kamu mau cerita pelan-pelan.' },
   },
 };
 
 /**
- * Voice ID bawaan: suara premade ElevenLabs (perempuan hangat / laki-laki
- * bulat / perempuan muda lembut) yang membaca Bahasa Indonesia lewat model
- * multilingual/flash. Untuk suara native Indonesia dari Voice Library
+ * Voice ID bawaan: suara premade ElevenLabs paling natural untuk percakapan
+ * (Matilda/Charlie/River) + model eleven_multilingual_v2 (paling lifelike;
+ * Flash lebih cepat tapi terdengar kaku/AI). Env ELEVENLABS_VOICE_* dan
+ * ELEVENLABS_MODEL menimpa bawaan ini bila terisi di Render. Untuk suara native Indonesia dari Voice Library
  * (mis. Putri Maharani, Andi, Bian), isi env ELEVENLABS_VOICE_NADIA /
  * _ARGA / _SENA dengan voice ID pilihan dari akun ElevenLabs.
  */
 const DEFAULT_VOICE_IDS: Record<VoiceCharacterId, string> = {
-  nadia: '21m00Tcm4TlvDq8ikWAM',
-  arga: 'ErXwobaYiN019PkySvjV',
-  sena: 'MF3mGyEYCl7XYWbV9V6O',
+  nadia: 'XrExE9yKIg1WjnnlVkGX', // Matilda — hangat, friendly
+  arga: 'IKne3meq5aSn9XLyUdCD', // Charlie — natural conversational
+  sena: 'SAz9YHcvj6GT2YYXdXww', // River — relaxed, neutral
 };
 
 export function resolveVoiceId(voice: VoiceCharacterId): string {
@@ -68,7 +69,7 @@ export function resolveVoiceId(voice: VoiceCharacterId): string {
 }
 
 export function elevenLabsModel(): string {
-  return getEnv('ELEVENLABS_MODEL', 'eleven_flash_v2_5');
+  return getEnv('ELEVENLABS_MODEL', 'eleven_multilingual_v2');
 }
 
 export function hasElevenLabsConfig(): boolean {
@@ -341,10 +342,10 @@ async function generateElevenLabs(
       body: JSON.stringify({
         text: spokenText,
         model_id: model,
-        language_code: 'id',
+        ...(model.includes('flash') || model.includes('turbo') ? { language_code: 'id' } : {}),
         voice_settings: {
           stability: combo.stability,
-          similarity_boost: 0.75,
+          similarity_boost: 0.8,
           style: combo.style,
           use_speaker_boost: true,
           speed: Math.max(0.7, Math.min(1.2, combo.rate)),

@@ -26,22 +26,32 @@ const ICONS = {
   cerita: Heart, hitung: Calculator, gear: Settings,
 } as const;
 
-const EYE_SHAPES: Record<VoiceEyeExpression, { l: [number, number]; r: [number, number]; arc: number; tilt: number }> = {
-  proud: { l: [1, 1], r: [1, 1], arc: 0, tilt: 0 },
-  blissful: { l: [1, 0.55], r: [1, 0.55], arc: 1, tilt: 0 },
-  happy: { l: [1.05, 0.5], r: [1.05, 0.5], arc: 1, tilt: 0 },
-  curious: { l: [1.12, 1.18], r: [0.92, 0.95], arc: 0, tilt: -4 },
-  deepThinking: { l: [1, 0.42], r: [1, 0.6], arc: 0, tilt: 3 },
-  focused: { l: [0.95, 0.62], r: [0.95, 0.62], arc: 0, tilt: 0 },
-  cozy: { l: [1, 0.45], r: [1, 0.45], arc: 0.35, tilt: 0 },
-  surprised: { l: [1.25, 1.3], r: [1.25, 1.3], arc: 0, tilt: 0 },
-  aha: { l: [1.18, 1.22], r: [1.18, 1.22], arc: 0.25, tilt: -2 },
-  excited: { l: [1.1, 1.05], r: [1.1, 1.05], arc: 0.7, tilt: -3 },
-  shy: { l: [0.95, 0.7], r: [0.95, 0.7], arc: 0.55, tilt: 2 },
+// Geometri ditelusuri dari expression pack resmi (diukur dari WebP 256px):
+// proud_steady kapsul 24x58 (rasio 0,41), pusat mata berjarak 54, celah dalam 31;
+// blissful/happy arc lebar 40 tinggi 23 stroke tebal; focused_squint trapesium
+// flat-top 29x28; cozy_half_lidded flat-top lengkung bawah 33x20; shy wedge 29x33;
+// deep_thinking asimetris (kiri pill miring pendek, kanan oval); curious asimetris miring.
+interface EyeShape { l: [number, number]; r: [number, number]; arc: number; tilt: number; dyL: number; dyR: number; clipL?: string; clipR?: string }
+const FLAT_TOP = 'polygon(0 18%, 100% 6%, 100% 72%, 78% 100%, 22% 100%, 0 72%)';
+const HALF_LID = 'polygon(0 0, 100% 0, 100% 45%, 75% 92%, 25% 92%, 0 45%)';
+const EYE_SHAPES: Record<VoiceEyeExpression, EyeShape> = {
+  proud: { l: [1, 1], r: [1, 1], arc: 0, tilt: 0, dyL: 0, dyR: 0 },
+  blissful: { l: [1.65, 0.4], r: [1.65, 0.4], arc: 1, tilt: 0, dyL: 0.12, dyR: 0.12 },
+  happy: { l: [1.6, 0.42], r: [1.6, 0.42], arc: 1, tilt: 0, dyL: 0.1, dyR: 0.1 },
+  curious: { l: [1.15, 1.12], r: [0.9, 0.92], arc: 0, tilt: -7, dyL: -0.04, dyR: 0.05 },
+  deepThinking: { l: [1.35, 0.34], r: [1.05, 0.78], arc: 0, tilt: 4, dyL: 0.1, dyR: -0.05, clipL: 'polygon(0 25%, 100% 0, 100% 75%, 0 100%)' },
+  focused: { l: [1.2, 0.48], r: [1.2, 0.48], arc: 0, tilt: 0, dyL: 0.08, dyR: 0.08, clipL: FLAT_TOP, clipR: FLAT_TOP },
+  cozy: { l: [1.35, 0.35], r: [1.35, 0.35], arc: 0, tilt: 0, dyL: 0.12, dyR: 0.12, clipL: HALF_LID, clipR: HALF_LID },
+  surprised: { l: [1.12, 1.14], r: [1.12, 1.14], arc: 0, tilt: 0, dyL: 0, dyR: 0 },
+  aha: { l: [0.96, 1.04], r: [0.96, 1.04], arc: 0, tilt: -2, dyL: -0.05, dyR: -0.05 },
+  excited: { l: [1.3, 0.7], r: [1.3, 0.7], arc: 0.65, tilt: -3, dyL: 0, dyR: 0 },
+  shy: { l: [1.2, 0.57], r: [1.2, 0.57], arc: 0, tilt: 2, dyL: 0.08, dyR: 0.08,
+    clipL: 'polygon(0 35%, 65% 0, 100% 25%, 100% 100%, 0 100%)',
+    clipR: 'polygon(35% 0, 100% 35%, 100% 100%, 0 100%, 0 25%)' },
 };
 
 /**
- * Mata maskot NawakAi (redesign NawakVoice v12, ACC Ferry 2026-12-24).
+ * Mata maskot NawakAi (redesign NawakVoice v14, ACC Ferry 2026-12-24).
  * Tanpa intro, tanpa pixel: kapsul flat navy sesuai expression pack,
  * spring-physics rAF, pandangan mengikuti sentuhan, kedip natural,
  * amplitudo-reactive, bubble icon berpikir mungil di samping mata.
@@ -124,7 +134,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     };
   };
 
-  const eyeW = size * 0.13; const eyeH = size * 0.34; const gap = size * 0.16;
+  const eyeW = size * 0.105; const eyeH = size * 0.255; const gap = size * 0.125;
   const bounce = state === 'SPEAKING' ? 1 + amp * 0.14 : state === 'LISTENING' ? 1 + amp * 0.1 : 1;
   const ThinkingIcon = thinkingStep ? ICONS[thinkingStep.icon] : null;
   const trans = reducedMotion ? 'none' : 'transform 260ms cubic-bezier(.34,1.56,.64,1), opacity 220ms ease';
@@ -135,11 +145,11 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       <div key={side} className="relative" style={{ width: eyeW, height: eyeH }}>
         <div style={{
           backgroundColor: eyeColor, opacity: 1 - shape.arc,
-          transform: `scale(${sx}, ${blinking ? 0.06 : sy * bounce})`, transition: trans,
+          transform: `translateY(${(side === 'l' ? shape.dyL : shape.dyR) * eyeH}px) rotate(${shape.tilt}deg) scale(${sx}, ${blinking ? 0.06 : sy * bounce})`, transition: trans, clipPath: side === 'l' ? shape.clipL : shape.clipR,
         }} className="absolute inset-0 rounded-full" />
         <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible"
-          style={{ opacity: shape.arc, transform: `scale(${sx * 1.25}, ${blinking ? 0.2 : bounce})`, transition: trans }}>
-          <path d="M8 68 Q50 14 92 68" fill="none" stroke={eyeColor} strokeWidth="17" strokeLinecap="round" />
+          style={{ opacity: shape.arc, transform: `translateY(${(side === 'l' ? shape.dyL : shape.dyR) * eyeH}px) scale(${sx * 0.82}, ${blinking ? 0.2 : bounce})`, transition: trans }}>
+          <path d="M8 68 Q50 14 92 68" fill="none" stroke={eyeColor} strokeWidth="21" strokeLinecap="round" />
         </svg>
       </div>
     );
