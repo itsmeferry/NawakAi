@@ -6,8 +6,8 @@
 .nawak-login{position:relative;min-height:100lvh;overflow:hidden;display:flex;flex-direction:column;color:#fff;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:linear-gradient(165deg,var(--nawak-login-deep,#2B060E),var(--nawak-login-bg,#6E0F22) 55%,var(--nawak-login-bright,#9E1B32));transition:background .7s}
 .nawak-login *{box-sizing:border-box}
 
-.nawak-login__hero{position:relative;flex:1;min-height:34lvh;display:flex;align-items:flex-start;justify-content:center;padding:15lvh 24px 0;transition:min-height .45s cubic-bezier(.2,.9,.25,1),padding .45s cubic-bezier(.2,.9,.25,1)}
-.nawak-login.is-form-open .nawak-login__hero{min-height:21lvh;padding-top:8.5lvh}
+.nawak-login__hero{position:relative;flex:1;min-height:34lvh;display:flex;align-items:flex-start;justify-content:center;padding:calc(15lvh + env(safe-area-inset-top, 0px)) 24px 0;transition:min-height .45s cubic-bezier(.2,.9,.25,1),padding .45s cubic-bezier(.2,.9,.25,1)}
+.nawak-login.is-form-open .nawak-login__hero{min-height:21lvh;padding-top:calc(8.5lvh + env(safe-area-inset-top, 0px))}
 .nawak-login.is-form-open .nawak-login__peek{width:min(46vw,210px);bottom:-30%}
 .nawak-login__peek{transition:width .45s cubic-bezier(.2,.9,.25,1)}
 .nawak-login h1{font-size:clamp(1.9rem,7.5vw,2.6rem);margin:0;font-weight:800;letter-spacing:-.02em;z-index:3;text-align:center;max-width:92vw;line-height:1.08;text-shadow:0 4px 28px rgba(0,0,0,.35);transition:font-size .35s ease,transform .45s cubic-bezier(.2,.9,.25,1)}
@@ -19,7 +19,7 @@
 .nawak-login__peek .nawak-login__body{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .nawak-login__eye-svg{position:absolute;left:22.7635%;top:26.6667%;width:56.4216%;height:41.6667%;overflow:visible;pointer-events:none;will-change:transform}
 .nawak-login__eye-svg .nawak-login__eye-morph,.nawak-login__eye-svg .nawak-login__eye-shadow{will-change:transform,opacity;transform-box:fill-box;transform-origin:center}
-.nawak-login__sheet{position:relative;z-index:2;background:#0B0B0D;border-radius:32px 32px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px rgba(0,0,0,.45)}
+.nawak-login__sheet{position:relative;z-index:2;background:#0B0B0D;border-radius:32px 32px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom, 0px));box-shadow:0 -18px 50px rgba(0,0,0,.45)}
 .nawak-login__sheet .nawak-login__inner{width:min(420px,100%);margin:0 auto}
 .nawak-login__btn{width:100%;min-height:56px;border-radius:999px;border:0;font:inherit;font-weight:700;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;transition:transform .18s cubic-bezier(.2,.9,.25,1.2),filter .18s}
 .nawak-login__btn:hover{filter:brightness(1.05)}.nawak-login__btn:active{transform:scale(.98)}

@@ -96,11 +96,18 @@ html, body {
   border: 1px solid #3C3C4A;
 }
 
+/* Root profil terisolasi: safe-area top+bottom, badge pf-* scoped di bawah. */
+.nawak-profile-root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Main viewport frame */
-.app {
+.nawak-profile-root.app {
   width: min(460px, 100%);
   margin: 0 auto;
-  padding: 14px 16px calc(36px + env(safe-area-inset-bottom));
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px calc(36px + env(safe-area-inset-bottom, 0px));
   position: relative;
   overflow-x: hidden;
 }
@@ -1005,8 +1012,8 @@ html, body {
 .mini-note { font-size: 0.76rem; color: var(--t2); margin: -6px 2px 14px; }
 
 
-/* Unified M3 Expressive Check Badge (seragam di seluruh aplikasi) */
-.ck-badge {
+/* Unified M3 Expressive Check Badge — scoped pf-* di .nawak-profile-root */
+.nawak-profile-root .pf-ck-badge {
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -1015,14 +1022,14 @@ html, body {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
-  animation: ckPop 0.24s var(--ease-spring) both;
+  animation: pfCkPop 0.24s var(--ease-spring) both;
 }
-.ck-badge.sm {
+.nawak-profile-root .pf-ck-badge.sm {
   width: 18px;
   height: 18px;
   border: 2px solid var(--s1);
 }
-.ck-ring {
+.nawak-profile-root .pf-ck-ring {
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -1030,7 +1037,7 @@ html, body {
   background: transparent;
   flex: 0 0 auto;
 }
-@keyframes ckPop {
+@keyframes pfCkPop {
   from { transform: scale(0.55); opacity: 0.4; }
   to { transform: scale(1); opacity: 1; }
 }

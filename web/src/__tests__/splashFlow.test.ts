@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {SPLASH_HARD_TIMEOUT_MS,SPLASH_TAP_SKIP_AFTER_MS} from '../services/splashWatchdog';
 import {SPLASH_PALETTES,OFFICIAL_PALETTES,resolveSplashPalette,splashPhaseAt,shouldExitSplash,introCoverScale,coverPercent,splashFullscreenPlan,SPLASH_DURATION_MS,SPLASH_WATCHDOG_MS,SPLASH_REDUCED_WATCHDOG_MS,SPLASH_TAP_SKIP_MIN_MS,SPLASH_UPDATER_IDLE_MS,splashWatchdogMs,shouldForceExitSplash,canTapSkipSplash,splashElapsedMs} from '../services/splashFlow';
 let n=0; const t=(name:string,fn:()=>void)=>{fn();n++;console.log('ok',name)};
 t('16 palet, 2 official burgundy',()=>{assert.equal(SPLASH_PALETTES.length,16);assert.deepEqual(OFFICIAL_PALETTES.map(p=>p.id),['burgundy_klasik','burgundy_emas'])});
@@ -15,7 +16,8 @@ t('cover bukan min lama',()=>assert.ok(introCoverScale(412,915,74,70.8)>11));
 t('fullscreen immersive + restore',()=>{const p=splashFullscreenPlan(true);assert.equal(p.hideSystemBars,true);assert.equal(p.restoreAfterSplash,true);assert.equal(p.rootHeight,'100lvh');assert.equal(splashFullscreenPlan(false).hideSystemBars,false)});
 t('watchdog keras 7500/1800 reduced',()=>{assert.equal(SPLASH_WATCHDOG_MS,7500);assert.equal(SPLASH_REDUCED_WATCHDOG_MS,1800);assert.equal(splashWatchdogMs(false),7500);assert.equal(splashWatchdogMs(true),1800);assert.equal(shouldForceExitSplash(7499),false);assert.equal(shouldForceExitSplash(7500),true);assert.equal(shouldForceExitSplash(1799,true),false);assert.equal(shouldForceExitSplash(1800,true),true)});
 t('watchdog melewati durasi normal',()=>assert.ok(SPLASH_WATCHDOG_MS>SPLASH_DURATION_MS));
-t('tap-skip hanya >=3500 + auth resolved',()=>{assert.equal(SPLASH_TAP_SKIP_MIN_MS,3500);assert.equal(canTapSkipSplash(3499,true),false);assert.equal(canTapSkipSplash(3500,true),true);assert.equal(canTapSkipSplash(9999,false),false);assert.equal(canTapSkipSplash(0,true,true),true);assert.equal(canTapSkipSplash(0,false,true),false)});
+t('tap-skip >=2500 tidak dikunci authResolved',()=>{assert.equal(SPLASH_TAP_SKIP_MIN_MS,2500);assert.equal(SPLASH_TAP_SKIP_AFTER_MS,2500);assert.equal(canTapSkipSplash(2499,true),false);assert.equal(canTapSkipSplash(2500,true),true);assert.equal(canTapSkipSplash(2500,false),true);assert.equal(canTapSkipSplash(9999,false),true);assert.equal(canTapSkipSplash(0,false,true),true)});
+t('watchdog helper hard timeout 7500',()=>assert.equal(SPLASH_HARD_TIMEOUT_MS,7500));
 t('elapsed jam dinding mengejar sesudah beku',()=>{assert.equal(splashElapsedMs(1000,1000),0);assert.equal(splashElapsedMs(1000,9000),8000);assert.equal(splashElapsedMs(9000,1000),0);assert.equal(shouldForceExitSplash(splashElapsedMs(0,60_000)),true)});
 t('updater idle 1500 sesudah splash',()=>assert.equal(SPLASH_UPDATER_IDLE_MS,1500));
-console.log(`${n}/17 passed`);
+console.log(`${n}/18 passed`);

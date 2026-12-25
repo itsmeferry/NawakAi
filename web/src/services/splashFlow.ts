@@ -16,8 +16,8 @@ export const SPLASH_REDUCED_MOTION_MS = 420;
  */
 export const SPLASH_WATCHDOG_MS = 7500;
 export const SPLASH_REDUCED_WATCHDOG_MS = 1800;
-/** Tap-skip baru diterima setelah animasi inti terlihat (hindari skip tak sengaja). */
-export const SPLASH_TAP_SKIP_MIN_MS = 3500;
+/** Tap-skip baru diterima setelah 2500ms (hindari skip tak sengaja); TIDAK dikunci authResolved. */
+export const SPLASH_TAP_SKIP_MIN_MS = 2500;
 /** Update checker otomatis ditunda sampai splash unmount + idle segini. */
 export const SPLASH_UPDATER_IDLE_MS = 1500;
 export function splashWatchdogMs(reducedMotion=false):number {
@@ -27,9 +27,9 @@ export function splashWatchdogMs(reducedMotion=false):number {
 export function shouldForceExitSplash(ms:number, reducedMotion=false):boolean {
   return ms >= splashWatchdogMs(reducedMotion);
 }
-/** Tap-skip: hanya sesudah 3500ms DAN auth resolved; reduced-motion boleh langsung. */
-export function canTapSkipSplash(ms:number, isAuthResolved:boolean, reducedMotion=false):boolean {
-  return isAuthResolved && (reducedMotion || ms >= SPLASH_TAP_SKIP_MIN_MS);
+/** Tap-skip: sesudah 2500ms, TIDAK dikunci authResolved (gerbang auth tetap di entryFlow); reduced-motion boleh langsung. Parameter auth dipertahankan untuk kompatibilitas pemanggil. */
+export function canTapSkipSplash(ms:number, _isAuthResolved?:boolean, reducedMotion=false):boolean {
+  return reducedMotion || ms >= SPLASH_TAP_SKIP_MIN_MS;
 }
 /**
  * Elapsed dari jam dinding (Date.now), bukan akumulasi rAF: sesudah tab/

@@ -6,7 +6,9 @@ import {
   OFFICIAL_THEMES,
   OTHER_THEMES,
   hexToHsl,
+  hexToRgba,
   hslToHex,
+  mixHex,
   type PaletteCategory,
   type SurfaceStyle,
   type ThemeMode,
@@ -167,7 +169,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   const showOfficial = filter === 'all' || filter === 'official';
 
   const renderPaletteCard = (t: ThemePaletteCardItem, isOfficial: boolean) => {
-    const active = t.id === themeId;
+    const isActive = t.id === themeId;
     const isMy = t.id === 'material_you';
     const myHsl = hexToHsl(seedHex);
     const deep = isMy ? hslToHex(myHsl.h, Math.max(42, myHsl.s), 18) : t.deep;
@@ -176,14 +178,14 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
     const ring = isMy ? hslToHex(myHsl.h, Math.max(42, myHsl.s), 76) : t.ring;
     const dot1 = isOfficial ? t.sec : ring;
     const dot2 = t.hi;
-    const dot3 = `color-mix(in srgb, ${t.hi} 42%, #FFFFFF)`;
+    const dot3 = mixHex(t.hi, '#FFFFFF', 0.42);
 
     return (
       <button
         key={t.id}
         type="button"
-        aria-pressed={active}
-        className={`pal-card ${isOfficial ? 'official' : 'compact'} ${active ? 'active' : ''}`}
+        aria-pressed={isActive}
+        className={`pal-card ${isOfficial ? 'official' : 'compact'} ${isActive ? 'active' : ''}`}
         style={
           {
             '--c-deep': deep,
@@ -191,6 +193,16 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
             '--c-primary': primary,
             '--c-hi': t.hi,
             '--c-ring': ring,
+            // Turunan solid/rgba pengganti campur-warna CSS (WebView Android):
+            // track tetap berwarna mengikuti palet, tidak hitam pekat.
+            '--c-active-bg': mixHex(deep, '#18181F', 0.38),
+            '--c-active-bg-light': mixHex(t.hi, '#FFFFFF', 0.42),
+            '--c-swatch-bg': mixHex(deep, '#090C12', 0.55),
+            '--c-swatch-bg-light': mixHex(t.hi, '#E7E7EE', 0.38),
+            '--c-track-bg': mixHex(mid, deep, 0.72),
+            '--c-track-bg-light': mixHex(primary, '#FFFFFF', 0.26),
+            '--c-official-bg': hexToRgba(primary, 0.22),
+            '--c-official-bg-light': hexToRgba(primary, 0.16),
           } as React.CSSProperties
         }
         onClick={() => handleSelectTheme(t)}
@@ -199,9 +211,11 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
           <div className="pal-meta-top">
             {isOfficial ? <span className="official-pill">Official</span> : <span className="pal-name">{t.name}</span>}
           </div>
-          <span className={`ck-badge ${t.darkInk ? 'dark-ink' : 'light-ink'}`}>
-            <CheckIcon />
-          </span>
+          {isActive && (
+            <span className={`pers-ck-badge ${t.darkInk ? 'dark-ink' : 'light-ink'}`}>
+              <CheckIcon />
+            </span>
+          )}
         </div>
         {isOfficial && <span className="pal-name">{t.name}</span>}
         <div className="pal-swatch" aria-hidden="true">
@@ -218,7 +232,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   };
 
   return (
-    <main className="app">
+    <main className="app nawak-pers-root">
       <header className="topbar">
         <button type="button" className="icon-pill" aria-label="Kembali" onClick={onBack}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

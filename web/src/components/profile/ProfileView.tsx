@@ -254,7 +254,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   return (
-    <main className="stage">
+    <main className="stage nawak-profile-root">
       {/* SCREEN 1: PROFIL */}
       <section className={`screen ${screen === 'menu' ? 'active' : ''}`} id="screenMenu">
         <header className="topbar">
@@ -532,7 +532,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </span>
             <span className="smart-sub">Otomatis mendeteksi bahasa perangkat dan menyesuaikan.</span>
           </span>
-          {langName === 'Pintar' ? <span className="ck-badge"><CheckSvg /></span> : <span className="ck-ring" />}
+          {langName === 'Pintar' ? <span className="pf-ck-badge"><CheckSvg /></span> : <span className="pf-ck-ring" />}
         </button>
 
         <div className="sec-label">Bahasa Daerah ({REGIONAL_LANGS.length})</div>
@@ -549,7 +549,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <span className="row-title">{l.name}</span>
                 <span className="row-sub">{l.sub}</span>
               </span>
-              <span className="row-end">{langName === l.name && <span className="ck-badge"><CheckSvg /></span>}</span>
+              <span className="row-end">{langName === l.name && <span className="pf-ck-badge"><CheckSvg /></span>}</span>
             </button>
           ))}
         </div>
@@ -568,7 +568,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <span className="row-title">{l.name}</span>
                 <span className="row-sub">{l.sub}</span>
               </span>
-              <span className="row-end">{langName === l.name && <span className="ck-badge"><CheckSvg /></span>}</span>
+              <span className="row-end">{langName === l.name && <span className="pf-ck-badge"><CheckSvg /></span>}</span>
             </button>
           ))}
         </div>
@@ -711,7 +711,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <span>{c.flag}</span>
                     <span>{c.name}</span>
                     <span>{c.code}</span>
-                    {c.code === phoneCC && <span className="ck-badge"><CheckSvg /></span>}
+                    {c.code === phoneCC && <span className="pf-ck-badge"><CheckSvg /></span>}
                   </button>
                 ))}
               </div>
@@ -741,7 +741,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       <span className="row-title">{opt.title}</span>
                       <span className="row-sub">{opt.sub}</span>
                     </span>
-                    {ageKey === opt.key ? <span className="ck-badge"><CheckSvg /></span> : <span className="ck-ring" />}
+                    {ageKey === opt.key ? <span className="pf-ck-badge"><CheckSvg /></span> : <span className="pf-ck-ring" />}
                   </button>
                 ))}
               </div>
@@ -861,7 +861,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <span className="row-title">{name}</span>
                     <span className="row-sub">{email}</span>
                   </span>
-                  <span className="ck-badge"><CheckSvg /></span>
+                  <span className="pf-ck-badge"><CheckSvg /></span>
                 </div>
                 <div className="m3-row static">
                   <span className="row-body">

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useApp } from '../state/AppContext';
 import {
-  canTapSkipSplash,
   introCoverScale,
   resolveSplashPalette,
   shouldExitSplash,
@@ -11,6 +10,7 @@ import {
   SPLASH_DURATION_MS,
   SPLASH_REDUCED_MOTION_MS,
 } from '../services/splashFlow';
+import { attachSplashWatchdog } from '../services/splashWatchdog';
 import { setSplashImmersive } from '../utils/nativeBridge';
 import { SPLASH_MORPH_FRAMES, SPLASH_MORPH_RADII } from './splashMorphAssets';
 import '../styles/nawak-splash.css';
@@ -374,9 +374,8 @@ export const SplashBoot: React.FC = () => {
   const exitedRef = useRef(false);
   const authResolvedRef = useRef(isAuthResolved);
   authResolvedRef.current = isAuthResolved;
-  /** Awal splash di jam dinding (Date.now) untuk elapsed/tap-skip/watchdog. */
-  const startWallRef = useRef(Date.now());
   const watchdogDismissedRef = useRef(false);
+  const watchdogRef = useRef<ReturnType<typeof attachSplashWatchdog> | null>(null);
 
   const triggerExit = useCallback(() => {
     if (exitedRef.current) return;
@@ -426,7 +425,6 @@ export const SplashBoot: React.FC = () => {
     // Jam dinding, bukan performance.now/rAF: sesudah dibekukan di
     // background, elapsed mengejar waktu nyata (lihat splashElapsedMs).
     const startWall = Date.now();
-    startWallRef.current = startWall;
     let lastElapsed = 0;
     const elapsedNow = () => {
       // Monotonik: jam sistem mundur tidak mengulang animasi.
@@ -554,15 +552,9 @@ export const SplashBoot: React.FC = () => {
     };
     raf = window.requestAnimationFrame(frame);
 
-    // Watchdog keras independen rAF (7500ms / 1800ms reduced-motion):
-    // rAF berhenti total pun timer ini tetap melepas splash.
-    const watchdog = window.setTimeout(() => {
-      render(elapsedNow());
-      forceExit();
-    }, splashWatchdogMs(reducedMotion));
-
     // Kembali dari background/bfcache: timer & rAF mungkin dibekukan,
-    // jadi nilai ulang elapsed jam dinding saat itu juga.
+    // jadi nilai ulang elapsed jam dinding saat itu juga (measure+render
+    // supaya lockup tidak melompat), di samping watchdog helper di bawah.
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       measure();
@@ -577,9 +569,25 @@ export const SplashBoot: React.FC = () => {
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('pageshow', onPageShow);
 
+    // Watchdog keras independen rAF dari splashWatchdog.ts (hard 7500ms /
+    // 1800ms reduced-motion, Date.now, visibilitychange+pageshow):
+    // rAF berhenti total pun timer ini tetap melepas splash. Tap-skip
+    // >=2500ms lewat helper yang sama, tidak dikunci authResolved.
+    const watchdog = attachSplashWatchdog({
+      startMs: startWall,
+      hardTimeoutMs: splashWatchdogMs(reducedMotion),
+      tapSkipAfterMs: reducedMotion ? 0 : undefined,
+      onForceExit: () => {
+        render(elapsedNow());
+        forceExit();
+      },
+    });
+    watchdogRef.current = watchdog;
+
     return () => {
       window.cancelAnimationFrame(raf);
-      window.clearTimeout(watchdog);
+      watchdog.cleanup();
+      if (watchdogRef.current === watchdog) watchdogRef.current = null;
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('resize', measure);
@@ -607,10 +615,10 @@ export const SplashBoot: React.FC = () => {
         } as React.CSSProperties
       }
       onClick={() => {
-        // Tap-skip hanya sesudah 3500ms DAN auth resolved (tanpa flicker
-        // Login, tanpa skip tak sengaja di awal animasi).
-        const elapsed = splashElapsedMs(startWallRef.current, Date.now());
-        if (canTapSkipSplash(elapsed, authResolvedRef.current, reducedMotion)) triggerExit();
+        // Tap-skip sesudah 2500ms, TIDAK dikunci authResolved: forceExit
+        // melepas splashDone sekarang, gerbang entryFlow tetap menahan
+        // destinasi di splash sampai auth resolved (tanpa flicker Login).
+        watchdogRef.current?.fireTapSkip();
       }}
     >
       <div className="ambient-glow" ref={glowRef} aria-hidden="true" />
