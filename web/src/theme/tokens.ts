@@ -982,6 +982,30 @@ function makeOfficialPalette(spec: {
   };
 }
 
+/** Warna resmi NawakAi — dipisahkan dari palet lain (keputusan Ferry 2026-12-25). */
+export const OFFICIAL_NAWAKAI_COLOR_THEMES: AppColorTheme[] = [
+  makeOfficialPalette({
+    id: 'burgundy_klasik',
+    name: 'Burgundy Klasik',
+    subtitle: 'Burgundy & rose elegan (#2B060E · #6E0F22 · #9E1B32)',
+    seedHex: '#9E1B32',
+    secondaryHex: '#E5486B',
+    tertiaryHex: '#FF8FAB',
+    swatchGradient: 'linear-gradient(135deg, #2B060E 0%, #6E0F22 55%, #9E1B32 100%)',
+  }),
+  makeOfficialPalette({
+    id: 'burgundy_emas',
+    name: 'Burgundy Emas',
+    subtitle: 'Burgundy & emas mewah (#20060D · #4A0E1C · #8C2438)',
+    seedHex: '#8C2438',
+    secondaryHex: '#E8C476',
+    tertiaryHex: '#FFF3D6',
+    swatchGradient: 'linear-gradient(135deg, #20060D 0%, #4A0E1C 55%, #8C2438 100%)',
+  }),
+];
+
+export const OFFICIAL_NAWAKAI_THEME_IDS: AppColorThemeId[] = OFFICIAL_NAWAKAI_COLOR_THEMES.map((t) => t.id);
+
 export const OFFICIAL_V4_COLOR_THEMES: AppColorTheme[] = [
   makeOfficialPalette({
     id: 'sky_cyan',
@@ -1123,6 +1147,7 @@ export const OFFICIAL_V4_COLOR_THEMES: AppColorTheme[] = [
 ];
 
 export const ALL_COLOR_THEMES: AppColorTheme[] = [
+  ...OFFICIAL_NAWAKAI_COLOR_THEMES,
   ...DRIVE_COLOR_THEMES,
   ...OFFICIAL_V4_COLOR_THEMES,
 ];
@@ -1438,6 +1463,8 @@ export function resolvePaletteTheme(id?: string, dynamicSeedHex?: string): AppCo
     violet: 'twilight',
     koral: 'fae_opal',
     burgundi: 'burgundy',
+    'burgundy-klasik': 'burgundy_klasik',
+    'burgundy-emas': 'burgundy_emas',
   };
   const mappedId = legacyMap[id ?? ''] ?? id;
   if (mappedId === 'material_you') {
@@ -1607,6 +1634,8 @@ export const NAWAKAI_THEME_VERSION = '0.11.61-beta';
 export const NAWAKAI_BUILD_CODE = 94;
 
 export const LAUNCHER_ICON_GRADIENTS: Record<string, string> = {
+  burgundy_klasik: 'linear-gradient(135deg, #2B060E 0%, #6E0F22 50%, #9E1B32 100%)',
+  burgundy_emas: 'linear-gradient(135deg, #20060D 0%, #4A0E1C 50%, #8C2438 100%)',
   burgundy: 'linear-gradient(135deg, #2B060E 0%, #6E0F22 50%, #9E1B32 100%)',
   sky_cyan: 'linear-gradient(135deg, #07314A 0%, #0F5E83 50%, #38A3C7 100%)',
   periwinkle_indigo: 'linear-gradient(135deg, #1B1F54 0%, #3E43A6 50%, #6970E6 100%)',
