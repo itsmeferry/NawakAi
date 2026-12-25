@@ -84,6 +84,25 @@ export const MATERIAL_YOU_SEEDS: WallpaperSeedItem[] = [
 
 export const ALL_THEMES: ThemePaletteCardItem[] = [...OFFICIAL_THEMES, ...OTHER_THEMES];
 
+/** Campur dua hex solid di JS (pengganti CSS campur-warna CSS yang tidak aman di WebView Android lama). weight = porsi hexA 0..1. */
+export function mixHex(hexA: string, hexB: string, weight: number): string {
+  const parse = (hex: string) => {
+    const c = hex.replace('#', '');
+    return [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16));
+  };
+  const a = parse(hexA);
+  const b = parse(hexB);
+  const w = Math.max(0, Math.min(1, weight));
+  return `#${a.map((v, i) => Math.round(v * w + b[i] * (1 - w)).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
+/** Hex -> rgba() solid-alpha (pengganti campur-warna CSS ke transparent). */
+export function hexToRgba(hex: string, alpha: number): string {
+  const c = hex.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export function hexToHsl(hex: string): { h: number; s: number; l: number } {
   const c = hex.replace('#', '');
   const r = parseInt(c.slice(0, 2), 16) / 255;

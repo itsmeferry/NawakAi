@@ -2,7 +2,9 @@
  * S21 Ultra: root fixed 100dvw x 100lvh (fallback dvh) + kompensasi
  * inset safe-area negatif supaya latar mentok tepi fisik; system bar
  * disembunyikan immersive native selama splash (setSplashImmersive).
- * Geometri lockup persis mockup final, satuan vw menggantikan cqw. */
+ * Geometri lockup persis mockup final, satuan vw menggantikan cqw.
+ * Safefix All-in-One (nawak-splash-safefix.css) tergabung: fixed inset 0,
+ * height 100dvh fallback lalu 100lvh, safe-area top+bottom, z-index 9999. */
 .nawak-splash-root{
   --mascot-size:clamp(58px,19.5vw,92px);
   --wordmark-size:calc(var(--mascot-size)*.445);
@@ -10,7 +12,7 @@
   position:fixed;inset:0;width:100dvw;height:100dvh;height:100lvh;
   margin:calc(-1 * env(safe-area-inset-top,0px)) calc(-1 * env(safe-area-inset-right,0px)) calc(-1 * env(safe-area-inset-bottom,0px)) calc(-1 * env(safe-area-inset-left,0px));
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
-  overflow:hidden;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;z-index:9999;will-change:opacity,transform;display:flex;align-items:center;justify-content:center;
   container-type:inline-size;user-select:none;-webkit-user-select:none;
   background:radial-gradient(120% 90% at 50% 38%,var(--pal-bg1) 0%,var(--pal-bg2) 52%,var(--pal-bg3) 100%);
   transition:opacity .26s ease;

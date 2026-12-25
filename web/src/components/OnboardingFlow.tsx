@@ -28,6 +28,7 @@ import { useApp } from '../state/AppContext';
 import { LANGUAGE_OPTIONS } from '../utils/i18n';
 import type { AppColorThemeId, LanguageCode } from '../types/nawakai';
 import { PaletteSelectionCards } from './PaletteSelectionCards';
+import { hexToRgba, mixHex } from './theme/paletteData';
 import {
   ONBOARDING_IMAGE_RESULT,
   ONBOARDING_VIDEO_FRAME,
@@ -457,6 +458,11 @@ export const OnboardingFlow: React.FC = () => {
       style={{
         '--bg1': vars.g[0], '--bg2': vars.g[1], '--bg3': vars.g[2],
         '--accent': vars.accent, '--on': vars.on,
+        // Turunan solid/rgba pengganti campur-warna CSS (WebView Android).
+        '--accent-opt-bg': mixHex(vars.accent, '#1c1c20', 0.26),
+        '--accent-lane-bg': mixHex(vars.accent, '#ffffff', 0.14),
+        '--accent-ring-30': hexToRgba(vars.accent, 0.3),
+        '--accent-ring-28': hexToRgba(vars.accent, 0.28),
       } as React.CSSProperties}
     >
       <div className="top">
