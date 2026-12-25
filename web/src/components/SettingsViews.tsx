@@ -48,7 +48,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { APP_COLOR_THEMES } from '../data/appData';
+import { PaletteSelectionCards } from './PaletteSelectionCards';
 import { APP_CURRENT_VERSION } from '../services/intentRouter';
 import {
   getDefaultOmniRouteBaseUrl,
@@ -63,7 +63,6 @@ import {
 import { useApp } from '../state/AppContext';
 import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
 import type {
-  MascotPalettePreset,
   RoutingStrategy,
   SettingsSection,
   ThemeMode,
@@ -230,20 +229,6 @@ const M3Switch: React.FC<M3SwitchProps> = ({
     </span>
   </button>
 );
-
-const MASCOT_PALETTE_OPTIONS: {
-  id: MascotPalettePreset;
-  label: string;
-  gradient: string;
-}[] = [
-  { id: 'auto', label: 'Otomatis Sistem', gradient: 'linear-gradient(135deg, #4f6df5, #9d50bb)' },
-  { id: 'ocean', label: 'Samudra', gradient: 'linear-gradient(135deg, #3b82f6, #06b6d4)' },
-  { id: 'sakura', label: 'Sakura', gradient: 'linear-gradient(135deg, #ec4899, #a855f7)' },
-  { id: 'emerald', label: 'Zamrud', gradient: 'linear-gradient(135deg, #10b981, #14b8a6)' },
-  { id: 'amber', label: 'Amber', gradient: 'linear-gradient(135deg, #f59e0b, #f97316)' },
-  { id: 'plasma', label: 'Plasma', gradient: 'linear-gradient(135deg, #7c3aed, #ec4899)' },
-  { id: 'burgundy', label: 'Burgundi', gradient: 'linear-gradient(135deg, #4A0E23, #B23A5A, #F2B6C6)' },
-];
 
 export const SettingsView: React.FC = () => {
   const {
@@ -1126,47 +1111,21 @@ export const SettingsView: React.FC = () => {
               })}
             </div>
 
-            {/* Material You Dynamic Color Row with App Icon Squircle + M3 Expressive Switch */}
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-primary-container)',
-                    borderColor: 'var(--md-outline-variant)',
-                  }}
-                  className="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 overflow-hidden shadow-xs"
-                >
-                  <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={42} />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm sm:text-[15px] font-semibold leading-snug">
-                    {isEn ? 'Material You Dynamic Color' : 'Warna Dinamis Material You'}
-                  </div>
-                  <div
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-xs leading-relaxed mt-0.5"
-                  >
-                    {isEn
-                      ? 'Syncs wallpaper & NawakAi UI accents automatically'
-                      : 'Menyelaraskan warna wallpaper & tema NawakAi secara otomatis'}
-                  </div>
-                </div>
-              </div>
-              <M3Switch
-                checked={settings.dynamicColorPreview}
-                onChange={() =>
-                  updateSettings({ dynamicColorPreview: !settings.dynamicColorPreview })
-                }
-                ariaLabel="Aktifkan Warna Dinamis Material You"
-                reducedMotion={reducedMotion}
-              />
-            </div>
+            {/* Pilihan warna identik onboarding ACC: kartu 2 kolom,
+                Official NawakAi (Burgundy Klasik/Emas) terpisah di atas,
+                14 palet lain di bawah. */}
+            <PaletteSelectionCards
+              selectedId={activeColorTheme.id}
+              onSelect={setAppColorTheme}
+              isEn={isEn}
+            />
 
-            {/* Color Theme Mode Selector (Auto-hide between Material You Dynamic Seeds vs Fixed Official Palettes) */}
-            <AnimatePresence mode="wait" initial={false}>
-              {settings.dynamicColorPreview ? (
+            {/* Seed Material You hanya sebagai sub-opsi saat kartu
+                Material You terpilih (dynamic color tetap berfungsi). */}
+            <AnimatePresence initial={false}>
+              {settings.dynamicColorPreview && (
                 <motion.div
-                  key="dynamic-seeds-panel"
+                  key="material-you-seeds"
                   initial={reducedMotion ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
@@ -1285,140 +1244,8 @@ export const SettingsView: React.FC = () => {
                     </label>
                   </div>
                 </motion.div>
-              ) : (
-                <motion.div
-                  key="static-palettes-panel"
-                  initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-3 pt-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h3
-                        style={{ color: 'var(--md-primary)' }}
-                        className="font-display font-semibold text-xs sm:text-sm"
-                      >
-                        {isEn ? 'NawakAi Official Palettes' : 'Palet Tema Resmi NawakAi'}
-                      </h3>
-                      <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
-                        {isEn
-                          ? 'Fixed curated themes when Dynamic Color is off.'
-                          : 'Palet kurasi tetap saat Material You Dynamic Color dinonaktifkan.'}
-                      </p>
-                    </div>
-                    <span
-                      style={{ color: 'var(--md-primary)' }}
-                      className="text-xs font-semibold shrink-0"
-                    >
-                      {activeColorTheme.name}
-                    </span>
-                  </div>
-
-                  <div
-                    style={{ backgroundColor: 'var(--md-surface-container)' }}
-                    className="p-3 rounded-2xl grid grid-cols-3 sm:grid-cols-4 gap-2.5"
-                  >
-                    {APP_COLOR_THEMES.filter((ct) => ct.id !== 'material_you').map((ct) => {
-                      const selected = activeColorTheme.id === ct.id;
-                      return (
-                        <button
-                          key={ct.id}
-                          type="button"
-                          onClick={() => setAppColorTheme(ct.id)}
-                          className="flex flex-col items-center gap-2 focus:outline-none m3-pressable touch-manipulation py-1"
-                        >
-                          <span
-                            className={`p-1 rounded-2xl m3-transition ${
-                              selected ? 'scale-105' : 'hover:scale-105 opacity-85'
-                            }`}
-                            style={
-                              selected
-                                ? {
-                                    boxShadow: '0 0 0 2px var(--md-primary)',
-                                    backgroundColor: 'var(--md-surface-container-lowest)',
-                                  }
-                                : undefined
-                            }
-                          >
-                            <span
-                              className="block w-10 h-10 rounded-full shadow-inner"
-                              style={{ background: ct.swatchGradient }}
-                            />
-                          </span>
-                          <span
-                            style={{
-                              color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
-                            }}
-                            className={`text-[11px] text-center truncate w-full ${
-                              selected ? 'font-semibold' : ''
-                            }`}
-                          >
-                            {ct.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
               )}
             </AnimatePresence>
-
-            {/* Mascot Dynamic Palette Selector (sets data-nawak-palette on <html>) */}
-            <div className="pt-2 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-semibold">
-                    {isEn ? 'Mascot Palette Preset' : 'Palet Maskot Android 17'}
-                  </div>
-                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px]">
-                    {isEn
-                      ? 'Applies instant expressive accent overrides across NawakAi.'
-                      : 'Mengatur palet aksen maskot ekspresif secara instan di seluruh layar.'}
-                  </div>
-                </div>
-                <span
-                  style={{ color: 'var(--md-primary)' }}
-                  className="text-[11px] font-semibold shrink-0"
-                >
-                  {MASCOT_PALETTE_OPTIONS.find((p) => p.id === (settings.mascotPalette ?? 'auto'))?.label ?? 'Otomatis Sistem'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {MASCOT_PALETTE_OPTIONS.map((preset) => {
-                  const selected = (settings.mascotPalette ?? 'auto') === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        void triggerHapticLight(reducedMotion);
-                        updateSettings({ mascotPalette: preset.id });
-                        flashInlineStatus(`Palet Maskot: ${preset.label}`);
-                      }}
-                      style={{
-                        backgroundColor: selected
-                          ? 'var(--md-surface-container-highest)'
-                          : 'var(--md-surface-container)',
-                        borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                      className="min-h-[54px] px-2 py-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 text-center m3-transition m3-pressable touch-manipulation"
-                    >
-                      <span
-                        className="w-5 h-5 rounded-full shadow-xs shrink-0"
-                        style={{ background: preset.gradient }}
-                      />
-                      <span className="text-[11px] font-medium truncate max-w-full">
-                        {preset.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </section>
 
           {/* Card 2: Live Component Preview, Surface Finish & Interaction Toggles */}
@@ -3091,13 +2918,13 @@ export const SettingsView: React.FC = () => {
   >(
     () => [
       {
-        id: 'sub-mascot-palette',
+        id: 'sub-color-palettes',
         section: 'personalization',
-        titleId: 'Palet Maskot',
-        titleEn: 'Mascot Palette',
-        subtitleId: 'Personalisasi · Samudra, Sakura, Zamrud, Amber, Plasma',
-        subtitleEn: 'Personalization · Ocean, Sakura, Emerald, Amber, Plasma',
-        keywords: ['palet', 'maskot', 'mascot', 'palette', 'warna maskot', 'samudra', 'sakura', 'emerald', 'plasma'],
+        titleId: 'Palet Warna & Official NawakAi',
+        titleEn: 'Colour Palettes & Official NawakAi',
+        subtitleId: 'Personalisasi · Burgundy Klasik, Burgundy Emas, 14 palet lain',
+        subtitleEn: 'Personalization · Burgundy Klasik, Burgundy Emas, 14 other palettes',
+        keywords: ['palet', 'palette', 'warna', 'color', 'burgundy', 'official', 'resmi', 'tema'],
         icon: <Sparkles className="w-4 h-4" />,
       },
       {

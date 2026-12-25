@@ -1577,59 +1577,6 @@ export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, s
   };
 }
 
-export interface MascotPaletteTokens {
-  primary: string;
-  secondary: string;
-  highlight: string;
-  glow: string;
-  ring: string;
-}
-
-export const MASCOT_PALETTE_TOKENS: Record<Exclude<import('../types/nawakai').MascotPalettePreset, 'auto'>, MascotPaletteTokens> = {
-  ocean: {
-    primary: '#0EA5E9',
-    secondary: '#0284C7',
-    highlight: '#7DD3FC',
-    glow: 'rgba(56, 189, 248, 0.50)',
-    ring: '#38BDF8',
-  },
-  sakura: {
-    primary: '#EC4899',
-    secondary: '#A855F7',
-    highlight: '#F9A8D4',
-    glow: 'rgba(236, 72, 153, 0.48)',
-    ring: '#F472B6',
-  },
-  emerald: {
-    primary: '#10B981',
-    secondary: '#14B8A6',
-    highlight: '#6EE7B7',
-    glow: 'rgba(16, 185, 129, 0.48)',
-    ring: '#34D399',
-  },
-  amber: {
-    primary: '#F59E0B',
-    secondary: '#EA580C',
-    highlight: '#FDE68A',
-    glow: 'rgba(245, 158, 11, 0.48)',
-    ring: '#FBBF24',
-  },
-  plasma: {
-    primary: '#7C3AED',
-    secondary: '#EC4899',
-    highlight: '#DDD6FE',
-    glow: 'rgba(139, 92, 246, 0.50)',
-    ring: '#A78BFA',
-  },
-  burgundy: {
-    primary: '#7B1E3A',
-    secondary: '#B23A5A',
-    highlight: '#F2B6C6',
-    glow: 'rgba(178, 58, 90, 0.52)',
-    ring: '#F2B6C6',
-  },
-};
-
 export const NAWAKAI_THEME_VERSION = '0.11.61-beta';
 export const NAWAKAI_BUILD_CODE = 94;
 

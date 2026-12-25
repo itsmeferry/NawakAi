@@ -1071,22 +1071,3 @@
   }
 }
 
-/* Live mascot palette overrides on NawakVoice orb stage (when Palet Maskot != Otomatis Sistem) */
-:root[data-nawak-palette] .nv14-halo {
-  background: radial-gradient(circle, color-mix(in srgb, var(--nawak-mascot-highlight) 72%, white 18%), transparent 66%);
-}
-:root[data-nawak-palette] .nv14-ring {
-  border-color: color-mix(in srgb, var(--nawak-mascot-ring) 76%, white 14%);
-  box-shadow: 0 0 28px var(--nawak-mascot-glow);
-}
-:root[data-nawak-palette] .nv14-orbit i {
-  background: var(--nawak-mascot-highlight);
-  box-shadow: 0 0 18px var(--nawak-mascot-glow);
-}
-:root[data-nawak-palette] .nv14-sparkle::before,
-:root[data-nawak-palette] .nv14-sparkle::after {
-  box-shadow: 0 0 14px var(--nawak-mascot-glow);
-}
-:root[data-nawak-palette] .nv14-voice-ring {
-  background: color-mix(in srgb, var(--nawak-mascot-highlight) 72%, white 20%);
-}
