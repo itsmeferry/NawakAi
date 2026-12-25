@@ -8,6 +8,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+### Added
+- Integrasi 5 paket UI final (Splash, Onboarding, Login, Profile, Personalisasi & Tema) terverifikasi MANIFEST-SHA256; Official NawakAi kini 3 varian (Burgundy Klasik, Burgundy Emas, Burgundi) + 13 palet lain.
+- Kunci Biometrik native (BiometricPrompt) + PIN 6 digit ter-hash SHA-256+salt dengan App Lock Gate dan fallback PIN.
+- Ubah kata sandi Firebase (re-auth bila perlu, akun Google diarahkan ke tautan reset email), reset kata sandi cooldown 30 detik, validasi 5 syarat.
+
+### Fixed
+- Splash tidak lagi macet saat update APK: hard watchdog, pemulihan visibility/pageshow, fallback WebGL, tap-to-skip darurat, update checker ditunda setelah splash, ErrorBoundary splash.
+
+
 ## [0.11.67-beta] - 2026-12-25
 - **Build Code**: `100`
 - **Login Google native Android (PR #91)**: tombol Continue with Google di APK memakai Android Credential Manager (`GetSignInWithGoogleOption`) menghasilkan ID token Google yang diteruskan ke Firebase `signInWithCredential` pada auth slot aktif (termasuk Tambah Akun/multi-akun), menggantikan popup Web SDK yang gagal di WebView. `app/google-services.json` project `nawakai-app` (`com.nawakai.fsw`) kini disertakan dan SHA-1/SHA-256 keystore release terdaftar di Firebase Console. Error cancel/tidak ada akun/`account-exists-with-different-credential` tampil Bahasa Indonesia tanpa hang; web tetap `signInWithPopup`.

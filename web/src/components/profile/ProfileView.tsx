@@ -1,0 +1,884 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import '../../styles/nawak-profile.css';
+import {
+  COUNTRIES,
+  MASCOT_EXPRS,
+  MASCOT_SRC,
+  NATIONAL_LANGS,
+  REGIONAL_LANGS,
+  evalPasswordStrength,
+  formatLocalGroups,
+  initialsOf,
+  type AgeGroup,
+  type AvatarMode,
+  type ProfileScreen,
+} from './profileData';
+import { clearPin, isPinSet, loadAppLock, setBiometricEnabled, setPin, verifyPin } from '../../services/appLock';
+
+export interface ProfileViewProps {
+  initialName?: string;
+  username?: string;
+  email?: string;
+  emailVerified?: boolean;
+  planLabel?: string;
+  themeLabel?: string;
+  onBack?: () => void;
+  onSignOut?: () => void;
+  onNameChange?: (name: string) => void;
+  onLanguageChange?: (name: string, shortLabel: string) => void;
+  onChangePassword?: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
+}
+
+type SheetKind =
+  | null
+  | 'signout'
+  | 'editName'
+  | 'avatar'
+  | 'phone'
+  | 'country'
+  | 'age'
+  | 'pin'
+  | 'changePw'
+  | 'devices'
+  | 'accounts';
+
+const CheckSvg = ({ sm = false }: { sm?: boolean }) => (
+  <svg
+    width={sm ? 11 : 13}
+    height={sm ? 11 : 13}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="3.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M20 6L9 17l-5-5" />
+  </svg>
+);
+
+const SmartLangIcon = () => (
+  <svg
+    width="23"
+    height="23"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="m5 8 6 6" />
+    <path d="m4 14 6-6 2-3" />
+    <path d="M2 5h12" />
+    <path d="M7 2h1" />
+    <path d="m22 22-5-10-5 10" />
+    <path d="M14 18h6" />
+  </svg>
+);
+
+const FingerprintIcon = () => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
+    <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+    <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
+    <path d="M2 12a10 10 0 0 1 18-6" />
+    <path d="M2 16h.01" />
+    <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+    <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
+    <path d="M8.65 22c.21-.66.45-1.32.57-2" />
+    <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+  </svg>
+);
+
+const ChevronRight = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
+
+const BackChevron = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M15 5l-7 7 7 7" />
+  </svg>
+);
+
+const MascotAvatar: React.FC<{ exprKey: string }> = ({ exprKey }) => {
+  const ex = MASCOT_EXPRS.find((e) => e.key === exprKey) ?? MASCOT_EXPRS[0];
+  return (
+    <div className="avatar-mascot">
+      <div
+        className="avatar-mascot-inner"
+        style={{ '--m-rot': ex.rot, '--m-sc': ex.sc } as React.CSSProperties}
+      >
+        <img src={MASCOT_SRC} alt="Maskot NawakAi" />
+        <svg viewBox="0 0 637 450" aria-hidden="true">
+          <rect
+            fill="#1B2436"
+            x="105"
+            y="57"
+            width="143"
+            height="343"
+            rx="71"
+            style={{ transform: ex.tL }}
+          />
+          <rect
+            fill="#1B2436"
+            x="381"
+            y="57"
+            width="140"
+            height="343"
+            rx="70"
+            style={{ transform: ex.tR }}
+          />
+        </svg>
+      </div>
+    </div>
+  );
+};
+
+export const ProfileView: React.FC<ProfileViewProps> = ({
+  initialName = 'Ferry Surya Windy',
+  username = '@itsmefsw',
+  email = 'fsurya1992@gmail.com',
+  emailVerified = true,
+  planLabel = 'Developer',
+  themeLabel = 'Burgundi',
+  onBack,
+  onSignOut,
+  onNameChange,
+  onLanguageChange,
+  onChangePassword,
+}) => {
+  const [screen, setScreen] = useState<ProfileScreen>('menu');
+  const [sheet, setSheet] = useState<SheetKind>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [name, setName] = useState(initialName);
+  const [draftName, setDraftName] = useState(initialName);
+
+  const [avMode, setAvMode] = useState<AvatarMode>('mascot');
+  const [avExpr, setAvExpr] = useState<string>('happy');
+
+  const [notifOn, setNotifOn] = useState(true);
+  const [bioOn, setBioOn] = useState(() => loadAppLock().biometricEnabled);
+  const [pinSet, setPinSet] = useState(() => isPinSet());
+  const [pinOld, setPinOld] = useState('');
+  const [currentPw, setCurrentPw] = useState('');
+  const [pinDraft, setPinDraft] = useState('');
+
+  const [ageKey, setAgeKey] = useState<AgeGroup>('adult');
+  const [langName, setLangName] = useState('Pintar');
+  const [langShort, setLangShort] = useState('Pintar');
+
+  const [phoneCC, setPhoneCC] = useState('+62');
+  const [countryQuery, setCountryQuery] = useState('');
+  const [phoneLocal, setPhoneLocal] = useState('815-8663-2947');
+  const [savedPhone, setSavedPhone] = useState('+62 815-8663-2947');
+
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [showPw, setShowPw] = useState(false);
+
+  const country = useMemo(
+    () => COUNTRIES.find((c) => c.code === phoneCC) ?? COUNTRIES[0],
+    [phoneCC],
+  );
+  const pwEval = useMemo(() => evalPasswordStrength(newPw, confirmPw), [newPw, confirmPw]);
+  const ageLabel = ageKey === 'under18' ? 'Di bawah 18 tahun' : '18 tahun ke atas';
+  const curExprObj = useMemo(
+    () => MASCOT_EXPRS.find((e) => e.key === avExpr) ?? MASCOT_EXPRS[0],
+    [avExpr],
+  );
+
+  const filteredCountries = useMemo(() => {
+    const q = countryQuery.trim().toLowerCase();
+    if (!q) return COUNTRIES;
+    return COUNTRIES.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.code.includes(q),
+    );
+  }, [countryQuery]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2200);
+  };
+
+  // Close popup sheets on Android Back / Escape (no standalone "Tutup" button)
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSheet(null);
+    };
+    window.history.pushState({ nawakSheet: sheet }, '');
+    const onPop = () => setSheet(null);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('popstate', onPop);
+    };
+  }, [sheet]);
+
+  const handlePickLang = (nextName: string, nextShort: string) => {
+    setLangName(nextName);
+    setLangShort(nextShort);
+    onLanguageChange?.(nextName, nextShort);
+    showToast(`Bahasa diubah ke ${nextName}`);
+  };
+
+  const handleSaveName = () => {
+    const cleaned = draftName.trim();
+    if (!cleaned) return;
+    setName(cleaned);
+    onNameChange?.(cleaned);
+    setSheet(null);
+    showToast('Nama berhasil diperbarui');
+  };
+
+  const handleSavePhone = () => {
+    const clean = formatLocalGroups(phoneLocal);
+    if (!clean) return;
+    setSavedPhone(`${phoneCC} ${clean}`);
+    setSheet(null);
+    showToast('Nomor telepon disimpan');
+  };
+
+  return (
+    <main className="stage">
+      {/* SCREEN 1: PROFIL */}
+      <section className={`screen ${screen === 'menu' ? 'active' : ''}`} id="screenMenu">
+        <header className="topbar">
+          <button type="button" className="icon-pill" aria-label="Kembali" onClick={onBack}>
+            <BackChevron />
+          </button>
+          <div className="title-pill">Profil</div>
+          <div aria-hidden="true" />
+        </header>
+
+        <div
+          className="hero-card"
+          role="button"
+          tabIndex={0}
+          onClick={() => setScreen('detail')}
+          onKeyDown={(e) => e.key === 'Enter' && setScreen('detail')}
+        >
+          <div className={`avatar ${avMode === 'mascot' ? 'is-mascot' : ''}`}>
+            {avMode === 'mascot' ? <MascotAvatar exprKey={avExpr} /> : initialsOf(name)}
+          </div>
+          <div className="hero-info">
+            <div className="hero-name">{name}</div>
+            <div className="hero-badge">{planLabel}</div>
+            <div className="hero-meta">{username} · NawakAi · {themeLabel}</div>
+          </div>
+          <button
+            type="button"
+            className="edit-btn"
+            aria-label="Ubah nama"
+            onClick={(e) => {
+              e.stopPropagation();
+              setDraftName(name);
+              setSheet('editName');
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="sec-label">Akun</div>
+        <div className="m3-group">
+          <button type="button" className="m3-row" onClick={() => setScreen('detail')}>
+            <span className="row-ic">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" />
+              </svg>
+            </span>
+            <span className="row-body">
+              <span className="row-title">Kelola Profil &amp; Nama</span>
+              <span className="row-sub">Email, telepon, usia &amp; akun terhubung</span>
+            </span>
+            <span className="row-end"><ChevronRight /></span>
+          </button>
+
+          <button type="button" className="m3-row" onClick={() => setScreen('security')}>
+            <span className="row-ic">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="4" y="11" width="16" height="10" rx="3" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+            </span>
+            <span className="row-body">
+              <span className="row-title">Keamanan &amp; Sesi</span>
+              <span className="row-sub">Biometrik, PIN, sandi &amp; perangkat aktif</span>
+            </span>
+            <span className="row-end"><ChevronRight /></span>
+          </button>
+
+          <div className="m3-row" onClick={() => setNotifOn((v) => !v)} role="button" tabIndex={0}>
+            <span className="row-ic">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+            </span>
+            <span className="row-body">
+              <span className="row-title">Notifikasi</span>
+              <span className="row-sub">Aktif untuk balasan &amp; pembaruan</span>
+            </span>
+            <span className="row-end">
+              <span className={`m3-switch ${notifOn ? 'on' : ''}`} role="switch" aria-checked={notifOn} />
+            </span>
+          </div>
+
+          <button type="button" className="m3-row" onClick={() => setScreen('lang')}>
+            <span className="row-ic"><SmartLangIcon /></span>
+            <span className="row-body">
+              <span className="row-title">Bahasa</span>
+              <span className="row-sub">Bahasa pintar, daerah &amp; negara</span>
+            </span>
+            <span className="row-end">
+              <span className="val-pill">{langShort}</span>
+              <ChevronRight />
+            </span>
+          </button>
+        </div>
+
+        <div className="sec-label">Sesi</div>
+        <button type="button" className="signout-card" onClick={() => setSheet('signout')}>
+          <span className="signout-ic">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </span>
+          <span className="row-body">
+            <span className="signout-title">Keluar</span>
+            <span className="signout-sub">Akhiri sesi akun di perangkat ini</span>
+          </span>
+        </button>
+      </section>
+
+      {/* SCREEN 2: KELOLA PROFIL */}
+      <section className={`screen ${screen === 'detail' ? 'active' : ''}`} id="screenDetail">
+        <header className="topbar">
+          <button type="button" className="icon-pill" aria-label="Kembali ke Profil" onClick={() => setScreen('menu')}>
+            <BackChevron />
+          </button>
+          <div className="title-pill">Kelola Profil</div>
+          <div aria-hidden="true" />
+        </header>
+
+        <div className="detail-hero">
+          <button
+            type="button"
+            className={`avatar lg ${avMode === 'mascot' ? 'is-mascot' : ''}`}
+            aria-label="Pilih Avatar"
+            onClick={() => setSheet('avatar')}
+          >
+            {avMode === 'mascot' ? <MascotAvatar exprKey={avExpr} /> : initialsOf(name)}
+          </button>
+          <div className="detail-name">{name}</div>
+          <div className="detail-meta">{username} · <span className="hero-badge">{planLabel}</span></div>
+        </div>
+
+        <div className="sec-label">Informasi Akun</div>
+        <div className="m3-group">
+          <div className="m3-row static">
+            <span className="row-body">
+              <span className="row-title">Email</span>
+              <span className="row-sub">{email}</span>
+            </span>
+            {emailVerified && (
+              <span className="row-end"><span className="ok-pill"><CheckSvg sm /> Terverifikasi</span></span>
+            )}
+          </div>
+
+          <button type="button" className="m3-row" onClick={() => setSheet('phone')}>
+            <span className="row-body">
+              <span className="row-title">Nomor Telepon</span>
+              <span className="row-sub">{savedPhone}</span>
+            </span>
+            <span className="row-end"><ChevronRight /></span>
+          </button>
+
+          <button type="button" className="m3-row" onClick={() => setSheet('age')}>
+            <span className="row-body">
+              <span className="row-title">Usia</span>
+              <span className="row-sub">{ageLabel}</span>
+            </span>
+            <span className="row-end"><ChevronRight /></span>
+          </button>
+
+          <div className="m3-row static">
+            <span className="row-body">
+              <span className="row-title">Langganan</span>
+              <span className="row-sub">Akses penuh pengembang</span>
+            </span>
+            <span className="row-end"><span className="val-pill">{planLabel}</span></span>
+          </div>
+
+          <button type="button" className="m3-row" onClick={() => setSheet('accounts')}>
+            <span className="row-body">
+              <span className="row-title">Tambahkan akun</span>
+              <span className="row-sub">Kelola multi-akun di perangkat ini</span>
+            </span>
+            <span className="row-end"><span className="val-pill">2/5</span><ChevronRight /></span>
+          </button>
+        </div>
+      </section>
+
+      {/* SCREEN 3: KATA SANDI & KEAMANAN */}
+      <section className={`screen ${screen === 'security' ? 'active' : ''}`} id="screenSecurity">
+        <header className="topbar">
+          <button type="button" className="icon-pill" aria-label="Kembali ke Profil" onClick={() => setScreen('menu')}>
+            <BackChevron />
+          </button>
+          <div className="title-pill">Kata Sandi &amp; Keamanan</div>
+          <div aria-hidden="true" />
+        </header>
+
+        <div className="sec-label">Perlindungan Aplikasi</div>
+        <div className="m3-group">
+          <div className="m3-row" onClick={async () => { const next=!bioOn; try{ await setBiometricEnabled(next); setBioOn(next); showToast(next?'Kunci biometrik aktif':'Kunci biometrik nonaktif'); }catch(e){ showToast(e instanceof Error?e.message:'Biometrik tidak tersedia'); } }} role="button" tabIndex={0}>
+            <span className="row-ic accent"><FingerprintIcon /></span>
+            <span className="row-body">
+              <span className="row-title">Kunci Biometrik</span>
+              <span className="row-sub">Sidik jari / Buka Wajah saat membuka aplikasi</span>
+            </span>
+            <span className="row-end">
+              <span className={`m3-switch ${bioOn ? 'on' : ''}`} role="switch" aria-checked={bioOn} />
+            </span>
+          </div>
+
+          <button type="button" className="m3-row" onClick={() => { setPinDraft(''); setSheet('pin'); }}>
+            <span className="row-body">
+              <span className="row-title">Kode Sandi Aplikasi (PIN)</span>
+              <span className="row-sub">{pinSet ? 'Aktif (terpasang)' : 'Belum diatur'}</span>
+            </span>
+            <span className="row-end"><ChevronRight /></span>
+          </button>
+
+          <div className="m3-row static">
+            <span className="row-body">
+              <span className="row-title">Verifikasi 2 Langkah</span>
+              <span className="row-sub">Perlindungan tambahan dengan OTP</span>
+            </span>
+            <span className="row-end"><span className="soon-pill">Segera Hadir</span></span>
+          </div>
+        </div>
+
+        <div className="sec-label">Akun &amp; Perangkat</div>
+        <div className="m3-group">
+          <button type="button" className="m3-row" onClick={() => { setNewPw(''); setConfirmPw(''); setSheet('changePw'); }}>
+            <span className="row-body">
+              <span className="row-title">Ubah Kata Sandi</span>
+              <span className="row-sub">Wajib 5 syarat keamanan &amp; konfirmasi ulang</span>
+            </span>
+            <span className="row-end"><ChevronRight /></span>
+          </button>
+
+          <button type="button" className="m3-row" onClick={() => setSheet('devices')}>
+            <span className="row-body">
+              <span className="row-title">Perangkat Terhubung</span>
+              <span className="row-sub">Perangkat ini · Aktif sekarang</span>
+            </span>
+            <span className="row-end"><span className="val-pill">2 Aktif</span><ChevronRight /></span>
+          </button>
+        </div>
+      </section>
+
+      {/* SCREEN 4: BAHASA PINTAR & TAMPILAN (Bahasa Daerah di atas Bahasa Negara, kode 2 huruf) */}
+      <section className={`screen ${screen === 'lang' ? 'active' : ''}`} id="screenLang">
+        <header className="topbar">
+          <button type="button" className="icon-pill" aria-label="Kembali ke Profil" onClick={() => setScreen('menu')}>
+            <BackChevron />
+          </button>
+          <div className="title-pill">Bahasa Pintar &amp; Tampilan</div>
+          <div aria-hidden="true" />
+        </header>
+
+        <div className="lang-head">
+          <div>
+            <h2>Bahasa Pintar &amp; Tampilan</h2>
+            <p>Pilih bahasa antarmuka dan pengenalan suara</p>
+          </div>
+          <span className="val-pill">{1 + REGIONAL_LANGS.length + NATIONAL_LANGS.length} Bahasa</span>
+        </div>
+
+        <button
+          type="button"
+          className={`smart-card ${langName === 'Pintar' ? 'active' : ''}`}
+          onClick={() => handlePickLang('Pintar', 'Pintar')}
+        >
+          <span className="smart-ic"><SmartLangIcon /></span>
+          <span className="row-body">
+            <span className="smart-title-row">
+              <span className="smart-title">Bahasa Pintar</span>
+              <span className="smart-pill">Smart Language</span>
+            </span>
+            <span className="smart-sub">Otomatis mendeteksi bahasa perangkat dan menyesuaikan.</span>
+          </span>
+          {langName === 'Pintar' ? <span className="ck-badge"><CheckSvg /></span> : <span className="ck-ring" />}
+        </button>
+
+        <div className="sec-label">Bahasa Daerah ({REGIONAL_LANGS.length})</div>
+        <div className="m3-group">
+          {REGIONAL_LANGS.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              className={`m3-row lang-row ${langName === l.name ? 'active' : ''}`}
+              onClick={() => handlePickLang(l.name, l.short)}
+            >
+              <span className="lang-badge regional">{l.code}</span>
+              <span className="row-body">
+                <span className="row-title">{l.name}</span>
+                <span className="row-sub">{l.sub}</span>
+              </span>
+              <span className="row-end">{langName === l.name && <span className="ck-badge"><CheckSvg /></span>}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="sec-label">Bahasa Negara ({NATIONAL_LANGS.length})</div>
+        <div className="m3-group">
+          {NATIONAL_LANGS.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              className={`m3-row lang-row ${langName === l.name ? 'active' : ''}`}
+              onClick={() => handlePickLang(l.name, l.short)}
+            >
+              <span className="lang-badge">{l.code}</span>
+              <span className="row-body">
+                <span className="row-title">{l.name}</span>
+                <span className="row-sub">{l.sub}</span>
+              </span>
+              <span className="row-end">{langName === l.name && <span className="ck-badge"><CheckSvg /></span>}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* POPUP / BOTTOM SHEETS (blurred scrim, no standalone Tutup button) */}
+      <div
+        className={`scrim ${sheet ? 'open' : ''}`}
+        onClick={(e) => e.target === e.currentTarget && setSheet(null)}
+      >
+        <div className="bsheet" role="dialog" aria-modal="true">
+          <div className="handle" />
+
+          {sheet === 'signout' && (
+            <>
+              <h3>Keluar dari akun?</h3>
+              <p>Sesi {name} ({username}) pada perangkat ini akan diakhiri.</p>
+              <div className="sheet-actions">
+                <button type="button" className="btn-tonal" onClick={() => setSheet(null)}>Batal</button>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  onClick={() => {
+                    setSheet(null);
+                    onSignOut?.();
+                    showToast('Berhasil keluar dari akun');
+                  }}
+                >
+                  Keluar
+                </button>
+              </div>
+            </>
+          )}
+
+          {sheet === 'editName' && (
+            <>
+              <h3>Ubah Nama</h3>
+              <p>Hanya nama tampilan yang dapat diubah. Username dikunci.</p>
+              <input
+                className="m3-input"
+                type="text"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                placeholder="Nama lengkap"
+              />
+              <div className="m3-locked">Username: {username} · Tidak dapat diubah</div>
+              <div className="sheet-actions">
+                <button type="button" className="btn-tonal" onClick={() => setSheet(null)}>Batal</button>
+                <button type="button" className="btn-primary" onClick={handleSaveName}>Simpan</button>
+              </div>
+            </>
+          )}
+
+          {sheet === 'avatar' && (
+            <>
+              <h3>Pilih Avatar</h3>
+              <p>Warna latar otomatis mengikuti tema aktif aplikasi.</p>
+              <div className="seg-tabs">
+                <button type="button" className={`seg-tab ${avMode === 'mascot' ? 'active' : ''}`} onClick={() => setAvMode('mascot')}>
+                  Maskot NawakAi
+                </button>
+                <button type="button" className={`seg-tab ${avMode === 'initials' ? 'active' : ''}`} onClick={() => setAvMode('initials')}>
+                  Inisial ({initialsOf(name)})
+                </button>
+              </div>
+              <div className="av-preview-wrap">
+                <div className={`avatar xl ${avMode === 'mascot' ? 'is-mascot' : ''}`}>
+                  {avMode === 'mascot' ? <MascotAvatar exprKey={avExpr} /> : initialsOf(name)}
+                </div>
+                <span className="val-pill">{avMode === 'mascot' ? `${curExprObj.label} · Tema ${themeLabel}` : `Inisial · Tema ${themeLabel}`}</span>
+              </div>
+              {avMode === 'mascot' && (
+                <div className="av-grid">
+                  {MASCOT_EXPRS.map((ex) => (
+                    <button
+                      key={ex.key}
+                      type="button"
+                      className={`av-tile ${avExpr === ex.key ? 'active' : ''}`}
+                      onClick={() => setAvExpr(ex.key)}
+                    >
+                      <span className="av-mini is-mascot"><MascotAvatar exprKey={ex.key} /></span>
+                      <span className="av-lbl">{ex.label}</span>
+                      {avExpr === ex.key && <span className="av-check"><CheckSvg sm /></span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="sheet-actions">
+                <button type="button" className="btn-primary" onClick={() => setSheet(null)}>Selesai</button>
+              </div>
+            </>
+          )}
+
+          {sheet === 'phone' && (
+            <>
+              <h3>Nomor Telepon</h3>
+              <p>Pilih kode negara dan masukkan nomor untuk pemulihan akun.</p>
+              <div className="phone-intl">
+                <button type="button" className="cc-btn" onClick={() => { setCountryQuery(''); setSheet('country'); }}>
+                  <span>{country.flag}</span>
+                  <span>{country.code}</span>
+                </button>
+                <input
+                  className="m3-input"
+                  type="tel"
+                  inputMode="numeric"
+                  value={phoneLocal}
+                  onChange={(e) => setPhoneLocal(formatLocalGroups(e.target.value))}
+                  placeholder="812-3456-7890"
+                />
+              </div>
+              <div className="sheet-actions">
+                <button type="button" className="btn-tonal" onClick={() => setSheet(null)}>Batal</button>
+                <button type="button" className="btn-primary" onClick={handleSavePhone}>Simpan</button>
+              </div>
+            </>
+          )}
+
+          {sheet === 'country' && (
+            <>
+              <h3>Pilih Negara</h3>
+              <input
+                className="m3-input"
+                type="search"
+                value={countryQuery}
+                onChange={(e) => setCountryQuery(e.target.value)}
+                placeholder="Cari negara atau kode (+62)..."
+              />
+              <div className="country-list">
+                {filteredCountries.map((c) => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    className={`c-row ${c.code === phoneCC ? 'active' : ''}`}
+                    onClick={() => {
+                      setPhoneCC(c.code);
+                      setSheet('phone');
+                    }}
+                  >
+                    <span>{c.flag}</span>
+                    <span>{c.name}</span>
+                    <span>{c.code}</span>
+                    {c.code === phoneCC && <span className="ck-badge"><CheckSvg /></span>}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {sheet === 'age' && (
+            <>
+              <h3>Pilih Usia</h3>
+              <p>Membantu menyesuaikan pengalaman dan filter konten.</p>
+              <div className="age-cards">
+                {([
+                  { key: 'under18', title: 'Di bawah 18 tahun', sub: 'Perlindungan konten ramah remaja aktif' },
+                  { key: 'adult', title: '18 tahun ke atas', sub: 'Akses penuh seluruh fitur asisten' },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    className={`age-card ${ageKey === opt.key ? 'active' : ''}`}
+                    onClick={() => {
+                      setAgeKey(opt.key);
+                      setSheet(null);
+                      showToast(`Usia diatur: ${opt.title}`);
+                    }}
+                  >
+                    <span className="row-body">
+                      <span className="row-title">{opt.title}</span>
+                      <span className="row-sub">{opt.sub}</span>
+                    </span>
+                    {ageKey === opt.key ? <span className="ck-badge"><CheckSvg /></span> : <span className="ck-ring" />}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {sheet === 'pin' && (
+            <>
+              <h3>Kode Sandi Aplikasi (PIN)</h3>
+              <p>{pinSet ? 'Verifikasi PIN lama, lalu masukkan PIN baru.' : 'Masukkan 6 digit PIN baru untuk mengunci aplikasi.'}</p>
+              {pinSet && <input className="m3-input" type="password" inputMode="numeric" maxLength={6} value={pinOld} onChange={(e)=>setPinOld(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="PIN lama" />}
+              <input
+                className="m3-input"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pinDraft}
+                onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="••••••"
+              />
+              <div className="sheet-actions">
+                <button type="button" className="btn-tonal" onClick={() => setSheet(null)}>Batal</button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={pinDraft.length < 6}
+                  onClick={async () => {
+                    if (pinSet && !(await verifyPin(pinOld))) { showToast('PIN lama belum cocok'); return; }
+                    await setPin(pinDraft); setPinSet(true); setPinOld(''); setSheet(null);
+                    showToast('PIN aplikasi berhasil diperbarui');
+                  }}
+                >
+                  Simpan PIN
+                </button>
+                {pinSet && <button type="button" className="btn-tonal" onClick={async()=>{ if(!(await verifyPin(pinOld))){showToast('PIN lama belum cocok');return;} clearPin(); setPinSet(false); setPinOld(''); setSheet(null); showToast('PIN aplikasi dihapus'); }}>Hapus PIN</button>}
+              </div>
+            </>
+          )}
+
+          {sheet === 'changePw' && (
+            <>
+              <h3>Ubah Kata Sandi</h3>
+              <p>Gunakan kata sandi kuat (min. 8 karakter, huruf besar, kecil, angka &amp; simbol).</p>
+              <input className="m3-input" type={showPw ? 'text' : 'password'} value={currentPw} onChange={(e)=>setCurrentPw(e.target.value)} placeholder="Kata sandi saat ini (bila diminta)" />
+              <input
+                className="m3-input"
+                type={showPw ? 'text' : 'password'}
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                placeholder="Kata sandi baru"
+              />
+              <div className="pw-meter">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <span key={i} className={`pw-seg ${pwEval.score >= i ? `s${pwEval.score}` : ''}`} />
+                ))}
+              </div>
+              <input
+                className="m3-input"
+                type={showPw ? 'text' : 'password'}
+                value={confirmPw}
+                onChange={(e) => setConfirmPw(e.target.value)}
+                placeholder="Ulangi kata sandi baru"
+              />
+              <button type="button" className="btn-tonal" onClick={() => setShowPw((v) => !v)}>
+                {showPw ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+              </button>
+              <div className="sheet-actions">
+                <button type="button" className="btn-tonal" onClick={() => setSheet(null)}>Batal</button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={!pwEval.valid}
+                  onClick={async () => {
+                    if (!onChangePassword) { showToast('Akun Firebase belum aktif'); return; }
+                    const res = await onChangePassword(currentPw, newPw);
+                    if (!res.ok) { showToast(res.error || 'Gagal memperbarui kata sandi'); return; }
+                    setCurrentPw(''); setNewPw(''); setConfirmPw(''); setSheet(null);
+                    showToast(res.message || 'Kata sandi berhasil diperbarui');
+                  }}
+                >
+                  Perbarui
+                </button>
+              </div>
+            </>
+          )}
+
+          {sheet === 'devices' && (
+            <>
+              <h3>Perangkat Terhubung</h3>
+              <p>2 sesi aktif terdeteksi pada akun ini.</p>
+              <div className="m3-group">
+                <div className="m3-row static">
+                  <span className="row-body">
+                    <span className="row-title">Android · Perangkat Ini</span>
+                    <span className="row-sub">Malang, Indonesia · Aktif sekarang</span>
+                  </span>
+                  <span className="ok-pill">Aktif</span>
+                </div>
+                <div className="m3-row static">
+                  <span className="row-body">
+                    <span className="row-title">Chrome Web · Desktop</span>
+                    <span className="row-sub">Terakhir aktif 2 jam lalu</span>
+                  </span>
+                  <span className="val-pill">Web</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {sheet === 'accounts' && (
+            <>
+              <h3>Akun Terhubung</h3>
+              <p>Kelola hingga 5 akun NawakAi di perangkat ini.</p>
+              <div className="m3-group">
+                <div className="m3-row static">
+                  <span className="row-body">
+                    <span className="row-title">{name}</span>
+                    <span className="row-sub">{email}</span>
+                  </span>
+                  <span className="ck-badge"><CheckSvg /></span>
+                </div>
+                <div className="m3-row static">
+                  <span className="row-body">
+                    <span className="row-title">NawakAi Workspace</span>
+                    <span className="row-sub">Akun cadangan</span>
+                  </span>
+                  <span className="val-pill">2/5</span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {toast && <div className="toast show">{toast}</div>}
+    </main>
+  );
+};
+
+export default ProfileView;

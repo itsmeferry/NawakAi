@@ -43,6 +43,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(NawakSystemPlugin::class.java)
         registerPlugin(NawakVoicePlugin::class.java)
         registerPlugin(NawakGoogleAuthPlugin::class.java)
+        registerPlugin(NawakBiometricPlugin::class.java)
         super.onCreate(savedInstanceState)
 
         enableHighRefreshRate()

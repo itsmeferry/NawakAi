@@ -147,3 +147,62 @@ test("native Google cancel dan account-exists dipetakan Bahasa Indonesia tanpa h
   assert.equal(exists.ok, false);
   if (!exists.ok) assert.match(exists.error, /metode masuk lain/i);
 });
+
+test('changePassword: akun password langsung, lemah/sama ditolak Bahasa Indonesia', async () => {
+  const mod = await import('../services/firebaseAuth');
+  const user = { uid: 'u1', email: 'a@b.co', providerData: [{ providerId: 'password' }] } as never;
+  let updated = '';
+  const deps = { updatePasswordFn: async (_u: unknown, pw: string) => { updated = pw; } };
+  const ok = await mod.changePassword({} as never, user, 'Lama123!', 'Baru123!', deps as never);
+  assert.equal(ok.ok, true); if (ok.ok) assert.equal(ok.method, 'password');
+  assert.equal(updated, 'Baru123!');
+  const weak = await mod.changePassword({} as never, user, 'Lama123!', 'baru123', deps as never);
+  assert.equal(weak.ok, false); if (!weak.ok) assert.match(weak.error, /5|simbol/i);
+  const same = await mod.changePassword({} as never, user, 'Baru123!', 'Baru123!', deps as never);
+  assert.equal(same.ok, false); if (!same.ok) assert.match(same.error, /tidak boleh sama/i);
+  const noUser = await mod.changePassword({} as never, null, '', 'Baru123!', deps as never);
+  assert.equal(noUser.ok, false); if (!noUser.ok) assert.match(noUser.error, /masuk ulang/i);
+});
+
+test('changePassword: requires-recent-login -> reauth currentPassword lalu ulangi sekali', async () => {
+  const mod = await import('../services/firebaseAuth');
+  const user = { uid: 'u1', email: 'a@b.co', providerData: [{ providerId: 'password' }] } as never;
+  let calls = 0; let reauthArgs: unknown[] = [];
+  const deps = {
+    updatePasswordFn: async () => { calls += 1; if (calls === 1) throw { code: 'auth/requires-recent-login' }; },
+    reauthenticateFn: async (_u: unknown, email: string, pw: string) => { reauthArgs = [email, pw]; },
+  };
+  const ok = await mod.changePassword({} as never, user, 'Lama123!', 'Baru123!', deps as never);
+  assert.equal(ok.ok, true); assert.equal(calls, 2); assert.deepEqual(reauthArgs, ['a@b.co', 'Lama123!']);
+  // Tanpa kata sandi saat ini -> needsReauth, tidak mencoba reauth kosong.
+  const need = await mod.changePassword({} as never, user, '', 'Baru123!', {
+    updatePasswordFn: async () => { throw { code: 'auth/requires-recent-login' }; },
+  } as never);
+  assert.equal(need.ok, false); if (!need.ok) { assert.equal(need.needsReauth, true); assert.match(need.error, /kata sandi saat ini/i); }
+  // Kata sandi saat ini salah saat reauth.
+  const wrong = await mod.changePassword({} as never, user, 'Salah123!', 'Baru123!', {
+    updatePasswordFn: async () => { throw { code: 'auth/requires-recent-login' }; },
+    reauthenticateFn: async () => { throw { code: 'auth/invalid-credential' }; },
+  } as never);
+  assert.equal(wrong.ok, false); if (!wrong.ok) assert.match(wrong.error, /saat ini belum cocok/i);
+});
+
+test('changePassword: Google-only -> sendPasswordResetEmail, bukan updatePassword', async () => {
+  const mod = await import('../services/firebaseAuth');
+  const user = { uid: 'g1', email: 'g@gmail.com', providerData: [{ providerId: 'google.com' }] } as never;
+  let resetTo = ''; let updateCalled = false;
+  const ok = await mod.changePassword({} as never, user, '', 'Baru123!', {
+    updatePasswordFn: async () => { updateCalled = true; },
+    sendResetFn: async (_a: unknown, email: string) => { resetTo = email; },
+  } as never);
+  assert.equal(ok.ok, true); if (ok.ok) { assert.equal(ok.method, 'reset-email'); assert.match(ok.message, /Google/i); }
+  assert.equal(resetTo, 'g@gmail.com'); assert.equal(updateCalled, false);
+  // Campuran password+Google tetap jalur password.
+  const mixed = { uid: 'm1', email: 'm@gmail.com', providerData: [{ providerId: 'google.com' }, { providerId: 'password' }] } as never;
+  const ok2 = await mod.changePassword({} as never, mixed, 'Lama123!', 'Baru123!', {
+    updatePasswordFn: async () => {}, sendResetFn: async () => { throw new Error('tidak boleh'); },
+  } as never);
+  assert.equal(ok2.ok, true); if (ok2.ok) assert.equal(ok2.method, 'password');
+  assert.match(mapFirebaseAuthError({ code: 'auth/password-does-not-meet-requirements' }), /simbol/i);
+  assert.match(mapFirebaseAuthError({ code: 'auth/user-token-expired' }), /masuk ulang/i);
+});

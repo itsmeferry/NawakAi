@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useApp } from '../state/AppContext';
 import {
+  canTapSkipSplash,
   introCoverScale,
   resolveSplashPalette,
   shouldExitSplash,
+  shouldForceExitSplash,
+  splashElapsedMs,
+  splashWatchdogMs,
   SPLASH_DURATION_MS,
   SPLASH_REDUCED_MOTION_MS,
 } from '../services/splashFlow';
@@ -142,6 +146,8 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
 }
 interface MorphState {
   gl: WebGLRenderingContext | null;
+  /** WebGL gagal/context-lost: morph dimatikan, maskot statis tetap tampil. */
+  failed?: boolean;
   textures: WebGLTexture[] | null;
   prog?: WebGLProgram;
   cosA?: Float32Array;
@@ -157,21 +163,39 @@ const morphStates = new WeakMap<HTMLCanvasElement, MorphState>();
 function morphState(canvas: HTMLCanvasElement): MorphState {
   const existing = morphStates.get(canvas);
   if (existing) return existing;
-  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: true });
-  const st: MorphState = { gl, textures: null };
+  // WebGL bisa throw/null (GPU blocklist, context limit, WebView lama):
+  // jangan pernah menggagalkan splash — fallback maskot statis.
+  let gl: WebGLRenderingContext | null = null;
+  try {
+    gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: true });
+  } catch {
+    gl = null;
+  }
+  const st: MorphState = { gl, textures: null, failed: !gl };
   morphStates.set(canvas, st);
   if (!gl) return st;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    st.failed = true;
+    st.gl = null;
+    st.textures = null;
+  });
+  try {
   const prog = (vs: string, fs: string) => {
     const sh = (type: number, src: string) => {
-      const o = gl.createShader(type)!;
+      const o = gl.createShader(type);
+      if (!o) throw new Error('createShader gagal');
       gl.shaderSource(o, src);
       gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error('shader compile gagal');
       return o;
     };
-    const p = gl.createProgram()!;
+    const p = gl.createProgram();
+    if (!p) throw new Error('createProgram gagal');
     gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
     gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
     gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('program link gagal');
     return p;
   };
   st.prog = prog(
@@ -218,29 +242,44 @@ function morphState(canvas: HTMLCanvasElement): MorphState {
         new Promise<WebGLTexture | null>((res) => {
           const img = new Image();
           img.onload = () => {
-            const tex = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, tex);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-            res(tex);
+            try {
+              if (st.failed) return res(null);
+              const tex = gl.createTexture();
+              if (!tex) return res(null);
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+              res(tex);
+            } catch {
+              res(null);
+            }
           };
           img.onerror = () => res(null);
           img.src = src;
         })
     )
   ).then((t) => {
+    if (st.failed) return;
     st.textures = t.filter((x): x is WebGLTexture => Boolean(x));
     if (st.textures.length !== SPLASH_MORPH_FRAMES.length) st.textures = null;
-  });
+  }).catch(() => { st.textures = null; });
+  } catch {
+    // Init WebGL gagal di tengah: matikan morph, splash jalan tanpa morph.
+    st.failed = true;
+    st.gl = null;
+    st.textures = null;
+  }
   return st;
 }
-function drawMorph(canvas: HTMLCanvasElement, pos: number) {
+/** @returns true hanya bila morph benar-benar tergambar (untuk fade maskot). */
+function drawMorph(canvas: HTMLCanvasElement, pos: number): boolean {
   const st = morphState(canvas);
   const gl = st.gl;
-  if (!gl || !st.textures || !st.vert || !st.cosA || !st.sinA || !st.loc) return;
+  if (st.failed || !gl || !st.textures || !st.vert || !st.cosA || !st.sinA || !st.loc) return false;
+  try {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   const w = Math.max(1, Math.round(rect.width * dpr));
@@ -303,6 +342,13 @@ function drawMorph(canvas: HTMLCanvasElement, pos: number) {
   gl.uniform1f(st.uT ?? null, t);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, st.ibo ?? null);
   gl.drawElements(gl.TRIANGLES, st.idxCount!, gl.UNSIGNED_SHORT, 0);
+  return true;
+  } catch {
+    st.failed = true;
+    st.gl = null;
+    st.textures = null;
+    return false;
+  }
 }
 
 export const SplashBoot: React.FC = () => {
@@ -328,6 +374,9 @@ export const SplashBoot: React.FC = () => {
   const exitedRef = useRef(false);
   const authResolvedRef = useRef(isAuthResolved);
   authResolvedRef.current = isAuthResolved;
+  /** Awal splash di jam dinding (Date.now) untuk elapsed/tap-skip/watchdog. */
+  const startWallRef = useRef(Date.now());
+  const watchdogDismissedRef = useRef(false);
 
   const triggerExit = useCallback(() => {
     if (exitedRef.current) return;
@@ -336,6 +385,24 @@ export const SplashBoot: React.FC = () => {
     rootRef.current?.classList.add('is-exiting');
     window.setTimeout(() => dismissSplash(), 260);
   }, [dismissSplash]);
+
+  /**
+   * Watchdog keras: animasi/rAF/auth macet tidak boleh mengunci splash.
+   * Auth resolved -> exit normal. Auth belum resolved -> splashDone tetap
+   * di-set sekarang (tanpa fade is-exiting yang meninggalkan layar kosong
+   * dan exitedRef terkunci), sehingga begitu auth resolved gerbang
+   * entryFlow langsung berpindah dan SplashBoot unmount; selama menunggu
+   * splash tampil sebagai layar loading akhir (wordmark + spinner).
+   */
+  const forceExit = useCallback(() => {
+    if (exitedRef.current || watchdogDismissedRef.current) return;
+    if (authResolvedRef.current) {
+      triggerExit();
+      return;
+    }
+    watchdogDismissedRef.current = true;
+    dismissSplash();
+  }, [dismissSplash, triggerExit]);
 
   useEffect(() => {
     void setSplashImmersive(true);
@@ -356,7 +423,16 @@ export const SplashBoot: React.FC = () => {
     };
     measure();
     window.addEventListener('resize', measure, { passive: true });
-    const start = performance.now();
+    // Jam dinding, bukan performance.now/rAF: sesudah dibekukan di
+    // background, elapsed mengejar waktu nyata (lihat splashElapsedMs).
+    const startWall = Date.now();
+    startWallRef.current = startWall;
+    let lastElapsed = 0;
+    const elapsedNow = () => {
+      // Monotonik: jam sistem mundur tidak mengulang animasi.
+      lastElapsed = Math.max(lastElapsed, splashElapsedMs(startWall, Date.now()));
+      return lastElapsed;
+    };
 
     const render = (elapsed: number) => {
       const mascot = mascotRef.current;
@@ -410,13 +486,13 @@ export const SplashBoot: React.FC = () => {
 
       const morphIn = smootherstep((elapsed - 2920) / 180);
       const morphOut = smootherstep((elapsed - 5250) / 220);
-      const morphOp = morphIn * (1 - morphOut);
-      if (morphRef.current) {
-        morphRef.current.style.opacity = morphOp.toFixed(3);
-        if (morphOp > 0.001) {
-          drawMorph(morphRef.current, clamp01((elapsed - 3000) / 2250) * 5);
-        }
+      let morphOp = morphIn * (1 - morphOut);
+      if (morphRef.current && morphOp > 0.001) {
+        // Fallback: morph gagal/belum termuat -> maskot+mata tetap tampil,
+        // bukan lockup kosong selama jendela morph.
+        if (!drawMorph(morphRef.current, clamp01((elapsed - 3000) / 2250) * 5)) morphOp = 0;
       }
+      if (morphRef.current) morphRef.current.style.opacity = morphOp.toFixed(3);
       const baseOp = (1 - morphOp).toFixed(3);
       if (bodyRef.current) bodyRef.current.style.opacity = baseOp;
       if (eyeSvgRef.current) eyeSvgRef.current.style.opacity = baseOp;
@@ -455,23 +531,62 @@ export const SplashBoot: React.FC = () => {
       }
     };
 
-    const frame = (now: number) => {
-      const elapsed = now - start;
-      render(elapsed);
+    /** Cek exit dari elapsed jam dinding; true bila splash sudah dilepas. */
+    const checkExit = (): boolean => {
+      const elapsed = elapsedNow();
+      if (shouldForceExitSplash(elapsed, reducedMotion)) {
+        forceExit();
+        // Auth belum resolved: komponen masih tampil sebagai loading,
+        // frame lanjut supaya spinner tetap hidup sampai auth resolved.
+        return exitedRef.current;
+      }
       if (shouldExitSplash(elapsed, authResolvedRef.current, reducedMotion)) {
         triggerExit();
-        return;
+        return true;
       }
+      return false;
+    };
+
+    const frame = () => {
+      render(elapsedNow());
+      if (checkExit()) return;
       raf = window.requestAnimationFrame(frame);
     };
     raf = window.requestAnimationFrame(frame);
+
+    // Watchdog keras independen rAF (7500ms / 1800ms reduced-motion):
+    // rAF berhenti total pun timer ini tetap melepas splash.
+    const watchdog = window.setTimeout(() => {
+      render(elapsedNow());
+      forceExit();
+    }, splashWatchdogMs(reducedMotion));
+
+    // Kembali dari background/bfcache: timer & rAF mungkin dibekukan,
+    // jadi nilai ulang elapsed jam dinding saat itu juga.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      measure();
+      render(elapsedNow());
+      checkExit();
+    };
+    const onPageShow = () => {
+      measure();
+      render(elapsedNow());
+      checkExit();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onPageShow);
+
     return () => {
       window.cancelAnimationFrame(raf);
+      window.clearTimeout(watchdog);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('resize', measure);
       void setSplashImmersive(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reducedMotion, triggerExit]);
+  }, [reducedMotion, triggerExit, forceExit]);
 
   return (
     <main
@@ -492,8 +607,10 @@ export const SplashBoot: React.FC = () => {
         } as React.CSSProperties
       }
       onClick={() => {
-        // Klik-skip hanya bila auth resolved (tidak ada flicker Login).
-        if (authResolvedRef.current) triggerExit();
+        // Tap-skip hanya sesudah 3500ms DAN auth resolved (tanpa flicker
+        // Login, tanpa skip tak sengaja di awal animasi).
+        const elapsed = splashElapsedMs(startWallRef.current, Date.now());
+        if (canTapSkipSplash(elapsed, authResolvedRef.current, reducedMotion)) triggerExit();
       }}
     >
       <div className="ambient-glow" ref={glowRef} aria-hidden="true" />

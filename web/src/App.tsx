@@ -12,7 +12,9 @@ import { BURGUNDY_KLASIK_VARS, LoginView, type LoginPaletteVars } from './compon
 import { ImagesHubView } from './components/ImagesHubView';
 import { NgobrolView } from './components/NgobrolView';
 import { OnboardingFlow } from './components/OnboardingFlow';
-import { AboutHelpView, ProfileView, SettingsView } from './components/SettingsViews';
+import { AboutHelpView, SettingsView } from './components/SettingsViews';
+import { ProfileView } from './components/profile/ProfileView';
+import { AppLockGate } from './components/AppLockGate';
 import { SkillsView } from './components/SkillsView';
 import { SplashBoot } from './components/SplashBoot';
 import { StudioView } from './components/StudioView';
@@ -26,6 +28,7 @@ import { resolveEntryDestination } from './state/entryFlow';
 const NawakRoot: React.FC = () => {
   const {
     splashDone,
+    dismissSplash,
     isAuthResolved,
     isAuthenticated,
     isReplayOnboarding,
@@ -51,6 +54,10 @@ const NawakRoot: React.FC = () => {
     completeAddAccount,
     activeColorTheme,
     activeTokens,
+    activeUserProfile,
+    logoutLocalSession,
+    changeActivePassword,
+    updateActiveProfile,
   } = useApp();
 
   const entryDestination = resolveEntryDestination({
@@ -81,7 +88,13 @@ const NawakRoot: React.FC = () => {
   });
 
   if (entryDestination === 'splash') {
-    return <SplashBoot />;
+    // Crash render splash tidak boleh jadi layar putih macet: boundary
+    // memberi jalan keluar (muat ulang tampilan / lewati splash).
+    return (
+      <ErrorBoundary onResetRoute={() => dismissSplash()}>
+        <SplashBoot />
+      </ErrorBoundary>
+    );
   }
 
   const loginPalette: LoginPaletteVars =
@@ -181,7 +194,20 @@ const NawakRoot: React.FC = () => {
       case 'settings':
         return <SettingsView />;
       case 'profile':
-        return <ProfileView />;
+        return (
+          <ProfileView
+            initialName={activeUserProfile?.displayName}
+            username={activeUserProfile?.usernameHandle ?? undefined}
+            email={activeUserProfile?.email ?? undefined}
+            emailVerified={activeUserProfile?.emailVerified}
+            planLabel={activeUserProfile?.subscriptionLabel}
+            themeLabel={activeColorTheme.name}
+            onBack={() => goBack()}
+            onSignOut={logoutLocalSession}
+            onNameChange={(name) => { void updateActiveProfile({ displayName: name }); }}
+            onChangePassword={changeActivePassword}
+          />
+        );
       case 'about':
         return <AboutHelpView />;
       default:
@@ -193,6 +219,7 @@ const NawakRoot: React.FC = () => {
     !isCompanionSplitActive && (route === 'ngobrol' || route === 'studio');
 
   return (
+    <AppLockGate>
     <div className="nawak-app-reveal h-full w-full flex flex-col overflow-hidden">
       <AppShell>
         <motion.div
@@ -220,6 +247,7 @@ const NawakRoot: React.FC = () => {
         </motion.div>
       </AppShell>
     </div>
+    </AppLockGate>
   );
 };
 
