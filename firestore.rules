@@ -1,0 +1,257 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Developer authority strictly from Firebase Auth custom claim + verified email.
+    // Uses .get() so missing claims never throw rule evaluation errors.
+    // Never trusts client-writable Firestore fields or username strings alone.
+    function isDeveloper() {
+      return isSignedIn()
+        && request.auth.token.get('role', '') == 'developer'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function isVerifiedOwnerEmail() {
+      return isSignedIn()
+        && request.auth.token.get('email', '') == 'fsurya1992@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function tokenEmailMatches(email) {
+      return email == null
+        || (request.auth.token.get('email', null) is string && email == request.auth.token.get('email', null));
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 4 && name.size() <= 20 && name.matches('^[a-z][a-z0-9_.]{3,19}$');
+    }
+
+    function isNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isNullablePhotoUrl(val) {
+      return val == null || (val is string && val.size() <= 500 && val.matches('^https://.+'));
+    }
+
+    function isNullablePhoneE164(val) {
+      return val == null || (val is string && val.size() <= 20 && val.matches('^\\+[1-9][0-9]{6,14}$'));
+    }
+
+    function isNullableAgeGroup(val) {
+      return val == null || val in ['under_18', '18_plus'];
+    }
+
+    function isValidProviderList(providers) {
+      return providers is list
+        && providers.size() <= 10
+        && (providers.size() == 0 || (providers[0] is string && providers[0].size() <= 64));
+    }
+
+    function isValidUserFields(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'emailVerified',
+          'displayName',
+          'username',
+          'usernameLower',
+          'photoURL',
+          'phoneNumber',
+          'phoneVerified',
+          'ageGroup',
+          'subscriptionPlan',
+          'subscriptionSource',
+          'providerIds',
+          'role',
+          'onboardingCompleted',
+          'onboardingCompletedAt',
+          'language',
+          'colorTheme',
+          'createdAt',
+          'updatedAt',
+          'lastLoginAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'emailVerified',
+          'displayName',
+          'username',
+          'usernameLower',
+          'photoURL',
+          'phoneNumber',
+          'phoneVerified',
+          'ageGroup',
+          'subscriptionPlan',
+          'subscriptionSource',
+          'providerIds',
+          'role',
+          'onboardingCompleted',
+          'onboardingCompletedAt',
+          'language',
+          'colorTheme',
+          'createdAt',
+          'updatedAt',
+          'lastLoginAt'
+        ])
+        && isValidId(data.uid)
+        && isNullableString(data.email, 254)
+        && data.emailVerified is bool
+        && data.displayName is string && data.displayName.size() <= 60
+        && (data.username == null || isValidUsername(data.username))
+        && (data.usernameLower == null || isValidUsername(data.usernameLower))
+        && data.username == data.usernameLower
+        && isNullablePhotoUrl(data.photoURL)
+        && isNullablePhoneE164(data.phoneNumber)
+        && data.phoneVerified is bool
+        && isNullableAgeGroup(data.ageGroup)
+        && data.subscriptionPlan in ['free', 'premium', 'developer']
+        && data.subscriptionSource in ['local', 'firebase', 'play', 'manual']
+        && isValidProviderList(data.providerIds)
+        && data.role in ['user', 'developer']
+        && data.onboardingCompleted is bool
+        && (data.onboardingCompletedAt == null || data.onboardingCompletedAt is timestamp)
+        && isNullableString(data.language, 16)
+        && isNullableString(data.colorTheme, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidUserCreate(data, uid) {
+      return isValidUserFields(data)
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.role == 'user'
+        && data.subscriptionPlan == 'free'
+        && data.subscriptionSource in ['local', 'firebase']
+        && data.onboardingCompleted == false
+        && data.onboardingCompletedAt == null
+        && data.phoneVerified == false
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && data.lastLoginAt == request.time
+        && tokenEmailMatches(data.email)
+        && data.emailVerified == (request.auth.token.get('email_verified', false) == true)
+        && (
+          data.usernameLower == null
+          || (
+            (data.usernameLower != 'itsmefsw' || isVerifiedOwnerEmail())
+            && existsAfter(/databases/$(database)/documents/usernames/$(data.usernameLower))
+            && getAfter(/databases/$(database)/documents/usernames/$(data.usernameLower)).data.uid == uid
+          )
+        );
+    }
+
+    function isValidUserUpdate(data) {
+      return isValidUserFields(data);
+    }
+
+    function isValidUsernameDoc(data, usernameLower) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidUsername(data.username)
+        && data.username == usernameLower
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isDeveloper());
+      allow list: if isDeveloper();
+
+      allow create: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserCreate(incoming(), uid);
+
+      allow update: if isValidUserUpdate(incoming())
+        && isValidId(uid)
+        && isSignedIn()
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isDeveloper()
+          || (
+            isOwner(uid)
+            && incoming().role == existing().role
+            && incoming().subscriptionPlan == existing().subscriptionPlan
+            && incoming().subscriptionSource == existing().subscriptionSource
+            && !(existing().onboardingCompleted == true && incoming().onboardingCompleted == false)
+            && incoming().updatedAt == request.time
+            && (
+              // Action 1: Edit allowed profile preferences (displayName, photoURL, ageGroup, language, colorTheme)
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'ageGroup', 'language', 'colorTheme', 'updatedAt'])
+              // Action 2: Sync login metadata from Auth token
+              || (
+                incoming().diff(existing()).affectedKeys().hasOnly(['email', 'emailVerified', 'providerIds', 'lastLoginAt', 'updatedAt'])
+                && incoming().lastLoginAt == request.time
+                && tokenEmailMatches(incoming().email)
+                && incoming().emailVerified == (request.auth.token.get('email_verified', false) == true)
+              )
+              // Action 3: Complete onboarding (one-way false -> true)
+              || (
+                incoming().diff(existing()).affectedKeys().hasOnly(['onboardingCompleted', 'onboardingCompletedAt', 'language', 'colorTheme', 'updatedAt'])
+                && existing().onboardingCompleted == false
+                && incoming().onboardingCompleted == true
+                && incoming().onboardingCompletedAt == request.time
+              )
+              // Action 4: Initial username claim (atomic with usernames/{usernameLower})
+              || (
+                incoming().diff(existing()).affectedKeys().hasOnly(['username', 'usernameLower', 'updatedAt'])
+                && existing().username == null
+                && incoming().usernameLower != null
+                && (incoming().usernameLower != 'itsmefsw' || isVerifiedOwnerEmail())
+                && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower))
+                && getAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower)).data.uid == uid
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /usernames/{usernameLower} {
+      // Public get for single-document availability check only (no email/PII stored).
+      allow get: if isValidUsername(usernameLower);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidUsername(usernameLower)
+        && isValidUsernameDoc(incoming(), usernameLower)
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (usernameLower != 'itsmefsw' || isVerifiedOwnerEmail())
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.usernameLower == usernameLower;
+
+      allow update: if false;
+      allow delete: if isDeveloper();
+    }
+  }
+}

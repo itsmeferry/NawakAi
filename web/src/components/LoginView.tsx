@@ -128,10 +128,16 @@ export function LoginView({
   client,
   redirectTo,
   palette = BURGUNDY_KLASIK_VARS,
+  isAddAccountMode = false,
+  onCancelAddAccount,
+  onAccountAuthenticated,
 }: {
   client: LoginClientLike | null;
   redirectTo?: string;
   palette?: LoginPaletteVars;
+  isAddAccountMode?: boolean;
+  onCancelAddAccount?: () => void;
+  onAccountAuthenticated?: (userId: string) => void;
 }) {
   const [view, setView] = useState<'choices' | 'form'>('choices');
   const [mode, setMode] = useState<Mode>('daftar');
@@ -159,9 +165,13 @@ export function LoginView({
           setView('choices');
           return true;
         }
+        if (isAddAccountMode && onCancelAddAccount) {
+          onCancelAddAccount();
+          return true;
+        }
         return false;
       }),
-    [registerBackInterceptor]
+    [isAddAccountMode, onCancelAddAccount, registerBackInterceptor]
   );
   const strength = useMemo(() => passwordStrength(password), [password]);
 
@@ -257,10 +267,12 @@ export function LoginView({
   /* --- username --- */
   const checkTimer = useRef<number>(0);
   const runUsernameCheck = async (value: string) => {
-    const state = await checkUsernameAvailable(
-      client?.rpc ? { rpc: client.rpc.bind(client) } : null,
-      value
-    );
+    const state = client?.checkUsername
+      ? await client.checkUsername(value)
+      : await checkUsernameAvailable(
+          client?.rpc ? { rpc: client.rpc.bind(client) } : null,
+          value
+        );
     setUState(state);
     if (state === 'ok') { setSuggChosen(true); setExpr('happy', 1600); }
     else if (state === 'taken') { setSuggChosen(false); setExpr('surprised', 1800); setSuggestions(usernameSuggestions(nickname, email)); }
@@ -294,7 +306,7 @@ export function LoginView({
     : uState === 'ok' ? `✓ @${username} tersedia`
     : uState === 'taken' ? `✕ @${username} sudah digunakan`
     : uState === 'invalid' ? '4–20 karakter, mulai huruf, hanya huruf kecil/angka/._'
-    : uState === 'unknown' && username ? 'Pemeriksaan username belum aktif (migrasi 007).'
+    : uState === 'unknown' && username ? 'Pemeriksaan username belum aktif (Firebase belum dikonfigurasi).'
     : '';
 
   const openForm = (m: Mode) => {
@@ -311,15 +323,46 @@ export function LoginView({
   };
 
   async function google() {
-    if (!client) { setMsg('Login belum diaktifkan: konfigurasi Supabase belum diisi.'); return; }
+    if (!client) { setMsg('Login belum diaktifkan: konfigurasi Firebase belum diisi.'); return; }
     setBusy(true);
     const r = await loginWithGoogle(client, redirectTo);
-    if (!r.ok) { setBusy(false); setMsg(r.error); setExpr('alert', 2000); }
+    if (!r.ok) { setBusy(false); setMsg(r.error); setExpr('alert', 2000); return; }
+    setBusy(false);
+    if ('userId' in r && typeof r.userId === 'string' && onAccountAuthenticated) {
+      onAccountAuthenticated(r.userId);
+    }
+  }
+
+  async function forgotPassword() {
+    if (!client) { setMsg('Login belum diaktifkan: konfigurasi Firebase belum diisi.'); return; }
+    const targetEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      setMsg('Masukkan email yang valid terlebih dahulu untuk reset kata sandi.');
+      setExpr('focused', 1600);
+      return;
+    }
+    setBusy(true);
+    setMsg('');
+    try {
+      const { error } = await client.auth.resetPasswordForEmail(targetEmail, redirectTo ? { redirectTo } : undefined);
+      setBusy(false);
+      if (error) {
+        setMsg(typeof error === 'string' ? error : 'Gagal mengirim email reset. Coba lagi.');
+        setExpr('alert', 1800);
+        return;
+      }
+      setMsg('Bila email terdaftar, tautan reset kata sandi telah dikirim ke kotak masukmu.');
+      setExpr('happy', 1800);
+    } catch {
+      setBusy(false);
+      setMsg('Gagal mengirim email reset. Periksa koneksimu.');
+      setExpr('alert', 1800);
+    }
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!client) { setMsg('Login belum diaktifkan: konfigurasi Supabase belum diisi.'); return; }
+    if (!client) { setMsg('Login belum diaktifkan: konfigurasi Firebase belum diisi.'); return; }
     if (mode === 'daftar') {
       const state = await runUsernameCheck(username);
       if (state === 'taken' || state === 'invalid' || state === 'empty') {
@@ -340,6 +383,9 @@ export function LoginView({
     setExpr('blissful', 2600);
     if ('needsEmailConfirmation' in r && r.needsEmailConfirmation) {
       setMsg('Cek emailmu untuk konfirmasi, lalu masuk.');
+    }
+    if (r.userId && onAccountAuthenticated) {
+      onAccountAuthenticated(r.userId);
     }
     /* Sukses: listener auth langkah 3 mengubah isAuthenticated,
        gerbang replace ke Beranda/Onboarding. */
@@ -389,6 +435,14 @@ export function LoginView({
         <div className="nawak-login__inner">
           {view === 'choices' ? (
             <div className="nawak-login__view is-on">
+              {isAddAccountMode && onCancelAddAccount && (
+                <button type="button" className="nawak-login__back" aria-label="Batal tambah akun" onClick={onCancelAddAccount}>
+                  <span className="nawak-login__bic">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                  </span>
+                  Kembali ke Profil
+                </button>
+              )}
               <button type="button" className="nawak-login__btn google" disabled={busy} onClick={google} onMouseEnter={() => setExpr('excited', 900)}>
                 <GoogleIcon /> Continue with Google
               </button>
@@ -506,6 +560,11 @@ export function LoginView({
               <button type="button" className="nawak-login__switch" onClick={switchMode}>
                 {mode === 'daftar' ? 'Sudah punya akun? Log in' : 'Belum punya akun? Sign up'}
               </button>
+              {mode === 'masuk' && (
+                <button type="button" className="nawak-login__switch" disabled={busy} onClick={forgotPassword} style={{ marginTop: 8, opacity: 0.72, fontSize: '0.88rem' }}>
+                  Lupa kata sandi?
+                </button>
+              )}
             </div>
           )}
         </div>

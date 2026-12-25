@@ -83,3 +83,29 @@ export function createProfileClient(client:any):ProfileClientLike{
     },
   };
 }
+
+
+/** Adapter Cloud Firestore: koleksi users/{uid} (migrasi Firebase). */
+export function createFirestoreProfileClient(
+  db: import('firebase/firestore').Firestore,
+  auth: import('firebase/auth').Auth,
+  deps: {
+    getProfileDoc: (db: import('firebase/firestore').Firestore, uid: string) => Promise<OnboardingStatus | null>;
+    markCompletedDoc: (
+      db: import('firebase/firestore').Firestore,
+      auth: import('firebase/auth').Auth,
+      uid: string
+    ) => Promise<void>;
+  }
+): ProfileClientLike {
+  return {
+    fetchProfile(userId) {
+      return deps.getProfileDoc(db, userId);
+    },
+    async upsertProfile(userId, st) {
+      if (st.onboardingCompleted) {
+        await deps.markCompletedDoc(db, auth, userId);
+      }
+    },
+  };
+}

@@ -211,3 +211,53 @@ export async function createSupabaseAuthClient(
     },
   }) as unknown as AuthClientLike;
 }
+
+
+/**
+ * Cek auth Firebase untuk gerbang masuk tunggal (onAuthStateChanged).
+ * Splash menunggu callback pertama sebelum berpindah (zero-flicker).
+ * Tidak pernah menyentuh flag onboardingCompleted.
+ */
+export interface FirebaseAuthLike {
+  onAuthStateChanged: (
+    callback: (user: { uid: string; emailVerified: boolean; email: string | null } | null) => void
+  ) => () => void;
+}
+
+export function startFirebaseEntryAuthCheck(options: {
+  auth: FirebaseAuthLike | null;
+  onUpdate: (update: EntryAuthUpdate) => void;
+}): () => void {
+  if (!options.auth) {
+    // Env Firebase belum diisi: pertahankan mode interim lokal agar
+    // pengguna lama tidak terkunci sebelum konfigurasi dipasang.
+    options.onUpdate({
+      isAuthResolved: true,
+      isAuthenticated: true,
+      userId: null,
+      authConfigured: false,
+      reason: 'not-configured',
+    });
+    return () => {};
+  }
+
+  let stopped = false;
+  let sawInitial = false;
+  const unsubscribe = options.auth.onAuthStateChanged((user) => {
+    if (stopped) return;
+    const reason: EntryAuthUpdate['reason'] = sawInitial ? 'auth-change' : 'initial-session';
+    sawInitial = true;
+    options.onUpdate({
+      isAuthResolved: true,
+      isAuthenticated: Boolean(user),
+      userId: user?.uid ?? null,
+      authConfigured: true,
+      reason,
+    });
+  });
+
+  return () => {
+    stopped = true;
+    unsubscribe();
+  };
+}

@@ -45,6 +45,10 @@ const NawakRoot: React.FC = () => {
     reducedMotion,
     settings,
     entryAuthClient,
+    addAccountFlowOpen,
+    addAccountAuthClient,
+    closeAddAccountFlow,
+    completeAddAccount,
     activeColorTheme,
     activeTokens,
   } = useApp();
@@ -80,25 +84,39 @@ const NawakRoot: React.FC = () => {
     return <SplashBoot />;
   }
 
+  const loginPalette: LoginPaletteVars =
+    activeColorTheme.id === 'burgundy_emas'
+      ? { deep: '#20060D', bg: '#4A0E1C', bright: '#8C2438', accent: '#E8C476' }
+      : activeColorTheme.id === 'burgundy_klasik' || activeColorTheme.id === 'material_you'
+        ? BURGUNDY_KLASIK_VARS
+        : {
+            deep: `color-mix(in srgb, ${activeTokens.primary} 32%, #000000)`,
+            bg: `color-mix(in srgb, ${activeTokens.primary} 72%, #000000)`,
+            bright: activeTokens.primary,
+            accent: activeTokens.tertiary,
+          };
+
   if (entryDestination === 'login') {
-    // Port persis preview ACC: Burgundy Official default; palet
-    // pilihan pengguna (selain default material_you) diikuti.
-    const palette: LoginPaletteVars =
-      activeColorTheme.id === 'burgundy_emas'
-        ? { deep: '#20060D', bg: '#4A0E1C', bright: '#8C2438', accent: '#E8C476' }
-        : activeColorTheme.id === 'burgundy_klasik' || activeColorTheme.id === 'material_you'
-          ? BURGUNDY_KLASIK_VARS
-          : {
-              deep: `color-mix(in srgb, ${activeTokens.primary} 32%, #000000)`,
-              bg: `color-mix(in srgb, ${activeTokens.primary} 72%, #000000)`,
-              bright: activeTokens.primary,
-              accent: activeTokens.tertiary,
-            };
     return (
       <LoginView
         client={entryAuthClient}
         redirectTo={typeof window !== 'undefined' ? window.location.origin : undefined}
-        palette={palette}
+        palette={loginPalette}
+      />
+    );
+  }
+
+  if (addAccountFlowOpen) {
+    return (
+      <LoginView
+        client={addAccountAuthClient}
+        redirectTo={typeof window !== 'undefined' ? window.location.origin : undefined}
+        palette={loginPalette}
+        isAddAccountMode
+        onCancelAddAccount={closeAddAccountFlow}
+        onAccountAuthenticated={(uid) => {
+          void completeAddAccount(uid);
+        }}
       />
     );
   }

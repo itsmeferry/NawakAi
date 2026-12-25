@@ -505,3 +505,7 @@ NawakAi menggunakan lisensi proprietary resmi milik **itsmefsw**. Seluruh kode s
   <strong>NawakAi — your digital nawak.</strong><br />
   Built to help people think further, create better, and get things done.
 </p>
+
+
+## Login & Profil Firebase
+Dokumentasi migrasi Firebase Auth, Cloud Firestore, Security Rules, multi-akun, dan bootstrap Developer tersedia di [`docs/firebase-login.md`](docs/firebase-login.md). Migrasi SQL `006`/`007` berstatus legacy untuk jalur login baru, sementara server BFF Supabase (memori & template prompt) tetap aktif.
