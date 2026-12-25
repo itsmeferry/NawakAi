@@ -362,7 +362,7 @@ const T = {
 
 export const OnboardingFlow: React.FC = () => {
   const {
-    onboarding, setLanguage, setAppColorTheme, completeOnboarding, isReplayOnboarding,
+    onboarding, setLanguage, setAppColorTheme, completeOnboarding, isReplayOnboarding, registerBackInterceptor,
   } = useApp();
   const [phase, setPhase] = useState<'show' | 'setup'>('show');
   const [page, setPage] = useState(0);
@@ -415,6 +415,27 @@ export const OnboardingFlow: React.FC = () => {
   }, []);
 
   const go = (i: number) => setPage(Math.max(0, Math.min(PAGES.length - 1, i)));
+  const backStateRef = useRef({ phase, page, step });
+  backStateRef.current = { phase, page, step };
+  // Back Android (langkah 6): mundur internal dulu; langkah pertama
+  // diserahkan ke goBack entry-aware (tidak pernah ke Login).
+  useEffect(
+    () =>
+      registerBackInterceptor(() => {
+        const cur = backStateRef.current;
+        if (cur.phase === 'setup') {
+          if (cur.step > 0) setStep(cur.step - 1);
+          else setPhase('show');
+          return true;
+        }
+        if (cur.page > 0) {
+          setPage(cur.page - 1);
+          return true;
+        }
+        return false;
+      }),
+    [registerBackInterceptor]
+  );
   const finish = () => {
     setSetupExprs(['blissful', 'joyful', 'happy']);
     completeOnboarding();

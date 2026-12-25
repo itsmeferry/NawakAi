@@ -39,7 +39,7 @@ class MainActivity : BridgeActivity() {
             }
         }
         enableEdgeToEdge()
-        window.setBackgroundDrawableResource(R.color.nawakai_splash_black)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor("#2B060E")))
         registerPlugin(NawakSystemPlugin::class.java)
         registerPlugin(NawakVoicePlugin::class.java)
         super.onCreate(savedInstanceState)

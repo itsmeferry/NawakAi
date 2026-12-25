@@ -35,6 +35,8 @@ import androidx.core.app.ActivityCompat
 import com.getcapacitor.annotation.ActivityCallback
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.content.FileProvider
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -454,6 +456,33 @@ class NawakSystemPlugin : Plugin() {
                 emitOtaProgress("error", 0, 0L, 0L, msg, versionLabel)
                 call.reject(msg)
             }
+        }
+    }
+
+    /** Splash fullscreen S21 Ultra: immersive system bar selama splash,
+     *  restore begitu splash exit. enableEdgeToEdge saja tidak cukup. */
+    @PluginMethod
+    fun setSplashImmersive(call: PluginCall) {
+        val active = call.getBoolean("active", false) ?: false
+        val hostActivity = activity
+        if (hostActivity == null) {
+            call.resolve(JSObject().put("active", false))
+            return
+        }
+        hostActivity.runOnUiThread {
+            try {
+                val controller = WindowInsetsControllerCompat(hostActivity.window, hostActivity.window.decorView)
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (active) {
+                    controller.hide(WindowInsetsCompat.Type.systemBars())
+                } else {
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+            } catch (_: Exception) {
+                // OEM skin tanpa hook insets: splash web tetap 100lvh.
+            }
+            call.resolve(JSObject().put("active", active))
         }
     }
 
