@@ -17,12 +17,14 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithCredential,
   signOut,
   updateProfile,
   type Auth,
   type User,
 } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
+import { registerPlugin } from '@capacitor/core';
 import { cleanUsername, isValidUsername, validateLoginInput } from './loginFlow';
 import {
   createProfileWithOptionalUsername,
@@ -57,6 +59,15 @@ export function mapFirebaseAuthError(err: unknown): string {
   }
   if (text.includes('auth/network-request-failed') || text.includes('failed to fetch') || text.includes('offline')) {
     return 'Koneksi internet bermasalah. Coba lagi saat online.';
+  }
+  if (text.includes('user_canceled') || text.includes('user-cancelled') || text.includes('dibatalkan')) {
+    return 'Masuk Google dibatalkan.';
+  }
+  if (text.includes('no_credential') || text.includes('tidak ada akun google')) {
+    return 'Tidak ada akun Google di perangkat ini. Tambahkan akun Google di Pengaturan Android lalu coba lagi.';
+  }
+  if (text.includes('missing_server_client_id') || text.includes('web client id')) {
+    return 'Login Google native belum dikonfigurasi (google-services.json / Web Client ID). Gunakan Email & kata sandi sementara.';
   }
   if (text.includes('auth/popup-closed-by-user')) {
     return 'Jendela masuk Google ditutup sebelum selesai.';
@@ -210,15 +221,52 @@ function isNativeCapacitorAndroid(): boolean {
   return Boolean(cap?.isNativePlatform?.());
 }
 
+interface NawakGoogleAuthPlugin {
+  signIn(opts: { serverClientId?: string }): Promise<{ idToken: string; email?: string }>;
+}
+const NawakGoogleAuth = registerPlugin<NawakGoogleAuthPlugin>('NawakGoogleAuth');
+
+export interface GoogleNativeDeps {
+  getIdToken: (serverClientId?: string) => Promise<{ idToken: string }>;
+  signInCredential: (auth: Auth, credential: ReturnType<typeof GoogleAuthProvider.credential>) => Promise<{ user: User }>;
+  ensureProfile: typeof ensureUserProfile;
+  readClaim: typeof readDeveloperClaim;
+}
+
+export async function completeGoogleIdTokenSignIn(
+  auth: Auth,
+  db: Firestore,
+  deps: Partial<GoogleNativeDeps> = {}
+): Promise<AuthActionResult | AuthActionError> {
+  const getIdToken = deps.getIdToken ?? ((serverClientId?: string) => NawakGoogleAuth.signIn({ serverClientId }));
+  const signInCredential = deps.signInCredential ?? ((a: Auth, c: ReturnType<typeof GoogleAuthProvider.credential>) => signInWithCredential(a, c));
+  const ensureProfile = deps.ensureProfile ?? ensureUserProfile;
+  const readClaim = deps.readClaim ?? readDeveloperClaim;
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+    const serverClientId = (env.VITE_FIREBASE_GOOGLE_WEB_CLIENT_ID ?? '').trim() || undefined;
+    const { idToken } = await getIdToken(serverClientId);
+    if (!idToken) return { ok: false, error: 'Login Google gagal. Token Google kosong, coba lagi.' };
+    // auth adalah instance slot aktif dari pemanggil (termasuk Tambah Akun), bukan [DEFAULT].
+    const cred = await signInCredential(auth, GoogleAuthProvider.credential(idToken));
+    const { profile, isNew } = await ensureProfile(db, auth, cred.user);
+    const isDeveloperClaim = await readClaim(cred.user, false);
+    return {
+      ok: true, user: cred.user, uid: cred.user.uid, isNew,
+      emailVerified: cred.user.emailVerified, isDeveloperClaim,
+      needsEmailConfirmation: false, onboardingCompleted: profile.onboardingCompleted,
+    };
+  } catch (error) {
+    return { ok: false, error: mapFirebaseAuthError(error) };
+  }
+}
+
 export async function signInWithGoogleFirebase(
   auth: Auth,
   db: Firestore
 ): Promise<AuthActionResult | AuthActionError> {
   if (isNativeCapacitorAndroid()) {
-    return {
-      ok: false,
-      error: "Login Google belum aktif di APK Android (menunggu google-services.json & plugin native). Untuk sementara gunakan Email & kata sandi.",
-    };
+    return completeGoogleIdTokenSignIn(auth, db);
   }
   try {
     const provider = new GoogleAuthProvider();
@@ -227,14 +275,9 @@ export async function signInWithGoogleFirebase(
     const { profile, isNew } = await ensureUserProfile(db, auth, cred.user);
     const isDeveloperClaim = await readDeveloperClaim(cred.user, false);
     return {
-      ok: true,
-      user: cred.user,
-      uid: cred.user.uid,
-      isNew,
-      emailVerified: cred.user.emailVerified,
-      isDeveloperClaim,
-      needsEmailConfirmation: false,
-      onboardingCompleted: profile.onboardingCompleted,
+      ok: true, user: cred.user, uid: cred.user.uid, isNew,
+      emailVerified: cred.user.emailVerified, isDeveloperClaim,
+      needsEmailConfirmation: false, onboardingCompleted: profile.onboardingCompleted,
     };
   } catch (error) {
     return { ok: false, error: mapFirebaseAuthError(error) };

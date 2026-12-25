@@ -117,23 +117,33 @@ test('startFirebaseEntryAuthCheck menangani interim lokal, initial session, dan 
   assert.equal(updates[2].reason, 'auth-change');
 });
 
-test("signInWithGoogleFirebase menolak instan di Capacitor native Android tanpa menggantung", async () => {
-  const prev = (globalThis as { window?: unknown }).window;
-  (globalThis as { window?: unknown }).window = {
-    Capacitor: { isNativePlatform: () => true },
-  };
-  try {
-    const mod = await import("../services/firebaseAuth");
-    const res = await mod.signInWithGoogleFirebase(
-      {} as never,
-      {} as never
-    );
-    assert.equal(res.ok, false);
-    if (!res.ok) {
-      assert.match(res.error, /google-services\.json/i);
-    }
-  } finally {
-    if (prev === undefined) delete (globalThis as { window?: unknown }).window;
-    else (globalThis as { window?: unknown }).window = prev;
-  }
+test("native Google ID token masuk ke signInWithCredential pada auth slot aktif (multi-akun)", async () => {
+  const mod = await import("../services/firebaseAuth");
+  const slotAuth = { name: "slot-2" } as never;
+  let seenAuth: unknown = null;
+  const user = { uid: "uid-google", emailVerified: true } as never;
+  const res = await mod.completeGoogleIdTokenSignIn(slotAuth, {} as never, {
+    getIdToken: async () => ({ idToken: "id-token-123" }),
+    signInCredential: async (a) => { seenAuth = a; return { user }; },
+    ensureProfile: async () => ({ profile: { onboardingCompleted: true }, isNew: false }) as never,
+    readClaim: async () => true,
+  });
+  assert.equal(seenAuth, slotAuth);
+  assert.equal(res.ok, true);
+  if (res.ok) { assert.equal(res.uid, "uid-google"); assert.equal(res.isDeveloperClaim, true); assert.equal(res.onboardingCompleted, true); }
+});
+
+test("native Google cancel dan account-exists dipetakan Bahasa Indonesia tanpa hang", async () => {
+  const mod = await import("../services/firebaseAuth");
+  const cancel = await mod.completeGoogleIdTokenSignIn({} as never, {} as never, {
+    getIdToken: async () => { throw { code: "USER_CANCELED", message: "dibatalkan" }; },
+  });
+  assert.equal(cancel.ok, false);
+  if (!cancel.ok) assert.match(cancel.error, /dibatalkan/i);
+  const exists = await mod.completeGoogleIdTokenSignIn({} as never, {} as never, {
+    getIdToken: async () => ({ idToken: "t" }),
+    signInCredential: async () => { throw { code: "auth/account-exists-with-different-credential" }; },
+  });
+  assert.equal(exists.ok, false);
+  if (!exists.ok) assert.match(exists.error, /metode masuk lain/i);
 });
