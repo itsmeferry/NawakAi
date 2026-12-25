@@ -7,6 +7,8 @@
  *   firebase emulators:exec --only firestore "npx tsx --test firestore.rules.test.ts"
  */
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import {
   assertFails,
@@ -59,7 +61,7 @@ before(async () => {
   testEnv = await initializeTestEnvironment({
     projectId: PROJECT_ID,
     firestore: {
-      rules: readFileSync('./firestore.rules', 'utf8'),
+      rules: readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'firestore.rules'), 'utf8'),
     },
   });
 });

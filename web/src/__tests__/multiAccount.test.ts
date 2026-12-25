@@ -6,6 +6,7 @@ import {
   MAX_SAVED_ACCOUNTS,
   readActiveAccountUid,
   readSavedAccounts,
+  readTransitionStateForUid,
   readUserPrefsCache,
   removeAccountFromRegistry,
   upsertSavedAccount,
@@ -135,4 +136,34 @@ test('logout/hapus akun A berpindah ke B tanpa menghapus cache B; logout biasa m
   assert.equal(afterRemoveB.nextActiveUid, null);
   assert.equal(readActiveAccountUid(s), null);
   assert.equal(s.getItem(cacheKey('uid-b')), null);
+});
+
+
+test('transisi antar akun selalu mereset isDeveloperClaim=false dan mengisolasi onboarding per UID', () => {
+  const s = memStorage();
+  writeCache(s, 'uid-dev', { onboardingCompleted: true, onboardingCompletedAt: '2026-12-25T00:00:00Z' });
+  writeProfileCache(
+    s,
+    normalizeProfileDoc('uid-dev', { uid: 'uid-dev', displayName: 'Ferry', username: 'itsmefsw', role: 'developer', onboardingCompleted: true })
+  );
+  writeCache(s, 'uid-new', { onboardingCompleted: false, onboardingCompletedAt: null });
+  writeProfileCache(
+    s,
+    normalizeProfileDoc('uid-new', { uid: 'uid-new', displayName: 'User Baru', username: 'user_baru', role: 'user', onboardingCompleted: false })
+  );
+
+  const toDev = readTransitionStateForUid(s, 'uid-dev');
+  assert.equal(toDev.isDeveloperClaim, false); // Wajib diverifikasi ulang dari ID token!
+  assert.equal(toDev.onboardingCompleted, true);
+  assert.equal(toDev.profile?.username, 'itsmefsw');
+
+  const toNew = readTransitionStateForUid(s, 'uid-new');
+  assert.equal(toNew.isDeveloperClaim, false);
+  assert.equal(toNew.onboardingCompleted, false);
+  assert.equal(toNew.profile?.username, 'user_baru');
+
+  const toUnknown = readTransitionStateForUid(s, 'uid-belum-ada');
+  assert.equal(toUnknown.isDeveloperClaim, false);
+  assert.equal(toUnknown.onboardingCompleted, false);
+  assert.equal(toUnknown.profile, null);
 });

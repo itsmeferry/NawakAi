@@ -37,6 +37,7 @@ import {
   allocateNextSlotId,
   buildSavedAccountMeta,
   readActiveAccountUid,
+  readTransitionStateForUid,
   readSavedAccounts,
   readUserPrefsCache,
   removeAccountFromRegistry,
@@ -995,7 +996,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
       stopProfileListener();
+      const transition = readTransitionStateForUid(window.localStorage, uid);
       writeActiveAccountUid(window.localStorage, uid);
+      setIsDeveloperClaim(transition.isDeveloperClaim);
+      setOnboardingCompleted(transition.onboardingCompleted);
+      setProfileDoc(readProfileCache(window.localStorage, uid));
       setAddAccountFlowOpen(false);
       addAccountSlotRef.current = null;
       addAccountBundleRef.current = null;
@@ -1028,7 +1033,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       stopProfileListener();
+      const transition = readTransitionStateForUid(window.localStorage, targetUid);
       writeActiveAccountUid(window.localStorage, targetUid);
+      setIsDeveloperClaim(transition.isDeveloperClaim);
+      setOnboardingCompleted(transition.onboardingCompleted);
       setProfileDoc(readProfileCache(window.localStorage, targetUid));
       setActiveSlotId(target.slotId);
       showToast(`Beralih ke ${target.username ? '@' + target.username : target.displayName}.`);
@@ -1060,6 +1068,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (nextActiveUid) {
           const nextMeta = remaining.find((a) => a.uid === nextActiveUid);
           if (nextMeta) {
+            const transition = readTransitionStateForUid(window.localStorage, nextActiveUid);
+            setIsDeveloperClaim(transition.isDeveloperClaim);
+            setOnboardingCompleted(transition.onboardingCompleted);
+            setProfileDoc(readProfileCache(window.localStorage, nextActiveUid));
             setActiveSlotId(nextMeta.slotId);
             showToast('Akun dihapus dari perangkat. Beralih ke akun tersimpan berikutnya.');
             return;
@@ -1165,11 +1177,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const refreshActiveClaims = useCallback(async (): Promise<boolean> => {
-    const user = activeBundleRef.current?.auth.currentUser;
-    if (!user) return false;
+    const bundle = activeBundleRef.current;
+    const user = bundle?.auth.currentUser;
+    if (!bundle || !user) return false;
     await user.reload().catch(() => {});
     const verified = await readDeveloperClaim(user, true);
     setIsDeveloperClaim(verified);
+    // Sinkronkan emailVerified / providerIds terbaru ke dokumen Firestore users/{uid}
+    await ensureUserProfile(bundle.db, bundle.auth, user).catch(() => {});
     return verified;
   }, []);
   const [draftComposerText, setDraftComposerText] = useState('');
@@ -1942,6 +1957,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (nextActiveUid) {
           const nextMeta = remaining.find((a) => a.uid === nextActiveUid);
           if (nextMeta) {
+            const transition = readTransitionStateForUid(window.localStorage, nextActiveUid);
+            setIsDeveloperClaim(transition.isDeveloperClaim);
+            setOnboardingCompleted(transition.onboardingCompleted);
             setProfileDoc(readProfileCache(window.localStorage, nextActiveUid));
             setActiveSlotId(nextMeta.slotId);
             setRoute('home');

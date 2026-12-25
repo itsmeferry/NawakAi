@@ -99,3 +99,24 @@ firebase emulators:exec --only firestore "npx tsx --test firestore.rules.test.ts
 ## 10. Peringatan Keamanan
 - **Jangan pernah** commit, menempel di chat, atau memasukkan ke env `VITE_*`: service account JSON, private key, password, atau refresh token mentah.
 - Selalu tinjau dan perketat `firestore.rules` dan `storage.rules` sebelum distribusi luas.
+
+---
+
+## 11. Audit Akhir (Basis `a586f86` — `v0.11.63-beta` / Build `96`, `2026-12-25`)
+
+| Area | Status | Bukti & Catatan |
+|---|---|---|
+| Email/Password + Google web + reset + verifikasi | ✅ Kode / ⚠️ Console | `firebaseAuth.ts`, `LoginView.tsx`. Provider Email/Password & Android native Google (SHA + `google-services.json`) masih menunggu Console Ferry. |
+| Username unik atomik `usernames/{usernameLower}` | ✅ | `runTransaction` di `userProfile.ts` + `existsAfter`/`getAfter` di `firestore.rules`. `@itsmefsw` khusus `fsurya1992@gmail.com` terverifikasi. |
+| Sinkron Profil (`onSnapshot`, avatar, `@username`, badge Dev, usia, langganan) | ✅ (diperbaiki) | Audit menemukan `refreshActiveClaims` belum menyinkronkan `emailVerified` terbaru ke Firestore — **diperbaiki** di branch `fix/firebase-audit-ci`. |
+| Multi-akun A→B→A & isolasi cache | ✅ (diperbaiki) | Audit menemukan `switchAccount`/`completeAddAccount`/`logoutLocalSession`/`removeAccountFromDevice` belum mereset `isDeveloperClaim=false` & `onboardingCompleted` per UID secara sinkron — **diperbaiki** dengan `readTransitionStateForUid()` + unit test. |
+| Keluar / logout nyata | ✅ | `signOutFirebase` + stop listener `onSnapshot` + switch akun tersisa / Login replace. |
+| `onboardingCompleted` per akun + cache per UID | ✅ | `onboardingSync.ts` + `AppContext.tsx` + `readTransitionStateForUid`. |
+| Rules Firestore + Storage + Emulator CI | ⚠️ Sedang dibuktikan CI | `firestore.rules` lolos ESLint (`0` error) dan terdeploy di `prismatic-quarter-h4cnq`; job `firestore-rules-emulator` ditambahkan ke `.github/workflows/android-ci.yml` (JDK 21). `storage.rules` menunggu aktivasi Storage di Console. |
+| Env build CI (`VITE_FIREBASE_*`) & `app/google-services.json` | ❌ Blocker Rilis | GitHub Secrets saat ini hanya berisi keystore & Telegram; **belum ada `VITE_FIREBASE_*`** dan **`app/google-services.json` belum ada**. APK `v0.11.63-beta` masih berjalan di mode interim lokal. |
+| Role Developer (`fsurya1992@gmail.com` / `@itsmefsw`) | ❌ Manual Ferry | Menunggu login + verifikasi email + eksekusi lokal `scripts/bootstrap-developer.mjs`. |
+| UI ACC, BFF Supabase, `nawakai_vnext_phase1_v5` | ✅ | Tidak di-redesign, BFF Supabase memori/prompt tetap utuh, key storage lama tidak disentuh. |
+
+### Pilihan Project Firebase untuk Ferry (sebelum rilis APK Firebase aktif)
+- **Opsi (a) — Pakai project hasil provisi AI Studio:** Project ID `prismatic-quarter-h4cnq` (Database ID `ai-studio-nawakaivnext-1514059f-6987-4d2c-a8d8-bdc98e6a6f3c`, rules sudah terdeploy). Ferry cukup meminta/memastikan akses Owner di Firebase Console, rename Display Name ke `NawakAi`, lalu aktifkan Email/Password + Storage + daftarkan Android `com.nawakai.fsw` (SHA debug & release) + taruh `app/google-services.json` + isi GitHub Variables/Secrets `VITE_FIREBASE_*`.
+- **Opsi (b) — Buat project baru milik penuh Ferry bernama `NawakAi`:** Buat project baru di akun Google Ferry (region `asia-southeast2` Jakarta), aktifkan Email/Password + Google + Storage, daftarkan Web & Android `com.nawakai.fsw` (SHA debug & release), deploy `firestore.rules` & `storage.rules`, letakkan `app/google-services.json`, lalu isi GitHub Variables/Secrets `VITE_FIREBASE_*` (termasuk `VITE_FIREBASE_FIRESTORE_DATABASE_ID` bila memakai named database).
