@@ -1,6 +1,6 @@
 # Next Focus Backlog — Sisa Pekerjaan NawakAi
 
-Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.61-beta / Build 94** (2026-12-24). Capaian yang sudah terverifikasi ada di [milestones.md](milestones.md). Item disusun dari yang paling berdampak ke pengguna.
+Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.62-beta / Build 95** (2026-12-25). Capaian yang sudah terverifikasi ada di [milestones.md](milestones.md). Item disusun dari yang paling berdampak ke pengguna.
 
 ## Status kini (terverifikasi produksi, 2026-12-23)
 

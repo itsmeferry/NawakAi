@@ -8,6 +8,15 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.62-beta] - 2026-12-25
+
+- **Build Code**: `95`
+- **Palet global 16 + Burgundy Official (PR #79–#80)**: `burgundy_klasik` dan `burgundy_emas` sebagai warna Official NawakAi terpisah dari 14 palet lain; pilihan warna Settings jadi kartu 2 kolom identik onboarding (section Official + badge OFFICIAL); Palet Maskot Android 17 dihapus total sehingga satu sistem warna global yang berlaku.
+- **Entry flow Splash → Login → Onboarding → Beranda (PR #81–#83)**: gerbang masuk tunggal dengan `isAuthResolved` (tanpa kedip Login), sesi Supabase client dicek selama splash, `onboardingCompleted` tersinkron ke profil Supabase + cache per userId + retry offline, replay onboarding aman tanpa menurunkan status akun. Layar Login port persis preview ACC (maskot mengintip, mata reaktif 27 ekspresi, username `@` dengan saran/dadu/status ketersediaan via RPC, meter kekuatan password) dan Onboarding port persis preview ACC (4 fitur unggulan beranimasi NawakVoice/NawakImage/NawakVideo/NawakAgent, setup hanya bahasa + warna Official). Migrasi `006_user_profiles_onboarding.sql` dan `007_profiles_username.sql` disertakan di repo untuk dijalankan manual di Supabase; tanpa env `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` app berjalan mode interim sesi lokal.
+- **Back button + splash fullscreen (PR #84)**: Back entry-aware (root Beranda minimize, Onboarding tidak kembali ke Login, replay kembali ke Pengaturan), splash final morph di lockup tanpa bounce, system bar immersive selama splash, root `100dvw × 100lvh` + sizing muka cover `max(...)` untuk fullscreen S21 Ultra.
+- **Launcher 16 palet (PR #85)**: 16 activity-alias ikon launcher mengikuti 16 palet global termasuk Official Burgundy, tepat satu alias aktif.
+- **QA langkah 8 (PR #86)**: test kartu palet masuk script `npm test`.
+
 ## [0.11.61-beta] - 2026-12-24
 
 - **Build Code**: `94`
