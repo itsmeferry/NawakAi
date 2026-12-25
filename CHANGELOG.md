@@ -8,6 +8,9 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.68-beta] - 2026-12-25
+- **Build Code**: `101`
+
 ### Added
 - Integrasi 5 paket UI final (Splash, Onboarding, Login, Profile, Personalisasi & Tema) terverifikasi MANIFEST-SHA256; Official NawakAi kini 3 varian (Burgundy Klasik, Burgundy Emas, Burgundi) + 13 palet lain.
 - Kunci Biometrik native (BiometricPrompt) + PIN 6 digit ter-hash SHA-256+salt dengan App Lock Gate dan fallback PIN.
