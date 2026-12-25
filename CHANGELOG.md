@@ -8,6 +8,11 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.63-beta] - 2026-12-25
+
+- **Build Code**: `96`
+- **Migrasi login ke Firebase (PR #88)**: Auth Email/Password + Google, profil Firestore realtime, username unik atomik (`@itsmefsw` direservasi untuk email developer terverifikasi), badge Developer hanya dari custom claim `role: "developer"`, menu Profil sinkron (avatar, `@username`, email/telepon/usia/langganan), tambah akun multi-akun nyata, dan Keluar/logout nyata. Firestore/Storage rules owner-only disertakan; Supabase server BFF tetap utuh. Selama env `VITE_FIREBASE_*` kosong app berjalan mode interim lokal sehingga pengguna lama tidak terkunci; aktivasi penuh menunggu setup Firebase Console (provider Email/Password + Storage, Android app `com.nawakai.fsw` + SHA, `google-services.json`, env build) dan bootstrap Developer lokal.
+
 ## [0.11.62-beta] - 2026-12-25
 
 - **Build Code**: `95`
