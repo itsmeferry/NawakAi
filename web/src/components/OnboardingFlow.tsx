@@ -1,886 +1,587 @@
-import React, { useEffect, useState } from 'react';
+/**
+ * Onboarding NawakAi — port persis preview ACC Ferry 2026-12-25
+ * (zip onboarding-nawakai-final): 4 fitur unggulan beranimasi
+ * (NawakVoice UI asli app, NawakImage blur->jernih, NawakVideo
+ * bergerak per storyboard, NawakAgent workflow Image+Video),
+ * maskot bentuk asli + mata vektor morph spring natural (kedip
+ * organik, gaze wander, antisipasi, lompat gembira), bubble
+ * permintaan natural di atas kepala maskot, lalu setup HANYA
+ * bahasa + warna (kartu Official Burgundy via PaletteSelectionCards
+ * langkah 2), maskot mengintip dari balik sheet.
+ * Selesai/Lewati -> completeOnboarding (gerbang replace ke Beranda;
+ * replay tidak menurunkan status akun).
+ */
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   Check,
-  FolderOpen,
-  Layers,
-  MessageSquare,
+  Clapperboard,
+  Image as ImageIcon,
+  Keyboard,
+  Menu,
   Mic,
-  Monitor,
-  Moon,
-  ShieldCheck,
+  Play,
+  Settings,
   Sparkles,
-  Sun,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { APP_COLOR_THEMES } from '../data/appData';
-import { LANGUAGE_OPTIONS } from '../utils/i18n';
 import { useApp } from '../state/AppContext';
-import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
-import type { FocusArea, ThemeMode } from '../types/nawakai';
-import { NawakAppIcon } from './MascotAvatar';
+import { LANGUAGE_OPTIONS } from '../utils/i18n';
+import type { AppColorThemeId, LanguageCode } from '../types/nawakai';
+import { PaletteSelectionCards } from './PaletteSelectionCards';
+import {
+  ONBOARDING_IMAGE_RESULT,
+  ONBOARDING_VIDEO_FRAME,
+} from './onboardingAssets';
+import './nawak-onboarding.css';
+
+/* ---------- Maskot: badan eyeless resmi + mata vektor morph ---------- */
+type Expr = { gx: number; gy: number; syL: number; syR: number; sx: number; rot: number };
+const EXPR: Record<string, Expr> = {
+  center: { gx: 0, gy: 0, syL: 1, syR: 1, sx: 1, rot: 0 },
+  happy: { gx: 0, gy: -0.6, syL: 0.32, syR: 0.32, sx: 1.06, rot: 0 },
+  curious: { gx: 1.6, gy: 1, syL: 1, syR: 0.42, sx: 1, rot: -3 },
+  excited: { gx: 0, gy: -1.2, syL: 1.14, syR: 1.14, sx: 0.94, rot: 0 },
+  wink: { gx: 1, gy: 0.4, syL: 1, syR: 0.08, sx: 1, rot: 2 },
+  focused: { gx: 0, gy: 1.4, syL: 0.45, syR: 0.45, sx: 1.05, rot: 0 },
+  joyful: { gx: 0, gy: -1, syL: 0.25, syR: 0.25, sx: 1.1, rot: 0 },
+  surprised: { gx: 0, gy: -0.6, syL: 1.18, syR: 1.18, sx: 1.12, rot: 0 },
+  curiousUp: { gx: 0.8, gy: -1.6, syL: 1.05, syR: 0.7, sx: 1, rot: -4 },
+  proud: { gx: 0, gy: -0.4, syL: 0.85, syR: 0.85, sx: 1, rot: 0 },
+  laughing: { gx: 0, gy: -0.8, syL: 0.16, syR: 0.16, sx: 1.14, rot: 0 },
+  thinking: { gx: -2.2, gy: -1.4, syL: 0.6, syR: 0.6, sx: 1, rot: -3 },
+  aha: { gx: 0, gy: -1.4, syL: 1.15, syR: 0.8, sx: 1, rot: 0 },
+  blissful: { gx: 0, gy: -0.4, syL: 0.22, syR: 0.22, sx: 1.08, rot: 0 },
+  soft: { gx: 0, gy: 0.5, syL: 0.72, syR: 0.72, sx: 1, rot: 0 },
+  determined: { gx: 0, gy: 1, syL: 0.55, syR: 0.55, sx: 1.04, rot: -1 },
+};
+const EXPR_DUR: Record<string, number> = {
+  thinking: 2600, focused: 2300, determined: 2100, curious: 2000,
+  curiousUp: 1900, excited: 1500, surprised: 1400, aha: 1600,
+  laughing: 1700, joyful: 1800, blissful: 2200, happy: 1900,
+  proud: 2100, soft: 2400, wink: 1300,
+};
+
+const Mascot: React.FC<{
+  pose: string;
+  tilt: number;
+  exprs: string[];
+  active: boolean;
+}> = ({ pose, tilt, exprs, active }) => {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const eL = useRef<SVGRectElement>(null);
+  const eR = useRef<SVGRectElement>(null);
+  const sL = useRef<SVGRectElement>(null);
+  const sR = useRef<SVGRectElement>(null);
+  const exprsRef = useRef(exprs);
+  exprsRef.current = exprs;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  useEffect(() => {
+    const seed = Math.random() * 100;
+    const phase = Math.random() * 6;
+    const breathP = 2300 + Math.random() * 900;
+    const cur: Expr = { ...EXPR.center };
+    const vel: Expr = { gx: 0, gy: 0, syL: 0, syR: 0, sx: 0, rot: 0 };
+    const body = { y: 0, vy: 0, rot: tilt, vrot: 0, sx: 1, vsx: 0, sy: 1, vsy: 0 };
+    let target = 'center';
+    let exprIdx = -1;
+    let exprUntil = 0;
+    let blinkAt = performance.now() + 1400 + Math.random() * 2600;
+    let blinkStart = 0;
+    let blinkDur = 260;
+    let doubleBlink = false;
+    let last = performance.now();
+    let raf = 0;
+    const frame = (now: number) => {
+      const dt = Math.min(50, now - last);
+      last = now;
+      const dts = dt / 1000;
+      if (activeRef.current && now >= exprUntil) {
+        const list = exprsRef.current;
+        exprIdx = (exprIdx + 1) % list.length;
+        target = list[exprIdx] || 'center';
+        exprUntil = now + (EXPR_DUR[target] || 1900) * (0.85 + Math.random() * 0.4);
+        body.vsy -= 0.55;
+        body.vsx += 0.4; // antisipasi squash
+        if (['excited', 'joyful', 'laughing', 'aha'].includes(target) && Math.random() < 0.7) {
+          body.vy -= 26 + Math.random() * 16; // lompat kecil gembira
+        }
+      }
+      const t: Expr = { ...(EXPR[target] || EXPR.center) };
+      t.gx += Math.sin(now / 733 + seed) * 0.32 + Math.sin(now / 311 + seed * 2) * 0.14;
+      t.gy += Math.cos(now / 911 + seed) * 0.22 + Math.sin(now / 431 + seed) * 0.1;
+      (Object.keys(cur) as (keyof Expr)[]).forEach((f) => {
+        const stiff = f === 'gx' || f === 'gy' ? 90 : 120;
+        const acc = (t[f] - cur[f]) * stiff - vel[f] * 13.5;
+        vel[f] += acc * dts;
+        cur[f] += vel[f] * dts;
+      });
+      let blink = 1;
+      if (!blinkStart && now >= blinkAt) {
+        blinkStart = now;
+        blinkDur = 210 + Math.random() * 130;
+        doubleBlink = Math.random() < 0.18;
+      }
+      if (blinkStart) {
+        const total = blinkDur * (doubleBlink ? 2.15 : 1);
+        const el = now - blinkStart;
+        if (el >= total) {
+          blinkStart = 0;
+          blinkAt = now + 1900 + Math.random() * 3400;
+        } else {
+          blink = 1 - Math.sin(Math.min(1, (el % blinkDur) / blinkDur) * Math.PI) * 0.93;
+        }
+      }
+      const tr = (sy: number) =>
+        `translate(${(cur.gx * 13).toFixed(2)}px,${(cur.gy * 13).toFixed(2)}px) rotate(${cur.rot.toFixed(2)}deg) scale(${cur.sx.toFixed(3)},${Math.max(0.05, sy * blink).toFixed(3)})`;
+      if (eL.current) eL.current.style.transform = tr(cur.syL);
+      if (eR.current) eR.current.style.transform = tr(cur.syR);
+      if (sL.current) sL.current.style.transform = `${tr(cur.syL)} translateY(10px)`;
+      if (sR.current) sR.current.style.transform = `${tr(cur.syR)} translateY(10px)`;
+      const amp = 0.75 + 0.25 * Math.sin(now / 5300 + seed);
+      const br = Math.sin(now / (breathP / 2) + phase) * amp;
+      const sway = Math.sin(now / 2700 + seed) * 0.7 + Math.sin(now / 1300 + phase) * 0.3;
+      const spring = (pos: number, v: number, tgt: number, stiff: number, damp: number) => {
+        const nv = v + ((tgt - pos) * stiff - v * damp) * dts;
+        return [pos + nv * dts, nv] as const;
+      };
+      [body.y, body.vy] = spring(body.y, body.vy, br * 1.9, 55, 8.5);
+      [body.rot, body.vrot] = spring(body.rot, body.vrot, tilt + cur.gx * 1.05 + sway, 42, 7.5);
+      [body.sx, body.vsx] = spring(body.sx, body.vsx, 1 + br * 0.012, 90, 10);
+      [body.sy, body.vsy] = spring(body.sy, body.vsy, 1 - br * 0.014, 90, 10);
+      if (rootRef.current) {
+        rootRef.current.style.transform =
+          `translateY(${body.y.toFixed(2)}px) rotate(${body.rot.toFixed(2)}deg) scale(${body.sx.toFixed(4)},${body.sy.toFixed(4)})`;
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className={`mascot ${pose}`} ref={rootRef} aria-hidden="true">
+      <img className="body" src="/splash/assets/mascot_eyeless_ultra_hd.png" alt="" draggable={false} />
+      <svg className="eye-svg" viewBox="0 0 637 450" preserveAspectRatio="none">
+        <rect className="eye-shadow" ref={sL} fill="rgba(90,55,70,.16)" x="96" y="50" width="162" height="360" rx="81" />
+        <rect className="eye-shadow" ref={sR} fill="rgba(90,55,70,.16)" x="372" y="50" width="158" height="360" rx="79" />
+        <rect className="eye-morph" ref={eL} fill="#1B2436" x="105" y="57" width="143" height="343" rx="71" />
+        <rect className="eye-morph" ref={eR} fill="#1B2436" x="381" y="57" width="140" height="343" rx="70" />
+      </svg>
+    </div>
+  );
+};
+
+/* ---------- Data slide persis preview ACC ---------- */
+const Ms: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="ms" aria-hidden="true">{children}</span>
+);
+
+interface PageDef {
+  name: string;
+  pose: string;
+  tilt: number;
+  exprs: string[];
+  title: React.ReactNode;
+  desc: string;
+  subs: string[];
+  demo: React.ReactNode;
+}
+
+const PAGES: PageDef[] = [
+  {
+    name: 'NawakVoice', pose: 'm-voice', tilt: -8,
+    exprs: ['curious', 'thinking', 'excited', 'happy', 'laughing', 'proud', 'soft'],
+    title: <>Nawak<em>Voice</em> — bicara, langsung dikerjakan</>,
+    desc: 'Ngobrol realtime yang natural — dan perintah suaramu langsung dieksekusi, bukan cuma dijawab.',
+    subs: ['Realtime 2 arah', 'Nadia · Arga · Sena', 'Santai · Fokus · Malam', 'Buat gambar/dokumen/riset via suara', 'Barge-in: sela kapan saja', 'Subtitle sinkron'],
+    demo: (
+      <>
+        <div className="vphone" aria-label="Tampilan asli NawakVoice di aplikasi">
+          <div className="vhead">
+            <span className="vcirc"><Ms><Menu /></Ms></span>
+            <span className="vpill"><i />Santai · High</span>
+            <span className="vcirc"><Ms><Settings /></Ms></span>
+          </div>
+          <div className="vkamu">KAMU</div>
+          <div className="vsub">
+            <span className="vsmall"><b>NAWAKAI</b>Bicara kapan saja untuk menyela</span>
+            <span className="vbig">Mendengarkan Anda…</span>
+            <span className="vbig">Siap, lagi kubuatkan gambarnya</span>
+            <span className="vbig">Siap, gambarnya jadi!</span>
+          </div>
+          <div className="veyes"><i /><i /><span className="vthink"><Ms><Sparkles /></Ms></span></div>
+          <div className="vcard">
+            <span className="ic"><Ms><Check /></Ms></span>
+            <span><b>Gambar selesai dibuat</b><small>Tersimpan di Pustaka · ketuk untuk membuka</small></span>
+          </div>
+          <div className="vfoot">
+            <span className="side"><Ms><Keyboard /></Ms></span>
+            <span className="vmic"><Mic size={24} /></span>
+            <span className="side"><Ms><X /></Ms></span>
+          </div>
+        </div>
+        <div className="ask-bubble ab-voice">“Buatkan gambar kucing astronot ya!”</div>
+      </>
+    ),
+  },
+  {
+    name: 'NawakImage', pose: 'm-image', tilt: -6,
+    exprs: ['curiousUp', 'focused', 'surprised', 'aha', 'blissful', 'proud'],
+    title: <>Nawak<em>Image</em> — bayangkan, jadi gambar</>,
+    desc: 'Dari kata-kata atau fotomu jadi gambar utuh — gaya khas, rasio persis, siap dibagikan.',
+    subs: ['Buat dari teks', 'Edit dari foto', '8 gaya @style', 'Rasio persis 1:1–9:16', 'HD 2× + sharpen', 'Simpan & bagikan'],
+    demo: (
+      <>
+        <div className="canvas">
+          <div className="art"><img src={ONBOARDING_IMAGE_RESULT} alt="Hasil gambar hyper-realistis kucing astronot di planet burgundy" /></div>
+          <div className="scan" />
+          <div className="promptbar">“kucing astronot hyper-realistik, planet burgundy”</div>
+        </div>
+        <div className="ask-bubble ab-image">“Kucing astronot, hyper-realistik ya!”</div>
+        <div className="card result r-image">
+          <span className="ic"><Ms><ImageIcon /></Ms></span>
+          <span><b>Hasil gambar selesai</b><small>1024×1365 · tersimpan di Pustaka</small></span>
+        </div>
+      </>
+    ),
+  },
+  {
+    name: 'NawakVideo', pose: 'm-video', tilt: 8,
+    exprs: ['curious', 'curiousUp', 'excited', 'joyful', 'aha', 'happy'],
+    title: <>Nawak<em>Video</em> — adeganmu, disutradarai</>,
+    desc: 'Ceritakan idemu, NawakAi menyusunnya jadi blueprint video lengkap siap render.',
+    subs: ['Storyboard per adegan', 'Gerakan kamera', 'Gaya visual', 'Naskah & dialog', 'Durasi & rasio', 'Blueprint sutradara'],
+    demo: (
+      <>
+        <div className="film">
+          <div className="screen">
+            <img src={ONBOARDING_VIDEO_FRAME} alt="Frame video hyper-realistis kucing astronot berjalan di planet burgundy" />
+            <span className="tc" data-vtc="1">0:00 / 0:30</span>
+            <span className="playbtn"><Play size={24} fill="currentColor" /></span>
+          </div>
+          <div className="strip">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <i key={n} style={{ '--i': n - 1 } as React.CSSProperties}>
+                <img src={ONBOARDING_VIDEO_FRAME} alt="" /><b>{n}</b>
+              </i>
+            ))}
+          </div>
+          <div className="tl"><i /></div>
+        </div>
+        <div className="ask-bubble ab-video">“Buat adegannya berjalan ke kamera!”</div>
+        <div className="card result r-video">
+          <span className="ic"><Ms><Clapperboard /></Ms></span>
+          <span><b>Hasil: storyboard 5 adegan</b><small>Kamera · gaya · durasi 0:30 tersusun</small></span>
+        </div>
+      </>
+    ),
+  },
+  {
+    name: 'NawakAgent', pose: 'm-agent', tilt: -2,
+    exprs: ['thinking', 'focused', 'curious', 'determined', 'proud', 'blissful', 'happy'],
+    title: <>Nawak<em>Agent</em> — berpikir, lalu bertindak</>,
+    desc: 'Agent memilih skill media yang tepat — NawakImage untuk gambar, NawakVideo untuk storyboard — lalu Verifier memeriksa hasilnya.',
+    subs: ['Intent Router', 'Skill NawakImage', 'Skill NawakVideo', 'Generate / edit', 'Storyboard', 'Verifier pemeriksa'],
+    demo: (
+      <>
+        <div className="card flow">
+          <div className="ask">“Buatkan gambar &amp; video kucing astronot”</div>
+          <div className="node" style={{ '--i': 0 } as React.CSSProperties}><b>Intent Router</b>&nbsp;memilih skill media</div>
+          <div className="lanes">
+            <div className="lane" style={{ '--ld': '.7s' } as React.CSSProperties}>
+              <div className="lhead"><span className="lic"><Ms><ImageIcon /></Ms></span>NawakImage</div>
+              <div className="lstep" style={{ '--d': '1.3s' } as React.CSSProperties}>Prompt + @style</div>
+              <div className="lstep" style={{ '--d': '2.1s' } as React.CSSProperties}>Generate/edit foto</div>
+              <div className="lstep" style={{ '--d': '2.9s' } as React.CSSProperties}>Rasio · HD 2×</div>
+            </div>
+            <div className="lane" style={{ '--ld': '4.4s' } as React.CSSProperties}>
+              <div className="lhead"><span className="lic"><Ms><Clapperboard /></Ms></span>NawakVideo</div>
+              <div className="lstep" style={{ '--d': '5s' } as React.CSSProperties}>Storyboard adegan</div>
+              <div className="lstep" style={{ '--d': '5.8s' } as React.CSSProperties}>Kamera + dialog</div>
+              <div className="lstep" style={{ '--d': '6.6s' } as React.CSSProperties}>Blueprint 0:30</div>
+            </div>
+          </div>
+          <div className="node" style={{ '--i': 7 } as React.CSSProperties}><b>Verifier</b>&nbsp;memeriksa gambar &amp; blueprint</div>
+        </div>
+        <div className="ask-bubble ab-agent">“Buatkan gambar &amp; videonya ya!”</div>
+        <div className="card result r-agent">
+          <span className="ic"><Ms><Sparkles /></Ms></span>
+          <span><b>Gambar + storyboard selesai</b><small>Terverifikasi · tersimpan di Pustaka</small></span>
+        </div>
+      </>
+    ),
+  },
+];
+
+/* Palet preview ACC untuk gradasi latar dynamic color. */
+const PALETTE_VARS: Record<string, { g: [string, string, string]; accent: string; on: string }> = {
+  burgundy_klasik: { g: ['#2B060E', '#6E0F22', '#9E1B32'], accent: '#FF8FAB', on: '#2B060E' },
+  burgundy_emas: { g: ['#20060D', '#4A0E1C', '#8C2438'], accent: '#E8C476', on: '#20060D' },
+  burgundy: { g: ['#20060D', '#4A0E23', '#7B1E3A'], accent: '#F2B6C6', on: '#20060D' },
+  sky: { g: ['#041620', '#0A3C55', '#0F5E83'], accent: '#7ACCEB', on: '#041620' },
+  slate: { g: ['#06141B', '#11212D', '#253745'], accent: '#CCD0CF', on: '#06141B' },
+  twilight: { g: ['#0E1B48', '#16264D', '#27425D'], accent: '#C18DB4', on: '#0E1B48' },
+  elan: { g: ['#1B090D', '#421A21', '#6A2931'], accent: '#E7D8C3', on: '#1B090D' },
+  fae_opal: { g: ['#140619', '#3D1E5C', '#6850AD'], accent: '#F0A488', on: '#140619' },
+  sky_cyan: { g: ['#07314A', '#0F5E83', '#38A3C7'], accent: '#7DD6F6', on: '#07314A' },
+  periwinkle_indigo: { g: ['#1B1F54', '#3E43A6', '#6970E6'], accent: '#A5A9FF', on: '#1B1F54' },
+  aqua_turquoise: { g: ['#063B3D', '#0C7578', '#24B6B8'], accent: '#4ADEDE', on: '#063B3D' },
+  vibrant_azure: { g: ['#0A2654', '#1655A6', '#1A94D9'], accent: '#5CC8FF', on: '#0A2654' },
+  mint_seafoam: { g: ['#0B3D32', '#15755F', '#3CB595'], accent: '#86E3CE', on: '#0B3D32' },
+  warm_butter: { g: ['#4A2B09', '#9C5A11', '#D98E2B'], accent: '#FFDD95', on: '#4A2B09' },
+  coral_salmon: { g: ['#4A141E', '#9B3042', '#D96566'], accent: '#FC887B', on: '#4A141E' },
+  material_you: { g: ['#0B101B', '#1E3A8A', '#2563EB'], accent: '#A8C7FA', on: '#0B101B' },
+};
+
+const T = {
+  id: {
+    hero: 'Hampir selesai', langH: 'Pilih bahasa',
+    langSub: 'Semua bahasa yang ada di NawakAi — sambutan, jawaban, dan suara mengikuti pilihanmu.',
+    colH: 'Pilih warna favoritmu',
+    colSub: 'Burgundy adalah warna resmi NawakAi. Pilih varian resmi atau palet lain — mewarnai splash, login, ikon, dan seluruh aplikasi (dynamic color).',
+    skip: 'Lewati', next: 'Next', start: 'Mulai Gunakan NawakAi',
+  },
+  en: {
+    hero: 'Almost done', langH: 'Choose your language',
+    langSub: 'Every language in NawakAi — greetings, answers, and voice follow your choice.',
+    colH: 'Pick your favourite colour',
+    colSub: 'Burgundy is the official NawakAi colour. Pick an official variant or another palette — it colours the splash, login, icon, and whole app (dynamic color).',
+    skip: 'Skip', next: 'Next', start: 'Start Using NawakAi',
+  },
+  ms: {
+    hero: 'Hampir siap', langH: 'Pilih bahasa',
+    langSub: 'Semua bahasa dalam NawakAi — sapaan, jawapan, dan suara mengikut pilihan anda.',
+    colH: 'Pilih warna kegemaran anda',
+    colSub: 'Burgundy ialah warna rasmi NawakAi. Pilih varian rasmi atau palet lain — mewarnai splash, log masuk, ikon, dan seluruh aplikasi (dynamic color).',
+    skip: 'Langkau', next: 'Next', start: 'Mula Guna NawakAi',
+  },
+} as const;
 
 export const OnboardingFlow: React.FC = () => {
   const {
-    onboarding,
-    settings,
-    updateSettings,
-    updateOnboarding,
-    setAppColorTheme,
-    toggleFocusArea,
-    completeOnboarding,
-    activeColorTheme,
-    reducedMotion,
+    onboarding, setLanguage, setAppColorTheme, completeOnboarding, isReplayOnboarding,
   } = useApp();
+  const [phase, setPhase] = useState<'show' | 'setup'>('show');
+  const [page, setPage] = useState(0);
+  const [step, setStep] = useState(0);
+  const [lang, setLang] = useState<LanguageCode>(onboarding.language || 'id');
+  const [paletteId, setPaletteId] = useState<AppColorThemeId>(
+    !isReplayOnboarding && onboarding.appColorTheme === 'material_you'
+      ? 'burgundy_klasik'
+      : onboarding.appColorTheme
+  );
+  const [setupExprs, setSetupExprs] = useState<string[]>(['happy', 'joyful', 'blissful']);
+  const vpRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const drag = useRef({ on: false, startX: 0, startTx: 0, tx: 0, vel: 0, lastX: 0, lastT: 0 });
+  const pageRef = useRef(page);
+  pageRef.current = page;
 
-  const [showHowItWorks, setShowHowItWorks] = useState(false);
-  const [nicknameError, setNicknameError] = useState('');
+  const vars = PALETTE_VARS[paletteId] || PALETTE_VARS.burgundy_klasik;
+  const t = T[lang === 'en' ? 'en' : lang === 'ms' ? 'ms' : 'id'];
 
+  /* Track spring + timecode video, persis preview. */
   useEffect(() => {
-    if (!showHowItWorks) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowHowItWorks(false);
+    let raf = 0;
+    let vel = 0;
+    const frame = (now: number) => {
+      const vp = vpRef.current;
+      const track = trackRef.current;
+      if (vp && track) {
+        const target = -pageRef.current * vp.clientWidth;
+        if (!drag.current.on) {
+          vel += (target - drag.current.tx) * 0.055;
+          vel *= 0.78;
+          drag.current.tx += vel;
+          if (Math.abs(target - drag.current.tx) < 0.1 && Math.abs(vel) < 0.1) {
+            drag.current.tx = target;
+            vel = 0;
+          }
+        }
+        track.style.transform = `translate3d(${drag.current.tx}px,0,0)`;
+      }
+      const tc = document.querySelector('[data-vtc]');
+      if (tc) {
+        const sec = Math.floor((now / 1000) % 10) * 3;
+        tc.textContent = `0:${String(sec).padStart(2, '0')} / 0:30`;
+      }
+      raf = requestAnimationFrame(frame);
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showHowItWorks]);
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
-  const step = onboarding.currentStep;
-  const totalSteps = 6;
-
-  const goNext = () => {
-    if (step === 2 && onboarding.nickname.trim().length > 28) {
-      setNicknameError('Nama panggilan maksimal 28 karakter.');
-      return;
-    }
-    setNicknameError('');
-    if (step < totalSteps - 1) {
-      updateOnboarding({ currentStep: step + 1 });
-    } else {
-      completeOnboarding();
-    }
+  const go = (i: number) => setPage(Math.max(0, Math.min(PAGES.length - 1, i)));
+  const finish = () => {
+    setSetupExprs(['blissful', 'joyful', 'happy']);
+    completeOnboarding();
   };
-
-  const goBack = () => {
-    setNicknameError('');
-    if (step > 0) {
-      updateOnboarding({ currentStep: step - 1 });
-    }
+  const pickPalette = (id: AppColorThemeId) => {
+    setPaletteId(id);
+    setAppColorTheme(id);
+    setSetupExprs(['excited', 'joyful', 'blissful']);
   };
-
-  const skipStep = () => {
-    setNicknameError('');
-    if (step < totalSteps - 1) {
-      updateOnboarding({ currentStep: step + 1 });
-    } else {
-      completeOnboarding();
-    }
+  const pickLang = (code: LanguageCode) => {
+    setLang(code);
+    setLanguage(code);
+    setSetupExprs(['curiousUp', 'happy', 'wink']);
   };
-
-  const smartOpt = LANGUAGE_OPTIONS.find((opt) => opt.code === 'auto')!;
-  const otherLangOptions = LANGUAGE_OPTIONS.filter((opt) => opt.code !== 'auto');
-
-  const themeOptions: { value: ThemeMode; label: string; icon: React.ReactNode }[] = [
-    { value: 'system', label: 'Sistem', icon: <Monitor className="w-4 h-4" /> },
-    { value: 'light', label: 'Terang', icon: <Sun className="w-4 h-4" /> },
-    { value: 'dark', label: 'Gelap', icon: <Moon className="w-4 h-4" /> },
-  ];
-
-  const focusOptions: {
-    id: FocusArea;
-    title: string;
-    desc: string;
-    icon: React.ReactNode;
-    chipBg: string;
-    chipFg: string;
-  }[] = [
-    {
-      id: 'ngobrol',
-      title: 'Asisten Harian (NawakNgobrol)',
-      desc: 'Tanya jawab cepat, menulis caption, meringkas PDF, dan menyusun dokumen.',
-      icon: <MessageSquare className="w-5 h-5" />,
-      chipBg: 'var(--md-primary-container)',
-      chipFg: 'var(--md-on-primary-container)',
-    },
-    {
-      id: 'studio',
-      title: 'Bangun Aplikasi & Web (NawakStudio)',
-      desc: 'Workspace project multi-file untuk Android, website, game, dan debugging.',
-      icon: <Layers className="w-5 h-5" />,
-      chipBg: 'var(--md-secondary-container)',
-      chipFg: 'var(--md-on-secondary-container)',
-    },
-    {
-      id: 'voice',
-      title: 'Produktivitas Suara (NawakVoice)',
-      desc: 'Mulai tugas lewat suara lalu lanjutkan konteksnya di Ngobrol atau Studio.',
-      icon: <Mic className="w-5 h-5" />,
-      chipBg: 'var(--md-tertiary-container)',
-      chipFg: 'var(--md-on-tertiary-container)',
-    },
-  ];
 
   return (
     <div
+      className="nawak-ob"
       style={{
-        backgroundColor: 'var(--md-background)',
-        color: 'var(--md-on-background)',
-      }}
-      className="min-h-full flex flex-col pt-safe pb-safe"
+        '--bg1': vars.g[0], '--bg2': vars.g[1], '--bg3': vars.g[2],
+        '--accent': vars.accent, '--on': vars.on,
+      } as React.CSSProperties}
     >
-      {/* Top Progress Bar */}
-      <header className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          {step > 0 ? (
-            <button
-              type="button"
-              onClick={goBack}
-              aria-label="Kembali"
-              className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-          ) : (
-            <div className="w-11 h-11 flex items-center justify-center">
-              <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={36} />
-            </div>
-          )}
-          <span
-            style={{ color: 'var(--md-on-surface-variant)' }}
-            className="text-xs font-medium tabular-nums"
-          >
-            Langkah {step + 1} dari {totalSteps}
-          </span>
-        </div>
+      <div className="top">
+        <span className="spacer" />
+        <button className="skip" type="button" onClick={finish}>{t.skip}</button>
+      </div>
 
-        <div
-          style={{ backgroundColor: 'var(--md-surface-container-highest)' }}
-          className="flex-1 max-w-[180px] h-1.5 rounded-full overflow-hidden"
-        >
+      {phase === 'show' ? (
+        <section id="show" aria-label="Fitur unggulan NawakAi" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div
-            className="h-full rounded-full m3-transition"
-            style={{
-              width: `${((step + 1) / totalSteps) * 100}%`,
-              backgroundColor: 'var(--md-primary)',
+            className="viewport"
+            ref={vpRef}
+            style={{ position: 'relative' }}
+            onPointerDown={(e) => {
+              drag.current = { on: true, startX: e.clientX, startTx: drag.current.tx, tx: drag.current.tx, vel: 0, lastX: e.clientX, lastT: performance.now() };
+              (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
             }}
-          />
-        </div>
-
-        {step > 0 && step < totalSteps - 1 ? (
-          <button
-            type="button"
-            onClick={skipStep}
-            style={{ color: 'var(--md-on-surface-variant)' }}
-            className="min-h-[44px] px-3 text-sm font-medium whitespace-nowrap rounded-xl m3-transition nawak-row-interactive"
+            onPointerMove={(e) => {
+              const d = drag.current;
+              if (!d.on || !vpRef.current) return;
+              const now = performance.now();
+              d.vel = ((e.clientX - d.lastX) / Math.max(1, now - d.lastT)) * 16;
+              d.lastX = e.clientX;
+              d.lastT = now;
+              d.tx = d.startTx + (e.clientX - d.startX);
+              const min = -(PAGES.length - 1) * vpRef.current.clientWidth;
+              if (d.tx > 0) d.tx *= 0.35;
+              if (d.tx < min) d.tx = min + (d.tx - min) * 0.35;
+            }}
+            onPointerUp={() => {
+              const d = drag.current;
+              if (!d.on || !vpRef.current) return;
+              d.on = false;
+              go(Math.round(-(d.tx + d.vel * 9) / vpRef.current.clientWidth));
+            }}
+            onPointerCancel={() => { drag.current.on = false; }}
           >
-            Lewati
-          </button>
-        ) : (
-          <div className="w-[56px]" />
-        )}
-      </header>
-
-      {/* Step Content */}
-      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-4 flex flex-col justify-center">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={step}
-            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          >
-        {step === 0 && (
-          <section className="space-y-7 py-4">
-            <div className="flex items-center gap-4">
-              <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={68} />
-              <div>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-                  NawakAi · Workspace AI Terpadu
-                </p>
-                <p style={{ color: 'var(--md-primary)' }} className="text-sm font-semibold">
-                  Ruang Kerja AI Pribadi Terpadu
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-balance leading-[1.15]">
-                Satu AI. Banyak hal bisa selesai.
-              </h1>
-              <p
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="text-base leading-relaxed max-w-xl"
-              >
-                Gabungkan obrolan harian di <strong>NawakNgobrol</strong>, pembangunan aplikasi di{' '}
-                <strong>NawakStudio</strong>, dan kendali suara terpadu lewat{' '}
-                <strong>NawakVoice</strong> dalam satu konteks tugas.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="p-4 rounded-2xl border nawak-card-surface"
-              >
-                <MessageSquare style={{ color: 'var(--md-primary)' }} className="w-5 h-5 mb-2" />
-                <h2 className="font-display font-semibold text-sm">NawakNgobrol</h2>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
-                  Menulis, meringkas file, dan riset ringan.
-                </p>
-              </div>
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="p-4 rounded-2xl border nawak-card-surface"
-              >
-                <Layers style={{ color: 'var(--md-secondary)' }} className="w-5 h-5 mb-2" />
-                <h2 className="font-display font-semibold text-sm">NawakStudio</h2>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
-                  Workspace project Android, web, dan kode.
-                </p>
-              </div>
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="p-4 rounded-2xl border nawak-card-surface"
-              >
-                <Mic style={{ color: 'var(--md-tertiary)' }} className="w-5 h-5 mb-2" />
-                <h2 className="font-display font-semibold text-sm">NawakVoice</h2>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
-                  Orb suara interaktif yang meneruskan konteks tugas.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button
-                type="button"
-                onClick={goNext}
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="min-h-[48px] px-6 rounded-2xl font-medium text-sm inline-flex items-center justify-center gap-2 m3-transition m3-pressable hover:opacity-95 shadow-sm"
-              >
-                Mulai
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowHowItWorks(true)}
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="min-h-[48px] px-5 rounded-2xl border text-sm font-medium inline-flex items-center justify-center m3-transition m3-pressable nawak-row-interactive"
-              >
-                Lihat cara kerja
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === 1 && (
-          <section className="space-y-5 py-4">
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                Pilih bahasa utama
-              </h1>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
-                Pilih Bahasa Pintar untuk deteksi otomatis atau salah satu dari 9 bahasa tersedia.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => updateOnboarding({ language: 'auto' })}
-              style={{
-                backgroundColor:
-                  onboarding.language === 'auto'
-                    ? 'var(--md-primary-container)'
-                    : 'var(--md-surface-container-low)',
-                borderColor:
-                  onboarding.language === 'auto'
-                    ? 'var(--md-primary)'
-                    : 'var(--md-outline-variant)',
-                color:
-                  onboarding.language === 'auto'
-                    ? 'var(--md-on-primary-container)'
-                    : 'var(--md-on-surface)',
-              }}
-              className="w-full text-left p-4 rounded-2xl border-2 m3-transition m3-pressable flex items-center justify-between gap-4"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-display font-bold text-sm">{smartOpt.name}</span>
-                  <span
-                    style={{
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
-                    }}
-                    className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider"
-                  >
-                    SMART
-                  </span>
-                </div>
-                <div className="text-xs opacity-80 mt-0.5">{smartOpt.regionHint}</div>
-              </div>
-              <div
-                style={{
-                  backgroundColor:
-                    onboarding.language === 'auto' ? 'var(--md-primary)' : 'transparent',
-                  borderColor:
-                    onboarding.language === 'auto' ? 'var(--md-primary)' : 'var(--md-outline)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="w-5 h-5 rounded-full flex items-center justify-center border shrink-0"
-              >
-                {onboarding.language === 'auto' && <Check className="w-3.5 h-3.5" />}
-              </div>
-            </button>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {otherLangOptions.map((opt) => {
-                const selected = onboarding.language === opt.code;
-                return (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => updateOnboarding({ language: opt.code })}
-                    style={{
-                      backgroundColor: selected
-                        ? 'var(--md-primary-container)'
-                        : 'var(--md-surface-container-low)',
-                      borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                      color: selected ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
-                    }}
-                    className="w-full text-left p-3.5 rounded-2xl border m3-transition m3-pressable flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate">{opt.name}</div>
-                      <div className="text-[11px] opacity-80 truncate">{opt.nativeName}</div>
-                    </div>
-                    <div
-                      style={{
-                        backgroundColor: selected ? 'var(--md-primary)' : 'transparent',
-                        borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline)',
-                        color: 'var(--md-on-primary)',
-                      }}
-                      className="w-5 h-5 rounded-full flex items-center justify-center border shrink-0"
-                    >
-                      {selected && <Check className="w-3.5 h-3.5" />}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="space-y-6 py-4">
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                Personalisasi ruang kerja
-              </h1>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
-                Tambahkan nama panggilan opsional dan pilih salah satu dari 13 palet warna NawakAi
-                termasuk Material You dinamis.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="onboarding-nickname" className="block text-sm font-medium">
-                Nama panggilan (opsional)
-              </label>
-              <input
-                id="onboarding-nickname"
-                type="text"
-                value={onboarding.nickname}
-                onChange={(e) => {
-                  setNicknameError('');
-                  updateOnboarding({ nickname: e.target.value });
-                }}
-                placeholder="Misalnya: Ferry, Nawak, atau Raka"
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-                className="w-full min-h-[48px] px-4 rounded-2xl border text-sm focus:outline-none"
-              />
-              {nicknameError && (
-                <p style={{ color: 'var(--md-error)' }} className="text-xs">
-                  {nicknameError}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <span className="block text-sm font-medium">Mode tampilan</span>
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl border"
-              >
-                {themeOptions.map((t) => {
-                  const active = onboarding.themeMode === t.value;
-                  return (
-                    <button
-                      key={t.value}
-                      type="button"
-                      onClick={() => updateOnboarding({ themeMode: t.value })}
-                      style={
-                        active
-                          ? {
-                              backgroundColor: 'var(--md-surface-container-lowest)',
-                              color: 'var(--md-on-surface)',
-                            }
-                          : { color: 'var(--md-on-surface-variant)' }
-                      }
-                      className={`min-h-[44px] rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 m3-transition m3-pressable ${
-                        active ? 'shadow-sm' : ''
-                      }`}
-                    >
-                      {t.icon}
-                      {t.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Palet warna aplikasi</span>
-                <span style={{ color: 'var(--md-primary)' }} className="text-xs font-semibold">
-                  {activeColorTheme.name}
-                </span>
-              </div>
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="grid grid-cols-3 sm:grid-cols-5 gap-2 p-3 rounded-2xl border"
-              >
-                {APP_COLOR_THEMES.map((ct) => {
-                  const selected = activeColorTheme.id === ct.id;
-                  return (
-                    <button
-                      key={ct.id}
-                      type="button"
-                      onClick={() => setAppColorTheme(ct.id)}
-                      className="flex flex-col items-center gap-1.5 py-1 m3-pressable"
-                    >
-                      <span
-                        className={`w-11 h-11 rounded-full m3-transition ${
-                          selected ? 'scale-105' : 'hover:scale-105 opacity-85'
-                        }`}
-                        style={{
-                          background: ct.swatchGradient,
-                          boxShadow: selected
-                            ? `0 0 0 2px var(--md-background), 0 0 0 4px var(--md-primary)`
-                            : 'inset 0 0 0 1px rgba(0,0,0,0.08)',
-                        }}
-                      />
-                      <span
-                        style={{
-                          color: selected ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
-                        }}
-                        className={`text-[11px] text-center truncate w-full ${
-                          selected ? 'font-semibold' : ''
-                        }`}
-                      >
-                        {ct.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {activeColorTheme.id === 'material_you' && (
-                <div className="pt-1.5 space-y-1.5">
-                  <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs block">
-                    Seed Wallpaper Material You
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {MATERIAL_YOU_WALLPAPER_SEEDS.map((seed) => {
-                      const active =
-                        settings.dynamicSeedHex.toUpperCase() === seed.hex.toUpperCase();
-                      return (
-                        <button
-                          key={seed.hex}
-                          type="button"
-                          onClick={() =>
-                            updateSettings({ dynamicSeedHex: seed.hex, dynamicColorPreview: true })
-                          }
-                          aria-label={seed.label}
-                          title={`${seed.label} (${seed.hex})`}
-                          style={{
-                            backgroundColor: seed.hex,
-                            boxShadow: active
-                              ? '0 0 0 2px var(--md-background), 0 0 0 4px var(--md-primary)'
-                              : 'inset 0 0 0 1px rgba(0,0,0,0.12)',
-                          }}
-                          className="w-8 h-8 rounded-full inline-flex items-center justify-center m3-transition m3-pressable"
-                        >
-                          {active && <Check className="w-3.5 h-3.5 text-white drop-shadow" />}
-                        </button>
-                      );
-                    })}
+            <div className="track" ref={trackRef}>
+              {PAGES.map((pg, i) => (
+                <section key={pg.name} className={`page${i === page ? ' on' : ''}`}>
+                  <div className="stage">
+                    <div className="shape" />
+                    {pg.demo}
+                    <Mascot pose={pg.pose} tilt={pg.tilt} exprs={pg.exprs} active={i === page} />
                   </div>
-                </div>
-              )}
+                  <h1>{pg.title}</h1>
+                  <p>{pg.desc}</p>
+                  <div className="subs">
+                    {pg.subs.map((s) => <span key={s}>{s}</span>)}
+                  </div>
+                </section>
+              ))}
             </div>
-          </section>
-        )}
-
-        {step === 3 && (
-          <section className="space-y-6 py-4">
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                Pilih fokus pekerjaan Anda
-              </h1>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
-                Bisa pilih lebih dari satu atau lewati. Semua ruang kerja tetap bisa diakses kapan saja.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              {focusOptions.map((opt) => {
-                const selected = onboarding.focusAreas.includes(opt.id);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => toggleFocusArea(opt.id)}
-                    style={{
-                      backgroundColor: selected
-                        ? 'var(--md-primary-container)'
-                        : 'var(--md-surface-container-low)',
-                      borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                      color: selected ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
-                    }}
-                    className="w-full text-left p-4 rounded-2xl border m3-transition m3-pressable flex items-start gap-3.5"
-                  >
-                    <div
-                      style={{ backgroundColor: opt.chipBg, color: opt.chipFg }}
-                      className="p-2.5 rounded-xl shrink-0"
-                    >
-                      {opt.icon}
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-medium text-sm">{opt.title}</div>
-                      <div className="text-xs opacity-80 mt-1">{opt.desc}</div>
-                    </div>
-                    <div
-                      style={{
-                        backgroundColor: selected ? 'var(--md-primary)' : 'transparent',
-                        borderColor: selected ? 'var(--md-primary)' : 'var(--md-outline)',
-                        color: 'var(--md-on-primary)',
-                      }}
-                      className="w-5 h-5 mt-1 rounded-md flex items-center justify-center border shrink-0"
-                    >
-                      {selected && <Check className="w-3.5 h-3.5" />}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {step === 4 && (
-          <section className="space-y-6 py-4">
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                Izin hanya saat dibutuhkan
-              </h1>
-              <p style={{ color: 'var(--md-on-surface-variant)' }} className="mt-2 text-sm">
-                NawakAi tidak menyalakan mikrofon di latar belakang dan tidak memaksa akses file saat onboarding.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="p-4 rounded-2xl border flex items-start gap-3.5"
-              >
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-primary-container)',
-                    color: 'var(--md-on-primary-container)',
-                  }}
-                  className="p-2.5 rounded-xl shrink-0"
-                >
-                  <Mic className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-medium text-sm">Mikrofon hanya untuk NawakVoice</h2>
-                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
-                    Izin mikrofon baru dijelaskan dan diminta ketika Anda menekan tombol mikrofon di layar NawakVoice.
-                  </p>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="p-4 rounded-2xl border flex items-start gap-3.5"
-              >
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-success-container)',
-                    color: 'var(--md-on-success-container)',
-                  }}
-                  className="p-2.5 rounded-xl shrink-0"
-                >
-                  <FolderOpen className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-medium text-sm">Pemilih file saat Anda melampirkan berkas</h2>
-                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
-                    Akses file hanya dipanggil saat Anda menekan tombol lampirkan (+) pada composer atau mengimpor project di Studio.
-                  </p>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: 'var(--md-surface-container-low)',
-                  borderColor: 'var(--md-outline-variant)',
-                }}
-                className="p-4 rounded-2xl border flex items-start gap-3.5"
-              >
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-secondary-container)',
-                    color: 'var(--md-on-secondary-container)',
-                  }}
-                  className="p-2.5 rounded-xl shrink-0"
-                >
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-medium text-sm">Persetujuan sebelum aksi berdampak tinggi</h2>
-                  <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-1">
-                    Aksi seperti publikasi, penghapusan, atau pengiriman eksternal selalu meminta konfirmasi Anda terlebih dahulu.
-                  </p>
-                </div>
-              </div>
-            </div>
-
+          </div>
+          <div className="dots">
+            {PAGES.map((pg, i) => (
+              <i key={pg.name} className={i === page ? 'on' : ''} onClick={() => go(i)} />
+            ))}
+          </div>
+          <div className="bar">
+            <button className={`back${page > 0 ? ' show' : ''}`} type="button" onClick={() => go(page - 1)}>Back</button>
             <button
+              className={`next${page === PAGES.length - 1 ? ' start' : ''}`}
               type="button"
-              onClick={() =>
-                updateOnboarding({ permissionExplainerAck: !onboarding.permissionExplainerAck })
-              }
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-              }}
-              className="w-full min-h-[48px] px-4 py-3 rounded-2xl border flex items-center justify-between text-sm m3-transition m3-pressable"
+              onClick={() => (page < PAGES.length - 1 ? go(page + 1) : setPhase('setup'))}
             >
-              <span>Saya memahami dan menyetujui cara izin digunakan</span>
-              <div
-                style={{
-                  backgroundColor: onboarding.permissionExplainerAck
-                    ? 'var(--md-primary)'
-                    : 'transparent',
-                  borderColor: onboarding.permissionExplainerAck
-                    ? 'var(--md-primary)'
-                    : 'var(--md-outline)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="w-5 h-5 rounded-md flex items-center justify-center border shrink-0"
-              >
-                {onboarding.permissionExplainerAck && <Check className="w-3.5 h-3.5" />}
-              </div>
+              {page === PAGES.length - 1 ? 'Get Started' : 'Next'}
             </button>
-          </section>
-        )}
-
-        {step === 5 && (
-          <section className="space-y-6 py-4">
-            <div className="flex items-center gap-4">
-              <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
-              <div>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                  Siap digunakan{onboarding.nickname ? `, ${onboarding.nickname}` : ''}
-                </h1>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm mt-1">
-                  Ringkasan preferensi personalisasi Anda di NawakAi.
-                </p>
-              </div>
+          </div>
+        </section>
+      ) : (
+        <section id="setup" style={{ flex: 1, flexDirection: 'column', minHeight: 0 }}>
+          <div className="hero">
+            <h1>{t.hero}<span className="dot" /></h1>
+            <div className="peekwrap">
+              <Mascot pose="m-setup" tilt={12} exprs={setupExprs} active />
             </div>
-
-            <div
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-              }}
-              className="rounded-2xl border divide-y divide-[var(--md-divider)]"
-            >
-              <div className="p-4 flex items-center justify-between text-sm">
-                <span style={{ color: 'var(--md-on-surface-variant)' }}>Bahasa</span>
-                <span className="font-medium">
-                  {LANGUAGE_OPTIONS.find((opt) => opt.code === onboarding.language)?.name ||
-                    'Bahasa Pintar'}
-                </span>
-              </div>
-              <div className="p-4 flex items-center justify-between text-sm">
-                <span style={{ color: 'var(--md-on-surface-variant)' }}>Tema & Palet</span>
-                <span className="font-medium capitalize">
-                  {onboarding.themeMode} · {activeColorTheme.name}
-                </span>
-              </div>
-              <div className="p-4 flex items-center justify-between text-sm">
-                <span style={{ color: 'var(--md-on-surface-variant)' }}>Fokus utama</span>
-                <span className="font-medium capitalize">
-                  {onboarding.focusAreas.length > 0 ? onboarding.focusAreas.join(', ') : 'Semua ruang kerja'}
-                </span>
-              </div>
-              <div className="p-4 flex items-center justify-between text-sm">
-                <span style={{ color: 'var(--md-on-surface-variant)' }}>Status aplikasi</span>
-                <span style={{ color: 'var(--md-primary)' }} className="font-medium">
-                  Siap digunakan
-                </span>
-              </div>
+          </div>
+          <div className="sheet">
+            <div className="progress">
+              <i className="on" /><i className={step >= 1 ? 'on' : ''} />
             </div>
-          </section>
-        )}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-
-      {/* Bottom Action Bar */}
-      {step > 0 && (
-        <footer className="w-full max-w-2xl mx-auto px-4 sm:px-6 pb-8 pt-3 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={goBack}
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-              color: 'var(--md-on-surface)',
-            }}
-            className="min-h-[48px] px-5 rounded-2xl border text-sm font-medium m3-transition m3-pressable nawak-row-interactive"
-          >
-            Kembali
-          </button>
-          <button
-            type="button"
-            onClick={goNext}
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
-            }}
-            className="min-h-[48px] flex-1 sm:flex-initial sm:min-w-[200px] px-6 rounded-2xl text-sm font-medium inline-flex items-center justify-center gap-2 m3-transition m3-pressable hover:opacity-95 shadow-sm"
-          >
-            {step === totalSteps - 1 ? 'Masuk ke NawakAi' : 'Lanjut'}
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </footer>
-      )}
-
-      {/* How it works sheet */}
-      <AnimatePresence>
-        {showHowItWorks && (
-          <motion.div
-            key="how-it-works-backdrop"
-            initial={reducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowHowItWorks(false);
-            }}
-            style={{ backgroundColor: 'var(--md-scrim)' }}
-            className="fixed inset-0 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-          >
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 space-y-4 shadow-2xl"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
-                  <h2 className="font-display font-bold text-lg">Cara kerja NawakAi</h2>
+            {step === 0 ? (
+              <div className="step show">
+                <h2>{t.langH}</h2>
+                <p className="sub">{t.langSub}</p>
+                <div className="opts">
+                  {LANGUAGE_OPTIONS.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      className={`opt${l.code === lang ? ' on' : ''}`}
+                      onClick={() => pickLang(l.code)}
+                    >
+                      <span className="badge">{l.badge}</span>
+                      <span style={{ minWidth: 0 }}><b>{l.name}</b><small>{l.nativeName}</small></span>
+                      <span className="tick">{l.code === lang ? '✓' : ''}</span>
+                    </button>
+                  ))}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowHowItWorks(false)}
-                  aria-label="Tutup"
-                  className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center m3-transition nawak-row-interactive"
-                >
-                  <X className="w-5 h-5" />
-                </button>
               </div>
-              <ol
-                style={{ color: 'var(--md-on-surface-variant)' }}
-                className="space-y-3 text-sm leading-relaxed"
-              >
-                <li>
-                  <strong style={{ color: 'var(--md-on-surface)' }}>
-                    1. Sampaikan tujuan lewat teks atau suara:
-                  </strong>{' '}
-                  Sistem menganalisis intent dan menjelaskan ruang kerja yang cocok sebelum dijalankan.
-                </li>
-                <li>
-                  <strong style={{ color: 'var(--md-on-surface)' }}>
-                    2. Konteks tugas tetap terhubung:
-                  </strong>{' '}
-                  Pekerjaan yang dimulai di NawakVoice dapat langsung dilanjutkan di Ngobrol atau Studio.
-                </li>
-                <li>
-                  <strong style={{ color: 'var(--md-on-surface)' }}>
-                    3. Kontrol penuh di tangan Anda:
-                  </strong>{' '}
-                  Anda bisa mengubah tujuan workspace secara manual, dan aksi berisiko tinggi selalu meminta konfirmasi.
-                </li>
-              </ol>
-              <button
-                type="button"
-                onClick={() => setShowHowItWorks(false)}
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="w-full min-h-[48px] rounded-2xl text-sm font-medium m3-transition m3-pressable hover:opacity-95"
-              >
-                Mengerti
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            ) : (
+              <div className="step show">
+                <h2>{t.colH}</h2>
+                <p className="sub">{t.colSub}</p>
+                <PaletteSelectionCards
+                  selectedId={paletteId}
+                  onSelect={pickPalette}
+                  isEn={lang === 'en'}
+                />
+              </div>
+            )}
+          </div>
+          <div className="bar">
+            <button
+              className="back show"
+              type="button"
+              onClick={() => {
+                if (step > 0) {
+                  setStep(0);
+                  setSetupExprs(['curiousUp', 'happy']);
+                } else {
+                  setPhase('show');
+                  go(PAGES.length - 1);
+                }
+              }}
+            >
+              Back
+            </button>
+            <button
+              className={`next${step === 1 ? ' start' : ''}`}
+              type="button"
+              onClick={() => {
+                if (step < 1) {
+                  setStep(1);
+                  setSetupExprs(['excited', 'surprised', 'blissful']);
+                } else {
+                  finish();
+                }
+              }}
+            >
+              {step === 1 ? t.start : t.next}
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

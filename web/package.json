@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/__tests__/reasoningAndRouting.test.ts src/__tests__/entryFlow.test.ts src/__tests__/authSession.test.ts src/__tests__/onboardingSync.test.ts src/__tests__/loginFlow.test.ts",
+    "test": "tsx --test src/__tests__/reasoningAndRouting.test.ts src/__tests__/entryFlow.test.ts src/__tests__/authSession.test.ts src/__tests__/onboardingSync.test.ts src/__tests__/loginFlow.test.ts src/__tests__/onboardingFlow.test.ts",
     "cap:sync": "npm run build && npx cap sync android",
     "sync:prompts": "tsx ../server/scripts/syncPromptsCsv.ts",
     "backtest": "tsx ../server/scripts/runBacktest.ts"

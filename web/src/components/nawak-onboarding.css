@@ -1,0 +1,423 @@
+/* Onboarding NawakAi — port persis preview ACC Ferry 2026-12-25
+   (zip onboarding-nawakai-final). CSS preview di-scope .nawak-ob;
+   kartu warna memakai PaletteSelectionCards (CSS global langkah 2). */
+.nawak-ob{--bg1:#2B060E;--bg2:#6E0F22;--bg3:#9E1B32;--accent:#FF8FAB;--on:#2B060E;--spring:cubic-bezier(.34,1.45,.4,1);--emph:cubic-bezier(.2,0,0,1);
+ font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#fff;overflow:hidden;position:relative;
+ height:100%;min-height:100dvh;display:flex;flex-direction:column;
+ background:radial-gradient(120% 60% at 50% -5%,var(--bg3),transparent 62%),linear-gradient(170deg,var(--bg1),var(--bg2) 60%,var(--bg3));
+ transition:background .7s var(--emph)}
+.nawak-ob *{box-sizing:border-box}
+.nawak-ob button{font-family:inherit}
+
+
+.nawak-ob {--bg1:#2B060E;--bg2:#6E0F22;--bg3:#9E1B32;--accent:#FF8FAB;--on:#2B060E;--spring:cubic-bezier(.34,1.45,.4,1);--emph:cubic-bezier(.2,0,0,1)}
+.nawak-ob {height:100dvh;height:100svh;display:flex;flex-direction:column;background:radial-gradient(120% 60% at 50% -5%,var(--bg3),transparent 62%),linear-gradient(170deg,var(--bg1),var(--bg2) 60%,var(--bg3));transition:background .7s var(--emph)}
+.nawak-ob .top {display:flex;justify-content:space-between;align-items:center;padding:10px 18px 2px;z-index:6;background:transparent;flex:0 0 auto}
+.nawak-ob .mode {display:flex;background:#ffffff14;border:1px solid #ffffff2b;border-radius:999px;padding:3px;backdrop-filter:blur(14px)}
+.nawak-ob .mode button {border:0;background:none;color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;cursor:pointer}
+.nawak-ob .mode button.on {background:var(--accent);color:var(--on);font-weight:800}
+.nawak-ob .skip {border:0;background:transparent;text-shadow:0 1px 8px #0008;color:#ffffffc9;font:inherit;font-weight:600;cursor:pointer}
+.nawak-ob #show {flex:1;display:flex;flex-direction:column;min-height:0}
+.nawak-ob .viewport {flex:1;min-height:0;width:100%;overflow:hidden;touch-action:pan-y;cursor:grab}.nawak-ob .track{display:flex;height:100%;width:100%;will-change:transform}
+.nawak-ob .page {flex:0 0 100%;width:100%;min-width:0;max-width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:0 20px;text-align:center;user-select:none;min-height:0}
+.nawak-ob .stage {position:relative;width:100%;max-width:360px;height:clamp(272px,43svh,344px);flex:0 0 auto;margin-top:0}
+.nawak-ob .shape {position:absolute;left:50%;top:46%;width:280px;height:280px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#ffffff2e,#ffffff08 70%,transparent);border-radius:58% 42% 55% 45%/48% 56% 44% 52%}
+.nawak-ob .page.on .shape {animation:ob-morph 7s ease-in-out infinite}
+@keyframes ob-morph{0%,100%{border-radius:58% 42% 55% 45%/48% 56% 44% 52%;rotate:0deg}50%{border-radius:44% 56% 42% 58%/56% 44% 58% 42%;rotate:14deg}}
+/* Maskot: badan resmi eyeless + mata VEKTOR ob-morph (geometri pack resmi,
+   sama seperti splash final/login) — bukan gambar ekspresi yang digerakkan */
+.nawak-ob .mascot {position:absolute;z-index:6;aspect-ratio:800/765;transform-origin:50% 92%;filter:drop-shadow(0 16px 24px #000a);will-change:transform;pointer-events:none}
+.nawak-ob .mascot .body {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.nawak-ob .mascot .eye-svg {position:absolute;left:22.7635%;top:26.6667%;width:56.4216%;height:41.6667%;overflow:visible;will-change:transform}
+.nawak-ob .mascot .eye-morph,.nawak-ob .mascot .eye-shadow {transform-box:fill-box;transform-origin:center;will-change:transform,opacity}
+/* pose & posisi beda tiap slide */
+.nawak-ob .m-voice {left:2px;bottom:4px;width:72px}
+.nawak-ob .m-image {left:0;bottom:0;width:92px}
+.nawak-ob .m-video {right:0;top:2px;width:84px}
+.nawak-ob .m-agent {right:0;bottom:0;width:88px}
+.nawak-ob .m-setup {position:relative;width:78px;flex:0 0 auto}
+.nawak-ob .card {background:#fff;color:#191019;border-radius:26px;box-shadow:0 24px 50px #0008;text-align:left}
+.nawak-ob .pill {display:inline-flex;align-items:center;gap:7px;border-radius:999px;font-weight:700}
+.nawak-ob .page h1 {margin:7px 0 0;font-size:clamp(1.22rem,5.4vw,1.5rem);letter-spacing:-.02em;line-height:1.14;max-width:350px}
+.nawak-ob .page h1 em {font-style:normal;color:var(--accent)}
+.nawak-ob .page p {margin:6px auto 0;color:#ffffffd1;max-width:335px;font-size:12.5px;line-height:1.42}
+.nawak-ob .subs {display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:8px;max-width:352px}
+.nawak-ob .subs span {padding:5px 10px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff26;font-size:10.5px;font-weight:650;backdrop-filter:blur(8px)}
+.nawak-ob .dots {display:flex;gap:7px;justify-content:center;padding:7px 0 0;flex:0 0 auto;background:transparent}
+.nawak-ob .dots i {width:8px;height:8px;border-radius:99px;background:#ffffff38;transition:all .5s var(--spring);cursor:pointer}
+.nawak-ob .dots i.on {width:30px;background:var(--accent)}
+.nawak-ob .bar {display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;padding:8px 20px calc(10px + env(safe-area-inset-bottom));background:transparent}
+.nawak-ob .back {border:1px solid #ffffff30;background:#ffffff14;backdrop-filter:blur(14px);color:#fff;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;padding:13px 20px;visibility:hidden}
+.nawak-ob .back.show {visibility:visible}.nawak-ob .back:active{transform:scale(.94)}
+.nawak-ob .next {border:0;border-radius:999px;background:#fff;color:#141014;font:inherit;font-weight:800;font-size:15px;padding:14px 34px;cursor:pointer;box-shadow:0 14px 30px #0007}
+.nawak-ob .next:active {transform:scale(.95)}.nawak-ob .next.start{background:var(--accent);color:var(--on)}
+.nawak-ob .anim {opacity:0}.nawak-ob .page.on .anim{animation:ob-pop .7s var(--spring) both;animation-delay:var(--d,0s)}
+@keyframes ob-pop{from{opacity:0;transform:translateY(16px) scale(.95)}to{opacity:1;transform:none}}
+.nawak-ob .bubble {position:absolute;left:0;top:1%;max-width:68%;padding:11px 15px;border-radius:22px 22px 22px 8px;background:#ffffff22;border:1px solid #ffffff30;font-size:13px;text-align:left;backdrop-filter:blur(6px);z-index:3}
+.nawak-ob .mic {position:absolute;left:30%;top:36%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:38% 62% 55% 45%/50% 42% 58% 50%;background:var(--accent);color:var(--on);display:grid;place-items:center;z-index:3}
+.nawak-ob .page.on .mic {animation:ob-micp 1.6s ease-in-out infinite}
+@keyframes ob-micp{0%,100%{box-shadow:0 0 0 0 #ffffff33}50%{box-shadow:0 0 0 22px #ffffff00}}
+.nawak-ob .wave {position:absolute;left:30%;top:56%;transform:translateX(-50%);display:flex;gap:5px;align-items:center;height:42px}
+.nawak-ob .wave i {width:5px;border-radius:99px;background:#fff;height:12px}
+.nawak-ob .page.on .wave i {animation:ob-wv 1s ease-in-out infinite;animation-delay:calc(var(--i)*.09s)}
+@keyframes ob-wv{0%,100%{height:10px;opacity:.55}50%{height:40px;opacity:1}}
+.nawak-ob .voices {position:absolute;left:0;bottom:30%;display:flex;gap:6px;z-index:3}
+.nawak-ob .voices span {padding:6px 11px;border-radius:999px;background:#0006;border:1px solid #ffffff2e;font-size:11.5px;font-weight:700}
+.nawak-ob .voices span.on {background:var(--accent);color:var(--on)}
+/* kartu HASIL fitur */
+.nawak-ob .result {position:absolute;z-index:4;padding:12px 14px;display:flex;gap:11px;align-items:center;font-size:13px}
+.nawak-ob .result .ic {width:38px;height:38px;border-radius:14px 18px 14px 18px;background:var(--bg2);color:#fff;display:grid;place-items:center;flex:0 0 auto;font-size:16px}
+.nawak-ob .result small {display:block;color:#0009;font-size:11.5px;margin-top:1px}
+.nawak-ob .page.on .result {animation:ob-res 5.2s var(--spring) infinite}
+@keyframes ob-res{0%,38%{opacity:0;transform:translateY(16px) scale(.96)}52%,92%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+.nawak-ob .r-voice {left:0;bottom:1%;width:68%}
+.nawak-ob .playbar {height:5px;border-radius:99px;background:#0002;margin-top:7px;overflow:hidden;width:150px}
+.nawak-ob .playbar i {display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
+.nawak-ob .page.on .playbar i {animation:ob-pb 5.2s linear infinite}@keyframes ob-pb{0%,52%{width:0}92%,100%{width:100%}}
+
+/* Slide NawakVoice: UI ASLI app (VoiceView/VoiceOrb repo) — header menu +
+   pill gaya bicara/thinking + gear, subtitle karaoke di atas mata, mata
+   kapsul tengah, action card hasil, footer keyboard/mic/X */
+.nawak-ob .vphone {position:absolute;left:0;right:0;top:0;margin-inline:auto;width:min(58%,196px);aspect-ratio:9/15.2;max-height:100%;border-radius:34px;background:radial-gradient(120% 55% at 50% 0%,#C65D7B,transparent 65%),linear-gradient(175deg,#8E2440,#6E0F22 48%,#B98A97 130%);border:1px solid #ffffff38;box-shadow:0 26px 50px #000a;display:flex;flex-direction:column;padding:11px 13px 12px;z-index:3;text-align:center;overflow:hidden}
+.nawak-ob .vhead {display:flex;align-items:center;justify-content:space-between;color:#fff}
+.nawak-ob .vhead .vcirc {width:30px;height:30px;border-radius:50%;background:#ffffff26;border:1px solid #ffffff3d;display:grid;place-items:center;font-size:14px;flex:0 0 auto}
+.nawak-ob .vhead .vpill {background:#4A0E1C99;border:1px solid #ffffff30;color:#fff;border-radius:999px;padding:5px 10px;font-size:10px;font-weight:700;white-space:nowrap}
+.nawak-ob .vhead .vpill i {display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px}
+.nawak-ob .vkamu {margin-top:7px;font-size:10px;font-weight:700;letter-spacing:.28em;color:#ffffffd9}
+.nawak-ob .vsub {position:relative;min-height:56px;margin-top:2px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;z-index:2}
+.nawak-ob .vsub .vsmall {display:block;font-size:10px;color:#ffffffa8;font-weight:600}
+.nawak-ob .vsub .vsmall b {letter-spacing:.18em;font-size:9px;margin-right:6px}
+.nawak-ob .vsub .vbig {position:absolute;left:0;right:0;top:17px;font-size:15.5px;font-weight:800;letter-spacing:-.02em;line-height:1.15;opacity:0}
+.nawak-ob .page.on .vsub .vbig {animation:ob-vphrase 7.2s ease-in-out infinite}
+.nawak-ob .page.on .vsub .vbig:nth-of-type(3) {animation-delay:2.4s}.nawak-ob .page.on .vsub .vbig:nth-of-type(4){animation-delay:4.8s}
+@keyframes ob-vphrase{0%{opacity:0;transform:translateY(7px)}5%,29%{opacity:1;transform:none}35%,100%{opacity:0;transform:translateY(-5px)}}
+.nawak-ob .veyes {position:relative;display:flex;justify-content:center;gap:26px;margin-top:6px;height:52px;flex:0 0 auto}
+.nawak-ob .veyes:before {content:"";position:absolute;left:50%;top:50%;width:112px;height:112px;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #ffffff2e;box-shadow:0 0 0 14px #ffffff08}
+.nawak-ob .veyes i {position:relative;width:26px;height:52px;border-radius:99px;background:#fff;transform-origin:center;box-shadow:0 14px 30px #0005}
+.nawak-ob .page.on .veyes i {animation:ob-veye 7.2s ease-in-out infinite}
+.nawak-ob .page.on .veyes i:nth-child(2) {animation-delay:.12s}
+@keyframes ob-veye{0%,16%{transform:rotate(10deg) scale(1,1)}19%,22%{transform:rotate(10deg) scale(1,.07)}26%,44%{transform:rotate(6deg) scale(.96,1.06) translateY(-2px)}52%,68%{transform:rotate(12deg) scale(1.06,.32) translateY(8px)}74%,77%{transform:rotate(10deg) scale(1,.07)}82%,100%{transform:rotate(10deg) scale(1,1)}}
+.nawak-ob .vthink {position:absolute;right:4%;top:-10px;width:27px;height:27px;border-radius:50%;background:var(--accent);color:var(--on);display:grid;place-items:center;font-size:14px;opacity:0;box-shadow:0 10px 22px #0008;z-index:2}
+.nawak-ob .page.on .vthink {animation:ob-vthink 7.2s ease-in-out infinite}
+@keyframes ob-vthink{0%,30%{opacity:0;transform:translateY(8px) scale(.6)}38%,58%{opacity:1;transform:none}66%,100%{opacity:0;transform:translateY(-6px) scale(.7)}}
+.nawak-ob .vcard {margin-top:auto;flex:0 0 auto;display:flex;gap:9px;align-items:center;text-align:left;background:#ffffff1f;border:1px solid #ffffff30;border-radius:16px;padding:8px 11px;font-size:11.5px;opacity:0;backdrop-filter:blur(6px)}
+.nawak-ob .vcard .ic {width:26px;height:26px;border-radius:9px;background:var(--accent);color:var(--on);display:grid;place-items:center;font-size:13px;flex:0 0 auto}
+.nawak-ob .vcard small {display:block;color:#ffffffb8;font-size:10px}
+.nawak-ob .page.on .vcard {animation:ob-vcard 7.2s var(--spring) infinite}
+@keyframes ob-vcard{0%,56%{opacity:0;transform:translateY(12px) scale(.96)}66%,94%{opacity:1;transform:none}100%{opacity:0}}
+.nawak-ob .vfoot {position:relative;display:flex;align-items:center;justify-content:center;gap:24px;margin-top:8px;flex:0 0 auto}
+.nawak-ob .vfoot .side {width:34px;height:34px;border-radius:50%;background:#ffffff2b;border:1px solid #ffffff3d;color:#fff;display:grid;place-items:center;font-size:15px}
+.nawak-ob .vfoot .vmic {position:relative;width:48px;height:48px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9E1B32,#4A0E1C);color:#fff;display:grid;place-items:center;box-shadow:0 14px 30px #0007}
+.nawak-ob .vfoot .vmic:before,.nawak-ob .vfoot .vmic:after {content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #ffffff55;opacity:.5}
+.nawak-ob .page.on .vmic:before {animation:ob-halo 1.5s ease-out infinite}.nawak-ob .page.on .vmic:after{animation:ob-halo 1.5s .75s ease-out infinite}
+@keyframes ob-halo{from{transform:scale(1);opacity:.5}to{transform:scale(1.65);opacity:0}}
+.nawak-ob .canvas {position:absolute;right:2%;top:0;width:54%;max-height:82%;aspect-ratio:3/4;border-radius:28px 36px 28px 36px;overflow:hidden;box-shadow:0 26px 50px #0009;background:linear-gradient(160deg,#1b2a52,#6E0F22 55%,#E8C476)}
+.nawak-ob .canvas .art {position:absolute;inset:0}.nawak-ob .canvas .art svg{width:100%;height:100%;display:block}
+.nawak-ob .canvas .promptbar {position:absolute;left:8px;right:8px;bottom:8px;background:#0a0a0cb8;color:#fff;border-radius:999px;padding:6px 11px;font-size:10px;font-weight:650;backdrop-filter:blur(6px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nawak-ob .canvas .scan {position:absolute;left:0;right:0;height:44px;background:linear-gradient(#fff0,#ffffff55,#fff0)}
+.nawak-ob .page.on .canvas .scan {animation:ob-scan 3.6s ease-in-out infinite}@keyframes ob-scan{0%{top:-15%}55%,100%{top:105%}}
+.nawak-ob .tag {position:absolute;background:#fff;color:#191019;padding:7px 12px;font-size:11.5px;box-shadow:0 12px 26px #0007;z-index:4}
+.nawak-ob .r-image {right:0;bottom:0;width:62%}
+.nawak-ob .film {position:absolute;left:0;top:0;width:70%;border-radius:26px;overflow:hidden;box-shadow:0 26px 50px #0009;background:#0c0c10}
+.nawak-ob .film .screen {aspect-ratio:16/10;position:relative;background:linear-gradient(150deg,#27425D,#6E0F22 60%,#E8C476)}
+.nawak-ob .film .screen svg {position:absolute;inset:0;width:100%;height:100%}
+.nawak-ob .film .screen:after {content:"▶";z-index:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;background:#ffffffee;color:#191019;display:grid;place-items:center;font-size:15px;padding-left:3px}
+.nawak-ob .page.on .film .screen {background-size:180% 180%;animation:ob-pan 5s ease-in-out infinite}
+@keyframes ob-pan{0%,100%{background-position:0% 40%}50%{background-position:100% 60%}}
+.nawak-ob .film .strip {display:flex;gap:5px;padding:8px}.nawak-ob .film .strip i{flex:1;height:34px;border-radius:8px;overflow:hidden;position:relative;border:2px solid transparent}.nawak-ob .film .strip i svg{width:100%;height:100%;display:block}.nawak-ob .film .strip i b{position:absolute;left:4px;bottom:2px;font-size:8px;color:#fff;text-shadow:0 1px 4px #000}
+.nawak-ob .page.on .film .strip i {animation:ob-frame 3.2s ease-in-out infinite;animation-delay:calc(var(--i)*.4s)}
+@keyframes ob-frame{0%,100%{opacity:.55;border-color:transparent}50%{opacity:1;border-color:var(--accent)}}
+.nawak-ob .film .tl {height:5px;background:#ffffff26;margin:0 10px 11px;border-radius:99px;overflow:hidden}
+.nawak-ob .film .tl i {display:block;height:100%;background:var(--accent);border-radius:99px}
+.nawak-ob .page.on .film .tl i {animation:ob-tl 5s linear infinite}@keyframes ob-tl{from{width:4%}to{width:100%}}
+.nawak-ob .r-video {left:0;bottom:0;width:68%}
+.nawak-ob .film .tc {position:absolute;right:8px;bottom:8px;z-index:2;background:#0a0a0cb8;color:#fff;border-radius:999px;padding:4px 9px;font-size:10px;font-weight:700}
+.nawak-ob .steps {position:absolute;left:0;top:0;width:68%;padding:12px 14px}
+.nawak-ob .steps .row {display:flex;gap:10px;align-items:center;padding:6.5px 0;font-size:13px;color:#000a}
+.nawak-ob .steps .tick {width:22px;height:22px;border-radius:9px 13px 9px 13px;background:#eee;color:transparent;display:grid;place-items:center;font-size:11px;flex:0 0 auto}
+.nawak-ob .page.on .steps .row {animation:ob-rowin 5.4s both;animation-delay:calc(var(--i)*.8s)}
+.nawak-ob .page.on .steps .tick {animation:ob-tick 5.4s both;animation-delay:calc(var(--i)*.8s + .4s)}
+@keyframes ob-rowin{0%{opacity:.25}12%,92%{opacity:1}100%{opacity:.25}}
+@keyframes ob-tick{0%,8%{background:#eee;color:transparent}16%,92%{background:var(--accent);color:var(--on)}100%{background:#eee;color:transparent}}
+.nawak-ob .r-agent {left:0;bottom:2%;width:64%}
+.nawak-ob #setup {display:none;flex:1;flex-direction:column;min-height:0}
+.nawak-ob #setup.show {display:flex;animation:ob-in .55s var(--spring)}
+@keyframes ob-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.nawak-ob .hero {position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:10px 22px 6px}
+.nawak-ob .hero h1 {margin:0;font-size:clamp(1.6rem,7vw,2.1rem);letter-spacing:-.02em}
+.nawak-ob .hero h1 .dot {display:inline-block;width:.4em;height:.4em;border-radius:50%;background:var(--accent);margin-left:.12em}
+.nawak-ob .peekwrap {position:relative}
+.nawak-ob .sheet {flex:1;background:#0a0a0c;border-radius:36px 36px 0 0;padding:20px 22px calc(14px + env(safe-area-inset-bottom));overflow-y:auto;box-shadow:0 -18px 50px #0009}
+.nawak-ob .progress {display:flex;gap:6px;margin:0 0 18px}.nawak-ob .progress i{height:5px;flex:1;border-radius:99px;background:#ffffff26}.nawak-ob .progress i.on{background:var(--accent)}
+.nawak-ob h2 {margin:0 0 6px;font-size:25px;letter-spacing:-.02em}.nawak-ob .sub{margin:0 0 16px;color:#ffffffa8;font-size:14px;line-height:1.5}
+.nawak-ob .opts {display:grid;grid-template-columns:1fr 1fr;gap:10px}.nawak-ob .opts .opt:first-child{grid-column:1/-1}
+.nawak-ob .opt {display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #ffffff24;background:#1c1c20;color:#fff;border-radius:16px;padding:14px;font:inherit;cursor:pointer;min-width:0}
+.nawak-ob .opt .badge {display:none;background:#ffffff14;display:grid;place-items:center;font-weight:800;font-size:12px;flex:0 0 auto}
+.nawak-ob .opt small {display:block;color:#ffffff99;font-size:11.5px;margin-top:2px}
+.nawak-ob .opt .tick {margin-left:auto;width:20px;height:20px;border-radius:50%;border:2px solid #ffffff40;display:grid;place-items:center;font-size:13px;flex:0 0 auto}
+.nawak-ob .opt.on {border-color:var(--accent);border-width:2px;background:color-mix(in srgb,var(--accent) 26%,#1c1c20)}.nawak-ob .opt.on .badge{background:var(--accent);color:var(--on)}
+.nawak-ob .opt.on .tick {background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:800}
+.nawak-ob .swatches {display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;border:1px solid #ffffff24;background:#1c1c20;border-radius:16px;padding:16px 12px}
+.nawak-ob .swatch {border:0;background:none;color:#fff;text-align:center;font:inherit;font-weight:600;font-size:10.5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;min-width:0}
+.nawak-ob .swatch small {display:none}.nawak-ob .swatch .dotc{width:44px;height:44px;border-radius:50%;flex:0 0 auto}.nawak-ob .swatch span{line-height:1.25}
+.nawak-ob .swatch.on .dotc {box-shadow:0 0 0 3px #0a0a0c,0 0 0 5.5px var(--accent)}
+.nawak-ob .step {display:none;animation:ob-in .5s var(--spring)}.nawak-ob .step.show{display:block}
+.nawak-ob .msg {margin:16px 0 0;padding:14px 16px;border-radius:20px;background:#ffffff12;color:#ffffffd9;font-size:14px;line-height:1.5;display:none}.nawak-ob .msg.show{display:block}
+.nawak-ob .expr {display:none;position:fixed;left:12px;top:56px;font-size:11px;color:#ffffff77;z-index:9;pointer-events:none}
+
+/* Hasil hyper-realistis Image/Video */
+.nawak-ob .canvas .art img,.nawak-ob .film .screen>img {width:100%;height:100%;object-fit:cover;display:block}
+.nawak-ob .page.on .canvas .art img {animation:ob-kenburns 7s ease-in-out infinite alternate}
+@keyframes ob-kenburns{from{transform:scale(1.02)}to{transform:scale(1.13) translateY(-2%)}}
+.nawak-ob .film .screen {overflow:hidden}
+.nawak-ob .page.on .film .screen>img {animation:ob-vidpan 7s ease-in-out infinite alternate}
+@keyframes ob-vidpan{from{transform:scale(1.08) translateX(1.5%)}to{transform:scale(1.18) translateX(-2%)}}
+.nawak-ob .film .strip i img {width:100%;height:100%;object-fit:cover;display:block}
+.nawak-ob .film .strip i:nth-child(1) img {object-position:18% 50%}.nawak-ob .film .strip i:nth-child(2) img{object-position:38% 42%}
+.nawak-ob .film .strip i:nth-child(3) img {object-position:50% 50%}.nawak-ob .film .strip i:nth-child(4) img{object-position:66% 38%}
+.nawak-ob .film .strip i:nth-child(5) img {object-position:84% 55%}
+/* Agent: workflow + pemilihan jalur sistem NawakAi */
+.nawak-ob .flow {position:absolute;left:0;top:0;width:72%;padding:12px 14px;text-align:left}
+.nawak-ob .flow .ask {font-size:12px;font-weight:750;background:#6E0F2214;border-radius:12px;padding:7px 10px;margin-bottom:9px}
+.nawak-ob .flow .node {display:flex;align-items:center;gap:8px;font-size:12px;color:#000b;padding:3.5px 0;position:relative}
+.nawak-ob .flow .node:before {content:"";width:9px;height:9px;border-radius:50%;background:#ddd;flex:0 0 auto;z-index:1}
+.nawak-ob .flow .node:after {content:"";position:absolute;left:4px;top:18px;width:1.5px;height:14px;background:#0002}
+.nawak-ob .flow .node:last-of-type:after {display:none}
+.nawak-ob .flow .paths {display:flex;gap:5px;margin:5px 0 5px 17px}
+.nawak-ob .flow .paths span {display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:750;padding:5px 8px;border-radius:999px;background:#eee;color:#0008;border:1.5px solid transparent}
+.nawak-ob .page.on .flow .node {animation:ob-nodein 7.2s both;animation-delay:calc(var(--i)*1.05s)}
+@keyframes ob-nodein{0%{opacity:.3}10%,94%{opacity:1}100%{opacity:.3}}
+.nawak-ob .page.on .flow .node:before {animation:ob-nodedot 7.2s both;animation-delay:calc(var(--i)*1.05s)}
+@keyframes ob-nodedot{0%,6%{background:#ddd;box-shadow:none}14%,94%{background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 30%,transparent)}100%{background:#ddd;box-shadow:none}}
+.nawak-ob .page.on .flow .paths .chosen {animation:ob-chosen 7.2s both;animation-delay:1.15s}
+@keyframes ob-chosen{0%,8%{background:#eee;color:#0008;border-color:transparent}18%,94%{background:var(--bg2);color:#fff;border-color:var(--accent);transform:scale(1.07)}100%{background:#eee;color:#0008}}
+.nawak-ob .flow .why {font-size:10.5px;color:#0009;margin-left:17px}
+
+/* Ikon Material Symbols (SVG inline) + bentuk M3 Expressive konsisten */
+.nawak-ob .ms {display:inline-grid;place-items:center;line-height:0}.nawak-ob .ms svg{width:1.15em;height:1.15em;fill:currentColor}
+.nawak-ob .result .ic {border-radius:38% 62% 55% 45%/48% 42% 58% 52%}
+.nawak-ob .card {border-radius:28px}.nawak-ob .canvas{border-radius:28px}.nawak-ob .film{border-radius:28px}
+.nawak-ob .playbtn {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:#fffffff2;color:#191019;display:grid;place-items:center;z-index:2;box-shadow:0 12px 28px #0007}
+.nawak-ob .playbtn svg {width:24px;height:24px;fill:currentColor;margin-left:2px}
+.nawak-ob .film .screen:after {content:none}
+/* Thought bubble maskot: gelembung pikiran, bukan tag statis */
+.nawak-ob .thought {position:absolute;z-index:7;color:#241019;pointer-events:none}
+.nawak-ob .thought .cloud {position:relative;display:flex;align-items:center;gap:6px;background:#fff;border-radius:58% 42% 55% 45%/62% 58% 42% 38%;padding:11px 15px;font-size:11.5px;font-weight:800;box-shadow:0 14px 30px #0008;white-space:nowrap}
+.nawak-ob .thought .cloud .ms {color:var(--bg2);font-size:16px}
+.nawak-ob .thought i {position:absolute;background:#fff;border-radius:50%;box-shadow:0 8px 18px #0006}
+.nawak-ob .thought .t1 {width:13px;height:13px}.nawak-ob .thought .t2{width:8px;height:8px}
+.nawak-ob .th-image {left:6px;bottom:100px}.nawak-ob .th-image .t1{left:2px;bottom:-13px}.nawak-ob .th-image .t2{left:-7px;bottom:-24px}
+.nawak-ob .th-video {right:4px;top:90px}.nawak-ob .th-video .t1{right:4px;top:-13px}.nawak-ob .th-video .t2{right:-5px;top:-24px}
+.nawak-ob .page.on .thought {animation:ob-thinkpop 5.6s var(--spring) infinite}
+.nawak-ob .page.on .thought .t1 {animation:ob-thinkdot 5.6s var(--spring) infinite}
+.nawak-ob .page.on .thought .t2 {animation:ob-thinkdot 5.6s var(--spring) infinite;animation-delay:.12s}
+@keyframes ob-thinkpop{0%,8%{opacity:0;transform:translateY(10px) scale(.7)}20%,86%{opacity:1;transform:translateY(0) scale(1)}94%,100%{opacity:0;transform:translateY(-6px) scale(.85)}}
+@keyframes ob-thinkdot{0%,4%{opacity:0;transform:scale(.4)}16%,86%{opacity:1;transform:scale(1)}94%,100%{opacity:0}}
+@media (max-height:700px){.stage{height:clamp(248px,40svh,300px)}.nawak-ob .page p{display:none}.nawak-ob .subs span{font-size:10px;padding:4px 9px}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+
+/* === Polish 2026-12-25 11:58 (screenshot Ferry): bubble ala NawakVoice,
+   ikon seragam, mockup utuh tanpa crop ===
+   Crop bawah: 100svh = viewport perangkat, lebih tinggi dari area
+   preview yang benar-benar terlihat (chrome browser + bar bawah app),
+   jadi Back/Next terdorong keluar. Pakai yang lebih kecil antara
+   container (100%) dan dvh, stage fleksibel mengisi sisa ruang. */
+.nawak-ob {height:min(100dvh,100%)}
+.nawak-ob .top {padding:8px 18px 0}
+.nawak-ob .page {justify-content:center;padding:0 18px}
+.nawak-ob .stage {flex:1 1 auto;min-height:228px;max-height:384px;height:auto}
+.nawak-ob .page h1 {font-size:clamp(1.14rem,5vw,1.38rem);margin-top:6px}
+.nawak-ob .page p {font-size:12px;margin-top:5px}
+.nawak-ob .subs {margin-top:7px;gap:5px}
+.nawak-ob .subs span {font-size:10px;padding:4px 9px}
+.nawak-ob .dots {padding:5px 0 0}
+.nawak-ob .bar {padding:6px 20px calc(12px + env(safe-area-inset-bottom))}
+.nawak-ob .back {padding:11px 18px}.nawak-ob .next{padding:12px 30px}
+/* demo mengikuti tinggi stage, tidak meluber ke judul */
+.nawak-ob .vphone {height:min(100%,332px);width:auto;aspect-ratio:9/15.2;padding:10px 12px 11px}
+.nawak-ob .vsub {min-height:50px}.nawak-ob .veyes{height:46px;margin-top:4px}
+.nawak-ob .veyes i {width:24px;height:46px}
+.nawak-ob .vfoot {gap:20px;margin-top:7px}
+.nawak-ob .canvas {height:min(88%,268px);width:auto;aspect-ratio:3/4}
+.nawak-ob .sheet {min-height:0}
+/* Agent: pill jalur muat di dalam kartu */
+.nawak-ob .flow {width:80%;padding:11px 13px}
+.nawak-ob .flow .paths {flex-wrap:nowrap;gap:4px;margin-left:17px}
+.nawak-ob .flow .paths span {white-space:nowrap;font-size:9.5px;padding:4px 7px 4px 4px;gap:5px}
+@keyframes ob-chosen{0%,8%{background:#eee;color:#0008;border-color:transparent}18%,94%{background:var(--bg2);color:#fff;border-color:var(--accent)}100%{background:#eee;color:#0008}}
+/* --- Sistem ikon seragam: satu bentuk squircle untuk kartu hasil,
+   lingkaran untuk kontrol/bubble; ikon selalu di tengah, ukuran optik sama --- */
+.nawak-ob .ms {flex:0 0 auto;width:1.2em;height:1.2em;aspect-ratio:1}
+.nawak-ob .ms svg {width:100%;height:100%;display:block}
+.nawak-ob .result .ic {width:40px;height:40px;border-radius:14px;font-size:17px}
+.nawak-ob .vcard .ic {width:32px;height:32px;border-radius:11px;font-size:14px}
+.nawak-ob .vhead .vcirc,.nawak-ob .vfoot .side {width:32px;height:32px;border-radius:50%;font-size:14px}
+.nawak-ob .vfoot .vmic {width:46px;height:46px}
+.nawak-ob .vfoot .vmic svg {width:24px;height:24px}
+.nawak-ob .playbtn {width:48px;height:48px}
+.nawak-ob .flow .paths .ms {width:19px;height:19px;border-radius:50%;background:#00000014;padding:3.5px}
+.nawak-ob .flow .paths .chosen .ms {background:#ffffff33}
+.nawak-ob .opt .badge {width:40px;height:40px;border-radius:12px;font-size:11px}
+.nawak-ob .opt .tick {width:22px;height:22px}
+.nawak-ob .steps .tick {border-radius:8px}
+/* --- Thought bubble ala NawakVoice app: lingkaran aksen kecil di samping
+   kepala maskot + satu titik ekor, ikon di tengah (bukan oval teks) --- */
+.nawak-ob .thought .cloud {width:46px;height:46px;border-radius:50%;padding:0;display:grid;place-items:center;
+ background:var(--accent);color:var(--on);border:2px solid #ffffff45;
+ box-shadow:0 12px 26px #0009;font-size:19px}
+.nawak-ob .thought .cloud .ms {color:var(--on)}
+.nawak-ob .thought i {background:var(--accent);border:1.5px solid #ffffff45;box-shadow:0 6px 14px #0007}
+.nawak-ob .thought .t1 {width:11px;height:11px}
+.nawak-ob .th-image {left:80px;bottom:84px}
+.nawak-ob .th-image .t1 {left:-15px;bottom:-3px;top:auto;right:auto}
+.nawak-ob .th-video {right:16px;top:92px}
+.nawak-ob .th-video .t1 {right:17px;top:-15px;left:auto;bottom:auto}
+.nawak-ob .vthink {width:30px;height:30px;font-size:14px;border:2px solid #ffffff45}
+@media (max-height:700px){.stage{min-height:208px}.nawak-ob .page p{display:none}}
+@media (max-width:380px){.flow{width:88%}.nawak-ob .flow .paths{margin-left:0}.nawak-ob .flow .paths span{font-size:9px}
+.nawak-ob .flow .paths .ms {width:17px;height:17px;padding:3px}.nawak-ob .th-image{left:68px;bottom:78px}}
+
+
+/* === Revisi 2026-12-25 12:05 (Ferry) === */
+/* 1 Voice: zona subtitle lega & rapi, jelas di atas mata, tidak menyentuh */
+.nawak-ob .vkamu {margin-top:6px;font-size:9px;letter-spacing:.34em}
+.nawak-ob .vsub {min-height:70px;margin-top:3px;padding:0 2px}
+.nawak-ob .vsub .vsmall {font-size:9px;line-height:1.35;white-space:nowrap}
+.nawak-ob .vsub .vbig {top:20px;padding:0 3px;font-size:14.5px;line-height:1.28;letter-spacing:-.01em;text-wrap:balance}
+.nawak-ob .veyes {height:44px;margin-top:12px;gap:24px}
+.nawak-ob .veyes:before {width:98px;height:98px;box-shadow:0 0 0 12px #ffffff07}
+.nawak-ob .veyes i {width:23px;height:44px}
+.nawak-ob .vcard {padding:7px 10px}
+.nawak-ob .vthink {background:#fffffff2;color:#3a1420;border:1px solid #ffffff90}
+/* 2 Image: blur -> perlahan jelas (reveal), tahan jernih, lalu loop */
+.nawak-ob .page.on .canvas .art img {animation:ob-deblur 7s ease-in-out infinite;will-change:filter,transform}
+@keyframes ob-deblur{
+ 0%{filter:blur(24px) saturate(.65) brightness(.9);transform:scale(1.22)}
+ 18%{filter:blur(13px) saturate(.8);transform:scale(1.16)}
+ 38%{filter:blur(4px) saturate(.95);transform:scale(1.09)}
+ 52%,88%{filter:blur(0) saturate(1.05);transform:scale(1.04)}
+ 96%,100%{filter:blur(24px) saturate(.65) brightness(.9);transform:scale(1.22)}}
+.nawak-ob .page.on .canvas .scan {animation:ob-scan 7s ease-in-out infinite}
+@keyframes ob-scan{0%{top:-15%;opacity:0}12%{opacity:1}52%,100%{top:105%;opacity:0}}
+.nawak-ob .page.on .r-image {animation:ob-res 7s var(--spring) infinite}
+/* 3 Video: bergerak mengikuti 5 adegan storyboard, sinkron strip+timeline */
+.nawak-ob .page.on .film .screen>img {animation:ob-scenes 10s ease-in-out infinite;will-change:transform}
+@keyframes ob-scenes{
+ 0%,16%{transform:scale(1.22) translate(4%,2%)}      /* adegan 1: wide planet */
+ 20%,36%{transform:scale(1.34) translate(1%,0)}       /* 2: mendekat */
+ 40%,56%{transform:scale(1.42) translate(-3%,-1%)}   /* 3: wajah/helm */
+ 60%,76%{transform:scale(1.3) translate(-5%,2%)}      /* 4: berjalan ke kamera */
+ 80%,96%{transform:scale(1.18) translate(-2%,3%)}    /* 5: wide matahari terbit */
+ 100%{transform:scale(1.22) translate(4%,2%)}}
+.nawak-ob .page.on .film .strip i {animation:ob-frame 10s ease-in-out infinite;animation-delay:calc(var(--i)*2s)}
+@keyframes ob-frame{0%,18%{opacity:1;border-color:#fff;transform:translateY(-2px)}22%,100%{opacity:.5;border-color:transparent;transform:none}}
+.nawak-ob .page.on .film .tl i {animation:ob-tl 10s linear infinite}
+.nawak-ob .page.on .playbtn {animation:ob-playfade 10s ease-in-out infinite}
+@keyframes ob-playfade{0%,7%{opacity:1;transform:translate(-50%,-50%) scale(1)}13%,93%{opacity:0;transform:translate(-50%,-50%) scale(.8)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+/* 4 Setup: sheet mentok bawah, hanya tombol transparan di atasnya */
+.nawak-ob #setup {position:relative}
+.nawak-ob #setup .sheet {flex:1 1 auto;min-height:0;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+.nawak-ob #setup .bar {position:absolute;left:0;right:0;bottom:0;z-index:5;background:transparent}
+.nawak-ob #setup .back,.nawak-ob #setup .next {background:#ffffff14;border:1px solid #ffffff38;color:#fff;backdrop-filter:blur(16px);box-shadow:none}
+.nawak-ob #setup .next.start {background:#ffffff26;border-color:#ffffff55;color:#fff}
+/* 5 Bubble permintaan natural dari maskot (putih/kaca, tanpa warna aksen) */
+.nawak-ob .ask-bubble {position:absolute;z-index:8;max-width:132px;background:#fffffff5;color:#2a121c;
+ border:1px solid #ffffff;border-radius:18px;padding:9px 12px;font-size:11.5px;font-weight:700;
+ line-height:1.35;text-align:left;box-shadow:0 14px 30px #0007;pointer-events:none;backdrop-filter:blur(8px)}
+.nawak-ob .ask-bubble:after {content:"";position:absolute;width:12px;height:12px;background:#fffffff5;
+ border-right:1px solid #ffffff;border-bottom:1px solid #ffffff;transform:rotate(45deg)}
+/* Posisi bubble diaudit per slide (12:08): selalu di atas/samping KEPALA
+   maskot, ekor menunjuk sisi atas kepala — bukan di bawah badan. */
+.nawak-ob .ab-voice {left:0;bottom:86px;max-width:104px;border-bottom-left-radius:6px}
+.nawak-ob .ab-voice:after {left:28px;bottom:-6px}
+.nawak-ob .ab-image {left:6px;bottom:102px;max-width:118px;border-bottom-left-radius:6px}
+.nawak-ob .ab-image:after {left:32px;bottom:-6px}
+/* Video: maskot digeser turun agar bubble muat di atas kepalanya;
+   bubble tidak lagi menutupi timecode di kanan bawah ob-frame. */
+.nawak-ob .m-video {top:68px}
+.nawak-ob .ab-video {right:2px;top:2px;max-width:118px;border-bottom-right-radius:6px}
+.nawak-ob .ab-video:after {right:32px;bottom:-6px}
+.nawak-ob .ab-agent {right:44px;bottom:98px;max-width:124px;border-bottom-right-radius:6px}
+.nawak-ob .ab-agent:after {right:22px;bottom:-6px}
+.nawak-ob .page.on .ask-bubble {animation:ob-askpop 7s var(--spring) infinite}
+@keyframes ob-askpop{0%,6%{opacity:0;transform:translateY(8px) scale(.92)}
+ 14%,86%{opacity:1;transform:translateY(0) scale(1)}
+ 93%,100%{opacity:0;transform:translateY(-5px) scale(.96)}}
+@media (max-width:380px){.ab-image{left:4px}.nawak-ob .ab-agent{right:36px}.nawak-ob .ab-video{max-width:110px}.nawak-ob .ask-bubble{font-size:11px}}
+
+/* === Final polish 2026-12-25 12:12 (Ferry 90%->100%): proporsi ob-frame,
+   ikon selaras, smooth. Satu skala: stage <=360, demo <=82% lebar,
+   maskot 20-26% stage, kartu hasil <=68%, ikon wadah 40/32/19. === */
+.nawak-ob .stage {max-width:min(360px,100%)}
+.nawak-ob .page h1,.nawak-ob .page p,.nawak-ob .subs {width:100%}
+.nawak-ob .subs span {display:inline-flex;align-items:center;min-height:24px;line-height:1}
+.nawak-ob .result {gap:10px;padding:11px 13px;border-radius:22px}
+.nawak-ob .result b {font-size:12.5px;line-height:1.25}.nawak-ob .result small{line-height:1.3}
+.nawak-ob .result .ic,.nawak-ob .vcard .ic {border-radius:13px}
+.nawak-ob .vcard .ic {border-radius:10px}
+.nawak-ob .m-voice {width:clamp(64px,20%,76px)}
+.nawak-ob .m-image {width:clamp(80px,25%,94px)}
+.nawak-ob .m-video {width:clamp(76px,23%,88px);top:64px}
+.nawak-ob .m-agent {width:clamp(78px,24%,90px)}
+.nawak-ob .m-setup {width:clamp(68px,20vw,80px)}
+.nawak-ob .canvas {max-width:56%}
+.nawak-ob .film {width:72%}
+.nawak-ob .flow {width:80%}
+.nawak-ob .r-voice,.nawak-ob .r-video {width:66%}.nawak-ob .r-image{width:60%}.nawak-ob .r-agent{width:62%}
+.nawak-ob .ask-bubble {font-size:11px;padding:8px 11px;border-radius:16px}
+.nawak-ob .vhead .vcirc,.nawak-ob .vfoot .side {width:32px;height:32px}
+.nawak-ob .vfoot {gap:22px}
+.nawak-ob .flow .paths span {min-height:26px}
+.nawak-ob .opt {min-height:64px}.nawak-ob .opt .badge{width:40px;height:40px}
+.nawak-ob .swatch .dotc {width:44px;height:44px}
+.nawak-ob .dots i {height:8px}
+.nawak-ob .back,.nawak-ob .next {min-height:46px;display:inline-flex;align-items:center;justify-content:center}
+.nawak-ob .mode button {min-height:30px}.nawak-ob .skip{min-height:36px;padding:6px 2px}
+@media (max-width:380px){
+.nawak-ob .m-image {width:82px}.nawak-ob .m-agent{width:80px}.nawak-ob .m-video{width:78px}
+.nawak-ob .canvas {max-width:58%}.nawak-ob .film{width:74%}.nawak-ob .flow{width:86%}
+.nawak-ob .result {padding:10px 12px}.nawak-ob .result .ic{width:36px;height:36px;border-radius:12px}
+.nawak-ob .page h1 {font-size:1.12rem}.nawak-ob .subs span{font-size:9.5px;padding:4px 8px}
+}
+@media (prefers-reduced-motion:reduce){.page.on .ask-bubble,.page.on .thought{animation:none;opacity:1}}
+
+/* === Revisi 2026-12-25 12:17 (Ferry): Agent workflow Image+Video,
+   maskot mengintip di setup, ikon lingkaran seragam, anti-crop bawah === */
+.nawak-ob {height:var(--appH,100svh)}
+.nawak-ob .bar {padding:6px 20px calc(8px + env(safe-area-inset-bottom))}
+.nawak-ob .stage {min-height:196px}
+.nawak-ob #setup .sheet {padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.nawak-ob .flow .paths .ms,.nawak-ob .lane .lic {width:24px;height:24px;min-width:24px;max-width:24px;
+ min-height:24px;max-height:24px;flex:0 0 24px;aspect-ratio:1;border-radius:50%;
+ display:grid;place-items:center;padding:0;background:#6E0F2218;color:var(--bg2)}
+.nawak-ob .flow .paths .ms svg,.nawak-ob .lane .lic svg {width:14px;height:14px;display:block}
+.nawak-ob .flow {width:76%;padding:11px 12px}
+.nawak-ob .flow .ask {margin-bottom:7px}
+.nawak-ob .lanes {display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:6px 0 4px 17px}
+.nawak-ob .lane {background:#6E0F220d;border:1.5px solid #6E0F221f;border-radius:16px;padding:8px 9px;min-width:0}
+.nawak-ob .lane .lhead {display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:850;color:#2a121c;margin-bottom:6px;white-space:nowrap}
+.nawak-ob .lane .lstep {display:flex;align-items:center;gap:5px;font-size:9.5px;font-weight:650;color:#000a;padding:2.5px 0;white-space:nowrap}
+.nawak-ob .lane .lstep:before {content:"";width:7px;height:7px;border-radius:50%;background:#ddd;flex:0 0 7px}
+.nawak-ob .page.on .lane {animation:ob-lanein 9s ease-in-out infinite;animation-delay:var(--ld,0s)}
+@keyframes ob-lanein{0%,4%{border-color:#6E0F221f;background:#6E0F220d;transform:none}
+ 12%,44%{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,#fff);transform:translateY(-2px)}
+ 52%,100%{border-color:#6E0F221f;background:#6E0F220d;transform:none}}
+.nawak-ob .page.on .lane .lstep {animation:ob-lstepin 9s both;animation-delay:var(--d,0s)}
+@keyframes ob-lstepin{0%{opacity:.32}10%,92%{opacity:1}100%{opacity:.32}}
+.nawak-ob .page.on .lane .lstep:before {animation:ob-lstepdot 9s both;animation-delay:var(--d,0s)}
+@keyframes ob-lstepdot{0%,6%{background:#ddd;box-shadow:none}
+ 14%,92%{background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+ 100%{background:#ddd;box-shadow:none}}
+.nawak-ob .ab-agent {max-width:112px}
+@media (max-width:380px){.flow{width:86%}.nawak-ob .lanes{margin-left:0}.nawak-ob .lane .lstep{font-size:9px}}
+.nawak-ob .hero {min-height:94px;padding:10px 22px 0;align-items:flex-start}
+.nawak-ob .hero h1 {max-width:62%;position:relative;z-index:3}
+.nawak-ob .peekwrap {position:absolute;right:-12px;bottom:-36px;width:134px;height:128px;z-index:1;pointer-events:none}
+.nawak-ob .m-setup {position:absolute;right:0;bottom:0;width:134px;max-width:none}
+.nawak-ob #setup .sheet {position:relative;z-index:2}
+@media (max-width:380px){.peekwrap{width:122px;height:117px;bottom:-33px}.nawak-ob .m-setup{width:122px}.nawak-ob .hero{min-height:88px}}
+
+.nawak-ob #setup{display:flex}
+.nawak-ob .top .spacer{flex:1}
+.nawak-ob .sheet .nawak-pal-sec{margin-top:18px}
+.nawak-ob .sheet .nawak-pal-sec-official{margin-top:2px}
