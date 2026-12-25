@@ -408,6 +408,7 @@ interface AppContextValue {
   isReplayOnboarding: boolean;
   onboardingCompleted: boolean;
   entryUserId: string | null;
+  entryAuthClient: import('../services/loginFlow').LoginClientLike | null;
   setEntryAuth: (auth: { isAuthenticated: boolean }) => void;
 
   onboarding: OnboardingState;
@@ -617,6 +618,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => persisted.onboarding.completed
   );
   const entryClientRef = useRef<unknown>(null);
+  const [entryAuthClient, setEntryAuthClient] = useState<import('../services/loginFlow').LoginClientLike | null>(null);
   const legacyOnboardingCompletedRef = useRef(persisted.onboarding.completed);
 
   const setEntryAuth = useCallback((auth: { isAuthenticated: boolean }) => {
@@ -633,6 +635,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .then((client) => {
         if (cancelled) return;
         entryClientRef.current = client;
+        setEntryAuthClient(client as import('../services/loginFlow').LoginClientLike | null);
         stop = startEntryAuthCheck({
           client,
           onUpdate: (update) => {
@@ -3457,6 +3460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isReplayOnboarding,
         onboardingCompleted,
         entryUserId,
+        entryAuthClient,
         setEntryAuth,
         onboarding: persisted.onboarding,
         updateOnboarding,

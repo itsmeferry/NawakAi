@@ -1,0 +1,37 @@
+import {describe,it} from 'node:test';import assert from 'node:assert/strict';
+import {shouldShowLogin,destinationAfterLogin,validateLoginInput,mapAuthError,loginWithEmail,loginWithGoogle,registerWithEmail,LOGIN_NAVIGATION} from '../services/loginFlow';
+describe('login item4',()=>{
+ it('hanya tampil bila resolved & belum login',()=>{assert.equal(shouldShowLogin({isAuthResolved:true,isAuthenticated:false}),true);assert.equal(shouldShowLogin({isAuthResolved:true,isAuthenticated:true}),false);assert.equal(shouldShowLogin({isAuthResolved:false,isAuthenticated:false}),false);});
+ it('sukses+completed -> beranda',()=>assert.equal(destinationAfterLogin(true),'beranda'));
+ it('sukses+belum -> onboarding',()=>assert.equal(destinationAfterLogin(false),'onboarding'));
+ it('navigasi replace',()=>assert.equal(LOGIN_NAVIGATION.mode,'replace'));
+ it('validasi email/password',()=>{assert.ok(validateLoginInput('x','123456'));assert.ok(validateLoginInput('a@b.co','123'));assert.equal(validateLoginInput('a@b.co','123456'),null);});
+ it('error dipetakan ID',()=>{assert.match(mapAuthError(new Error('Invalid login credentials')),/salah/);assert.match(mapAuthError(new Error('provider is not enabled')),/Google belum/);});
+ it('login email sukses/gagal',async()=>{const ok:any={auth:{signInWithPassword:async()=>({data:{user:{id:'u1'}},error:null})}};assert.deepEqual(await loginWithEmail(ok,'a@b.co','123456'),{ok:true,userId:'u1'});
+   const bad:any={auth:{signInWithPassword:async()=>({data:{user:null},error:new Error('Invalid login credentials')})}};assert.equal((await loginWithEmail(bad,'a@b.co','123456')).ok,false);});
+ it('google + register konfirmasi',async()=>{const c:any={auth:{signInWithOAuth:async(o:any)=>{assert.equal(o.provider,'google');return{error:null};},signUp:async()=>({data:{user:{id:'u2'},session:null},error:null})}};
+   assert.equal((await loginWithGoogle(c)).ok,true);const r=await registerWithEmail(c,'a@b.co','123456');assert.equal(r.ok&&r.needsEmailConfirmation,true);});
+});
+import {cleanUsername,isValidUsername,usernameSuggestions,randomUsername,passwordStrength,checkUsernameAvailable} from '../services/loginFlow';
+describe('login username + password (preview ACC)',()=>{
+ it('clean + validasi username',()=>{assert.equal(cleanUsername('@Ferry.FSW!'),'ferry.fsw');assert.equal(isValidUsername('ferry.fsw'),true);assert.equal(isValidUsername('ab'),false);assert.equal(isValidUsername('1ferry'),false);});
+ it('saran dari nama/email + acak valid',()=>{const s=usernameSuggestions('Sam','sam@mail.com',()=>0.5);assert.ok(s.length>=1&&s.every(isValidUsername));assert.ok(isValidUsername(randomUsername(()=>0.5)));});
+ it('meter kekuatan 3 segmen',()=>{assert.equal(passwordStrength('abc').score,0);assert.equal(passwordStrength('Abcdefg1').score,3);assert.equal(passwordStrength('Abcdefgh').score,2);});
+ it('ketersediaan via RPC + reserved + unknown',async()=>{
+   const ok:any={rpc:async(fn:string,a:any)=>{assert.equal(fn,'username_available');assert.equal(a.candidate,'sam.nawak');return{data:true,error:null};}};
+   assert.equal(await checkUsernameAvailable(ok,'sam.nawak'),'ok');
+   const taken:any={rpc:async()=>({data:false,error:null})};
+   assert.equal(await checkUsernameAvailable(taken,'sam.nawak'),'taken');
+   assert.equal(await checkUsernameAvailable(ok,'ferry'),'taken');
+   assert.equal(await checkUsernameAvailable(null,'sam.nawak'),'unknown');
+   const broken:any={rpc:async()=>({data:null,error:new Error('function does not exist')})};
+   assert.equal(await checkUsernameAvailable(broken,'sam.nawak'),'unknown');
+ });
+ it('register menyimpan username metadata + profil',async()=>{
+   let meta:any;let row:any;
+   const c:any={auth:{signUp:async(o:any)=>{meta=o.options.data;return{data:{user:{id:'u3'},session:{}},error:null};}},
+     from:()=>({upsert:async(r:any)=>{row=r;return{error:null};}})};
+   const r=await registerWithEmail(c,'a@b.co','Abcdefg1',{nickname:'Sam',username:'@Sam.Nawak'});
+   assert.equal(r.ok,true);assert.equal(meta.username,'sam.nawak');assert.deepEqual(row,{id:'u3',username:'sam.nawak'});
+ });
+});
