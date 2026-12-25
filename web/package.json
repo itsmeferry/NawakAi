@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/__tests__/reasoningAndRouting.test.ts",
+    "test": "tsx --test src/__tests__/reasoningAndRouting.test.ts src/__tests__/entryFlow.test.ts src/__tests__/authSession.test.ts src/__tests__/onboardingSync.test.ts",
     "cap:sync": "npm run build && npx cap sync android",
     "sync:prompts": "tsx ../server/scripts/syncPromptsCsv.ts",
     "backtest": "tsx ../server/scripts/runBacktest.ts"
@@ -24,6 +24,7 @@
     "@capacitor/keyboard": "^9.0.0",
     "@capacitor/status-bar": "^9.0.2",
     "@google/genai": "^2.4.0",
+    "@supabase/supabase-js": "^2.0.0",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-virtual": "^3.14.34",
     "@types/three": "^0.187.0",

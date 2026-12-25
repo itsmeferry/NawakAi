@@ -20,11 +20,15 @@ import { VideosHubView } from './components/VideosHubView';
 import { VoiceView } from './components/VoiceView';
 import { useAndroid17System } from './hooks/useAndroid17System';
 import { AppProvider, useApp } from './state/AppContext';
+import { resolveEntryDestination } from './state/entryFlow';
 
 const NawakRoot: React.FC = () => {
   const {
     splashDone,
-    onboarding,
+    isAuthResolved,
+    isAuthenticated,
+    isReplayOnboarding,
+    onboardingCompleted,
     route,
     navigate,
     goBack,
@@ -41,15 +45,23 @@ const NawakRoot: React.FC = () => {
     settings,
   } = useApp();
 
+  const entryDestination = resolveEntryDestination({
+    splashDone,
+    isAuthResolved,
+    isAuthenticated,
+    onboardingCompleted,
+    isReplayOnboarding,
+  });
+
   useAndroid17System({
     onBackNavigate: () => goBack(),
     onShortcutNewChat: () => {
-      if (splashDone && onboarding.completed) {
+      if (entryDestination === 'beranda') {
         createNewChat();
       }
     },
     onShortcutToggleMode: () => {
-      if (!splashDone || !onboarding.completed) return;
+      if (entryDestination !== 'beranda') return;
       navigate(route === 'studio' ? 'ngobrol' : 'studio');
     },
     onShortcutEscape: () => {
@@ -60,11 +72,13 @@ const NawakRoot: React.FC = () => {
     },
   });
 
-  if (!splashDone) {
+  if (entryDestination === 'splash') {
     return <SplashBoot />;
   }
 
-  if (!onboarding.completed) {
+  // Langkah 4 mengganti cabang 'login' dengan layar Login ACC;
+  // sampai saat itu belum-login tetap menampilkan onboarding lama.
+  if (entryDestination === 'login' || entryDestination === 'onboarding') {
     return (
       <div className="nawak-app-reveal h-full w-full flex flex-col overflow-y-auto">
         <OnboardingFlow />
