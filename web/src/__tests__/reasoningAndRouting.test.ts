@@ -25,7 +25,7 @@ import { DEFAULT_IMAGE_SUBJECT_OPTIONS } from '../data/creativeTemplates';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
 import { GAYA_BASE_SHAPES, INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
-import { MASCOT_PALETTE_TOKENS, MATERIAL_YOU_WALLPAPER_SEEDS, OFFICIAL_V4_COLOR_THEMES, resolvePaletteTheme } from '../theme/tokens';
+import { MATERIAL_YOU_WALLPAPER_SEEDS, OFFICIAL_NAWAKAI_COLOR_THEMES, OFFICIAL_V4_COLOR_THEMES, resolvePaletteTheme } from '../theme/tokens';
 import { VOICE_COMBOS_CLIENT, voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
 import { detectVoiceTask } from '../services/voiceTaskEngine';
 
@@ -1942,11 +1942,13 @@ describe('Unified Theme Sync, Burgundy Palette & Mascot Accent Tokens (v0.11.57-
     assert.equal(matVars['--nv-accent'], matYou.light.primary);
   });
 
-  it('wires all 6 Android 17 mascot palette presets including burgundy', () => {
-    for (const key of ['ocean', 'sakura', 'emerald', 'amber', 'plasma', 'burgundy'] as const) {
-      assert.ok(MASCOT_PALETTE_TOKENS[key]?.primary, `Missing primary for mascot preset ${key}`);
-      assert.ok(MASCOT_PALETTE_TOKENS[key]?.glow, `Missing glow for mascot preset ${key}`);
-      assert.ok(MASCOT_PALETTE_TOKENS[key]?.ring, `Missing ring for mascot preset ${key}`);
+  it('Palet Maskot Android 17 dihapus; aksen mengikuti palet global Official Burgundy', () => {
+    assert.deepEqual(OFFICIAL_NAWAKAI_COLOR_THEMES.map((t) => t.id), ['burgundy_klasik', 'burgundy_emas']);
+    for (const theme of OFFICIAL_NAWAKAI_COLOR_THEMES) {
+      const resolved = resolvePaletteTheme(theme.id);
+      assert.ok(resolved.light.primary, `Missing primary for official ${theme.id}`);
+      assert.ok(resolved.accentHex, `Missing accent for official ${theme.id}`);
+      assert.ok(resolved.ringColor, `Missing ring for official ${theme.id}`);
     }
   });
 });
