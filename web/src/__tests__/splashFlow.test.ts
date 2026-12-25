@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {SPLASH_PALETTES,OFFICIAL_PALETTES,resolveSplashPalette,splashPhaseAt,shouldExitSplash,introCoverScale,coverPercent,splashFullscreenPlan,SPLASH_DURATION_MS} from '../services/splashFlow';
+let n=0; const t=(name:string,fn:()=>void)=>{fn();n++;console.log('ok',name)};
+t('16 palet, 2 official burgundy',()=>{assert.equal(SPLASH_PALETTES.length,16);assert.deepEqual(OFFICIAL_PALETTES.map(p=>p.id),['burgundy_klasik','burgundy_emas'])});
+t('default burgundy klasik resmi',()=>assert.equal(resolveSplashPalette().id,'burgundy_klasik'));
+t('tema aktif diikuti',()=>assert.equal(resolveSplashPalette('sky').name,'Sky'));
+t('id asing fallback official',()=>assert.equal(resolveSplashPalette('xxx').official,true));
+t('timeline fase mockup',()=>{assert.equal(splashPhaseAt(0),'look-right');assert.equal(splashPhaseAt(700),'look-left');assert.equal(splashPhaseAt(1300),'squint-right');assert.equal(splashPhaseAt(3100),'morph-lockup');assert.equal(splashPhaseAt(5900),'spinner');assert.equal(SPLASH_DURATION_MS,6300)});
+t('tanpa bounce: fase morph langsung wordmark',()=>{assert.equal(splashPhaseAt(5349),'morph-lockup');assert.equal(splashPhaseAt(5350),'wordmark')});
+t('exit menunggu auth resolved',()=>{assert.equal(shouldExitSplash(9999,false),false);assert.equal(shouldExitSplash(6300,true),true);assert.equal(shouldExitSplash(100,true),false)});
+t('reduced motion cepat tapi tetap auth',()=>{assert.equal(shouldExitSplash(420,true,true),true);assert.equal(shouldExitSplash(420,false,true),false)});
+t('cover max S21 Ultra 20:9 penuh',()=>{const c=coverPercent(412,915,74,70.8);assert.ok(c.width>=100&&c.height>=100,JSON.stringify(c))});
+t('cover semua aspect global',()=>{for(const [w,h] of [[412,915],[390,844],[412,869],[800,450],[768,1024]]){const c=coverPercent(w,h,74,70.8);assert.ok(c.width>=99.9&&c.height>=99.9,`${w}x${h}`)}});
+t('cover bukan min lama',()=>assert.ok(introCoverScale(412,915,74,70.8)>11));
+t('fullscreen immersive + restore',()=>{const p=splashFullscreenPlan(true);assert.equal(p.hideSystemBars,true);assert.equal(p.restoreAfterSplash,true);assert.equal(p.rootHeight,'100lvh');assert.equal(splashFullscreenPlan(false).hideSystemBars,false)});
+console.log(`${n}/12 passed`);

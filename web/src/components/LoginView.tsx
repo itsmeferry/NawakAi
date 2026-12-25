@@ -14,6 +14,7 @@
  * Beranda/Onboarding.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '../state/AppContext';
 import {
   checkUsernameAvailable,
   cleanUsername,
@@ -147,6 +148,21 @@ export function LoginView({
   const [suggChosen, setSuggChosen] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>(() => usernameSuggestions('', ''));
   const formOpen = view === 'form';
+  const { registerBackInterceptor } = useApp();
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  // Back Android: form terbuka -> tutup form dulu (langkah 6).
+  useEffect(
+    () =>
+      registerBackInterceptor(() => {
+        if (viewRef.current === 'form') {
+          setView('choices');
+          return true;
+        }
+        return false;
+      }),
+    [registerBackInterceptor]
+  );
   const strength = useMemo(() => passwordStrength(password), [password]);
 
   const heroName = useMemo(() => {

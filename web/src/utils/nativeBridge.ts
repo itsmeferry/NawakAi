@@ -54,6 +54,7 @@ interface NawakSystemBridgePlugin {
   }): Promise<{ speaking: boolean; utteranceId?: string }>;
   stopSpeaking(): Promise<{ stopped: boolean }>;
   requestCameraPermission(): Promise<{ granted: boolean }>;
+  setSplashImmersive?(opts: { active: boolean }): Promise<{ active: boolean }>;
   setLauncherIconTheme?(opts: { themeId: string }): Promise<{
     applied: boolean;
     alias: string;
@@ -125,6 +126,17 @@ export async function syncNativeLauncherIconTheme(themeId: string): Promise<{
     return await NawakSystemBridge.setLauncherIconTheme({ themeId });
   } catch {
     return { applied: false, themeId };
+  }
+}
+
+/** Splash fullscreen: sembunyikan system bar immersive, restore sesudah. */
+export async function setSplashImmersive(active: boolean): Promise<boolean> {
+  if (!isNativeApp() || !NawakSystemBridge.setSplashImmersive) return false;
+  try {
+    const res = await NawakSystemBridge.setSplashImmersive({ active });
+    return Boolean(res?.active) === active;
+  } catch {
+    return false;
   }
 }
 

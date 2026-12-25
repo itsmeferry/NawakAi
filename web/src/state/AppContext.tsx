@@ -14,7 +14,9 @@ import {
   generateLocalAssistantPayload,
 } from '../services/intentRouter';
 import { hideKeyboardIfOpen } from '../hooks/useAndroid17System';
-import { INITIAL_ENTRY_STATE } from './entryFlow';
+import { INITIAL_ENTRY_STATE, resolveEntryDestination } from './entryFlow';
+import { resolveBackAction, sanitizeRouteHistory } from '../services/backButtonFlow';
+import { App as CapacitorApp } from '@capacitor/app';
 import { createSupabaseAuthClient, startEntryAuthCheck } from '../services/authSession';
 import {
   createProfileClient,
@@ -1228,6 +1230,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToastMessage(null);
   };
 
+  // Langkah 6: transisi entry selalu replace + riwayat dibersihkan,
+  // supaya Back Beranda tidak pernah pop ke Splash/Login/Onboarding.
+  const resetEntryHistory = () => {
+    routeHistoryRef.current = sanitizeRouteHistory(routeHistoryRef.current, 'home');
+    routeHistoryRef.current = [];
+    if (typeof window !== 'undefined' && !isNativeApp()) {
+      window.history.replaceState({ nawakGuard: true }, '');
+      guardPushedRef.current = false;
+    }
+  };
+  const entryDestinationNow = () =>
+    resolveEntryDestination({
+      splashDone,
+      isAuthResolved,
+      isAuthenticated,
+      onboardingCompleted,
+      isReplayOnboarding,
+    });
+
   const navigate = (nextRoute: RouteId) => {
     if (nextRoute === 'settings') {
       setSettingsDetailOpen(false);
@@ -1274,12 +1295,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setDrawerOpen(false);
       return true;
     }
-    if (!persisted.onboarding.completed) {
-      if (persisted.onboarding.currentStep > 0) {
-        updateOnboarding({ currentStep: persisted.onboarding.currentStep - 1 });
-        return true;
+    // Langkah 6: layar entry + root Beranda SELALU ditangani di sini,
+    // sehingga listener backButton tidak pernah jatuh ke
+    // window.history.back() dari sana (celah lama ke Login/Onboarding).
+    // Langkah internal onboarding/form login sudah ditangani
+    // back interceptor komponen di atas.
+    const entryDestination = entryDestinationNow();
+    if (entryDestination !== 'beranda') {
+      const plan = resolveBackAction({
+        destination: entryDestination,
+        hasOverlay: false,
+        loginFormOpen: false,
+        onboardingStep: 0,
+        isReplayOnboarding,
+        isBerandaRoot: false,
+      });
+      if (plan.action === 'minimize-app') {
+        void CapacitorApp.minimizeApp().catch(() => undefined);
+      } else if (plan.action === 'replay-return-settings') {
+        setIsReplayOnboarding(false);
+        resetEntryHistory();
+        setRoute('settings');
       }
-      return false;
+      // stay-splash / stay-onboarding: telan Back.
+      return true;
     }
     // 3. In-route sub-views (Settings detail, Studio workspace)
     if (route === 'settings' && settingsDetailOpen) {
@@ -1303,20 +1342,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRoute('home');
       return true;
     }
-    return false;
+    // Root Beranda: minimize, tidak pernah kembali ke layar entry.
+    void CapacitorApp.minimizeApp().catch(() => undefined);
+    return true;
   };
 
   const goBackRef = useRef(goBack);
   goBackRef.current = goBack;
 
+  const entryDestinationForRoot = entryDestinationNow();
   const isAtRoot =
-    backInterceptorCount === 0 &&
     !previewArtifact &&
     !accountSheetOpen &&
     !drawerOpen &&
-    (persisted.onboarding.completed
-      ? route === 'home' && !settingsDetailOpen && studioViewMode === 'list'
-      : persisted.onboarding.currentStep === 0);
+    (entryDestinationForRoot !== 'beranda'
+      ? backInterceptorCount <= 1
+      : backInterceptorCount === 0 &&
+        route === 'home' && !settingsDetailOpen && studioViewMode === 'list');
 
   const isAtRootRef = useRef(isAtRoot);
   isAtRootRef.current = isAtRoot;
@@ -1380,6 +1422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userId: entryUserId,
       }).catch(() => {});
     }
+    resetEntryHistory();
     setRoute('home');
   };
 
@@ -3454,7 +3497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         studioViewMode,
         setStudioViewMode,
         splashDone,
-        dismissSplash: () => setSplashDone(true),
+        dismissSplash: () => { resetEntryHistory(); setSplashDone(true); },
         isAuthResolved,
         isAuthenticated,
         isReplayOnboarding,
