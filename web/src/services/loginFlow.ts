@@ -24,17 +24,73 @@ export function validateLoginInput(email: string, password: string): string | nu
   if (password.length < 6) return 'Kata sandi minimal 6 karakter.';
   return null;
 }
+export const OWNER_EMAIL = 'fsurya1992@gmail.com';
+export const OWNER_USERNAME = 'itsmefsw';
+
+export function isUsernameReservedForUser(
+  username: string,
+  requester?: { email?: string | null; emailVerified?: boolean }
+): boolean {
+  const v = cleanUsername(username);
+  if (v === OWNER_USERNAME) {
+    return !(
+      requester?.emailVerified === true &&
+      typeof requester?.email === 'string' &&
+      requester.email.trim().toLowerCase() === OWNER_EMAIL
+    );
+  }
+  return RESERVED_USERNAMES.has(v);
+}
+
 export function mapAuthError(err: unknown): string {
-  const m = String((err as { message?: unknown })?.message ?? err ?? '').toLowerCase();
-  if (m.includes('invalid login credentials')) return 'Email atau kata sandi salah.';
+  const code = String((err as { code?: unknown })?.code ?? '').toLowerCase();
+  const m = `${code} ${String((err as { message?: unknown })?.message ?? err ?? '').toLowerCase()}`;
+  if (
+    m.includes('auth/invalid-credential') ||
+    m.includes('auth/wrong-password') ||
+    m.includes('auth/user-not-found') ||
+    m.includes('invalid login credentials')
+  ) {
+    return 'Email atau kata sandi salah.';
+  }
+  if (m.includes('auth/invalid-email')) return 'Format email belum benar.';
   if (m.includes('email not confirmed')) return 'Email belum dikonfirmasi. Cek kotak masukmu.';
-  if (m.includes('user already registered')) return 'Email sudah terdaftar. Coba masuk.';
-  if (m.includes('provider is not enabled') || m.includes('unsupported provider'))
-    return 'Login Google belum diaktifkan di Supabase.';
-  if (m.includes('profiles_username_unique') || m.includes('duplicate key'))
+  if (m.includes('auth/email-already-in-use') || m.includes('user already registered')) {
+    return 'Email sudah terdaftar. Coba masuk.';
+  }
+  if (m.includes('auth/account-exists-with-different-credential')) {
+    return 'Email ini sudah terdaftar dengan metode masuk lain. Masuk dengan metode sebelumnya untuk menautkan akun.';
+  }
+  if (m.includes('auth/weak-password')) {
+    return 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter dengan huruf besar dan angka.';
+  }
+  if (m.includes('provider is not enabled') || m.includes('unsupported provider')) {
+    return 'Login Google belum diaktifkan di Firebase Console.';
+  }
+  if (m.includes('auth/operation-not-allowed')) {
+    return 'Metode login ini belum diaktifkan di Firebase Console.';
+  }
+  if (m.includes('auth/popup-closed-by-user')) {
+    return 'Jendela masuk Google ditutup sebelum selesai.';
+  }
+  if (m.includes('auth/popup-blocked')) {
+    return 'Popup Google diblokir browser/WebView ini.';
+  }
+  if (m.includes('auth/unauthorized-domain')) {
+    return 'Domain aplikasi belum diizinkan di Firebase Console.';
+  }
+  if (m.includes('profiles_username_unique') || m.includes('duplicate key') || m.includes('username sudah digunakan')) {
     return 'Username sudah digunakan, pilih saran lain.';
-  if (m.includes('network') || m.includes('fetch')) return 'Koneksi bermasalah. Coba lagi saat online.';
-  if (m.includes('rate limit') || m.includes('too many')) return 'Terlalu banyak percobaan. Tunggu sebentar.';
+  }
+  if (m.includes('auth/network-request-failed') || m.includes('network') || m.includes('fetch')) {
+    return 'Koneksi bermasalah. Coba lagi saat online.';
+  }
+  if (m.includes('auth/too-many-requests') || m.includes('rate limit') || m.includes('too many')) {
+    return 'Terlalu banyak percobaan. Tunggu sebentar.';
+  }
+  if (m.includes('auth/requires-recent-login')) {
+    return 'Demi keamanan, silakan masuk ulang terlebih dahulu.';
+  }
   return 'Login gagal. Coba lagi.';
 }
 
@@ -77,12 +133,13 @@ export interface UsernameRpcClientLike {
  */
 export async function checkUsernameAvailable(
   client: UsernameRpcClientLike | null,
-  candidate: string
+  candidate: string,
+  requester?: { email?: string | null; emailVerified?: boolean }
 ): Promise<UsernameState> {
   const v = cleanUsername(candidate);
   if (!v) return 'empty';
   if (!isValidUsername(v)) return 'invalid';
-  if (RESERVED_USERNAMES.has(v)) return 'taken';
+  if (isUsernameReservedForUser(v, requester)) return 'taken';
   if (!client) return 'unknown';
   try {
     const { data, error } = await client.rpc('username_available', { candidate: v });
@@ -119,6 +176,7 @@ export interface LoginClientLike {
     resetPasswordForEmail(email: string, options?: { redirectTo?: string }): Promise<{ error: unknown }>;
   };
   rpc?: UsernameRpcClientLike['rpc'];
+  checkUsername?: (candidate: string) => Promise<UsernameState>;
   from?: (table: string) => {
     upsert: (row: Record<string, unknown>, opts?: { onConflict?: string }) => Promise<{ error: unknown }>;
   };

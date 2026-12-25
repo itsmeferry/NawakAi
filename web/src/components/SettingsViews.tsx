@@ -61,6 +61,8 @@ import {
   type MemoryStatus,
 } from '../services/bffClient';
 import { useApp } from '../state/AppContext';
+import { maskEmail, parseAgeGroupOption } from '../services/userProfile';
+import { MAX_SAVED_ACCOUNTS } from '../services/multiAccount';
 import { MATERIAL_YOU_WALLPAPER_SEEDS } from '../theme/tokens';
 import type {
   RoutingStrategy,
@@ -3883,7 +3885,24 @@ export const ProfileView: React.FC = () => {
     reducedMotion,
     activeLanguage,
     registerBackInterceptor,
+    firebaseConfigured,
+    activeUserProfile,
+    savedAccounts,
+    openAddAccountFlow,
+    switchAccount,
+    removeAccountFromDevice,
+    updateActiveProfile,
+    uploadActiveAvatar,
+    removeActiveAvatar,
+    claimActiveUsername,
+    resendActiveEmailVerification,
+    refreshActiveClaims,
   } = useApp();
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [confirmRemoveUid, setConfirmRemoveUid] = useState<string | null>(null);
+  const [usernameDraft, setUsernameDraft] = useState('');
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   const copy = COPY[activeLanguage];
   const isEn = activeLanguage === 'en';
@@ -3942,15 +3961,19 @@ export const ProfileView: React.FC = () => {
     registerBackInterceptor,
   ]);
 
+  const displayName = activeUserProfile?.displayName || onboarding.nickname.trim() || 'Pengguna NawakAi';
+  const usernameHandle = activeUserProfile?.usernameHandle ?? null;
+  const isDeveloperBadge = activeUserProfile?.isDeveloperClaim === true;
   const userInitials = useMemo(() => {
-    const trimmed = onboarding.nickname.trim();
+    if (activeUserProfile?.initials) return activeUserProfile.initials;
+    const trimmed = displayName.trim();
     if (!trimmed) return 'N';
     const parts = trimmed.split(/\s+/).filter(Boolean);
     if (parts.length >= 2) {
       return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
     }
     return parts[0][0].toUpperCase();
-  }, [onboarding.nickname]);
+  }, [activeUserProfile?.initials, displayName]);
 
   const activeLangOption =
     LANGUAGE_OPTIONS.find((l) => l.code === onboarding.language) ?? LANGUAGE_OPTIONS[0];
@@ -3970,40 +3993,112 @@ export const ProfileView: React.FC = () => {
 
   const openProfileFieldEditor = (field: 'name' | 'email' | 'phone' | 'age') => {
     void triggerHapticLight(reducedMotion);
+    setProfileError(null);
     if (field === 'name') {
-      setFieldDraft(onboarding.nickname);
+      setFieldDraft(activeUserProfile?.displayName ?? onboarding.nickname);
+      setUsernameDraft(activeUserProfile?.username ?? '');
     } else if (field === 'email') {
-      setFieldDraft(settings.profileEmail ?? '');
+      setFieldDraft(activeUserProfile?.email ?? settings.profileEmail ?? '');
     } else if (field === 'phone') {
-      setFieldDraft(settings.profilePhone ?? '');
+      setFieldDraft(activeUserProfile?.phoneNumber ?? settings.profilePhone ?? '');
     } else {
-      setFieldDraft(settings.profileAgeGroup ?? '');
+      setFieldDraft(activeUserProfile?.ageLabel ?? settings.profileAgeGroup ?? '');
     }
     setEditFieldModal(field);
   };
 
-  const saveProfileField = (overrideVal?: string) => {
+  const saveProfileField = async (overrideVal?: string) => {
     const val = (overrideVal ?? fieldDraft).trim();
+    setProfileError(null);
     if (editFieldModal === 'name') {
-      updateOnboarding({ nickname: val.slice(0, 28) });
-      flashProfileStatus(isEn ? 'Display name updated.' : 'Nama tampilan diperbarui.');
-    } else if (editFieldModal === 'email') {
-      updateSettings({ profileEmail: val });
-      flashProfileStatus(isEn ? 'Email updated.' : 'Email diperbarui.');
-    } else if (editFieldModal === 'phone') {
-      updateSettings({ profilePhone: val });
-      flashProfileStatus(isEn ? 'Phone number updated.' : 'Nomor telepon diperbarui.');
-    } else if (editFieldModal === 'age') {
-      updateSettings({ profileAgeGroup: val });
-      flashProfileStatus(isEn ? 'Age group updated.' : 'Usia diperbarui.');
+      const nextName = val.slice(0, 60);
+      if (firebaseConfigured && activeUserProfile) {
+        setProfileBusy(true);
+        const res = await updateActiveProfile({ displayName: nextName });
+        if (!res.ok) {
+          setProfileBusy(false);
+          setProfileError(res.error ?? (isEn ? 'Failed to save name.' : 'Gagal menyimpan nama.'));
+          return;
+        }
+        if (!activeUserProfile.username && usernameDraft.trim()) {
+          const uRes = await claimActiveUsername(usernameDraft.trim());
+          if (!uRes.ok) {
+            setProfileBusy(false);
+            setProfileError(uRes.error ?? 'Gagal menyimpan username.');
+            return;
+          }
+        }
+        setProfileBusy(false);
+      }
+      updateOnboarding({ nickname: nextName.slice(0, 28) });
+      flashProfileStatus(isEn ? 'Profile saved.' : 'Profil tersimpan.');
+      setEditFieldModal(null);
+      return;
     }
-    setEditFieldModal(null);
+    if (editFieldModal === 'age') {
+      const ageGroup = parseAgeGroupOption(val);
+      if (firebaseConfigured && activeUserProfile) {
+        setProfileBusy(true);
+        const res = await updateActiveProfile({ ageGroup });
+        setProfileBusy(false);
+        if (!res.ok) {
+          setProfileError(res.error ?? (isEn ? 'Failed to save age group.' : 'Gagal menyimpan usia.'));
+          return;
+        }
+      }
+      updateSettings({ profileAgeGroup: val });
+      flashProfileStatus(isEn ? 'Age group updated.' : 'Kelompok usia diperbarui.');
+      setEditFieldModal(null);
+      return;
+    }
+    if (editFieldModal === 'email') {
+      if (firebaseConfigured && activeUserProfile) {
+        setProfileError(
+          isEn
+            ? 'Changing email requires Firebase Auth re-authentication. For now you can verify your active email here.'
+            : 'Perubahan email memerlukan autentikasi ulang Firebase Auth. Gunakan tombol kirim ulang verifikasi bila email belum terverifikasi.'
+        );
+        return;
+      }
+      updateSettings({ profileEmail: val });
+      flashProfileStatus(isEn ? 'Email updated locally.' : 'Email diperbarui lokal.');
+      setEditFieldModal(null);
+      return;
+    }
+    if (editFieldModal === 'phone') {
+      if (firebaseConfigured && activeUserProfile) {
+        setProfileError(
+          isEn
+            ? 'Phone verification requires enabling Firebase Phone Auth OTP in the Console. Number was not marked verified.'
+            : 'Verifikasi nomor telepon memerlukan aktivasi Firebase Phone Auth OTP di Console. Nomor belum ditandai terverifikasi.'
+        );
+        return;
+      }
+      updateSettings({ profilePhone: val });
+      flashProfileStatus(isEn ? 'Phone number updated locally.' : 'Nomor telepon diperbarui lokal.');
+      setEditFieldModal(null);
+    }
+  };
+
+  const handleAvatarSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setProfileBusy(true);
+    setProfileError(null);
+    const res = await uploadActiveAvatar(file);
+    setProfileBusy(false);
+    if (!res.ok) {
+      setProfileError(res.error ?? 'Gagal mengunggah foto.');
+      return;
+    }
+    flashProfileStatus(isEn ? 'Profile photo updated.' : 'Foto profil diperbarui.');
   };
 
   if (manageProfileOpen) {
     const ageOptions = isEn
-      ? ['Under 18', '18 and over', 'Other']
-      : ['Di bawah 18', '18 tahun ke atas', 'Lainnya'];
+      ? ['Under 18', '18 and over']
+      : ['Di bawah 18 tahun', '18 tahun ke atas'];
 
     return (
       <div
@@ -4051,14 +4146,22 @@ export const ProfileView: React.FC = () => {
                     backgroundColor: 'var(--md-primary)',
                     color: 'var(--md-on-primary)',
                   }}
-                  className="w-20 h-20 rounded-full text-2xl font-bold inline-flex items-center justify-center shadow-sm select-none"
+                  className="w-20 h-20 rounded-full text-2xl font-bold inline-flex items-center justify-center shadow-sm select-none overflow-hidden"
                 >
-                  {userInitials}
+                  {activeUserProfile?.photoURL ? (
+                    <img
+                      src={activeUserProfile.photoURL}
+                      alt={displayName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    userInitials
+                  )}
                 </div>
                 <button
                   type="button"
                   onClick={() => openProfileFieldEditor('name')}
-                  aria-label={isEn ? 'Edit display name' : 'Ubah nama tampilan'}
+                  aria-label={isEn ? 'Edit profile' : 'Ubah profil'}
                   style={{
                     backgroundColor: 'var(--md-surface-container-high)',
                     color: 'var(--md-on-surface)',
@@ -4070,12 +4173,45 @@ export const ProfileView: React.FC = () => {
                 </button>
               </div>
 
-              <h1
-                style={{ color: 'var(--md-on-surface)' }}
-                className="font-display text-xl font-bold tracking-tight max-w-full truncate px-4"
-              >
-                {onboarding.nickname.trim() || 'Pengguna NawakAi'}
-              </h1>
+              <div className="space-y-1 max-w-full px-4">
+                <div className="inline-flex items-center justify-center gap-2 max-w-full flex-wrap">
+                  <h1
+                    style={{ color: 'var(--md-on-surface)' }}
+                    className="font-display text-xl font-bold tracking-tight truncate"
+                  >
+                    {displayName}
+                  </h1>
+                  {isDeveloperBadge && (
+                    <span
+                      style={{
+                        backgroundColor: 'var(--md-primary-container)',
+                        color: 'var(--md-on-primary-container)',
+                        borderColor: 'var(--md-primary)',
+                      }}
+                      className="px-2 py-0.5 rounded-full border text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0"
+                    >
+                      <ShieldCheck className="w-3 h-3 shrink-0" />
+                      Developer
+                    </span>
+                  )}
+                </div>
+                {usernameHandle && (
+                  <p
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-xs font-semibold tracking-tight"
+                  >
+                    {usernameHandle}
+                  </p>
+                )}
+                {activeUserProfile?.syncStatus === 'offline' && (
+                  <p
+                    style={{ color: 'var(--md-on-surface-variant)' }}
+                    className="text-[11px] opacity-80"
+                  >
+                    {isEn ? 'Showing cached profile (offline)' : 'Menampilkan profil cache (offline)'}
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Grouped Account Info Card */}
@@ -4103,7 +4239,9 @@ export const ProfileView: React.FC = () => {
                   style={{ color: 'var(--md-on-surface-variant)' }}
                   className="text-xs sm:text-[13px] truncate max-w-[52%] text-right"
                 >
-                  {settings.profileEmail?.trim() || (isEn ? 'Not linked' : 'Belum ditautkan')}
+                  {activeUserProfile?.email
+                    ? `${activeUserProfile.email} · ${activeUserProfile.emailVerified ? (isEn ? 'Verified' : 'Terverifikasi') : (isEn ? 'Unverified' : 'Belum verifikasi')}`
+                    : settings.profileEmail?.trim() || (isEn ? 'Not linked' : 'Belum ditautkan')}
                 </span>
               </button>
 
@@ -4126,7 +4264,7 @@ export const ProfileView: React.FC = () => {
                   style={{ color: 'var(--md-on-surface-variant)' }}
                   className="text-xs sm:text-[13px] truncate max-w-[52%] text-right"
                 >
-                  {settings.profilePhone?.trim() || (isEn ? 'Not set' : 'Belum diatur')}
+                  {activeUserProfile?.phoneMasked || settings.profilePhone?.trim() || (isEn ? 'Not set' : 'Belum diatur')}
                 </span>
               </button>
 
@@ -4149,7 +4287,9 @@ export const ProfileView: React.FC = () => {
                   style={{ color: 'var(--md-on-surface-variant)' }}
                   className="text-xs sm:text-[13px] truncate max-w-[52%] text-right"
                 >
-                  {settings.profileAgeGroup?.trim() || (isEn ? 'Not set' : 'Belum diatur')}
+                  {activeUserProfile
+                    ? activeUserProfile.ageLabel
+                    : settings.profileAgeGroup?.trim() || (isEn ? 'Not set' : 'Belum diatur')}
                 </span>
               </button>
 
@@ -4168,15 +4308,20 @@ export const ProfileView: React.FC = () => {
                   style={{ color: 'var(--md-on-surface-variant)' }}
                   className="text-xs sm:text-[13px] shrink-0"
                 >
-                  {isEn ? 'Free · Local' : 'Gratis · Lokal'}
+                  {activeUserProfile
+                    ? activeUserProfile.subscriptionLabel
+                    : isEn
+                      ? 'Free · Local'
+                      : 'Gratis · Lokal'}
                 </span>
               </div>
 
-              {/* 5. Tambahkan akun (future Google Sign-In placeholder) */}
+              {/* 5. Tambahkan akun (multi-akun nyata) */}
               <button
                 type="button"
                 onClick={() => {
                   void triggerHapticLight(reducedMotion);
+                  setConfirmRemoveUid(null);
                   setAddAccountSheetOpen(true);
                 }}
                 className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left nawak-row-interactive touch-manipulation"
@@ -4191,14 +4336,11 @@ export const ProfileView: React.FC = () => {
                   </span>
                 </div>
                 <span
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                    color: 'var(--md-on-surface-variant)',
-                    borderColor: 'var(--md-outline-variant)',
-                  }}
-                  className="px-2.5 py-0.5 rounded-full border text-[11px] font-medium shrink-0"
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                  className="text-xs font-medium shrink-0 inline-flex items-center gap-1"
                 >
-                  {isEn ? 'Coming soon' : 'Segera hadir'}
+                  {savedAccounts.length > 0 ? `${savedAccounts.length}/${MAX_SAVED_ACCOUNTS}` : ''}
+                  <ChevronRight className="w-4 h-4 opacity-70" />
                 </span>
               </button>
               {profileStatus && (
@@ -4322,10 +4464,53 @@ export const ProfileView: React.FC = () => {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      saveProfileField();
+                      void saveProfileField();
                     }}
                     className="space-y-3"
                   >
+                    {editFieldModal === 'name' && firebaseConfigured && activeUserProfile && (
+                      <div className="flex items-center gap-3 pb-1">
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={(e) => void handleAvatarSelected(e)}
+                        />
+                        <button
+                          type="button"
+                          disabled={profileBusy}
+                          onClick={() => avatarInputRef.current?.click()}
+                          style={{
+                            backgroundColor: 'var(--md-surface-container)',
+                            borderColor: 'var(--md-outline-variant)',
+                            color: 'var(--md-on-surface)',
+                          }}
+                          className="min-h-[38px] px-3.5 rounded-full border text-xs font-semibold"
+                        >
+                          {isEn ? 'Change photo' : 'Ganti foto'}
+                        </button>
+                        {activeUserProfile.photoURL && (
+                          <button
+                            type="button"
+                            disabled={profileBusy}
+                            onClick={() => {
+                              void (async () => {
+                                setProfileBusy(true);
+                                const res = await removeActiveAvatar();
+                                setProfileBusy(false);
+                                if (!res.ok) setProfileError(res.error ?? 'Gagal menghapus foto.');
+                                else flashProfileStatus(isEn ? 'Photo removed.' : 'Foto dihapus.');
+                              })();
+                            }}
+                            style={{ color: 'var(--md-error)' }}
+                            className="min-h-[38px] px-3 rounded-full text-xs font-semibold"
+                          >
+                            {isEn ? 'Remove photo' : 'Hapus foto'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                     <input
                       type={
                         editFieldModal === 'email'
@@ -4335,6 +4520,7 @@ export const ProfileView: React.FC = () => {
                             : 'text'
                       }
                       autoFocus
+                      readOnly={Boolean(firebaseConfigured && activeUserProfile && (editFieldModal === 'email' || editFieldModal === 'phone'))}
                       value={fieldDraft}
                       onChange={(e) => setFieldDraft(e.target.value)}
                       placeholder={
@@ -4353,6 +4539,98 @@ export const ProfileView: React.FC = () => {
                       }}
                       className="w-full min-h-[46px] px-3.5 rounded-2xl border text-sm focus:outline-none"
                     />
+                    {editFieldModal === 'name' && firebaseConfigured && activeUserProfile && (
+                      <div className="space-y-1.5">
+                        <label
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                          className="text-xs font-medium block"
+                        >
+                          Username
+                        </label>
+                        {activeUserProfile.username ? (
+                          <div
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              borderColor: 'var(--md-outline-variant)',
+                              color: 'var(--md-on-surface-variant)',
+                            }}
+                            className="w-full min-h-[42px] px-3.5 rounded-2xl border text-sm flex items-center justify-between"
+                          >
+                            <span>@{activeUserProfile.username}</span>
+                            <span className="text-[11px]">{isEn ? 'Locked' : 'Terkunci aman'}</span>
+                          </div>
+                        ) : (
+                          <input
+                            type="text"
+                            maxLength={20}
+                            value={usernameDraft}
+                            onChange={(e) => setUsernameDraft(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''))}
+                            placeholder="username_unik"
+                            style={{
+                              backgroundColor: 'var(--md-surface-container)',
+                              borderColor: 'var(--md-outline-variant)',
+                              color: 'var(--md-on-surface)',
+                            }}
+                            className="w-full min-h-[42px] px-3.5 rounded-2xl border text-sm focus:outline-none"
+                          />
+                        )}
+                      </div>
+                    )}
+                    {editFieldModal === 'email' && activeUserProfile?.email && !activeUserProfile.emailVerified && (
+                      <button
+                        type="button"
+                        disabled={profileBusy}
+                        onClick={() => {
+                          void (async () => {
+                            setProfileBusy(true);
+                            const res = await resendActiveEmailVerification();
+                            setProfileBusy(false);
+                            if (!res.ok) setProfileError(res.error ?? 'Gagal mengirim verifikasi.');
+                            else flashProfileStatus(isEn ? 'Verification email sent.' : 'Email verifikasi dikirim.');
+                          })();
+                        }}
+                        style={{
+                          backgroundColor: 'var(--md-primary-container)',
+                          color: 'var(--md-on-primary-container)',
+                        }}
+                        className="w-full min-h-[40px] rounded-full text-xs font-semibold"
+                      >
+                        {isEn ? 'Resend verification email' : 'Kirim ulang email verifikasi'}
+                      </button>
+                    )}
+                    {editFieldModal === 'email' && activeUserProfile && (
+                      <button
+                        type="button"
+                        disabled={profileBusy}
+                        onClick={() => {
+                          void (async () => {
+                            setProfileBusy(true);
+                            const isDev = await refreshActiveClaims();
+                            setProfileBusy(false);
+                            flashProfileStatus(
+                              isDev
+                                ? 'Status Developer terverifikasi aktif.'
+                                : isEn
+                                  ? 'Account status refreshed.'
+                                  : 'Status akun diperbarui.'
+                            );
+                          })();
+                        }}
+                        style={{
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className="w-full min-h-[40px] rounded-full border text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${profileBusy ? 'animate-spin' : ''}`} />
+                        {isEn ? 'Refresh verification & role' : 'Segarkan status verifikasi & role'}
+                      </button>
+                    )}
+                    {profileError && (
+                      <p style={{ color: 'var(--md-error)' }} className="text-xs leading-relaxed">
+                        {profileError}
+                      </p>
+                    )}
                     <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
@@ -4364,13 +4642,14 @@ export const ProfileView: React.FC = () => {
                       </button>
                       <button
                         type="submit"
+                        disabled={profileBusy}
                         style={{
                           backgroundColor: 'var(--md-primary)',
                           color: 'var(--md-on-primary)',
                         }}
                         className="min-h-[40px] px-5 rounded-full text-xs font-semibold"
                       >
-                        {copy.saveLabel}
+                        {profileBusy ? (isEn ? 'Saving…' : 'Menyimpan…') : copy.saveLabel}
                       </button>
                     </div>
                   </form>
@@ -4400,15 +4679,25 @@ export const ProfileView: React.FC = () => {
               >
                 <div className="space-y-1.5">
                   <h2 className="font-display text-base font-bold">
-                    {isEn ? 'Log out of local session?' : 'Keluar dari sesi lokal?'}
+                    {activeUserProfile
+                      ? isEn
+                        ? `Log out of ${usernameHandle || maskEmail(activeUserProfile.email) || displayName}?`
+                        : `Keluar dari ${usernameHandle || maskEmail(activeUserProfile.email) || displayName}?`
+                      : isEn
+                        ? 'Log out of local session?'
+                        : 'Keluar dari sesi lokal?'}
                   </h2>
                   <p
                     style={{ color: 'var(--md-on-surface-variant)' }}
                     className="text-xs leading-relaxed"
                   >
-                    {isEn
-                      ? 'Your chats, Studio projects, and saved library remain safely stored on this device.'
-                      : 'Obrolan, proyek Studio, dan pustaka Anda tetap aman tersimpan di perangkat ini.'}
+                    {savedAccounts.length > 1
+                      ? isEn
+                        ? 'Your server profile and onboarding remain safe. After logging out, the app will switch to your next saved account on this device.'
+                        : 'Profil Firestore dan status onboarding akun ini tetap aman. Setelah keluar, aplikasi akan beralih ke akun lain yang tersimpan di perangkat ini.'
+                      : isEn
+                        ? 'Your server profile, username, and onboarding status remain safe. Log back in anytime to return directly to Home.'
+                        : 'Profil, username, role, dan status onboarding Anda tetap aman di server. Masuk lagi kapan saja untuk langsung ke Beranda.'}
                   </p>
                 </div>
                 <div className="flex items-center justify-end gap-2">
@@ -4459,13 +4748,19 @@ export const ProfileView: React.FC = () => {
                 <div className="flex items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <h2 className="font-display font-bold text-base">
-                      {isEn ? 'Google Sign-In' : 'Tambahkan Akun Google'}
+                      {isEn ? 'Accounts on this device' : 'Akun di perangkat ini'}
                     </h2>
                     <p
                       style={{ color: 'var(--md-on-surface-variant)' }}
                       className="text-xs font-medium"
                     >
-                      {isEn ? 'Status: Coming soon' : 'Status: Segera hadir'}
+                      {firebaseConfigured
+                        ? isEn
+                          ? `${savedAccounts.length}/${MAX_SAVED_ACCOUNTS} saved · isolated sessions`
+                          : `${savedAccounts.length}/${MAX_SAVED_ACCOUNTS} tersimpan · sesi terpisah per UID`
+                        : isEn
+                          ? 'Firebase env not configured yet (local mode)'
+                          : 'Konfigurasi Firebase belum diisi (mode lokal)'}
                     </p>
                   </div>
                   <button
@@ -4482,35 +4777,139 @@ export const ProfileView: React.FC = () => {
                   </button>
                 </div>
 
-                <div
-                  style={{
-                    backgroundColor: '#000000',
-                    borderColor: 'var(--md-outline-variant)',
-                  }}
-                  className="rounded-2xl border p-3.5 space-y-2 text-xs leading-relaxed"
-                >
-                  <p>
-                    {isEn
-                      ? 'Multi-account sync with Google Sign-In is currently in preparation and is not yet enabled in this beta release.'
-                      : 'Sinkronisasi multi-akun dengan Login Google sedang disiapkan dan belum diaktifkan pada rilis beta ini.'}
-                  </p>
-                  <p style={{ color: 'var(--md-on-surface-variant)' }}>
-                    {isEn
-                      ? 'For now, all conversations, Studio projects, preferences, and your saved library remain stored locally and privately on this device.'
-                      : 'Saat ini seluruh obrolan, proyek Studio, pengaturan, dan pustaka tetap tersimpan aman secara lokal di perangkat Anda.'}
-                  </p>
-                </div>
+                {savedAccounts.length > 0 && (
+                  <div className="space-y-2 max-h-[42vh] overflow-y-auto">
+                    {savedAccounts.map((acc) => {
+                      const isActive = acc.uid === activeUserProfile?.uid;
+                      const confirming = confirmRemoveUid === acc.uid;
+                      return (
+                        <div
+                          key={acc.uid}
+                          style={{
+                            backgroundColor: isActive ? 'var(--md-primary-container)' : '#121316',
+                            borderColor: isActive ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                            color: isActive ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
+                          }}
+                          className="rounded-2xl border p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isActive) return;
+                                void (async () => {
+                                  const res = await switchAccount(acc.uid);
+                                  if (!res.ok) {
+                                    setProfileError(res.error ?? 'Gagal beralih akun.');
+                                    flashProfileStatus(res.error ?? 'Gagal beralih akun.');
+                                  } else {
+                                    setAddAccountSheetOpen(false);
+                                    setManageProfileOpen(false);
+                                  }
+                                })();
+                              }}
+                              className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                            >
+                              <div
+                                style={{
+                                  backgroundColor: 'var(--md-primary)',
+                                  color: 'var(--md-on-primary)',
+                                }}
+                                className="w-10 h-10 rounded-full text-sm font-bold inline-flex items-center justify-center shrink-0 overflow-hidden"
+                              >
+                                {acc.photoURL ? (
+                                  <img src={acc.photoURL} alt={acc.displayName} className="w-full h-full object-cover" />
+                                ) : (
+                                  (acc.displayName[0] ?? 'N').toUpperCase()
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-semibold truncate flex items-center gap-1.5">
+                                  <span className="truncate">{acc.displayName}</span>
+                                  {acc.isDeveloperClaim && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-white/15 text-[9.5px] font-bold shrink-0">
+                                      Dev
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] opacity-80 truncate">
+                                  {acc.username ? `@${acc.username}` : acc.emailMasked}
+                                  {acc.username && acc.emailMasked ? ` · ${acc.emailMasked}` : ''}
+                                </div>
+                              </div>
+                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isActive && (
+                                <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white/15">
+                                  {isEn ? 'Active' : 'Aktif'}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                aria-label={isEn ? 'Remove account from device' : 'Hapus akun dari perangkat'}
+                                onClick={() => setConfirmRemoveUid(confirming ? null : acc.uid)}
+                                className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-white/10"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 opacity-80" />
+                              </button>
+                            </div>
+                          </div>
+                          {confirming && (
+                            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
+                              <span>
+                                {isEn
+                                  ? 'Remove session & cache from this device only?'
+                                  : 'Hapus sesi & cache dari perangkat ini saja?'}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveUid(null)}
+                                  className="px-2.5 py-1 rounded-full bg-white/10 font-semibold"
+                                >
+                                  {isEn ? 'Cancel' : 'Batal'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setConfirmRemoveUid(null);
+                                    void removeAccountFromDevice(acc.uid).then(() => {
+                                      setAddAccountSheetOpen(false);
+                                    });
+                                  }}
+                                  style={{ backgroundColor: 'var(--md-error)', color: 'var(--md-on-error)' }}
+                                  className="px-2.5 py-1 rounded-full font-semibold"
+                                >
+                                  {isEn ? 'Remove' : 'Hapus'}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <button
                   type="button"
-                  onClick={() => setAddAccountSheetOpen(false)}
+                  onClick={() => {
+                    const res = openAddAccountFlow();
+                    if (!res.ok) {
+                      flashProfileStatus(res.error ?? 'Tidak dapat menambahkan akun.');
+                      return;
+                    }
+                    setAddAccountSheetOpen(false);
+                    setManageProfileOpen(false);
+                  }}
+                  disabled={!firebaseConfigured || savedAccounts.length >= MAX_SAVED_ACCOUNTS}
                   style={{
                     backgroundColor: 'var(--md-primary)',
                     color: 'var(--md-on-primary)',
                   }}
-                  className="w-full min-h-[44px] rounded-full text-sm font-semibold"
+                  className="w-full min-h-[44px] rounded-full text-sm font-semibold disabled:opacity-50"
                 >
-                  {isEn ? 'Got it' : 'Mengerti'}
+                  {isEn ? 'Add another account' : 'Tambahkan akun lain'}
                 </button>
               </div>
             </div>,
@@ -4606,19 +5005,35 @@ export const ProfileView: React.FC = () => {
                 backgroundColor: 'var(--md-primary)',
                 color: 'var(--md-on-primary)',
               }}
-              className="w-14 h-14 rounded-full text-lg font-bold inline-flex items-center justify-center shrink-0 shadow-xs"
+              className="w-14 h-14 rounded-full text-lg font-bold inline-flex items-center justify-center shrink-0 shadow-xs overflow-hidden"
             >
-              {userInitials}
+              {activeUserProfile?.photoURL ? (
+                <img src={activeUserProfile.photoURL} alt={displayName} className="w-full h-full object-cover" />
+              ) : (
+                userInitials
+              )}
             </div>
             <div className="min-w-0">
-              <div className="font-display text-base sm:text-lg font-bold truncate">
-                {onboarding.nickname || 'Pengguna Lokal'}
+              <div className="font-display text-base sm:text-lg font-bold truncate flex items-center gap-1.5">
+                <span className="truncate">{displayName}</span>
+                {isDeveloperBadge && (
+                  <span
+                    style={{
+                      backgroundColor: 'var(--md-primary-container)',
+                      color: 'var(--md-on-primary-container)',
+                      borderColor: 'var(--md-primary)',
+                    }}
+                    className="px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0"
+                  >
+                    Developer
+                  </span>
+                )}
               </div>
               <div
                 style={{ color: 'var(--md-on-surface-variant)' }}
                 className="text-xs mt-0.5 truncate"
               >
-                NawakAi · {activeColorTheme.name}
+                {usernameHandle ? `${usernameHandle} · ${activeColorTheme.name}` : `NawakAi · ${activeColorTheme.name}`}
               </div>
             </div>
           </div>

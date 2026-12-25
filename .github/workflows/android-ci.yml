@@ -124,6 +124,9 @@ jobs:
       - name: Type check
         run: npm run lint
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Build web preview
         run: npm run build
 

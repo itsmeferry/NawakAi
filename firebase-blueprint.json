@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna NawakAi yang tersinkron dengan Firebase Auth dan Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID pemilik dokumen.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email akun aktif (nullable untuk provider tanpa email).",
+          "maxLength": 254
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Cermin status verifikasi email dari Firebase Auth token."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama panggilan tampilan pengguna.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "username": {
+          "type": "string",
+          "description": "Username unik tanpa @, huruf kecil.",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[a-z][a-z0-9_.]{3,19}$"
+        },
+        "usernameLower": {
+          "type": "string",
+          "description": "Username huruf kecil untuk kunci keunikan case-insensitive.",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[a-z][a-z0-9_.]{3,19}$"
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL HTTPS foto profil (Firebase Storage atau Google photoURL, nullable).",
+          "maxLength": 500
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Nomor telepon format E.164 (hanya setelah verifikasi OTP, nullable).",
+          "maxLength": 20,
+          "pattern": "^\\+[1-9][0-9]{6,14}$"
+        },
+        "phoneVerified": {
+          "type": "boolean",
+          "description": "Status verifikasi OTP nomor telepon."
+        },
+        "ageGroup": {
+          "type": "string",
+          "description": "Kelompok usia tanpa menyimpan tanggal lahir mentah (nullable).",
+          "enum": ["under_18", "18_plus"]
+        },
+        "subscriptionPlan": {
+          "type": "string",
+          "description": "Paket langganan read-only dari server/claim.",
+          "enum": ["free", "premium", "developer"]
+        },
+        "subscriptionSource": {
+          "type": "string",
+          "description": "Sumber status langganan.",
+          "enum": ["local", "firebase", "play", "manual"]
+        },
+        "providerIds": {
+          "type": "array",
+          "description": "Daftar ID provider auth (maksimal 10).",
+          "maxLength": 10
+        },
+        "role": {
+          "type": "string",
+          "description": "Cermin role untuk UI; otorisasi asli memakai custom claim Firebase Auth.",
+          "enum": ["user", "developer"]
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Status onboarding akun (client hanya boleh transisi false -> true)."
+        },
+        "onboardingCompletedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu server penyelesaian onboarding (nullable)."
+        },
+        "language": {
+          "type": "string",
+          "description": "Preferensi bahasa akun (nullable).",
+          "maxLength": 16
+        },
+        "colorTheme": {
+          "type": "string",
+          "description": "Preferensi palet warna akun (nullable).",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server pembuatan profil (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server pembaruan terakhir."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server login terakhir."
+        }
+      },
+      "required": [
+        "uid",
+        "emailVerified",
+        "displayName",
+        "phoneVerified",
+        "subscriptionPlan",
+        "subscriptionSource",
+        "providerIds",
+        "role",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt",
+        "lastLoginAt"
+      ]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Dokumen reservasi username unik tanpa email atau PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID pemilik reservasi username.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Username huruf kecil tanpa @.",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[a-z][a-z0-9_.]{3,19}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server pembuatan reservasi (immutable)."
+        }
+      },
+      "required": ["uid", "username", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna privat; hanya dapat dibaca pemilik atau Developer dengan custom claim."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Indeks reservasi username unik (hanya get per dokumen, tanpa list, tanpa PII)."
+    }
+  }
+}

@@ -17,9 +17,51 @@ import { hideKeyboardIfOpen } from '../hooks/useAndroid17System';
 import { INITIAL_ENTRY_STATE, resolveEntryDestination } from './entryFlow';
 import { resolveBackAction, sanitizeRouteHistory } from '../services/backButtonFlow';
 import { App as CapacitorApp } from '@capacitor/app';
-import { createSupabaseAuthClient, startEntryAuthCheck } from '../services/authSession';
 import {
-  createProfileClient,
+  startFirebaseEntryAuthCheck,
+} from '../services/authSession';
+import {
+  DEFAULT_APP_SLOT,
+  disposeFirebaseSlot,
+  getOrCreateFirebaseBundle,
+  readFirebaseClientConfig,
+  type FirebaseBundle,
+} from '../services/firebaseClient';
+import {
+  readDeveloperClaim,
+  resendVerificationEmailFirebase,
+  signOutFirebase,
+} from '../services/firebaseAuth';
+import { createFirebaseLoginAdapter } from '../services/firebaseLoginAdapter';
+import {
+  allocateNextSlotId,
+  buildSavedAccountMeta,
+  readActiveAccountUid,
+  readSavedAccounts,
+  readUserPrefsCache,
+  removeAccountFromRegistry,
+  upsertSavedAccount,
+  writeActiveAccountUid,
+  writeUserPrefsCache,
+  type SavedAccountMeta,
+} from '../services/multiAccount';
+import {
+  claimUsernameAtomic,
+  completeOnboardingFirestore,
+  ensureUserProfile,
+  mapProfileToViewModel,
+  readProfileCache,
+  subscribeUserProfile,
+  updateUserProfileSafe,
+  uploadUserAvatar,
+  writeProfileCache,
+  type ActiveProfileViewModel,
+  type AllowedProfilePatch,
+  type UserProfileDoc,
+} from '../services/userProfile';
+import { getDoc, doc } from 'firebase/firestore';
+import {
+  createFirestoreProfileClient,
   flushOnboardingRetry,
   loadOnboardingStatus,
   markOnboardingCompleted,
@@ -411,6 +453,22 @@ interface AppContextValue {
   onboardingCompleted: boolean;
   entryUserId: string | null;
   entryAuthClient: import('../services/loginFlow').LoginClientLike | null;
+  firebaseConfigured: boolean;
+  activeUserProfile: ActiveProfileViewModel | null;
+  savedAccounts: SavedAccountMeta[];
+  addAccountFlowOpen: boolean;
+  addAccountAuthClient: import('../services/loginFlow').LoginClientLike | null;
+  openAddAccountFlow: () => { ok: boolean; error?: string };
+  closeAddAccountFlow: () => void;
+  completeAddAccount: (uid: string) => Promise<void>;
+  switchAccount: (uid: string) => Promise<{ ok: boolean; error?: string }>;
+  removeAccountFromDevice: (uid: string) => Promise<void>;
+  updateActiveProfile: (patch: AllowedProfilePatch) => Promise<{ ok: boolean; error?: string }>;
+  uploadActiveAvatar: (file: File) => Promise<{ ok: boolean; error?: string }>;
+  removeActiveAvatar: () => Promise<{ ok: boolean; error?: string }>;
+  claimActiveUsername: (username: string) => Promise<{ ok: boolean; error?: string }>;
+  resendActiveEmailVerification: () => Promise<{ ok: boolean; error?: string }>;
+  refreshActiveClaims: () => Promise<boolean>;
   setEntryAuth: (auth: { isAuthenticated: boolean }) => void;
 
   onboarding: OnboardingState;
@@ -619,100 +677,501 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [onboardingCompleted, setOnboardingCompleted] = useState(
     () => persisted.onboarding.completed
   );
-  const entryClientRef = useRef<unknown>(null);
-  const [entryAuthClient, setEntryAuthClient] = useState<import('../services/loginFlow').LoginClientLike | null>(null);
+  const firebaseConfig = useMemo(
+    () => readFirebaseClientConfig(import.meta.env as Record<string, string | undefined>),
+    []
+  );
+  const firebaseConfigured = Boolean(firebaseConfig);
+  const activeBundleRef = useRef<FirebaseBundle | null>(null);
+  const profileUnsubRef = useRef<(() => void) | null>(null);
+  const addAccountSlotRef = useRef<string | null>(null);
+  const addAccountBundleRef = useRef<FirebaseBundle | null>(null);
+  const [activeSlotId, setActiveSlotId] = useState<string>(() => {
+    const accounts = readSavedAccounts(window.localStorage);
+    const activeUid = readActiveAccountUid(window.localStorage);
+    const found = accounts.find((a) => a.uid === activeUid);
+    return found?.slotId ?? DEFAULT_APP_SLOT;
+  });
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccountMeta[]>(() =>
+    readSavedAccounts(window.localStorage)
+  );
+  const [profileDoc, setProfileDoc] = useState<UserProfileDoc | null>(null);
+  const [profileSyncStatus, setProfileSyncStatus] =
+    useState<ActiveProfileViewModel['syncStatus']>(firebaseConfigured ? 'loading' : 'local');
+  const [isDeveloperClaim, setIsDeveloperClaim] = useState(false);
+  const [addAccountFlowOpen, setAddAccountFlowOpen] = useState(false);
+  const [entryAuthClient, setEntryAuthClient] =
+    useState<import('../services/loginFlow').LoginClientLike | null>(null);
+  const [addAccountAuthClient, setAddAccountAuthClient] =
+    useState<import('../services/loginFlow').LoginClientLike | null>(null);
   const legacyOnboardingCompletedRef = useRef(persisted.onboarding.completed);
+  const persistedRef = useRef(persisted);
+  persistedRef.current = persisted;
 
   const setEntryAuth = useCallback((auth: { isAuthenticated: boolean }) => {
     setIsAuthenticated(auth.isAuthenticated);
     setIsAuthResolved(true);
   }, []);
 
-  // Langkah 3: cek sesi Supabase selama splash + sinkron onboardingCompleted.
-  // Env kosong -> interim sesi lokal lama (tidak mengunci pengguna).
-  useEffect(() => {
-    let stop: (() => void) | undefined;
-    let cancelled = false;
-    createSupabaseAuthClient(import.meta.env as Record<string, string | undefined>)
-      .then((client) => {
-        if (cancelled) return;
-        entryClientRef.current = client;
-        setEntryAuthClient(client as import('../services/loginFlow').LoginClientLike | null);
-        stop = startEntryAuthCheck({
-          client,
-          onUpdate: (update) => {
-            setIsAuthenticated(update.isAuthenticated);
-            setEntryUserId(update.userId);
-            setIsAuthResolved(true);
-            if (client && update.userId) {
-              const profileClient = createProfileClient(client);
-              const seedLegacy = async () => {
-                // Pengguna lama yang sudah selesai onboarding di perangkat
-                // ini tidak diulang; statusnya didorong ke profil akun.
-                if (
-                  legacyOnboardingCompletedRef.current &&
-                  !readCache(window.localStorage, update.userId as string)
-                ) {
-                  await markOnboardingCompleted({
-                    storage: window.localStorage,
-                    client: profileClient,
-                    userId: update.userId as string,
-                  });
-                }
-              };
-              void seedLegacy()
-                .then(() =>
-                  loadOnboardingStatus({
-                    storage: window.localStorage,
-                    client: profileClient,
-                    userId: update.userId as string,
-                  })
-                )
-                .then((status) => {
-                  if (cancelled) return;
-                  setOnboardingCompleted(status.onboardingCompleted);
-                  if (status.onboardingCompleted) {
-                    setPersisted((prev) =>
-                      prev.onboarding.completed
-                        ? prev
-                        : {
-                            ...prev,
-                            onboarding: { ...prev.onboarding, completed: true, currentStep: 5 },
-                          }
-                    );
-                  }
-                })
-                .catch(() => {});
-            }
-          },
-        });
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setIsAuthenticated(true);
-          setIsAuthResolved(true);
-        }
-      });
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
+  const stopProfileListener = useCallback(() => {
+    if (profileUnsubRef.current) {
+      profileUnsubRef.current();
+      profileUnsubRef.current = null;
+    }
   }, []);
 
+  const attachProfileListener = useCallback(
+    (bundle: FirebaseBundle, uid: string, claimVerified: boolean) => {
+      stopProfileListener();
+      // Tampilkan cache per-uid lebih dulu supaya offline tetap utuh
+      const cached = readProfileCache(window.localStorage, uid);
+      if (cached) {
+        setProfileDoc(cached);
+        setProfileSyncStatus('offline');
+      } else {
+        setProfileSyncStatus('loading');
+      }
+
+      const prefs = readUserPrefsCache(window.localStorage, uid);
+      if (prefs?.language || prefs?.colorTheme) {
+        setPersisted((prev) => ({
+          ...prev,
+          onboarding: {
+            ...prev.onboarding,
+            ...(prefs.language ? { language: prefs.language as LanguageCode } : {}),
+            ...(prefs.colorTheme ? { appColorTheme: prefs.colorTheme as AppColorThemeId } : {}),
+          },
+        }));
+      }
+
+      profileUnsubRef.current = subscribeUserProfile(
+        bundle.db,
+        bundle.auth,
+        uid,
+        (docData) => {
+          if (!docData) {
+            setProfileSyncStatus('offline');
+            return;
+          }
+          setProfileDoc(docData);
+          setProfileSyncStatus('synced');
+          writeProfileCache(window.localStorage, docData);
+          // Sinkron onboardingCompleted: server true menang atas cache false
+          if (docData.onboardingCompleted) {
+            setOnboardingCompleted(true);
+            setPersisted((prev) => ({
+              ...prev,
+              onboarding: {
+                ...prev.onboarding,
+                completed: true,
+                currentStep: 5,
+                ...(docData.displayName ? { nickname: docData.displayName } : {}),
+              },
+            }));
+          } else if (docData.displayName) {
+            setPersisted((prev) => ({
+              ...prev,
+              onboarding: { ...prev.onboarding, nickname: docData.displayName },
+            }));
+          }
+          if (docData.language || docData.colorTheme) {
+            writeUserPrefsCache(window.localStorage, uid, {
+              language: docData.language ?? undefined,
+              colorTheme: docData.colorTheme ?? undefined,
+            });
+            setPersisted((prev) => ({
+              ...prev,
+              onboarding: {
+                ...prev.onboarding,
+                ...(docData.language ? { language: docData.language as LanguageCode } : {}),
+                ...(docData.colorTheme ? { appColorTheme: docData.colorTheme as AppColorThemeId } : {}),
+              },
+            }));
+          }
+          // Sinkron metadata multi-akun perangkat (tanpa password/token!)
+          const res = upsertSavedAccount(
+            window.localStorage,
+            buildSavedAccountMeta({
+              uid: docData.uid,
+              slotId: bundle.slotId,
+              displayName: docData.displayName,
+              username: docData.username,
+              email: docData.email,
+              photoURL: docData.photoURL,
+              isDeveloperClaim: claimVerified,
+              providerIds: docData.providerIds,
+            })
+          );
+          if (res.ok) setSavedAccounts(res.accounts);
+        },
+        () => {
+          setProfileSyncStatus('offline');
+        }
+      );
+    },
+    [stopProfileListener]
+  );
+
+  // Boot Firebase Auth + listener profil aktif selama splash (zero-flicker)
   useEffect(() => {
-    if (!entryUserId) return;
+    if (!firebaseConfig) {
+      activeBundleRef.current = null;
+      setEntryAuthClient(null);
+      setProfileSyncStatus('local');
+      setIsAuthenticated(true);
+      setIsAuthResolved(true);
+      return;
+    }
+
+    let cancelled = false;
+    const bundle = getOrCreateFirebaseBundle(firebaseConfig, activeSlotId);
+    activeBundleRef.current = bundle;
+    setEntryAuthClient(
+      createFirebaseLoginAdapter(bundle, {
+        getLanguage: () => persistedRef.current.onboarding.language,
+        getColorTheme: () => persistedRef.current.onboarding.appColorTheme,
+      })
+    );
+
+    const stopAuth = startFirebaseEntryAuthCheck({
+      auth: bundle.auth,
+      onUpdate: (update) => {
+        if (cancelled) return;
+        setIsAuthenticated(update.isAuthenticated);
+        setEntryUserId(update.userId);
+        setIsAuthResolved(true);
+
+        if (!update.userId) {
+          stopProfileListener();
+          setProfileDoc(null);
+          setIsDeveloperClaim(false);
+          setProfileSyncStatus('local');
+          return;
+        }
+
+        const user = bundle.auth.currentUser;
+        if (!user) return;
+        writeActiveAccountUid(window.localStorage, user.uid);
+
+        void (async () => {
+          const claimVerified = await readDeveloperClaim(user, false);
+          if (cancelled) return;
+          setIsDeveloperClaim(claimVerified);
+
+          try {
+            await ensureUserProfile(bundle.db, bundle.auth, user);
+          } catch {
+            // Offline / transient error: lanjut pakai cache + onSnapshot retry
+          }
+          if (cancelled) return;
+
+          const profileClient = createFirestoreProfileClient(bundle.db, bundle.auth, {
+            getProfileDoc: async (db, uid) => {
+              const snap = await getDoc(doc(db, 'users', uid));
+              if (!snap.exists()) return null;
+              const data = snap.data();
+              return {
+                onboardingCompleted: data.onboardingCompleted === true,
+                onboardingCompletedAt: data.onboardingCompletedAt?.toDate?.()?.toISOString?.() ?? null,
+              };
+            },
+            markCompletedDoc: (db, auth, uid) =>
+              completeOnboardingFirestore(db, auth, uid, {
+                language: persistedRef.current.onboarding.language,
+                colorTheme: persistedRef.current.onboarding.appColorTheme,
+              }),
+          });
+
+          if (
+            legacyOnboardingCompletedRef.current &&
+            !readCache(window.localStorage, user.uid)
+          ) {
+            await markOnboardingCompleted({
+              storage: window.localStorage,
+              client: profileClient,
+              userId: user.uid,
+            }).catch(() => {});
+          }
+
+          const status = await loadOnboardingStatus({
+            storage: window.localStorage,
+            client: profileClient,
+            userId: user.uid,
+          }).catch(() => ({ onboardingCompleted: false, onboardingCompletedAt: null }));
+
+          if (!cancelled) {
+            setOnboardingCompleted(status.onboardingCompleted);
+          }
+
+          attachProfileListener(bundle, user.uid, claimVerified);
+        })();
+      },
+    });
+
+    return () => {
+      cancelled = true;
+      stopAuth();
+      stopProfileListener();
+    };
+  }, [activeSlotId, attachProfileListener, firebaseConfig, stopProfileListener]);
+
+  useEffect(() => {
+    if (!entryUserId || !firebaseConfig) return;
     const onOnline = () => {
-      const client = entryClientRef.current;
-      if (!client) return;
+      const bundle = activeBundleRef.current;
+      if (!bundle) return;
+      const profileClient = createFirestoreProfileClient(bundle.db, bundle.auth, {
+        getProfileDoc: async (db, uid) => {
+          const snap = await getDoc(doc(db, 'users', uid));
+          if (!snap.exists()) return null;
+          const data = snap.data();
+          return {
+            onboardingCompleted: data.onboardingCompleted === true,
+            onboardingCompletedAt: data.onboardingCompletedAt?.toDate?.()?.toISOString?.() ?? null,
+          };
+        },
+        markCompletedDoc: (db, auth, uid) =>
+          completeOnboardingFirestore(db, auth, uid, {
+            language: persistedRef.current.onboarding.language,
+            colorTheme: persistedRef.current.onboarding.appColorTheme,
+          }),
+      });
       void flushOnboardingRetry({
         storage: window.localStorage,
-        client: createProfileClient(client),
+        client: profileClient,
         userId: entryUserId,
       }).catch(() => {});
     };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, [entryUserId]);
+  }, [entryUserId, firebaseConfig]);
+
+  const activeUserProfile: ActiveProfileViewModel | null = useMemo(() => {
+    if (!profileDoc) return null;
+    return mapProfileToViewModel({
+      profile: profileDoc,
+      isDeveloperClaim,
+      syncStatus: profileSyncStatus,
+      lang: persisted.onboarding.language === 'en' ? 'en' : 'id',
+    });
+  }, [isDeveloperClaim, persisted.onboarding.language, profileDoc, profileSyncStatus]);
+
+  const openAddAccountFlow = useCallback((): { ok: boolean; error?: string } => {
+    if (!firebaseConfig) {
+      return {
+        ok: false,
+        error: 'Konfigurasi Firebase belum aktif. Isi VITE_FIREBASE_* terlebih dahulu.',
+      };
+    }
+    const nextSlot = allocateNextSlotId(readSavedAccounts(window.localStorage));
+    if (!nextSlot) {
+      return { ok: false, error: 'Batas maksimal 5 akun di perangkat ini sudah tercapai.' };
+    }
+    const nextBundle = getOrCreateFirebaseBundle(firebaseConfig, nextSlot);
+    addAccountSlotRef.current = nextSlot;
+    addAccountBundleRef.current = nextBundle;
+    setAddAccountAuthClient(
+      createFirebaseLoginAdapter(nextBundle, {
+        getLanguage: () => persistedRef.current.onboarding.language,
+        getColorTheme: () => persistedRef.current.onboarding.appColorTheme,
+      })
+    );
+    setAddAccountFlowOpen(true);
+    return { ok: true };
+  }, [firebaseConfig]);
+
+  const closeAddAccountFlow = useCallback(() => {
+    setAddAccountFlowOpen(false);
+    addAccountSlotRef.current = null;
+    addAccountBundleRef.current = null;
+    setAddAccountAuthClient(null);
+  }, []);
+
+  const completeAddAccount = useCallback(
+    async (uid: string) => {
+      const slot = addAccountSlotRef.current;
+      if (!slot) {
+        closeAddAccountFlow();
+        return;
+      }
+      stopProfileListener();
+      writeActiveAccountUid(window.localStorage, uid);
+      setAddAccountFlowOpen(false);
+      addAccountSlotRef.current = null;
+      addAccountBundleRef.current = null;
+      setAddAccountAuthClient(null);
+      setActiveSlotId(slot);
+      showToast('Akun baru ditambahkan dan diaktifkan.');
+    },
+    [closeAddAccountFlow, stopProfileListener]
+  );
+
+  const switchAccount = useCallback(
+    async (targetUid: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!firebaseConfig) return { ok: false, error: 'Firebase belum dikonfigurasi.' };
+      if (targetUid === entryUserId) return { ok: true };
+      const accounts = readSavedAccounts(window.localStorage);
+      const target = accounts.find((a) => a.uid === targetUid);
+      if (!target) return { ok: false, error: 'Akun tidak ditemukan di perangkat ini.' };
+
+      const targetBundle = getOrCreateFirebaseBundle(firebaseConfig, target.slotId);
+      try {
+        await targetBundle.auth.authStateReady();
+      } catch {
+        // Ignore readiness errors
+      }
+      if (!targetBundle.auth.currentUser || targetBundle.auth.currentUser.uid !== targetUid) {
+        return {
+          ok: false,
+          error: 'Sesi akun ini sudah kedaluwarsa. Tambahkan/masuk ulang akun ini.',
+        };
+      }
+
+      stopProfileListener();
+      writeActiveAccountUid(window.localStorage, targetUid);
+      setProfileDoc(readProfileCache(window.localStorage, targetUid));
+      setActiveSlotId(target.slotId);
+      showToast(`Beralih ke ${target.username ? '@' + target.username : target.displayName}.`);
+      return { ok: true };
+    },
+    [entryUserId, firebaseConfig, stopProfileListener]
+  );
+
+  const removeAccountFromDevice = useCallback(
+    async (targetUid: string) => {
+      const accounts = readSavedAccounts(window.localStorage);
+      const target = accounts.find((a) => a.uid === targetUid);
+      if (target && firebaseConfig) {
+        const bundle = getOrCreateFirebaseBundle(firebaseConfig, target.slotId);
+        await signOutFirebase(bundle.auth).catch(() => {});
+        if (target.slotId !== DEFAULT_APP_SLOT && targetUid !== entryUserId) {
+          await disposeFirebaseSlot(target.slotId);
+        }
+      }
+      const { remaining, nextActiveUid } = removeAccountFromRegistry(
+        window.localStorage,
+        targetUid,
+        true
+      );
+      setSavedAccounts(remaining);
+
+      if (targetUid === entryUserId) {
+        stopProfileListener();
+        if (nextActiveUid) {
+          const nextMeta = remaining.find((a) => a.uid === nextActiveUid);
+          if (nextMeta) {
+            setActiveSlotId(nextMeta.slotId);
+            showToast('Akun dihapus dari perangkat. Beralih ke akun tersimpan berikutnya.');
+            return;
+          }
+        }
+        setProfileDoc(null);
+        setIsDeveloperClaim(false);
+        setEntryUserId(null);
+        setIsAuthenticated(false);
+        setIsAuthResolved(true);
+        setRoute('home');
+        showToast('Akun dihapus dari perangkat ini.');
+      } else {
+        showToast('Akun dihapus dari daftar perangkat ini.');
+      }
+    },
+    [entryUserId, firebaseConfig, stopProfileListener]
+  );
+
+  const updateActiveProfile = useCallback(
+    async (patch: AllowedProfilePatch): Promise<{ ok: boolean; error?: string }> => {
+      const bundle = activeBundleRef.current;
+      if (!bundle || !entryUserId) {
+        return { ok: false, error: 'Mode lokal: belum terhubung ke Firebase.' };
+      }
+      const prevDoc = profileDoc;
+      if (prevDoc) {
+        // Optimistic update (rollback di catch bila Firestore menolak)
+        setProfileDoc({
+          ...prevDoc,
+          ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
+          ...(patch.photoURL !== undefined ? { photoURL: patch.photoURL } : {}),
+          ...(patch.ageGroup !== undefined ? { ageGroup: patch.ageGroup } : {}),
+          ...(patch.language !== undefined ? { language: patch.language } : {}),
+          ...(patch.colorTheme !== undefined ? { colorTheme: patch.colorTheme } : {}),
+        });
+      }
+      try {
+        await updateUserProfileSafe(bundle.db, bundle.auth, entryUserId, patch);
+        return { ok: true };
+      } catch (err) {
+        if (prevDoc) setProfileDoc(prevDoc);
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal menyimpan perubahan ke Firestore.',
+        };
+      }
+    },
+    [entryUserId, profileDoc]
+  );
+
+  const uploadActiveAvatar = useCallback(
+    async (file: File): Promise<{ ok: boolean; error?: string }> => {
+      const bundle = activeBundleRef.current;
+      if (!bundle || !entryUserId) {
+        return { ok: false, error: 'Unggah foto memerlukan akun Firebase aktif.' };
+      }
+      try {
+        await uploadUserAvatar(bundle.storage, bundle.db, bundle.auth, entryUserId, file);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal mengunggah foto profil.',
+        };
+      }
+    },
+    [entryUserId]
+  );
+
+  const removeActiveAvatar = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    return updateActiveProfile({ photoURL: null });
+  }, [updateActiveProfile]);
+
+  const claimActiveUsername = useCallback(
+    async (username: string): Promise<{ ok: boolean; error?: string }> => {
+      const bundle = activeBundleRef.current;
+      const user = bundle?.auth.currentUser;
+      if (!bundle || !user) {
+        return { ok: false, error: 'Akun Firebase belum aktif.' };
+      }
+      try {
+        await claimUsernameAtomic(bundle.db, bundle.auth, user, username);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal menyimpan username.',
+        };
+      }
+    },
+    []
+  );
+
+  const resendActiveEmailVerification = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    const user = activeBundleRef.current?.auth.currentUser;
+    if (!user) return { ok: false, error: 'Akun Firebase belum aktif.' };
+    const res = await resendVerificationEmailFirebase(user);
+    return res.ok ? { ok: true } : { ok: false, error: res.error };
+  }, []);
+
+  const refreshActiveClaims = useCallback(async (): Promise<boolean> => {
+    const user = activeBundleRef.current?.auth.currentUser;
+    if (!user) return false;
+    await user.reload().catch(() => {});
+    const verified = await readDeveloperClaim(user, true);
+    setIsDeveloperClaim(verified);
+    return verified;
+  }, []);
   const [draftComposerText, setDraftComposerText] = useState('');
   const [draftAttachments, setDraftAttachments] = useState<AttachmentItem[]>([]);
   const [activeToolMode, setActiveToolMode] = useState<ComposerToolMode | null>(null);
@@ -1416,9 +1875,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       onboarding: { ...prev.onboarding, completed: true, currentStep: 5 },
     }));
     if (entryUserId) {
+      const bundle = activeBundleRef.current;
+      const profileClient = bundle
+        ? createFirestoreProfileClient(bundle.db, bundle.auth, {
+            getProfileDoc: async (db, uid) => {
+              const snap = await getDoc(doc(db, 'users', uid));
+              if (!snap.exists()) return null;
+              const data = snap.data();
+              return {
+                onboardingCompleted: data.onboardingCompleted === true,
+                onboardingCompletedAt: data.onboardingCompletedAt?.toDate?.()?.toISOString?.() ?? null,
+              };
+            },
+            markCompletedDoc: (db, auth, uid) =>
+              completeOnboardingFirestore(db, auth, uid, {
+                language: persistedRef.current.onboarding.language,
+                colorTheme: persistedRef.current.onboarding.appColorTheme,
+              }),
+          })
+        : null;
       void markOnboardingCompleted({
         storage: window.localStorage,
-        client: entryClientRef.current ? createProfileClient(entryClientRef.current) : null,
+        client: profileClient,
         userId: entryUserId,
       }).catch(() => {});
     }
@@ -1438,28 +1916,76 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logoutLocalSession = () => {
     void triggerHapticLight(reducedMotion);
-    // Logout hanya mengakhiri sesi; onboardingCompleted akun/server dan
-    // cache per userId tetap, jadi login akun lama langsung Beranda.
+    const activeUid = entryUserId;
+    const bundle = activeBundleRef.current;
+    // Hentikan listener Firestore seketika agar tidak bocor / permission error
+    stopProfileListener();
     setIsReplayOnboarding(false);
-    setIsAuthenticated(false);
-    setEntryUserId(null);
-    setIsAuthResolved(true);
-    const entryClient = entryClientRef.current as
-      | { auth?: { signOut?: () => Promise<unknown> } }
-      | null;
-    void entryClient?.auth?.signOut?.().catch(() => {});
     setDrawerOpen(false);
     setAccountSheetOpen(false);
     setSettingsDetailOpen(false);
-    setRoute('home');
-    showToast('Anda telah keluar dari sesi lokal.');
+
+    void (async () => {
+      let networkWarn = false;
+      if (bundle) {
+        const res = await signOutFirebase(bundle.auth);
+        if (!res.ok) networkWarn = true;
+      }
+
+      if (activeUid) {
+        const { remaining, nextActiveUid } = removeAccountFromRegistry(
+          window.localStorage,
+          activeUid,
+          false // Pertahankan cache onboarding server/per-uid saat logout biasa
+        );
+        setSavedAccounts(remaining);
+        if (nextActiveUid) {
+          const nextMeta = remaining.find((a) => a.uid === nextActiveUid);
+          if (nextMeta) {
+            setProfileDoc(readProfileCache(window.localStorage, nextActiveUid));
+            setActiveSlotId(nextMeta.slotId);
+            setRoute('home');
+            showToast(
+              networkWarn
+                ? 'Keluar dari sesi lokal (server belum terkonfirmasi). Beralih ke akun lain.'
+                : `Keluar berhasil. Beralih ke ${nextMeta.username ? '@' + nextMeta.username : nextMeta.displayName}.`
+            );
+            return;
+          }
+        }
+      }
+
+      setProfileDoc(null);
+      setIsDeveloperClaim(false);
+      setIsAuthenticated(false);
+      setEntryUserId(null);
+      setIsAuthResolved(true);
+      setRoute('home');
+      showToast(
+        networkWarn
+          ? 'Keluar dari perangkat selesai (pencabutan sesi server belum terkonfirmasi karena jaringan).'
+          : 'Anda telah keluar dari akun.'
+      );
+    })();
   };
 
   const setThemeMode = (themeMode: ThemeMode) => {
     void triggerHapticLight(reducedMotion);
     updateOnboarding({ themeMode });
   };
-  const setLanguage = (language: LanguageCode) => updateOnboarding({ language });
+  const setLanguage = (language: LanguageCode) => {
+    updateOnboarding({ language });
+    if (entryUserId) {
+      writeUserPrefsCache(window.localStorage, entryUserId, {
+        language,
+        colorTheme: persistedRef.current.onboarding.appColorTheme,
+      });
+      const bundle = activeBundleRef.current;
+      if (bundle) {
+        void updateUserProfileSafe(bundle.db, bundle.auth, entryUserId, { language }).catch(() => {});
+      }
+    }
+  };
   const setAppColorTheme = (appColorTheme: AppColorThemeId) => {
     void triggerHapticLight(reducedMotion);
     setPersisted((prev) => ({
@@ -1470,6 +1996,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         dynamicColorPreview: appColorTheme === 'material_you',
       },
     }));
+    if (entryUserId) {
+      writeUserPrefsCache(window.localStorage, entryUserId, {
+        language: persistedRef.current.onboarding.language,
+        colorTheme: appColorTheme,
+      });
+      const bundle = activeBundleRef.current;
+      if (bundle) {
+        void updateUserProfileSafe(bundle.db, bundle.auth, entryUserId, { colorTheme: appColorTheme }).catch(() => {});
+      }
+    }
   };
   const setSurfaceStyle = (style: SurfaceStyle) => updateOnboarding({ surfaceStyle: style });
   const setAppIconStyle = (appIconStyle: string) => updateOnboarding({ appIconStyle });
@@ -3504,6 +4040,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         onboardingCompleted,
         entryUserId,
         entryAuthClient,
+        firebaseConfigured,
+        activeUserProfile,
+        savedAccounts,
+        addAccountFlowOpen,
+        addAccountAuthClient,
+        openAddAccountFlow,
+        closeAddAccountFlow,
+        completeAddAccount,
+        switchAccount,
+        removeAccountFromDevice,
+        updateActiveProfile,
+        uploadActiveAvatar,
+        removeActiveAvatar,
+        claimActiveUsername,
+        resendActiveEmailVerification,
+        refreshActiveClaims,
         setEntryAuth,
         onboarding: persisted.onboarding,
         updateOnboarding,
