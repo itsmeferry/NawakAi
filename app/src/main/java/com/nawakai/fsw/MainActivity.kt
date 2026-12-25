@@ -42,6 +42,7 @@ class MainActivity : BridgeActivity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor("#2B060E")))
         registerPlugin(NawakSystemPlugin::class.java)
         registerPlugin(NawakVoicePlugin::class.java)
+        registerPlugin(NawakGoogleAuthPlugin::class.java)
         super.onCreate(savedInstanceState)
 
         enableHighRefreshRate()
