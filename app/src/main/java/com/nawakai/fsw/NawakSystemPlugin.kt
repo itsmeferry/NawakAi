@@ -1438,16 +1438,26 @@ class NawakSystemPlugin : Plugin() {
     }
 
     private fun resolveLauncherAliasKey(rawThemeId: String?): String {
-        return when (rawThemeId?.trim()?.lowercase(Locale.US)) {
-            "burgundy", "elan", "material_you", "", null -> "burgundy"
-            "sky_cyan", "sky", "samudra", "zamudra" -> "sky_cyan"
-            "periwinkle_indigo", "twilight", "violet" -> "periwinkle_indigo"
-            "aqua_turquoise" -> "aqua_turquoise"
-            "vibrant_azure", "slate", "zamrud" -> "vibrant_azure"
+        // 16 palet global: tiap id palet punya alias launcher sendiri,
+        // termasuk Official Burgundy Klasik/Emas. Nama lama dipetakan ke id sekarang.
+        return when (rawThemeId?.trim()?.lowercase(Locale.US)?.replace('-', '_')) {
+            "burgundy_klasik" -> "burgundy_klasik"
+            "burgundy_emas" -> "burgundy_emas"
+            "burgundy" -> "burgundy"
+            "sky", "samudra", "zamudra" -> "sky"
+            "slate" -> "slate"
+            "twilight" -> "twilight"
+            "elan" -> "elan"
+            "fae_opal" -> "fae_opal"
+            "material_you", "dinamis" -> "material_you"
+            "sky_cyan" -> "sky_cyan"
+            "periwinkle_indigo", "violet" -> "periwinkle_indigo"
+            "aqua_turquoise", "zamrud" -> "aqua_turquoise"
+            "vibrant_azure" -> "vibrant_azure"
             "mint_seafoam" -> "mint_seafoam"
             "warm_butter" -> "warm_butter"
-            "coral_salmon", "fae_opal", "koral" -> "coral_salmon"
-            else -> "burgundy"
+            "coral_salmon", "koral" -> "coral_salmon"
+            else -> "burgundy_klasik"
         }
     }
 
@@ -1455,7 +1465,7 @@ class NawakSystemPlugin : Plugin() {
     fun setLauncherIconTheme(call: PluginCall) {
         val requestedTheme = call.getString("themeId")
         val targetKey = resolveLauncherAliasKey(requestedTheme)
-        val targetAliasName = LAUNCHER_ALIAS_MAP[targetKey] ?: LAUNCHER_ALIAS_MAP.getValue("burgundy")
+        val targetAliasName = LAUNCHER_ALIAS_MAP[targetKey] ?: LAUNCHER_ALIAS_MAP.getValue("burgundy_klasik")
         val prefs = context.getSharedPreferences(LAUNCHER_ICON_PREFS_NAME, Context.MODE_PRIVATE)
         val pm = context.packageManager
         val pkgName = context.packageName
@@ -1523,7 +1533,7 @@ class NawakSystemPlugin : Plugin() {
         val activeKey = prefs.getString(LAUNCHER_ICON_PREF_KEY, "burgundy").orEmpty().ifEmpty { "burgundy" }
         call.resolve(JSObject().apply {
             put("themeId", activeKey)
-            put("alias", LAUNCHER_ALIAS_MAP[activeKey] ?: LAUNCHER_ALIAS_MAP.getValue("burgundy"))
+            put("alias", LAUNCHER_ALIAS_MAP[activeKey] ?: LAUNCHER_ALIAS_MAP.getValue("burgundy_klasik"))
         })
     }
 
@@ -1538,15 +1548,24 @@ class NawakSystemPlugin : Plugin() {
         private const val OTA_PREFS_LAST_NOTIFIED_VERSION = "last_notified_version"
         private const val LAUNCHER_ICON_PREFS_NAME = "nawak_launcher_icon_prefs"
         private const val LAUNCHER_ICON_PREF_KEY = "active_theme_id"
+        // Tepat 16 alias = 16 palet global (Official Burgundy Klasik/Emas di depan).
         private val LAUNCHER_ALIAS_MAP = linkedMapOf(
-            "burgundy" to ".LauncherAliasBurgundy",
+            "burgundy_klasik" to ".LauncherAliasBurgundyKlasik",
+            "burgundy_emas" to ".LauncherAliasBurgundyEmas",
+            "sky" to ".LauncherAliasSky",
+            "slate" to ".LauncherAliasSlate",
+            "twilight" to ".LauncherAliasTwilight",
+            "elan" to ".LauncherAliasElan",
+            "fae_opal" to ".LauncherAliasFaeOpal",
+            "material_you" to ".LauncherAliasMaterialYou",
             "sky_cyan" to ".LauncherAliasSkyCyan",
             "periwinkle_indigo" to ".LauncherAliasPeriwinkleIndigo",
             "aqua_turquoise" to ".LauncherAliasAquaTurquoise",
             "vibrant_azure" to ".LauncherAliasVibrantAzure",
             "mint_seafoam" to ".LauncherAliasMintSeafoam",
             "warm_butter" to ".LauncherAliasWarmButter",
-            "coral_salmon" to ".LauncherAliasCoralSalmon"
+            "coral_salmon" to ".LauncherAliasCoralSalmon",
+            "burgundy" to ".LauncherAliasBurgundy"
         )
     }
 }

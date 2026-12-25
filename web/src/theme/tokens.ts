@@ -1583,7 +1583,7 @@ export const NAWAKAI_BUILD_CODE = 94;
 export const LAUNCHER_ICON_GRADIENTS: Record<string, string> = {
   burgundy_klasik: 'linear-gradient(135deg, #2B060E 0%, #6E0F22 50%, #9E1B32 100%)',
   burgundy_emas: 'linear-gradient(135deg, #20060D 0%, #4A0E1C 50%, #8C2438 100%)',
-  burgundy: 'linear-gradient(135deg, #2B060E 0%, #6E0F22 50%, #9E1B32 100%)',
+  burgundy: 'linear-gradient(135deg, #4A0E23 0%, #7B1E3A 50%, #B23A5A 100%)',
   sky_cyan: 'linear-gradient(135deg, #07314A 0%, #0F5E83 50%, #38A3C7 100%)',
   periwinkle_indigo: 'linear-gradient(135deg, #1B1F54 0%, #3E43A6 50%, #6970E6 100%)',
   aqua_turquoise: 'linear-gradient(135deg, #063B3D 0%, #0C7578 50%, #24B6B8 100%)',
@@ -1596,6 +1596,7 @@ export const LAUNCHER_ICON_GRADIENTS: Record<string, string> = {
   twilight: 'linear-gradient(135deg, #0E1B48 0%, #253B74 50%, #6F7FB8 100%)',
   elan: 'linear-gradient(135deg, #2B060E 0%, #531B24 50%, #8C4A52 100%)',
   fae_opal: 'linear-gradient(135deg, #2D1036 0%, #6850AD 50%, #B85B62 100%)',
+  material_you: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 50%, #A855F7 100%)',
 };
 
 export function resolveLauncherIconGradient(
@@ -1605,5 +1606,5 @@ export function resolveLauncherIconGradient(
   if (themeId === 'material_you' && tokens) {
     return `linear-gradient(135deg, color-mix(in srgb, ${tokens.primary} 42%, #0A0A0E) 0%, ${tokens.primary} 55%, color-mix(in srgb, ${tokens.tertiary} 72%, ${tokens.primary}) 100%)`;
   }
-  return LAUNCHER_ICON_GRADIENTS[themeId] ?? LAUNCHER_ICON_GRADIENTS.burgundy;
+  return LAUNCHER_ICON_GRADIENTS[themeId] ?? LAUNCHER_ICON_GRADIENTS.burgundy_klasik;
 }
