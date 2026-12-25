@@ -8,6 +8,12 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.69-beta] - 2026-12-26
+- **Build Code**: `102`
+
+### Fixed
+- Delta All-in-One: splash watchdog 7500ms + tap-skip 2500ms tanpa kunci auth, hapus `color-mix()` (solid fallback), safe-area inset di 5 layar, isolasi CSS badge profil/personalisasi, check badge hanya pada item aktif.
+
 ## [0.11.68-beta] - 2026-12-25
 - **Build Code**: `101`
 

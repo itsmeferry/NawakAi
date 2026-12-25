@@ -288,9 +288,9 @@ import {
 import type { RouteId, SettingsState } from '../types/nawakai';
 
 describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', () => {
-  it('exposes bumped v0.11.68-beta release metadata consistently across router and theme tokens', () => {
-    assert.equal(APP_CURRENT_VERSION, '0.11.68-beta');
-    assert.equal(APP_VERSION_CODE, 101);
+  it('exposes bumped v0.11.69-beta release metadata consistently across router and theme tokens', () => {
+    assert.equal(APP_CURRENT_VERSION, '0.11.69-beta');
+    assert.equal(APP_VERSION_CODE, 102);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
   });
