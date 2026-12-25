@@ -266,13 +266,16 @@ export function LoginView({
 
   /* --- username --- */
   const checkTimer = useRef<number>(0);
+  const checkSeq = useRef<number>(0);
   const runUsernameCheck = async (value: string) => {
+    const seq = ++checkSeq.current;
     const state = client?.checkUsername
       ? await client.checkUsername(value)
       : await checkUsernameAvailable(
           client?.rpc ? { rpc: client.rpc.bind(client) } : null,
           value
         );
+    if (seq !== checkSeq.current) return state;
     setUState(state);
     if (state === 'ok') { setSuggChosen(true); setExpr('happy', 1600); }
     else if (state === 'taken') { setSuggChosen(false); setExpr('surprised', 1800); setSuggestions(usernameSuggestions(nickname, email)); }
@@ -286,6 +289,7 @@ export function LoginView({
     if (!v) setSuggChosen(false);
     setSuggestions(usernameSuggestions(nickname, email));
     window.clearTimeout(checkTimer.current);
+    checkSeq.current += 1;
     setUState(v ? 'checking' : 'empty');
     checkTimer.current = window.setTimeout(() => void runUsernameCheck(v), 450);
   };
@@ -325,11 +329,18 @@ export function LoginView({
   async function google() {
     if (!client) { setMsg('Login belum diaktifkan: konfigurasi Firebase belum diisi.'); return; }
     setBusy(true);
-    const r = await loginWithGoogle(client, redirectTo);
-    if (!r.ok) { setBusy(false); setMsg(r.error); setExpr('alert', 2000); return; }
-    setBusy(false);
-    if ('userId' in r && typeof r.userId === 'string' && onAccountAuthenticated) {
-      onAccountAuthenticated(r.userId);
+    setMsg('');
+    try {
+      const r = await loginWithGoogle(client, redirectTo);
+      if (!r.ok) { setMsg(r.error); setExpr('alert', 2000); return; }
+      if ('userId' in r && typeof r.userId === 'string' && onAccountAuthenticated) {
+        onAccountAuthenticated(r.userId);
+      }
+    } catch {
+      setMsg('Login Google tidak tersedia di APK ini. Gunakan Email & kata sandi.');
+      setExpr('alert', 2000);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -375,17 +386,23 @@ export function LoginView({
     }
     setBusy(true);
     setMsg('');
-    const r = mode === 'masuk'
-      ? await loginWithEmail(client, email, password)
-      : await registerWithEmail(client, email, password, { nickname, username });
-    setBusy(false);
-    if (!r.ok) { setMsg(r.error); setExpr('alert', 2000); return; }
-    setExpr('blissful', 2600);
-    if ('needsEmailConfirmation' in r && r.needsEmailConfirmation) {
-      setMsg('Cek emailmu untuk konfirmasi, lalu masuk.');
-    }
-    if (r.userId && onAccountAuthenticated) {
-      onAccountAuthenticated(r.userId);
+    try {
+      const r = mode === 'masuk'
+        ? await loginWithEmail(client, email, password)
+        : await registerWithEmail(client, email, password, { nickname, username });
+      if (!r.ok) { setMsg(r.error); setExpr('alert', 2000); return; }
+      setExpr('blissful', 2600);
+      if ('needsEmailConfirmation' in r && r.needsEmailConfirmation) {
+        setMsg('Cek emailmu untuk konfirmasi, lalu masuk.');
+      }
+      if (r.userId && onAccountAuthenticated) {
+        onAccountAuthenticated(r.userId);
+      }
+    } catch {
+      setMsg('Gagal memproses akun. Periksa koneksi lalu coba lagi.');
+      setExpr('alert', 2000);
+    } finally {
+      setBusy(false);
     }
     /* Sukses: listener auth langkah 3 mengubah isAuthenticated,
        gerbang replace ke Beranda/Onboarding. */

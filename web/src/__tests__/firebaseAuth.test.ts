@@ -116,3 +116,24 @@ test('startFirebaseEntryAuthCheck menangani interim lokal, initial session, dan 
   assert.equal(updates[2].userId, null);
   assert.equal(updates[2].reason, 'auth-change');
 });
+
+test("signInWithGoogleFirebase menolak instan di Capacitor native Android tanpa menggantung", async () => {
+  const prev = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    Capacitor: { isNativePlatform: () => true },
+  };
+  try {
+    const mod = await import("../services/firebaseAuth");
+    const res = await mod.signInWithGoogleFirebase(
+      {} as never,
+      {} as never
+    );
+    assert.equal(res.ok, false);
+    if (!res.ok) {
+      assert.match(res.error, /google-services\.json/i);
+    }
+  } finally {
+    if (prev === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = prev;
+  }
+});

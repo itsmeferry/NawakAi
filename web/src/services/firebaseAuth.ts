@@ -204,10 +204,22 @@ export async function signInWithEmailFirebase(
   }
 }
 
+function isNativeCapacitorAndroid(): boolean {
+  if (typeof window === "undefined") return false;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
 export async function signInWithGoogleFirebase(
   auth: Auth,
   db: Firestore
 ): Promise<AuthActionResult | AuthActionError> {
+  if (isNativeCapacitorAndroid()) {
+    return {
+      ok: false,
+      error: "Login Google belum aktif di APK Android (menunggu google-services.json & plugin native). Untuk sementara gunakan Email & kata sandi.",
+    };
+  }
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });

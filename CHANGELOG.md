@@ -8,6 +8,10 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.65-beta] - 2026-12-25
+- **Build Code**: `98`
+- **Hotfix Login Android (Google popup hang & status username)**: mencegah tombol login macet di `Memproses…` pada APK Android dengan memguard `signInWithGoogleFirebase` saat berjalan di Capacitor native (tanpa `google-services.json`), membungkus `google()` & `submit()` di `LoginView.tsx` dengan `try/finally`, serta menambahkan urutan pembatalan `checkSeq` agar respons cek username lama tidak menimpa username yang sedang diketik.
+
 ## [0.11.64-beta] - 2026-12-25
 - **Build Code**: `97`
 - **Aktivasi Firebase live `nawakai-app` + audit isolasi multi-akun (PR #90)**: menyambungkan build Web & APK Release CI langsung ke project Firebase **`nawakai-app`** (database `ai-studio-nawakaivnext-1514059f-6987-4d2c-a8d8-bdc98e6a6f3c`, `firestore.rules` ter-publish & terverifikasi live, Email/Password + `localhost` authorized domain aktif, 7/7 GitHub Actions `VITE_FIREBASE_*` terkonfigurasi). Menambahkan isolasi sinkron transisi multi-akun A→B→A (`readTransitionStateForUid`), sinkronisasi `emailVerified` pada `refreshActiveClaims`, dan job CI `firestore-rules-emulator` (JDK 25, ESLint 0 error, 7/7 test emulator lulus).
