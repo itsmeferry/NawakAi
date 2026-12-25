@@ -177,3 +177,45 @@ export function writeUserPrefsCache(
     // Ignore storage quota errors.
   }
 }
+
+
+/**
+ * Ambil snapshot cache terisolasi saat berpindah ke UID target.
+ * Selalu mengembalikan isDeveloperClaim=false sampai ID token target
+ * diverifikasi ulang agar badge Developer akun sebelumnya tidak pernah bocor.
+ */
+export interface AccountTransitionState {
+  onboardingCompleted: boolean;
+  isDeveloperClaim: false;
+  profile: ReturnType<typeof readProfileCacheSafe>;
+}
+
+function readProfileCacheSafe(storage: StorageLike, uid: string) {
+  try {
+    const raw = storage.getItem(profileCacheKey(uid));
+    return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readTransitionStateForUid(
+  storage: StorageLike,
+  targetUid: string
+): AccountTransitionState {
+  let onboardingCompleted = false;
+  try {
+    const raw = storage.getItem(cacheKey(targetUid));
+    if (raw) {
+      const parsed = JSON.parse(raw) as { onboardingCompleted?: unknown };
+      onboardingCompleted = parsed.onboardingCompleted === true;
+    }
+  } catch {
+    onboardingCompleted = false;
+  }
+  return {
+    onboardingCompleted,
+    isDeveloperClaim: false,
+    profile: readProfileCacheSafe(storage, targetUid),
+  };
+}

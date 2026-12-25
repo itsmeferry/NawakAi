@@ -12,6 +12,10 @@ on:
       - "variables.gradle"
       - "gradle.properties"
       - "VERSIONING.md"
+      - "firestore.rules"
+      - "firestore.rules.test.ts"
+      - "storage.rules"
+      - "firebase.json"
       - ".github/workflows/android-ci.yml"
   pull_request:
     branches:
@@ -24,6 +28,10 @@ on:
       - "variables.gradle"
       - "gradle.properties"
       - "VERSIONING.md"
+      - "firestore.rules"
+      - "firestore.rules.test.ts"
+      - "storage.rules"
+      - "firebase.json"
       - ".github/workflows/android-ci.yml"
   workflow_dispatch:
 
@@ -128,7 +136,48 @@ jobs:
         run: npm test
 
       - name: Build web preview
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET || secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID || secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || secrets.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_FIRESTORE_DATABASE_ID: ${{ vars.VITE_FIREBASE_FIRESTORE_DATABASE_ID || secrets.VITE_FIREBASE_FIRESTORE_DATABASE_ID }}
         run: npm run build
+
+  firestore-rules-emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up JDK 25 (for Firestore Emulator)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install web deps (for rules ESLint)
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint Firestore security rules
+        run: node -e "const {ESLint}=require('./web/node_modules/eslint'); (async()=>{ const plugin=(await import('./web/node_modules/@firebase/eslint-plugin-security-rules/dist/index.js')).default; const eslint=new ESLint({overrideConfigFile:true, overrideConfig:[{...plugin.configs['flat/recommended'], files:['**/*.rules']}]}); const res=await eslint.lintFiles(['firestore.rules']); console.log(JSON.stringify(res.map(r=>({file:r.filePath, err:r.errorCount, warn:r.warningCount, msgs:r.messages})), null, 2)); if (res.some(r=>r.errorCount>0)) process.exit(1); })()"
+
+      - name: Run Firestore rules emulator tests
+        run: |
+          rm -rf /tmp/rules-test
+          mkdir -p /tmp/rules-test
+          cp firebase.json firestore.rules storage.rules firestore.rules.test.ts /tmp/rules-test/
+          printf '{"name":"rules-test","private":true,"type":"module"}\n' > /tmp/rules-test/package.json
+          npm --prefix /tmp/rules-test install --no-audit --no-fund @firebase/rules-unit-testing firebase tsx firebase-tools
+          /tmp/rules-test/node_modules/.bin/firebase emulators:exec --project nawakai-rules-test --config /tmp/rules-test/firebase.json --only firestore "/tmp/rules-test/node_modules/.bin/tsx --test /tmp/rules-test/firestore.rules.test.ts"
 
   assemble-android:
     runs-on: ubuntu-latest
@@ -145,6 +194,14 @@ jobs:
 
       - name: Build web bundle & sync Capacitor Android
         working-directory: web
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET || secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID || secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || secrets.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_FIRESTORE_DATABASE_ID: ${{ vars.VITE_FIREBASE_FIRESTORE_DATABASE_ID || secrets.VITE_FIREBASE_FIRESTORE_DATABASE_ID }}
         run: |
           npm ci --no-audit --no-fund
           npm run lint
