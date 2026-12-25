@@ -51,14 +51,14 @@
             </intent-filter>
         </activity>
 
-        <!-- Theme-synced launcher icon aliases (exactly one enabled at a time; Burgundy default) -->
+        <!-- Theme-synced launcher icon aliases: 16 palettes incl. Official Burgundy Klasik/Emas (exactly one enabled at a time; Burgundy default for existing installs) -->
         <activity-alias
             android:name=".LauncherAliasBurgundy"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/ic_launcher_burgundy"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_round"
+            android:roundIcon="@mipmap/ic_launcher_burgundy_round"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -157,6 +157,118 @@
             android:icon="@mipmap/ic_launcher_coral_salmon"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_coral_salmon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAliasBurgundyKlasik"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_burgundy_klasik"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_burgundy_klasik_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAliasBurgundyEmas"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_burgundy_emas"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_burgundy_emas_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAliasSky"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_sky"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_sky_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAliasSlate"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_slate"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_slate_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAliasTwilight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_twilight"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_twilight_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAliasElan"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_elan"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_elan_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAliasFaeOpal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_fae_opal"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_fae_opal_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAliasMaterialYou"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_material_you"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_material_you_round"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
