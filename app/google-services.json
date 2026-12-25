@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "812031033882",
+    "project_id": "nawakai-app",
+    "storage_bucket": "nawakai-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:812031033882:android:67a911f0e6aa329ac747a3",
+        "android_client_info": {
+          "package_name": "com.nawakai.fsw"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "812031033882-mvotp4enol54huodpm3sc6l39kr9ng89.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCAxJKxVdVhxviAPO53Y3Wr1ybjoza5Mvg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "812031033882-mvotp4enol54huodpm3sc6l39kr9ng89.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
