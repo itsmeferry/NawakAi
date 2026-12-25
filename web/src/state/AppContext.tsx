@@ -14,6 +14,15 @@ import {
   generateLocalAssistantPayload,
 } from '../services/intentRouter';
 import { hideKeyboardIfOpen } from '../hooks/useAndroid17System';
+import { INITIAL_ENTRY_STATE } from './entryFlow';
+import { createSupabaseAuthClient, startEntryAuthCheck } from '../services/authSession';
+import {
+  createProfileClient,
+  flushOnboardingRetry,
+  loadOnboardingStatus,
+  markOnboardingCompleted,
+  readCache,
+} from '../services/onboardingSync';
 import { idbGet, idbSet } from '../services/idbStore';
 import {
   MCP_TOOLS_CATALOG,
@@ -394,6 +403,12 @@ interface AppContextValue {
   setStudioViewMode: (mode: 'list' | 'workspace') => void;
   splashDone: boolean;
   dismissSplash: () => void;
+  isAuthResolved: boolean;
+  isAuthenticated: boolean;
+  isReplayOnboarding: boolean;
+  onboardingCompleted: boolean;
+  entryUserId: string | null;
+  setEntryAuth: (auth: { isAuthenticated: boolean }) => void;
 
   onboarding: OnboardingState;
   updateOnboarding: (patch: Partial<OnboardingState>) => void;
@@ -592,6 +607,107 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [settingsDetailOpen, setSettingsDetailOpen] = useState(false);
   const [studioViewMode, setStudioViewMode] = useState<'list' | 'workspace'>('list');
   const [splashDone, setSplashDone] = useState(false);
+  const [isAuthResolved, setIsAuthResolved] = useState(INITIAL_ENTRY_STATE.isAuthResolved);
+  const [isAuthenticated, setIsAuthenticated] = useState(INITIAL_ENTRY_STATE.isAuthenticated);
+  const [isReplayOnboarding, setIsReplayOnboarding] = useState(
+    INITIAL_ENTRY_STATE.isReplayOnboarding
+  );
+  const [entryUserId, setEntryUserId] = useState<string | null>(null);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(
+    () => persisted.onboarding.completed
+  );
+  const entryClientRef = useRef<unknown>(null);
+  const legacyOnboardingCompletedRef = useRef(persisted.onboarding.completed);
+
+  const setEntryAuth = useCallback((auth: { isAuthenticated: boolean }) => {
+    setIsAuthenticated(auth.isAuthenticated);
+    setIsAuthResolved(true);
+  }, []);
+
+  // Langkah 3: cek sesi Supabase selama splash + sinkron onboardingCompleted.
+  // Env kosong -> interim sesi lokal lama (tidak mengunci pengguna).
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    createSupabaseAuthClient(import.meta.env as Record<string, string | undefined>)
+      .then((client) => {
+        if (cancelled) return;
+        entryClientRef.current = client;
+        stop = startEntryAuthCheck({
+          client,
+          onUpdate: (update) => {
+            setIsAuthenticated(update.isAuthenticated);
+            setEntryUserId(update.userId);
+            setIsAuthResolved(true);
+            if (client && update.userId) {
+              const profileClient = createProfileClient(client);
+              const seedLegacy = async () => {
+                // Pengguna lama yang sudah selesai onboarding di perangkat
+                // ini tidak diulang; statusnya didorong ke profil akun.
+                if (
+                  legacyOnboardingCompletedRef.current &&
+                  !readCache(window.localStorage, update.userId as string)
+                ) {
+                  await markOnboardingCompleted({
+                    storage: window.localStorage,
+                    client: profileClient,
+                    userId: update.userId as string,
+                  });
+                }
+              };
+              void seedLegacy()
+                .then(() =>
+                  loadOnboardingStatus({
+                    storage: window.localStorage,
+                    client: profileClient,
+                    userId: update.userId as string,
+                  })
+                )
+                .then((status) => {
+                  if (cancelled) return;
+                  setOnboardingCompleted(status.onboardingCompleted);
+                  if (status.onboardingCompleted) {
+                    setPersisted((prev) =>
+                      prev.onboarding.completed
+                        ? prev
+                        : {
+                            ...prev,
+                            onboarding: { ...prev.onboarding, completed: true, currentStep: 5 },
+                          }
+                    );
+                  }
+                })
+                .catch(() => {});
+            }
+          },
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIsAuthenticated(true);
+          setIsAuthResolved(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!entryUserId) return;
+    const onOnline = () => {
+      const client = entryClientRef.current;
+      if (!client) return;
+      void flushOnboardingRetry({
+        storage: window.localStorage,
+        client: createProfileClient(client),
+        userId: entryUserId,
+      }).catch(() => {});
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [entryUserId]);
   const [draftComposerText, setDraftComposerText] = useState('');
   const [draftAttachments, setDraftAttachments] = useState<AttachmentItem[]>([]);
   const [activeToolMode, setActiveToolMode] = useState<ComposerToolMode | null>(null);
@@ -1248,31 +1364,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const completeOnboarding = () => {
+    setIsReplayOnboarding(false);
+    setOnboardingCompleted(true);
     setPersisted((prev) => ({
       ...prev,
       onboarding: { ...prev.onboarding, completed: true, currentStep: 5 },
     }));
+    if (entryUserId) {
+      void markOnboardingCompleted({
+        storage: window.localStorage,
+        client: entryClientRef.current ? createProfileClient(entryClientRef.current) : null,
+        userId: entryUserId,
+      }).catch(() => {});
+    }
     setRoute('home');
   };
 
   const replayOnboarding = () => {
+    // Replay memory-only: status akun tidak diubah.
+    setIsReplayOnboarding(true);
     setPersisted((prev) => ({
       ...prev,
-      onboarding: { ...prev.onboarding, completed: false, currentStep: 0 },
+      onboarding: { ...prev.onboarding, currentStep: 0 },
     }));
     setDrawerOpen(false);
   };
 
   const logoutLocalSession = () => {
     void triggerHapticLight(reducedMotion);
-    setPersisted((prev) => ({
-      ...prev,
-      onboarding: {
-        ...prev.onboarding,
-        completed: false,
-        currentStep: 0,
-      },
-    }));
+    // Logout hanya mengakhiri sesi; onboardingCompleted akun/server dan
+    // cache per userId tetap, jadi login akun lama langsung Beranda.
+    setIsReplayOnboarding(false);
+    setIsAuthenticated(false);
+    setEntryUserId(null);
+    setIsAuthResolved(true);
+    const entryClient = entryClientRef.current as
+      | { auth?: { signOut?: () => Promise<unknown> } }
+      | null;
+    void entryClient?.auth?.signOut?.().catch(() => {});
     setDrawerOpen(false);
     setAccountSheetOpen(false);
     setSettingsDetailOpen(false);
@@ -3323,6 +3452,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setStudioViewMode,
         splashDone,
         dismissSplash: () => setSplashDone(true),
+        isAuthResolved,
+        isAuthenticated,
+        isReplayOnboarding,
+        onboardingCompleted,
+        entryUserId,
+        setEntryAuth,
         onboarding: persisted.onboarding,
         updateOnboarding,
         toggleFocusArea,
