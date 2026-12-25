@@ -91,6 +91,15 @@ export function mapAuthError(err: unknown): string {
   if (m.includes('auth/requires-recent-login')) {
     return 'Demi keamanan, silakan masuk ulang terlebih dahulu.';
   }
+  const rawMsg = String((err as { message?: unknown })?.message ?? (typeof err === 'string' ? err : '')).trim();
+  if (
+    rawMsg &&
+    !rawMsg.includes('auth/') &&
+    rawMsg.length <= 220 &&
+    /email|kata sandi|username|login google|koneksi|domain|verifikasi|terdaftar|belum cocok|belum aktif|terlalu banyak|nonaktif|demi keamanan/i.test(rawMsg)
+  ) {
+    return rawMsg;
+  }
   return 'Login gagal. Coba lagi.';
 }
 

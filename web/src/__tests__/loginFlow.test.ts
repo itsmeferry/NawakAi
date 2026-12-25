@@ -35,3 +35,18 @@ describe('login username + password (preview ACC)',()=>{
    assert.equal(r.ok,true);assert.equal(meta.username,'sam.nawak');assert.deepEqual(row,{id:'u3',username:'sam.nawak'});
  });
 });
+
+it('mapAuthError mempertahankan pesan Bahasa Indonesia dari adapter Firebase', () => {
+  assert.equal(
+    mapAuthError({ message: 'Email atau kata sandi belum cocok.' }),
+    'Email atau kata sandi belum cocok.'
+  );
+  assert.equal(
+    mapAuthError({ message: 'Login Google belum aktif di APK Android (menunggu google-services.json & plugin native). Untuk sementara gunakan Email & kata sandi.' }),
+    'Login Google belum aktif di APK Android (menunggu google-services.json & plugin native). Untuk sementara gunakan Email & kata sandi.'
+  );
+  assert.equal(
+    mapAuthError({ message: 'Username @itsmefsw khusus pemilik terverifikasi.' }),
+    'Username @itsmefsw khusus pemilik terverifikasi.'
+  );
+});

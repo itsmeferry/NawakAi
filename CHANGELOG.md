@@ -8,6 +8,10 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.66-beta] - 2026-12-25
+- **Build Code**: `99`
+- **Perbaikan pesan error Auth (`loginFlow.ts`)**: `mapAuthError` kini mempertahankan pesan Bahasa Indonesia spesifik dari adapter Firebase (tidak lagi menelan semua error menjadi `Login gagal. Coba lagi.`).
+
 ## [0.11.65-beta] - 2026-12-25
 - **Build Code**: `98`
 - **Hotfix Login Android (Google popup hang & status username)**: mencegah tombol login macet di `Memproses…` pada APK Android dengan memguard `signInWithGoogleFirebase` saat berjalan di Capacitor native (tanpa `google-services.json`), membungkus `google()` & `submit()` di `LoginView.tsx` dengan `try/finally`, serta menambahkan urutan pembatalan `checkSeq` agar respons cek username lama tidak menimpa username yang sedang diketik.
