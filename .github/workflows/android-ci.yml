@@ -172,12 +172,12 @@ jobs:
 
       - name: Run Firestore rules emulator tests
         run: |
+          rm -rf /tmp/rules-test
           mkdir -p /tmp/rules-test
-          cp firebase.json firestore.rules firestore.rules.test.ts /tmp/rules-test/
-          npm --prefix /tmp/rules-test init -y >/dev/null 2>&1
-          npm --prefix /tmp/rules-test pkg set type=module
+          cp firebase.json firestore.rules storage.rules firestore.rules.test.ts /tmp/rules-test/
+          printf '{"name":"rules-test","private":true,"type":"module"}\n' > /tmp/rules-test/package.json
           npm --prefix /tmp/rules-test install --no-audit --no-fund @firebase/rules-unit-testing firebase tsx firebase-tools
-          npx --prefix /tmp/rules-test firebase emulators:exec --project nawakai-rules-test --config /tmp/rules-test/firebase.json --only firestore "npx --prefix /tmp/rules-test tsx --test /tmp/rules-test/firestore.rules.test.ts"
+          /tmp/rules-test/node_modules/.bin/firebase emulators:exec --project nawakai-rules-test --config /tmp/rules-test/firebase.json --only firestore "/tmp/rules-test/node_modules/.bin/tsx --test /tmp/rules-test/firestore.rules.test.ts"
 
   assemble-android:
     runs-on: ubuntu-latest
