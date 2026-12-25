@@ -464,14 +464,14 @@ class NawakSystemPlugin : Plugin() {
     @PluginMethod
     fun setSplashImmersive(call: PluginCall) {
         val active = call.getBoolean("active", false) ?: false
-        val activity = activity
-        if (activity == null) {
+        val hostActivity = activity
+        if (hostActivity == null) {
             call.resolve(JSObject().put("active", false))
             return
         }
-        activity.runOnUiThread {
+        hostActivity.runOnUiThread {
             try {
-                val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                val controller = WindowInsetsControllerCompat(hostActivity.window, hostActivity.window.decorView)
                 controller.systemBarsBehavior =
                     WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 if (active) {

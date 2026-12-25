@@ -205,7 +205,7 @@ function morphState(canvas: HTMLCanvasElement): MorphState {
   st.idxCount = idx.length;
   st.vbo = gl.createBuffer();
   st.ibo = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, st.ibo);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, st.ibo ?? null);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
   st.loc = {};
   ['a_pos', 'a_uvA', 'a_uvB', 'a_rho'].forEach((n) => {
@@ -283,7 +283,7 @@ function drawMorph(canvas: HTMLCanvasElement, pos: number) {
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(st.prog!);
-  gl.bindBuffer(gl.ARRAY_BUFFER, st.vbo);
+  gl.bindBuffer(gl.ARRAY_BUFFER, st.vbo ?? null);
   gl.bufferData(gl.ARRAY_BUFFER, vd, gl.DYNAMIC_DRAW);
   const bs = 28;
   gl.enableVertexAttribArray(st.loc.a_pos);
@@ -300,8 +300,8 @@ function drawMorph(canvas: HTMLCanvasElement, pos: number) {
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, st.textures[j]);
   gl.uniform1i(gl.getUniformLocation(st.prog!, 'u_texB'), 1);
-  gl.uniform1f(st.uT, t);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, st.ibo);
+  gl.uniform1f(st.uT ?? null, t);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, st.ibo ?? null);
   gl.drawElements(gl.TRIANGLES, st.idxCount!, gl.UNSIGNED_SHORT, 0);
 }
 
