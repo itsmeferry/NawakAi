@@ -585,8 +585,8 @@ export function decideNgobrolDispatch(params: {
   };
 }
 
-export const APP_CURRENT_VERSION = '0.11.66-beta';
-export const APP_VERSION_CODE = 99;
+export const APP_CURRENT_VERSION = '0.11.67-beta';
+export const APP_VERSION_CODE = 100;
 
 export function compareSemVer(candidate: string, current: string): number {
   const parse = (v: string) => {

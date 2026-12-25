@@ -8,6 +8,10 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.67-beta] - 2026-12-25
+- **Build Code**: `100`
+- **Login Google native Android (PR #91)**: tombol Continue with Google di APK memakai Android Credential Manager (`GetSignInWithGoogleOption`) menghasilkan ID token Google yang diteruskan ke Firebase `signInWithCredential` pada auth slot aktif (termasuk Tambah Akun/multi-akun), menggantikan popup Web SDK yang gagal di WebView. `app/google-services.json` project `nawakai-app` (`com.nawakai.fsw`) kini disertakan dan SHA-1/SHA-256 keystore release terdaftar di Firebase Console. Error cancel/tidak ada akun/`account-exists-with-different-credential` tampil Bahasa Indonesia tanpa hang; web tetap `signInWithPopup`.
+
 ## [0.11.66-beta] - 2026-12-25
 - **Build Code**: `99`
 - **Perbaikan pesan error Auth (`loginFlow.ts`)**: `mapAuthError` kini mempertahankan pesan Bahasa Indonesia spesifik dari adapter Firebase (tidak lagi menelan semua error menjadi `Login gagal. Coba lagi.`).
