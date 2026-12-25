@@ -14,6 +14,8 @@ export type ResolvedLanguageCode = Exclude<LanguageCode, 'auto'>;
 export type FocusArea = 'ngobrol' | 'studio' | 'voice';
 
 export type AppColorThemeId =
+  | 'burgundy_klasik'
+  | 'burgundy_emas'
   | 'sky'
   | 'slate'
   | 'twilight'
