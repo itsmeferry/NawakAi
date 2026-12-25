@@ -27,7 +27,7 @@ import {
   sendChatViaOmniRoute,
 } from '../services/omnirouteService';
 import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
-import { MASCOT_PALETTE_TOKENS, resolveLauncherIconGradient, resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
+import { resolveLauncherIconGradient, resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
   AppColorTheme,
   AppColorThemeId,
@@ -237,7 +237,6 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     saveLocalHistory: true,
     dynamicColorPreview: true,
     dynamicSeedHex: '#2563EB',
-    mascotPalette: 'auto',
     personalIntelligence: true,
     memoryOptIn: false,
     autoCheckUpdates: true,
@@ -314,6 +313,9 @@ function loadInitialState(): PersistedState {
         : [],
       bugReports: Array.isArray(parsed.settings?.bugReports) ? parsed.settings.bugReports : [],
     };
+    // Palet Maskot Android 17 dihapus: buang field lama dari storage
+    // agar aksen lama tidak pernah diterapkan lagi.
+    delete (mergedSettings as SettingsState & { mascotPalette?: unknown }).mascotPalette;
     const effectiveThemeId: AppColorThemeId = isOldLegacyMigration
       ? 'material_you'
       : rawOnboarding.appColorTheme === 'material_you' ||
@@ -1042,22 +1044,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     root.dataset.surface = persisted.onboarding.surfaceStyle;
     root.dataset.reducedMotion = String(reducedMotion);
-    const activeMascotPalette = persisted.settings.mascotPalette;
-    if (activeMascotPalette && activeMascotPalette !== 'auto' && MASCOT_PALETTE_TOKENS[activeMascotPalette]) {
-      const mp = MASCOT_PALETTE_TOKENS[activeMascotPalette];
-      root.dataset.nawakPalette = activeMascotPalette;
-      root.style.setProperty('--nawak-mascot-primary', mp.primary);
-      root.style.setProperty('--nawak-mascot-secondary', mp.secondary);
-      root.style.setProperty('--nawak-mascot-highlight', mp.highlight);
-      root.style.setProperty('--nawak-mascot-glow', mp.glow);
-      root.style.setProperty('--nawak-mascot-ring', mp.ring);
-      root.style.setProperty('--md-voice-orb-base', mp.primary);
-      root.style.setProperty('--md-voice-orb-ribbon', mp.secondary);
-      root.style.setProperty('--md-voice-orb-highlight', mp.highlight);
-      root.style.setProperty('--md-voice-orb-glow', mp.glow);
-    } else {
-      delete root.dataset.nawakPalette;
-    }
+    // Override Palet Maskot dihapus; bersihkan dataset lama bila ada.
+    delete root.dataset.nawakPalette;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
       themeMeta.setAttribute('content', activeTokens.background);
@@ -1074,7 +1062,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     activeThemeResolved,
     activeTokens,
     persisted.onboarding.surfaceStyle,
-    persisted.settings.mascotPalette,
     reducedMotion,
   ]);
 

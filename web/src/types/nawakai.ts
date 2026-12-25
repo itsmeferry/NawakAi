@@ -628,15 +628,6 @@ export interface DynamicSystemColors {
   neutralSurface: string;
 }
 
-export type MascotPalettePreset =
-  | 'auto'
-  | 'ocean'
-  | 'sakura'
-  | 'emerald'
-  | 'amber'
-  | 'plasma'
-  | 'burgundy';
-
 export type VoiceModelEngineId =
   | 'auto'
   | 'combo-fast'
@@ -669,7 +660,6 @@ export interface SettingsState {
   saveLocalHistory: boolean;
   dynamicColorPreview: boolean;
   dynamicSeedHex: string;
-  mascotPalette: MascotPalettePreset;
   personalIntelligence: boolean;
   /** Opt-in memori pribadi di server (default mati; lihat Pengaturan > Privasi). */
   memoryOptIn?: boolean;
