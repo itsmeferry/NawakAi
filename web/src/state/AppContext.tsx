@@ -15,6 +15,7 @@ import {
 } from '../services/intentRouter';
 import { hideKeyboardIfOpen } from '../hooks/useAndroid17System';
 import { INITIAL_ENTRY_STATE, resolveEntryDestination } from './entryFlow';
+import { SPLASH_UPDATER_IDLE_MS } from '../services/splashFlow';
 import { resolveBackAction, sanitizeRouteHistory } from '../services/backButtonFlow';
 import { App as CapacitorApp } from '@capacitor/app';
 import {
@@ -30,6 +31,7 @@ import {
 import {
   readDeveloperClaim,
   resendVerificationEmailFirebase,
+  changePassword,
   signOutFirebase,
 } from '../services/firebaseAuth';
 import { createFirebaseLoginAdapter } from '../services/firebaseLoginAdapter';
@@ -469,6 +471,7 @@ interface AppContextValue {
   removeActiveAvatar: () => Promise<{ ok: boolean; error?: string }>;
   claimActiveUsername: (username: string) => Promise<{ ok: boolean; error?: string }>;
   resendActiveEmailVerification: () => Promise<{ ok: boolean; error?: string }>;
+  changeActivePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
   refreshActiveClaims: () => Promise<boolean>;
   setEntryAuth: (auth: { isAuthenticated: boolean }) => void;
 
@@ -1176,6 +1179,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.ok ? { ok: true } : { ok: false, error: res.error };
   }, []);
 
+  const changeActivePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    const bundle = activeBundleRef.current; const user = bundle?.auth.currentUser;
+    if (!bundle || !user) return { ok: false, error: 'Akun Firebase belum aktif.' };
+    const res = await changePassword(bundle.auth, user, currentPassword, newPassword);
+    return res.ok ? { ok: true, message: res.message } : { ok: false, error: res.error };
+  }, []);
+
   const refreshActiveClaims = useCallback(async (): Promise<boolean> => {
     const bundle = activeBundleRef.current;
     const user = bundle?.auth.currentUser;
@@ -1203,6 +1213,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isDownloadingUpdate, setIsDownloadingUpdate] = useState(false);
   const [otaProgress, setOtaProgress] = useState<OtaDownloadProgressEvent | null>(null);
   const autoOtaStartedRef = useRef<string | null>(null);
+  const autoUpdateCheckedRef = useRef(false);
   const [updateStatusLabel, setUpdateStatusLabel] = useState('Belum diperiksa sesi ini');
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const replyTimersByConvRef = useRef<Record<string, number[]>>({});
@@ -2305,14 +2316,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await triggerApkDownloadInstall(updateInfo, false);
   };
 
+  // Update checker otomatis TIDAK jalan selama splash (jaringan/CPU splash
+  // harus bersih): tunggu splash unmount (splashDone + auth resolved =
+  // gerbang entryFlow sudah pindah), lalu idle 1500ms, sekali per sesi.
   useEffect(() => {
     if (!persisted.settings.autoCheckUpdates) return;
+    if (!splashDone || !isAuthResolved) return;
+    if (autoUpdateCheckedRef.current) return;
+    let idleId: number | null = null;
     const tid = window.setTimeout(() => {
-      void checkForAppUpdates(false);
-    }, 1400);
-    return () => window.clearTimeout(tid);
+      const run = () => {
+        if (autoUpdateCheckedRef.current) return;
+        autoUpdateCheckedRef.current = true;
+        void checkForAppUpdates(false);
+      };
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (win.requestIdleCallback) {
+        idleId = win.requestIdleCallback(run, { timeout: SPLASH_UPDATER_IDLE_MS });
+      } else {
+        run();
+      }
+    }, SPLASH_UPDATER_IDLE_MS);
+    return () => {
+      window.clearTimeout(tid);
+      if (idleId !== null) {
+        const win = window as Window & { cancelIdleCallback?: (id: number) => void };
+        win.cancelIdleCallback?.(idleId);
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [splashDone, isAuthResolved]);
 
   const buildLocalAssistantReply = (
     prompt: string,
@@ -4073,6 +4108,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         removeActiveAvatar,
         claimActiveUsername,
         resendActiveEmailVerification,
+        changeActivePassword,
         refreshActiveClaims,
         setEntryAuth,
         onboarding: persisted.onboarding,

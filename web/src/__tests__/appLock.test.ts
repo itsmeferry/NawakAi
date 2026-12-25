@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {hashPin} from '../services/appLock';
+test('hash PIN 6 digit deterministik per salt, beda salt beda hash',async()=>{const a=await hashPin('123456','salt-a');assert.equal(a,await hashPin('123456','salt-a'));assert.notEqual(a,await hashPin('123456','salt-b'));assert.notEqual(a,await hashPin('654321','salt-a'));assert.match(a,/^[0-9a-f]{64}$/);});

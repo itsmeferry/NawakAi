@@ -9,6 +9,36 @@
  */
 export const SPLASH_DURATION_MS = 6300;
 export const SPLASH_REDUCED_MOTION_MS = 420;
+/**
+ * Anti-macet (Bagian 3): watchdog keras independen dari rAF. Bila frame
+ * berhenti (tab/WebView dibekukan, WebGL hang, auth lambat) splash tetap
+ * di-dismiss paling lambat segini; reduced-motion jauh lebih singkat.
+ */
+export const SPLASH_WATCHDOG_MS = 7500;
+export const SPLASH_REDUCED_WATCHDOG_MS = 1800;
+/** Tap-skip baru diterima setelah animasi inti terlihat (hindari skip tak sengaja). */
+export const SPLASH_TAP_SKIP_MIN_MS = 3500;
+/** Update checker otomatis ditunda sampai splash unmount + idle segini. */
+export const SPLASH_UPDATER_IDLE_MS = 1500;
+export function splashWatchdogMs(reducedMotion=false):number {
+  return reducedMotion ? SPLASH_REDUCED_WATCHDOG_MS : SPLASH_WATCHDOG_MS;
+}
+/** Watchdog: paksa dismiss walau auth belum resolved (gerbang auth tetap di entryFlow). */
+export function shouldForceExitSplash(ms:number, reducedMotion=false):boolean {
+  return ms >= splashWatchdogMs(reducedMotion);
+}
+/** Tap-skip: hanya sesudah 3500ms DAN auth resolved; reduced-motion boleh langsung. */
+export function canTapSkipSplash(ms:number, isAuthResolved:boolean, reducedMotion=false):boolean {
+  return isAuthResolved && (reducedMotion || ms >= SPLASH_TAP_SKIP_MIN_MS);
+}
+/**
+ * Elapsed dari jam dinding (Date.now), bukan akumulasi rAF: sesudah tab/
+ * WebView dibekukan lalu visible lagi, elapsed langsung melompat ke nilai
+ * sebenarnya sehingga fase/exit mengejar, bukan mengulang dari titik beku.
+ */
+export function splashElapsedMs(startWallMs:number, nowWallMs:number):number {
+  return Math.max(0, nowWallMs - startWallMs);
+}
 export type SplashPhase = 'look-right'|'look-left'|'squint-right'|'curious-left-zoom'|'morph-lockup'|'wordmark'|'spinner'|'done';
 export const SPLASH_PHASES: readonly {atMs:number;phase:SplashPhase}[] = [
   {atMs:0,phase:'look-right'},{atMs:660,phase:'look-left'},

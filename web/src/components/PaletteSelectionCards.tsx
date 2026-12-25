@@ -36,7 +36,7 @@ export const PALETTE_CARD_OTHER_ORDER: AppColorThemeId[] = [
 
 export const OTHER_COLOR_THEMES: AppColorTheme[] = PALETTE_CARD_OTHER_ORDER.map(
   (id) => ALL_COLOR_THEMES.find((theme) => theme.id === id) as AppColorTheme
-).filter(Boolean);
+).filter((t) => Boolean(t) && !OFFICIAL_NAWAKAI_THEME_IDS.includes(t.id));
 
 const cleanDescription = (theme: AppColorTheme): string =>
   theme.subtitle.replace(/\s*\([^)]*\)\s*$/, '').trim();
@@ -100,10 +100,10 @@ export const PaletteSelectionCards: React.FC<{
     <div className="nawak-pal-sec nawak-pal-sec-official">
       <div className="nawak-pal-head">
         <b>Official NawakAi</b>
-        <small>{isEn ? '2 official variants' : '2 varian resmi'}</small>
+        <small>{isEn ? '3 official variants' : '3 varian resmi'}</small>
       </div>
       <div className="nawak-pal-grid">
-        {OFFICIAL_NAWAKAI_COLOR_THEMES.map((theme) => (
+        {ALL_COLOR_THEMES.filter((t) => OFFICIAL_NAWAKAI_THEME_IDS.includes(t.id)).map((theme) => (
           <PaletteCard
             key={theme.id}
             theme={theme}
@@ -117,7 +117,7 @@ export const PaletteSelectionCards: React.FC<{
     <div className="nawak-pal-sec">
       <div className="nawak-pal-head">
         <b>{isEn ? 'Colour Palettes' : 'Palet Warna'}</b>
-        <small>{isEn ? '14 options' : '14 pilihan'}</small>
+        <small>{isEn ? '13 options' : '13 pilihan'}</small>
       </div>
       <div className="nawak-pal-grid">
         {OTHER_COLOR_THEMES.filter(

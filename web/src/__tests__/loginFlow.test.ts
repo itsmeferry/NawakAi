@@ -50,3 +50,21 @@ it('mapAuthError mempertahankan pesan Bahasa Indonesia dari adapter Firebase', (
     'Username @itsmefsw khusus pemilik terverifikasi.'
   );
 });
+
+import {evalPasswordStrength} from '../services/loginFlow';
+describe('evalPasswordStrength 5 syarat (meter 5 segmen)',()=>{
+ it('kosong & sebagian',()=>{
+   assert.deepEqual(evalPasswordStrength(''),{len:false,up:false,lo:false,num:false,sym:false,score:0,label:'Belum diisi',match:false,valid:false});
+   const p=evalPasswordStrength('Abcdefg1'); // tanpa simbol: dulu 3/3, kini 4/5
+   assert.equal(p.score,4);assert.equal(p.sym,false);assert.equal(p.label,'Hampir Kuat');assert.equal(p.valid,false);
+   assert.equal(passwordStrength('Abcdefg1').score,3); // lama dipertahankan
+ });
+ it('kuat 5/5 + konfirmasi',()=>{
+   const p=evalPasswordStrength('Abcdefg1!','Abcdefg1!');
+   assert.equal(p.score,5);assert.equal(p.label,'Kuat');assert.equal(p.match,true);assert.equal(p.valid,true);
+   assert.equal(evalPasswordStrength('Abcdefg1!','beda').valid,false);
+   assert.equal(evalPasswordStrength('Abcdefg1!').valid,false); // tanpa konfirmasi
+   assert.equal(evalPasswordStrength('abcdefgh').score,2); // len+lo
+   assert.equal(evalPasswordStrength('ABCDEFG1!').lo,false);
+ });
+});

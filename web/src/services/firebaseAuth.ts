@@ -3,7 +3,7 @@
  *
  * Menangani:
  * - Email/Password signup (+ verifikasi email + transaksi profil & username atomik + rollback)
- * - Email/Password login (+ reset password)
+ * - Email/Password login (+ reset password + ganti kata sandi/reauth)
  * - Google Sign-In (popup web; di WebView Android beri panduan jujur bila popup diblokir
  *   sampai plugin native Capacitor + SHA selesai didaftarkan di Console)
  * - Refresh custom claim Developer (`getIdTokenResult(true)`)
@@ -12,7 +12,10 @@
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  EmailAuthProvider,
   GoogleAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -25,7 +28,7 @@ import {
 } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { registerPlugin } from '@capacitor/core';
-import { cleanUsername, isValidUsername, validateLoginInput } from './loginFlow';
+import { cleanUsername, evalPasswordStrength, isValidUsername, validateLoginInput } from './loginFlow';
 import {
   createProfileWithOptionalUsername,
   ensureUserProfile,
@@ -52,7 +55,7 @@ export function mapFirebaseAuthError(err: unknown): string {
     return 'Email ini sudah terdaftar dengan metode masuk lain (misalnya email & kata sandi). Masuk dengan metode sebelumnya untuk menautkan akun.';
   }
   if (text.includes('auth/weak-password')) {
-    return 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter dengan huruf besar dan angka.';
+    return 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.';
   }
   if (text.includes('auth/too-many-requests') || text.includes('rate limit')) {
     return 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.';
@@ -83,6 +86,12 @@ export function mapFirebaseAuthError(err: unknown): string {
   }
   if (text.includes('auth/user-disabled')) {
     return 'Akun ini dinonaktifkan sementara.';
+  }
+  if (text.includes('auth/password-does-not-meet-requirements') || text.includes('auth/missing-password')) {
+    return 'Kata sandi belum memenuhi syarat: minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.';
+  }
+  if (text.includes('auth/user-mismatch') || text.includes('auth/user-token-expired') || text.includes('auth/id-token-expired')) {
+    return 'Sesi login sudah berakhir. Masuk ulang lalu coba lagi.';
   }
   if (text.includes('auth/requires-recent-login')) {
     return 'Demi keamanan, silakan masuk ulang terlebih dahulu sebelum mengubah pengaturan akun ini.';
@@ -310,6 +319,116 @@ export async function sendResetPasswordFirebase(
     return { ok: false, error: mapFirebaseAuthError(error) };
   }
 }
+
+/* ---------- Ganti kata sandi (Profil > Keamanan) ---------- */
+export interface ChangePasswordDeps {
+  updatePasswordFn?: (user: User, newPassword: string) => Promise<void>;
+  reauthenticateFn?: (user: User, email: string, currentPassword: string) => Promise<void>;
+  sendResetFn?: (auth: Auth, email: string) => Promise<void>;
+}
+export type ChangePasswordResult =
+  | { ok: true; method: 'password' | 'reset-email'; message: string }
+  | { ok: false; error: string; needsReauth?: boolean };
+
+function authErrorCode(err: unknown): string {
+  return String((err as { code?: unknown })?.code ?? '').toLowerCase();
+}
+
+/**
+ * Ganti kata sandi akun yang sedang login.
+ * - Akun email & kata sandi: updatePassword langsung; bila Firebase
+ *   menolak `auth/requires-recent-login`, reauth memakai
+ *   currentPassword lalu updatePassword diulang sekali. Tanpa
+ *   currentPassword -> { needsReauth: true } agar UI memintanya.
+ * - Akun Google-only (tanpa provider `password`): belum punya kata
+ *   sandi, jadi kirim sendPasswordResetEmail ke email akun untuk
+ *   membuat kata sandi lewat tautan reset.
+ * Kata sandi baru wajib memenuhi 5 syarat evalPasswordStrength.
+ */
+export async function changePassword(
+  auth: Auth,
+  user: User | null | undefined,
+  currentPassword: string,
+  newPassword: string,
+  deps: ChangePasswordDeps = {}
+): Promise<ChangePasswordResult> {
+  if (!user) {
+    return { ok: false, error: 'Sesi login tidak ditemukan. Masuk ulang lalu coba lagi.' };
+  }
+  if (evalPasswordStrength(newPassword).score < 5) {
+    return {
+      ok: false,
+      error: 'Kata sandi baru belum memenuhi syarat: minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.',
+    };
+  }
+  if (currentPassword && newPassword === currentPassword) {
+    return { ok: false, error: 'Kata sandi baru tidak boleh sama dengan kata sandi saat ini.' };
+  }
+  const updatePasswordFn = deps.updatePasswordFn ?? ((u: User, pw: string) => updatePassword(u, pw));
+  const reauthenticateFn =
+    deps.reauthenticateFn ??
+    (async (u: User, email: string, pw: string) => {
+      await reauthenticateWithCredential(u, EmailAuthProvider.credential(email, pw));
+    });
+  const sendResetFn = deps.sendResetFn ?? ((a: Auth, email: string) => sendPasswordResetEmail(a, email));
+
+  const providerIds = (user.providerData ?? []).map((pr) => pr.providerId);
+  const hasPasswordProvider = providerIds.includes('password');
+  if (!hasPasswordProvider) {
+    // Google-only (atau provider lain tanpa kata sandi).
+    const email = (user.email ?? '').trim();
+    if (!email) {
+      return { ok: false, error: 'Akun ini masuk dengan Google dan tidak punya email untuk tautan reset kata sandi.' };
+    }
+    try {
+      await sendResetFn(auth, email);
+      return {
+        ok: true,
+        method: 'reset-email',
+        message: 'Akunmu masuk dengan Google dan belum punya kata sandi. Tautan untuk membuat kata sandi telah dikirim ke emailmu.',
+      };
+    } catch (error) {
+      return { ok: false, error: mapFirebaseAuthError(error) };
+    }
+  }
+
+  try {
+    await updatePasswordFn(user, newPassword);
+    return { ok: true, method: 'password', message: 'Kata sandi berhasil diubah.' };
+  } catch (error) {
+    if (authErrorCode(error) !== 'auth/requires-recent-login') {
+      return { ok: false, error: mapFirebaseAuthError(error) };
+    }
+  }
+  // Sesi terlalu lama: reauth dengan kata sandi saat ini, lalu ulangi sekali.
+  if (!currentPassword) {
+    return {
+      ok: false,
+      needsReauth: true,
+      error: 'Demi keamanan, masukkan kata sandi saat ini untuk melanjutkan ganti kata sandi.',
+    };
+  }
+  const email = (user.email ?? '').trim();
+  if (!email) {
+    return { ok: false, error: 'Email akun tidak ditemukan. Masuk ulang lalu coba lagi.' };
+  }
+  try {
+    await reauthenticateFn(user, email, currentPassword);
+  } catch (error) {
+    const code = authErrorCode(error);
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      return { ok: false, needsReauth: true, error: 'Kata sandi saat ini belum cocok.' };
+    }
+    return { ok: false, error: mapFirebaseAuthError(error) };
+  }
+  try {
+    await updatePasswordFn(user, newPassword);
+    return { ok: true, method: 'password', message: 'Kata sandi berhasil diubah.' };
+  } catch (error) {
+    return { ok: false, error: mapFirebaseAuthError(error) };
+  }
+}
+export const changePasswordFirebase = changePassword;
 
 export async function resendVerificationEmailFirebase(
   user: User

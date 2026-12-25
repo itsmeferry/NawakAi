@@ -1004,7 +1004,10 @@ export const OFFICIAL_NAWAKAI_COLOR_THEMES: AppColorTheme[] = [
   }),
 ];
 
-export const OFFICIAL_NAWAKAI_THEME_IDS: AppColorThemeId[] = OFFICIAL_NAWAKAI_COLOR_THEMES.map((t) => t.id);
+export const OFFICIAL_NAWAKAI_THEME_IDS: AppColorThemeId[] = [
+  ...OFFICIAL_NAWAKAI_COLOR_THEMES.map((t) => t.id),
+  'burgundy',
+];
 
 export const OFFICIAL_V4_COLOR_THEMES: AppColorTheme[] = [
   makeOfficialPalette({

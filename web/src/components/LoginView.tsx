@@ -21,7 +21,7 @@ import {
   isValidUsername,
   loginWithEmail,
   loginWithGoogle,
-  passwordStrength,
+  evalPasswordStrength,
   randomUsername,
   registerWithEmail,
   usernameSuggestions,
@@ -153,6 +153,12 @@ export function LoginView({
   const [uState, setUState] = useState<UsernameState>('empty');
   const [suggChosen, setSuggChosen] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>(() => usernameSuggestions('', ''));
+  const [resetCooldown, setResetCooldown] = useState(0);
+  useEffect(() => {
+    if (resetCooldown <= 0) return;
+    const t = window.setTimeout(() => setResetCooldown((v) => Math.max(0, v - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resetCooldown]);
   const formOpen = view === 'form';
   const { registerBackInterceptor } = useApp();
   const viewRef = useRef(view);
@@ -173,7 +179,7 @@ export function LoginView({
       }),
     [isAddAccountMode, onCancelAddAccount, registerBackInterceptor]
   );
-  const strength = useMemo(() => passwordStrength(password), [password]);
+  const strength = useMemo(() => evalPasswordStrength(password, confirm), [password, confirm]);
 
   const heroName = useMemo(() => {
     const n = nickname.trim().split(/\s+/)[0];
@@ -345,6 +351,7 @@ export function LoginView({
   }
 
   async function forgotPassword() {
+    if (resetCooldown > 0) { setMsg(`Tunggu ${resetCooldown} detik sebelum mengirim ulang tautan reset.`); return; }
     if (!client) { setMsg('Login belum diaktifkan: konfigurasi Firebase belum diisi.'); return; }
     const targetEmail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
@@ -362,6 +369,7 @@ export function LoginView({
         setExpr('alert', 1800);
         return;
       }
+      setResetCooldown(30);
       setMsg('Bila email terdaftar, tautan reset kata sandi telah dikirim ke kotak masukmu.');
       setExpr('happy', 1800);
     } catch {
@@ -382,7 +390,7 @@ export function LoginView({
         return;
       }
       if (password !== confirm) { setMsg('Konfirmasi kata sandi belum sama.'); setExpr('goofy', 2000); return; }
-      if (strength.score < 3) { setMsg('Kata sandi masih lemah.'); setExpr('cozy', 2000); return; }
+      if (strength.score < 5) { setMsg('Kata sandi belum memenuhi 5 syarat: minimal 8 karakter, huruf besar, huruf kecil, angka, dan simbol.'); setExpr('cozy', 2000); return; }
     }
     setBusy(true);
     setMsg('');
@@ -410,8 +418,8 @@ export function LoginView({
 
   const pwMsg = !password
     ? 'Kata sandi harus mengandung;'
-    : strength.score < 3
-      ? 'Kata sandi lemah. Harus mengandung;'
+    : strength.score < 5
+      ? `Kata sandi ${strength.label.toLowerCase()}. Harus mengandung;`
       : confirm && confirm !== password
         ? 'Konfirmasi belum sama'
         : 'Kata sandi kuat ✓';
@@ -525,9 +533,9 @@ export function LoginView({
                       onChange={(e) => {
                         setPassword(e.target.value);
                         if (mode === 'daftar') {
-                          const s = passwordStrength(e.target.value);
-                          if (s.score === 3 && confirm === e.target.value && e.target.value) setExpr('blissful', 1800);
-                          else if (e.target.value && s.score < 3) setExpr('thinking', 1200);
+                          const s = evalPasswordStrength(e.target.value, confirm);
+                          if (s.valid) setExpr('blissful', 1800);
+                          else if (e.target.value && s.score < 5) setExpr('thinking', 1200);
                         }
                       }}
                       onFocus={(e) => onFocusField('pw', e.currentTarget.type)} onBlur={onBlurField} onInput={onCaret} />
@@ -540,16 +548,19 @@ export function LoginView({
                 {mode === 'daftar' && (
                   <>
                     <div>
-                      <div className="nawak-login__meter" aria-hidden="true">
-                        {[0, 1, 2].map((i) => (
-                          <i key={i} className={i < strength.score ? `on${strength.score}` : ''} />
+                      <div className="nawak-login__meter" role="img" aria-label={`Kekuatan kata sandi: ${strength.label}, ${strength.score} dari 5`}>
+                        {[0, 1, 2, 3, 4].map((i) => (
+                          <i key={i} className={i < strength.score ? `on${Math.min(strength.score, 3)}` : ''}
+                            style={i < strength.score ? { background: ['#E5484D', '#F08C2E', '#F5B544', '#7BC96F', '#30C48D'][strength.score - 1] } : undefined} />
                         ))}
                       </div>
                       <p className="nawak-login__pwmsg">{pwMsg}</p>
                       <ul className="nawak-login__checks">
-                        <li className={strength.hasUpper ? 'ok' : ''}>Minimal 1 huruf besar</li>
-                        <li className={strength.hasNumber ? 'ok' : ''}>Minimal 1 angka</li>
-                        <li className={strength.hasLength ? 'ok' : ''}>Minimal 8 karakter</li>
+                        <li className={strength.len ? 'ok' : ''}>Minimal 8 karakter</li>
+                        <li className={strength.up ? 'ok' : ''}>Minimal 1 huruf besar</li>
+                        <li className={strength.lo ? 'ok' : ''}>Minimal 1 huruf kecil</li>
+                        <li className={strength.num ? 'ok' : ''}>Minimal 1 angka</li>
+                        <li className={strength.sym ? 'ok' : ''}>Minimal 1 simbol</li>
                       </ul>
                     </div>
                     <label>
@@ -558,7 +569,7 @@ export function LoginView({
                         <input id="pw2" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" placeholder="Ulangi kata sandi" value={confirm}
                           onChange={(e) => {
                             setConfirm(e.target.value);
-                            if (strength.score === 3 && e.target.value === password && password) setExpr('blissful', 1800);
+                            if (strength.score === 5 && e.target.value === password && password) setExpr('blissful', 1800);
                           }}
                           onFocus={(e) => onFocusField('pw2', e.currentTarget.type)} onBlur={onBlurField} onInput={onCaret} />
                         <button type="button" className="eye" aria-label={showConfirm ? 'Sembunyi konfirmasi kata sandi' : 'Lihat konfirmasi kata sandi'}
@@ -578,8 +589,8 @@ export function LoginView({
                 {mode === 'daftar' ? 'Sudah punya akun? Log in' : 'Belum punya akun? Sign up'}
               </button>
               {mode === 'masuk' && (
-                <button type="button" className="nawak-login__switch" disabled={busy} onClick={forgotPassword} style={{ marginTop: 8, opacity: 0.72, fontSize: '0.88rem' }}>
-                  Lupa kata sandi?
+                <button type="button" className="nawak-login__switch" disabled={busy || resetCooldown > 0} onClick={forgotPassword} style={{ marginTop: 8, opacity: resetCooldown > 0 ? 0.45 : 0.72, fontSize: '0.88rem' }}>
+                  {resetCooldown > 0 ? `Kirim ulang tautan reset (${resetCooldown}s)` : 'Lupa kata sandi?'}
                 </button>
               )}
             </div>

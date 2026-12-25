@@ -48,7 +48,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { PaletteSelectionCards } from './PaletteSelectionCards';
+import { PersonalizationView } from './theme/PersonalizationView';
 import { APP_CURRENT_VERSION } from '../services/intentRouter';
 import {
   getDefaultOmniRouteBaseUrl,
@@ -1116,10 +1116,14 @@ export const SettingsView: React.FC = () => {
             {/* Pilihan warna identik onboarding ACC: kartu 2 kolom,
                 Official NawakAi (Burgundy Klasik/Emas) terpisah di atas,
                 14 palet lain di bawah. */}
-            <PaletteSelectionCards
-              selectedId={activeColorTheme.id}
-              onSelect={setAppColorTheme}
-              isEn={isEn}
+            <PersonalizationView
+              initialThemeId={activeColorTheme.id}
+              initialMode={onboarding.themeMode}
+              initialSurface={onboarding.surfaceStyle}
+              initialSeedHex={settings.dynamicSeedHex}
+              onThemeChange={(id, seedHex) => { setAppColorTheme(id as typeof activeColorTheme.id); if (seedHex) updateSettings({ dynamicSeedHex: seedHex, dynamicColorPreview: id === 'material_you' }); }}
+              onModeChange={setThemeMode}
+              onSurfaceChange={setSurfaceStyle}
             />
 
             {/* Seed Material You hanya sebagai sub-opsi saat kartu
@@ -2924,7 +2928,7 @@ export const SettingsView: React.FC = () => {
         section: 'personalization',
         titleId: 'Palet Warna & Official NawakAi',
         titleEn: 'Colour Palettes & Official NawakAi',
-        subtitleId: 'Personalisasi · Burgundy Klasik, Burgundy Emas, 14 palet lain',
+        subtitleId: 'Personalisasi · Burgundy Klasik, Burgundy Emas, Burgundi, 13 palet lain',
         subtitleEn: 'Personalization · Burgundy Klasik, Burgundy Emas, 14 other palettes',
         keywords: ['palet', 'palette', 'warna', 'color', 'burgundy', 'official', 'resmi', 'tema'],
         icon: <Sparkles className="w-4 h-4" />,

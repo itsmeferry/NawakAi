@@ -62,7 +62,7 @@ export function mapAuthError(err: unknown): string {
     return 'Email ini sudah terdaftar dengan metode masuk lain. Masuk dengan metode sebelumnya untuk menautkan akun.';
   }
   if (m.includes('auth/weak-password')) {
-    return 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter dengan huruf besar dan angka.';
+    return 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.';
   }
   if (m.includes('provider is not enabled') || m.includes('unsupported provider')) {
     return 'Login Google belum diaktifkan di Firebase Console.';
@@ -171,6 +171,34 @@ export function passwordStrength(v: string): PasswordStrength {
   const hasNumber = /\d/.test(v);
   const hasLength = v.length >= 8;
   return { score: [hasUpper, hasNumber, hasLength].filter(Boolean).length, hasUpper, hasNumber, hasLength };
+}
+
+/* ---------- Kekuatan kata sandi 5 syarat (meter 5 segmen) ----------
+   Sama persis semantik evalPasswordStrength di profileData
+   (Profil > Ganti kata sandi) agar Login & Profil konsisten:
+   minimal 8 karakter, huruf besar, huruf kecil, angka, simbol.
+   passwordStrength lama di atas dipertahankan untuk pemanggil lama. */
+export interface PasswordEval {
+  len: boolean;
+  up: boolean;
+  lo: boolean;
+  num: boolean;
+  sym: boolean;
+  score: number;
+  label: string;
+  match: boolean;
+  valid: boolean;
+}
+export function evalPasswordStrength(pw: string, confirm = ''): PasswordEval {
+  const len = pw.length >= 8;
+  const up = /[A-Z]/.test(pw);
+  const lo = /[a-z]/.test(pw);
+  const num = /\d/.test(pw);
+  const sym = /[^A-Za-z0-9]/.test(pw);
+  const score = [len, up, lo, num, sym].filter(Boolean).length;
+  const labels = ['', 'Sangat Lemah', 'Lemah', 'Cukup', 'Hampir Kuat', 'Kuat'];
+  const match = confirm.length > 0 && pw === confirm;
+  return { len, up, lo, num, sym, score, label: labels[score] || 'Belum diisi', match, valid: score === 5 && match };
 }
 
 export interface LoginClientLike {

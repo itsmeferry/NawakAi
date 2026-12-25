@@ -509,3 +509,5 @@ NawakAi menggunakan lisensi proprietary resmi milik **itsmefsw**. Seluruh kode s
 
 ## Login & Profil Firebase
 Dokumentasi migrasi Firebase Auth, Cloud Firestore, Security Rules, multi-akun, dan bootstrap Developer tersedia di [`docs/firebase-login.md`](docs/firebase-login.md). Migrasi SQL `006`/`007` berstatus legacy untuk jalur login baru, sementara server BFF Supabase (memori & template prompt) tetap aktif.
+
+Update UI final (belum rilis): Splash/Onboarding/Login/Profile/Personalisasi & Tema terintegrasi, Official NawakAi 3 varian + 13 palet, Kunci Biometrik + PIN 6 digit, ubah/reset kata sandi Firebase, dan perbaikan splash macet saat update APK.
