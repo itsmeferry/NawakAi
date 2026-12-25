@@ -8,6 +8,7 @@ import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HistoryView, LibraryView } from './components/HistoryLibraryView';
 import { HomeView } from './components/HomeView';
+import { BURGUNDY_KLASIK_VARS, LoginView, type LoginPaletteVars } from './components/LoginView';
 import { ImagesHubView } from './components/ImagesHubView';
 import { NgobrolView } from './components/NgobrolView';
 import { OnboardingFlow } from './components/OnboardingFlow';
@@ -43,6 +44,9 @@ const NawakRoot: React.FC = () => {
     setSettingsDetailOpen,
     reducedMotion,
     settings,
+    entryAuthClient,
+    activeColorTheme,
+    activeTokens,
   } = useApp();
 
   const entryDestination = resolveEntryDestination({
@@ -76,9 +80,30 @@ const NawakRoot: React.FC = () => {
     return <SplashBoot />;
   }
 
-  // Langkah 4 mengganti cabang 'login' dengan layar Login ACC;
-  // sampai saat itu belum-login tetap menampilkan onboarding lama.
-  if (entryDestination === 'login' || entryDestination === 'onboarding') {
+  if (entryDestination === 'login') {
+    // Port persis preview ACC: Burgundy Official default; palet
+    // pilihan pengguna (selain default material_you) diikuti.
+    const palette: LoginPaletteVars =
+      activeColorTheme.id === 'burgundy_emas'
+        ? { deep: '#20060D', bg: '#4A0E1C', bright: '#8C2438', accent: '#E8C476' }
+        : activeColorTheme.id === 'burgundy_klasik' || activeColorTheme.id === 'material_you'
+          ? BURGUNDY_KLASIK_VARS
+          : {
+              deep: `color-mix(in srgb, ${activeTokens.primary} 32%, #000000)`,
+              bg: `color-mix(in srgb, ${activeTokens.primary} 72%, #000000)`,
+              bright: activeTokens.primary,
+              accent: activeTokens.tertiary,
+            };
+    return (
+      <LoginView
+        client={entryAuthClient}
+        redirectTo={typeof window !== 'undefined' ? window.location.origin : undefined}
+        palette={palette}
+      />
+    );
+  }
+
+  if (entryDestination === 'onboarding') {
     return (
       <div className="nawak-app-reveal h-full w-full flex flex-col overflow-y-auto">
         <OnboardingFlow />
