@@ -25,6 +25,7 @@ import {
   resolvePublicShareUrl,
 } from './server/shareService.ts';
 import { dataStore } from './server/store.ts';
+import { startMemoryConsolidationScheduler } from './server/memoryScheduler.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -514,6 +515,9 @@ export class ErrorOverlay extends HTMLElement {}
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`NawakAi server listening on http://0.0.0.0:${PORT}`);
+    // Fase 2: sweep konsolidasi memory opt-in (best-effort saat proses
+    // bangun; Render free tidur saat idle, bukan cron terjamin).
+    startMemoryConsolidationScheduler();
   });
 }
 

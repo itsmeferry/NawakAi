@@ -656,6 +656,18 @@ export const bffClient = {
     return bffRequest(`/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
   },
 
+  // Fase 2: trigger terjadwal dari app. dueOnly=true -> server menolak
+  // menjalankan ulang bila konsolidasi terakhir <24 jam.
+  async consolidateMemory(
+    episodes: Array<{ role: 'user'; content: string }>
+  ): Promise<{ ok: boolean; skipped?: string; extracted?: number }> {
+    return bffRequest(
+      '/memory/consolidate',
+      { method: 'POST', body: JSON.stringify({ episodes, dueOnly: true }) },
+      true
+    );
+  },
+
   // Layer 1 Structured Reasoning Planner
   async planReasoning(
     params: {

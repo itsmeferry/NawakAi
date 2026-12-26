@@ -8,8 +8,10 @@ import {
 import {
   consolidateMemories,
   extractMemoryCandidates,
+  similarity,
   type EpisodeInput,
 } from './memoryConsolidation.ts';
+import { rankMemories } from './memoryRanking.ts';
 
 export type { MemoryCategory, MemoryStorageMode };
 
@@ -51,33 +53,6 @@ export interface MemoryPublicItem {
 const MEMORY_CATEGORIES: MemoryCategory[] = ['preference', 'project', 'fact', 'workflow'];
 const MAX_CONTENT_LENGTH = 600;
 const MAX_LISTED_ITEMS = 200;
-
-function tokenize(text: string): Map<string, number> {
-  const counts = new Map<string, number>();
-  const words = text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 2);
-  for (const w of words) {
-    counts.set(w, (counts.get(w) || 0) + 1);
-  }
-  return counts;
-}
-
-function cosineSimilarity(a: Map<string, number>, b: Map<string, number>): number {
-  let dot = 0;
-  let magA = 0;
-  let magB = 0;
-  for (const [k, v] of a.entries()) {
-    magA += v * v;
-    const bv = b.get(k);
-    if (bv) dot += v * bv;
-  }
-  for (const v of b.values()) magB += v * v;
-  if (magA === 0 || magB === 0) return 0;
-  return dot / (Math.sqrt(magA) * Math.sqrt(magB));
-}
 
 function toPublicItem(item: DbMemoryItem): MemoryPublicItem {
   return {
@@ -238,15 +213,14 @@ export async function retrieveOptInMemories(
   if (!(await isMemoryEnabled(userId))) return [];
   const { value: items } = await dataStore.listMemoryItems(userId, MAX_LISTED_ITEMS);
   if (items.length === 0) return [];
-  const qTokens = tokenize(query);
-  return items
-    .map((item) => ({
+  return rankMemories(
+    items.map((item) => ({
       ...toPublicItem(item),
-      score: Number(cosineSimilarity(qTokens, tokenize(item.content)).toFixed(4)),
-    }))
-    .filter((item) => (item.score ?? 0) > 0)
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-    .slice(0, topK);
+      category: item.category,
+    })),
+    query,
+    topK
+  ).map(({ item, score }) => ({ ...item, score }));
 }
 
 export interface OptInMemoryBlock {
@@ -296,14 +270,10 @@ export async function buildOptInMemoryBlock(params: {
   }
 }
 
-// Fase 1: konsolidasi opt-in. Ekstrak kandidat eksplisit dari episode yang
-// dikirim client (opsional), lalu dedupe/konflik/expiry atas seluruh item.
-// Consent mati -> tidak ada yang dibaca/ditulis. Item hasil tetap tampil di
-// GET /memory dan bisa dihapus user seperti biasa.
-export async function consolidateUserMemories(params: {
-  userId: string;
-  episodes?: EpisodeInput[];
-}): Promise<{
+export const MEMORY_CONSOLIDATION_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const consolidationLocks = new Set<string>();
+
+export interface ConsolidationOutcome {
   ok: boolean;
   enabled: boolean;
   storage: MemoryStorageMode;
@@ -312,23 +282,83 @@ export async function consolidateUserMemories(params: {
   expired: number;
   conflictsResolved: number;
   kept: number;
-}> {
+  skipped?: 'consent_off' | 'not_due' | 'in_progress';
+  lastConsolidatedAt?: string | null;
+  nextDueAt?: string | null;
+}
+
+// Fase 1+2: konsolidasi opt-in. Ekstrak kandidat eksplisit dari episode yang
+// dikirim client (opsional), lalu dedupe/konflik/expiry atas seluruh item.
+// Consent mati -> tidak ada yang dibaca/ditulis. Item hasil tetap tampil di
+// GET /memory dan bisa dihapus user seperti biasa. `dueOnly` dipakai
+// scheduler + trigger app agar maks 1x/24 jam per user; endpoint manual
+// lama tetap force agar perilaku Fase 1 tidak berubah.
+export async function consolidateUserMemories(params: {
+  userId: string;
+  episodes?: EpisodeInput[];
+  dueOnly?: boolean;
+  now?: Date;
+}): Promise<ConsolidationOutcome> {
+  const now = params.now ?? new Date();
+  if (consolidationLocks.has(params.userId)) {
+    const consent = await dataStore.getMemoryConsent(params.userId);
+    return {
+      ok: false,
+      enabled: consent.value?.enabled === true,
+      storage: consent.storage,
+      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, kept: 0,
+      skipped: 'in_progress',
+      lastConsolidatedAt: consent.value?.last_consolidated_at ?? null,
+    };
+  }
+  consolidationLocks.add(params.userId);
+  try {
+    return await consolidateUserMemoriesLocked(params, now);
+  } finally {
+    consolidationLocks.delete(params.userId);
+  }
+}
+
+async function consolidateUserMemoriesLocked(
+  params: { userId: string; episodes?: EpisodeInput[]; dueOnly?: boolean },
+  now: Date
+): Promise<ConsolidationOutcome> {
   const consent = await dataStore.getMemoryConsent(params.userId);
   const enabled = consent.value?.enabled === true;
   if (!enabled) {
-    return { ok: false, enabled, storage: consent.storage, extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, kept: 0 };
+    return {
+      ok: false, enabled, storage: consent.storage,
+      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, kept: 0,
+      skipped: 'consent_off', lastConsolidatedAt: consent.value?.last_consolidated_at ?? null,
+    };
+  }
+  const lastConsolidatedAt = consent.value?.last_consolidated_at ?? null;
+  const lastMs = lastConsolidatedAt ? Date.parse(lastConsolidatedAt) : NaN;
+  if (params.dueOnly && Number.isFinite(lastMs) && now.getTime() - lastMs < MEMORY_CONSOLIDATION_INTERVAL_MS) {
+    return {
+      ok: true, enabled, storage: consent.storage,
+      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, kept: 0,
+      skipped: 'not_due',
+      lastConsolidatedAt,
+      nextDueAt: new Date(lastMs + MEMORY_CONSOLIDATION_INTERVAL_MS).toISOString(),
+    };
   }
   let storage: MemoryStorageMode = consent.storage;
   let extracted = 0;
+  const before = await dataStore.listMemoryItems(params.userId, MAX_LISTED_ITEMS);
+  if (before.storage === 'memory') storage = 'memory';
   for (const cand of extractMemoryCandidates(params.episodes ?? [])) {
-    const now = new Date().toISOString();
+    // Trigger app mengirim episode yang sama berulang kali; kandidat yang
+    // sudah ada tidak diinsert lagi agar sourceCount tidak menggelembung.
+    if (before.value.some((item) => similarity(item.content, cand.content) >= 0.85)) continue;
+    const nowIso = now.toISOString();
     const res = await dataStore.upsertMemoryItem({
       id: `mem_${crypto.randomUUID()}`,
       user_id: params.userId,
       content: cand.content.slice(0, MAX_CONTENT_LENGTH),
       category: cand.category,
-      created_at: now,
-      updated_at: now,
+      created_at: nowIso,
+      updated_at: nowIso,
       kind: cand.kind,
       confidence: cand.confidence,
       source_count: 1,
@@ -350,25 +380,34 @@ export async function consolidateUserMemories(params: {
       createdAt: i.created_at,
       updatedAt: i.updated_at,
       expiresAt: i.expires_at ?? undefined,
-    }))
+    })),
+    now
   );
   const byId = new Map(listed.value.map((i) => [i.id, i]));
   for (const kept of report.kept) {
     const orig = byId.get(kept.id);
     if (!orig) continue;
+    const changed =
+      orig.kind !== kept.kind ||
+      orig.confidence !== kept.confidence ||
+      orig.source_count !== kept.sourceCount ||
+      (orig.expires_at ?? null) !== (kept.expiresAt ?? null);
+    if (!changed) continue;
     const res = await dataStore.upsertMemoryItem({
       ...orig,
       kind: kept.kind,
       confidence: kept.confidence,
       source_count: kept.sourceCount,
       expires_at: kept.expiresAt ?? null,
-      updated_at: new Date().toISOString(),
+      updated_at: now.toISOString(),
     });
     if (res.storage === 'memory') storage = 'memory';
   }
   for (const id of report.removedIds) {
     await dataStore.deleteMemoryItem(params.userId, id);
   }
+  const marked = await dataStore.markMemoryConsolidated(params.userId, now.toISOString());
+  if (marked.storage === 'memory') storage = 'memory';
   return {
     ok: true,
     enabled,
@@ -378,5 +417,7 @@ export async function consolidateUserMemories(params: {
     expired: report.expired,
     conflictsResolved: report.conflictsResolved,
     kept: report.kept.length,
+    lastConsolidatedAt: now.toISOString(),
+    nextDueAt: new Date(now.getTime() + MEMORY_CONSOLIDATION_INTERVAL_MS).toISOString(),
   };
 }

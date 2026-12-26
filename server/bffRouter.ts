@@ -1759,8 +1759,9 @@ export function createBffRouter(): express.Router {
     }
   });
 
-  // Fase 1 consolidation: opt-in only, auth wajib. Body opsional
-  // { episodes: [{role, content}] } untuk ekstraksi kandidat eksplisit.
+  // Fase 1+2 consolidation: opt-in only, auth wajib. Body opsional
+  // { episodes: [{role, content}], dueOnly?: boolean }. dueOnly=true dipakai
+  // trigger app terjadwal (maks 1x/24 jam); tanpa dueOnly tetap force.
   router.post('/memory/consolidate', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const episodes = Array.isArray(req.body?.episodes)
@@ -1772,7 +1773,11 @@ export function createBffRouter(): express.Router {
               content: typeof e.content === 'string' ? e.content.slice(0, 2000) : '',
             }))
         : [];
-      const out = await consolidateUserMemories({ userId: req.auth!.sub, episodes });
+      const out = await consolidateUserMemories({
+        userId: req.auth!.sub,
+        episodes,
+        dueOnly: req.body?.dueOnly === true,
+      });
       if (!out.ok) {
         res.status(400).json({ error: 'MEMORY_REJECTED', message: 'Memory jangka panjang belum diaktifkan (opt-in).', ...out });
         return;
