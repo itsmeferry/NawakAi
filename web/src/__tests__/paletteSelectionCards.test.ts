@@ -57,3 +57,35 @@ test('paritas v3: hideHeader aktif, CSS AIO bebas color-mix & terisolasi, Login 
   assert.ok(persCss.includes('.nawak-pers-root.is-embedded'));
   assert.ok(profCss.includes('safe-area-inset-top'));
 });
+
+test('personalisasi v4: parity ukuran + smooth 60fps, fitur utuh', () => {
+  const view = readFileSync(new URL('../components/theme/PersonalizationView.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles/nawak-personalization.css', import.meta.url), 'utf8');
+  // Parity: panah 30x30, Aksi/Kaca-Solid 32px, padding bawah 40+safe-area
+  assert.ok(css.includes('width: 30px !important') && css.includes('min-height: 30px !important'));
+  assert.ok(css.includes('.pers-pv-action') && css.includes('.pers-seg-btn') && css.includes('height: 32px !important'));
+  assert.ok(css.includes('padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important'));
+  // Chip nav awal tersembunyi + scroll passive rAF-throttled
+  assert.ok(view.includes('chipRowRef.current.scrollLeft = 0'));
+  assert.ok(view.includes('updateChipNav()'));
+  assert.ok(view.includes("addEventListener('scroll', onChipScroll, { passive: true })"));
+  assert.ok(view.includes("addEventListener('scroll', onOfficialScroll, { passive: true })"));
+  assert.ok(view.includes('requestAnimationFrame'));
+  assert.ok(!view.includes('onScroll='));
+  // GPU-only CSS
+  assert.ok(css.includes('overscroll-behavior-x: contain'));
+  assert.ok(css.includes('-webkit-overflow-scrolling: touch'));
+  assert.ok(css.includes('contain: layout style'));
+  assert.ok(css.includes('[data-surface="solid"] .pers-card') && css.includes('backdrop-filter: none'));
+  assert.ok(css.includes('[data-surface="glass"] .pers-card') && css.includes('backdrop-filter: blur(8px)'));
+  assert.ok(!css.includes('transition: all'));
+  // Memoize filter + callback pilihan tema
+  assert.ok(view.includes('const filteredOther = useMemo'));
+  assert.ok(view.includes('const handleSelectTheme = useCallback'));
+  // Fitur utuh
+  for (const label of ['Sistem', 'Terang', 'Gelap', 'Official NawakAi', 'Material You', 'Kaca', 'Solid',
+    'Getar Sentuhan (Haptic Feedback)', 'Kurangi Gerakan (Reduced Motion)',
+    'Tampilan Split Companion', 'Kirim Pesan dengan Tombol Enter', 'Acak tema']) {
+    assert.ok(view.includes(label), label);
+  }
+});

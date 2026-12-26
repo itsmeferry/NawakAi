@@ -87,22 +87,22 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   const splitCompanion = splitCompanionProp ?? localSplitCompanion;
   const sendOnEnter = sendOnEnterProp ?? localSendOnEnter;
 
-  const setHaptics = (next: boolean) => {
+  const setHaptics = useCallback((next: boolean) => {
     setLocalHaptics(next);
     onHapticsChange?.(next);
-  };
-  const setReducedMotion = (next: boolean) => {
+  }, [onHapticsChange]);
+  const setReducedMotion = useCallback((next: boolean) => {
     setLocalReducedMotion(next);
     onReducedMotionChange?.(next);
-  };
-  const setSplitCompanion = (next: boolean) => {
+  }, [onReducedMotionChange]);
+  const setSplitCompanion = useCallback((next: boolean) => {
     setLocalSplitCompanion(next);
     onSplitCompanionChange?.(next);
-  };
-  const setSendOnEnter = (next: boolean) => {
+  }, [onSplitCompanionChange]);
+  const setSendOnEnter = useCallback((next: boolean) => {
     setLocalSendOnEnter(next);
     onSendOnEnterChange?.(next);
-  };
+  }, [onSendOnEnterChange]);
 
   useEffect(() => { setThemeId(initialThemeId); }, [initialThemeId]);
   useEffect(() => { setMode(initialMode); }, [initialMode]);
@@ -110,30 +110,65 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   useEffect(() => { setSeedHex(initialSeedHex.toUpperCase()); }, [initialSeedHex]);
 
   const chipRowRef = useRef<HTMLDivElement>(null);
+  const officialRowRef = useRef<HTMLDivElement>(null);
   const [canScrollL, setCanScrollL] = useState(false);
   const [canScrollR, setCanScrollR] = useState(false);
 
-  const updateChipArrows = useCallback(() => {
+  const updateChipNav = useCallback(() => {
     const el = chipRowRef.current;
     if (!el) return;
-    setCanScrollL(el.scrollLeft > 4);
-    setCanScrollR(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    const nextL = el.scrollLeft > 4;
+    const nextR = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setCanScrollL((prev) => (prev === nextL ? prev : nextL));
+    setCanScrollR((prev) => (prev === nextR ? prev : nextR));
   }, []);
 
   useEffect(() => {
-    updateChipArrows();
-    const raf = window.requestAnimationFrame(updateChipArrows);
+    // Posisi awal: panah kiri < benar-benar tersembunyi, tidak menimpa "Semua (16)".
+    if (chipRowRef.current) chipRowRef.current.scrollLeft = 0;
+    updateChipNav();
+    const raf = window.requestAnimationFrame(updateChipNav);
     const ro = typeof ResizeObserver !== 'undefined' && chipRowRef.current
-      ? new ResizeObserver(updateChipArrows)
+      ? new ResizeObserver(updateChipNav)
       : null;
     if (ro && chipRowRef.current) ro.observe(chipRowRef.current);
-    window.addEventListener('resize', updateChipArrows);
+    window.addEventListener('resize', updateChipNav, { passive: true });
+
+    // Scroll horizontal: listener passive + throttle requestAnimationFrame,
+    // tanpa re-render React 60x/detik saat carousel digeser.
+    let chipRaf = 0;
+    const onChipScroll = () => {
+      if (chipRaf) return;
+      chipRaf = window.requestAnimationFrame(() => {
+        chipRaf = 0;
+        updateChipNav();
+      });
+    };
+    const chipEl = chipRowRef.current;
+    chipEl?.addEventListener('scroll', onChipScroll, { passive: true });
     return () => {
       window.cancelAnimationFrame(raf);
+      if (chipRaf) window.cancelAnimationFrame(chipRaf);
       ro?.disconnect();
-      window.removeEventListener('resize', updateChipArrows);
+      window.removeEventListener('resize', updateChipNav);
+      chipEl?.removeEventListener('scroll', onChipScroll);
     };
-  }, [updateChipArrows]);
+  }, [updateChipNav]);
+
+  // Carousel Official bisa unmount saat filter berubah: pasang ulang listener-nya.
+  useEffect(() => {
+    let officialRaf = 0;
+    const onOfficialScroll = () => {
+      if (officialRaf) return;
+      officialRaf = window.requestAnimationFrame(() => { officialRaf = 0; });
+    };
+    const officialEl = officialRowRef.current;
+    officialEl?.addEventListener('scroll', onOfficialScroll, { passive: true });
+    return () => {
+      if (officialRaf) window.cancelAnimationFrame(officialRaf);
+      officialEl?.removeEventListener('scroll', onOfficialScroll);
+    };
+  }, [filter]);
 
   const resolvedMode = useMemo<'light' | 'dark'>(() => {
     if (mode !== 'system') return mode;
@@ -197,16 +232,21 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
     } as React.CSSProperties;
   }, [activeTheme, resolvedMode, seedHex]);
 
-  const showToast = (msg: string) => {
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 1900);
-  };
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 1900);
+  }, []);
+  useEffect(() => () => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+  }, []);
 
-  const handleSelectTheme = (t: ThemePaletteCardItem) => {
+  const handleSelectTheme = useCallback((t: ThemePaletteCardItem) => {
     setThemeId(t.id);
     onThemeChange?.(t.id, t.id === 'material_you' ? seedHex : undefined);
     showToast(`Tema: ${t.name} diterapkan`);
-  };
+  }, [onThemeChange, seedHex, showToast]);
 
   const filteredOther = useMemo(() => {
     if (filter === 'all') return OTHER_THEMES;
@@ -214,7 +254,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
     return OTHER_THEMES.filter((t) => t.cat === filter);
   }, [filter]);
 
-  const renderPaletteCard = (t: ThemePaletteCardItem, isOfficial: boolean) => {
+  const renderPaletteCard = useCallback((t: ThemePaletteCardItem, isOfficial: boolean) => {
     const active = t.id === themeId;
     const isMy = t.id === 'material_you';
     const myHsl = hexToHsl(seedHex);
@@ -261,7 +301,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
         <span className="pers-pal-sub">{t.desc}</span>
       </button>
     );
-  };
+  }, [handleSelectTheme, seedHex, themeId]);
 
   return (
     <div className={`nawak-pers-root${hideHeader ? " is-embedded" : ""}`} data-mode={resolvedMode} data-surface={surface} style={rootStyle}>
@@ -347,7 +387,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
               <path d="M15 6l-6 6 6 6" />
             </svg>
           </button>
-          <div ref={chipRowRef} className="pers-chip-row" onScroll={updateChipArrows}>
+          <div ref={chipRowRef} className="pers-chip-row">
             {FILTER_ITEMS.map((item) => (
               <button
                 key={item.key}
@@ -381,7 +421,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
               <span className="pers-sec-label">Official NawakAi</span>
               <span className="pers-sec-count is-accent">{OFFICIAL_THEMES.length} varian resmi</span>
             </div>
-            <div className="pers-official-row">
+            <div ref={officialRowRef} className="pers-official-row">
               {OFFICIAL_THEMES.map((t) => renderPaletteCard(t, true))}
             </div>
           </div>
