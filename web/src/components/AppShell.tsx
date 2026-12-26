@@ -63,15 +63,26 @@ function NavHomeIcon({ active }: { active: boolean }) {
   if (active) {
     return (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path fillRule="evenodd" clipRule="evenodd" d="M13.22 3.12C12.5 2.57 11.5 2.57 10.78 3.12L4.9 7.6C4.02 8.27 3.5 9.31 3.5 10.42V17.5C3.5 19.43 5.07 21 7 21H17C18.93 21 20.5 19.43 20.5 17.5V10.42C20.5 9.31 19.98 8.27 19.1 7.6L13.22 3.12ZM10 15.25C10 14.15 10.9 13.25 12 13.25C13.1 13.25 14 14.15 14 15.25V18.5H10V15.25Z" />
+        <path fillRule="evenodd" clipRule="evenodd" d="M13.65 3.63C12.69 2.85 11.31 2.85 10.35 3.63L4.84 8.13C4.05 8.78 3.6 9.74 3.6 10.76V17.2C3.6 19.19 5.21 20.8 7.2 20.8H16.8C18.79 20.8 20.4 19.19 20.4 17.2V10.76C20.4 9.74 19.95 8.78 19.16 8.13L13.65 3.63ZM12 13.2C11.42 13.2 10.95 13.67 10.95 14.25V16.65C10.95 17.23 11.42 17.7 12 17.7C12.58 17.7 13.05 17.23 13.05 16.65V14.25C13.05 13.67 12.58 13.2 12 13.2Z" />
       </svg>
     );
   }
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 10.6C4 9.65 4.44 8.75 5.2 8.17L10.78 3.92C11.5 3.37 12.5 3.37 13.22 3.92L18.8 8.17C19.56 8.75 20 9.65 20 10.6V17.5C20 19.16 18.66 20.5 17 20.5H7C5.34 20.5 4 19.16 4 17.5V10.6Z" />
-      <rect x="9.75" y="13.2" width="4.5" height="7.3" rx="2.25" />
+      <path d="M4.2 10.7C4.2 9.85 4.58 9.05 5.24 8.51L10.35 4.33C11.31 3.55 12.69 3.55 13.65 4.33L18.76 8.51C19.42 9.05 19.8 9.85 19.8 10.7V17.2C19.8 18.86 18.46 20.2 16.8 20.2H7.2C5.54 20.2 4.2 18.86 4.2 17.2V10.7Z" />
+      <line x1="12" y1="14.2" x2="12" y2="16.8" />
     </svg>
+  );
+}
+
+function PinnedMark({ label }: { label: string }) {
+  return (
+    <Pin
+      aria-label={label}
+      style={{ color: 'var(--md-primary)' }}
+      className="w-[14px] h-[14px] shrink-0"
+      strokeWidth={2}
+    />
   );
 }
 
@@ -939,7 +950,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <div
           style={{
             paddingTop:
-              'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+              'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.75rem)',
           }}
           className="relative z-10 px-4 pb-3 flex items-center justify-between gap-2"
         >
@@ -949,7 +960,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             className="pointer-events-auto flex items-center gap-2.5 text-left h-10 m3-transition m3-pressable"
           >
             <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={28} />
-            <span className="font-display font-bold text-xl tracking-tight leading-none">NawakAi</span>
+            <span
+              style={{ color: 'var(--md-on-surface)', letterSpacing: '-0.02em' }}
+              className="font-display font-bold text-xl leading-none"
+            >
+              Nawak<span style={{ color: 'var(--md-primary)' }}>Ai</span>
+            </span>
           </button>
 
           <button
@@ -972,7 +988,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </div>
 
       {/* Smooth 60-120fps Scrollable Navigation & Grouped History (Kreasi, Navigasi, Disematkan, Obrolan & Studio) */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+4.25rem)] nawak-footer-pad space-y-4 nawak-scroll-160hz">
+      <div
+        style={{
+          paddingBottom:
+            'calc(88px + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)))',
+        }}
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+4.25rem)] space-y-4 nawak-scroll-160hz"
+      >
         {/* Kreasi: Images (Gambar), Videos (Video), Audio (Suara) */}
         <section aria-label={t.drawerCreateSection} className="space-y-1.5">
           <div
@@ -1143,15 +1165,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                         isSelected ? '' : 'nawak-row-interactive'
                       } ${longPressConvId === `studio:${proj.id}` ? 'nawak-longpress-active' : ''}`}
                     >
+                      <PinnedMark label={t.pinLabel} />
                       <Layers
                         style={{ color: 'var(--md-primary)' }}
                         className="w-3.5 h-3.5 shrink-0 opacity-85"
                       />
                       <span className="truncate flex-1">{proj.name}</span>
-                      <Pin
-                        aria-label={t.pinLabel}
-                        className="w-3 h-3 shrink-0 opacity-55"
-                      />
                     </button>
                   );
                 }
@@ -1202,6 +1221,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       isSelected ? '' : 'nawak-row-interactive'
                     } ${longPressConvId === `conv:${conv.id}` ? 'nawak-longpress-active' : ''}`}
                   >
+                    <PinnedMark label={t.pinLabel} />
                     {conv.originSurface === 'Voice' && (
                       <Mic
                         style={{ color: 'var(--md-primary)' }}
@@ -1415,7 +1435,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           paddingBottom:
             'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 1.15rem)',
         }}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pt-14 nawak-drawer-bottom-fade"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pt-5 nawak-drawer-bottom-fade"
       >
         <div className="pointer-events-auto flex items-center justify-between gap-3">
           <button
@@ -2209,8 +2229,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                                 )}
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className="text-[14.5px] font-medium truncate">
-                                  {conv.title}
+                                <div className="text-[14.5px] font-medium truncate flex items-center gap-1.5">
+                                  {conv.pinned && <PinnedMark label={t.pinLabel} />}
+                                  <span className="truncate">{conv.title}</span>
                                 </div>
                                 <div
                                   style={{ color: 'var(--md-on-surface-variant)' }}
@@ -2282,8 +2303,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                               )}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="text-[14.5px] font-medium truncate">
-                                {conv.title}
+                              <div className="text-[14.5px] font-medium truncate flex items-center gap-1.5">
+                                {conv.pinned && <PinnedMark label={t.pinLabel} />}
+                                <span className="truncate">{conv.title}</span>
                               </div>
                               <div
                                 style={{ color: 'var(--md-on-surface-variant)' }}
