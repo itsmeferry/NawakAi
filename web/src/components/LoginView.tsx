@@ -5,7 +5,7 @@
  * sheet); mata geometri resmi pack (rect 143x343/140x343 layer
  * 637x450) morph kontinu smootherstep dengan ekspresi pack 27
  * mengikuti perilaku pengguna; tombol pill; hero dinamis
- * "Let's go Sam"; username @ bawaan + saran otomatis + dadu acak +
+ * 8 sapaan acak sinkron ekspresi mata + dot aksen; username @ bawaan + saran otomatis + dadu acak +
  * status ketersediaan RPC; meter kekuatan password + konfirmasi;
  * ikon mata lihat/sembunyi; tombol Kembali pill chevron.
  * Warna Burgundy Official default, mengikuti palet aktif bila
@@ -87,6 +87,26 @@ function poseAt(t: number): Pose {
   return POSES.center;
 }
 
+/* 8 sapaan hero preview v4, sinkron ekspresi mata maskot. */
+const GREETINGS = [
+  { text: 'Siap ngobrol,', expr: 'happy' },
+  { text: 'Hai,', expr: 'wink' },
+  { text: 'Ayo mulai,', expr: 'excited' },
+  { text: 'Halo lagi,', expr: 'blissful' },
+  { text: 'Ada ide apa,', expr: 'curiousUp' },
+  { text: 'Gas ngobrol,', expr: 'joyful' },
+  { text: 'Siap bantu,', expr: 'proud' },
+  { text: 'Yuk lanjut,', expr: 'aha' },
+] as const;
+function initialGreetingIndex(): number {
+  let last = '';
+  try { last = window.localStorage.getItem('nawak_last_greet') || ''; } catch { /* abaikan */ }
+  const candidates = GREETINGS.map((g, i) => ({ g, i })).filter((x) => x.g.text !== last);
+  const pick = candidates[Math.floor(Math.random() * candidates.length)] ?? { g: GREETINGS[0], i: 0 };
+  try { window.localStorage.setItem('nawak_last_greet', pick.g.text); } catch { /* abaikan */ }
+  return pick.i;
+}
+
 const GoogleIcon = () => (
   <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
     <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z" />
@@ -154,6 +174,8 @@ export function LoginView({
   const [suggChosen, setSuggChosen] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>(() => usernameSuggestions('', ''));
   const [resetCooldown, setResetCooldown] = useState(0);
+  const [greetIdx, setGreetIdx] = useState(initialGreetingIndex);
+  const [greetPop, setGreetPop] = useState(0);
   useEffect(() => {
     if (resetCooldown <= 0) return;
     const t = window.setTimeout(() => setResetCooldown((v) => Math.max(0, v - 1)), 1000);
@@ -206,6 +228,15 @@ export function LoginView({
   const setExpr = (name: string, ms = 1800) => {
     eyeState.current.exprName = name;
     eyeState.current.exprUntil = performance.now() + ms;
+  };
+  const greetIdxRef = useRef(greetIdx);
+  useEffect(() => { setExpr(GREETINGS[greetIdxRef.current].expr, 2800); }, []);
+  const cycleGreeting = () => {
+    const next = (greetIdx + 1) % GREETINGS.length;
+    setGreetIdx(next);
+    setGreetPop((v) => v + 1);
+    try { window.localStorage.setItem('nawak_last_greet', GREETINGS[next].text); } catch { /* abaikan */ }
+    setExpr(GREETINGS[next].expr, 2800);
   };
 
   useEffect(() => {
@@ -435,8 +466,10 @@ export function LoginView({
       }}
     >
       <section className="nawak-login__hero">
-        <h1>
-          Let&rsquo;s go <span className="nawak-login__hero-name">{heroName}</span>
+        <h1 title="Ketuk sapaan untuk mencoba variasi ekspresi" onClick={cycleGreeting} style={{ cursor: 'pointer' }}>
+          <span key={greetPop} className={`nawak-login__hero-greet${greetPop ? ' is-pop' : ''}`}>{GREETINGS[greetIdx].text}</span>{' '}
+          <span className="nawak-login__hero-name">{heroName}</span>
+          <span className="nawak-login__dot" aria-hidden="true" />
         </h1>
         <div className="nawak-login__peek" ref={peekRef} aria-hidden="true">
           <img className="nawak-login__body" src="/splash/assets/mascot_eyeless_ultra_hd.png" alt="" />

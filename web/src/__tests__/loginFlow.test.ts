@@ -68,3 +68,29 @@ describe('evalPasswordStrength 5 syarat (meter 5 segmen)',()=>{
    assert.equal(evalPasswordStrength('ABCDEFG1!').lo,false);
  });
 });
+
+import {readFileSync} from 'node:fs';
+describe('parity Login v4: 8 sapaan + dot aksen',()=>{
+ const view=readFileSync(new URL('../components/LoginView.tsx',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../components/nawak-login.css',import.meta.url),'utf8');
+ it('8 sapaan sinkron ekspresi, acak tanpa mengulang terakhir, tap berganti',()=>{
+   for(const t of ['Siap ngobrol,','Hai,','Ayo mulai,','Halo lagi,','Ada ide apa,','Gas ngobrol,','Siap bantu,','Yuk lanjut,']) assert.ok(view.includes(t),t);
+   for(const e of ['happy','wink','excited','blissful','curiousUp','joyful','proud','aha']) assert.ok(view.includes(`expr: '${e}'`),e);
+   assert.ok(view.includes("localStorage.getItem('nawak_last_greet')"));
+   assert.ok(view.includes('onClick={cycleGreeting}'));
+   assert.ok(!view.includes('Let&rsquo;s go'));
+ });
+ it('dot aksen CSS murni .52em, bukan karakter bulat, scale .88 saat form terbuka',()=>{
+   assert.ok(view.includes('className="nawak-login__dot"'));
+   assert.ok(css.includes('width:.52em;height:.52em'));
+   assert.ok(css.includes('background:var(--nawak-login-accent,#FF8FAB)'));
+   assert.ok(css.includes('.nawak-login.is-form-open h1 .nawak-login__dot{transform:scale(.88)}'));
+   assert.ok(!css.includes('color-mix('));
+ });
+ it('exports + import CSS dipertahankan',()=>{
+   assert.ok(view.includes('export const BURGUNDY_KLASIK_VARS'));
+   assert.ok(view.includes('export function LoginView'));
+   assert.ok(view.includes('export interface LoginPaletteVars'));
+   assert.ok(view.includes("import './nawak-login.css';"));
+ });
+});
