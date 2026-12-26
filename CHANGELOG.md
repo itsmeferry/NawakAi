@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.97-beta] - 2026-12-27 (Build 130)
+
+### Ditingkatkan (Polish App Drawer)
+- **Wordmark drawer & ikon Beranda exact (PR #145):** teks "Ai" pada wordmark NawakAi di header drawer kini berwarna aksen tema aktif mengikuti palet, dan ikon Beranda diganti siluet rumah pentagon membulat dengan pintu pil vertikal di tengah (outline saat idle, filled saat aktif) persis referensi.
+- **Ikon Pin riwayat disematkan:** item disematkan di drawer, hasil pencarian global, dan daftar Riwayat kini menampilkan ikon Pin kecil berwarna aksen di kiri teks.
+- **Item bawah drawer terbaca penuh:** fade gradasi bawah daftar drawer dipangkas maksimal 20px dengan padding-bottom cukup sehingga item terakhir tidak pudar/tertutup tombol Obrolan; audit tipografi, feel sentuh, dan zero `color-mix()` dipertahankan tanpa regresi pill Search+Settings dan pill aktif Pustaka.
+
 ## [0.11.96-beta] - 2026-12-27 (Build 129)
 
 ### Ditingkatkan (Template 7 Skill & Popup Profil Halus)
