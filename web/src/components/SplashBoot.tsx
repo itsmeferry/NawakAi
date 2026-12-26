@@ -158,6 +158,10 @@ interface MorphState {
   ibo?: WebGLBuffer | null;
   loc?: Record<string, number>;
   uT?: WebGLUniformLocation | null;
+  uTexA?: WebGLUniformLocation | null;
+  uTexB?: WebGLUniformLocation | null;
+  cssW?: number;
+  cssH?: number;
 }
 const morphStates = new WeakMap<HTMLCanvasElement, MorphState>();
 function morphState(canvas: HTMLCanvasElement): MorphState {
@@ -236,6 +240,8 @@ function morphState(canvas: HTMLCanvasElement): MorphState {
     st.loc![n] = gl.getAttribLocation(st.prog!, n);
   });
   st.uT = gl.getUniformLocation(st.prog, 'u_t');
+  st.uTexA = gl.getUniformLocation(st.prog, 'u_texA');
+  st.uTexB = gl.getUniformLocation(st.prog, 'u_texB');
   void Promise.all(
     SPLASH_MORPH_FRAMES.map(
       (src) =>
@@ -280,10 +286,11 @@ function drawMorph(canvas: HTMLCanvasElement, pos: number): boolean {
   const gl = st.gl;
   if (st.failed || !gl || !st.textures || !st.vert || !st.cosA || !st.sinA || !st.loc) return false;
   try {
-  const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  const w = Math.max(1, Math.round(rect.width * dpr));
-  const h = Math.max(1, Math.round(rect.height * dpr));
+  // Ukuran CSS canvas tetap selama morph: cache, jangan layout-read tiap frame.
+  if (!st.cssW || !st.cssH) { st.cssW = canvas.clientWidth; st.cssH = canvas.clientHeight; }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round((st.cssW || 1) * dpr));
+  const h = Math.max(1, Math.round((st.cssH || 1) * dpr));
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -335,10 +342,10 @@ function drawMorph(canvas: HTMLCanvasElement, pos: number): boolean {
   gl.vertexAttribPointer(st.loc.a_rho, 1, gl.FLOAT, false, bs, 24);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, st.textures[i]);
-  gl.uniform1i(gl.getUniformLocation(st.prog!, 'u_texA'), 0);
+  gl.uniform1i(st.uTexA ?? null, 0);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, st.textures[j]);
-  gl.uniform1i(gl.getUniformLocation(st.prog!, 'u_texB'), 1);
+  gl.uniform1i(st.uTexB ?? null, 1);
   gl.uniform1f(st.uT ?? null, t);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, st.ibo ?? null);
   gl.drawElements(gl.TRIANGLES, st.idxCount!, gl.UNSIGNED_SHORT, 0);
@@ -376,6 +383,15 @@ export const SplashBoot: React.FC = () => {
   authResolvedRef.current = isAuthResolved;
   const watchdogDismissedRef = useRef(false);
   const watchdogRef = useRef<ReturnType<typeof attachSplashWatchdog> | null>(null);
+  // Transform awal = rumus cover yang sama dengan render(0), dihitung dari
+  // viewport + ukuran maskot CSS clamp(58px,19.5vw,92px) aspect 1129/1080,
+  // supaya tidak ada loncatan scale(12) -> introScale di paint pertama.
+  const initialMascotTransform = (() => {
+    if (reducedMotion || typeof window === 'undefined') return undefined;
+    const w = Math.min(92, Math.max(58, window.innerWidth * 0.195));
+    const scale = introCoverScale(window.innerWidth, window.innerHeight, w, (w * 1080) / 1129);
+    return `translate3d(0,0,0) scale(${scale.toFixed(4)})`;
+  })();
 
   const triggerExit = useCallback(() => {
     if (exitedRef.current) return;
@@ -407,6 +423,13 @@ export const SplashBoot: React.FC = () => {
   // frame 0 langsung close-up cover (tanpa flash morph/lockup kecil).
   useLayoutEffect(() => {
     void setSplashImmersive(true);
+    // Background dasar selaras palet splash (bukan hitam polos) supaya
+    // cold launch tidak kedip hitam sebelum/selama splash tampil.
+    const splashBaseBg = palette.bg[2];
+    const bgTargets = [document.documentElement, document.body, document.getElementById('root')].filter(
+      (el): el is HTMLElement => Boolean(el)
+    );
+    bgTargets.forEach((el) => { el.style.backgroundColor = splashBaseBg; });
     let raf = 0;
     let introScale = 11.5;
     let cx = 0;
@@ -434,6 +457,14 @@ export const SplashBoot: React.FC = () => {
       return lastElapsed;
     };
 
+    // Cache spans wordmark 1x di luar loop frame (bukan querySelectorAll/frame).
+    const wordmarkSpans = wordmarkRef.current
+      ? Array.from(wordmarkRef.current.querySelectorAll('span')) as HTMLElement[]
+      : [];
+    let eyesPhaseDone = false;
+    let wordmarkPhaseDone = false;
+    let glowPhaseDone = false;
+    let lastMorphOp = -1;
     const render = (elapsed: number) => {
       const mascot = mascotRef.current;
       if (!mascot) return;
@@ -447,7 +478,7 @@ export const SplashBoot: React.FC = () => {
       const zoomK = easeInOutCubic(clamp01((elapsed - 2050) / 850));
       const sc = lerp(introScale, 1, zoomK);
       const slideK = smootherstep((elapsed - 5250) / 480);
-      const tx = lerp(cx, 0, slideK);
+      const tx = lerp(cx, 0, slideK) * zoomK;
       let ty = 0;
       let rot = 0;
       if (elapsed < 650) {
@@ -469,6 +500,9 @@ export const SplashBoot: React.FC = () => {
       const sy = sc * (1 - Math.sin((elapsed - 5450) / 620) * 0.004 * settle);
       mascot.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
 
+      // Fase mata hanya sampai morph menutup maskot (~3100ms); sesudah itu
+      // skip semua penulisan DOM mata/socket/shadow per frame.
+      if (elapsed <= 3100 || !eyesPhaseDone) {
       const eyes = burgundyEyes(elapsed);
       if (eyeSvgRef.current) {
         eyeSvgRef.current.style.transform = `translate3d(${eyes.gx.toFixed(2)}%, ${eyes.gy.toFixed(2)}%, 0)`;
@@ -484,6 +518,8 @@ export const SplashBoot: React.FC = () => {
       applyEyeShadow(shadowRRef.current, lag.pose.R, lag.blink, sdx, sdy);
       applyEyeRect(eyeLRef.current, eyes.pose.L, eyes.blink);
       applyEyeRect(eyeRRef.current, eyes.pose.R, eyes.blink);
+      if (elapsed > 3100) eyesPhaseDone = true;
+      }
 
       const morphIn = smootherstep((elapsed - 2920) / 180);
       const morphOut = smootherstep((elapsed - 5250) / 220);
@@ -493,28 +529,36 @@ export const SplashBoot: React.FC = () => {
         // bukan lockup kosong selama jendela morph.
         if (!drawMorph(morphRef.current, clamp01((elapsed - 3000) / 2250) * 5)) morphOp = 0;
       }
-      if (morphRef.current) { morphRef.current.style.opacity = morphOp.toFixed(3); morphRef.current.style.visibility = morphOp > 0.001 ? 'visible' : 'hidden'; }
-      const baseOp = (1 - morphOp).toFixed(3);
-      if (bodyRef.current) bodyRef.current.style.opacity = baseOp;
-      if (eyeSvgRef.current) eyeSvgRef.current.style.opacity = baseOp;
-
-      const wmK = easeOutExpoish(clamp01((elapsed - 5350) / 450));
-      const spans = wordmarkRef.current?.querySelectorAll('span');
-      spans?.forEach((sp, i) => {
-        const raw = clamp01((elapsed - 5350 - i * 55) / 520);
-        const kk = easeOutBack(raw);
-        (sp as HTMLElement).style.opacity = clamp01(raw * 1.6).toFixed(3);
-        (sp as HTMLElement).style.transform = `translate3d(0,${(16 * (1 - kk)).toFixed(2)}px,0) rotate(${(2.5 * (1 - kk)).toFixed(2)}deg)`;
-      });
-      if (wordmarkRef.current) {
-        wordmarkRef.current.style.opacity = wmK.toFixed(3);
-        wordmarkRef.current.style.visibility = wmK > 0.001 ? 'visible' : 'hidden';
-        wordmarkRef.current.style.transform = `translate3d(${lerp(12, 0, wmK).toFixed(2)}px,0,0) scale(${lerp(0.96, 1, wmK).toFixed(4)})`;
+      if (Math.abs(morphOp - lastMorphOp) > 0.0005) {
+        lastMorphOp = morphOp;
+        if (morphRef.current) { morphRef.current.style.opacity = morphOp.toFixed(3); morphRef.current.style.visibility = morphOp > 0.001 ? 'visible' : 'hidden'; }
+        const baseOp = (1 - morphOp).toFixed(3);
+        if (bodyRef.current) bodyRef.current.style.opacity = baseOp;
+        if (eyeSvgRef.current) eyeSvgRef.current.style.opacity = baseOp;
       }
 
-      if (glowRef.current) {
+      // Wordmark hanya ditulis selama fasenya (5300-6100ms) + 1 tulis final
+      // bila elapsed melompat melewati fase (kembali dari background).
+      if ((elapsed >= 5300 && elapsed <= 6100) || (elapsed > 6100 && !wordmarkPhaseDone)) {
+        const wmK = easeOutExpoish(clamp01((elapsed - 5350) / 450));
+        wordmarkSpans.forEach((sp, i) => {
+          const raw = clamp01((elapsed - 5350 - i * 55) / 520);
+          const kk = easeOutBack(raw);
+          sp.style.opacity = clamp01(raw * 1.6).toFixed(3);
+          sp.style.transform = `translate3d(0,${(16 * (1 - kk)).toFixed(2)}px,0) rotate(${(2.5 * (1 - kk)).toFixed(2)}deg)`;
+        });
+        if (wordmarkRef.current) {
+          wordmarkRef.current.style.opacity = wmK.toFixed(3);
+          wordmarkRef.current.style.visibility = wmK > 0.001 ? 'visible' : 'hidden';
+          wordmarkRef.current.style.transform = `translate3d(${lerp(12, 0, wmK).toFixed(2)}px,0,0) scale(${lerp(0.96, 1, wmK).toFixed(4)})`;
+        }
+        if (elapsed > 6100) wordmarkPhaseDone = true;
+      }
+
+      if (glowRef.current && !glowPhaseDone) {
         glowRef.current.style.opacity = lerp(0.16, 0.78, smootherstep((elapsed - 1900) / 1000)).toFixed(3);
         glowRef.current.style.transform = `translate3d(0,0,0) scale(${lerp(0.88, 1.02, smootherstep(elapsed / 3200)).toFixed(4)})`;
+        if (elapsed >= 3200) glowPhaseDone = true;
       }
 
       const fadeK = easeOutCubic(clamp01((elapsed - 5800) / 300));
@@ -597,6 +641,7 @@ export const SplashBoot: React.FC = () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('resize', measure);
+      bgTargets.forEach((el) => { el.style.backgroundColor = ''; });
       void setSplashImmersive(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -629,14 +674,14 @@ export const SplashBoot: React.FC = () => {
     >
       <div className="ambient-glow" ref={glowRef} aria-hidden="true" />
       <div className="logo-lockup">
-        <div className="mascot-actor" ref={mascotRef}>
+        <div className="mascot-actor" ref={mascotRef} style={initialMascotTransform ? { transform: initialMascotTransform } : undefined}>
           <canvas className="morph-canvas" ref={morphRef} aria-hidden="true" />
           <img
             className="mascot-layer"
             ref={bodyRef}
             src="/splash/assets/mascot_eyeless_ultra_hd.png"
             alt="NawakAi"
-            decoding="async"
+            decoding="sync"
             loading="eager"
             draggable={false}
           />
