@@ -131,7 +131,7 @@ const INTENT_SEARCH_KEYWORD: Record<ReasoningIntent, string> = {
  * "Buat gambar" menang atas canvas, "berita terbaru" menang atas learning.
  */
 export const CANVAS_CUE_RE =
-  /\b(canvas|dokumen panjang)\b|\b(buat|buatkan|tulis|tuliskan|edit|revisi|susun|draft|draf|perbaiki)\b[^.]{0,50}\b(dokumen|draf|draft|naskah|artikel|surat|esai|essay|cerpen|puisi|proposal|laporan|makalah|skripsi|pidato|email formal|bab)\b|\b(draf|draft)\s+(surat|artikel|dokumen|naskah|proposal|esai)\b/i;
+  /\b(canvas|dokumen panjang)\b|\b(buat|buatkan|tulis|tuliskan|edit|revisi|susun|draft|draf|perbaiki)\b[^.]{0,50}\b(dokumen|draf|draft|naskah|artikel|surat|esai|essay|cerpen|puisi|proposal|laporan|makalah|skripsi|pidato|email formal|bab|caption|tabel|memo)\b|\b(draf|draft)\s+(surat|artikel|dokumen|naskah|proposal|esai)\b/i;
 export const LEARNING_STRONG_CUE_RE =
   /\b(ajari|ajarkan|mengajar|tutorial|kuis|latihan soal|soal latihan|belajar|sinau|panduan belajar|materi pelajaran|langkah demi langkah)\b/i;
 export const LEARNING_WEAK_CUE_RE =
@@ -435,7 +435,7 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
   ) {
     intent = 'summarize';
   } else if (
-    /\b(to-?do|checklist|daftar tugas|rencana kerja|rencana belajar|rencana\s+\w+\s+\d+\s+hari|jadwal harian|action items)\b/i.test(lower)
+    /\b(to-?do|checklist|daftar tugas|rencana tugas|rencana kerja|rencana belajar|rencana\s+\w+\s+\d+\s+hari|jadwal harian|action items)\b/i.test(lower)
   ) {
     intent = 'task_plan';
   } else if (
@@ -450,7 +450,7 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
     intent = detectCanvasLearningIntent(lower)!.intent;
   } else if (
     input.surface === 'STUDIO' ||
-    /\b(aplikasi android|aplikasi kasir|apk|jetpack compose|web app|buatkan website|buatkan apk|buatkan aplikasi|game 2d|nawak\s*clone|clone\s*ui|refactor kode)\b/i.test(
+    /\b(aplikasi android|aplikasi kasir|apk|jetpack compose|web app|buatkan website|bangun website|buatkan apk|buatkan aplikasi|bangun aplikasi|debug (error|bug)|perbaiki bug|game 2d|nawak\s*clone|clone\s*ui|refactor kode)\b/i.test(
       lower
     )
   ) {

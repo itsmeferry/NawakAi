@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  SKILL_GOLDEN_CASES,
+  SKILL_SURFACES,
+  compareToBaseline,
+  runGoldenBacktest,
+} from '../backtestGolden.ts';
+import { candidateFromFailure } from '../backtestCandidates.ts';
+import { heuristicPlan } from '../reasoningEngine.ts';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+test('fase 4: 18 permukaan skill, masing-masing 2 kasus golden lulus', () => {
+  assert.equal(SKILL_SURFACES.length, 18);
+  assert.equal(new Set(SKILL_SURFACES.map((s) => s.skillId)).size, 18);
+  assert.equal(SKILL_GOLDEN_CASES.length, 36);
+  const report = runGoldenBacktest();
+  assert.equal(report.passed, report.total);
+  assert.equal(Object.keys(report.bySkill).length, 18);
+  for (const surface of SKILL_SURFACES) {
+    const bucket = report.bySkill[surface.skillId];
+    assert.ok(bucket, surface.skillId);
+    assert.equal(bucket.total, 2, surface.skillId);
+    assert.equal(bucket.scorePercent, 100, surface.skillId);
+  }
+});
+
+test('fase 4: metadata skill tidak drift dari registry web', () => {
+  const registry = fs.readFileSync(
+    path.join(repoRoot, 'web/src/data/skillRegistry.ts'),
+    'utf8'
+  );
+  for (const surface of SKILL_SURFACES.slice(0, 14)) {
+    assert.ok(registry.includes(`'${surface.skillId}'`), surface.skillId);
+    assert.ok(
+      registry.includes(`reasoningIntent: '${surface.intent}'`),
+      `${surface.skillId} intent`
+    );
+    if (surface.templateSlug) {
+      assert.ok(
+        registry.includes(`templateSlug: '${surface.templateSlug}'`),
+        `${surface.skillId} template`
+      );
+    }
+  }
+});
+
+test('fase 4: regresi per skill terdeteksi dari baseline', () => {
+  const report = runGoldenBacktest();
+  const baseline = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'server/backtest-baseline.json'), 'utf8')
+  );
+  assert.equal(Object.keys(baseline.bySkill).length, 18);
+  assert.equal(compareToBaseline(report, baseline).regressed, false);
+  const dropped = {
+    ...report,
+    bySkill: {
+      ...report.bySkill,
+      'skill-copywriter': { label: 'Copywriter', passed: 1, total: 2, scorePercent: 50 },
+    },
+  };
+  const cmp = compareToBaseline(dropped, baseline);
+  assert.equal(cmp.regressed, true);
+  assert.deepEqual(cmp.regressedSkills, ['skill-copywriter']);
+});
+
+test('fase 4: kegagalan skill menjadi kandidat berkategori skill:<id>', () => {
+  const c = candidateFromFailure({
+    source: 'golden_failure',
+    category: 'skill:skill-copywriter',
+    prompt: 'tulis caption instagram',
+    expected: 'Kasus golden lulus',
+    actual: 'intent=chat (harap canvas)',
+    reasons: ['intent salah'],
+  });
+  assert.equal(c.category, 'skill:skill-copywriter');
+  assert.equal(c.status, 'pending');
+  assert.match(c.suggestedAction, /skill/i);
+});
+
+test('fase 4: routing natural skill yang dulu jatuh ke chat', () => {
+  assert.equal(heuristicPlan({ prompt: 'tulis caption instagram untuk produk' }).intent, 'canvas');
+  assert.equal(heuristicPlan({ prompt: 'buatkan tabel perbandingan paket' }).intent, 'canvas');
+  assert.equal(heuristicPlan({ prompt: 'bangun website toko online kopi' }).intent, 'studio');
+  assert.equal(heuristicPlan({ prompt: 'debug error navigasi di kode ini' }).intent, 'studio');
+  assert.equal(heuristicPlan({ prompt: 'susun rencana tugas peluncuran MVP' }).intent, 'task_plan');
+  // Chat ringan tidak ikut terseret.
+  assert.equal(heuristicPlan({ prompt: 'Halo apa kabar' }).intent, 'chat');
+});
