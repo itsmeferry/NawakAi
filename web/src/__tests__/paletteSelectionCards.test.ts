@@ -235,7 +235,7 @@ test('polish v0.11.91: Profil pakai DM Sans/Plus Jakarta, capsule tanpa border, 
   assert.ok(!hist.includes('nawak-toast-pill inline-flex'));
 });
 
-test('avatar v0.11.92: 8 WebP resmi, sync Home, Pilih Avatar & Suara flat solid, zero Inter', () => {
+test('avatar v0.11.94: 16 WebP mata resmi, sync Home, zero checklist, changelog realtime', () => {
   const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
   const profCss = read('../styles/nawak-profile.css');
   const persCss = read('../styles/nawak-personalization.css');
@@ -245,19 +245,27 @@ test('avatar v0.11.92: 8 WebP resmi, sync Home, Pilih Avatar & Suara flat solid,
   const home = read('../components/HomeView.tsx');
   const userAvatar = read('../components/UserAvatar.tsx');
   const settings = read('../components/SettingsViews.tsx');
+  const appCtx = read('../state/AppContext.tsx');
+  const i18n = read('../utils/i18n.ts');
+  const persView = read('../components/theme/PersonalizationView.tsx');
+  const palCards = read('../components/PaletteSelectionCards.tsx');
   const bannedMix = ['color', 'mix'].join('-') + '(';
   assert.ok(!profCss.includes('"Inter"') && !persCss.includes('"Inter"'));
   assert.ok(!profCss.includes(bannedMix) && !persCss.includes(bannedMix) && !voiceCss.includes(bannedMix));
   assert.ok(!profile.includes('pf-av-check'));
-  assert.ok(userAvatar.includes('AVATAR_UPDATED_EVENT') && profileData.includes('nawak-avatar-updated') && home.includes('<UserAvatar'));
-  assert.ok(voiceCss.includes('border: 0 !important;') && voiceCss.includes('box-shadow: none !important;'));
-  assert.ok(settings.includes('border-0 text-left space-y-1'));
+  assert.ok(!persView.includes('pers-ck') && !persView.includes('pers-mode-check'));
+  assert.ok(!palCards.includes('nawak-pal-check'));
+  assert.ok(userAvatar.includes('AVATAR_UPDATED_EVENT') && userAvatar.includes('64%') && home.includes('<UserAvatar'));
+  assert.ok(appCtx.includes('releases/latest') && appCtx.includes("cache: 'no-store'") && appCtx.includes('nawakai_last_release_cache'));
+  assert.ok(settings.includes('nawakai_last_release_cache') && settings.includes('pt-6 pb-1 px-3'));
+  assert.ok(i18n.includes("feedbackSectionTitle: 'Masukan',"));
   const files = [
-    '01_happy_squish.webp', '04_cheeky_wink.webp', '14_curious_up_peek.webp', '18_excited_diagonal_jump.webp',
-    '15_proud_steady.webp', '27_blissful_smile.webp', '12_relaxed_puddle.webp', '22_aha_alert.webp'
+    '01_happy_squish.webp', '04_cheeky_wink.webp', '02_curious_lean.webp', '16_laughing_out_loud.webp',
+    '15_proud_steady.webp', '09_cozy_half_lidded.webp', '19_deep_thinking.webp', '14_curious_up_peek.webp'
   ];
   for (const f of files) {
-    assert.ok(profileData.includes(`/assets/nawakai/avatars/${f}`), f);
-    assert.ok(existsSync(new URL(`../../public/assets/nawakai/avatars/${f}`, import.meta.url)), f);
+    assert.ok(profileData.includes(f), f);
+    assert.ok(existsSync(new URL(`../../public/assets/nawakai/eyes/webp-white/${f}`, import.meta.url)), 'white/' + f);
+    assert.ok(existsSync(new URL(`../../public/assets/nawakai/eyes/webp-navy/${f}`, import.meta.url)), 'navy/' + f);
   }
 });

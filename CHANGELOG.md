@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.94-beta] - 2026-12-26 (Build 127)
+
+### Ditingkatkan (Avatar Mata Ekspresi, Hapus Checklist & Changelog Realtime)
+- **8 ekspresi mata resmi (16 WebP transparan):** mengganti aset avatar sebelumnya dengan 8 pasang WebP mata tajam (`webp-white/` & `webp-navy/`, ~50 KB total) di `web/public/assets/nawakai/eyes/`, otomatis memilih warna putih/navy sesuai luminans latar tema aktif, ukuran terpusat `64%×64% object-fit: contain`, dan bebas lingkaran outline tipis pada kartu aktif.
+- **Hapus checklist pada pilihan aktif di seluruh aplikasi:** menghilangkan ikon centang (`✓`) di **Bahasa Pintar** & item bahasa, **Pilih Avatar**, **Personalisasi & Tema**, **Strategi Routing**, serta daftar perangkat audio; mengganti ikon centang pada **Apa yang Baru** menjadi bullet titik sederhana (`•`).
+- **Changelog App Updates realtime:** mengambil catatan rilis langsung dari GitHub Releases API (`/releases/latest` dengan `cache: 'no-store'` dan fallback offline `nawakai_last_release_cache`), otomatis menampilkan bullet dari `CHANGELOG.md` pada GitHub Release via workflow CI, menambah ruang atas ikon maskot di **Tentang NawakAi**, dan mengubah label **MASUKAN** menjadi Title Case (**Masukan**).
+- **Keselarasan global Settings:** mempertahankan tipografi `DM Sans` & `Plus Jakarta Sans` tanpa `"Inter"`, container aktif flat solid tonal tanpa border/shadow, toast minimalis tanpa centang, blur popup `.has-sheet`, serta zero `color-mix()`.
+
 ## [0.11.93-beta] - 2026-12-26 (Build 126)
 
 ### Ditingkatkan (Avatar Maskot Resmi, Sinkronisasi Home & Audit Settings)

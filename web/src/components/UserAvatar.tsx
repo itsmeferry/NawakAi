@@ -38,6 +38,62 @@ export function broadcastAvatarPreset(preset: string | null | undefined): void {
   }
 }
 
+function parseCssColorLuminance(raw: string): number | null {
+  const s = raw.trim();
+  if (!s) return null;
+  if (s.startsWith('#')) {
+    const hex = s.slice(1);
+    if (hex.length === 3) {
+      const r = parseInt(hex[0] + hex[0], 16) / 255;
+      const g = parseInt(hex[1] + hex[1], 16) / 255;
+      const b = parseInt(hex[2] + hex[2], 16) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    if (hex.length >= 6) {
+      const r = parseInt(hex.slice(0, 2), 16) / 255;
+      const g = parseInt(hex.slice(2, 4), 16) / 255;
+      const b = parseInt(hex.slice(4, 6), 16) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+  }
+  const m = s.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  if (m) {
+    const r = Number(m[1]) / 255;
+    const g = Number(m[2]) / 255;
+    const b = Number(m[3]) / 255;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  return null;
+}
+
+export function useIsLightAvatarBg(cssVar = '--md-primary-container'): boolean {
+  const compute = () => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+    try {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue(cssVar);
+      const lum = parseCssColorLuminance(raw);
+      if (lum !== null) return lum > 0.62;
+      return !document.documentElement.classList.contains('dark');
+    } catch {
+      return false;
+    }
+  };
+  const [isLight, setIsLight] = useState<boolean>(compute);
+
+  useEffect(() => {
+    setIsLight(compute());
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => setIsLight(compute()));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'data-theme', 'data-palette', 'data-mode'],
+    });
+    return () => observer.disconnect();
+  }, [cssVar]);
+
+  return isLight;
+}
+
 export function useUserAvatar(profilePreset?: string | null): {
   avatarMode: AvatarMode;
   mascotExpr: string;
@@ -94,11 +150,13 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 }) => {
   const { avatarMode, mascotExpr } = useUserAvatar(avatarPreset);
   const expr = getMascotExprItem(mascotExpr);
+  const isLightBg = useIsLightAvatarBg('--md-primary-container');
+  const src = isLightBg ? expr.navySrc : expr.whiteSrc;
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setImgError(false);
-  }, [expr.src]);
+  }, [src]);
 
   const showMascot = avatarMode === 'mascot' && !imgError;
 
@@ -113,22 +171,25 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
         color: showMascot
           ? 'var(--md-on-primary-container)'
           : 'var(--md-on-primary)',
+        border: 0,
       }}
       className={`inline-flex items-center justify-center rounded-full overflow-hidden shrink-0 select-none ${className}`}
     >
       {showMascot ? (
         <img
-          src={expr.src}
+          src={src}
           alt={alt}
-          width={size}
-          height={size}
           decoding="async"
           draggable={false}
           onError={() => setImgError(true)}
-          className="w-full h-full object-contain block pointer-events-none select-none p-[3px]"
+          style={{ width: '64%', height: '64%', objectFit: 'contain' }}
+          className="block pointer-events-none select-none"
         />
       ) : (
-        <span className="font-display font-bold leading-none" style={{ fontSize: Math.max(11, Math.round(size * 0.34)) }}>
+        <span
+          className="font-display font-bold leading-none"
+          style={{ fontSize: Math.max(11, Math.round(size * 0.34)) }}
+        >
           {initialsOf(name)}
         </span>
       )}

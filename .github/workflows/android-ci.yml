@@ -344,13 +344,23 @@ jobs:
           TAG_NAME="v${RELEASE_VERSION}"
           RELEASE_FILE="staged-apks/NawakAi-${TAG_NAME}-release.apk"
           DEBUG_FILE="staged-apks/NawakAi-debug.apk"
+          NOTES_FILE="/tmp/release-notes-${RELEASE_VERSION}.md"
+          awk -v ver="[${RELEASE_VERSION}]" '
+            index($0, "## " ver) == 1 { flag = 1; next }
+            /^## \[/ && flag { flag = 0 }
+            flag { print }
+          ' CHANGELOG.md > "$NOTES_FILE"
+          if [ ! -s "$NOTES_FILE" ]; then
+            echo "- Pembaruan NawakAi ${TAG_NAME} tersedia di GitHub Releases." > "$NOTES_FILE"
+          fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release edit "$TAG_NAME" --notes-file "$NOTES_FILE"
             gh release upload "$TAG_NAME" "$RELEASE_FILE" "$DEBUG_FILE" --clobber
           else
             gh release create "$TAG_NAME" "$RELEASE_FILE" "$DEBUG_FILE" \
               --target "$GITHUB_SHA" \
               --title "NawakAi $TAG_NAME (Build $RELEASE_BUILD_CODE)" \
-              --notes "Hybrid Web-to-Native Capacitor architecture (Android 17 SDK 37, Material You & Material 3 Expressive) — 100% identical visual & behavioral parity across Preview, Web/PWA, and Android APK."
+              --notes-file "$NOTES_FILE"
           fi
 
       - name: Prune old GitHub Releases (keep latest 10)

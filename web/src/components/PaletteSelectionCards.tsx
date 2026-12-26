@@ -1,5 +1,4 @@
 import React from 'react';
-import { Check } from 'lucide-react';
 import {
   ALL_COLOR_THEMES,
   OFFICIAL_NAWAKAI_COLOR_THEMES,
@@ -74,9 +73,7 @@ const PaletteCard: React.FC<{
       }
     >
       <span className="nawak-pal-name">{theme.name}</span>
-      <span className="nawak-pal-check" aria-hidden="true">
-        <Check strokeWidth={3.2} />
-      </span>
+
       {official && <span className="nawak-official-badge">OFFICIAL</span>}
       <span className="nawak-pal-preview" aria-hidden="true">
         <span className="nawak-pal-bar">

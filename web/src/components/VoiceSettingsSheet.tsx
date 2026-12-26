@@ -619,7 +619,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
                     )}
                     <span className="truncate">{dev.label}</span>
                   </span>
-                  {selected && <Check className="w-4 h-4 shrink-0" />}
+
                 </button>
               );
             })}

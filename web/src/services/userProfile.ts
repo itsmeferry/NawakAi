@@ -38,7 +38,7 @@ export type AgeGroup = 'under_18' | '18_plus' | null;
 export type SubscriptionPlan = 'free' | 'premium' | 'developer';
 export type SubscriptionSource = 'local' | 'firebase' | 'play' | 'manual';
 export type UserRole = 'user' | 'developer';
-export const AVATAR_PRESET_REGEX = /^(initials|mascot:(happy|wink|curiousUp|excited|proud|blissful|cozy|aha))$/;
+export const AVATAR_PRESET_REGEX = /^(initials|mascot:(happy|wink|curious|curiousUp|excited|proud|blissful|cozy|thinking|aha))$/;
 export function sanitizeAvatarPreset(v: unknown): string | null { return typeof v==='string' && AVATAR_PRESET_REGEX.test(v) ? v : null; }
 
 export interface UserProfileDoc {
