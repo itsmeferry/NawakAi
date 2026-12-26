@@ -5,6 +5,11 @@ import {
   type MemoryCategory,
   type MemoryStorageMode,
 } from './store.ts';
+import {
+  consolidateMemories,
+  extractMemoryCandidates,
+  type EpisodeInput,
+} from './memoryConsolidation.ts';
 
 export type { MemoryCategory, MemoryStorageMode };
 
@@ -24,6 +29,10 @@ export interface MemoryPublicItem {
   createdAt: string;
   updatedAt: string;
   score?: number;
+  kind?: string | null;
+  confidence?: number | null;
+  sourceCount?: number | null;
+  expiresAt?: string | null;
 }
 
 // Strict opt-in long-term memory, persisted via dataStore (Supabase tables
@@ -77,6 +86,10 @@ function toPublicItem(item: DbMemoryItem): MemoryPublicItem {
     category: item.category,
     createdAt: item.created_at,
     updatedAt: item.updated_at,
+    kind: item.kind ?? null,
+    confidence: item.confidence ?? null,
+    sourceCount: item.source_count ?? null,
+    expiresAt: item.expires_at ?? null,
   };
 }
 
@@ -281,4 +294,89 @@ export async function buildOptInMemoryBlock(params: {
   } catch {
     return { block: '', count: 0 };
   }
+}
+
+// Fase 1: konsolidasi opt-in. Ekstrak kandidat eksplisit dari episode yang
+// dikirim client (opsional), lalu dedupe/konflik/expiry atas seluruh item.
+// Consent mati -> tidak ada yang dibaca/ditulis. Item hasil tetap tampil di
+// GET /memory dan bisa dihapus user seperti biasa.
+export async function consolidateUserMemories(params: {
+  userId: string;
+  episodes?: EpisodeInput[];
+}): Promise<{
+  ok: boolean;
+  enabled: boolean;
+  storage: MemoryStorageMode;
+  extracted: number;
+  merged: number;
+  expired: number;
+  conflictsResolved: number;
+  kept: number;
+}> {
+  const consent = await dataStore.getMemoryConsent(params.userId);
+  const enabled = consent.value?.enabled === true;
+  if (!enabled) {
+    return { ok: false, enabled, storage: consent.storage, extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, kept: 0 };
+  }
+  let storage: MemoryStorageMode = consent.storage;
+  let extracted = 0;
+  for (const cand of extractMemoryCandidates(params.episodes ?? [])) {
+    const now = new Date().toISOString();
+    const res = await dataStore.upsertMemoryItem({
+      id: `mem_${crypto.randomUUID()}`,
+      user_id: params.userId,
+      content: cand.content.slice(0, MAX_CONTENT_LENGTH),
+      category: cand.category,
+      created_at: now,
+      updated_at: now,
+      kind: cand.kind,
+      confidence: cand.confidence,
+      source_count: 1,
+      expires_at: null,
+    });
+    if (res.storage === 'memory') storage = 'memory';
+    extracted += 1;
+  }
+  const listed = await dataStore.listMemoryItems(params.userId, MAX_LISTED_ITEMS);
+  if (listed.storage === 'memory') storage = 'memory';
+  const report = consolidateMemories(
+    listed.value.map((i) => ({
+      id: i.id,
+      content: i.content,
+      category: i.category,
+      kind: i.kind ?? undefined,
+      confidence: i.confidence ?? undefined,
+      sourceCount: i.source_count ?? undefined,
+      createdAt: i.created_at,
+      updatedAt: i.updated_at,
+      expiresAt: i.expires_at ?? undefined,
+    }))
+  );
+  const byId = new Map(listed.value.map((i) => [i.id, i]));
+  for (const kept of report.kept) {
+    const orig = byId.get(kept.id);
+    if (!orig) continue;
+    const res = await dataStore.upsertMemoryItem({
+      ...orig,
+      kind: kept.kind,
+      confidence: kept.confidence,
+      source_count: kept.sourceCount,
+      expires_at: kept.expiresAt ?? null,
+      updated_at: new Date().toISOString(),
+    });
+    if (res.storage === 'memory') storage = 'memory';
+  }
+  for (const id of report.removedIds) {
+    await dataStore.deleteMemoryItem(params.userId, id);
+  }
+  return {
+    ok: true,
+    enabled,
+    storage,
+    extracted,
+    merged: report.merged,
+    expired: report.expired,
+    conflictsResolved: report.conflictsResolved,
+    kept: report.kept.length,
+  };
 }

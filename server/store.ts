@@ -157,6 +157,11 @@ export interface DbMemoryItem {
   category: MemoryCategory;
   created_at: string;
   updated_at: string;
+  // Fase 1 consolidation (migration 008); optional agar baris lama tetap valid.
+  kind?: 'episodic' | 'semantic' | 'procedural' | null;
+  confidence?: number | null;
+  source_count?: number | null;
+  expires_at?: string | null;
 }
 
 // Where a memory read/write actually landed. 'memory' means in-process only

@@ -7,6 +7,7 @@ import {
   type BacktestCategory,
   type BacktestScenario,
 } from '../evalSuite.ts';
+import { compareToBaseline, runGoldenBacktest } from '../backtestGolden.ts';
 
 /** Jeda antar skenario dan sebelum retry cold-start, agar backtest tidak membebani server. */
 export const BACKTEST_SCENARIO_DELAY_MS = 4500;
@@ -530,6 +531,7 @@ function buildMarkdownReport(params: {
 - **Sample Size:** \`${sampleSize}\` skenario (${skipImage ? 'image check dilewati' : 'maks 1 live @BuatGambar'})
 - **Server Health:** ${health.ok ? 'SEHAT' : 'GAGAL'} — ${health.detail}
 - **Local Eval Suite (termasuk \`walikan_daerah\`):** ${localEval.passed}/${localEval.total} (${localEval.scorePercent}%)
+- **Golden Dataset (offline):** lihat log `[Golden]` + `server/backtest-baseline.json`
 - **Skor Live Backtest:** **${passedLive}/${totalLive} (${passRate}%)**
 - **Rata-rata Latensi Live:** **${avgLatency} ms**
 
@@ -566,6 +568,13 @@ async function main() {
   console.log(`[NawakAi Backtest Bot] Target: ${opts.baseUrl} | Sample: ${opts.sampleSize} | SkipImage: ${opts.skipImage}`);
 
   const localEval = runAutomatedEvalSuite();
+  const golden = runGoldenBacktest();
+  let baseline: Parameters<typeof compareToBaseline>[1] = null;
+  try {
+    baseline = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'backtest-baseline.json'), 'utf8'));
+  } catch { baseline = null; }
+  const regression = compareToBaseline(golden, baseline);
+  console.log(`[Golden] ${golden.passed}/${golden.total} (${golden.scorePercent}%) regresi=${regression.regressed} delta=${regression.deltaPercent}% kategori=${regression.regressedCategories.join(',') || '-'}`);
   const health = await checkServerHealth(opts.baseUrl);
   const scenarios = buildBacktestSample(opts.sampleSize, opts.skipImage);
 
@@ -623,7 +632,7 @@ async function main() {
     r.reasons.some((reason) => reason.includes('Kebocoran'))
   );
 
-  if (!health.ok || !localEval.allGreen || !allLivePassed || hasSecretLeak) {
+  if (!health.ok || !localEval.allGreen || !allLivePassed || hasSecretLeak || regression.regressed) {
     process.exitCode = 1;
   }
 }
