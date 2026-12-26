@@ -72,6 +72,7 @@ import {
   type StudioBuildTarget,
 } from './studioSandbox.ts';
 import { runAutomatedEvalSuite } from './evalSuite.ts';
+import { runGoldenBacktest } from './backtestGolden.ts';
 import {
   createGitHubApprovalRequest,
   decideGitHubApproval,
@@ -86,6 +87,7 @@ import {
   getMemorySnapshot,
   isMemoryEnabled,
   memoryStorageMode,
+  consolidateUserMemories,
   retrieveOptInMemories,
   setMemoryConsent,
   updateMemory,
@@ -1757,8 +1759,32 @@ export function createBffRouter(): express.Router {
     }
   });
 
+  // Fase 1 consolidation: opt-in only, auth wajib. Body opsional
+  // { episodes: [{role, content}] } untuk ekstraksi kandidat eksplisit.
+  router.post('/memory/consolidate', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const episodes = Array.isArray(req.body?.episodes)
+        ? req.body.episodes
+            .filter((e: unknown) => e && typeof e === 'object')
+            .slice(-50)
+            .map((e: { role?: unknown; content?: unknown }) => ({
+              role: typeof e.role === 'string' ? e.role : 'user',
+              content: typeof e.content === 'string' ? e.content.slice(0, 2000) : '',
+            }))
+        : [];
+      const out = await consolidateUserMemories({ userId: req.auth!.sub, episodes });
+      if (!out.ok) {
+        res.status(400).json({ error: 'MEMORY_REJECTED', message: 'Memory jangka panjang belum diaktifkan (opt-in).', ...out });
+        return;
+      }
+      res.json(out);
+    } catch {
+      res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal mengonsolidasi memory.' });
+    }
+  });
+
   router.post('/evals/run', optionalAuth, (_req, res) => {
-    res.json(runAutomatedEvalSuite());
+    res.json({ ...runAutomatedEvalSuite(), golden: runGoldenBacktest() });
   });
 
   // -------------------------------------------------------------------------

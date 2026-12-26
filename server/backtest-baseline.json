@@ -1,0 +1,11 @@
+{
+  "scorePercent": 100,
+  "byCategory": {
+    "routing": { "scorePercent": 100 },
+    "skill_mention": { "scorePercent": 100 },
+    "berpikir": { "scorePercent": 100 },
+    "voice_task": { "scorePercent": 100 },
+    "jawaban": { "scorePercent": 100 }
+  },
+  "note": "Baseline Fase 1 (23 kasus emas offline). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
+}
