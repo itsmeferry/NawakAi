@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.92-beta] - 2026-12-26 (Build 125)
+
+### Ditambahkan (Fase 3 Loop Belajar Backtest)
+- Kegagalan golden/live backtest harian menjadi kandidat dataset pending (dedupe, occurrences, status tinjauan manusia tidak direset) di `docs/reports/backtest-candidates.json` + ringkasan kandidat di laporan harian.
+- Koreksi user lewat tombol dislike masuk `POST /feedback/corrections` sebagai kandidat dataset; auth wajib + consent memori opt-in aktif, teks diredaksi server sebelum simpan, user bisa melihat dan menghapus koreksinya sendiri.
+- Migration `010_user_corrections.sql` dijalankan manual di Supabase agar koreksi persisten; kandidat masuk golden dataset hanya lewat PR yang di-ACC, tanpa self-modifying.
+
 ## [0.11.91-beta] - 2026-12-26 (Build 124)
 
 ### Ditingkatkan (Polish Tipografi, Sidebar, Capsule & Toast)
