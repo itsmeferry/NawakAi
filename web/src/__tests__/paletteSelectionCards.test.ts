@@ -183,7 +183,8 @@ test('uiux: applock OLED, kreasi/nav, password bersama, blur profil, smooth glob
   const shell = read('../components/AppShell.tsx');
   assert.ok(!shell.includes("boxShadow: 'inset 0 0 0 2px var(--md-primary)'"));
   assert.ok(shell.includes('nawak-nav-icon') && shell.includes('is-active'));
-  assert.ok(shell.includes('w-[52px] h-[32px] rounded-full'));
+  assert.ok(!shell.includes('w-[52px] h-[32px] rounded-full'));
+  assert.ok(shell.includes('nawak-nav-pill') && shell.includes('NavHomeIcon') && shell.includes('NavLibraryIcon') && shell.includes('NavSkillsIcon') && shell.includes('NavTasksIcon') && shell.includes('NavHistoryIcon'));
   // 3. PasswordStrengthCard bersama Profil + Sign Up, eye inline, blur profil
   const card = read('../components/PasswordStrengthCard.tsx');
   for (const label of ['Wajib memenuhi semua syarat:', 'Minimal 8 karakter', 'Huruf besar (A–Z)',
@@ -200,6 +201,12 @@ test('uiux: applock OLED, kreasi/nav, password bersama, blur profil, smooth glob
   assert.ok(profCss.includes('rgba(0,0,0,0.50) !important'));
   assert.ok(profCss.includes('blur(12px) saturate(1.15) !important'));
   assert.ok(profCss.includes('backdrop-filter:none !important'));
+  assert.ok(profile.includes("has-sheet") && profile.includes("pf-page-content"));
+  assert.ok(!profile.includes('id="screenLang"') && !profile.includes("setScreen('lang')"));
+  assert.ok(profCss.includes('filter: blur(8px) brightness(0.72)'));
+  assert.ok(profCss.includes('rgba(0, 0, 0, 0.36) !important'));
+  const settings = read('../components/SettingsViews.tsx');
+  assert.ok(settings.includes('Bahasa Daerah (') && settings.includes('Bahasa Negara ('));
   const banner = read('../components/PWAInstallBanner.tsx');
   assert.ok(banner.includes("top: 'calc(env(safe-area-inset-top, 0px) + 8px)'"));
   // 4. Global smooth/touch, tanpa fungsi campur CSS
