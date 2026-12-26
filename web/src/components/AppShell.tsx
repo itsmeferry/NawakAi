@@ -367,6 +367,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const beginOpenSwipe = (clientX: number, clientY: number, target: EventTarget | null) => {
     if (typeof window !== 'undefined' && window.innerWidth >= 840) return;
     if (drawerOpen) return;
+    // Di Pengaturan/Profil swipe tepi kiri adalah gesture Back Android
+    // (satu tingkat hierarki), bukan buka drawer — cegah konflik gesture.
+    if (route === 'settings' || route === 'profile') return;
     if (shouldIgnoreDrawerSwipe(clientX, target)) return;
     swipeStateRef.current = {
       active: true,
