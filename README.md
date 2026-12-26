@@ -6,7 +6,7 @@
   <img src="docs/branding/readme/header.svg" alt="NawakAi — Your AI workspace, all in one" width="100%" />
 </p>
 <p align="center">
-  <strong>v0.11.77-beta · Build 110</strong><br />
+  <strong>v0.11.78-beta · Build 111</strong><br />
   <img src="https://img.shields.io/badge/ANDROID-17%20%7C%20API%2037-496A9C?style=for-the-badge" alt="Android 17 API 37" />
   <img src="https://img.shields.io/badge/DESIGN-MATERIAL%203%20EXPRESSIVE-7866C8?style=for-the-badge" alt="Material 3 Expressive" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-398675?style=for-the-badge" alt="Android and Web PWA" />
@@ -105,7 +105,7 @@ Voice bukan produk terpisah; ia menjadi cara lain untuk mengakses pengalaman Naw
 
 NawakAi dirancang agar pengguna tidak perlu menentukan model, agen, atau alat teknis secara manual. Pengguna menyampaikan tujuan; NawakAi membantu menentukan jalur, menjalankan tahapan yang diizinkan, lalu menyajikan hasil beserta statusnya.
 
-> **Catatan status:** workflow pada gambar di atas aktif di **v0.11.77-beta** — NawakNgobrol, NawakStudio, dan NawakVoice terhubung ke server produksi, jalan pintas `@` berfungsi, dan memori pribadi bersifat opt-in (mati secara bawaan). Satu pengecualian jujur: `@BuatVideo` saat ini baru menghasilkan blueprint video karena provider render belum terkonfigurasi. Detail teknisnya ada di [docs/architecture](docs/architecture/) dan sisa pekerjaan di [roadmap](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
+> **Catatan status:** workflow pada gambar di atas aktif di **v0.11.78-beta** — NawakNgobrol, NawakStudio, dan NawakVoice terhubung ke server produksi, jalan pintas `@` berfungsi, dan memori pribadi bersifat opt-in (mati secara bawaan). Satu pengecualian jujur: `@BuatVideo` saat ini baru menghasilkan blueprint video karena provider render belum terkonfigurasi. Detail teknisnya ada di [docs/architecture](docs/architecture/) dan sisa pekerjaan di [roadmap](docs/roadmap/NEXT-FOCUS-BACKLOG.md).
 
 ### A. Alur umum: dari permintaan hingga hasil
 
@@ -343,11 +343,11 @@ Komponen backend dan worker di atas merupakan rancangan arsitektur target. Keter
 
 ## Status pengembangan
 
-NawakAi berada pada rilis **`v0.11.77-beta` (Build `110`)**. Fondasi Phase 0–7 (aplikasi Android/Web Hybrid, gateway AI, CI/CD) dan backend BFF produksi sudah berjalan; di atasnya kini ada mesin penalaran bertingkat (`fast_agent` / Mode Berpikir `thinking_agent` / `agentic_full`), skill registry tunggal, verifier + eval, dan memori pribadi opt-in. Pekerjaan yang masih tersisa dicatat jujur di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md), dan capaian per tahap di [Delivery Milestones](docs/roadmap/milestones.md).
+NawakAi berada pada rilis **`v0.11.78-beta` (Build `111`)**. Fondasi Phase 0–7 (aplikasi Android/Web Hybrid, gateway AI, CI/CD) dan backend BFF produksi sudah berjalan; di atasnya kini ada mesin penalaran bertingkat (`fast_agent` / Mode Berpikir `thinking_agent` / `agentic_full`), skill registry tunggal, verifier + eval, dan memori pribadi opt-in. Pekerjaan yang masih tersisa dicatat jujur di [Next Focus Backlog](docs/roadmap/NEXT-FOCUS-BACKLOG.md), dan capaian per tahap di [Delivery Milestones](docs/roadmap/milestones.md).
 
 | Area | Status |
 |---|---|
-| Fondasi UI Android & Web | **Selesai** (`v0.11.77-beta` / Build `110`, Material 3 Expressive, 16 palet (Burgundy Official terpisah), 10 bahasa, Parity Lock) |
+| Fondasi UI Android & Web | **Selesai** (`v0.11.78-beta` / Build `111`, Material 3 Expressive, 16 palet (Burgundy Official terpisah), 10 bahasa, Parity Lock) |
 | Versioning & CI/CD Rilis | **Selesai** — otomatis di `.github/workflows/android-ci.yml` & [VERSIONING.md](VERSIONING.md), lengkap dengan OTA APK Updater |
 | Web PWA | **Selesai** — Manifest, ikon adaptif/maskable, service worker (`autoUpdate`), dan offline shell |
 | NawakNgobrol | **Aktif** — router klien + BFF, Mode Cepat/Berpikir/Agentik, skill registry, lampiran (`Foto`, `Kamera`, `File`, `Library`), dikte suara. Chat produksi dirutekan BFF berprioritas Groq → Gemini → OpenRouter → OpenAI; OmniRoute nonaktif secara bawaan (hanya bila `OMNIROUTE_ENABLED=true`) sehingga tidak ada lagi penantian 503 upstream, dilengkapi circuit breaker per provider |
