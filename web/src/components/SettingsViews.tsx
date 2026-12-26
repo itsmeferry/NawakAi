@@ -49,7 +49,6 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PersonalizationView } from './theme/PersonalizationView';
-import { ALL_THEMES } from './theme/paletteData';
 import { APP_CURRENT_VERSION } from '../services/intentRouter';
 import {
   getDefaultOmniRouteBaseUrl,
@@ -2719,42 +2718,7 @@ export const SettingsView: React.FC = () => {
             </h1>
           </div>
 
-          {mobileDetailOpen && activeSection === 'personalization' ? (
-            <button
-              type="button"
-              onClick={() => {
-                void triggerHapticLight(reducedMotion);
-                const pool = ALL_THEMES.filter((t) => t.id !== activeColorTheme.id);
-                const picked = pool[Math.floor(Math.random() * pool.length)] ?? ALL_THEMES[0];
-                setAppColorTheme(picked.id as typeof activeColorTheme.id);
-                updateSettings({ dynamicColorPreview: picked.id === 'material_you' });
-                flashInlineStatus(
-                  isEn ? `Theme: ${picked.name}` : `Tema: ${picked.name} diterapkan`
-                );
-              }}
-              aria-label={isEn ? 'Randomize theme' : 'Acak tema'}
-              title={isEn ? 'Randomize theme' : 'Acak tema'}
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
-                color: 'var(--md-on-surface)',
-                backdropFilter: 'blur(20px) saturate(155%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(155%)',
-                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
-              }}
-              className="pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-transition m3-pressable touch-manipulation"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22" />
-                <path d="m18 2 4 4-4 4" />
-                <path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2" />
-                <path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8" />
-                <path d="m18 14 4 4-4 4" />
-              </svg>
-            </button>
-          ) : (
-            <div className="w-10 h-10 shrink-0" aria-hidden="true" />
-          )}
+          <div className="w-10 h-10 shrink-0" aria-hidden="true" />
         </div>
       </header>
 
@@ -2840,9 +2804,9 @@ export const SettingsView: React.FC = () => {
 
       <div
         ref={settingsScrollRef}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-[env(safe-area-inset-bottom)]"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz"
       >
-        <div className={`w-full max-w-6xl mx-auto px-4 sm:px-6 pb-[calc(2.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px)))] ${mobileDetailOpen ? 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+70px)] md:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]' : 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]'}`}>
+        <div className={`w-full max-w-6xl mx-auto px-4 sm:px-6 nawak-footer-pad ${mobileDetailOpen ? 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+70px)] md:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]' : 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]'}`}>
           {inlineStatus && (
             <div
               role="status"

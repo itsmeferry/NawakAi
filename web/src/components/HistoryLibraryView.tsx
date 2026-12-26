@@ -367,7 +367,7 @@ export const HistoryView: React.FC = () => {
       : null;
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-24 space-y-4">
+    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 nawak-footer-pad space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
@@ -996,7 +996,7 @@ export const LibraryView: React.FC = () => {
       : null;
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-24 space-y-4">
+    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 nawak-footer-pad space-y-4">
       {inlineStatus && (
         <div
           role="status"

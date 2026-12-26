@@ -126,8 +126,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Footer seragam semua menu non-composer: satu token, tidak ada yang terlalu kosong.
+   Menu composer (Ngobrol/Studio/Images/Videos) tetap ruang dock composer sendiri. */
+:root {
+  --nawak-footer-space: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)));
+}
+.nawak-footer-pad {
+  padding-bottom: var(--nawak-footer-space);
+}
 .pb-safe {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+  padding-bottom: var(--nawak-footer-space);
 }
 
 .pt-safe {
