@@ -1613,8 +1613,8 @@ export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, s
   };
 }
 
-export const NAWAKAI_THEME_VERSION = '0.11.87-beta';
-export const NAWAKAI_BUILD_CODE = 120;
+export const NAWAKAI_THEME_VERSION = '0.11.88-beta';
+export const NAWAKAI_BUILD_CODE = 121;
 
 export const LAUNCHER_ICON_GRADIENTS: Record<string, string> = {
   burgundy_klasik: 'linear-gradient(135deg, #2B060E 0%, #6E0F22 50%, #9E1B32 100%)',

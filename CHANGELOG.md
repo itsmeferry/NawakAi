@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.88-beta] - 2026-12-26 (Build 121)
+
+### Fixed
+- **color-mix lama dibersihkan seluruh web/src**: seluruh fungsi campur CSS diganti fallback solid/rgba (triplet RGB token tema, campuran hex di JS), grep color-mix di web/src = 0, warna permukaan kaca/header/drawer/NawakVoice dipertahankan.
+- **AppLock OLED, nav idle/active, kartu kata sandi bersama, blur profil, smooth global**: layar kunci OLED solid tanpa gradasi/kartu melayang dengan 6 titik PIN + keypad tonal, Kreasi aktif tanpa border/centang dan nav sidebar idle outline vs active filled pill tonal, PasswordStrengthCard bersama Profil Ubah Kata Sandi + Sign Up (5 segmen, 5 syarat, eye inline), scrim profil blur 12px dengan sheet solid, banner offline aman safe-area, feedback sentuh + scroll anti-lag global.
+
 ## [0.11.87-beta] - 2026-12-26 (Build 120)
 
 ### Fixed
