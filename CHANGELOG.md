@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.89-beta] - 2026-12-26 (Build 122)
+
+### Diperbaiki & Ditingkatkan (PR #137)
+- **Menu Bahasa tunggal & terkelompok:** menghapus duplikat menu Bahasa beserta sub-layar `screenLang` di `ProfileView.tsx`, dan menata ulang halaman Bahasa di `SettingsViews.tsx` dengan kartu atas `Bahasa Pintar` (`Smart Language` pill), `BAHASA DAERAH (1)` (`JV` Basa Jawa), serta `BAHASA NEGARA (8)` dalam grouped card datar tanpa border tipis.
+- **Blur popup Android WebView & smoothness global:** menambahkan state `.has-sheet` + wrapper `.pf-page-content` yang mem-blur langsung konten di belakang bottom sheet (`blur(8px) brightness(0.72) scale(0.985)`), scrim gelap tipis `rgba(0, 0, 0, 0.36)`, sheet 100% solid dengan animasi `translate3d`, serta optimasi tap/scroll smoothness global (`-webkit-tap-highlight-color: transparent`, `touch-action: manipulation`, `overscroll-behavior: contain`).
+- **Sidebar full-pill & ikon SVG idle/active:** memperbarui tombol `Beranda`, `Pustaka`, `Keahlian`, `Tugas & Agen`, dan `Riwayat` agar 1 pill penuh (`nawak-nav-pill`) membungkus ikon + label sekaligus, dengan ikon SVG `22×22` outline (idle) → solid filled (active) dan bentuk asli **Pustaka** & **Keahlian** tetap dipertahankan.
+
 ## [0.11.88-beta] - 2026-12-26 (Build 121)
 
 ### Fixed
