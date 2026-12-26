@@ -1,7 +1,7 @@
 /* Login NawakAi — port persis preview ACC Ferry 2026-12-25:
    tanpa partikel, maskot resmi mengintip ala launcher 12deg crop
    kiri+bawah, mata geometri resmi pack morph smooth, tombol pill,
-   hero "Let's go Sam" dinamis. Warna: Burgundy Official default,
+   hero 8 sapaan acak dinamis. Warna: Burgundy Official default,
    mengikuti palet aktif bila pengguna sudah memilih. */
 .nawak-login{position:relative;min-height:100lvh;overflow:hidden;display:flex;flex-direction:column;color:#fff;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:linear-gradient(165deg,var(--nawak-login-deep,#2B060E),var(--nawak-login-bg,#6E0F22) 55%,var(--nawak-login-bright,#9E1B32));transition:background .7s}
 .nawak-login *{box-sizing:border-box}
@@ -13,7 +13,11 @@
 .nawak-login h1{font-size:clamp(1.9rem,7.5vw,2.6rem);margin:0;font-weight:800;letter-spacing:-.02em;z-index:3;text-align:center;max-width:92vw;line-height:1.08;text-shadow:0 4px 28px rgba(0,0,0,.35);transition:font-size .35s ease,transform .45s cubic-bezier(.2,.9,.25,1)}
 .nawak-login.is-form-open h1{font-size:clamp(1.45rem,6vw,1.9rem);transform:translateY(-4px)}
 .nawak-login h1 .nawak-login__hero-name{display:inline-block;max-width:11ch;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;white-space:nowrap}
-.nawak-login h1 .nawak-login__dot{display:inline-block;width:.62em;height:.62em;border-radius:50%;background:none;color:#fff;margin-left:.12em;vertical-align:baseline}
+.nawak-login h1 .nawak-login__hero-greet{display:inline-block}
+.nawak-login h1 .nawak-login__hero-greet.is-pop{animation:nawak-login-name-pop .36s cubic-bezier(.2,.9,.25,1.2)}
+@keyframes nawak-login-name-pop{0%{transform:scale(1)}45%{transform:scale(1.08) translateY(-2px)}100%{transform:scale(1)}}
+.nawak-login h1 .nawak-login__dot{display:inline-block;width:.52em;height:.52em;border-radius:50%;background:var(--nawak-login-accent,#FF8FAB);margin-left:.14em;vertical-align:baseline;transition:background .65s ease,transform .4s cubic-bezier(.2,.9,.25,1.2)}
+.nawak-login.is-form-open h1 .nawak-login__dot{transform:scale(.88)}
 /* Peeking ala launcher: rotasi 12deg, crop kiri+bawah, dari balik sheet */
 .nawak-login__peek{position:absolute;left:-6%;bottom:-22%;width:min(68vw,300px);aspect-ratio:1129/1080;z-index:1;pointer-events:none;transform-origin:37% 62%;will-change:transform;filter:drop-shadow(0 -10px 36px rgba(0,0,0,.35))}
 .nawak-login__peek .nawak-login__body{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
