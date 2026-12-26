@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.75-beta] - 2026-12-26 (Build 108)
+
+### Fixed
+- **Splash smooth 60fps**: close-up frame 0 tepat di tengah (mata simetris, `tx * zoomK`), transform awal mengikuti rumus cover tanpa loncatan `scale(12)`, background selaras warna dasar palet splash tanpa kedip hitam, cache wordmark spans, skip penulisan DOM per fase, dan batas pixel ratio morph 2 — animasi splash lebih mulus dan anti-lag di WebView Android tanpa mengubah alur morph/wordmark/spinner.
+
 ## [0.11.74-beta] - 2026-12-26 (Build 107)
 
 ### Fixed
