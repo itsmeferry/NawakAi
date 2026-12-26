@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.90-beta] - 2026-12-26 (Build 123)
+
+### Ditambahkan (PR #136)
+- **Memory consolidation terjadwal (fase 2):** trigger app maks 1x/24 jam setelah splash untuk user opt-in (hanya pesan berpola eksplisit, maks 50), sweep server best-effort tiap 6 jam selama proses hidup, lock per user + due-check, consent dicek ulang di server. Migration `009_memory_consolidation_schedule.sql` dijalankan manual di Supabase agar penanda jadwal persisten.
+- **Retrieval memori lebih relevan:** ranking lexical Bahasa Indonesia (stopword, stemming ringan, sinonim terbatas, IDF, boost intent, confidence, recency decay, MMR anti-duplikat); item kedaluwarsa tidak lagi terambil.
+
 ## [0.11.89-beta] - 2026-12-26 (Build 122)
 
 ### Diperbaiki & Ditingkatkan (PR #137)
