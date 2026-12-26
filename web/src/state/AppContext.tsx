@@ -24,6 +24,7 @@ import {
 import {
   DEFAULT_APP_SLOT,
   disposeFirebaseSlot,
+  friendlyFirestoreErrorMessage,
   getOrCreateFirebaseBundle,
   readFirebaseClientConfig,
   type FirebaseBundle,
@@ -1114,6 +1115,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
           ...(patch.photoURL !== undefined ? { photoURL: patch.photoURL } : {}),
           ...(patch.avatarPreset !== undefined ? { avatarPreset: patch.avatarPreset } : {}),
+          ...(patch.phoneNumber !== undefined ? { phoneNumber: patch.phoneNumber } : {}),
           ...(patch.ageGroup !== undefined ? { ageGroup: patch.ageGroup } : {}),
           ...(patch.language !== undefined ? { language: patch.language } : {}),
           ...(patch.colorTheme !== undefined ? { colorTheme: patch.colorTheme } : {}),
@@ -1124,10 +1126,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (prevDoc) writeProfileCache(window.localStorage, { ...prevDoc, ...(patch.avatarPreset !== undefined ? { avatarPreset: patch.avatarPreset } : {}), ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}) });
         return { ok: true };
       } catch (err) {
-        if (prevDoc) setProfileDoc(prevDoc);
+        // Avatar tetap tersimpan di perangkat (localStorage + cache per UID)
+        // walau sinkronisasi cloud ditolak; field lain di-rollback.
+        if (prevDoc && patch.avatarPreset !== undefined) {
+          try { window.localStorage.setItem('nawakai_avatar_preset_local', patch.avatarPreset ?? ''); } catch {}
+          writeProfileCache(window.localStorage, { ...prevDoc, avatarPreset: patch.avatarPreset });
+        } else if (prevDoc) {
+          setProfileDoc(prevDoc);
+        }
         return {
           ok: false,
-          error: err instanceof Error ? err.message : 'Gagal menyimpan perubahan ke Firestore.',
+          error: friendlyFirestoreErrorMessage(err),
         };
       }
     },
@@ -1146,7 +1155,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (err) {
         return {
           ok: false,
-          error: err instanceof Error ? err.message : 'Gagal mengunggah foto profil.',
+          error: friendlyFirestoreErrorMessage(err),
         };
       }
     },
@@ -1170,7 +1179,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (err) {
         return {
           ok: false,
-          error: err instanceof Error ? err.message : 'Gagal menyimpan username.',
+          error: friendlyFirestoreErrorMessage(err),
         };
       }
     },

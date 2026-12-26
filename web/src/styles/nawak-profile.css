@@ -851,7 +851,48 @@
 .nawak-profile-root .pf-row{min-height:64px}
 
 /* Audit polish: scroll + safe-area sekali */
-.nawak-profile-root{height:100%;min-height:0;overflow-y:auto;overflow-x:clip;padding-bottom:var(--nawak-footer-space,calc(24px + env(safe-area-inset-bottom,0px)))}
+.nawak-profile-root{height:100%;min-height:0;overflow-y:auto;overflow-x:clip}
 .nawak-profile-root .pf-topbar{padding:6px 0 8px}
 .nawak-profile-root .pf-toast{bottom:calc(24px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);white-space:normal;text-align:center}
 .nawak-profile-root .pf-hero-name,.nawak-profile-root .pf-hero-meta{overflow-wrap:anywhere}
+
+/* === Profile v4 Parity & Popup Thin-Blur Fix === */
+.nawak-profile-root .pf-scrim {
+  background: rgba(0, 0, 0, 0.36) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+.nawak-profile-root .pf-sheet {
+  background: var(--pf-s1, #121217) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.nawak-profile-root .pf-btn-primary,
+.nawak-profile-root .pf-btn-danger,
+.nawak-profile-root .pf-btn-tonal {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+.nawak-profile-root .pf-toast {
+  border-radius: 16px !important;
+  padding: 12px 16px !important;
+  max-width: calc(100vw - 32px) !important;
+  overflow-wrap: anywhere;
+}
+
+/* Koreksi integrasi v4 (delta di atas file fixed, tanpa regresi):
+   1) footer seragam PR #124 tetap berlaku (file fixed menghapusnya);
+   2) selector tombol aktual adalah .pf-btn.primary/.danger/.tonal
+      (bukan .pf-btn-primary) agar Keluar/Simpan solid flat;
+   3) portal root: scrim/toast dirender ke document.body di luar
+      ancestor overflow/transform, wrapper tidak ikut layout halaman. */
+.nawak-profile-root{padding-bottom:var(--nawak-footer-space,calc(24px + env(safe-area-inset-bottom,0px)))}
+.nawak-profile-root .pf-btn.primary,
+.nawak-profile-root .pf-btn.danger,
+.nawak-profile-root .pf-btn.tonal{
+  background-image:none !important;
+  box-shadow:none !important;
+}
+.nawak-profile-root.pf-portal-root{
+  height:auto;min-height:0;overflow:visible;padding:0;background:transparent;
+}

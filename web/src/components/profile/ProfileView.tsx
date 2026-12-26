@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import '../../styles/nawak-profile.css';
 import {
   COUNTRIES,
@@ -32,6 +33,8 @@ export interface ProfileViewProps {
   onAgeChange?: (age: 'under_18'|'18_plus') => void;
   initialLanguage?: string | null;
   onLanguageChange?: (name: string, shortLabel: string) => void;
+  initialPhone?: string | null;
+  onPhoneChange?: (phoneNumber: string) => Promise<{ ok: boolean; error?: string }>;
   onChangePassword?: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
 }
 
@@ -168,6 +171,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onAgeChange,
   initialLanguage,
   onLanguageChange,
+  initialPhone,
+  onPhoneChange,
   onChangePassword,
 }) => {
   const { registerBackInterceptor } = useApp();
@@ -198,7 +203,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [phoneCC, setPhoneCC] = useState('+62');
   const [countryQuery, setCountryQuery] = useState('');
   const [phoneLocal, setPhoneLocal] = useState('');
-  const [savedPhone, setSavedPhone] = useState('Belum diatur');
+  const [savedPhone, setSavedPhone] = useState(initialPhone || 'Belum diatur');
 
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
@@ -206,8 +211,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   useEffect(()=>{ if(initialAvatarPreset){ setAvMode(initialAvatarPreset==='initials'?'initials':'mascot'); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(initialAvatarPreset.slice(7)); } },[initialAvatarPreset]);
   useEffect(()=>{ setName(initialName); setDraftName(initialName); },[initialName]);
+  useEffect(()=>{ if(initialPhone) setSavedPhone(initialPhone); },[initialPhone]);
   const openAvatarSheet=()=>{ setDraftAvMode(avMode); setDraftAvExpr(avExpr); setSheet('avatar'); };
-  const saveAvatar=async()=>{ const preset=draftAvMode==='initials'?'initials':`mascot:${draftAvExpr}`; const prevMode=avMode, prevExpr=avExpr; setAvMode(draftAvMode); setAvExpr(draftAvExpr); try{ window.localStorage.setItem('nawakai_avatar_preset_local',preset);}catch{} setSheet(null); showToast('Avatar berhasil diperbarui'); const res=await onAvatarChange?.(preset); if(res && !res.ok){ setAvMode(prevMode); setAvExpr(prevExpr); try{window.localStorage.setItem('nawakai_avatar_preset_local', prevMode==='initials'?'initials':`mascot:${prevExpr}`);}catch{} showToast(res.error||'Gagal menyimpan avatar'); } };
+  const saveAvatar=async()=>{ const preset=draftAvMode==='initials'?'initials':`mascot:${draftAvExpr}`; setAvMode(draftAvMode); setAvExpr(draftAvExpr); try{ window.localStorage.setItem('nawakai_avatar_preset_local',preset);}catch{} setSheet(null); const res=await onAvatarChange?.(preset); if(res && !res.ok){ showToast(res.error||'Perubahan disimpan di perangkat. Sinkronisasi cloud belum berhasil.'); } else { showToast('Avatar berhasil diperbarui'); } };
   const country = useMemo(
     () => COUNTRIES.find((c) => c.code === phoneCC) ?? COUNTRIES[0],
     [phoneCC],
@@ -275,12 +281,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     showToast('Nama berhasil diperbarui');
   };
 
-  const handleSavePhone = () => {
-    const clean = formatLocalGroups(phoneLocal);
-    if (!clean) return;
-    setSavedPhone(`${phoneCC} ${clean}`);
+  const handleSavePhone = async () => {
+    const digits = phoneLocal.replace(/[^0-9]/g, '').replace(/^0+/, '');
+    if (!digits) return;
+    const e164 = `${phoneCC}${digits}`;
+    setSavedPhone(e164);
     setSheet(null);
-    showToast('Nomor telepon disimpan');
+    const res = await onPhoneChange?.(e164);
+    if (res && !res.ok) {
+      showToast(res.error || 'Perubahan disimpan di perangkat. Sinkronisasi cloud belum berhasil.');
+    } else {
+      showToast('Nomor telepon disimpan');
+    }
   };
 
   return (
@@ -637,7 +649,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
-      {/* POPUP / BOTTOM SHEETS (blurred scrim, no standalone Tutup button) */}
+      {/* POPUP / BOTTOM SHEETS: portal ke document.body agar .pf-scrim
+          di luar ancestor overflow/transform root profil, sehingga
+          backdrop-filter blur(10px) benar-benar terlihat di WebView. */}
+      {createPortal(
+      <div className="nawak-profile-root pf-portal-root">
       <div
         className={`pf-scrim ${sheet ? 'open' : ''}`}
         onClick={(e) => e.target === e.currentTarget && setSheet(null)}
@@ -745,7 +761,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
               <div className="pf-actions">
                 <button type="button" className="pf-btn tonal" onClick={() => setSheet(null)}>Batal</button>
-                <button type="button" className="pf-btn primary" onClick={handleSavePhone}>Simpan</button>
+                <button type="button" className="pf-btn primary" onClick={() => void handleSavePhone()}>Simpan</button>
               </div>
             </>
           )}
@@ -938,8 +954,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           )}
         </div>
       </div>
-
       {toast && <div className="pf-toast">{toast}</div>}
+      </div>,
+      document.body,
+      )}
     </main>
   );
 };

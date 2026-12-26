@@ -122,3 +122,42 @@ test('avatarPreset maskot persist: validate/normalize/sanitize', () => {
   assert.deepEqual(validateProfilePatch({ avatarPreset: 'mascot:aha' }), { avatarPreset: 'mascot:aha' });
   assert.throws(() => validateProfilePatch({ avatarPreset: 'x' }));
 });
+
+test('profil v4: patch hanya field diizinkan, error ramah tanpa JSON, scrim portal blur tipis', async () => {
+  const { friendlyFirestoreErrorMessage } = await import('../services/firebaseClient.ts');
+  const { readFileSync } = await import('node:fs');
+  // Field terlarang yang diselundupkan runtime tidak ikut terkirim.
+  const patch = validateProfilePatch({
+    displayName: 'Ferry',
+    phoneNumber: '+6281234567890',
+    ageGroup: '18_plus',
+    avatarPreset: 'mascot:happy',
+    providers: ['google.com'],
+    email: 'x@example.com',
+    userId: 'uid-lain',
+    role: 'developer',
+  } as never);
+  assert.deepEqual(patch, {
+    displayName: 'Ferry',
+    phoneNumber: '+6281234567890',
+    ageGroup: '18_plus',
+    avatarPreset: 'mascot:happy',
+  });
+  assert.throws(() => validateProfilePatch({ phoneNumber: '081234567890' }));
+  const msg = friendlyFirestoreErrorMessage(
+    Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }),
+  );
+  assert.equal(msg, 'Perubahan disimpan di perangkat. Sinkronisasi cloud belum berhasil.');
+  assert.ok(!msg.includes('{') && !msg.includes('permission'));
+  assert.ok(!friendlyFirestoreErrorMessage(new Error('{"error":"x","authInfo":{"userId":"u"}}')).includes('{'));
+  const view = readFileSync(new URL('../components/profile/ProfileView.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles/nawak-profile.css', import.meta.url), 'utf8');
+  const rules = readFileSync(new URL('../../../firestore.rules', import.meta.url), 'utf8');
+  assert.ok(view.includes('createPortal(') && view.includes('document.body'));
+  assert.ok(view.includes('registerBackInterceptor') && view.includes("e.key === 'Escape'"));
+  assert.ok(css.includes('backdrop-filter: blur(10px) !important'));
+  assert.ok(css.includes('background: rgba(0, 0, 0, 0.36) !important'));
+  assert.ok(css.includes('.pf-btn.primary') && css.includes('background-image:none !important'));
+  assert.ok(css.includes('padding-bottom:var(--nawak-footer-space,'));
+  assert.ok(rules.includes("'phoneNumber', 'ageGroup'"));
+});

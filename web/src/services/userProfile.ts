@@ -96,6 +96,7 @@ export interface AllowedProfilePatch {
   displayName?: string;
   photoURL?: string | null;
   avatarPreset?: string | null;
+  phoneNumber?: string | null;
   ageGroup?: AgeGroup;
   language?: string | null;
   colorTheme?: string | null;
@@ -285,6 +286,15 @@ export function validateProfilePatch(patch: AllowedProfilePatch): Record<string,
     }
   }
   if ('avatarPreset' in patch) { const safe=sanitizeAvatarPreset(patch.avatarPreset); if(patch.avatarPreset!==null && !safe) throw new Error('Pilihan avatar tidak valid.'); out.avatarPreset=safe; }
+  if ('phoneNumber' in patch) {
+    if (patch.phoneNumber === null) {
+      out.phoneNumber = null;
+    } else if (typeof patch.phoneNumber === 'string' && /^\+[1-9][0-9]{6,14}$/.test(patch.phoneNumber.trim())) {
+      out.phoneNumber = patch.phoneNumber.trim();
+    } else {
+      throw new Error('Nomor telepon harus format internasional, misalnya +6281234567890.');
+    }
+  }
   if ('ageGroup' in patch) {
     if (patch.ageGroup === null || patch.ageGroup === 'under_18' || patch.ageGroup === '18_plus') {
       out.ageGroup = patch.ageGroup;
