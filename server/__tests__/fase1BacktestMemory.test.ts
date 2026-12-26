@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GOLDEN_DATASET, compareToBaseline, runGoldenBacktest } from '../backtestGolden.ts';
+import { buildFatalBacktestReport } from '../scripts/runBacktest.ts';
 import {
   consolidateMemories,
   extractMemoryCandidates,
@@ -72,4 +73,12 @@ test('ekstraksi hanya pola eksplisit user', () => {
   assert.equal(cands.length, 2);
   assert.equal(cands[0].confidence, 0.95);
   assert.equal(cands[1].kind, 'semantic');
+});
+
+test('laporan fatal tetap memuat baris Skor/Golden/Latensi untuk Telegram', () => {
+  const md = buildFatalBacktestReport(new Error('boom | pipe'), '2026-12-26T14:20:00.000Z');
+  assert.match(md, /Skor Golden Dataset:/);
+  assert.match(md, /Skor Live Backtest:.*0\/0 \(0%\)/);
+  assert.match(md, /Rata-rata Latensi Live:.*0 ms/);
+  assert.match(md, /boom/);
 });
