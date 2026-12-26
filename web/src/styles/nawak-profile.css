@@ -733,7 +733,36 @@
 }
 
 /* Android notch safe-area floor */
-.nawak-profile-root .pf-topbar{padding-top:max(14px, env(safe-area-inset-top, 0px));}
+.nawak-profile-root .pf-topbar{padding-top:max(20px, calc(env(safe-area-inset-top, 0px) + 10px));}
+.nawak-profile-root .pf-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.nawak-profile-root .pf-avatar-edit-dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--pf-s2);
+  color: var(--pf-t1);
+  border: 2px solid var(--pf-bg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.nawak-profile-root .pf-avatar-edit-dot:active { transform: scale(0.92); }
+.nawak-profile-root .pf-mascot img,
+.nawak-profile-root .pf-av-mascot-inner img {
+  object-fit: contain;
+}
+.nawak-profile-root .pf-val-pill.accent {
+  background: var(--pf-accent-soft);
+  border-color: var(--pf-accent-border);
+  color: var(--pf-accent);
+}
 
 /* Parity helpers for live multi-screen & modal sheet transitions */
 .nawak-profile-root .pf-screen {

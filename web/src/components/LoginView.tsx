@@ -437,7 +437,6 @@ export function LoginView({
       <section className="nawak-login__hero">
         <h1>
           Let&rsquo;s go <span className="nawak-login__hero-name">{heroName}</span>
-          <svg className="nawak-login__dot" viewBox="0 0 24 24" aria-hidden="true" style={{ background: "none" }}><circle cx="12" cy="12" r="10" fill="currentColor" /></svg>
         </h1>
         <div className="nawak-login__peek" ref={peekRef} aria-hidden="true">
           <img className="nawak-login__body" src="/splash/assets/mascot_eyeless_ultra_hd.png" alt="" />
@@ -488,19 +487,27 @@ export function LoginView({
                 Kembali
               </button>
               <h2>{mode === 'daftar' ? 'Buat akun' : 'Log in'}</h2>
+              {mode === 'daftar' && (
+                <p className="nawak-login__subtitle">Satu akun untuk lanjut ke NawakAi di semua perangkat.</p>
+              )}
               <form onSubmit={submit}>
                 {mode === 'daftar' && (
                   <>
                     <label>
                       Nama panggilan
-                      <input id="nick" type="text" autoComplete="name" placeholder="Panggilan kamu" value={nickname}
-                        onChange={(e) => { setNickname(e.target.value); setSuggestions(usernameSuggestions(e.target.value, email)); }}
-                        onFocus={() => onFocusField('nick')} onBlur={onBlurField} onInput={onCaret} />
+                      <span className="nawak-login__field">
+                        <span className="nawak-login__lead-ic" aria-hidden="true">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" /></svg>
+                        </span>
+                        <input id="nick" type="text" autoComplete="name" placeholder="Panggilan kamu" value={nickname}
+                          onChange={(e) => { setNickname(e.target.value); setSuggestions(usernameSuggestions(e.target.value, email)); }}
+                          onFocus={() => onFocusField('nick')} onBlur={onBlurField} onInput={onCaret} />
+                      </span>
                     </label>
                     <label>
                       Username
-                      <span className="nawak-login__userwrap">
-                        <span className="nawak-login__at">@</span>
+                      <span className="nawak-login__field nawak-login__userwrap">
+                        <span className="nawak-login__at" aria-hidden="true">@</span>
                         <input id="username" type="text" autoComplete="username" placeholder="usernamekamu" maxLength={20} value={username}
                           onChange={(e) => onUsernameInput(e.target.value)}
                           onFocus={() => onFocusField('username')} onBlur={onBlurField} onInput={onCaret} />
@@ -510,7 +517,12 @@ export function LoginView({
                       </span>
                     </label>
                     <p className={`nawak-login__ustat${uState === 'ok' ? ' ok' : uState === 'taken' || uState === 'invalid' ? ' taken' : ' check'}`} role="status">
-                      {uStatText}
+                      {uState === 'ok' && (
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#30C48D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="10" /><path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
+                        </svg>
+                      )}
+                      <span>{uState === 'ok' ? uStatText.replace(/^[✓✔]\s*/, '').replace(/\s*[✓✔]$/, '') : uStatText}</span>
                     </p>
                     <div className={`nawak-login__sugg${suggChosen ? ' is-hidden' : ''}`}>
                       {suggestions.map((s) => (
@@ -521,13 +533,21 @@ export function LoginView({
                 )}
                 <label>
                   Email
-                  <input id="email" type="email" autoComplete="email" required placeholder="nama@email.com" value={email}
-                    onChange={(e) => { setEmail(e.target.value); if (mode === 'daftar') setSuggestions(usernameSuggestions(nickname, e.target.value)); }}
-                    onFocus={() => onFocusField('email')} onBlur={onBlurField} onInput={onCaret} />
+                  <span className="nawak-login__field">
+                    <span className="nawak-login__lead-ic" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="3" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg>
+                    </span>
+                    <input id="email" type="email" autoComplete="email" required placeholder="nama@email.com" value={email}
+                      onChange={(e) => { setEmail(e.target.value); if (mode === 'daftar') setSuggestions(usernameSuggestions(nickname, e.target.value)); }}
+                      onFocus={() => onFocusField('email')} onBlur={onBlurField} onInput={onCaret} />
+                  </span>
                 </label>
                 <label>
                   Kata sandi
-                  <span className="nawak-login__pw">
+                  <span className="nawak-login__field nawak-login__pw">
+                    <span className="nawak-login__lead-ic" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="3" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                    </span>
                     <input id="pw" type={showPw ? 'text' : 'password'} autoComplete={mode === 'masuk' ? 'current-password' : 'new-password'} required
                       placeholder={mode === 'daftar' ? 'Minimal 8 karakter' : 'Kata sandi kamu'} value={password}
                       onChange={(e) => {
@@ -547,25 +567,39 @@ export function LoginView({
                 </label>
                 {mode === 'daftar' && (
                   <>
-                    <div>
+                    <div className="nawak-login__pw-card">
                       <div className="nawak-login__meter" role="img" aria-label={`Kekuatan kata sandi: ${strength.label}, ${strength.score} dari 5`}>
                         {[0, 1, 2, 3, 4].map((i) => (
                           <i key={i} className={i < strength.score ? `on${Math.min(strength.score, 3)}` : ''}
                             style={i < strength.score ? { background: ['#E5484D', '#F08C2E', '#F5B544', '#7BC96F', '#30C48D'][strength.score - 1] } : undefined} />
                         ))}
                       </div>
-                      <p className="nawak-login__pwmsg">{pwMsg}</p>
+                      <p className="nawak-login__pwmsg">Kata sandi wajib memenuhi semua syarat:</p>
                       <ul className="nawak-login__checks">
-                        <li className={strength.len ? 'ok' : ''}>Minimal 8 karakter</li>
-                        <li className={strength.up ? 'ok' : ''}>Minimal 1 huruf besar</li>
-                        <li className={strength.lo ? 'ok' : ''}>Minimal 1 huruf kecil</li>
-                        <li className={strength.num ? 'ok' : ''}>Minimal 1 angka</li>
-                        <li className={strength.sym ? 'ok' : ''}>Minimal 1 simbol</li>
+                        {[
+                          { ok: strength.len, label: 'Minimal 8 karakter' },
+                          { ok: strength.up, label: 'Minimal 1 huruf besar' },
+                          { ok: strength.lo, label: 'Minimal 1 huruf kecil' },
+                          { ok: strength.num, label: 'Minimal 1 angka' },
+                          { ok: strength.sym, label: 'Minimal 1 simbol' },
+                        ].map((rule) => (
+                          <li key={rule.label} className={rule.ok ? 'ok' : ''}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9.5" />
+                              {rule.ok && <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />}
+                            </svg>
+                            <span>{rule.label}</span>
+                          </li>
+                        ))}
                       </ul>
+                      <span className="sr-only">{pwMsg}</span>
                     </div>
                     <label>
                       Konfirmasi kata sandi
-                      <span className="nawak-login__pw">
+                      <span className="nawak-login__field nawak-login__pw">
+                        <span className="nawak-login__lead-ic" aria-hidden="true">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></svg>
+                        </span>
                         <input id="pw2" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" placeholder="Ulangi kata sandi" value={confirm}
                           onChange={(e) => {
                             setConfirm(e.target.value);

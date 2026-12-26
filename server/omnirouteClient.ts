@@ -92,7 +92,8 @@ export function buildVisionMessages(messages: OmniChatTurn[], images: VisionImag
   const out: LlmMessage[] = messages.map((m) => ({ ...m }));
   for (let i = out.length - 1; i >= 0; i -= 1) {
     if (out[i].role === 'user') {
-      const text = typeof out[i].content === 'string' ? out[i].content : '';
+      const currentContent = out[i].content;
+      const text = typeof currentContent === 'string' ? currentContent : '';
       out[i] = {
         role: 'user',
         content: [

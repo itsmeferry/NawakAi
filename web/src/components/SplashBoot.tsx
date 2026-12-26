@@ -443,7 +443,7 @@ export const SplashBoot: React.FC = () => {
       }
       const zoomK = easeInOutCubic(clamp01((elapsed - 2050) / 850));
       const sc = lerp(introScale, 1, zoomK);
-      const slideK = smootherstep((elapsed - 2350) / 550);
+      const slideK = smootherstep((elapsed - 5250) / 480);
       const tx = lerp(cx, 0, slideK);
       let ty = 0;
       let rot = 0;

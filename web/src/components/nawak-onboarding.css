@@ -12,11 +12,11 @@
 
 .nawak-ob {--bg1:#2B060E;--bg2:#6E0F22;--bg3:#9E1B32;--accent:#FF8FAB;--on:#2B060E;--spring:cubic-bezier(.34,1.45,.4,1);--emph:cubic-bezier(.2,0,0,1)}
 .nawak-ob {height:100dvh;height:100svh;display:flex;flex-direction:column;background:radial-gradient(120% 60% at 50% -5%,var(--bg3),transparent 62%),linear-gradient(170deg,var(--bg1),var(--bg2) 60%,var(--bg3));transition:background .7s var(--emph)}
-.nawak-ob .top {display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top, 0px)) 18px 2px;z-index:6;background:transparent;flex:0 0 auto}
+.nawak-ob .top {position:relative;display:flex;justify-content:space-between;align-items:center;padding:calc(16px + env(safe-area-inset-top, 0px)) 20px 4px;z-index:6;background:transparent;flex:0 0 auto}
 .nawak-ob .mode {display:flex;background:#ffffff14;border:1px solid #ffffff2b;border-radius:999px;padding:3px;backdrop-filter:blur(14px)}
 .nawak-ob .mode button {border:0;background:none;color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;cursor:pointer}
 .nawak-ob .mode button.on {background:var(--accent);color:var(--on);font-weight:800}
-.nawak-ob .skip {border:0;background:transparent;text-shadow:0 1px 8px #0008;color:#ffffffc9;font:inherit;font-weight:600;cursor:pointer}
+.nawak-ob .skip {position:absolute;top:calc(16px + env(safe-area-inset-top, 0px));right:20px;border:0;background:transparent;text-shadow:0 1px 8px #0008;color:#ffffffc9;font:inherit;font-weight:600;cursor:pointer}
 .nawak-ob #show {flex:1;display:flex;flex-direction:column;min-height:0}
 .nawak-ob .viewport {flex:1;min-height:0;width:100%;overflow:hidden;touch-action:pan-y;cursor:grab}.nawak-ob .track{display:flex;height:100%;width:100%;will-change:transform}
 .nawak-ob .page {flex:0 0 100%;width:100%;min-width:0;max-width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:0 20px;text-align:center;user-select:none;min-height:0}
@@ -46,10 +46,10 @@
 .nawak-ob .dots {display:flex;gap:7px;justify-content:center;padding:7px 0 0;flex:0 0 auto;background:transparent}
 .nawak-ob .dots i {width:8px;height:8px;border-radius:99px;background:#ffffff38;transition:all .5s var(--spring);cursor:pointer}
 .nawak-ob .dots i.on {width:30px;background:var(--accent)}
-.nawak-ob .bar {display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;padding:8px 20px calc(10px + env(safe-area-inset-bottom, 0px));background:transparent}
-.nawak-ob .back {border:1px solid #ffffff30;background:#ffffff14;backdrop-filter:blur(14px);color:#fff;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;padding:13px 20px;visibility:hidden}
+.nawak-ob .bar {display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;padding:10px 20px calc(18px + env(safe-area-inset-bottom, 0px));background:transparent}
+.nawak-ob .back {border:1px solid #2f2f37;background:#1f1f24;color:#fff;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;padding:13px 22px;visibility:hidden;box-shadow:none}
 .nawak-ob .back.show {visibility:visible}.nawak-ob .back:active{transform:scale(.94)}
-.nawak-ob .next {border:0;border-radius:999px;background:#fff;color:#141014;font:inherit;font-weight:800;font-size:15px;padding:14px 34px;cursor:pointer;box-shadow:0 14px 30px #0007}
+.nawak-ob .next {border:0;border-radius:999px;background:#fff;color:#141014;font:inherit;font-weight:800;font-size:15px;padding:14px 34px;cursor:pointer;box-shadow:0 10px 24px #0005}
 .nawak-ob .next:active {transform:scale(.95)}.nawak-ob .next.start{background:var(--accent);color:var(--on)}
 .nawak-ob .anim {opacity:0}.nawak-ob .page.on .anim{animation:ob-pop .7s var(--spring) both;animation-delay:var(--d,0s)}
 @keyframes ob-pop{from{opacity:0;transform:translateY(16px) scale(.95)}to{opacity:1;transform:none}}
@@ -231,7 +231,7 @@
 .nawak-ob .subs {margin-top:7px;gap:5px}
 .nawak-ob .subs span {font-size:10px;padding:4px 9px}
 .nawak-ob .dots {padding:5px 0 0}
-.nawak-ob .bar {padding:6px 20px calc(12px + env(safe-area-inset-bottom, 0px))}
+.nawak-ob .bar {padding:10px 20px calc(18px + env(safe-area-inset-bottom, 0px))}
 .nawak-ob .back {padding:11px 18px}.nawak-ob .next{padding:12px 30px}
 /* demo mengikuti tinggi stage, tidak meluber ke judul */
 .nawak-ob .vphone {height:min(100%,332px);width:auto;aspect-ratio:9/15.2;padding:10px 12px 11px}
@@ -314,12 +314,15 @@
 .nawak-ob .page.on .film .tl i {animation:ob-tl 10s linear infinite}
 .nawak-ob .page.on .playbtn {animation:ob-playfade 10s ease-in-out infinite}
 @keyframes ob-playfade{0%,7%{opacity:1;transform:translate(-50%,-50%) scale(1)}13%,93%{opacity:0;transform:translate(-50%,-50%) scale(.8)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
-/* 4 Setup: sheet mentok bawah, hanya tombol transparan di atasnya */
+/* 4 Setup: sheet mentok bawah, tombol solid sesuai Preview-Onboarding-NawakAi.html */
 .nawak-ob #setup {position:relative}
-.nawak-ob #setup .sheet {flex:1 1 auto;min-height:0;padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px))}
-.nawak-ob #setup .bar {position:absolute;left:0;right:0;bottom:0;z-index:5;background:transparent}
-.nawak-ob #setup .back,.nawak-ob #setup .next {background:#ffffff14;border:1px solid #ffffff38;color:#fff;backdrop-filter:blur(16px);box-shadow:none}
-.nawak-ob #setup .next.start {background:#ffffff26;border-color:#ffffff55;color:#fff}
+.nawak-ob #setup .sheet {flex:1 1 auto;min-height:0;padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px));scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.nawak-ob #setup .sheet::-webkit-scrollbar {display:none}
+.nawak-ob #setup .bar {position:absolute;left:0;right:0;bottom:0;z-index:5;background:transparent;border-top:0;padding-top:12px;pointer-events:none}
+.nawak-ob #setup .bar .back.show,.nawak-ob #setup .bar .next {pointer-events:auto}
+.nawak-ob #setup .back {background:#1f1f24;border:1px solid #2f2f37;color:#fff;box-shadow:none}
+.nawak-ob #setup .next {background:#fff;border:0;color:#141014;box-shadow:none}
+.nawak-ob #setup .next.start {background:var(--accent);border:0;color:var(--on);box-shadow:none}
 /* 5 Bubble permintaan natural dari maskot (putih/kaca, tanpa warna aksen) */
 .nawak-ob .ask-bubble {position:absolute;z-index:8;max-width:132px;background:#fffffff5;color:#2a121c;
  border:1px solid #ffffff;border-radius:18px;padding:9px 12px;font-size:11.5px;font-weight:700;
@@ -384,7 +387,7 @@
 /* === Revisi 2026-12-25 12:17 (Ferry): Agent workflow Image+Video,
    maskot mengintip di setup, ikon lingkaran seragam, anti-crop bawah === */
 .nawak-ob {height:var(--appH,100svh)}
-.nawak-ob .bar {padding:6px 20px calc(8px + env(safe-area-inset-bottom, 0px))}
+.nawak-ob .bar {padding:10px 20px calc(18px + env(safe-area-inset-bottom, 0px))}
 .nawak-ob .stage {min-height:196px}
 .nawak-ob #setup .sheet {padding-bottom:calc(84px + env(safe-area-inset-bottom, 0px))}
 .nawak-ob .flow .paths .ms,.nawak-ob .lane .lic {width:24px;height:24px;min-width:24px;max-width:24px;

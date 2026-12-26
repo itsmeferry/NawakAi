@@ -24,6 +24,14 @@ export interface PersonalizationViewProps {
   onSurfaceChange?: (surface: SurfaceStyle) => void;
   /** Set true when mounted inside an app shell that already renders a top header */
   hideHeader?: boolean;
+  haptics?: boolean;
+  reducedMotion?: boolean;
+  splitCompanion?: boolean;
+  sendOnEnter?: boolean;
+  onHapticsChange?: (next: boolean) => void;
+  onReducedMotionChange?: (next: boolean) => void;
+  onSplitCompanionChange?: (next: boolean) => void;
+  onSendOnEnterChange?: (next: boolean) => void;
 }
 
 const CheckIcon = ({ size = 13 }: { size?: number }) => (
@@ -50,6 +58,14 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   onModeChange,
   onSurfaceChange,
   hideHeader = false,
+  haptics: hapticsProp,
+  reducedMotion: reducedMotionProp,
+  splitCompanion: splitCompanionProp,
+  sendOnEnter: sendOnEnterProp,
+  onHapticsChange,
+  onReducedMotionChange,
+  onSplitCompanionChange,
+  onSendOnEnterChange,
 }) => {
   const [themeId, setThemeId] = useState(initialThemeId);
   const [mode, setMode] = useState<ThemeMode>(initialMode);
@@ -58,10 +74,37 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   const [filter, setFilter] = useState<PaletteCategory>('all');
   const [toast, setToast] = useState<string | null>(null);
 
-  const [haptics, setHaptics] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const [splitCompanion, setSplitCompanion] = useState(false);
-  const [sendOnEnter, setSendOnEnter] = useState(true);
+  const [localHaptics, setLocalHaptics] = useState(false);
+  const [localReducedMotion, setLocalReducedMotion] = useState(false);
+  const [localSplitCompanion, setLocalSplitCompanion] = useState(false);
+  const [localSendOnEnter, setLocalSendOnEnter] = useState(true);
+
+  const haptics = hapticsProp ?? localHaptics;
+  const reducedMotion = reducedMotionProp ?? localReducedMotion;
+  const splitCompanion = splitCompanionProp ?? localSplitCompanion;
+  const sendOnEnter = sendOnEnterProp ?? localSendOnEnter;
+
+  const setHaptics = (next: boolean) => {
+    setLocalHaptics(next);
+    onHapticsChange?.(next);
+  };
+  const setReducedMotion = (next: boolean) => {
+    setLocalReducedMotion(next);
+    onReducedMotionChange?.(next);
+  };
+  const setSplitCompanion = (next: boolean) => {
+    setLocalSplitCompanion(next);
+    onSplitCompanionChange?.(next);
+  };
+  const setSendOnEnter = (next: boolean) => {
+    setLocalSendOnEnter(next);
+    onSendOnEnterChange?.(next);
+  };
+
+  useEffect(() => { setThemeId(initialThemeId); }, [initialThemeId]);
+  useEffect(() => { setMode(initialMode); }, [initialMode]);
+  useEffect(() => { setSurface(initialSurface); }, [initialSurface]);
+  useEffect(() => { setSeedHex(initialSeedHex.toUpperCase()); }, [initialSeedHex]);
 
   const chipRowRef = useRef<HTMLDivElement>(null);
   const [canScrollL, setCanScrollL] = useState(false);
@@ -76,8 +119,17 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
 
   useEffect(() => {
     updateChipArrows();
+    const raf = window.requestAnimationFrame(updateChipArrows);
+    const ro = typeof ResizeObserver !== 'undefined' && chipRowRef.current
+      ? new ResizeObserver(updateChipArrows)
+      : null;
+    if (ro && chipRowRef.current) ro.observe(chipRowRef.current);
     window.addEventListener('resize', updateChipArrows);
-    return () => window.removeEventListener('resize', updateChipArrows);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener('resize', updateChipArrows);
+    };
   }, [updateChipArrows]);
 
   const resolvedMode = useMemo<'light' | 'dark'>(() => {
@@ -414,7 +466,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
 
         <div className="pers-sec-head"><span className="pers-sec-label">Interaksi &amp; Tata Letak</span></div>
         <div className="pers-group">
-          <div className={`pers-row ${haptics ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setHaptics((v) => !v)}>
+          <div className={`pers-row ${haptics ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setHaptics(!haptics)}>
             <span className="pers-row-ic">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="7.5" y="4" width="9" height="16" rx="2.2" />
@@ -430,7 +482,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
             <span className={`pers-switch ${haptics ? 'on' : ''}`} />
           </div>
 
-          <div className={`pers-row ${reducedMotion ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setReducedMotion((v) => !v)}>
+          <div className={`pers-row ${reducedMotion ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setReducedMotion(!reducedMotion)}>
             <span className="pers-row-ic">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="15" cy="12" r="5" />
@@ -446,7 +498,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
             <span className={`pers-switch ${reducedMotion ? 'on' : ''}`} />
           </div>
 
-          <div className={`pers-row ${splitCompanion ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setSplitCompanion((v) => !v)}>
+          <div className={`pers-row ${splitCompanion ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setSplitCompanion(!splitCompanion)}>
             <span className="pers-row-ic">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
@@ -463,7 +515,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
             <span className={`pers-switch ${splitCompanion ? 'on' : ''}`} />
           </div>
 
-          <div className={`pers-row ${sendOnEnter ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setSendOnEnter((v) => !v)}>
+          <div className={`pers-row ${sendOnEnter ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setSendOnEnter(!sendOnEnter)}>
             <span className="pers-row-ic">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="4.5" width="18" height="15" rx="3.5" />

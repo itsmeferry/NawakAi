@@ -268,7 +268,7 @@
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding: 2px 2px 4px;
+  padding: 2px 36px 4px 2px;
   scrollbar-width: none;
   scroll-behavior: smooth;
   width: 100%;
@@ -291,7 +291,8 @@
 .nawak-pers-root .pers-chip-nav {
   position: absolute;
   top: 50%;
-  z-index: 5;
+  z-index: 12;
+  cursor: pointer;
   width: 32px;
   height: 32px;
   border-radius: 50%;

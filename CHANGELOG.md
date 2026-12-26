@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.71-beta] - 2026-12-26 (Build 104)
+
+### Changed
+- **Personalisasi & Tema**: hapus blok UI duplikat dan dead code `ProfileView` di `SettingsViews.tsx`, hubungkan 4 toggle interaksi ke `AppContext`, naikkan z-index tombol panah filter `>` di atas fade edge, serta tambahkan tombol shuffle **Acak tema** di pojok kanan header atas.
+- **Login — Buat Akun**: ubah seluruh input ke rounded rectangle (`16px`, `#16161D`) dengan ikon kiri lengkap, subjudul, tombol dadu `12px` terpusat, centang lingkaran hijau untuk status username tersedia, kartu syarat sandi grid 2 kolom (`.nawak-login__pw-card`), hapus titik besar sapaan, dan tambahkan scroll aman safe-area pada sheet bawah.
+- **Kelola Profil**: naikkan padding atas header (`max(20px, calc(env(safe-area-inset-top, 0px) + 10px))`), tombol pensil di sudut avatar maskot (`object-fit: contain`), ikon shield burgundy pada pill `Developer`, baris `Langganan` berikon bintang & pill burgundy, serta pisahkan `Tambahkan akun` ke section **AKUN TERHUBUNG**.
+- **Onboarding & Splash Screen**: posisi aman tombol `Lewati` di bawah ikon baterai dengan bar tombol bawah solid Material 3 Expressive (`padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px))`), serta bola morph Splash tetap tepat di tengah layar hingga wordmark muncul.
+
 All notable changes to NawakAi are documented in this file.
 
 The project is under active development. Until the first public release is formally declared, changes are tracked under **Unreleased**. Dates refer to repository activity, not necessarily public release dates.
