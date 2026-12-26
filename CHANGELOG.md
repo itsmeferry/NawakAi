@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.86-beta] - 2026-12-26 (Build 119)
+
+### Fixed
+- **Profil CSS v4, error Firestore ramah, scrim portal**: CSS profil v4, update profil hanya field yang diizinkan tanpa toast JSON mentah, telepon tersimpan E.164, popup sheet dengan backdrop blur tipis via portal dan permukaan solid, tombol Keluar/Simpan flat Material 3.
+
 ## [0.11.85-beta] - 2026-12-26 (Build 118)
 
 ### Fixed
