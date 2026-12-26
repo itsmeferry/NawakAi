@@ -131,3 +131,20 @@ describe('pill suggest username sejajar satu baris',()=>{
    assert.ok(css.includes('padding:7px 11px;font:inherit;font-size:.8rem'));
  });
 });
+
+describe('teks switch Sign up/Log in bold accent',()=>{
+ const view=readFileSync(new URL('../components/LoginView.tsx',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../components/nawak-login.css',import.meta.url),'utf8');
+ it('kata aksi dipisah span aksen, tap switch tetap',()=>{
+   assert.ok(view.includes('Belum punya akun? <span className="nawak-login__switch-accent">Sign up</span>'));
+   assert.ok(view.includes('Sudah punya akun? <span className="nawak-login__switch-accent">Log in</span>'));
+   assert.ok(view.includes('Ingat kata sandimu? <span className="nawak-login__switch-accent">Log in</span>'));
+   assert.ok(view.includes('onClick={switchMode}'));
+ });
+ it('teks dasar lebih kecil, aksen bold warna palet seperti Lupa kata sandi',()=>{
+   assert.ok(css.includes('.nawak-login__switch{background:none;border:0;color:rgba(255,255,255,.72);'));
+   assert.ok(css.includes('font-size:.88rem'));
+   assert.ok(css.includes('.nawak-login__switch-accent{color:var(--nawak-login-accent,#FF8FAB);font-weight:700}'));
+   assert.ok(!css.includes('color-mix('));
+ });
+});

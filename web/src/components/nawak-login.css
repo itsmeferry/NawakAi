@@ -71,7 +71,8 @@
 .nawak-login__sugg.is-hidden{max-height:0;opacity:0;margin-top:0;pointer-events:none}.nawak-login__sugg button{flex:0 0 auto;white-space:nowrap;border-radius:999px;border:1px solid #ffffff33;background:#ffffff10;color:#fff;padding:7px 11px;font:inherit;font-size:.8rem;cursor:pointer}
 .nawak-login__pw button.eye{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;right:8px}
 .nawak-login__pw button.eye:hover{background:#ffffff14}
-.nawak-login__switch{background:none;border:0;color:#fff;opacity:.85;margin-top:14px;font:inherit;cursor:pointer;width:100%}
+.nawak-login__switch{background:none;border:0;color:rgba(255,255,255,.72);margin-top:14px;font:inherit;font-size:.88rem;cursor:pointer;width:100%;padding:8px 4px}
+.nawak-login__switch-accent{color:var(--nawak-login-accent,#FF8FAB);font-weight:700}
 @media(prefers-reduced-motion:reduce){.nawak-login *{animation:none!important;transition:none!important}}
 /* Polish proporsi 20:9/19.5:9 */
 .nawak-login{min-height:100dvh;min-height:100lvh}

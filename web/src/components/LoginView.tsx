@@ -578,7 +578,7 @@ export function LoginView({
                     {busy ? 'Mengirim…' : resetCooldown > 0 ? `Tunggu ${resetCooldown}s` : 'Kirim tautan reset'}
                   </button>
                   <button type="button" className="nawak-login__switch" onClick={backToLogin}>
-                    Ingat kata sandimu? Log in
+                    Ingat kata sandimu? <span className="nawak-login__switch-accent">Log in</span>
                   </button>
                 </form>
               )}
@@ -730,7 +730,9 @@ export function LoginView({
                 </button>
               </form>
               <button type="button" className="nawak-login__switch" onClick={switchMode}>
-                {mode === 'daftar' ? 'Sudah punya akun? Log in' : 'Belum punya akun? Sign up'}
+                {mode === 'daftar'
+                  ? <>Sudah punya akun? <span className="nawak-login__switch-accent">Log in</span></>
+                  : <>Belum punya akun? <span className="nawak-login__switch-accent">Sign up</span></>}
               </button>
             </div>
           )}
