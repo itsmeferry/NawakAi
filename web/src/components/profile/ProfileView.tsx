@@ -15,7 +15,7 @@ import {
 } from './profileData';
 import { clearPin, isPinSet, loadAppLock, setBiometricEnabled, setPin, verifyPin } from '../../services/appLock';
 import { useApp } from '../../state/AppContext';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Search } from 'lucide-react';
 import { PasswordStrengthCard } from '../PasswordStrengthCard';
 import { broadcastAvatarPreset, useIsLightAvatarBg } from '../UserAvatar';
 
@@ -643,13 +643,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {sheet === 'country' && (
             <>
               <h3>Pilih Negara</h3>
-              <input
-                className="pf-input"
-                type="search"
-                value={countryQuery}
-                onChange={(e) => setCountryQuery(e.target.value)}
-                placeholder="Cari negara atau kode (+62)..."
-              />
+              <div className="pf-c-search">
+                <Search className="pf-c-search-ic" size={18} strokeWidth={2} aria-hidden="true" />
+                <input
+                  className="pf-c-search-input"
+                  type="search"
+                  value={countryQuery}
+                  onChange={(e) => setCountryQuery(e.target.value)}
+                  placeholder="Cari negara atau kode (+62)..."
+                  aria-label="Cari negara atau kode negara"
+                />
+              </div>
               <div className="pf-country-list">
                 {filteredCountries.map((c) => (
                   <button
@@ -661,12 +665,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       setSheet('phone');
                     }}
                   >
-                    <span>{c.flag}</span>
-                    <span>{c.name}</span>
-                    <span>{c.code}</span>
-                    {c.code === phoneCC && <span className="pf-ck"><CheckSvg /></span>}
+                    <span className="pf-c-flag" aria-hidden="true">{c.flag}</span>
+                    <span className="pf-c-name">{c.name}</span>
+                    <span className="pf-c-code">{c.code}</span>
                   </button>
                 ))}
+              </div>
+              <div className="pf-actions single">
+                <button type="button" className="pf-btn tonal pf-c-back-btn" onClick={() => setSheet('phone')}>
+                  Kembali
+                </button>
               </div>
             </>
           )}

@@ -536,7 +536,7 @@
   background: var(--pf-s4);
   margin: 0 auto 2px;
 }
-.nawak-profile-root .pf-sheet h3 { margin: 0; font-size: 1.08rem; font-weight: 800; color: var(--pf-t1); }
+.nawak-profile-root .pf-sheet h3 { margin: 0; font-size: 1.08rem; font-weight: 600; color: var(--pf-t1); }
 .nawak-profile-root .pf-sheet-desc { margin: 0; font-size: 0.82rem; color: var(--pf-t2); line-height: 1.4; }
 .nawak-profile-root .pf-input {
   width: 100%;
@@ -1100,7 +1100,7 @@
 }
 .nawak-profile-root .pf-sheet h3 {
   font-family: var(--font-display, "Plus Jakarta Sans", system-ui, -apple-system, sans-serif);
-  font-weight: 700;
+  font-weight: 600;
 }
 .nawak-profile-root .pf-seg-btn {
   border: 0;
@@ -1228,4 +1228,141 @@
   display: block !important;
   pointer-events: none;
   user-select: none;
+}
+
+/* === Bottom Sheet Pilih Negara — Canvas Parity (tanpa centang) === */
+.nawak-profile-root .pf-c-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  min-height: 48px;
+  border-radius: 999px;
+  background: var(--md-surface-container, #18181D);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.nawak-profile-root .pf-c-search:focus-within {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.nawak-profile-root .pf-c-search-ic {
+  color: var(--md-on-surface-variant, rgba(255, 255, 255, 0.56));
+  flex: 0 0 auto;
+}
+.nawak-profile-root .pf-c-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  color: var(--md-on-surface, #FFFFFF);
+  font-family: var(--font-sans, "DM Sans", system-ui, -apple-system, sans-serif);
+  font-size: 14.5px;
+  font-weight: 400;
+  padding: 12px 0;
+}
+.nawak-profile-root .pf-c-search-input::placeholder {
+  color: var(--md-on-surface-variant, rgba(255, 255, 255, 0.48));
+}
+.nawak-profile-root .pf-country-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+  max-height: 290px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  background: var(--md-surface-container-low, #141418);
+  padding: 0;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.nawak-profile-root .pf-c-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  background: transparent;
+  color: var(--md-on-surface, #FFFFFF);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), transform 110ms ease;
+}
+.nawak-profile-root .pf-c-row:active {
+  transform: scale(0.985);
+}
+.nawak-profile-root .pf-c-row.active {
+  background: var(--md-primary-container, #3B1220) !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  color: var(--md-on-primary-container, #FFFFFF);
+}
+.nawak-profile-root .pf-c-flag {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.nawak-profile-root .pf-c-row.active .pf-c-flag {
+  background: rgba(255, 255, 255, 0.12);
+}
+.nawak-profile-root .pf-c-name {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-sans, "DM Sans", system-ui, -apple-system, sans-serif);
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--md-on-surface, #FFFFFF);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nawak-profile-root .pf-c-row.active .pf-c-name {
+  font-weight: 600;
+  color: var(--md-on-primary-container, #FFFFFF);
+}
+.nawak-profile-root .pf-c-code {
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: var(--font-sans, "DM Sans", system-ui, -apple-system, sans-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--md-on-surface-variant, rgba(255, 255, 255, 0.72));
+  flex: 0 0 auto;
+}
+.nawak-profile-root .pf-c-row.active .pf-c-code {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--md-on-primary-container, #FFFFFF);
+}
+.nawak-profile-root .pf-c-back-btn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 999px;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: var(--md-surface-container-high, #202026);
+  color: var(--md-on-surface, #FFFFFF);
+  font-family: var(--font-sans, "DM Sans", system-ui, -apple-system, sans-serif);
+  font-size: 14.5px;
+  font-weight: 600;
 }
