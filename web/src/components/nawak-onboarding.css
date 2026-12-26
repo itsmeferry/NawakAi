@@ -16,7 +16,7 @@
 .nawak-ob .mode {display:flex;background:#ffffff14;border:1px solid #ffffff2b;border-radius:999px;padding:3px;backdrop-filter:blur(14px)}
 .nawak-ob .mode button {border:0;background:none;color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;cursor:pointer}
 .nawak-ob .mode button.on {background:var(--accent);color:var(--on);font-weight:800}
-.nawak-ob .skip {position:absolute;top:calc(8px + env(safe-area-inset-top, 0px));right:20px;min-height:44px;border:0;background:transparent;text-shadow:0 1px 8px #0008;color:#ffffffc9;font:inherit;font-weight:600;cursor:pointer}
+.nawak-ob .skip {position:absolute;top:max(38px, calc(12px + env(safe-area-inset-top, 0px)));right:20px;min-height:44px;border:0;background:transparent;text-shadow:0 1px 8px #0008;color:#ffffffc9;font:inherit;font-weight:600;cursor:pointer}
 .nawak-ob #show {flex:1;display:flex;flex-direction:column;min-height:0}
 .nawak-ob .viewport {flex:1;min-height:0;width:100%;overflow:hidden;touch-action:pan-y;cursor:grab}.nawak-ob .track{display:flex;height:100%;width:100%;will-change:transform}
 .nawak-ob .page {flex:0 0 100%;width:100%;min-width:0;max-width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:0 20px;text-align:center;user-select:none;min-height:0}
@@ -428,7 +428,14 @@
 .nawak-ob{height:100dvh;height:100lvh}
 .nawak-ob .top,.nawak-ob .page,.nawak-ob .bar{padding-left:clamp(16px,5vw,20px);padding-right:clamp(16px,5vw,20px)}
 .nawak-ob .page{width:min(430px,100%);margin:0 auto}
-.nawak-ob .bar{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));background:#0B0B0D}
+.nawak-ob .bar{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));background:transparent}
 .nawak-ob .back,.nawak-ob .next{min-height:52px}
 .nawak-ob .mascot img,.nawak-ob .stage img{object-fit:contain}
 @media(max-height:760px){.nawak-ob .stage{height:clamp(230px,38svh,300px)}}
+
+/* Dynamic M3 Expressive Onboarding Action Bar Fix */
+.nawak-ob .bar{display:flex;align-items:center;justify-content:center;gap:0;background:transparent!important;border-top:0;box-shadow:none;padding:10px clamp(16px,5vw,20px) calc(18px + env(safe-area-inset-bottom,0px))}
+.nawak-ob .back{flex:0 0 0;max-width:0;min-width:0;padding:13px 0;margin:0;opacity:0;overflow:hidden;border:0;background:#1f1f24;color:#fff;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;pointer-events:none;white-space:nowrap;visibility:visible;box-shadow:none;transition:flex-basis .34s cubic-bezier(.2,.8,.2,1),max-width .34s cubic-bezier(.2,.8,.2,1),padding .34s cubic-bezier(.2,.8,.2,1),margin-right .34s cubic-bezier(.2,.8,.2,1),opacity .22s ease,transform .16s ease}
+.nawak-ob .back.show{flex:0 0 auto;max-width:120px;padding:13px 24px;margin-right:12px;opacity:1;pointer-events:auto}
+.nawak-ob .next{flex:1 1 auto;width:auto;min-height:52px;border:0;border-radius:999px;background:#fff;color:#141014;font:inherit;font-weight:800;font-size:15px;padding:14px 28px;cursor:pointer;box-shadow:0 10px 24px #0005;transition:transform .16s ease,background .2s ease}
+.nawak-ob .vsub .vsmall{max-width:100%;padding:0 10px;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
