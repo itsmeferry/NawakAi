@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.95-beta] - 2026-12-26 (Build 128)
+
+### Ditingkatkan (Bottom Sheet Pilih Negara & Backtest Skill)
+- **Bottom sheet Pilih Negara sesuai Canvas (tanpa centang):** menyatukan daftar negara ke dalam 1 grouped card membulat (`border-radius: 22px`, tanpa celah/divider kasar) dengan wadah bendera lingkaran `36px`, pill kode negara, baris aktif flat solid `var(--md-primary-container)` tanpa border tipis maupun ikon centang, search pill dengan ikon kaca pembesar, tombol tonal **Kembali**, serta bobot judul `.pf-sheet h3` `font-weight: 600` (`var(--font-display)`).
+- **Backtest per 18 skill (PR #141):** menambahkan evaluasi dan pelaporan backtest terperinci untuk masing-masing dari 18 skill NawakAi.
+
 ## [0.11.94-beta] - 2026-12-26 (Build 127)
 
 ### Ditingkatkan (Avatar Mata Ekspresi, Hapus Checklist & Changelog Realtime)
