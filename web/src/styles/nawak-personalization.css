@@ -710,3 +710,8 @@
 .nawak-pers-root .pers-inner{width:min(430px,100%)}
 .nawak-pers-root button{min-height:44px}
 .nawak-pers-root img{object-fit:contain}
+
+.nawak-pers-root.is-embedded .pers-chip-fade{display:none}
+.nawak-pers-root.is-embedded .pers-inner{max-width:none}
+.nawak-pers-root .pers-pal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nawak-pers-root .pers-pal-card{min-width:0}

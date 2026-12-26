@@ -438,6 +438,8 @@ export const OnboardingFlow: React.FC = () => {
     [registerBackInterceptor]
   );
   const finish = () => {
+    setAppColorTheme(paletteId);
+    setLanguage(lang);
     setSetupExprs(['blissful', 'joyful', 'happy']);
     completeOnboarding();
   };

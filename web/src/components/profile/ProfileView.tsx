@@ -152,11 +152,11 @@ const MascotAvatar: React.FC<{ exprKey: string }> = ({ exprKey }) => {
 };
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
-  initialName = 'Ferry Surya Windy',
-  username = '@itsmefsw',
-  email = 'fsurya1992@gmail.com',
-  emailVerified = true,
-  planLabel = 'Developer',
+  initialName = 'Pengguna NawakAi',
+  username = '',
+  email = '',
+  emailVerified = false,
+  planLabel = 'Gratis',
   themeLabel = 'Burgundi',
   onBack,
   onSignOut,
@@ -195,8 +195,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const [phoneCC, setPhoneCC] = useState('+62');
   const [countryQuery, setCountryQuery] = useState('');
-  const [phoneLocal, setPhoneLocal] = useState('815-8663-2947');
-  const [savedPhone, setSavedPhone] = useState('+62 815-8663-2947');
+  const [phoneLocal, setPhoneLocal] = useState('');
+  const [savedPhone, setSavedPhone] = useState('Belum diatur');
 
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
@@ -499,7 +499,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         <div className="pf-sec-label">Perlindungan Aplikasi</div>
         <div className="pf-group">
-          <div className="pf-row" onClick={async () => { const next=!bioOn; try{ await setBiometricEnabled(next); setBioOn(next); showToast(next?'Kunci biometrik aktif':'Kunci biometrik nonaktif'); }catch(e){ showToast(e instanceof Error?e.message:'Biometrik tidak tersedia'); } }} role="button" tabIndex={0}>
+          <div className="pf-row" onClick={async () => { const next=!bioOn; if(next && !pinSet){ showToast('Atur PIN 6 digit dulu sebelum biometrik'); return; } try{ await setBiometricEnabled(next); setBioOn(next); showToast(next?'Kunci biometrik aktif':'Kunci biometrik nonaktif'); }catch(e){ showToast(e instanceof Error?e.message:'Biometrik tidak tersedia'); } }} role="button" tabIndex={0}>
             <span className="pf-row-ic accent"><FingerprintIcon /></span>
             <span className="pf-row-body">
               <span className="pf-row-title">Kunci Biometrik</span>

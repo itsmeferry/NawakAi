@@ -16,7 +16,7 @@
 .nawak-ob .mode {display:flex;background:#ffffff14;border:1px solid #ffffff2b;border-radius:999px;padding:3px;backdrop-filter:blur(14px)}
 .nawak-ob .mode button {border:0;background:none;color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;cursor:pointer}
 .nawak-ob .mode button.on {background:var(--accent);color:var(--on);font-weight:800}
-.nawak-ob .skip {position:absolute;top:calc(16px + env(safe-area-inset-top, 0px));right:20px;border:0;background:transparent;text-shadow:0 1px 8px #0008;color:#ffffffc9;font:inherit;font-weight:600;cursor:pointer}
+.nawak-ob .skip {position:absolute;top:calc(8px + env(safe-area-inset-top, 0px));right:20px;min-height:44px;border:0;background:transparent;text-shadow:0 1px 8px #0008;color:#ffffffc9;font:inherit;font-weight:600;cursor:pointer}
 .nawak-ob #show {flex:1;display:flex;flex-direction:column;min-height:0}
 .nawak-ob .viewport {flex:1;min-height:0;width:100%;overflow:hidden;touch-action:pan-y;cursor:grab}.nawak-ob .track{display:flex;height:100%;width:100%;will-change:transform}
 .nawak-ob .page {flex:0 0 100%;width:100%;min-width:0;max-width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:0 20px;text-align:center;user-select:none;min-height:0}
@@ -223,7 +223,7 @@
    jadi Back/Next terdorong keluar. Pakai yang lebih kecil antara
    container (100%) dan dvh, stage fleksibel mengisi sisa ruang. */
 .nawak-ob {height:min(100dvh,100%)}
-.nawak-ob .top {padding:8px 18px 0}
+.nawak-ob .top {padding:calc(8px + env(safe-area-inset-top,0px)) 18px 0}
 .nawak-ob .page {justify-content:center;padding:0 18px}
 .nawak-ob .stage {flex:1 1 auto;min-height:228px;max-height:384px;height:auto}
 .nawak-ob .page h1 {font-size:clamp(1.14rem,5vw,1.38rem);margin-top:6px}
@@ -386,7 +386,7 @@
 
 /* === Revisi 2026-12-25 12:17 (Ferry): Agent workflow Image+Video,
    maskot mengintip di setup, ikon lingkaran seragam, anti-crop bawah === */
-.nawak-ob {height:var(--appH,100svh)}
+.nawak-ob {height:min(100dvh,100%)}
 .nawak-ob .bar {padding:10px 20px calc(18px + env(safe-area-inset-bottom, 0px))}
 .nawak-ob .stage {min-height:196px}
 .nawak-ob #setup .sheet {padding-bottom:calc(84px + env(safe-area-inset-bottom, 0px))}
