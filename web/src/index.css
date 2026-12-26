@@ -155,26 +155,29 @@
   position: fixed;
   left: 50%;
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
   max-width: calc(100vw - 32px);
-  padding: 10px 18px;
+  padding: 8px 16px;
   border: 0;
   border-radius: 999px;
-  background: var(--md-primary);
-  color: var(--md-on-primary);
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.25;
+  background: var(--md-surface-container-highest, #242429);
+  background-image: none;
+  box-shadow: none;
+  color: var(--md-on-surface, #F5F5F7);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   z-index: 120;
   pointer-events: none;
-  animation: nawak-toast-in 180ms cubic-bezier(0.2, 0, 0, 1);
+  animation: nawak-toast-in 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 @keyframes nawak-toast-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
-  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+  from { opacity: 0; transform: translate3d(-50%, 8px, 0); }
+  to { opacity: 1; transform: translate3d(-50%, 0, 0); }
 }
 
 .pt-safe {
@@ -567,7 +570,20 @@ button:active, [role="button"]:active, .nav-item:active {
   overscroll-behavior: contain;
 }
 .nawak-nav-pill {
-  transition: background-color 160ms ease,
+  font-family: var(--font-sans);
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1),
               color 160ms ease,
               transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+.nawak-nav-pill:active {
+  transform: scale(0.975);
+}
+.nawak-capsule-btn {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, transform 110ms cubic-bezier(0.2, 0, 0, 1);
+}
+.nawak-capsule-btn:active {
+  transform: scale(0.92);
+  background-color: rgba(255, 255, 255, 0.08) !important;
 }

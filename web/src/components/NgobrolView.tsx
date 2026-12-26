@@ -3709,16 +3709,15 @@ export const NgobrolView: React.FC = () => {
               <div
                 role="status"
                 style={{
-                  backgroundColor: '#1e1f20',
-                  borderColor: coldStartMessage ? 'rgba(251, 191, 36, 0.35)' : 'var(--md-outline-variant)',
-                  color: coldStartMessage ? '#FCD34D' : 'var(--md-on-surface)',
+                  backgroundColor: 'var(--md-surface-container-highest, #242429)',
+                  border: 0,
+                  color: coldStartMessage ? '#FCD34D' : 'var(--md-on-surface, #F5F5F7)',
+                  fontFamily: 'var(--font-sans)',
                 }}
-                className="pointer-events-auto mb-2 px-3.5 py-2 rounded-2xl border text-[12px] font-medium flex items-center gap-2"
+                className="pointer-events-auto mb-2 px-4 py-2 rounded-full text-[13px] font-medium leading-[1.2] whitespace-nowrap inline-flex items-center gap-2"
               >
-                {coldStartMessage ? (
+                {coldStartMessage && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                ) : (
-                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 )}
                 <span className="truncate">{coldStartMessage || inlineStatus}</span>
               </div>

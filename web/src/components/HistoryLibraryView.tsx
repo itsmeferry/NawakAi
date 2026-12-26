@@ -1000,10 +1000,9 @@ export const LibraryView: React.FC = () => {
       {inlineStatus && (
         <div
           role="status"
-          className="nawak-toast-pill inline-flex items-center gap-2"
+          className="nawak-toast-pill"
         >
-          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>{inlineStatus}</span>
+          {inlineStatus}
         </div>
       )}
       <div>

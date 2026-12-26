@@ -127,11 +127,11 @@ test('kreasi seragam, toast pill, padding tanpa dobel, tanpa ikon bintang empat'
   const indexCss = read('../index.css');
   assert.ok(indexCss.includes('.nawak-toast-pill'));
   assert.ok(indexCss.includes('border-radius: 999px'));
-  assert.ok(indexCss.includes('padding: 10px 18px'));
-  assert.ok(indexCss.includes('font-size: 0.82rem'));
+  assert.ok(indexCss.includes('padding: 8px 16px'));
+  assert.ok(indexCss.includes('font-size: 13px'));
   assert.ok(indexCss.includes('white-space: nowrap'));
-  assert.ok(indexCss.includes('background: var(--md-primary)'));
-  assert.ok(indexCss.includes('color: var(--md-on-primary)'));
+  assert.ok(indexCss.includes('background: var(--md-surface-container-highest, #242429)'));
+  assert.ok(indexCss.includes('color: var(--md-on-surface, #F5F5F7)'));
   const persCss = read('../styles/nawak-personalization.css');
   assert.ok(persCss.includes('.nawak-pers-root.is-embedded .pers-inner'));
   assert.ok(persCss.includes('padding-bottom: 0 !important'));
@@ -215,4 +215,22 @@ test('uiux: applock OLED, kreasi/nav, password bersama, blur profil, smooth glob
     'transform: scale(0.965)', 'overscroll-behavior: contain',
     '.nawak-nav-icon.is-active svg { fill: currentColor; }',
     '@keyframes nawak-pin-pop', '.nawak-pw-card']) assert.ok(indexCss.includes(label), label);
+});
+
+test('polish v0.11.91: Profil pakai DM Sans/Plus Jakarta, capsule tanpa border, toast minimalis', () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  const profCss = read('../styles/nawak-profile.css');
+  const indexCss = read('../index.css');
+  const shell = read('../components/AppShell.tsx');
+  const settings = read('../components/SettingsViews.tsx');
+  const hist = read('../components/HistoryLibraryView.tsx');
+  assert.ok(!profCss.includes('"Inter"'));
+  assert.ok(profCss.includes('var(--font-sans') && profCss.includes('var(--font-display'));
+  assert.ok(profCss.includes('text-transform: none'));
+  const bannedMix = ['color', 'mix'].join('-') + '(';
+  assert.ok(!profCss.includes(bannedMix) && !indexCss.includes(bannedMix));
+  assert.ok(shell.includes('nawak-capsule-btn') && shell.includes('w-[40px] h-[40px]'));
+  assert.ok(indexCss.includes('padding: 8px 16px') && indexCss.includes('translate3d(-50%, 8px, 0)'));
+  assert.ok(!settings.includes('text-emerald-400 shrink-0') || !settings.includes('nawak-toast-pill inline-flex'));
+  assert.ok(!hist.includes('nawak-toast-pill inline-flex'));
 });

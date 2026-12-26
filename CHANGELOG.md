@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.91-beta] - 2026-12-26 (Build 124)
+
+### Ditingkatkan (Polish Tipografi, Sidebar, Capsule & Toast)
+- **Profil serasi dengan Pengaturan:** mengganti font `"Inter"` pada `.nawak-profile-root` menjadi token global `var(--font-sans)` (`"DM Sans"`) untuk body/baris/input/tombol dan `var(--font-display)` (`"Plus Jakarta Sans"`) untuk judul header pill, nama profil, dan heading sheet. Mengubah `.pf-sec-label` ke Title Case (`Akun Terhubung`, dsb.), menyamakan `border-radius`, padding baris, squircle ikon (`36×36`, radius `12px`), bobot `.pf-row-title` (`500`), pill header `Profil`, serta memastikan avatar hero default menampilkan maskot bulat NawakAi sesuai tema aktif.
+- **Navigasi sidebar lega & rapi:** menyetel jarak vertikal seragam (`space-y-1.5 pb-3`) agar `Riwayat` tidak mepet garis divider, tinggi pill `46px`, jarak ikon-teks `14px`, transisi `180ms` + `:active scale(0.975)` smooth, mempertahankan ikon SVG idle (outline) → active (solid filled) beserta bentuk asli **Pustaka** & **Keahlian**.
+- **Capsule pill Search & Settings tanpa border:** menghapus border tipis dan bayangan pada capsule kanan bawah sidebar, mengganti dengan fill tonal solid sejajar tinggi `46px` dengan pill **Obrolan** serta area tap bulat `40px` (`:active scale(0.92)`).
+- **Toast global minimalis & tenang:** memperkecil toast (`padding: 8px 16px`, `13px`, `font-weight: 500`, flat solid tanpa shadow/border), menghapus ikon centang hijau di dalam toast `SettingsViews`, `HistoryLibraryView`, dan `NgobrolView`, meredam warna menjadi `var(--md-surface-container-highest, #242429)` dengan teks kontras tinggi, serta animasi GPU-only `translate3d` + `opacity` `160ms`.
+
 ## [0.11.90-beta] - 2026-12-26 (Build 123)
 
 ### Ditambahkan (PR #136)

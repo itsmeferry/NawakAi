@@ -1028,7 +1028,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           </div>
         </section>
 
-        <nav aria-label="Navigasi utama" className="space-y-0.5">
+        <nav aria-label="Navigasi utama" className="space-y-1.5 pb-3">
           {drawerMainItems.map((item) => {
             const active = route === item.id;
             return (
@@ -1044,11 +1044,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   backgroundColor: active ? 'var(--md-navigation-selected)' : 'transparent',
                   color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)',
                 }}
-                className={`nawak-nav-pill w-full min-h-[44px] px-3.5 rounded-full text-[15px] flex items-center justify-between gap-2 ${
+                className={`nawak-nav-pill w-full min-h-[46px] px-3.5 rounded-full text-[15px] flex items-center justify-between gap-2 ${
                   active ? 'font-semibold' : 'font-medium nawak-row-interactive'
                 }`}
               >
-                <span className="flex items-center gap-3 min-w-0">
+                <span className="flex items-center gap-3.5 min-w-0">
                   <span
                     aria-hidden="true"
                     className={`nawak-nav-icon ${active ? 'is-active' : ''} w-[22px] h-[22px] inline-flex items-center justify-center shrink-0`}
@@ -1425,7 +1425,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
             }}
-            className="h-[46px] px-[18px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 shadow-sm m3-transition m3-pressable hover:opacity-95"
+            className="h-[46px] px-[18px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 m3-transition m3-pressable hover:opacity-95"
           >
             <SquarePen className="w-[17px] h-[17px]" />
             <span className="whitespace-nowrap">{t.chatsSection}</span>
@@ -1434,9 +1434,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           <div
             style={{
               backgroundColor: 'var(--md-surface-container-high)',
-              borderColor: 'rgba(var(--md-outline-variant-rgb), 0.55)',
+              border: 0,
+              outline: 'none',
             }}
-            className="h-[46px] p-1 rounded-full border inline-flex items-center gap-0.5 shrink-0 shadow-xs"
+            className="h-[46px] p-[3px] rounded-full inline-flex items-center gap-0.5 shrink-0"
           >
             <button
               type="button"
@@ -1454,7 +1455,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   ? 'var(--md-on-primary-container)'
                   : 'var(--md-on-surface)',
               }}
-              className="w-[38px] h-[38px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-black/5 dark:hover:bg-white/10 touch-manipulation"
+              className="nawak-capsule-btn w-[40px] h-[40px] rounded-full inline-flex items-center justify-center touch-manipulation"
             >
               <Search className="w-[18px] h-[18px] stroke-[2]" />
             </button>
@@ -1470,7 +1471,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               style={{
                 color: 'var(--md-on-surface)',
               }}
-              className="w-[38px] h-[38px] rounded-full inline-flex items-center justify-center m3-transition m3-pressable hover:bg-black/5 dark:hover:bg-white/10 touch-manipulation"
+              className="nawak-capsule-btn w-[40px] h-[40px] rounded-full inline-flex items-center justify-center touch-manipulation"
             >
               <Settings className="w-[18px] h-[18px] stroke-[2]" />
             </button>

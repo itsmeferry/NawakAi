@@ -187,7 +187,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
 
-  useEffect(()=>{ if(initialAvatarPreset){ setAvMode(initialAvatarPreset==='initials'?'initials':'mascot'); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(initialAvatarPreset.slice(7)); } },[initialAvatarPreset]);
+  useEffect(()=>{ if(initialAvatarPreset){ const nextMode: AvatarMode = initialAvatarPreset==='initials' ? 'initials' : 'mascot'; setAvMode(nextMode); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(initialAvatarPreset.slice(7)); try{ window.localStorage.setItem('nawakai_avatar_preset_local', initialAvatarPreset); }catch{} } else { setAvMode('mascot'); } },[initialAvatarPreset]);
   useEffect(()=>{ setName(initialName); setDraftName(initialName); },[initialName]);
   useEffect(()=>{ if(initialPhone) setSavedPhone(initialPhone); },[initialPhone]);
   const openAvatarSheet=()=>{ setDraftAvMode(avMode); setDraftAvExpr(avExpr); setSheet('avatar'); };
@@ -460,7 +460,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
 
-        <div className="pf-sec-label">AKUN TERHUBUNG</div>
+        <div className="pf-sec-label">Akun Terhubung</div>
         <div className="pf-group">
           <button type="button" className="pf-row" onClick={() => setSheet('accounts')}>
             <span className="pf-row-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg></span>
