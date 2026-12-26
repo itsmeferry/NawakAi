@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {SPLASH_HARD_TIMEOUT_MS,SPLASH_TAP_SKIP_AFTER_MS} from '../services/splashWatchdog';
 import {SPLASH_PALETTES,OFFICIAL_PALETTES,resolveSplashPalette,splashPhaseAt,shouldExitSplash,introCoverScale,coverPercent,splashFullscreenPlan,SPLASH_DURATION_MS,SPLASH_WATCHDOG_MS,SPLASH_REDUCED_WATCHDOG_MS,SPLASH_TAP_SKIP_MIN_MS,SPLASH_UPDATER_IDLE_MS,splashWatchdogMs,shouldForceExitSplash,canTapSkipSplash,splashElapsedMs} from '../services/splashFlow';
 let n=0; const t=(name:string,fn:()=>void)=>{fn();n++;console.log('ok',name)};
@@ -20,4 +21,5 @@ t('tap-skip >=2500 tidak dikunci authResolved',()=>{assert.equal(SPLASH_TAP_SKIP
 t('watchdog helper hard timeout 7500',()=>assert.equal(SPLASH_HARD_TIMEOUT_MS,7500));
 t('elapsed jam dinding mengejar sesudah beku',()=>{assert.equal(splashElapsedMs(1000,1000),0);assert.equal(splashElapsedMs(1000,9000),8000);assert.equal(splashElapsedMs(9000,1000),0);assert.equal(shouldForceExitSplash(splashElapsedMs(0,60_000)),true)});
 t('updater idle 1500 sesudah splash',()=>assert.equal(SPLASH_UPDATER_IDLE_MS,1500));
-console.log(`${n}/18 passed`);
+t('frame 0 close-up, morph/wordmark/spinner hidden',()=>{const css=readFileSync(new URL('../styles/nawak-splash.css',import.meta.url),'utf8');const tsx=readFileSync(new URL('../components/SplashBoot.tsx',import.meta.url),'utf8');assert.ok(css.includes('.mascot-actor{transform:translate3d(0,0,0) scale(12)'));assert.ok((css.match(/visibility:hidden/g)||[]).length>=3);assert.ok(css.includes('width:100vw')&&css.includes('height:100lvh'));assert.ok(tsx.includes('useLayoutEffect')&&tsx.includes('render(0);'));assert.ok(css.includes('transform:translate(-50%,-50%)'))});
+console.log(`${n}/19 passed`);
