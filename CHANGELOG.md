@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.80-beta] - 2026-12-26 (Build 113)
+
+### Added
+- **Form reset/lupa kata sandi khusus**: entry "Lupa kata sandi?" yang jelas di bawah field kata sandi form Masuk membuka view reset tersendiri (email terisi otomatis dari form Masuk, kirim tautan reset Firebase, kartu sukses "Cek kotak masukmu" + pengingat folder spam, cooldown kirim ulang 30 detik, kembali ke Log in, Back Android kembali ke form Masuk), menggantikan reset inline kecil di bawah form.
+
 ## [0.11.79-beta] - 2026-12-26 (Build 112)
 
 ### Fixed
