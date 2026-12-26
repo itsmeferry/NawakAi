@@ -345,23 +345,14 @@ jobs:
           RELEASE_FILE="staged-apks/NawakAi-${TAG_NAME}-release.apk"
           DEBUG_FILE="staged-apks/NawakAi-debug.apk"
           NOTES_FILE="/tmp/release-notes-${RELEASE_VERSION}.md"
-          node -e '
-            const fs = require("fs");
-            const ver = process.argv[1];
-            const cl = fs.readFileSync("CHANGELOG.md", "utf8");
-            const esc = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "$RELEASE_FILE" "$DEBUG_FILE" --clobber
-          else
-            gh release create "$TAG_NAME" "$RELEASE_FILE" "$DEBUG_FILE" \
-              --target "$GITHUB_SHA" \
-              --title "NawakAi $TAG_NAME (Build $RELEASE_BUILD_CODE)" \
-              --notes "Hybrid Web-to-Native Capacitor architecture (Android 17 SDK 37, Material You & Material 3 Expressive) — 100% identical visual & behavioral parity across Preview, Web/PWA, and Android APK."
-          fi");
-            const re = new RegExp("## \\[" + esc + "\\][^\n]*\n([\s\S]*?)(?=\n## \[|$)");
-            const m = cl.match(re);
-            const fallback = "- Pembaruan NawakAi v" + ver + " tersedia di GitHub Releases.";
-            fs.writeFileSync(process.argv[2], (m && m[1].trim()) ? m[1].trim() + "\n" : fallback + "\n");
-          ' "$RELEASE_VERSION" "$NOTES_FILE"
+          awk -v ver="[${RELEASE_VERSION}]" '
+            index($0, "## " ver) == 1 { flag = 1; next }
+            /^## \[/ && flag { flag = 0 }
+            flag { print }
+          ' CHANGELOG.md > "$NOTES_FILE"
+          if [ ! -s "$NOTES_FILE" ]; then
+            echo "- Pembaruan NawakAi ${TAG_NAME} tersedia di GitHub Releases." > "$NOTES_FILE"
+          fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release edit "$TAG_NAME" --notes-file "$NOTES_FILE"
             gh release upload "$TAG_NAME" "$RELEASE_FILE" "$DEBUG_FILE" --clobber
