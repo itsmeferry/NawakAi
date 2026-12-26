@@ -544,6 +544,12 @@ function buildMarkdownReport(params: {
 | :--- | :--- | :--- |
 ${categoryRows || '| Belum ada hasil live | 0/0 | 0 ms |'}
 
+## Skor per Skill (Fase 4)
+
+| Skill | Skor Golden |
+| :--- | :--- |
+${Object.entries(golden.bySkill).map(([id, v]) => `| ${v.label} (\`${id}\`) | ${v.passed}/${v.total} (${v.scorePercent}%) |`).join('\n') || '| Belum ada kasus skill | 0/0 |'}
+
 ## Rincian Eksekusi Skenario
 
 | ID | Kategori | Status | Planner (\`source\` / \`intent\`) | Orchestrator (\`routeSource\`) | Latensi | Catatan |
@@ -583,7 +589,7 @@ async function main() {
     baseline = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'backtest-baseline.json'), 'utf8'));
   } catch { baseline = null; }
   const regression = compareToBaseline(golden, baseline);
-  console.log(`[Golden] ${golden.passed}/${golden.total} (${golden.scorePercent}%) regresi=${regression.regressed} delta=${regression.deltaPercent}% kategori=${regression.regressedCategories.join(',') || '-'}`);
+  console.log(`[Golden] ${golden.passed}/${golden.total} (${golden.scorePercent}%) regresi=${regression.regressed} delta=${regression.deltaPercent}% kategori=${regression.regressedCategories.join(',') || '-'} skill=${regression.regressedSkills.join(',') || '-'}`);
   const health = await checkServerHealth(opts.baseUrl);
   const scenarios = buildBacktestSample(opts.sampleSize, opts.skipImage);
 
@@ -624,7 +630,7 @@ async function main() {
   const goldenById = new Map(GOLDEN_DATASET.map((g) => [g.id, g]));
   const incomingCandidates = [
     ...golden.results.filter((r) => !r.passed).map((r) => candidateFromFailure({
-      source: 'golden_failure', category: r.category,
+      source: 'golden_failure', category: r.skillId ? `skill:${r.skillId}` : r.category,
       prompt: goldenById.get(r.id)?.prompt ?? r.id,
       expected: 'Kasus golden lulus', actual: r.detail, reasons: [r.detail],
     })),

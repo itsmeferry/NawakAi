@@ -1,11 +1,80 @@
 {
   "scorePercent": 100,
   "byCategory": {
-    "routing": { "scorePercent": 100 },
-    "skill_mention": { "scorePercent": 100 },
-    "berpikir": { "scorePercent": 100 },
-    "voice_task": { "scorePercent": 100 },
-    "jawaban": { "scorePercent": 100 }
+    "routing": {
+      "scorePercent": 100
+    },
+    "skill_mention": {
+      "scorePercent": 100
+    },
+    "berpikir": {
+      "scorePercent": 100
+    },
+    "voice_task": {
+      "scorePercent": 100
+    },
+    "jawaban": {
+      "scorePercent": 100
+    },
+    "skill": {
+      "scorePercent": 100
+    }
   },
-  "note": "Baseline Fase 1 (23 kasus emas offline). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
+  "bySkill": {
+    "skill-nawak-clone": {
+      "scorePercent": 100
+    },
+    "skill-copywriter": {
+      "scorePercent": 100
+    },
+    "skill-bahasa-daerah-walikan": {
+      "scorePercent": 100
+    },
+    "skill-doc-writer": {
+      "scorePercent": 100
+    },
+    "skill-pdf-summary": {
+      "scorePercent": 100
+    },
+    "skill-research": {
+      "scorePercent": 100
+    },
+    "skill-image-concept": {
+      "scorePercent": 100
+    },
+    "skill-task-planner": {
+      "scorePercent": 100
+    },
+    "skill-android-scaffold": {
+      "scorePercent": 100
+    },
+    "skill-web-builder": {
+      "scorePercent": 100
+    },
+    "skill-code-debug": {
+      "scorePercent": 100
+    },
+    "skill-data-matrix": {
+      "scorePercent": 100
+    },
+    "skill-voice-command": {
+      "scorePercent": 100
+    },
+    "skill-read-aloud": {
+      "scorePercent": 100
+    },
+    "mode-berpikir": {
+      "scorePercent": 100
+    },
+    "kanvas": {
+      "scorePercent": 100
+    },
+    "belajar-terpandu": {
+      "scorePercent": 100
+    },
+    "buat-video": {
+      "scorePercent": 100
+    }
+  },
+  "note": "Baseline Fase 4 (71 kasus emas offline: 23 fase 1 + 18 permukaan skill x 2 + 8 @skill eksplisit + 4 voice_task tambahan). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
 }
