@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.84-beta] - 2026-12-26 (Build 117)
+
+### Fixed
+- **Header Pengaturan transparan, back hierarkis, footer tipis**: header Pengaturan + submenu overlay transparan model Beranda dengan konten memudar di bawahnya, greeting Beranda tidak terangkat menimpa header, swipe/Back submenu satu tingkat (tidak langsung home), footer fade diperpendek agar kartu terakhir utuh terbaca.
+
 ## [0.11.83-beta] - 2026-12-26 (Build 116)
 
 ### Fixed
