@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.79-beta] - 2026-12-26 (Build 112)
+
+### Fixed
+- **Login parity v4**: hero Login menampilkan 8 sapaan acak yang sinkron dengan ekspresi mata maskot (tidak mengulang sapaan terakhir, ketuk sapaan untuk berganti variasi) dan titik aksen CSS murni mengikuti warna palet aktif, menggantikan sapaan tunggal dan karakter titik yang tampil aneh di font Android.
+
 ## [0.11.78-beta] - 2026-12-26 (Build 111)
 
 ### Fixed
