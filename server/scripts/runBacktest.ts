@@ -7,7 +7,8 @@ import {
   type BacktestCategory,
   type BacktestScenario,
 } from '../evalSuite.ts';
-import { compareToBaseline, runGoldenBacktest } from '../backtestGolden.ts';
+import { compareToBaseline, GOLDEN_DATASET, runGoldenBacktest } from '../backtestGolden.ts';
+import { candidateFromFailure, mergeCandidates, type DatasetCandidate } from '../backtestCandidates.ts';
 
 /** Jeda antar skenario dan sebelum retry cold-start, agar backtest tidak membebani server. */
 export const BACKTEST_SCENARIO_DELAY_MS = 4500;
@@ -473,8 +474,9 @@ function buildMarkdownReport(params: {
   localEval: ReturnType<typeof runAutomatedEvalSuite>;
   golden: ReturnType<typeof runGoldenBacktest>;
   results: LiveCaseResult[];
+  candidates?: DatasetCandidate[];
 }): string {
-  const { ranAt, baseUrl, sampleSize, skipImage, health, localEval, golden, results } = params;
+  const { ranAt, baseUrl, sampleSize, skipImage, health, localEval, golden, results, candidates = [] } = params;
   const totalLive = results.length;
   const passedLive = results.filter((r) => r.passed).length;
   const passRate = totalLive > 0 ? Math.round((passedLive / totalLive) * 100) : 0;
@@ -555,6 +557,12 @@ ${failureSection}
 ## Saran Perbaikan Skill & Memory
 
 ${suggestions}
+
+## Kandidat Dataset Baru (Fase 3)
+
+- **Kandidat Dataset Baru:** **${candidates.filter((c) => c.status === 'pending').length} pending** dari ${candidates.length} total (\`docs/reports/backtest-candidates.json\`)
+
+${candidates.length === 0 ? '_Belum ada kandidat._' : candidates.map((c) => `- \`${c.id}\` [${c.status}] ${c.source}/${c.category} x${c.occurrences}: \`${c.prompt}\` → ${c.suggestedAction}`).join('\n')}
 `;
 }
 
@@ -611,6 +619,28 @@ async function main() {
     });
   }
 
+  // Fase 3: kegagalan golden+live menjadi kandidat dataset pending
+  // (dedupe + occurrences; status tinjauan manusia tidak direset).
+  const goldenById = new Map(GOLDEN_DATASET.map((g) => [g.id, g]));
+  const incomingCandidates = [
+    ...golden.results.filter((r) => !r.passed).map((r) => candidateFromFailure({
+      source: 'golden_failure', category: r.category,
+      prompt: goldenById.get(r.id)?.prompt ?? r.id,
+      expected: 'Kasus golden lulus', actual: r.detail, reasons: [r.detail],
+    })),
+    ...liveResults.filter((r) => !r.passed && r.id !== 'health-check').map((r) => candidateFromFailure({
+      source: 'live_failure', category: r.category, prompt: r.prompt,
+      expected: r.expectedSummary, actual: r.actualSummary, reasons: r.reasons,
+    })),
+  ];
+  const candidatesPath = path.join(repoRoot, 'docs', 'reports', 'backtest-candidates.json');
+  let existingCandidates: DatasetCandidate[] = [];
+  try { existingCandidates = JSON.parse(fs.readFileSync(candidatesPath, 'utf8')); } catch { existingCandidates = []; }
+  const candidates = mergeCandidates(Array.isArray(existingCandidates) ? existingCandidates : [], incomingCandidates);
+  fs.mkdirSync(path.dirname(candidatesPath), { recursive: true });
+  fs.writeFileSync(candidatesPath, JSON.stringify(candidates, null, 2) + '\n', 'utf8');
+  console.log(`[Kandidat] ${incomingCandidates.length} kegagalan run ini, ${candidates.filter((c) => c.status === 'pending').length} pending total`);
+
   const reportMd = buildMarkdownReport({
     ranAt,
     baseUrl: opts.baseUrl,
@@ -620,6 +650,7 @@ async function main() {
     localEval,
     golden,
     results: liveResults,
+    candidates,
   });
 
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
