@@ -1117,6 +1117,7 @@ export const SettingsView: React.FC = () => {
                 Official NawakAi (Burgundy Klasik/Emas) terpisah di atas,
                 14 palet lain di bawah. */}
             <PersonalizationView
+              hideHeader={true}
               initialThemeId={activeColorTheme.id}
               initialMode={onboarding.themeMode}
               initialSurface={onboarding.surfaceStyle}

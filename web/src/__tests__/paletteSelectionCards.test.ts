@@ -42,3 +42,18 @@ test('Palet Maskot Android 17 sudah tidak ada di Settings/AppContext/CSS', () =>
   assert.ok(!voiceCss.includes('data-nawak-palette'));
   assert.ok(settings.includes('PersonalizationView'));
 });
+
+test('paritas v3: hideHeader aktif, CSS AIO bebas color-mix & terisolasi, Login bebas emoji dadu', () => {
+  const settings = readFileSync(new URL('../components/SettingsViews.tsx', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../components/LoginView.tsx', import.meta.url), 'utf8');
+  const profile = readFileSync(new URL('../components/profile/ProfileView.tsx', import.meta.url), 'utf8');
+  const persCss = readFileSync(new URL('../styles/nawak-personalization.css', import.meta.url), 'utf8');
+  const profCss = readFileSync(new URL('../styles/nawak-profile.css', import.meta.url), 'utf8');
+  const splashCss = readFileSync(new URL('../styles/nawak-splash.css', import.meta.url), 'utf8');
+  assert.ok(settings.includes('hideHeader={true}'));
+  assert.ok(!login.includes('&#127922;') && !login.includes('🎲'));
+  assert.ok(profile.includes('pf-signout-card') && profile.includes('pf-ok-pill'));
+  assert.ok(!persCss.includes('color-mix(') && !profCss.includes('color-mix(') && !splashCss.includes('color-mix('));
+  assert.ok(persCss.includes('.nawak-pers-root.is-embedded'));
+  assert.ok(profCss.includes('safe-area-inset-top'));
+});

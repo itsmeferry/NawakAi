@@ -8,6 +8,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [0.11.70-beta] - 2026-12-26
+
+### Diperbaiki (Paritas Visual v3 All-in-One)
+- **Personalisasi & Tema (tanpa double header):** menambahkan prop `hideHeader={true}` saat dirender di dalam `SettingsViews`, mengisolasi penuh CSS di bawah `.nawak-pers-root` (`pers-*`, mode `is-embedded` tanpa padding atas ganda), dan memberi fallback warna solid (`--pc-mid` / `--pc-ring`) pada `.pers-track` dan `.pers-bar` agar track kartu tema tidak pernah menjadi oval hitam di WebView Android.
+- **Profil, Kelola Profil & Keamanan (isolasi ketat `.nawak-profile-root`):** menyelaraskan seluruh selector CSS ke prefix `pf-*` tanpa bocor `:root` / `html` / `body` / `.topbar` / `.m3-row`, memulihkan kartu merah destruktif `Keluar` (`.pf-signout-card`), pill `Developer` (`.pf-hero-badge`), pill hijau 1 baris `Terverifikasi` (`.pf-ok-pill`, `white-space: nowrap`), 5 ikon kiri baris `Kelola Profil`, 4 ikon kiri baris `Kata Sandi & Keamanan`, serta safe-area tombol kembali `<`. Seluruh integrasi Firebase Auth, Google native Credential Manager, biometrik, PIN 6-digit, dan multi-akun tetap utuh.
+- **Login (ikon vektor SVG):** mengganti entitas emoji dadu `&#127922;` pada tombol username acak dan titik sapaan dengan ikon SVG vektor Material Rounded agar bebas ketergantungan font emoji Android.
+
 ## [0.11.69-beta] - 2026-12-26
 - **Build Code**: `102`
 

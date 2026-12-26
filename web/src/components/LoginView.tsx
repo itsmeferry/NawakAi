@@ -437,7 +437,7 @@ export function LoginView({
       <section className="nawak-login__hero">
         <h1>
           Let&rsquo;s go <span className="nawak-login__hero-name">{heroName}</span>
-          <span className="nawak-login__dot" />
+          <svg className="nawak-login__dot" viewBox="0 0 24 24" aria-hidden="true" style={{ background: "none" }}><circle cx="12" cy="12" r="10" fill="currentColor" /></svg>
         </h1>
         <div className="nawak-login__peek" ref={peekRef} aria-hidden="true">
           <img className="nawak-login__body" src="/splash/assets/mascot_eyeless_ultra_hd.png" alt="" />
@@ -505,7 +505,7 @@ export function LoginView({
                           onChange={(e) => onUsernameInput(e.target.value)}
                           onFocus={() => onFocusField('username')} onBlur={onBlurField} onInput={onCaret} />
                         <button type="button" className="nawak-login__dice" title="Buat username acak" aria-label="Buat username acak" onClick={() => randomUser()}>
-                          &#127922;
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1.25" fill="currentColor" stroke="none" /><circle cx="15.5" cy="8.5" r="1.25" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" /><circle cx="8.5" cy="15.5" r="1.25" fill="currentColor" stroke="none" /><circle cx="15.5" cy="15.5" r="1.25" fill="currentColor" stroke="none" /></svg>
                         </button>
                       </span>
                     </label>
