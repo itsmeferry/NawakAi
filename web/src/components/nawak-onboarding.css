@@ -439,3 +439,22 @@
 .nawak-ob .back.show{flex:0 0 auto;max-width:120px;padding:13px 24px;margin-right:12px;opacity:1;pointer-events:auto}
 .nawak-ob .next{flex:1 1 auto;width:auto;min-height:52px;border:0;border-radius:999px;background:#fff;color:#141014;font:inherit;font-weight:800;font-size:15px;padding:14px 28px;cursor:pointer;box-shadow:0 10px 24px #0005;transition:transform .16s ease,background .2s ease}
 .nawak-ob .vsub .vsmall{max-width:100%;padding:0 10px;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+
+/* === Setup rapi: Lewati pill, bahasa berkelompok, Palet Warna reuse
+   Personalisasi & Tema (footer transparan Back/Next tetap) === */
+.nawak-ob .skip{background:rgba(0, 0, 0, 0.34);padding:6px 14px;border-radius:999px;color:#fff;min-height:36px;z-index:6}
+.nawak-ob .hero h1 .dot{display:none}
+.nawak-ob #setup .sheet{padding-bottom:calc(112px + env(safe-area-inset-bottom, 0px))}
+.nawak-ob #setup::after{content:"";position:absolute;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom, 0px));height:44px;background:linear-gradient(to bottom,rgba(10,10,12,0),#0a0a0c);pointer-events:none;z-index:4}
+.nawak-ob .opts-featured,.nawak-ob .opts-daerah{grid-template-columns:1fr}
+.nawak-ob .opts .opt:first-child{grid-column:auto}
+.nawak-ob .opts-featured .opt,.nawak-ob .opts-daerah .opt{grid-column:1/-1}
+.nawak-ob .opt{position:relative;min-width:0;overflow-wrap:break-word}
+.nawak-ob .opt-text{min-width:0;overflow-wrap:break-word}
+.nawak-ob .opt-text b,.nawak-ob .opt-text small{overflow-wrap:break-word}
+.nawak-ob .opt .badge{border-radius:12px;padding:0 6px;min-width:40px}
+.nawak-ob .opt-check{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--on);display:grid;place-items:center;flex:0 0 auto}
+.nawak-ob .lang-group-head{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px;color:#ffffffd9;font-size:13px;font-weight:800;letter-spacing:.02em}
+.nawak-ob .lang-group-count{background:#ffffff14;color:#ffffffb3;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800}
+.nawak-ob .sheet .nawak-pers-root.is-embedded{padding:2px 0 0}
+.nawak-ob .sheet .pers-toast{display:none}

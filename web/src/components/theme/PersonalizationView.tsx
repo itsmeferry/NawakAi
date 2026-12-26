@@ -24,6 +24,8 @@ export interface PersonalizationViewProps {
   onSurfaceChange?: (surface: SurfaceStyle) => void;
   /** Set true when mounted inside an app shell that already renders a top header */
   hideHeader?: boolean;
+  /** Set true to omit Interaksi & Tata Letak (mis. di Onboarding) */
+  hideInteraction?: boolean;
   haptics?: boolean;
   reducedMotion?: boolean;
   splitCompanion?: boolean;
@@ -58,6 +60,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   onModeChange,
   onSurfaceChange,
   hideHeader = false,
+  hideInteraction = false,
   haptics: hapticsProp,
   reducedMotion: reducedMotionProp,
   splitCompanion: splitCompanionProp,
@@ -464,6 +467,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
           </div>
         </section>
 
+        {!hideInteraction && (<>
         <div className="pers-sec-head"><span className="pers-sec-label">Interaksi &amp; Tata Letak</span></div>
         <div className="pers-group">
           <div className={`pers-row ${haptics ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setHaptics(!haptics)}>
@@ -530,6 +534,8 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
             <span className={`pers-switch ${sendOnEnter ? 'on' : ''}`} />
           </div>
         </div>
+
+        </>)}
 
         {toast && <div className="pers-toast">{toast}</div>}
       </div>
