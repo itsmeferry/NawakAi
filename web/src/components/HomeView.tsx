@@ -13,10 +13,12 @@ import { motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import type { StudioProjectStatus } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
+import { UserAvatar } from './UserAvatar';
 
 export const HomeView: React.FC = () => {
   const {
     onboarding,
+    activeUserProfile,
     activeLanguage,
     reducedMotion,
     setDrawerOpen,
@@ -181,16 +183,15 @@ export const HomeView: React.FC = () => {
               type="button"
               onClick={() => navigate('profile')}
               aria-label={t.openProfile}
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
-              }}
-              className={`w-10 h-10 rounded-full text-xs font-bold inline-flex items-center justify-center m3-pressable ${
+              className={`w-10 h-10 rounded-full inline-flex items-center justify-center overflow-hidden m3-pressable touch-manipulation ${
                 headerVisible ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
             >
-              {greetingName[0].toUpperCase()}
+              <UserAvatar
+                name={activeUserProfile?.displayName || greetingName}
+                avatarPreset={activeUserProfile?.avatarPreset}
+                size={40}
+              />
             </button>
           </div>
         </div>

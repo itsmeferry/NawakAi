@@ -7,7 +7,7 @@
  * ============================================================================ */
 
 .nawak-pers-root {
-  --pers-font: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --pers-font: var(--font-sans, "DM Sans", system-ui, -apple-system, sans-serif);
   --pers-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --pers-emph: cubic-bezier(0.2, 0, 0, 1);
 
@@ -185,7 +185,8 @@
   transition: border-color 0.24s var(--pers-emph);
 }
 .nawak-pers-root .pers-mode-btn.active .pers-mode-phone {
-  border-color: var(--pers-primary);
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--md-primary-container, var(--pers-s3));
 }
 .nawak-pers-root .pers-mode-phone.sys { grid-template-columns: 1fr 1fr; }
 .nawak-pers-root .pers-mp-light {
@@ -359,16 +360,22 @@
   border-radius: 22px;
   padding: 12px;
   background: var(--pers-s2);
-  border: 2px solid transparent;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
   display: flex;
   flex-direction: column;
   gap: 9px;
-  transition: transform 0.2s var(--pers-spring), border-color 0.22s var(--pers-emph), background 0.22s var(--pers-emph);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 0.16s var(--pers-spring), background-color 0.18s var(--pers-emph);
 }
-.nawak-pers-root .pers-pal-card:active { transform: scale(0.96); }
+.nawak-pers-root .pers-pal-card:active { transform: scale(0.97); }
 .nawak-pers-root .pers-pal-card.active {
-  border-color: var(--pc-ring);
-  background: var(--pers-s3);
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: var(--md-primary-container, var(--pers-s3));
 }
 .nawak-pers-root .pers-pal-top {
   display: flex;
@@ -836,4 +843,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   animation: nawak-toast-in 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Typography & active contrast parity (v0.11.92) */
+.nawak-pers-root .pers-title-pill {
+  font-family: var(--font-display, "Plus Jakarta Sans", system-ui, sans-serif);
+}
+.nawak-pers-root .pers-pal-card.active .pers-pal-name {
+  color: var(--md-on-primary-container, var(--pers-t1));
+}
+.nawak-pers-root .pers-pal-card.active .pers-pal-sub {
+  color: rgba(var(--md-on-primary-container-rgb), 0.82);
 }

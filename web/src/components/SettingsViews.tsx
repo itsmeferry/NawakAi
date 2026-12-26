@@ -1969,16 +1969,14 @@ export const SettingsView: React.FC = () => {
                         selected
                           ? {
                               backgroundColor: 'var(--md-primary-container)',
-                              borderColor: 'var(--md-primary)',
                               color: 'var(--md-on-primary-container)',
                             }
                           : {
                               backgroundColor: 'var(--md-surface-container)',
-                              borderColor: 'var(--md-outline-variant)',
                               color: 'var(--md-on-surface)',
                             }
                       }
-                      className="p-3 rounded-2xl border text-left space-y-1 m3-transition m3-pressable touch-manipulation"
+                      className="p-3 rounded-2xl border-0 text-left space-y-1 m3-transition m3-pressable touch-manipulation"
                     >
                       <div className="text-xs font-semibold flex items-center justify-between gap-1.5">
                         <span className="truncate">{opt.title}</span>
@@ -2828,7 +2826,7 @@ export const SettingsView: React.FC = () => {
         ref={settingsScrollRef}
         className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz"
       >
-        <div className={`w-full max-w-6xl mx-auto px-4 sm:px-6 nawak-footer-pad ${mobileDetailOpen ? 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+70px)] md:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]' : 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]'}`}>
+        <div className={`w-full max-w-6xl mx-auto px-4 sm:px-6 nawak-footer-pad ${mobileDetailOpen ? 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+80px)] md:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]' : 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]'}`}>
           {inlineStatus && (
             <div
               role="status"

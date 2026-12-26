@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   ALL_COLOR_THEMES,
   OFFICIAL_NAWAKAI_COLOR_THEMES,
@@ -233,4 +233,31 @@ test('polish v0.11.91: Profil pakai DM Sans/Plus Jakarta, capsule tanpa border, 
   assert.ok(indexCss.includes('padding: 8px 16px') && indexCss.includes('translate3d(-50%, 8px, 0)'));
   assert.ok(!settings.includes('text-emerald-400 shrink-0') || !settings.includes('nawak-toast-pill inline-flex'));
   assert.ok(!hist.includes('nawak-toast-pill inline-flex'));
+});
+
+test('avatar v0.11.92: 8 WebP resmi, sync Home, Pilih Avatar & Suara flat solid, zero Inter', () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  const profCss = read('../styles/nawak-profile.css');
+  const persCss = read('../styles/nawak-personalization.css');
+  const voiceCss = read('../styles/nawakvoice-v14.css');
+  const profile = read('../components/profile/ProfileView.tsx');
+  const profileData = read('../components/profile/profileData.ts');
+  const home = read('../components/HomeView.tsx');
+  const userAvatar = read('../components/UserAvatar.tsx');
+  const settings = read('../components/SettingsViews.tsx');
+  const bannedMix = ['color', 'mix'].join('-') + '(';
+  assert.ok(!profCss.includes('"Inter"') && !persCss.includes('"Inter"'));
+  assert.ok(!profCss.includes(bannedMix) && !persCss.includes(bannedMix) && !voiceCss.includes(bannedMix));
+  assert.ok(!profile.includes('pf-av-check'));
+  assert.ok(userAvatar.includes('AVATAR_UPDATED_EVENT') && profileData.includes('nawak-avatar-updated') && home.includes('<UserAvatar'));
+  assert.ok(voiceCss.includes('border: 0 !important;') && voiceCss.includes('box-shadow: none !important;'));
+  assert.ok(settings.includes('border-0 text-left space-y-1'));
+  const files = [
+    '01_happy_squish.webp', '04_cheeky_wink.webp', '14_curious_up_peek.webp', '18_excited_diagonal_jump.webp',
+    '15_proud_steady.webp', '27_blissful_smile.webp', '12_relaxed_puddle.webp', '22_aha_alert.webp'
+  ];
+  for (const f of files) {
+    assert.ok(profileData.includes(`/assets/nawakai/avatars/${f}`), f);
+    assert.ok(existsSync(new URL(`../../public/assets/nawakai/avatars/${f}`, import.meta.url)), f);
+  }
 });

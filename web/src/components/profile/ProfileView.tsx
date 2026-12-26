@@ -4,7 +4,7 @@ import '../../styles/nawak-profile.css';
 import {
   COUNTRIES,
   MASCOT_EXPRS,
-  MASCOT_SRC,
+  getMascotExprItem,
   evalPasswordStrength,
   formatLocalGroups,
   initialsOf,
@@ -16,6 +16,7 @@ import { clearPin, isPinSet, loadAppLock, setBiometricEnabled, setPin, verifyPin
 import { useApp } from '../../state/AppContext';
 import { Eye, EyeOff } from 'lucide-react';
 import { PasswordStrengthCard } from '../PasswordStrengthCard';
+import { broadcastAvatarPreset } from '../UserAvatar';
 
 export interface ProfileViewProps {
   initialName?: string;
@@ -102,34 +103,16 @@ const BackChevron = () => (
 );
 
 const MascotAvatar: React.FC<{ exprKey: string }> = ({ exprKey }) => {
-  const ex = MASCOT_EXPRS.find((e) => e.key === exprKey) ?? MASCOT_EXPRS[0];
+  const ex = getMascotExprItem(exprKey);
   return (
     <div className="pf-av-mascot">
-      <div
-        className="pf-av-mascot-inner"
-        style={{ '--m-rot': ex.rot, '--m-sc': ex.sc } as React.CSSProperties}
-      >
-        <img src={MASCOT_SRC} alt="Maskot NawakAi" />
-        <svg viewBox="0 0 637 450" aria-hidden="true">
-          <rect
-            fill="#1B2436"
-            x="105"
-            y="57"
-            width="143"
-            height="343"
-            rx="71"
-            style={{ transform: ex.tL }}
-          />
-          <rect
-            fill="#1B2436"
-            x="381"
-            y="57"
-            width="140"
-            height="343"
-            rx="70"
-            style={{ transform: ex.tR }}
-          />
-        </svg>
+      <div className="pf-av-mascot-inner">
+        <img
+          src={ex.src}
+          alt={`Maskot NawakAi ${ex.label}`}
+          decoding="async"
+          draggable={false}
+        />
       </div>
     </div>
   );
@@ -187,11 +170,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
 
-  useEffect(()=>{ if(initialAvatarPreset){ const nextMode: AvatarMode = initialAvatarPreset==='initials' ? 'initials' : 'mascot'; setAvMode(nextMode); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(initialAvatarPreset.slice(7)); try{ window.localStorage.setItem('nawakai_avatar_preset_local', initialAvatarPreset); }catch{} } else { setAvMode('mascot'); } },[initialAvatarPreset]);
+  useEffect(()=>{ if(initialAvatarPreset){ const nextMode: AvatarMode = initialAvatarPreset==='initials' ? 'initials' : 'mascot'; setAvMode(nextMode); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(initialAvatarPreset.slice(7)); broadcastAvatarPreset(initialAvatarPreset); } },[initialAvatarPreset]);
   useEffect(()=>{ setName(initialName); setDraftName(initialName); },[initialName]);
   useEffect(()=>{ if(initialPhone) setSavedPhone(initialPhone); },[initialPhone]);
   const openAvatarSheet=()=>{ setDraftAvMode(avMode); setDraftAvExpr(avExpr); setSheet('avatar'); };
-  const saveAvatar=async()=>{ const preset=draftAvMode==='initials'?'initials':`mascot:${draftAvExpr}`; setAvMode(draftAvMode); setAvExpr(draftAvExpr); try{ window.localStorage.setItem('nawakai_avatar_preset_local',preset);}catch{} setSheet(null); const res=await onAvatarChange?.(preset); if(res && !res.ok){ showToast(res.error||'Perubahan disimpan di perangkat. Sinkronisasi cloud belum berhasil.'); } else { showToast('Avatar berhasil diperbarui'); } };
+  const saveAvatar=async()=>{ const preset=draftAvMode==='initials'?'initials':`mascot:${draftAvExpr}`; setAvMode(draftAvMode); setAvExpr(draftAvExpr); broadcastAvatarPreset(preset); setSheet(null); const res=await onAvatarChange?.(preset); if(res && !res.ok){ showToast(res.error||'Perubahan disimpan di perangkat. Sinkronisasi cloud belum berhasil.'); } else { showToast('Avatar berhasil diperbarui'); } };
   const country = useMemo(
     () => COUNTRIES.find((c) => c.code === phoneCC) ?? COUNTRIES[0],
     [phoneCC],
@@ -620,7 +603,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     >
                       <span className="pf-av-mini"><MascotAvatar exprKey={ex.key} /></span>
                       <span className="pf-av-lbl">{ex.label}</span>
-                      {draftAvExpr === ex.key && <span className="pf-av-check"><CheckSvg sm /></span>}
+
                     </button>
                   ))}
                 </div>

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.93-beta] - 2026-12-26 (Build 126)
+
+### Ditingkatkan (Avatar Maskot Resmi, Sinkronisasi Home & Audit Settings)
+- **Bottom Sheet Pilih Avatar flat solid & DM Sans:** menghapus border tipis dan badge centang bulat (`.pf-av-check`) pada pilihan ekspresi aktif di modal **Pilih Avatar**, mengganti indikator aktif dengan fill tonal solid `var(--md-primary-container)`, serta menyamakan font sheet ke `var(--font-sans)` (`"DM Sans"`) & `var(--font-display)` (`"Plus Jakarta Sans"`) tanpa `"Inter"`.
+- **8 ekspresi maskot resmi dari pack Drive:** menambahkan 8 aset WebP transparan resmi (`256×256`, ~40 KB total) dari `NawakAi_Mascot_Complete_Pack.zip` ke `web/public/assets/nawakai/avatars/` dan memetakan seluruh 8 ekspresi (`Ramah`, `Ceria`, `Penasaran`, `Antusias`, `Sigap`, `Hangat`, `Santai`, `Aha!`) agar jelas berbeda dengan latar lingkaran dinamis mengikuti tema aktif.
+- **Sinkronisasi avatar global ke Home:** menambahkan `UserAvatar.tsx` sebagai sumber kebenaran tunggal (`localStorage` + event `nawak-avatar-updated` + `activeUserProfile.avatarPreset`) dan memasangnya pada tombol avatar kanan atas di **Home** sehingga langsung menampilkan maskot aktif tanpa perlu reload manual.
+- **Audit Global Settings & Suara & Audio:** menghapus border/ring/shadow tipis pada kartu aktif **Suara & Audio** (`Model & Mesin Suara`, `Thinking Level`, `Gaya Bicara`, `Pilihan Suara`, `Aktivasi Suara`), kartu **Strategi Routing**, serta kartu palet aktif di `nawak-personalization.css`; menghapus `"Inter"` di `nawak-personalization.css`; serta menambah ruang napas di bawah pill header detail Settings mobile (`+80px`).
+
 ## [0.11.92-beta] - 2026-12-26 (Build 125)
 
 ### Ditambahkan (Fase 3 Loop Belajar Backtest)

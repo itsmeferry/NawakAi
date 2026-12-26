@@ -1149,13 +1149,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!bundle || !entryUserId) {
         // Mode lokal: avatar tetap persist di localStorage per perangkat.
         if (patch.avatarPreset !== undefined) {
-          try { window.localStorage.setItem('nawakai_avatar_preset_local', patch.avatarPreset ?? ''); } catch {}
+          try {
+            window.localStorage.setItem('nawakai_avatar_preset_local', patch.avatarPreset ?? '');
+            window.dispatchEvent(new CustomEvent('nawak-avatar-updated', { detail: patch.avatarPreset ?? null }));
+          } catch {}
           setProfileDoc((prev) => prev ? { ...prev, avatarPreset: patch.avatarPreset ?? null } : prev);
           return { ok: true };
         }
         return { ok: false, error: 'Mode lokal: belum terhubung ke Firebase.' };
       }
       const prevDoc = profileDoc;
+      if (patch.avatarPreset !== undefined) {
+        try {
+          window.localStorage.setItem('nawakai_avatar_preset_local', patch.avatarPreset ?? '');
+          window.dispatchEvent(new CustomEvent('nawak-avatar-updated', { detail: patch.avatarPreset ?? null }));
+        } catch {}
+      }
       if (prevDoc) {
         // Optimistic update (rollback di catch bila Firestore menolak)
         setProfileDoc({
