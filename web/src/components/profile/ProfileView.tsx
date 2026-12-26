@@ -5,8 +5,6 @@ import {
   COUNTRIES,
   MASCOT_EXPRS,
   MASCOT_SRC,
-  NATIONAL_LANGS,
-  REGIONAL_LANGS,
   evalPasswordStrength,
   formatLocalGroups,
   initialsOf,
@@ -65,26 +63,6 @@ const CheckSvg = ({ sm = false }: { sm?: boolean }) => (
     strokeLinejoin="round"
   >
     <path d="M20 6L9 17l-5-5" />
-  </svg>
-);
-
-const SmartLangIcon = () => (
-  <svg
-    width="23"
-    height="23"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="m5 8 6 6" />
-    <path d="m4 14 6-6 2-3" />
-    <path d="M2 5h12" />
-    <path d="M7 2h1" />
-    <path d="m22 22-5-10-5 10" />
-    <path d="M14 18h6" />
   </svg>
 );
 
@@ -171,8 +149,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onAvatarChange,
   initialAgeGroup,
   onAgeChange,
-  initialLanguage,
-  onLanguageChange,
   initialPhone,
   onPhoneChange,
   onChangePassword,
@@ -199,8 +175,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [pinDraft, setPinDraft] = useState('');
 
   const [ageKey, setAgeKey] = useState<AgeGroup>(initialAgeGroup==='under_18'?'under18':'adult');
-  const [langName, setLangName] = useState('Pintar');
-  const [langShort, setLangShort] = useState('Pintar');
 
   const [phoneCC, setPhoneCC] = useState('+62');
   const [countryQuery, setCountryQuery] = useState('');
@@ -243,7 +217,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   // Back hierarkis satu tingkat: sheet -> tutup sheet; sub-screen
-  // (detail/security/lang) -> menu Profil; menu -> route sebelumnya
+  // (detail/security) -> menu Profil; menu -> route sebelumnya
   // (ditangani goBack AppContext, interceptor tidak mengambilnya).
   useEffect(() => {
     if (!sheet && screen === 'menu') return;
@@ -269,13 +243,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [sheet]);
 
-  const handlePickLang = (nextName: string, nextShort: string) => {
-    setLangName(nextName);
-    setLangShort(nextShort);
-    onLanguageChange?.(nextName, nextShort);
-    showToast(`Bahasa diubah ke ${nextName}`);
-  };
-
   const handleSaveName = () => {
     const cleaned = draftName.trim();
     if (!cleaned) return;
@@ -300,7 +267,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   return (
-    <main className="nawak-profile-root">
+    <main className={`nawak-profile-root${sheet ? ' has-sheet' : ''}`}>
+      <div className="pf-page-content">
       {/* SCREEN 1: PROFIL */}
       <section className={`pf-screen ${screen === 'menu' ? 'active' : ''}`} id="screenMenu">
         <header className="pf-topbar">
@@ -389,17 +357,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </span>
           </div>
 
-          <button type="button" className="pf-row" onClick={() => setScreen('lang')}>
-            <span className="pf-row-ic"><SmartLangIcon /></span>
-            <span className="pf-row-body">
-              <span className="pf-row-title">Bahasa</span>
-              <span className="pf-row-sub">Bahasa pintar, daerah &amp; negara</span>
-            </span>
-            <span className="pf-row-end">
-              <span className="pf-val-pill">{langShort}</span>
-              <ChevronRight />
-            </span>
-          </button>
         </div>
 
         <div className="pf-sec-label">Sesi</div>
@@ -580,78 +537,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
-      {/* SCREEN 4: BAHASA PINTAR & TAMPILAN (Bahasa Daerah di atas Bahasa Negara, kode 2 huruf) */}
-      <section className={`pf-screen ${screen === 'lang' ? 'active' : ''}`} id="screenLang">
-        <header className="pf-topbar">
-          <button type="button" className="pf-icon-pill" aria-label="Kembali ke Profil" onClick={() => setScreen('menu')}>
-            <BackChevron />
-          </button>
-          <div className="pf-title-pill">Bahasa Pintar &amp; Tampilan</div>
-          <div aria-hidden="true" />
-        </header>
-
-        <div className="pf-lang-head">
-          <div>
-            <h2>Bahasa Pintar &amp; Tampilan</h2>
-            <p>Pilih bahasa antarmuka dan pengenalan suara</p>
-          </div>
-          <span className="pf-val-pill">{1 + REGIONAL_LANGS.length + NATIONAL_LANGS.length} Bahasa</span>
-        </div>
-
-        <button
-          type="button"
-          className={`pf-smart-card ${langName === 'Pintar' ? 'active' : ''}`}
-          onClick={() => handlePickLang('Pintar', 'Pintar')}
-        >
-          <span className="pf-smart-ic"><SmartLangIcon /></span>
-          <span className="pf-row-body">
-            <span className="pf-smart-title-row">
-              <span className="pf-smart-title">Bahasa Pintar</span>
-              <span className="pf-smart-pill">Smart Language</span>
-            </span>
-            <span className="pf-row-sub">Otomatis mendeteksi bahasa perangkat dan menyesuaikan.</span>
-          </span>
-          {langName === 'Pintar' ? <span className="pf-ck"><CheckSvg /></span> : <span className="pf-ck-ring" />}
-        </button>
-
-        <div className="pf-sec-label">Bahasa Daerah ({REGIONAL_LANGS.length})</div>
-        <div className="pf-group">
-          {REGIONAL_LANGS.map((l) => (
-            <button
-              key={l.code}
-              type="button"
-              className={`pf-row ${langName === l.name ? 'lang-active' : ''}`}
-              onClick={() => handlePickLang(l.name, l.short)}
-            >
-              <span className="pf-lang-badge regional">{l.code}</span>
-              <span className="pf-row-body">
-                <span className="pf-row-title">{l.name}</span>
-                <span className="pf-row-sub">{l.sub}</span>
-              </span>
-              <span className="pf-row-end">{langName === l.name && <span className="pf-ck"><CheckSvg /></span>}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="pf-sec-label">Bahasa Negara ({NATIONAL_LANGS.length})</div>
-        <div className="pf-group">
-          {NATIONAL_LANGS.map((l) => (
-            <button
-              key={l.code}
-              type="button"
-              className={`pf-row ${langName === l.name ? 'lang-active' : ''}`}
-              onClick={() => handlePickLang(l.name, l.short)}
-            >
-              <span className="pf-lang-badge">{l.code}</span>
-              <span className="pf-row-body">
-                <span className="pf-row-title">{l.name}</span>
-                <span className="pf-row-sub">{l.sub}</span>
-              </span>
-              <span className="pf-row-end">{langName === l.name && <span className="pf-ck"><CheckSvg /></span>}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      </div>
 
       {/* POPUP / BOTTOM SHEETS: portal ke document.body agar .pf-scrim
           di luar ancestor overflow/transform root profil, sehingga

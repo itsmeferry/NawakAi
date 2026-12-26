@@ -552,3 +552,22 @@ a:active,
   .nawak-pin-dot-filled { animation: none !important; }
 }
 :root[data-reduced-motion="true"] .nawak-pin-dot-filled { animation: none !important; }
+
+/* === Global Smoothness & Anti-Lag (Android WebView 60fps) === */
+button, a, [role="button"], .nav-item, .pf-row {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:active, [role="button"]:active, .nav-item:active {
+  transform: scale(0.97);
+  transition: transform 90ms cubic-bezier(0.2, 0, 0, 1);
+}
+.overflow-y-auto, [data-scroll-container="true"] {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.nawak-nav-pill {
+  transition: background-color 160ms ease,
+              color 160ms ease,
+              transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
