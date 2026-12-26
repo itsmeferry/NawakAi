@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {
   ONBOARDING_PAGES, ONBOARDING_PALETTES, isOfficialPalette, isValidPalette,
@@ -42,4 +43,19 @@ test('replay tidak mengubah status akun', () => {
 test('setup bahasa -> warna -> selesai', () => {
   assert.equal(nextSetupStep('language'), 'colour');
   assert.equal(nextSetupStep('colour'), null);
+});
+
+test('setup: bahasa berkelompok + Palet Warna reuse Personalisasi & Tema', () => {
+  const flow = readFileSync(new URL('../components/OnboardingFlow.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../components/nawak-onboarding.css', import.meta.url), 'utf8');
+  assert.ok(flow.includes('PersonalizationView'));
+  assert.ok(flow.includes('hideHeader={true}'));
+  assert.ok(flow.includes('hideInteraction={true}'));
+  assert.ok(!flow.includes('PaletteSelectionCards'));
+  assert.ok(flow.indexOf('Bahasa Daerah') < flow.indexOf('Bahasa Negara'));
+  assert.ok(!flow.includes('className="tick"'));
+  assert.ok(!flow.includes('className="dot"'));
+  assert.ok(css.includes('background:rgba(0, 0, 0, 0.34)'));
+  assert.ok(css.includes('padding-bottom:calc(112px + env(safe-area-inset-bottom, 0px))'));
+  assert.ok(css.includes('.opt-check'));
 });

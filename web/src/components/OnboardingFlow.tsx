@@ -6,8 +6,9 @@
  * maskot bentuk asli + mata vektor morph spring natural (kedip
  * organik, gaze wander, antisipasi, lompat gembira), bubble
  * permintaan natural di atas kepala maskot, lalu setup HANYA
- * bahasa + warna (kartu Official Burgundy via PaletteSelectionCards
- * langkah 2), maskot mengintip dari balik sheet.
+ * bahasa (Bahasa Pintar AUTO, Bahasa Daerah di atas Bahasa Negara)
+ * + warna (reuse PersonalizationView hideHeader, tanpa Interaksi &
+ * Tata Letak), maskot mengintip dari balik sheet.
  * Selesai/Lewati -> completeOnboarding (gerbang replace ke Beranda;
  * replay tidak menurunkan status akun).
  */
@@ -27,7 +28,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { LANGUAGE_OPTIONS } from '../utils/i18n';
 import type { AppColorThemeId, LanguageCode } from '../types/nawakai';
-import { PaletteSelectionCards } from './PaletteSelectionCards';
+import { PersonalizationView } from './theme/PersonalizationView';
 import { hexToRgba, mixHex } from './theme/paletteData';
 import {
   ONBOARDING_IMAGE_RESULT,
@@ -363,7 +364,8 @@ const T = {
 
 export const OnboardingFlow: React.FC = () => {
   const {
-    onboarding, setLanguage, setAppColorTheme, completeOnboarding, isReplayOnboarding, registerBackInterceptor,
+    onboarding, settings, updateSettings, setLanguage, setAppColorTheme,
+    setThemeMode, setSurfaceStyle, completeOnboarding, isReplayOnboarding, registerBackInterceptor,
   } = useApp();
   const [phase, setPhase] = useState<'show' | 'setup'>('show');
   const [page, setPage] = useState(0);
@@ -375,13 +377,22 @@ export const OnboardingFlow: React.FC = () => {
       : onboarding.appColorTheme
   );
   const [setupExprs, setSetupExprs] = useState<string[]>(['happy', 'joyful', 'blissful']);
+  const [seedHex, setSeedHex] = useState(settings.dynamicSeedHex || '#2563EB');
   const vpRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const drag = useRef({ on: false, startX: 0, startTx: 0, tx: 0, vel: 0, lastX: 0, lastT: 0 });
   const pageRef = useRef(page);
   pageRef.current = page;
 
-  const vars = PALETTE_VARS[paletteId] || PALETTE_VARS.burgundy_klasik;
+  const baseVars = PALETTE_VARS[paletteId] || PALETTE_VARS.burgundy_klasik;
+  // Material You: seed live mewarnai gradasi latar, tombol, dan maskot.
+  const vars = paletteId === 'material_you'
+    ? {
+        g: [mixHex(seedHex, '#000000', 0.22), mixHex(seedHex, '#000000', 0.52), seedHex] as [string, string, string],
+        accent: mixHex(seedHex, '#ffffff', 0.45),
+        on: mixHex(seedHex, '#000000', 0.2),
+      }
+    : baseVars;
   const t = T[lang === 'en' ? 'en' : lang === 'ms' ? 'ms' : 'id'];
 
   /* Track spring + timecode video, persis preview. */
@@ -443,11 +454,37 @@ export const OnboardingFlow: React.FC = () => {
     setSetupExprs(['blissful', 'joyful', 'happy']);
     completeOnboarding();
   };
-  const pickPalette = (id: AppColorThemeId) => {
-    setPaletteId(id);
-    setAppColorTheme(id);
+  const pickPalette = (id: string, seed?: string) => {
+    const nextId = id as AppColorThemeId;
+    setPaletteId(nextId);
+    setAppColorTheme(nextId);
+    if (seed) setSeedHex(seed);
+    updateSettings({
+      dynamicColorPreview: nextId === 'material_you',
+      ...(seed ? { dynamicSeedHex: seed } : {}),
+    });
     setSetupExprs(['excited', 'joyful', 'blissful']);
   };
+  const autoLang = LANGUAGE_OPTIONS.find((l) => l.code === 'auto');
+  const daerahLangs = LANGUAGE_OPTIONS.filter((l) => l.code === 'jv');
+  const negaraLangs = LANGUAGE_OPTIONS.filter((l) => l.code !== 'auto' && l.code !== 'jv');
+  const renderLangOpt = (l: (typeof LANGUAGE_OPTIONS)[number], featured = false) => (
+    <button
+      key={l.code}
+      type="button"
+      aria-pressed={l.code === lang}
+      className={`opt${featured ? ' opt-featured' : ''}${l.code === lang ? ' on' : ''}`}
+      onClick={() => pickLang(l.code)}
+    >
+      <span className="badge">{l.badge}</span>
+      <span className="opt-text"><b>{l.name}</b><small>{featured ? l.regionHint : l.nativeName}</small></span>
+      {l.code === lang && (
+        <span className="opt-check" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+        </span>
+      )}
+    </button>
+  );
   const pickLang = (code: LanguageCode) => {
     setLang(code);
     setLanguage(code);
@@ -538,7 +575,7 @@ export const OnboardingFlow: React.FC = () => {
       ) : (
         <section id="setup" style={{ flex: 1, flexDirection: 'column', minHeight: 0 }}>
           <div className="hero">
-            <h1>{t.hero}<span className="dot" /></h1>
+            <h1>{t.hero}</h1>
             <div className="peekwrap">
               <Mascot pose="m-setup" tilt={12} exprs={setupExprs} active />
             </div>
@@ -551,29 +588,30 @@ export const OnboardingFlow: React.FC = () => {
               <div className="step show">
                 <h2>{t.langH}</h2>
                 <p className="sub">{t.langSub}</p>
-                <div className="opts">
-                  {LANGUAGE_OPTIONS.map((l) => (
-                    <button
-                      key={l.code}
-                      type="button"
-                      className={`opt${l.code === lang ? ' on' : ''}`}
-                      onClick={() => pickLang(l.code)}
-                    >
-                      <span className="badge">{l.badge}</span>
-                      <span style={{ minWidth: 0 }}><b>{l.name}</b><small>{l.nativeName}</small></span>
-                      <span className="tick">{l.code === lang ? '✓' : ''}</span>
-                    </button>
-                  ))}
+                {autoLang && <div className="opts opts-featured">{renderLangOpt(autoLang, true)}</div>}
+                <div className="lang-group-head">
+                  <span>Bahasa Daerah</span><span className="lang-group-count">{daerahLangs.length}</span>
                 </div>
+                <div className="opts opts-daerah">{daerahLangs.map((l) => renderLangOpt(l))}</div>
+                <div className="lang-group-head">
+                  <span>Bahasa Negara</span><span className="lang-group-count">{negaraLangs.length}</span>
+                </div>
+                <div className="opts">{negaraLangs.map((l) => renderLangOpt(l))}</div>
               </div>
             ) : (
               <div className="step show">
                 <h2>{t.colH}</h2>
                 <p className="sub">{t.colSub}</p>
-                <PaletteSelectionCards
-                  selectedId={paletteId}
-                  onSelect={pickPalette}
-                  isEn={lang === 'en'}
+                <PersonalizationView
+                  hideHeader={true}
+                  hideInteraction={true}
+                  initialThemeId={paletteId}
+                  initialMode={onboarding.themeMode}
+                  initialSurface={onboarding.surfaceStyle}
+                  initialSeedHex={seedHex}
+                  onThemeChange={pickPalette}
+                  onModeChange={setThemeMode}
+                  onSurfaceChange={setSurfaceStyle}
                 />
               </div>
             )}
