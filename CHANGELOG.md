@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.96-beta] - 2026-12-27 (Build 129)
+
+### Ditingkatkan (Template 7 Skill & Popup Profil Halus)
+- **Template prompt 7 skill katalog (PR #142):** mengisi template untuk Nawak Clone, Poster & Visual Concept, Android Compose Scaffolder, Table & KPI Structurer, Voice-to-Workflow Router, dan Accessible Audio Summary, serta menghubungkan Structured Document Drafter ke template draf dokumen — kini ke-14 skill katalog punya template prompt terkurasi yang terverifikasi backtest.
+- **Popup/bottom sheet Profil lebih ramping & halus (PR #143):** skala font popup diperkecil dan dirapikan, baris aktif Pilih Negara menjadi tonal lembut senada palet aktif tanpa border tipis maupun checklist, serta transisi spring Material 3 dan feel sentuh taktil pada seluruh sheet.
+
 ## [0.11.95-beta] - 2026-12-26 (Build 128)
 
 ### Ditingkatkan (Bottom Sheet Pilih Negara & Backtest Skill)
