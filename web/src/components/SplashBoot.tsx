@@ -383,13 +383,17 @@ export const SplashBoot: React.FC = () => {
   authResolvedRef.current = isAuthResolved;
   const watchdogDismissedRef = useRef(false);
   const watchdogRef = useRef<ReturnType<typeof attachSplashWatchdog> | null>(null);
+  // Jam splash di ref LUAR effect: re-run effect (dependency/auth) tidak
+  // pernah me-reset timeline, animasi mata berjalan 1x monotonik.
+  const startWallRef = useRef<number | null>(null);
+  const lastElapsedRef = useRef(0);
   // Transform awal = rumus cover yang sama dengan render(0), dihitung dari
   // viewport + ukuran maskot CSS clamp(58px,19.5vw,92px) aspect 1129/1080,
   // supaya tidak ada loncatan scale(12) -> introScale di paint pertama.
   const initialMascotTransform = (() => {
     if (reducedMotion || typeof window === 'undefined') return undefined;
     const w = Math.min(92, Math.max(58, window.innerWidth * 0.195));
-    const scale = introCoverScale(window.innerWidth, window.innerHeight, w, (w * 1080) / 1129);
+    const scale = introCoverScale(window.innerWidth, window.innerHeight, w, (w * 1080) / 1129) * 0.82;
     return `translate3d(0,0,0) scale(${scale.toFixed(4)})`;
   })();
 
@@ -442,19 +446,22 @@ export const SplashBoot: React.FC = () => {
       const h = mascot.offsetHeight || 70.8;
       const marginL = parseFloat(window.getComputedStyle(wordmark).marginLeft) || 12;
       const wmW = wordmark.offsetWidth || 138;
-      introScale = introCoverScale(root.clientWidth, root.clientHeight, w, h);
+      // 0.82: kedua mata utuh + ruang seimbang di 20:9, tidak terpotong.
+      introScale = introCoverScale(root.clientWidth, root.clientHeight, w, h) * 0.82;
       cx = (wmW + marginL) / 2;
     };
     measure();
     window.addEventListener('resize', measure, { passive: true });
     // Jam dinding, bukan performance.now/rAF: sesudah dibekukan di
     // background, elapsed mengejar waktu nyata (lihat splashElapsedMs).
-    const startWall = Date.now();
-    let lastElapsed = 0;
+    if (startWallRef.current === null) startWallRef.current = Date.now();
     const elapsedNow = () => {
-      // Monotonik: jam sistem mundur tidak mengulang animasi.
-      lastElapsed = Math.max(lastElapsed, splashElapsedMs(startWall, Date.now()));
-      return lastElapsed;
+      // Monotonik: jam sistem mundur / effect re-run tidak mengulang animasi.
+      lastElapsedRef.current = Math.max(
+        lastElapsedRef.current,
+        splashElapsedMs(startWallRef.current as number, Date.now())
+      );
+      return lastElapsedRef.current;
     };
 
     // Cache spans wordmark 1x di luar loop frame (bukan querySelectorAll/frame).
@@ -478,7 +485,9 @@ export const SplashBoot: React.FC = () => {
       const zoomK = easeInOutCubic(clamp01((elapsed - 2050) / 850));
       const sc = lerp(introScale, 1, zoomK);
       const slideK = smootherstep((elapsed - 5250) / 480);
-      const tx = lerp(cx, 0, slideK) * zoomK;
+      // wordmark-actor tetap memakan ruang flex kanan saat opacity 0,
+      // jadi offset cx dibutuhkan agar maskot tepat di tengah layar.
+      const tx = lerp(cx, 0, slideK);
       let ty = 0;
       let rot = 0;
       if (elapsed < 650) {
@@ -599,7 +608,7 @@ export const SplashBoot: React.FC = () => {
       if (checkExit()) return;
     raf = window.requestAnimationFrame(frame);
     };
-    render(0);
+    render(elapsedNow());
     raf = window.requestAnimationFrame(frame);
 
     // Kembali dari background/bfcache: timer & rAF mungkin dibekukan,
@@ -624,7 +633,7 @@ export const SplashBoot: React.FC = () => {
     // rAF berhenti total pun timer ini tetap melepas splash. Tap-skip
     // >=2500ms lewat helper yang sama, tidak dikunci authResolved.
     const watchdog = attachSplashWatchdog({
-      startMs: startWall,
+      startMs: startWallRef.current as number,
       hardTimeoutMs: splashWatchdogMs(reducedMotion),
       tapSkipAfterMs: reducedMotion ? 0 : undefined,
       onForceExit: () => {
