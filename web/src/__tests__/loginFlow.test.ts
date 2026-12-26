@@ -94,3 +94,26 @@ describe('parity Login v4: 8 sapaan + dot aksen',()=>{
    assert.ok(view.includes("import './nawak-login.css';"));
  });
 });
+
+describe('form reset / lupa kata sandi',()=>{
+ const view=readFileSync(new URL('../components/LoginView.tsx',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../components/nawak-login.css',import.meta.url),'utf8');
+ it('entry Lupa kata sandi jelas di form Masuk membuka view reset',()=>{
+   assert.ok(view.includes("useState<'choices' | 'form' | 'reset'>"));
+   assert.ok(view.includes('className="nawak-login__forgot"'));
+   assert.ok(view.includes('onClick={openReset}'));
+   assert.ok(css.includes('.nawak-login__forgot{'));
+ });
+ it('view reset: email prefilled, kirim tautan, sukses cek inbox, cooldown 30, kembali Log in',()=>{
+   assert.ok(view.includes('<h2>Lupa kata sandi</h2>'));
+   assert.ok(view.includes('id="reset-email"'));
+   assert.ok(view.includes('Kirim tautan reset'));
+   assert.ok(view.includes('Cek kotak masukmu'));
+   assert.ok(view.includes('Kirim ulang tautan reset (${resetCooldown}s)'));
+   assert.ok(view.includes('setResetCooldown(30)'));
+   assert.ok(view.includes('Kembali ke Log in'));
+   assert.ok(view.includes("viewRef.current === 'reset'"));
+   assert.ok(css.includes('.nawak-login__reset-ok{'));
+   assert.ok(!css.includes('color-mix('));
+ });
+});

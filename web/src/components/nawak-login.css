@@ -79,3 +79,11 @@
 .nawak-login__sheet .nawak-login__inner{width:min(430px,100%)}
 .nawak-login__btn{min-height:54px}.nawak-login input{min-height:52px}
 @media(max-height:760px){.nawak-login__hero{min-height:28lvh;padding-top:calc(9lvh + env(safe-area-inset-top,0px))}.nawak-login.is-form-open .nawak-login__hero{min-height:17lvh;padding-top:calc(5lvh + env(safe-area-inset-top,0px))}}
+
+/* Form reset / lupa kata sandi — parity Login v4 */
+.nawak-login__forgot{display:block;margin:10px 2px 0 auto;background:none;border:0;color:var(--nawak-login-accent,#FF8FAB);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;padding:6px 2px}
+.nawak-login__reset-ok{display:flex;gap:12px;align-items:flex-start;background:#16161D;border:1px solid rgba(48,196,141,.35);border-radius:16px;padding:16px;margin-top:14px}
+.nawak-login__reset-ok svg{flex:0 0 auto;margin-top:2px}
+.nawak-login__reset-ok strong{color:#fff;font-size:1rem}
+.nawak-login__reset-ok p{margin:6px 0 0;color:#C9C9D6;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+.nawak-login__reset-ok b{color:#fff}

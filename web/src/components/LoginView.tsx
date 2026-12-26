@@ -159,7 +159,7 @@ export function LoginView({
   onCancelAddAccount?: () => void;
   onAccountAuthenticated?: (userId: string) => void;
 }) {
-  const [view, setView] = useState<'choices' | 'form'>('choices');
+  const [view, setView] = useState<'choices' | 'form' | 'reset'>('choices');
   const [mode, setMode] = useState<Mode>('daftar');
   const [nickname, setNickname] = useState('');
   const [username, setUsername] = useState('');
@@ -174,6 +174,7 @@ export function LoginView({
   const [suggChosen, setSuggChosen] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>(() => usernameSuggestions('', ''));
   const [resetCooldown, setResetCooldown] = useState(0);
+  const [resetSent, setResetSent] = useState(false);
   const [greetIdx, setGreetIdx] = useState(initialGreetingIndex);
   const [greetPop, setGreetPop] = useState(0);
   useEffect(() => {
@@ -181,7 +182,7 @@ export function LoginView({
     const t = window.setTimeout(() => setResetCooldown((v) => Math.max(0, v - 1)), 1000);
     return () => window.clearTimeout(t);
   }, [resetCooldown]);
-  const formOpen = view === 'form';
+  const formOpen = view !== 'choices';
   const { registerBackInterceptor } = useApp();
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -189,6 +190,10 @@ export function LoginView({
   useEffect(
     () =>
       registerBackInterceptor(() => {
+        if (viewRef.current === 'reset') {
+          setView('form');
+          return true;
+        }
         if (viewRef.current === 'form') {
           setView('choices');
           return true;
@@ -363,6 +368,19 @@ export function LoginView({
     if (next === 'daftar' && !username) randomUser(true);
   };
 
+  const openReset = () => {
+    setMode('masuk');
+    setMsg('');
+    setResetSent(false);
+    setView('reset');
+    setExpr('thinking', 1800);
+  };
+  const backToLogin = () => {
+    setMode('masuk');
+    setMsg('');
+    setView('form');
+  };
+
   async function google() {
     if (!client) { setMsg('Login belum diaktifkan: konfigurasi Firebase belum diisi.'); return; }
     setBusy(true);
@@ -381,7 +399,8 @@ export function LoginView({
     }
   }
 
-  async function forgotPassword() {
+  async function forgotPassword(e?: React.FormEvent) {
+    e?.preventDefault();
     if (resetCooldown > 0) { setMsg(`Tunggu ${resetCooldown} detik sebelum mengirim ulang tautan reset.`); return; }
     if (!client) { setMsg('Login belum diaktifkan: konfigurasi Firebase belum diisi.'); return; }
     const targetEmail = email.trim();
@@ -401,7 +420,8 @@ export function LoginView({
         return;
       }
       setResetCooldown(30);
-      setMsg('Bila email terdaftar, tautan reset kata sandi telah dikirim ke kotak masukmu.');
+      setResetSent(true);
+      setMsg('');
       setExpr('happy', 1800);
     } catch {
       setBusy(false);
@@ -510,6 +530,58 @@ export function LoginView({
                 Log in
               </button>
               <p className="nawak-login__msg" role="alert">{msg}</p>
+            </div>
+          ) : view === 'reset' ? (
+            <div className="nawak-login__view is-on">
+              <button type="button" className="nawak-login__back" aria-label="Kembali ke Log in" onClick={backToLogin}>
+                <span className="nawak-login__bic">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                </span>
+                Kembali
+              </button>
+              <h2>Lupa kata sandi</h2>
+              <p className="nawak-login__subtitle">Masukkan email akunmu, kami kirim tautan untuk membuat kata sandi baru.</p>
+              {resetSent ? (
+                <>
+                  <div className="nawak-login__reset-ok" role="status">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#30C48D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10" /><path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
+                    </svg>
+                    <div>
+                      <strong>Cek kotak masukmu</strong>
+                      <p>Bila <b>{email.trim()}</b> terdaftar, tautan reset kata sandi telah dikirim. Periksa juga folder spam/promosi, lalu buka tautannya untuk membuat kata sandi baru.</p>
+                    </div>
+                  </div>
+                  <p className="nawak-login__msg" role="alert">{msg}</p>
+                  <button type="button" className="nawak-login__btn primary" onClick={backToLogin}>
+                    Kembali ke Log in
+                  </button>
+                  <button type="button" className="nawak-login__switch" disabled={busy || resetCooldown > 0} onClick={() => void forgotPassword()} style={{ opacity: resetCooldown > 0 ? 0.45 : 0.85 }}>
+                    {resetCooldown > 0 ? `Kirim ulang tautan reset (${resetCooldown}s)` : 'Kirim ulang tautan reset'}
+                  </button>
+                </>
+              ) : (
+                <form onSubmit={forgotPassword}>
+                  <label>
+                    Email
+                    <span className="nawak-login__field">
+                      <span className="nawak-login__lead-ic" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="3" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg>
+                      </span>
+                      <input id="reset-email" type="email" autoComplete="email" required placeholder="nama@email.com" value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        onFocus={() => onFocusField('email')} onBlur={onBlurField} onInput={onCaret} />
+                    </span>
+                  </label>
+                  <p className="nawak-login__msg" role="alert">{msg}</p>
+                  <button type="submit" className="nawak-login__btn primary" disabled={busy || resetCooldown > 0} onMouseEnter={() => setExpr('excited', 900)}>
+                    {busy ? 'Mengirim…' : resetCooldown > 0 ? `Tunggu ${resetCooldown}s` : 'Kirim tautan reset'}
+                  </button>
+                  <button type="button" className="nawak-login__switch" onClick={backToLogin}>
+                    Ingat kata sandimu? Log in
+                  </button>
+                </form>
+              )}
             </div>
           ) : (
             <div className="nawak-login__view is-on">
@@ -647,6 +719,11 @@ export function LoginView({
                     </label>
                   </>
                 )}
+                {mode === 'masuk' && (
+                  <button type="button" className="nawak-login__forgot" onClick={openReset}>
+                    Lupa kata sandi?
+                  </button>
+                )}
                 <p className="nawak-login__msg" role="alert">{msg}</p>
                 <button type="submit" className="nawak-login__btn primary" disabled={busy} onMouseEnter={() => setExpr('excited', 900)}>
                   {busy ? 'Memproses…' : mode === 'daftar' ? 'Buat akun' : 'Log in'}
@@ -655,11 +732,6 @@ export function LoginView({
               <button type="button" className="nawak-login__switch" onClick={switchMode}>
                 {mode === 'daftar' ? 'Sudah punya akun? Log in' : 'Belum punya akun? Sign up'}
               </button>
-              {mode === 'masuk' && (
-                <button type="button" className="nawak-login__switch" disabled={busy || resetCooldown > 0} onClick={forgotPassword} style={{ marginTop: 8, opacity: resetCooldown > 0 ? 0.45 : 0.72, fontSize: '0.88rem' }}>
-                  {resetCooldown > 0 ? `Kirim ulang tautan reset (${resetCooldown}s)` : 'Lupa kata sandi?'}
-                </button>
-              )}
             </div>
           )}
         </div>
