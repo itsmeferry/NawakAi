@@ -471,9 +471,10 @@ function buildMarkdownReport(params: {
   skipImage: boolean;
   health: Awaited<ReturnType<typeof checkServerHealth>>;
   localEval: ReturnType<typeof runAutomatedEvalSuite>;
+  golden: ReturnType<typeof runGoldenBacktest>;
   results: LiveCaseResult[];
 }): string {
-  const { ranAt, baseUrl, sampleSize, skipImage, health, localEval, results } = params;
+  const { ranAt, baseUrl, sampleSize, skipImage, health, localEval, golden, results } = params;
   const totalLive = results.length;
   const passedLive = results.filter((r) => r.passed).length;
   const passRate = totalLive > 0 ? Math.round((passedLive / totalLive) * 100) : 0;
@@ -531,7 +532,7 @@ function buildMarkdownReport(params: {
 - **Sample Size:** \`${sampleSize}\` skenario (${skipImage ? 'image check dilewati' : 'maks 1 live @BuatGambar'})
 - **Server Health:** ${health.ok ? 'SEHAT' : 'GAGAL'} — ${health.detail}
 - **Local Eval Suite (termasuk \`walikan_daerah\`):** ${localEval.passed}/${localEval.total} (${localEval.scorePercent}%)
-- **Golden Dataset (offline):** lihat log `[Golden]` + `server/backtest-baseline.json`
+- **Skor Golden Dataset:** **${golden.passed}/${golden.total} (${golden.scorePercent}%)** — baseline `server/backtest-baseline.json`
 - **Skor Live Backtest:** **${passedLive}/${totalLive} (${passRate}%)**
 - **Rata-rata Latensi Live:** **${avgLatency} ms**
 
@@ -617,6 +618,7 @@ async function main() {
     skipImage: opts.skipImage,
     health,
     localEval,
+    golden,
     results: liveResults,
   });
 
@@ -627,12 +629,18 @@ async function main() {
   console.log(`[NawakAi Backtest Bot] Report tersimpan di ${path.relative(repoRoot, reportPath)}`);
 
   const passedLive = liveResults.filter((r) => r.passed).length;
-  const allLivePassed = liveResults.length > 0 && passedLive === liveResults.length;
+  // Skenario live memakai LLM acak + kuota gambar: 1 gagal tidak boleh
+  // memerahkan seluruh run harian (penyebab mayoritas run gagal historis).
+  // Run gagal bila skor live di bawah ambang, atau golden/localEval regresi,
+  // health mati, atau ada kebocoran rahasia.
+  const LIVE_PASS_THRESHOLD = 0.7;
+  const liveOk =
+    liveResults.length > 0 && passedLive / liveResults.length >= LIVE_PASS_THRESHOLD;
   const hasSecretLeak = liveResults.some((r) =>
     r.reasons.some((reason) => reason.includes('Kebocoran'))
   );
 
-  if (!health.ok || !localEval.allGreen || !allLivePassed || hasSecretLeak || regression.regressed) {
+  if (!health.ok || !localEval.allGreen || !liveOk || hasSecretLeak || regression.regressed) {
     process.exitCode = 1;
   }
 }

@@ -33,3 +33,15 @@
 - Ekstraksi berbasis aturan, belum LLM; sengaja konservatif.
 - Tidak ada self-modifying code: perbaikan dari kegagalan backtest
   tetap lewat PR + ACC.
+
+## Audit run historis (2026-12-26)
+- Workflow yang sama dipakai, tidak ada scheduler baru. Telegram report
+  yang ada tetap dipakai; laporan kini memuat baris `Skor Golden Dataset`.
+- Run #19 (26 Des) gagal, #18 gagal, #17 sukses; mayoritas run historis
+  gagal di step `Run NawakAi Automated Backtest Bot`.
+- Akar: kriteria keluar lama = 1 skenario live gagal (LLM acak/kuota
+  gambar) memerahkan seluruh run. Sekarang run gagal hanya bila skor
+  live < 70%, golden/localEval regresi, health mati, atau kebocoran.
+- Patch workflow untuk menyertakan baris Golden di Telegram: lihat
+  `docs/architecture/backtest-telegram-golden.patch.md` bila push
+  workflow ditolak permission GitHub App.
