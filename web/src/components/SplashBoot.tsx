@@ -553,7 +553,6 @@ export const SplashBoot: React.FC = () => {
     const frame = () => {
       render(elapsedNow());
       if (checkExit()) return;
-      render(0);
     raf = window.requestAnimationFrame(frame);
     };
     render(0);
