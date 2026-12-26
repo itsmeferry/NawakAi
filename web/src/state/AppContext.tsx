@@ -2259,13 +2259,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const checkForAppUpdates = async (manual = false) => {
     if (isCheckingUpdate) return;
     setIsCheckingUpdate(true);
+    const RELEASE_CACHE_KEY = 'nawakai_last_release_cache';
     try {
-      const res = await fetch(
-        'https://api.github.com/repos/itsmeferry/NawakAi/releases?per_page=8',
-        { headers: { Accept: 'application/vnd.github+json' } }
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const releases = (await res.json()) as Array<{
+      type GhRelease = {
         tag_name?: string;
         name?: string;
         html_url?: string;
@@ -2277,8 +2273,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           browser_download_url?: string;
           size?: number;
         }>;
-      }>;
-      const latest = releases.find((r) => !r.draft && Boolean(r.tag_name));
+      };
+      let latest: GhRelease | undefined;
+      const latestRes = await fetch(
+        'https://api.github.com/repos/itsmeferry/NawakAi/releases/latest',
+        { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } }
+      );
+      if (latestRes.ok) {
+        const one = (await latestRes.json()) as GhRelease;
+        if (one && !one.draft && one.tag_name) latest = one;
+      }
+      if (!latest) {
+        const res = await fetch(
+          'https://api.github.com/repos/itsmeferry/NawakAi/releases?per_page=8',
+          { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } }
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const releases = (await res.json()) as GhRelease[];
+        latest = releases.find((r) => !r.draft && Boolean(r.tag_name));
+      }
       if (!latest || !latest.tag_name) {
         setUpdateStatusLabel('Belum ada rilis GitHub ditemukan');
         if (manual) showToast('Belum ada rilis APK tersedia di GitHub.');
@@ -2310,6 +2323,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isNewer,
       };
       setUpdateInfo(info);
+      try {
+        window.localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify(info));
+      } catch {
+        // ignore storage quota errors
+      }
       const timeLabel = new Date().toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
@@ -2334,6 +2352,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
     } catch {
+      try {
+        const cachedRaw = window.localStorage.getItem(RELEASE_CACHE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as AppUpdateInfo;
+          if (cached?.tagName) {
+            setUpdateInfo(cached);
+            setUpdateStatusLabel(`Mode offline · cache ${cached.tagName}`);
+            if (manual) showToast('Offline — menampilkan cache rilis terakhir.');
+            return;
+          }
+        }
+      } catch {
+        // ignore invalid cache
+      }
       setUpdateStatusLabel('Gagal memeriksa GitHub Releases');
       if (manual) {
         showToast('Tidak dapat menghubungi GitHub Releases saat ini.');

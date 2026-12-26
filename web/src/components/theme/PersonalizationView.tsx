@@ -36,11 +36,6 @@ export interface PersonalizationViewProps {
   onSendOnEnterChange?: (next: boolean) => void;
 }
 
-const CheckIcon = ({ size = 13 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M20 6L9 17l-5-5" />
-  </svg>
-);
 
 const FILTER_ITEMS: { key: PaletteCategory; label: string }[] = [
   { key: 'all', label: `Semua (${ALL_THEMES.length})` },
@@ -283,11 +278,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
       >
         <div className="pers-pal-top">
           {isOfficial ? <span className="pers-official-pill">Official</span> : <span className="pers-pal-name">{t.name}</span>}
-          {active && (
-            <span className={`pers-ck ${t.darkInk ? '' : 'light-ink'}`}>
-              <CheckIcon />
-            </span>
-          )}
+
         </div>
         {isOfficial && <span className="pers-pal-name">{t.name}</span>}
         <div className="pers-swatch" aria-hidden="true">
@@ -354,7 +345,7 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
                       <span className="pers-mp-card"><span className="pers-mp-line" /><span className="pers-mp-bar" /></span>
                     </span>
                   )}
-                  {mode === m.id && <span className="pers-mode-check"><CheckIcon size={12} /></span>}
+
                 </span>
                 <span className="pers-mode-label">{m.label}</span>
               </button>

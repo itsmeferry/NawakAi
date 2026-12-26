@@ -629,29 +629,39 @@ export const SettingsView: React.FC = () => {
 
   const cleanVersionLabel = `v${APP_CURRENT_VERSION.replace(/-beta$/i, '')}`;
 
+  const cachedReleaseFallback = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = window.localStorage.getItem('nawakai_last_release_cache');
+      return raw ? (JSON.parse(raw) as { tagName?: string; notes?: string }) : null;
+    } catch {
+      return null;
+    }
+  }, [updateInfo]);
+
   const releaseNotesBullets = useMemo(() => {
-    if (updateInfo?.isNewer && updateInfo.notes?.trim()) {
-      const parsed = updateInfo.notes
+    const rawNotes = updateInfo?.notes?.trim() || cachedReleaseFallback?.notes?.trim() || '';
+    if (rawNotes) {
+      const parsed = rawNotes
         .split(/\r?\n/)
-        .map((line) => line.replace(/^[\s\-*•]+/, '').trim())
-        .filter((line) => line.length >= 6 && !line.startsWith('#') && !line.startsWith('http'))
-        .slice(0, 4);
+        .map((line) => line.trim())
+        .filter((line) => /^[-*•]\s+/.test(line))
+        .map((line) =>
+          line
+            .replace(/^[-*•]+\s*/, '')
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+            .replace(/\*\*([^*]+)\*\*/g, '$1')
+            .replace(/`([^`]+)`/g, '$1')
+            .trim()
+        )
+        .filter((line) => line.length >= 6 && !line.startsWith('http'))
+        .slice(0, 6);
       if (parsed.length > 0) return parsed;
     }
     return isEn
-      ? [
-          'Single circular wave download indicator inside App Updates',
-          'Fixed Settings search bar & cleaner Profile layout',
-          'Single non-duplicate Android update notification with progress bar',
-          'Refined Skills geometric icon & slimmer asset bundle',
-        ]
-      : [
-          'Indikator unduhan circular wave tunggal di kartu App Updates',
-          'Search bar Pengaturan fixed & penataan ulang menu Profil',
-          'Perbaikan notifikasi ganda update Android dengan progress bar',
-          'Ikon geometris baru Keahlian & pengurangan ukuran aset aplikasi',
-        ];
-  }, [isEn, updateInfo]);
+      ? ['Check for updates to load the latest release notes from GitHub.']
+      : ['Ketuk Periksa Update Sekarang untuk memuat catatan rilis terbaru dari GitHub.'];
+  }, [cachedReleaseFallback, isEn, updateInfo]);
 
   const lastCheckedDisplay = useMemo(() => {
     const match = updateStatusLabel.match(/·\s*(.+)$/);
@@ -662,14 +672,15 @@ export const SettingsView: React.FC = () => {
 
   const renderVersionUpdaterCard = () => {
     const hasUpdate = Boolean(updateInfo?.isNewer);
-    const whatsNewVersion = hasUpdate && updateInfo
-      ? `v${updateInfo.latestVersion}`
-      : `v${APP_CURRENT_VERSION}`;
+    const whatsNewVersion =
+      updateInfo?.tagName ||
+      cachedReleaseFallback?.tagName ||
+      `v${APP_CURRENT_VERSION}`;
 
     return (
       <div className="space-y-4">
         {/* Centered Header & Short Description (About NASHIRA style) */}
-        <div className="pt-2 pb-1 px-3 flex flex-col items-center text-center space-y-3">
+        <div className="pt-6 pb-1 px-3 flex flex-col items-center text-center space-y-3">
           <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
           <div className="space-y-1">
             <h2 className="font-display font-bold text-xl tracking-tight">NawakAi</h2>
@@ -888,9 +899,10 @@ export const SettingsView: React.FC = () => {
                   style={{ color: 'var(--md-on-surface-variant)' }}
                   className="text-[12px] leading-snug flex items-start gap-2"
                 >
-                  <Check
-                    style={{ color: 'var(--md-primary)' }}
-                    className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: 'var(--md-primary)' }}
+                    className="w-1.5 h-1.5 rounded-full shrink-0 mt-[6px]"
                   />
                   <span>{item}</span>
                 </li>
@@ -1123,17 +1135,6 @@ export const SettingsView: React.FC = () => {
                 <div className="text-xs opacity-75 truncate">{subtitle}</div>
               </div>
             </div>
-            {active && (
-              <span
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0"
-              >
-                <Check className="w-3.5 h-3.5 stroke-[3]" />
-              </span>
-            )}
           </button>
         );
       };
@@ -1213,17 +1214,6 @@ export const SettingsView: React.FC = () => {
                 </p>
               </div>
             </div>
-            {smartActive && (
-              <span
-                style={{
-                  backgroundColor: 'var(--md-primary)',
-                  color: 'var(--md-on-primary)',
-                }}
-                className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0"
-              >
-                <Check className="w-3.5 h-3.5 stroke-[3]" />
-              </span>
-            )}
           </button>
 
           {/* Section 1: BAHASA DAERAH (1) */}
@@ -1980,7 +1970,6 @@ export const SettingsView: React.FC = () => {
                     >
                       <div className="text-xs font-semibold flex items-center justify-between gap-1.5">
                         <span className="truncate">{opt.title}</span>
-                        {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
                       </div>
                       <p className="text-[11px] opacity-80 leading-snug">{opt.desc}</p>
                     </button>

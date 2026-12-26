@@ -1194,3 +1194,38 @@
 .nawak-profile-root .pf-btn:active {
   transform: scale(0.97);
 }
+
+/* === 8 Official Eye Expressions & Zero Inner Ring (v0.11.94) === */
+.nawak-profile-root .pf-avatar,
+.nawak-profile-root .pf-avatar.is-mascot,
+.nawak-profile-root .pf-av-mini,
+.nawak-profile-root .pf-av-mascot {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.nawak-profile-root .pf-av-mini,
+.nawak-profile-root .pf-av-tile.active .pf-av-mini,
+.nawak-profile-root .pf-avatar.is-mascot,
+.nawak-profile-root .pf-av-mascot {
+  background: var(--md-primary-container, var(--pf-av-mid)) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+}
+.nawak-profile-root .pf-av-tile.active .pf-av-mini .pf-av-mascot {
+  background: var(--md-surface-container-highest, #2A2429) !important;
+}
+.nawak-profile-root .pf-av-mascot img,
+.nawak-profile-root .pf-av-mascot-inner img {
+  position: static !important;
+  inset: auto !important;
+  width: 64% !important;
+  height: 64% !important;
+  object-fit: contain !important;
+  display: block !important;
+  pointer-events: none;
+  user-select: none;
+}

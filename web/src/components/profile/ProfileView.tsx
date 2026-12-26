@@ -5,6 +5,7 @@ import {
   COUNTRIES,
   MASCOT_EXPRS,
   getMascotExprItem,
+  normalizeMascotExprKey,
   evalPasswordStrength,
   formatLocalGroups,
   initialsOf,
@@ -16,7 +17,7 @@ import { clearPin, isPinSet, loadAppLock, setBiometricEnabled, setPin, verifyPin
 import { useApp } from '../../state/AppContext';
 import { Eye, EyeOff } from 'lucide-react';
 import { PasswordStrengthCard } from '../PasswordStrengthCard';
-import { broadcastAvatarPreset } from '../UserAvatar';
+import { broadcastAvatarPreset, useIsLightAvatarBg } from '../UserAvatar';
 
 export interface ProfileViewProps {
   initialName?: string;
@@ -104,16 +105,16 @@ const BackChevron = () => (
 
 const MascotAvatar: React.FC<{ exprKey: string }> = ({ exprKey }) => {
   const ex = getMascotExprItem(exprKey);
+  const isLightBg = useIsLightAvatarBg('--md-primary-container');
+  const src = isLightBg ? ex.navySrc : ex.whiteSrc;
   return (
     <div className="pf-av-mascot">
-      <div className="pf-av-mascot-inner">
-        <img
-          src={ex.src}
-          alt={`Maskot NawakAi ${ex.label}`}
-          decoding="async"
-          draggable={false}
-        />
-      </div>
+      <img
+        src={src}
+        alt={`Ekspresi mata NawakAi ${ex.label}`}
+        decoding="async"
+        draggable={false}
+      />
     </div>
   );
 };
@@ -146,7 +147,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const savedPreset = initialAvatarPreset || (() => { try { return window.localStorage.getItem('nawakai_avatar_preset_local'); } catch { return null; } })();
   const [avMode, setAvMode] = useState<AvatarMode>(savedPreset === 'initials' ? 'initials' : 'mascot');
-  const [avExpr, setAvExpr] = useState<string>(savedPreset?.startsWith('mascot:') ? savedPreset.slice(7) : 'happy');
+  const [avExpr, setAvExpr] = useState<string>(savedPreset?.startsWith('mascot:') ? normalizeMascotExprKey(savedPreset.slice(7)) : 'happy');
   const [draftAvMode, setDraftAvMode] = useState<AvatarMode>(avMode);
   const [draftAvExpr, setDraftAvExpr] = useState<string>(avExpr);
 
@@ -170,7 +171,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
 
-  useEffect(()=>{ if(initialAvatarPreset){ const nextMode: AvatarMode = initialAvatarPreset==='initials' ? 'initials' : 'mascot'; setAvMode(nextMode); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(initialAvatarPreset.slice(7)); broadcastAvatarPreset(initialAvatarPreset); } },[initialAvatarPreset]);
+  useEffect(()=>{ if(initialAvatarPreset){ const nextMode: AvatarMode = initialAvatarPreset==='initials' ? 'initials' : 'mascot'; setAvMode(nextMode); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(normalizeMascotExprKey(initialAvatarPreset.slice(7))); broadcastAvatarPreset(initialAvatarPreset); } },[initialAvatarPreset]);
   useEffect(()=>{ setName(initialName); setDraftName(initialName); },[initialName]);
   useEffect(()=>{ if(initialPhone) setSavedPhone(initialPhone); },[initialPhone]);
   const openAvatarSheet=()=>{ setDraftAvMode(avMode); setDraftAvExpr(avExpr); setSheet('avatar'); };
