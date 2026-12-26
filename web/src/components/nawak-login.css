@@ -68,3 +68,10 @@
 .nawak-login__pw button.eye:hover{background:#ffffff14}
 .nawak-login__switch{background:none;border:0;color:#fff;opacity:.85;margin-top:14px;font:inherit;cursor:pointer;width:100%}
 @media(prefers-reduced-motion:reduce){.nawak-login *{animation:none!important;transition:none!important}}
+/* Polish proporsi 20:9/19.5:9 */
+.nawak-login{min-height:100dvh;min-height:100lvh}
+.nawak-login__hero{padding-left:clamp(16px,5vw,20px);padding-right:clamp(16px,5vw,20px)}
+.nawak-login__sheet{padding-left:clamp(16px,5vw,20px);padding-right:clamp(16px,5vw,20px);padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));max-height:calc(100lvh - env(safe-area-inset-top,0px) - 72px)}
+.nawak-login__sheet .nawak-login__inner{width:min(430px,100%)}
+.nawak-login__btn{min-height:54px}.nawak-login input{min-height:52px}
+@media(max-height:760px){.nawak-login__hero{min-height:28lvh;padding-top:calc(9lvh + env(safe-area-inset-top,0px))}.nawak-login.is-form-open .nawak-login__hero{min-height:17lvh;padding-top:calc(5lvh + env(safe-area-inset-top,0px))}}

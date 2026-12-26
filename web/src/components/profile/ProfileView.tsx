@@ -25,6 +25,11 @@ export interface ProfileViewProps {
   onBack?: () => void;
   onSignOut?: () => void;
   onNameChange?: (name: string) => void;
+  initialAvatarPreset?: string | null;
+  onAvatarChange?: (preset: string) => Promise<{ ok: boolean; error?: string }>;
+  initialAgeGroup?: string | null;
+  onAgeChange?: (age: 'under_18'|'18_plus') => void;
+  initialLanguage?: string | null;
   onLanguageChange?: (name: string, shortLabel: string) => void;
   onChangePassword?: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
 }
@@ -147,15 +152,20 @@ const MascotAvatar: React.FC<{ exprKey: string }> = ({ exprKey }) => {
 };
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
-  initialName = 'Ferry Surya Windy',
-  username = '@itsmefsw',
-  email = 'fsurya1992@gmail.com',
-  emailVerified = true,
-  planLabel = 'Developer',
+  initialName = 'Pengguna NawakAi',
+  username = '',
+  email = '',
+  emailVerified = false,
+  planLabel = 'Gratis',
   themeLabel = 'Burgundi',
   onBack,
   onSignOut,
   onNameChange,
+  initialAvatarPreset,
+  onAvatarChange,
+  initialAgeGroup,
+  onAgeChange,
+  initialLanguage,
   onLanguageChange,
   onChangePassword,
 }) => {
@@ -166,8 +176,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [name, setName] = useState(initialName);
   const [draftName, setDraftName] = useState(initialName);
 
-  const [avMode, setAvMode] = useState<AvatarMode>('mascot');
-  const [avExpr, setAvExpr] = useState<string>('happy');
+  const savedPreset = initialAvatarPreset || (() => { try { return window.localStorage.getItem('nawakai_avatar_preset_local'); } catch { return null; } })();
+  const [avMode, setAvMode] = useState<AvatarMode>(savedPreset === 'initials' ? 'initials' : 'mascot');
+  const [avExpr, setAvExpr] = useState<string>(savedPreset?.startsWith('mascot:') ? savedPreset.slice(7) : 'happy');
+  const [draftAvMode, setDraftAvMode] = useState<AvatarMode>(avMode);
+  const [draftAvExpr, setDraftAvExpr] = useState<string>(avExpr);
 
   const [notifOn, setNotifOn] = useState(true);
   const [bioOn, setBioOn] = useState(() => loadAppLock().biometricEnabled);
@@ -176,19 +189,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [currentPw, setCurrentPw] = useState('');
   const [pinDraft, setPinDraft] = useState('');
 
-  const [ageKey, setAgeKey] = useState<AgeGroup>('adult');
+  const [ageKey, setAgeKey] = useState<AgeGroup>(initialAgeGroup==='under_18'?'under18':'adult');
   const [langName, setLangName] = useState('Pintar');
   const [langShort, setLangShort] = useState('Pintar');
 
   const [phoneCC, setPhoneCC] = useState('+62');
   const [countryQuery, setCountryQuery] = useState('');
-  const [phoneLocal, setPhoneLocal] = useState('815-8663-2947');
-  const [savedPhone, setSavedPhone] = useState('+62 815-8663-2947');
+  const [phoneLocal, setPhoneLocal] = useState('');
+  const [savedPhone, setSavedPhone] = useState('Belum diatur');
 
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const [showPw, setShowPw] = useState(false);
 
+  useEffect(()=>{ if(initialAvatarPreset){ setAvMode(initialAvatarPreset==='initials'?'initials':'mascot'); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(initialAvatarPreset.slice(7)); } },[initialAvatarPreset]);
+  useEffect(()=>{ setName(initialName); setDraftName(initialName); },[initialName]);
+  const openAvatarSheet=()=>{ setDraftAvMode(avMode); setDraftAvExpr(avExpr); setSheet('avatar'); };
+  const saveAvatar=async()=>{ const preset=draftAvMode==='initials'?'initials':`mascot:${draftAvExpr}`; const prevMode=avMode, prevExpr=avExpr; setAvMode(draftAvMode); setAvExpr(draftAvExpr); try{ window.localStorage.setItem('nawakai_avatar_preset_local',preset);}catch{} setSheet(null); showToast('Avatar berhasil diperbarui'); const res=await onAvatarChange?.(preset); if(res && !res.ok){ setAvMode(prevMode); setAvExpr(prevExpr); try{window.localStorage.setItem('nawakai_avatar_preset_local', prevMode==='initials'?'initials':`mascot:${prevExpr}`);}catch{} showToast(res.error||'Gagal menyimpan avatar'); } };
   const country = useMemo(
     () => COUNTRIES.find((c) => c.code === phoneCC) ?? COUNTRIES[0],
     [phoneCC],
@@ -388,7 +405,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               type="button"
               className={`pf-avatar lg ${avMode === 'mascot' ? 'is-mascot' : ''}`}
               aria-label="Pilih Avatar"
-              onClick={() => setSheet('avatar')}
+              onClick={openAvatarSheet}
             >
               {avMode === 'mascot' ? <MascotAvatar exprKey={avExpr} /> : initialsOf(name)}
             </button>
@@ -396,7 +413,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               type="button"
               className="pf-avatar-edit-dot"
               aria-label="Ubah avatar"
-              onClick={() => setSheet('avatar')}
+              onClick={openAvatarSheet}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 20h9" />
@@ -482,7 +499,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         <div className="pf-sec-label">Perlindungan Aplikasi</div>
         <div className="pf-group">
-          <div className="pf-row" onClick={async () => { const next=!bioOn; try{ await setBiometricEnabled(next); setBioOn(next); showToast(next?'Kunci biometrik aktif':'Kunci biometrik nonaktif'); }catch(e){ showToast(e instanceof Error?e.message:'Biometrik tidak tersedia'); } }} role="button" tabIndex={0}>
+          <div className="pf-row" onClick={async () => { const next=!bioOn; if(next && !pinSet){ showToast('Atur PIN 6 digit dulu sebelum biometrik'); return; } try{ await setBiometricEnabled(next); setBioOn(next); showToast(next?'Kunci biometrik aktif':'Kunci biometrik nonaktif'); }catch(e){ showToast(e instanceof Error?e.message:'Biometrik tidak tersedia'); } }} role="button" tabIndex={0}>
             <span className="pf-row-ic accent"><FingerprintIcon /></span>
             <span className="pf-row-body">
               <span className="pf-row-title">Kunci Biometrik</span>
@@ -660,37 +677,37 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <h3>Pilih Avatar</h3>
               <p>Warna latar otomatis mengikuti tema aktif aplikasi.</p>
               <div className="pf-seg">
-                <button type="button" className={`pf-seg-btn ${avMode === 'mascot' ? 'active' : ''}`} onClick={() => setAvMode('mascot')}>
+                <button type="button" className={`pf-seg-btn ${draftAvMode === 'mascot' ? 'active' : ''}`} onClick={() => setDraftAvMode('mascot')}>
                   Maskot NawakAi
                 </button>
-                <button type="button" className={`pf-seg-btn ${avMode === 'initials' ? 'active' : ''}`} onClick={() => setAvMode('initials')}>
+                <button type="button" className={`pf-seg-btn ${draftAvMode === 'initials' ? 'active' : ''}`} onClick={() => setDraftAvMode('initials')}>
                   Inisial ({initialsOf(name)})
                 </button>
               </div>
               <div className="pf-av-preview">
-                <div className={`pf-avatar xl ${avMode === 'mascot' ? 'is-mascot' : ''}`}>
-                  {avMode === 'mascot' ? <MascotAvatar exprKey={avExpr} /> : initialsOf(name)}
+                <div className={`pf-avatar xl ${draftAvMode === 'mascot' ? 'is-mascot' : ''}`}>
+                  {draftAvMode === 'mascot' ? <MascotAvatar exprKey={draftAvExpr} /> : initialsOf(name)}
                 </div>
-                <span className="pf-val-pill">{avMode === 'mascot' ? `${curExprObj.label} · Tema ${themeLabel}` : `Inisial · Tema ${themeLabel}`}</span>
+                <span className="pf-val-pill">{draftAvMode === 'mascot' ? `${(MASCOT_EXPRS.find(e=>e.key===draftAvExpr)??curExprObj).label} · Tema ${themeLabel}` : `Inisial · Tema ${themeLabel}`}</span>
               </div>
-              {avMode === 'mascot' && (
+              {draftAvMode === 'mascot' && (
                 <div className="pf-av-grid">
                   {MASCOT_EXPRS.map((ex) => (
                     <button
                       key={ex.key}
                       type="button"
-                      className={`pf-av-tile ${avExpr === ex.key ? 'active' : ''}`}
-                      onClick={() => setAvExpr(ex.key)}
+                      className={`pf-av-tile ${draftAvExpr === ex.key ? 'active' : ''}`}
+                      onClick={() => setDraftAvExpr(ex.key)}
                     >
                       <span className="pf-av-mini"><MascotAvatar exprKey={ex.key} /></span>
                       <span className="pf-av-lbl">{ex.label}</span>
-                      {avExpr === ex.key && <span className="pf-av-check"><CheckSvg sm /></span>}
+                      {draftAvExpr === ex.key && <span className="pf-av-check"><CheckSvg sm /></span>}
                     </button>
                   ))}
                 </div>
               )}
               <div className="pf-actions">
-                <button type="button" className="pf-btn primary" onClick={() => setSheet(null)}>Selesai</button>
+                <button type="button" className="pf-btn tonal" onClick={() => setSheet(null)}>Batal</button><button type="button" className="pf-btn primary" onClick={() => void saveAvatar()}>Simpan</button>
               </div>
             </>
           )}
@@ -765,7 +782,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     type="button"
                     className={`pf-age-card ${ageKey === opt.key ? 'active' : ''}`}
                     onClick={() => {
-                      setAgeKey(opt.key);
+                      setAgeKey(opt.key); onAgeChange?.(opt.key==='under18'?'under_18':'18_plus');
                       setSheet(null);
                       showToast(`Usia diatur: ${opt.title}`);
                     }}

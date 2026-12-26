@@ -104,6 +104,7 @@ service cloud.firestore {
           'username',
           'usernameLower',
           'photoURL',
+          'avatarPreset',
           'phoneNumber',
           'phoneVerified',
           'ageGroup',
@@ -127,6 +128,7 @@ service cloud.firestore {
         && (data.usernameLower == null || isValidUsername(data.usernameLower))
         && data.username == data.usernameLower
         && isNullablePhotoUrl(data.photoURL)
+        && (!('avatarPreset' in data) || data.avatarPreset == null || data.avatarPreset in ['initials','mascot:happy','mascot:wink','mascot:curiousUp','mascot:excited','mascot:proud','mascot:blissful','mascot:cozy','mascot:aha'])
         && isNullablePhoneE164(data.phoneNumber)
         && data.phoneVerified is bool
         && isNullableAgeGroup(data.ageGroup)
@@ -205,7 +207,7 @@ service cloud.firestore {
             && incoming().updatedAt == request.time
             && (
               // Action 1: Edit allowed profile preferences (displayName, photoURL, ageGroup, language, colorTheme)
-              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'ageGroup', 'language', 'colorTheme', 'updatedAt'])
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'avatarPreset', 'ageGroup', 'language', 'colorTheme', 'updatedAt'])
               // Action 2: Sync login metadata from Auth token
               || (
                 incoming().diff(existing()).affectedKeys().hasOnly(['email', 'emailVerified', 'providerIds', 'lastLoginAt', 'updatedAt'])

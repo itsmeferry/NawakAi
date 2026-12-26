@@ -103,8 +103,8 @@ const NawakRoot: React.FC = () => {
       : activeColorTheme.id === 'burgundy_klasik' || activeColorTheme.id === 'material_you'
         ? BURGUNDY_KLASIK_VARS
         : {
-            deep: `color-mix(in srgb, ${activeTokens.primary} 32%, #000000)`,
-            bg: `color-mix(in srgb, ${activeTokens.primary} 72%, #000000)`,
+            deep: activeTokens.primaryContainer,
+            bg: activeTokens.primary,
             bright: activeTokens.primary,
             accent: activeTokens.tertiary,
           };
@@ -196,6 +196,12 @@ const NawakRoot: React.FC = () => {
       case 'profile':
         return (
           <ProfileView
+            key={activeUserProfile?.uid ?? 'local'}
+            initialAvatarPreset={activeUserProfile?.avatarPreset}
+            initialAgeGroup={activeUserProfile?.ageGroup}
+            onAvatarChange={(preset) => updateActiveProfile({ avatarPreset: preset })}
+            onAgeChange={(age) => { void updateActiveProfile({ ageGroup: age }); }}
+            onLanguageChange={(name) => { void updateActiveProfile({ language: name.slice(0,16) }); }}
             initialName={activeUserProfile?.displayName}
             username={activeUserProfile?.usernameHandle ?? undefined}
             email={activeUserProfile?.email ?? undefined}

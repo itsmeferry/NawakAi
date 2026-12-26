@@ -83,7 +83,7 @@ const PaletteCard: React.FC<{
         <span className="nawak-pal-dot" style={{ background: bright }} />
         <span
           className="nawak-pal-dot"
-          style={{ background: `color-mix(in srgb, ${bright} 42%, #fff)` }}
+          style={{ background: accent, opacity: .55 }}
         />
       </span>
       <span className="nawak-pal-desc">{description}</span>
