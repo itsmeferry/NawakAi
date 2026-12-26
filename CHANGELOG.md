@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.74-beta] - 2026-12-26 (Build 107)
+
+### Fixed
+- **Splash frame loop**: hapus `render(0)` di dalam `frame()` yang me-reset tampilan ke frame 0 setiap frame rAF — animasi splash kini berjalan normal dari close-up full-bleed sampai lockup tanpa berkedip kembali ke awal.
+
 ## [0.11.73-beta] - 2026-12-26 (Build 106)
 
 ### Fixed
