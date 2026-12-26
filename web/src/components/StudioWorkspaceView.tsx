@@ -1738,8 +1738,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
     <div className="flex justify-center">
       <div
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
-          borderColor: 'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+          backgroundColor: 'rgba(var(--md-surface-container-high-rgb), 0.84)',
+          borderColor: 'rgba(var(--md-outline-variant-rgb), 0.55)',
           backdropFilter: 'blur(20px) saturate(155%)',
           WebkitBackdropFilter: 'blur(20px) saturate(155%)',
           boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.28)',
@@ -1810,7 +1810,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             aria-label={activeLanguage === 'en' ? 'Open navigation menu' : 'Buka menu navigasi'}
             style={{
               backgroundColor:
-                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                'rgba(var(--md-surface-container-high-rgb), 0.84)',
               color: 'var(--md-on-surface)',
               backdropFilter: 'blur(20px) saturate(155%)',
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',
@@ -1826,7 +1826,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           <div
             style={{
               backgroundColor:
-                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                'rgba(var(--md-surface-container-high-rgb), 0.84)',
               color: 'var(--md-on-surface)',
               backdropFilter: 'blur(20px) saturate(155%)',
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',
@@ -2052,7 +2052,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                       type="button"
                       onClick={handleUndoLastFileEdit}
                       style={{
-                        backgroundColor: 'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                        backgroundColor: 'rgba(var(--md-surface-container-high-rgb), 0.94)',
                         borderColor: 'var(--md-outline-variant)',
                         color: 'var(--md-on-surface)',
                       }}

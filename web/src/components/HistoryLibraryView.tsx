@@ -575,7 +575,7 @@ export const HistoryView: React.FC = () => {
                 key={conv.id}
                 style={
                   selectMode && isChecked
-                    ? { backgroundColor: 'color-mix(in srgb, var(--md-primary-container) 35%, transparent)' }
+                    ? { backgroundColor: 'rgba(var(--md-primary-container-rgb), 0.35)' }
                     : undefined
                 }
                 className="p-4 flex items-center justify-between gap-3 m3-transition"
@@ -666,7 +666,7 @@ export const HistoryView: React.FC = () => {
                 key={proj.id}
                 style={
                   selectMode && isChecked
-                    ? { backgroundColor: 'color-mix(in srgb, var(--md-primary-container) 35%, transparent)' }
+                    ? { backgroundColor: 'rgba(var(--md-primary-container-rgb), 0.35)' }
                     : undefined
                 }
                 className="p-4 flex items-center justify-between gap-3 m3-transition"

@@ -4,6 +4,7 @@ import {
   ALL_COLOR_THEMES,
   OFFICIAL_NAWAKAI_COLOR_THEMES,
   OFFICIAL_NAWAKAI_THEME_IDS,
+  hexToRgbTriplet,
 } from '../theme/tokens';
 import type { AppColorTheme, AppColorThemeId } from '../types/nawakai';
 
@@ -67,6 +68,8 @@ const PaletteCard: React.FC<{
           '--p2': mid,
           '--p3': bright,
           '--pa': accent,
+          '--p2-rgb': hexToRgbTriplet(mid),
+          '--pa-rgb': hexToRgbTriplet(accent),
         } as React.CSSProperties
       }
     >

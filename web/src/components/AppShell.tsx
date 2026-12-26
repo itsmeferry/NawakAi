@@ -1377,7 +1377,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           <div
             style={{
               backgroundColor: 'var(--md-surface-container-high)',
-              borderColor: 'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+              borderColor: 'rgba(var(--md-outline-variant-rgb), 0.55)',
             }}
             className="h-[46px] p-1 rounded-full border inline-flex items-center gap-0.5 shrink-0 shadow-xs"
           >
@@ -1575,7 +1575,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   aria-label={t.openNavMenu}
                   style={{
                     backgroundColor:
-                      'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                      'rgba(var(--md-surface-container-high-rgb), 0.94)',
                     color: 'var(--md-on-surface)',
                     backdropFilter: 'blur(24px) saturate(160%)',
                     WebkitBackdropFilter: 'blur(24px) saturate(160%)',
@@ -1590,7 +1590,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <div
                 style={{
                   backgroundColor:
-                    'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                    'rgba(var(--md-surface-container-high-rgb), 0.94)',
                   color: 'var(--md-on-surface)',
                   backdropFilter: 'blur(24px) saturate(160%)',
                   WebkitBackdropFilter: 'blur(24px) saturate(160%)',
@@ -1606,7 +1606,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <div
                 style={{
                   backgroundColor:
-                    'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                    'rgba(var(--md-surface-container-high-rgb), 0.94)',
                   color: 'var(--md-on-surface)',
                   backdropFilter: 'blur(24px) saturate(160%)',
                   WebkitBackdropFilter: 'blur(24px) saturate(160%)',

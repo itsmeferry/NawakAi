@@ -491,8 +491,8 @@ export const GeminiRichContent: React.FC<GeminiRichContentProps> = ({
             <blockquote
               key={`bq-${bIdx}`}
               style={{
-                backgroundColor: 'color-mix(in srgb, var(--md-surface-container-low) 78%, transparent)',
-                borderColor: 'color-mix(in srgb, var(--md-primary) 55%, transparent)',
+                backgroundColor: 'rgba(var(--md-surface-container-low-rgb), 0.78)',
+                borderColor: 'rgba(var(--md-primary-rgb), 0.55)',
                 color: 'var(--md-on-surface-variant)',
               }}
               className="px-3.5 py-2.5 rounded-2xl border space-y-1 text-[14px] leading-relaxed"

@@ -1480,9 +1480,42 @@ export function resolvePaletteTheme(id?: string, dynamicSeedHex?: string): AppCo
   };
 }
 
+
+/** Triplet "r, g, b" dari hex/rgba untuk rgba(var(--x-rgb), alpha) solid fallback WebView. */
+export function hexToRgbTriplet(color: string): string {
+  const rgba = color.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgba) return `${rgba[1]}, ${rgba[2]}, ${rgba[3]}`;
+  let hex = color.trim().replace(/^#/, '');
+  if (hex.length === 3) hex = hex.split('').map((c) => c + c).join('');
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return '0, 0, 0';
+  const n = parseInt(hex, 16);
+  return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+}
+
+/** Campur dua warna hex solid di JS (pengganti fungsi campur CSS di WebView). */
+export function mixHexColors(a: string, b: string, weightA: number): string {
+  const pa = hexToRgbTriplet(a).split(',').map((v) => Number(v.trim()));
+  const pb = b === 'white' ? [255, 255, 255] : b === 'black' ? [0, 0, 0] : hexToRgbTriplet(b).split(',').map((v) => Number(v.trim()));
+  const w = Math.min(1, Math.max(0, weightA));
+  const mixed = pa.map((v, i) => Math.round(v * w + pb[i] * (1 - w)));
+  return `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
 export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, string> {
   return {
     '--md-primary': tokens.primary,
+    '--md-primary-rgb': hexToRgbTriplet(tokens.primary),
+    '--md-primary-container-rgb': hexToRgbTriplet(tokens.primaryContainer),
+    '--md-on-primary-container-rgb': hexToRgbTriplet(tokens.onPrimaryContainer),
+    '--md-tertiary-container-rgb': hexToRgbTriplet(tokens.tertiaryContainer),
+    '--md-background-rgb': hexToRgbTriplet(tokens.background),
+    '--md-on-surface-rgb': hexToRgbTriplet(tokens.onSurface),
+    '--md-on-surface-variant-rgb': hexToRgbTriplet(tokens.onSurfaceVariant),
+    '--md-surface-container-low-rgb': hexToRgbTriplet(tokens.surfaceContainerLow),
+    '--md-surface-container-high-rgb': hexToRgbTriplet(tokens.surfaceContainerHigh),
+    '--md-outline-variant-rgb': hexToRgbTriplet(tokens.outlineVariant),
+    '--md-composer-surface-rgb': hexToRgbTriplet(tokens.composerSurface),
+    '--md-navigation-container-rgb': hexToRgbTriplet(tokens.navigationContainer),
     '--md-on-primary': tokens.onPrimary,
     '--md-primary-container': tokens.primaryContainer,
     '--md-on-primary-container': tokens.onPrimaryContainer,
@@ -1607,7 +1640,7 @@ export function resolveLauncherIconGradient(
   tokens?: Pick<SemanticTokenSet, 'primary' | 'tertiary'>
 ): string {
   if (themeId === 'material_you' && tokens) {
-    return `linear-gradient(135deg, color-mix(in srgb, ${tokens.primary} 42%, #0A0A0E) 0%, ${tokens.primary} 55%, color-mix(in srgb, ${tokens.tertiary} 72%, ${tokens.primary}) 100%)`;
+    return `linear-gradient(135deg, ${mixHexColors(tokens.primary, '#0A0A0E', 0.42)} 0%, ${tokens.primary} 55%, ${mixHexColors(tokens.tertiary, tokens.primary, 0.72)} 100%)`;
   }
   return LAUNCHER_ICON_GRADIENTS[themeId] ?? LAUNCHER_ICON_GRADIENTS.burgundy_klasik;
 }

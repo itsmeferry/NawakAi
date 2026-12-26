@@ -424,7 +424,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
             style={{
               backgroundColor: 'var(--md-surface-container)',
               color: 'var(--md-on-surface)',
-              borderColor: 'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+              borderColor: 'rgba(var(--md-outline-variant-rgb), 0.55)',
             }}
             className="w-full min-h-[48px] rounded-2xl border px-3.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
           >

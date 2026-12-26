@@ -35,8 +35,8 @@ export const DictationWaveformBar: React.FC<DictationWaveformBarProps> = ({
         >
           <div
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--md-composer-surface) 88%, transparent)',
-              borderColor: 'color-mix(in srgb, var(--md-on-surface) 10%, transparent)',
+              backgroundColor: 'rgba(var(--md-composer-surface-rgb), 0.88)',
+              borderColor: 'rgba(var(--md-on-surface-rgb), 0.1)',
               color: 'var(--md-on-surface)',
             }}
             className="max-w-full px-4 py-2 rounded-2xl border text-[13.5px] leading-snug text-center shadow-sm backdrop-blur-md"
@@ -100,7 +100,7 @@ export const DictationWaveformBar: React.FC<DictationWaveformBarProps> = ({
             onClick={onStop}
             aria-label="Berhenti mendengarkan dan masukkan teks"
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 11%, transparent)',
+              backgroundColor: 'rgba(var(--md-on-surface-rgb), 0.11)',
               color: 'var(--md-on-surface)',
             }}
             className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 nawak-row-interactive transition-colors touch-manipulation"

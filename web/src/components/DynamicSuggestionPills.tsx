@@ -112,11 +112,11 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
           : 'none';
 
   const arrowStyle: React.CSSProperties = {
-    backgroundColor: 'color-mix(in srgb, var(--md-surface-container-high) 86%, transparent)',
+    backgroundColor: 'rgba(var(--md-surface-container-high-rgb), 0.86)',
     backdropFilter: 'blur(12px)',
     WebkitBackdropFilter: 'blur(12px)',
     color: 'var(--md-on-surface)',
-    borderColor: 'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+    borderColor: 'rgba(var(--md-outline-variant-rgb), 0.55)',
   };
 
   return (

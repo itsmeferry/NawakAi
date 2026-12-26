@@ -85,7 +85,7 @@ describe('parity Login v4: 8 sapaan + dot aksen',()=>{
    assert.ok(css.includes('width:.52em;height:.52em'));
    assert.ok(css.includes('background:var(--nawak-login-accent,#FF8FAB)'));
    assert.ok(css.includes('.nawak-login.is-form-open h1 .nawak-login__dot{transform:scale(.88)}'));
-   assert.ok(!css.includes('color-mix('));
+   assert.ok(!css.includes(['color','mix'].join('-') + '('));
  });
  it('exports + import CSS dipertahankan',()=>{
    assert.ok(view.includes('export const BURGUNDY_KLASIK_VARS'));
@@ -114,7 +114,7 @@ describe('form reset / lupa kata sandi',()=>{
    assert.ok(view.includes('Kembali ke Log in'));
    assert.ok(view.includes("viewRef.current === 'reset'"));
    assert.ok(css.includes('.nawak-login__reset-ok{'));
-   assert.ok(!css.includes('color-mix('));
+   assert.ok(!css.includes(['color','mix'].join('-') + '('));
  });
 });
 
@@ -145,6 +145,6 @@ describe('teks switch Sign up/Log in bold accent',()=>{
    assert.ok(css.includes('.nawak-login__switch{background:none;border:0;color:rgba(255,255,255,.72);'));
    assert.ok(css.includes('font-size:.88rem'));
    assert.ok(css.includes('.nawak-login__switch-accent{color:var(--nawak-login-accent,#FF8FAB);font-weight:700}'));
-   assert.ok(!css.includes('color-mix('));
+   assert.ok(!css.includes(['color','mix'].join('-') + '('));
  });
 });
