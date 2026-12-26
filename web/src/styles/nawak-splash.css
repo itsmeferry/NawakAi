@@ -12,7 +12,7 @@
   position:fixed;inset:0;width:100vw;width:100dvw;height:100dvh;height:100lvh;
   margin:calc(-1 * env(safe-area-inset-top,0px)) calc(-1 * env(safe-area-inset-right,0px)) calc(-1 * env(safe-area-inset-bottom,0px)) calc(-1 * env(safe-area-inset-left,0px));
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
-  overflow:hidden;z-index:9999;will-change:opacity,transform;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;z-index:9999;contain:layout style paint;display:flex;align-items:center;justify-content:center;
   container-type:inline-size;user-select:none;-webkit-user-select:none;
   background:radial-gradient(120% 90% at 50% 38%,var(--pal-bg1) 0%,var(--pal-bg2) 52%,var(--pal-bg3) 100%);
   transition:opacity .26s ease;
@@ -21,11 +21,11 @@
 .nawak-splash-root .ambient-glow{position:absolute;inset:-30%;pointer-events:none;opacity:0;will-change:opacity,transform;
   background:radial-gradient(circle at 50% 50%,var(--pal-glow1) 0%,var(--pal-glow2) 34%,rgba(0,0,0,0) 68%)}
 .nawak-splash-root .logo-lockup{position:relative;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2}
-.nawak-splash-root .mascot-actor{transform:translate3d(0,0,0) scale(12);position:relative;width:var(--mascot-size);aspect-ratio:1129/1080;flex-shrink:0;will-change:transform;transform-origin:center;backface-visibility:hidden;z-index:3}
+.nawak-splash-root .mascot-actor{position:relative;width:var(--mascot-size);aspect-ratio:1129/1080;flex-shrink:0;will-change:transform;transform-origin:center;backface-visibility:hidden;z-index:3}
 .nawak-splash-root .morph-canvas{position:absolute;left:50%;top:50%;width:158%;aspect-ratio:1/1;transform:translate(-50%,-50%);pointer-events:none;opacity:0;visibility:hidden;z-index:5}
 .nawak-splash-root .mascot-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;-webkit-user-drag:none}
 .nawak-splash-root .eye-svg{position:absolute;left:22.7635%;top:26.6667%;width:56.4216%;height:41.6667%;overflow:visible;pointer-events:none;will-change:transform}
-.nawak-splash-root .eye-svg .eye-morph,.nawak-splash-root .eye-svg .eye-shadow{will-change:transform,opacity;transform-box:fill-box;transform-origin:center}
+.nawak-splash-root .eye-svg .eye-morph,.nawak-splash-root .eye-svg .eye-shadow{transform-box:fill-box;transform-origin:center}
 .nawak-splash-root .wordmark-actor{margin-left:var(--wordmark-gap);font-family:'Plus Jakarta Sans','Google Sans','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:var(--wordmark-size);line-height:1;letter-spacing:-.032em;color:#fff;white-space:nowrap;opacity:0;visibility:hidden;pointer-events:none;will-change:transform,opacity;transform-origin:left center;backface-visibility:hidden;z-index:2}
 .nawak-splash-root .wordmark-actor span{display:inline-block;will-change:transform,opacity}
 .nawak-splash-root .wordmark-actor .ai{color:var(--pal-accent)}

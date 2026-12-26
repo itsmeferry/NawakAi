@@ -101,8 +101,21 @@
             fae_opal: 'linear-gradient(135deg, #2D1036 0%, #6850AD 50%, #B85B62 100%)'
           };
           root.style.setProperty('--md-launcher-bg', preLauncherBg[palette] || preLauncherBg.burgundy);
+          // Background dasar splash per palet (bg[2] splashFlow; material_you
+          // dipetakan ke Burgundy Klasik di SplashBoot) agar cold launch
+          // tidak kedip hitam polos sebelum React/splash tampil.
+          var splashBaseBg = {
+            burgundy_klasik: '#2B060E', burgundy_emas: '#20060D', burgundy: '#20060D',
+            material_you: '#2B060E', sky: '#041620', slate: '#06141B', twilight: '#0E1B48',
+            elan: '#1B090D', fae_opal: '#140619', sky_cyan: '#07314A',
+            periwinkle_indigo: '#1B1F54', aqua_turquoise: '#063B3D', vibrant_azure: '#0A2654',
+            mint_seafoam: '#0B3D32', warm_butter: '#4A2B09', coral_salmon: '#4A141E'
+          };
+          var splashBg = splashBaseBg[palette] || '#2B060E';
+          root.style.setProperty('--nawak-splash-bg', splashBg);
+          root.style.backgroundColor = splashBg;
           var themeMeta = document.querySelector('meta[name="theme-color"]');
-          if (themeMeta) themeMeta.setAttribute('content', pair[0]);
+          if (themeMeta) themeMeta.setAttribute('content', splashBg);
           root.dataset.surface = ob.surfaceStyle || 'glass';
           root.dataset.reducedMotion = String(Boolean(st.reducedMotionOverride));
         } catch (e) {}
@@ -115,8 +128,8 @@
       rel="stylesheet"
     />
   </head>
-  <body class="antialiased">
-    <div id="root"></div>
+  <body class="antialiased" style="background-color:#2B060E">
+    <div id="root" style="background-color:#2B060E"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
