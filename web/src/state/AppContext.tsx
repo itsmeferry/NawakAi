@@ -78,7 +78,18 @@ import {
   loadCachedOmniRouteState,
   syncOmniRouteCatalogInBackground,
 } from '../services/omniRouteMcp';
-import { setBffColdStartListener, warmUpServer } from '../services/bffClient';
+import {
+  bffClient,
+  hasBffAuthSession,
+  loadStoredBffSession,
+  setBffColdStartListener,
+  warmUpServer,
+} from '../services/bffClient';
+import {
+  collectExplicitMemoryEpisodes,
+  isMemoryConsolidationDue,
+  memoryConsolidationStorageKey,
+} from '../services/memoryConsolidationTrigger';
 import {
   getDefaultOmniRouteBaseUrl,
   sendChatViaOmniRoute,
@@ -950,6 +961,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
   }, [entryUserId, firebaseConfig]);
+
+  // Fase 2: trigger konsolidasi memory terjadwal dari app. Hanya bila
+  // opt-in menyala + sesi akun BFF terdaftar; yang dikirim hanya pesan user
+  // berpola eksplisit, maks 1x/24 jam (due-check lokal + server dueOnly).
+  const memoryConsolidationAttemptRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!splashDone || !persisted.settings.memoryOptIn) return;
+    if (!hasBffAuthSession()) return;
+    const userId = loadStoredBffSession()?.user.id;
+    if (!userId || memoryConsolidationAttemptRef.current === userId) return;
+    const storageKey = memoryConsolidationStorageKey(userId);
+    let lastAttempt: string | null = null;
+    try {
+      lastAttempt = window.localStorage.getItem(storageKey);
+    } catch {
+      // storage tidak tersedia: server dueOnly tetap membatasi
+    }
+    if (!isMemoryConsolidationDue(lastAttempt)) return;
+    memoryConsolidationAttemptRef.current = userId;
+    const timer = window.setTimeout(() => {
+      const episodes = collectExplicitMemoryEpisodes(persistedRef.current.conversations);
+      void bffClient
+        .consolidateMemory(episodes)
+        .then(() => {
+          try {
+            window.localStorage.setItem(storageKey, new Date().toISOString());
+          } catch {
+            // abaikan: server dueOnly adalah penjaga utama
+          }
+        })
+        .catch(() => {
+          // Gagal (offline/server tidur): coba lagi pada buka app berikutnya.
+          memoryConsolidationAttemptRef.current = null;
+        });
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [splashDone, persisted.settings.memoryOptIn]);
 
   const activeUserProfile: ActiveProfileViewModel | null = useMemo(() => {
     if (!profileDoc) return null;

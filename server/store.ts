@@ -148,6 +148,8 @@ export interface DbMemoryConsent {
   user_id: string;
   enabled: boolean;
   updated_at: string;
+  // Fase 2 scheduler (migration 009); optional agar baris lama tetap valid.
+  last_consolidated_at?: string | null;
 }
 
 export interface DbMemoryItem {
@@ -895,7 +897,15 @@ export const dataStore = {
           `user_memory_consent?user_id=eq.${encodeURIComponent(userId)}&limit=1`
         );
         if (rows) {
-          const value = rows[0] ?? null;
+          const row = rows[0] ?? null;
+          const cached = mem.memoryConsent.get(userId);
+          const value = row
+            ? {
+                ...row,
+                last_consolidated_at:
+                  row.last_consolidated_at ?? cached?.last_consolidated_at ?? null,
+              }
+            : null;
           if (value) mem.memoryConsent.set(userId, value);
           return { value, storage: 'supabase' };
         }
@@ -913,7 +923,15 @@ export const dataStore = {
     userId: string,
     enabled: boolean
   ): Promise<MemoryStoredResult<DbMemoryConsent>> {
-    const record: DbMemoryConsent = { user_id: userId, enabled, updated_at: nowIso() };
+    const previous = mem.memoryConsent.get(userId);
+    const record: DbMemoryConsent = {
+      user_id: userId,
+      enabled,
+      updated_at: nowIso(),
+      ...(previous?.last_consolidated_at
+        ? { last_consolidated_at: previous.last_consolidated_at }
+        : {}),
+    };
     if (serverConfig.supabaseEnabled) {
       try {
         const rows = await supabaseRest<DbMemoryConsent[]>('user_memory_consent', {
@@ -934,6 +952,93 @@ export const dataStore = {
     }
     mem.memoryConsent.set(userId, record);
     return { value: record, storage: 'memory' };
+  },
+
+  // Fase 2: daftar user yang consent-nya aktif untuk sweep terjadwal.
+  // Hanya user_id + last_consolidated_at yang dibutuhkan scheduler; isi
+  // memory tidak pernah dibaca di sini.
+  async listEnabledMemoryConsents(
+    limit = 100
+  ): Promise<MemoryStoredResult<DbMemoryConsent[]>> {
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<DbMemoryConsent[]>(
+          `user_memory_consent?enabled=eq.true&order=last_consolidated_at.asc.nullsfirst&limit=${limit}`
+        );
+        if (rows) {
+          for (const row of rows) mem.memoryConsent.set(row.user_id, row);
+          return { value: rows, storage: 'supabase' };
+        }
+      } catch (err) {
+        // Migration 009 belum jalan -> kolom last_consolidated_at belum ada.
+        // Coba lagi tanpa order kolom itu; due-check jatuh ke "belum pernah"
+        // dan lock in-process mencegah spam selama proses hidup.
+        try {
+          const rows = await supabaseRest<DbMemoryConsent[]>(
+            `user_memory_consent?enabled=eq.true&limit=${limit}`
+          );
+          if (rows) {
+            for (const row of rows) {
+              const cached = mem.memoryConsent.get(row.user_id);
+              mem.memoryConsent.set(row.user_id, {
+                ...row,
+                last_consolidated_at: cached?.last_consolidated_at ?? row.last_consolidated_at ?? null,
+              });
+            }
+            return {
+              value: rows.map((row) => mem.memoryConsent.get(row.user_id) ?? row),
+              storage: 'supabase',
+            };
+          }
+        } catch {
+          console.warn(
+            '[store] supabase memory listEnabledMemoryConsents fallback:',
+            (err as Error).message
+          );
+        }
+      }
+    }
+    const value = Array.from(mem.memoryConsent.values())
+      .filter((row) => row.enabled)
+      .sort((a, b) =>
+        String(a.last_consolidated_at ?? '').localeCompare(String(b.last_consolidated_at ?? ''))
+      )
+      .slice(0, limit);
+    return { value, storage: 'memory' };
+  },
+
+  async markMemoryConsolidated(
+    userId: string,
+    at: string
+  ): Promise<MemoryStoredResult<boolean>> {
+    const current = await this.getMemoryConsent(userId);
+    if (!current.value?.enabled) return { value: false, storage: current.storage };
+    const record: DbMemoryConsent = {
+      ...current.value,
+      last_consolidated_at: at,
+    };
+    if (serverConfig.supabaseEnabled) {
+      try {
+        const rows = await supabaseRest<DbMemoryConsent[]>(
+          `user_memory_consent?user_id=eq.${encodeURIComponent(userId)}&enabled=eq.true`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ last_consolidated_at: at }),
+          }
+        );
+        if (rows && rows.length > 0) {
+          mem.memoryConsent.set(userId, { ...rows[0], last_consolidated_at: at });
+          return { value: true, storage: 'supabase' };
+        }
+      } catch (err) {
+        console.warn(
+          '[store] supabase memory markMemoryConsolidated fallback (migration 009?):',
+          (err as Error).message
+        );
+      }
+    }
+    mem.memoryConsent.set(userId, record);
+    return { value: true, storage: 'memory' };
   },
 
   async listMemoryItems(
