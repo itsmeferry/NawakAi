@@ -905,3 +905,41 @@
 .nawak-profile-root.pf-portal-root{
   height:auto;min-height:0;overflow:visible;padding:0;background:transparent;
 }
+
+/* === UI/UX: portal blur popup + field kata sandi eye inline === */
+.nawak-profile-root.pf-portal-root{
+  position:fixed;inset:0;pointer-events:none;z-index:9998;background:transparent;
+  height:auto;min-height:0;overflow:visible;padding:0;
+}
+.nawak-profile-root .pf-scrim{
+  background:rgba(0,0,0,0) !important;
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+  will-change:opacity;
+}
+.nawak-profile-root .pf-scrim.open{
+  pointer-events:auto;
+  background:rgba(0,0,0,0.50) !important;
+  backdrop-filter:blur(12px) saturate(1.15) !important;
+  -webkit-backdrop-filter:blur(12px) saturate(1.15) !important;
+}
+.nawak-profile-root .pf-sheet{
+  background:var(--pf-s1,#121217) !important;
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+  border-radius:28px 28px 28px 28px;border:0;
+  background-image:none !important;box-shadow:none !important;
+  will-change:transform,opacity;
+}
+.nawak-profile-root .pf-btn.primary,
+.nawak-profile-root .pf-btn.danger,
+.nawak-profile-root .pf-btn.tonal{
+  background-image:none !important;box-shadow:none !important;border:0;
+}
+.nawak-profile-root .pf-pw-fields{display:flex;flex-direction:column;gap:10px}
+.nawak-profile-root .pf-pw-field{position:relative;display:block}
+.nawak-profile-root .pf-pw-field .pf-input{padding-right:48px}
+.nawak-profile-root .pf-eye{
+  position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  width:40px;height:40px;border-radius:999px;border:0;background:transparent;
+  color:var(--pf-t2);display:inline-flex;align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}

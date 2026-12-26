@@ -275,9 +275,9 @@ export const OfflineIndicator: React.FC = () => {
       style={{
         backgroundColor: 'var(--md-warning-container)',
         color: 'var(--md-on-warning-container)',
-        borderColor: 'var(--md-outline-variant)',
+        top: 'calc(env(safe-area-inset-top, 0px) + 8px)',
       }}
-      className="w-full px-4 py-1.5 border-b flex items-center justify-center gap-2 text-xs font-medium"
+      className="fixed left-1/2 -translate-x-1/2 z-[90] max-w-[calc(100vw-32px)] px-4 py-2 rounded-full flex items-center justify-center gap-2 text-xs font-semibold pointer-events-none shadow-lg"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
       <span className="truncate">{copy.offlineBanner}</span>

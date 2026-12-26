@@ -168,3 +168,44 @@ test('seluruh web/src bebas fungsi campur CSS (solid/rgba fallback WebView)', as
   walk(srcDir);
   assert.deepEqual(offenders, []);
 });
+
+test('uiux: applock OLED, kreasi/nav, password bersama, blur profil, smooth global', () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  // 1. AppLock OLED solid, tanpa gradasi/kartu/input duplikat
+  const lock = read('../components/AppLockGate.tsx');
+  assert.ok(lock.includes("backgroundColor: 'var(--md-background)'"));
+  assert.ok(!lock.includes('md-launcher-bg') && !lock.includes('linear-gradient'));
+  assert.ok(!lock.includes('<input'));
+  assert.ok(lock.includes('size={76}') && lock.includes('nawak-pin-dot-filled'));
+  assert.ok(lock.includes("'#141418'") && lock.includes('safe-area-inset-top'));
+  assert.ok(lock.includes('verifyPin(pin)') && lock.includes('authenticateBiometric()'));
+  // 2. Kreasi aktif tanpa border/check; nav idle/active pill filled
+  const shell = read('../components/AppShell.tsx');
+  assert.ok(!shell.includes("boxShadow: 'inset 0 0 0 2px var(--md-primary)'"));
+  assert.ok(shell.includes('nawak-nav-icon') && shell.includes('is-active'));
+  assert.ok(shell.includes('w-[52px] h-[32px] rounded-full'));
+  // 3. PasswordStrengthCard bersama Profil + Sign Up, eye inline, blur profil
+  const card = read('../components/PasswordStrengthCard.tsx');
+  for (const label of ['Wajib memenuhi semua syarat:', 'Minimal 8 karakter', 'Huruf besar (A–Z)',
+    'Huruf kecil (a–z)', 'Angka (0–9)', 'Simbol (!@#$...)']) assert.ok(card.includes(label), label);
+  const profile = read('../components/profile/ProfileView.tsx');
+  assert.ok(profile.includes('<PasswordStrengthCard evaluation={pwEval} />'));
+  assert.ok(profile.includes('pf-eye') && !profile.includes('Tampilkan sandi'));
+  const login = read('../components/LoginView.tsx');
+  assert.ok(login.includes('<PasswordStrengthCard evaluation={strength} />'));
+  assert.ok(login.includes("mode === 'daftar' && !strength.valid"));
+  const profCss = read('../styles/nawak-profile.css');
+  assert.ok(profCss.includes('.nawak-profile-root.pf-portal-root'));
+  assert.ok(profCss.includes('z-index:9998') && profCss.includes('pointer-events:none'));
+  assert.ok(profCss.includes('rgba(0,0,0,0.50) !important'));
+  assert.ok(profCss.includes('blur(12px) saturate(1.15) !important'));
+  assert.ok(profCss.includes('backdrop-filter:none !important'));
+  const banner = read('../components/PWAInstallBanner.tsx');
+  assert.ok(banner.includes("top: 'calc(env(safe-area-inset-top, 0px) + 8px)'"));
+  // 4. Global smooth/touch, tanpa fungsi campur CSS
+  const indexCss = read('../index.css');
+  for (const label of ['-webkit-tap-highlight-color: transparent', 'touch-action: manipulation',
+    'transform: scale(0.965)', 'overscroll-behavior: contain',
+    '.nawak-nav-icon.is-active svg { fill: currentColor; }',
+    '@keyframes nawak-pin-pop', '.nawak-pw-card']) assert.ok(indexCss.includes(label), label);
+});
