@@ -668,6 +668,16 @@ export const bffClient = {
     );
   },
 
+  // Fase 3: koreksi user (👎) -> kandidat dataset. Server memeriksa
+  // auth + consent memori opt-in; gagal diam-diam di pemanggil (fire-and-forget).
+  async submitCorrection(payload: { prompt: string; answer: string; rating: 'dislike' }): Promise<{ ok?: boolean }> {
+    return bffRequest(
+      '/feedback/corrections',
+      { method: 'POST', body: JSON.stringify(payload) },
+      true
+    );
+  },
+
   // Layer 1 Structured Reasoning Planner
   async planReasoning(
     params: {

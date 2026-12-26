@@ -69,7 +69,8 @@ import {
   extractAttachmentContent,
   MAX_ATTACHMENT_BYTES,
 } from '../services/attachmentText';
-import { resolveBffMediaUrl } from '../services/bffClient';
+import { bffClient, resolveBffMediaUrl } from '../services/bffClient';
+import { buildCorrectionPayload } from '../services/correctionCandidate';
 import { DynamicSuggestionPills } from './DynamicSuggestionPills';
 import { useApp } from '../state/AppContext';
 import type { AttachmentItem, ComposerToolMode } from '../types/nawakai';
@@ -2660,13 +2661,19 @@ export const NgobrolView: React.FC = () => {
 
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setMessageFeedback(
-                                    activeConv!.id,
-                                    msg.id,
-                                    msg.feedback === 'dislike' ? null : 'dislike'
-                                  )
-                                }
+                                onClick={() => {
+                                  const next = msg.feedback === 'dislike' ? null : 'dislike';
+                                  setMessageFeedback(activeConv!.id, msg.id, next);
+                                  if (next === 'dislike') {
+                                    // Fase 3: 👎 menjadi kandidat dataset bila
+                                    // consent memori opt-in aktif (dicek server).
+                                    const prevPrompt = [...activeConv!.messages.slice(0, msgIdx)]
+                                      .reverse()
+                                      .find((m) => m.role === 'user')?.content;
+                                    const payload = buildCorrectionPayload(prevPrompt, msg.content);
+                                    if (payload) void bffClient.submitCorrection(payload).catch(() => {});
+                                  }
+                                }}
                                 aria-label="Kurang sesuai"
                                 style={{
                                   color:

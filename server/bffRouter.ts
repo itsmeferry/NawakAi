@@ -92,6 +92,7 @@ import {
   setMemoryConsent,
   updateMemory,
 } from './memoryStore.ts';
+import { deleteCorrection, listCorrections, submitCorrection } from './correctionStore.ts';
 import { buildContextualStudioSteps, runMultiAgentOrchestrator, sanitizeActiveAgents, sanitizeActiveProjectContext, sanitizeConversationHistory, type ExecutionMode } from './orchestrator.ts';
 import {
   listNotificationHistory,
@@ -1785,6 +1786,43 @@ export function createBffRouter(): express.Router {
       res.json(out);
     } catch {
       res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal mengonsolidasi memory.' });
+    }
+  });
+
+  // Fase 3: koreksi user (👎/koreksi eksplisit) menjadi kandidat dataset.
+  // Auth wajib + consent memori opt-in aktif (dicek di store); teks diredaksi.
+  router.post('/feedback/corrections', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const out = await submitCorrection({
+        userId: req.auth!.sub,
+        prompt: typeof req.body?.prompt === 'string' ? req.body.prompt.slice(0, 2000) : '',
+        answer: typeof req.body?.answer === 'string' ? req.body.answer.slice(0, 4000) : '',
+        correction: typeof req.body?.correction === 'string' ? req.body.correction.slice(0, 2000) : undefined,
+        rating: typeof req.body?.rating === 'string' ? req.body.rating : undefined,
+      });
+      if (!out.ok) {
+        res.status(400).json({ error: 'CORRECTION_REJECTED', reason: out.error, storage: out.storage });
+        return;
+      }
+      res.status(201).json({ candidate: out.candidate, storage: out.storage });
+    } catch {
+      res.status(500).json({ error: 'CORRECTION_ERROR', message: 'Gagal menyimpan koreksi.' });
+    }
+  });
+
+  router.get('/feedback/corrections', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      res.json(await listCorrections(req.auth!.sub));
+    } catch {
+      res.status(500).json({ error: 'CORRECTION_ERROR', message: 'Gagal membaca koreksi.' });
+    }
+  });
+
+  router.delete('/feedback/corrections/:id', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      res.json({ ok: true, ...(await deleteCorrection(req.auth!.sub, req.params.id)) });
+    } catch {
+      res.status(500).json({ error: 'CORRECTION_ERROR', message: 'Gagal menghapus koreksi.' });
     }
   });
 
