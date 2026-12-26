@@ -1,4 +1,5 @@
 import type { AppColorTheme, VoicePaletteId, VoicePersonaId, VoiceThinkingLevel } from '../types/nawakai';
+import { hexToRgbTriplet, mixHexColors } from '../theme/tokens';
 
 export type VoiceIntentIcon =
   | 'ide'
@@ -226,13 +227,13 @@ export function deriveVoiceThemeVars(
       ? '#280713'
       : '#4A0E23'
     : isDark
-      ? `color-mix(in srgb, ${tokens.primaryContainer} 52%, #050509)`
-      : `color-mix(in srgb, ${tokens.primary} 56%, #0b1020)`;
+      ? mixHexColors(tokens.primaryContainer, '#050509', 0.52)
+      : mixHexColors(tokens.primary, '#0b1020', 0.56);
 
   const g2 = isBurgundy
     ? '#7B1E3A'
     : isDark
-      ? `color-mix(in srgb, ${tokens.primary} 48%, ${tokens.primaryContainer})`
+      ? mixHexColors(tokens.primary, tokens.primaryContainer, 0.48)
       : tokens.primary;
 
   const g3 = isBurgundy
@@ -241,7 +242,7 @@ export function deriveVoiceThemeVars(
 
   const glow = isBurgundy
     ? '#F2B6C6'
-    : `color-mix(in srgb, ${tokens.voiceOrbHighlight || tokens.primary} 78%, white)`;
+    : mixHexColors(tokens.voiceOrbHighlight || tokens.primary, 'white', 0.78);
 
   const accent = isBurgundy
     ? isDark
@@ -257,6 +258,10 @@ export function deriveVoiceThemeVars(
     '--nv-g2': g2,
     '--nv-g3': g3,
     '--nv-glow': glow,
+    '--nv-g1-rgb': hexToRgbTriplet(g1),
+    '--nv-g2-rgb': hexToRgbTriplet(g2),
+    '--nv-g3-rgb': hexToRgbTriplet(g3),
+    '--nv-glow-rgb': hexToRgbTriplet(glow),
     '--nv-accent': accent,
     '--nv-page-bg': pageBg,
     '--nv-page-bg-2': pageBg2,
@@ -264,6 +269,10 @@ export function deriveVoiceThemeVars(
     '--g2': g2,
     '--g3': g3,
     '--glow': glow,
+    '--g1-rgb': hexToRgbTriplet(g1),
+    '--g2-rgb': hexToRgbTriplet(g2),
+    '--g3-rgb': hexToRgbTriplet(g3),
+    '--glow-rgb': hexToRgbTriplet(glow),
     '--accent': accent,
     '--page-bg': pageBg,
     '--page-bg-2': pageBg2,

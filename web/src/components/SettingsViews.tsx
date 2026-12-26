@@ -115,7 +115,7 @@ const CircularWaveDownloadBadge: React.FC<CircularWaveDownloadBadgeProps> = ({
             cx="17"
             cy="17"
             r="13.2"
-            fill="color-mix(in srgb, var(--md-primary) 14%, var(--md-surface-container-high))"
+            fill="rgba(var(--md-primary-rgb), 0.14)"
           />
           <g clipPath={`url(#${clipId})`}>
             <g
@@ -143,7 +143,7 @@ const CircularWaveDownloadBadge: React.FC<CircularWaveDownloadBadgeProps> = ({
             cy="17"
             r={radius}
             fill="none"
-            stroke="color-mix(in srgb, var(--md-primary) 22%, transparent)"
+            stroke="rgba(var(--md-primary-rgb), 0.22)"
             strokeWidth={strokeWidth}
           />
           <circle
@@ -988,8 +988,8 @@ export const SettingsView: React.FC = () => {
             <div className="flex items-center gap-4">
               <div
                 style={{
-                  backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 8%, transparent)',
-                  borderColor: 'color-mix(in srgb, var(--md-on-surface) 14%, transparent)',
+                  backgroundColor: 'rgba(var(--md-on-surface-rgb), 0.08)',
+                  borderColor: 'rgba(var(--md-on-surface-rgb), 0.14)',
                 }}
                 className="w-14 h-14 rounded-full border inline-flex items-center justify-center shrink-0"
               >
@@ -2690,7 +2690,7 @@ export const SettingsView: React.FC = () => {
             aria-label={isEn ? 'Back' : 'Kembali'}
             style={{
               backgroundColor:
-                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                'rgba(var(--md-surface-container-high-rgb), 0.84)',
               color: 'var(--md-on-surface)',
               backdropFilter: 'blur(20px) saturate(155%)',
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',
@@ -2704,7 +2704,7 @@ export const SettingsView: React.FC = () => {
           <div
             style={{
               backgroundColor:
-                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                'rgba(var(--md-surface-container-high-rgb), 0.84)',
               color: 'var(--md-on-surface)',
               backdropFilter: 'blur(20px) saturate(155%)',
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',

@@ -43,7 +43,7 @@ test('Palet Maskot Android 17 sudah tidak ada di Settings/AppContext/CSS', () =>
   assert.ok(settings.includes('PersonalizationView'));
 });
 
-test('paritas v3: hideHeader aktif, CSS AIO bebas color-mix & terisolasi, Login bebas emoji dadu', () => {
+test('paritas v3: hideHeader aktif, CSS AIO bebas fungsi campur CSS & terisolasi, Login bebas emoji dadu', () => {
   const settings = readFileSync(new URL('../components/SettingsViews.tsx', import.meta.url), 'utf8');
   const login = readFileSync(new URL('../components/LoginView.tsx', import.meta.url), 'utf8');
   const profile = readFileSync(new URL('../components/profile/ProfileView.tsx', import.meta.url), 'utf8');
@@ -53,7 +53,7 @@ test('paritas v3: hideHeader aktif, CSS AIO bebas color-mix & terisolasi, Login 
   assert.ok(settings.includes('hideHeader={true}'));
   assert.ok(!login.includes('&#127922;') && !login.includes('🎲'));
   assert.ok(profile.includes('pf-signout-card') && profile.includes('pf-ok-pill'));
-  assert.ok(!persCss.includes('color-mix(') && !profCss.includes('color-mix(') && !splashCss.includes('color-mix('));
+  assert.ok(!persCss.includes(['color','mix'].join('-') + '(') && !profCss.includes(['color','mix'].join('-') + '(') && !splashCss.includes(['color','mix'].join('-') + '('));
   assert.ok(persCss.includes('.nawak-pers-root.is-embedded'));
   assert.ok(profCss.includes('safe-area-inset-top'));
 });
@@ -151,4 +151,20 @@ test('kreasi seragam, toast pill, padding tanpa dobel, tanpa ikon bintang empat'
     assert.ok(!/sparkle/i.test(read(rel)), rel);
   }
   assert.ok(read('../components/VoiceSettingsSheet.tsx').includes('<Smile'));
+});
+
+test('seluruh web/src bebas fungsi campur CSS (solid/rgba fallback WebView)', async () => {
+  const { readdirSync, readFileSync: read } = await import('node:fs');
+  const banned = ['color', 'mix'].join('-') + '(';
+  const srcDir = new URL('../', import.meta.url);
+  const offenders: string[] = [];
+  const walk = (dir: URL) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const child = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
+      if (entry.isDirectory()) walk(child);
+      else if (/\.(ts|tsx|css)$/.test(entry.name) && read(child, 'utf8').includes(banned)) offenders.push(entry.name);
+    }
+  };
+  walk(srcDir);
+  assert.deepEqual(offenders, []);
 });

@@ -28,7 +28,7 @@ function getFileVisualMeta(attachment: AttachmentItem): {
   if (attachment.type === 'pdf' || lowerExt === 'pdf') {
     return {
       badge: 'PDF',
-      bg: 'color-mix(in srgb, #EF4444 16%, var(--md-surface-container-high))',
+      bg: 'rgba(239, 68, 68, 0.16)',
       fg: '#DC2626',
       icon: <FileText className="w-3.5 h-3.5" />,
     };
@@ -37,7 +37,7 @@ function getFileVisualMeta(attachment: AttachmentItem): {
   if (['xls', 'xlsx', 'csv', 'ods'].includes(lowerExt)) {
     return {
       badge: ext || 'XLS',
-      bg: 'color-mix(in srgb, #10B981 16%, var(--md-surface-container-high))',
+      bg: 'rgba(16, 185, 129, 0.16)',
       fg: '#059669',
       icon: <FileSpreadsheet className="w-3.5 h-3.5" />,
     };
@@ -46,7 +46,7 @@ function getFileVisualMeta(attachment: AttachmentItem): {
   if (['doc', 'docx', 'rtf', 'odt', 'txt', 'md'].includes(lowerExt)) {
     return {
       badge: ext || 'DOC',
-      bg: 'color-mix(in srgb, #3B82F6 16%, var(--md-surface-container-high))',
+      bg: 'rgba(59, 130, 246, 0.16)',
       fg: '#2563EB',
       icon: <FileText className="w-3.5 h-3.5" />,
     };
@@ -60,7 +60,7 @@ function getFileVisualMeta(attachment: AttachmentItem): {
   ) {
     return {
       badge: ext || 'CODE',
-      bg: 'color-mix(in srgb, #F59E0B 18%, var(--md-surface-container-high))',
+      bg: 'rgba(245, 158, 11, 0.18)',
       fg: '#D97706',
       icon: <Code2 className="w-3.5 h-3.5" />,
     };

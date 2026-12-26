@@ -790,7 +790,7 @@ export const StudioView: React.FC = () => {
           aria-label={t.openNavMenu}
           style={{
             backgroundColor:
-              'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              'rgba(var(--md-surface-container-high-rgb), 0.84)',
             color: 'var(--md-on-surface)',
             backdropFilter: 'blur(20px) saturate(155%)',
             WebkitBackdropFilter: 'blur(20px) saturate(155%)',
@@ -806,7 +806,7 @@ export const StudioView: React.FC = () => {
         <div
           style={{
             backgroundColor:
-              'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+              'rgba(var(--md-surface-container-high-rgb), 0.84)',
             color: 'var(--md-on-surface)',
             backdropFilter: 'blur(20px) saturate(155%)',
             WebkitBackdropFilter: 'blur(20px) saturate(155%)',

@@ -642,7 +642,7 @@ export const SkillsView: React.FC = () => {
           aria-label="Skill Unggulan Nawak Clone"
           style={{
             background:
-              'linear-gradient(135deg, color-mix(in srgb, var(--md-primary-container) 62%, var(--md-surface-container-low)), color-mix(in srgb, var(--md-tertiary-container) 34%, var(--md-surface-container-low)))',
+              'linear-gradient(135deg, var(--md-primary-container), var(--md-surface-container-low))',
             borderColor: 'var(--md-primary)',
             color: 'var(--md-on-surface)',
           }}
@@ -739,7 +739,7 @@ export const SkillsView: React.FC = () => {
                   onClick={() => setSelectedSkill(featuredSkill)}
                   style={{
                     backgroundColor:
-                      'color-mix(in srgb, var(--md-surface-container-low) 84%, transparent)',
+                      'rgba(var(--md-surface-container-low-rgb), 0.84)',
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}

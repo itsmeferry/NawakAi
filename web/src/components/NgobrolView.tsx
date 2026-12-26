@@ -268,7 +268,7 @@ const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({
             aria-expanded={expanded}
             aria-label={expanded ? 'Ciutkan teks pesan' : 'Lihat seluruh isi pesan'}
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--md-on-surface) 10%, transparent)',
+              backgroundColor: 'rgba(var(--md-on-surface-rgb), 0.1)',
               color: 'var(--md-on-surface-variant)',
             }}
             className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:brightness-95 m3-transition m3-pressable touch-manipulation"
@@ -1184,7 +1184,7 @@ export const NgobrolView: React.FC = () => {
             aria-label={t.openNavMenu}
             style={{
               backgroundColor:
-                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                'rgba(var(--md-surface-container-high-rgb), 0.84)',
               color: 'var(--md-on-surface)',
               backdropFilter: 'blur(20px) saturate(155%)',
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',
@@ -1200,7 +1200,7 @@ export const NgobrolView: React.FC = () => {
           <div
             style={{
               backgroundColor:
-                'color-mix(in srgb, var(--md-surface-container-high) 84%, transparent)',
+                'rgba(var(--md-surface-container-high-rgb), 0.84)',
               color: 'var(--md-on-surface)',
               backdropFilter: 'blur(20px) saturate(155%)',
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',
@@ -1441,7 +1441,7 @@ export const NgobrolView: React.FC = () => {
             <div
               style={{
                 backgroundColor:
-                  'color-mix(in srgb, var(--md-surface-container-high) 92%, transparent)',
+                  'rgba(var(--md-surface-container-high-rgb), 0.92)',
                 color: 'var(--md-on-surface)',
                 backdropFilter: 'blur(20px) saturate(155%)',
                 WebkitBackdropFilter: 'blur(20px) saturate(155%)',
@@ -1701,7 +1701,7 @@ export const NgobrolView: React.FC = () => {
                                       }
                                       style={{
                                         borderColor:
-                                          'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+                                          'rgba(var(--md-outline-variant-rgb), 0.55)',
                                       }}
                                       className="w-24 h-24 sm:w-28 sm:h-28 rounded-[18px] overflow-hidden border m3-pressable touch-manipulation"
                                     >
@@ -1777,7 +1777,7 @@ export const NgobrolView: React.FC = () => {
                               }
                               style={{
                                 borderColor:
-                                  'color-mix(in srgb, var(--md-outline-variant) 55%, transparent)',
+                                  'rgba(var(--md-outline-variant-rgb), 0.55)',
                               }}
                               className="w-24 h-24 sm:w-28 sm:h-28 rounded-[18px] overflow-hidden border m3-pressable touch-manipulation"
                             >
@@ -3663,7 +3663,7 @@ export const NgobrolView: React.FC = () => {
               <div
                 style={{
                   backgroundColor:
-                    'color-mix(in srgb, var(--md-surface-container-high) 94%, transparent)',
+                    'rgba(var(--md-surface-container-high-rgb), 0.94)',
                   borderColor: 'var(--md-outline-variant)',
                   color: 'var(--md-on-surface)',
                   backdropFilter: 'blur(18px)',
