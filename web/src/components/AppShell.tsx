@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   Archive,
   ArrowLeft,
   AudioLines,
@@ -12,11 +11,8 @@ import {
   Film,
   ImagePlus,
   FolderPlus,
-  History,
-  Home,
   Image as ImageIcon,
   Layers,
-  Library,
   Menu,
   MessageSquare,
   Mic,
@@ -63,33 +59,93 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-function SkillsShapesIcon({ className = 'w-[18px] h-[18px]' }: { className?: string }) {
+function NavHomeIcon({ active }: { active: boolean }) {
+  if (active) {
+    return (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path fillRule="evenodd" clipRule="evenodd" d="M13.22 3.12C12.5 2.57 11.5 2.57 10.78 3.12L4.9 7.6C4.02 8.27 3.5 9.31 3.5 10.42V17.5C3.5 19.43 5.07 21 7 21H17C18.93 21 20.5 19.43 20.5 17.5V10.42C20.5 9.31 19.98 8.27 19.1 7.6L13.22 3.12ZM10 15.25C10 14.15 10.9 13.25 12 13.25C13.1 13.25 14 14.15 14 15.25V18.5H10V15.25Z" />
+      </svg>
+    );
+  }
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      {/* Kiri atas: belah ketupat (diamond) */}
-      <rect
-        x="4.1"
-        y="4.1"
-        width="5.6"
-        height="5.6"
-        rx="1"
-        transform="rotate(45 6.9 6.9)"
-      />
-      {/* Kanan atas: segitiga (triangle) */}
-      <path d="M17.1 3.6L20.6 9.8H13.6L17.1 3.6Z" />
-      {/* Kiri bawah: lingkaran (circle) */}
-      <circle cx="6.9" cy="17.1" r="3.2" />
-      {/* Kanan bawah: persegi membulat (rounded square) */}
-      <rect x="13.8" y="13.9" width="6.5" height="6.5" rx="1.4" />
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 10.6C4 9.65 4.44 8.75 5.2 8.17L10.78 3.92C11.5 3.37 12.5 3.37 13.22 3.92L18.8 8.17C19.56 8.75 20 9.65 20 10.6V17.5C20 19.16 18.66 20.5 17 20.5H7C5.34 20.5 4 19.16 4 17.5V10.6Z" />
+      <rect x="9.75" y="13.2" width="4.5" height="7.3" rx="2.25" />
+    </svg>
+  );
+}
+
+function NavLibraryIcon({ active }: { active: boolean }) {
+  if (active) {
+    return (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <rect x="3.5" y="4.2" width="3" height="15.6" rx="1.5" />
+        <rect x="7.8" y="4.2" width="3" height="15.6" rx="1.5" />
+        <rect x="12.1" y="4.2" width="3" height="15.6" rx="1.5" />
+        <rect x="16.6" y="4.2" width="3" height="15.6" rx="1.5" transform="rotate(-14 18.1 12)" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="5" y1="5" x2="5" y2="19" />
+      <line x1="9" y1="5" x2="9" y2="19" />
+      <line x1="13" y1="5" x2="13" y2="19" />
+      <line x1="16.4" y1="5.2" x2="19.6" y2="18.8" />
+    </svg>
+  );
+}
+
+function NavSkillsIcon({ active }: { active: boolean }) {
+  if (active) {
+    return (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M7.2 3.2L11 7L7.2 10.8L3.4 7Z" />
+        <path d="M16.8 3.4L20.6 10.2H13Z" />
+        <rect x="3.9" y="13.4" width="6.6" height="6.6" rx="1.6" />
+        <circle cx="16.8" cy="16.7" r="3.4" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7.2 3.8L10.4 7L7.2 10.2L4 7Z" />
+      <path d="M16.8 4L20.1 9.8H13.5Z" />
+      <rect x="4.3" y="13.8" width="5.8" height="5.8" rx="1.3" />
+      <circle cx="16.8" cy="16.7" r="3" />
+    </svg>
+  );
+}
+
+function NavTasksIcon({ active }: { active: boolean }) {
+  if (active) {
+    return (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <rect x="2.8" y="3.8" width="18.4" height="16.4" rx="5.5" />
+        <path d="M5.6 12.5H8.1L9.9 7.8L12.9 16.2L15 10.9L16.3 12.5H18.4" fill="none" stroke="var(--md-navigation-selected, #141418)" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12.5H6.8L9.2 6.5L13.2 17.5L15.8 10.5L17.4 12.5H21" />
+    </svg>
+  );
+}
+
+function NavHistoryIcon({ active }: { active: boolean }) {
+  if (active) {
+    return (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path fillRule="evenodd" clipRule="evenodd" d="M12 3C7.03 3 3 7.03 3 12C3 16.97 7.03 21 12 21C16.97 21 21 16.97 21 12C21 7.03 16.97 3 12 3ZM12.85 7.75C12.85 7.28 12.47 6.9 12 6.9C11.53 6.9 11.15 7.28 11.15 7.75V12.2C11.15 12.51 11.32 12.79 11.59 12.94L15.1 14.9C15.51 15.13 16.03 14.98 16.26 14.57C16.49 14.16 16.34 13.64 15.93 13.41L12.85 11.7V7.75Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 12A8.5 8.5 0 1 0 6 5.98L3.5 8.5" />
+      <path d="M3.5 4.2V8.5H7.8" />
+      <path d="M12 7.5V12L15 13.8" />
     </svg>
   );
 }
@@ -806,17 +862,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     },
   ];
 
-  const drawerMainItems: { id: RouteId; label: string; icon: React.ReactNode; badge?: string }[] = [
-    { id: 'home', label: t.navHome, icon: <Home className="w-[18px] h-[18px]" /> },
-    { id: 'library', label: t.navLibrary, icon: <Library className="w-[18px] h-[18px]" /> },
-    { id: 'skills', label: t.navSkills, icon: <SkillsShapesIcon className="w-[18px] h-[18px]" /> },
+  const drawerMainItems: { id: RouteId; label: string; icon: (active: boolean) => React.ReactNode; badge?: string }[] = [
+    { id: 'home', label: t.navHome, icon: (isActive) => <NavHomeIcon active={isActive} /> },
+    { id: 'library', label: t.navLibrary, icon: (isActive) => <NavLibraryIcon active={isActive} /> },
+    { id: 'skills', label: t.navSkills, icon: (isActive) => <NavSkillsIcon active={isActive} /> },
     {
       id: 'tasks',
       label: t.navTasks,
-      icon: <Activity className="w-[18px] h-[18px]" />,
+      icon: (isActive) => <NavTasksIcon active={isActive} />,
       badge: pendingApprovals > 0 ? String(pendingApprovals) : undefined,
     },
-    { id: 'history', label: t.navHistory, icon: <History className="w-[18px] h-[18px]" /> },
+    { id: 'history', label: t.navHistory, icon: (isActive) => <NavHistoryIcon active={isActive} /> },
   ];
 
   // Haptic ringan global untuk tombol/kartu interaktif (hanya bila fitur
@@ -984,25 +1040,20 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   navigate(item.id);
                 }}
                 aria-current={active ? 'page' : undefined}
-                style={{ color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)' }}
-                className={`w-full min-h-[42px] px-2 rounded-full text-[15px] flex items-center justify-between gap-2 ${
-                  active ? 'font-bold' : 'font-normal nawak-row-interactive'
+                style={{
+                  backgroundColor: active ? 'var(--md-navigation-selected)' : 'transparent',
+                  color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)',
+                }}
+                className={`nawak-nav-pill w-full min-h-[44px] px-3.5 rounded-full text-[15px] flex items-center justify-between gap-2 ${
+                  active ? 'font-semibold' : 'font-medium nawak-row-interactive'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
+                <span className="flex items-center gap-3 min-w-0">
                   <span
                     aria-hidden="true"
-                    style={
-                      active
-                        ? {
-                            backgroundColor: 'var(--md-navigation-selected)',
-                            color: 'var(--md-on-primary-container)',
-                          }
-                        : { color: 'var(--md-on-surface-variant)' }
-                    }
-                    className={`nawak-nav-icon ${active ? 'is-active' : ''} w-[52px] h-[32px] rounded-full inline-flex items-center justify-center shrink-0`}
+                    className={`nawak-nav-icon ${active ? 'is-active' : ''} w-[22px] h-[22px] inline-flex items-center justify-center shrink-0`}
                   >
-                    {item.icon}
+                    {item.icon(active)}
                   </span>
                   <span className="truncate">{item.label}</span>
                 </span>
