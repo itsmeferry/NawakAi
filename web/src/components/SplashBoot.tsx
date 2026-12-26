@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { useApp } from '../state/AppContext';
 import {
   introCoverScale,
@@ -403,7 +403,9 @@ export const SplashBoot: React.FC = () => {
     dismissSplash();
   }, [dismissSplash, triggerExit]);
 
-  useEffect(() => {
+  // useLayoutEffect: measure + render(0) sinkron SEBELUM paint pertama,
+  // frame 0 langsung close-up cover (tanpa flash morph/lockup kecil).
+  useLayoutEffect(() => {
     void setSplashImmersive(true);
     let raf = 0;
     let introScale = 11.5;
@@ -437,8 +439,9 @@ export const SplashBoot: React.FC = () => {
       if (!mascot) return;
       if (reducedMotion) {
         mascot.style.transform = 'translate3d(0,0,0) scale(1,1)';
-        if (wordmarkRef.current) wordmarkRef.current.style.opacity = '1';
-        if (loaderWrapRef.current) loaderWrapRef.current.style.opacity = '0';
+        if (morphRef.current) { morphRef.current.style.opacity = '0'; morphRef.current.style.visibility = 'hidden'; }
+        if (wordmarkRef.current) { wordmarkRef.current.style.opacity = '1'; wordmarkRef.current.style.visibility = 'visible'; }
+        if (loaderWrapRef.current) { loaderWrapRef.current.style.opacity = '0'; loaderWrapRef.current.style.visibility = 'hidden'; }
         return;
       }
       const zoomK = easeInOutCubic(clamp01((elapsed - 2050) / 850));
@@ -490,7 +493,7 @@ export const SplashBoot: React.FC = () => {
         // bukan lockup kosong selama jendela morph.
         if (!drawMorph(morphRef.current, clamp01((elapsed - 3000) / 2250) * 5)) morphOp = 0;
       }
-      if (morphRef.current) morphRef.current.style.opacity = morphOp.toFixed(3);
+      if (morphRef.current) { morphRef.current.style.opacity = morphOp.toFixed(3); morphRef.current.style.visibility = morphOp > 0.001 ? 'visible' : 'hidden'; }
       const baseOp = (1 - morphOp).toFixed(3);
       if (bodyRef.current) bodyRef.current.style.opacity = baseOp;
       if (eyeSvgRef.current) eyeSvgRef.current.style.opacity = baseOp;
@@ -505,6 +508,7 @@ export const SplashBoot: React.FC = () => {
       });
       if (wordmarkRef.current) {
         wordmarkRef.current.style.opacity = wmK.toFixed(3);
+        wordmarkRef.current.style.visibility = wmK > 0.001 ? 'visible' : 'hidden';
         wordmarkRef.current.style.transform = `translate3d(${lerp(12, 0, wmK).toFixed(2)}px,0,0) scale(${lerp(0.96, 1, wmK).toFixed(4)})`;
       }
 
@@ -516,6 +520,7 @@ export const SplashBoot: React.FC = () => {
       const fadeK = easeOutCubic(clamp01((elapsed - 5800) / 300));
       if (loaderWrapRef.current) {
         loaderWrapRef.current.style.opacity = fadeK.toFixed(3);
+        loaderWrapRef.current.style.visibility = fadeK > 0.001 ? 'visible' : 'hidden';
         loaderWrapRef.current.style.transform = `translate3d(-50%, ${lerp(6, 0, fadeK).toFixed(2)}px, 0)`;
       }
       const lt = Math.max(0, elapsed - 5800);
@@ -548,8 +553,10 @@ export const SplashBoot: React.FC = () => {
     const frame = () => {
       render(elapsedNow());
       if (checkExit()) return;
-      raf = window.requestAnimationFrame(frame);
+      render(0);
+    raf = window.requestAnimationFrame(frame);
     };
+    render(0);
     raf = window.requestAnimationFrame(frame);
 
     // Kembali dari background/bfcache: timer & rAF mungkin dibekukan,
