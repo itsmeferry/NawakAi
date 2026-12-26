@@ -269,3 +269,28 @@ test('avatar v0.11.94: 16 WebP mata resmi, sync Home, zero checklist, changelog 
     assert.ok(existsSync(new URL(`../../public/assets/nawakai/eyes/webp-navy/${f}`, import.meta.url)), 'navy/' + f);
   }
 });
+
+test('popup Profil: font ramping, aktif tonal lembut, spring sentuh', () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  const css = read('../styles/nawak-profile.css');
+  const block = css.slice(css.indexOf('Popup/Bottom Sheet Profil'));
+  assert.ok(block.length > 0);
+  for (const label of [
+    'font-size: 1.03rem', 'letter-spacing: -0.01em',
+    'font-size: 0.81rem', 'line-height: 1.45',
+    'font-size: 0.86rem', 'font-size: 0.75rem', 'padding: 3px 9px',
+    'font-size: 0.85rem', 'padding: 11px 14px',
+    'min-height: 44px', 'height: 44px',
+    'rgba(var(--md-primary-rgb, 155, 29, 58), 0.24)',
+    'border-radius: 14px !important',
+    'background: rgba(255, 255, 255, 0.12)',
+    'border: 1px solid rgba(255, 255, 255, 0.06)',
+    'transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out',
+    'transition: filter 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+    'transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease',
+    'transform: scale(0.968)',
+    '-webkit-overflow-scrolling: touch', 'overscroll-behavior: contain',
+  ]) assert.ok(block.includes(label), label);
+  const bannedMix = ['color', 'mix'].join('-') + '(';
+  assert.ok(!css.includes(bannedMix));
+});
