@@ -622,8 +622,14 @@ export const HistoryView: React.FC = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-medium text-sm truncate flex items-center gap-1.5">
+                      {conv.pinned && (
+                        <Pin
+                          style={{ color: 'var(--md-primary)' }}
+                          className="w-[14px] h-[14px] shrink-0"
+                          strokeWidth={2}
+                        />
+                      )}
                       <span className="truncate">{conv.title}</span>
-                      {conv.pinned && <Pin className="w-3 h-3 shrink-0 opacity-60" />}
                     </div>
                     <div
                       style={{ color: 'var(--md-on-surface-variant)' }}
@@ -710,8 +716,14 @@ export const HistoryView: React.FC = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-medium text-sm truncate flex items-center gap-1.5">
+                      {proj.pinned && (
+                        <Pin
+                          style={{ color: 'var(--md-primary)' }}
+                          className="w-[14px] h-[14px] shrink-0"
+                          strokeWidth={2}
+                        />
+                      )}
                       <span className="truncate">{proj.name}</span>
-                      {proj.pinned && <Pin className="w-3 h-3 shrink-0 opacity-60" />}
                     </div>
                     <div
                       style={{ color: 'var(--md-on-surface-variant)' }}

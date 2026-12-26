@@ -119,3 +119,30 @@ test('header Pengaturan overlay transparan, Beranda mask, footer tipis, Back Pro
   assert.ok(!profile.includes('nawakSheet'));
   assert.ok(shell.includes("route === 'settings' || route === 'profile'"));
 });
+
+test('drawer polish: wordmark Ai aksen, ikon Beranda exact, pin disematkan, fade bawah tipis', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shell = readFileSync(new URL('../components/AppShell.tsx', import.meta.url), 'utf8');
+  const history = readFileSync(new URL('../components/HistoryLibraryView.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+  // Wordmark: Nawak on-surface, Ai aksen tema aktif
+  assert.ok(shell.includes("Nawak<span style={{ color: 'var(--md-primary)' }}>Ai</span>"));
+  assert.ok(shell.includes("letterSpacing: '-0.02em'"));
+  // Ikon Beranda exact referensi (outline pintu pil + active filled evenodd)
+  assert.ok(shell.includes('M4.2 10.7C4.2 9.85 4.58 9.05 5.24 8.51L10.35 4.33'));
+  assert.ok(shell.includes('<line x1="12" y1="14.2" x2="12" y2="16.8" />'));
+  assert.ok(shell.includes('M13.65 3.63C12.69 2.85 11.31 2.85 10.35 3.63L4.84 8.13'));
+  // Pin 14px aksen di Disematkan drawer + pencarian + Riwayat
+  assert.ok(shell.includes('function PinnedMark'));
+  assert.ok((shell.match(/<PinnedMark label=\{t\.pinLabel\} \/>/g) ?? []).length >= 4);
+  assert.ok((history.match(/w-\[14px\] h-\[14px\] shrink-0/g) ?? []).length >= 2);
+  assert.ok(!history.includes('w-3 h-3 shrink-0 opacity-60'));
+  // Item bawah drawer: fade maks 20px + padding scroll di atas footer overlay
+  assert.ok(shell.includes('pt-5 nawak-drawer-bottom-fade'));
+  assert.ok(!shell.includes('pt-14 nawak-drawer-bottom-fade'));
+  assert.ok(shell.includes('calc(88px + max(env(safe-area-inset-bottom, 0px)'));
+  assert.ok(css.includes('calc(100% - 20px)'));
+  // Touch feel spec + zero color mix di CSS global
+  assert.ok(css.includes('transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1)'));
+  assert.ok(!css.includes('color-' + 'mix('));
+});
