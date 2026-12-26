@@ -12,6 +12,7 @@ import {
 } from '../backtestGolden.ts';
 import { candidateFromFailure } from '../backtestCandidates.ts';
 import { heuristicPlan } from '../reasoningEngine.ts';
+import { CURATED_SEED_TEMPLATES } from '../promptEngine.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -109,4 +110,22 @@ test('fase 4 eksplisit: 8 @skill + Images/Video/Voice tercakup', () => {
   assert.ok(report.byCategory.voice_task.total >= 7);
   assert.ok(report.byCategory.skill_mention.total >= 11);
   assert.equal(report.passed, report.total);
+});
+
+test('template 7 skill: ke-14 skill katalog punya template kurasi nyata', () => {
+  const catalog = SKILL_SURFACES.slice(0, 14);
+  const slugs = new Set(CURATED_SEED_TEMPLATES.map((t) => t.slug));
+  for (const surface of catalog) {
+    assert.ok(surface.templateSlug, `${surface.skillId} templateSlug tidak boleh null`);
+    assert.ok(slugs.has(surface.templateSlug), `${surface.skillId} slug ${surface.templateSlug} ada di promptEngine`);
+  }
+  const seven = [
+    'skill-nawak-clone', 'skill-doc-writer', 'skill-image-concept',
+    'skill-android-scaffold', 'skill-data-matrix', 'skill-voice-command',
+    'skill-read-aloud',
+  ];
+  for (const id of seven) {
+    const surface = catalog.find((s) => s.skillId === id);
+    assert.ok(surface?.templateSlug, id);
+  }
 });
