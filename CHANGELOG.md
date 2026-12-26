@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.78-beta] - 2026-12-26 (Build 111)
+
+### Fixed
+- **Onboarding Pilih bahasa & Palet Warna rapi**: tombol Lewati pill gelap kontras di atas maskot, Bahasa Pintar (AUTO) di atas dengan Bahasa Daerah (1) di atas Bahasa Negara (8) tanpa lingkaran radio dan check badge hanya pada kartu aktif, serta Palet Warna onboarding memakai komponen Personalisasi & Tema yang sama (mode Sistem/Terang/Gelap, filter pill, carousel Official 3, grid 13 palet, drawer Material You live-preview) dengan footer transparan dan tombol Back/Next dinamis dipertahankan.
+
 ## [0.11.77-beta] - 2026-12-26 (Build 110)
 
 ### Fixed
