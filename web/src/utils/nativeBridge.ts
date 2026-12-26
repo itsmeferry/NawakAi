@@ -446,8 +446,12 @@ export function setHapticFeedbackEnabled(enabled: boolean): void {
   globalHapticEnabled = enabled;
 }
 
+let lastHapticAt = 0;
 export async function triggerHapticLight(disabled = false): Promise<void> {
   if (!globalHapticEnabled || disabled || !isNativeApp()) return;
+  const now = Date.now();
+  if (now - lastHapticAt < 140) return;
+  lastHapticAt = now;
   try {
     await Haptics.impact({ style: ImpactStyle.Light });
   } catch {

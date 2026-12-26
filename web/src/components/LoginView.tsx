@@ -29,6 +29,7 @@ import {
   type UsernameState,
 } from '../services/loginFlow';
 import './nawak-login.css';
+import { PasswordStrengthCard } from './PasswordStrengthCard';
 
 type Mode = 'daftar' | 'masuk';
 interface Pose { gx: number; gy: number; syL: number; syR: number; sx?: number; rot?: number }
@@ -467,14 +468,6 @@ export function LoginView({
        gerbang replace ke Beranda/Onboarding. */
   }
 
-  const pwMsg = !password
-    ? 'Kata sandi harus mengandung;'
-    : strength.score < 5
-      ? `Kata sandi ${strength.label.toLowerCase()}. Harus mengandung;`
-      : confirm && confirm !== password
-        ? 'Konfirmasi belum sama'
-        : 'Kata sandi kuat ✓';
-
   return (
     <main
       className={`nawak-login${formOpen ? ' is-form-open' : ''}`}
@@ -672,33 +665,7 @@ export function LoginView({
                 </label>
                 {mode === 'daftar' && (
                   <>
-                    <div className="nawak-login__pw-card">
-                      <div className="nawak-login__meter" role="img" aria-label={`Kekuatan kata sandi: ${strength.label}, ${strength.score} dari 5`}>
-                        {[0, 1, 2, 3, 4].map((i) => (
-                          <i key={i} className={i < strength.score ? `on${Math.min(strength.score, 3)}` : ''}
-                            style={i < strength.score ? { background: ['#E5484D', '#F08C2E', '#F5B544', '#7BC96F', '#30C48D'][strength.score - 1] } : undefined} />
-                        ))}
-                      </div>
-                      <p className="nawak-login__pwmsg">Kata sandi wajib memenuhi semua syarat:</p>
-                      <ul className="nawak-login__checks">
-                        {[
-                          { ok: strength.len, label: 'Minimal 8 karakter' },
-                          { ok: strength.up, label: 'Minimal 1 huruf besar' },
-                          { ok: strength.lo, label: 'Minimal 1 huruf kecil' },
-                          { ok: strength.num, label: 'Minimal 1 angka' },
-                          { ok: strength.sym, label: 'Minimal 1 simbol' },
-                        ].map((rule) => (
-                          <li key={rule.label} className={rule.ok ? 'ok' : ''}>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <circle cx="12" cy="12" r="9.5" />
-                              {rule.ok && <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />}
-                            </svg>
-                            <span>{rule.label}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <span className="sr-only">{pwMsg}</span>
-                    </div>
+                    <PasswordStrengthCard evaluation={strength} />
                     <label>
                       Konfirmasi kata sandi
                       <span className="nawak-login__field nawak-login__pw">
@@ -725,7 +692,7 @@ export function LoginView({
                   </button>
                 )}
                 <p className="nawak-login__msg" role="alert">{msg}</p>
-                <button type="submit" className="nawak-login__btn primary" disabled={busy} onMouseEnter={() => setExpr('excited', 900)}>
+                <button type="submit" className="nawak-login__btn primary" disabled={busy || (mode === 'daftar' && !strength.valid)} onMouseEnter={() => setExpr('excited', 900)}>
                   {busy ? 'Memproses…' : mode === 'daftar' ? 'Buat akun' : 'Log in'}
                 </button>
               </form>

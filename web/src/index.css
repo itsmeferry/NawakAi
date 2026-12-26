@@ -478,3 +478,77 @@ textarea::placeholder {
 :root[data-reduced-motion="true"] .nawak-wave-track-slow {
   animation: none !important;
 }
+
+/* === UI/UX global: touch feel, nav idle/active, PIN pop, kartu kata sandi === */
+button, a, [role="button"], input, select, textarea, label {
+  -webkit-tap-highlight-color: transparent;
+}
+button, a, [role="button"] {
+  touch-action: manipulation;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1), opacity 140ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms cubic-bezier(0.2, 0, 0, 1), color 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+button:active:not(:disabled):not(.pf-eye),
+a:active,
+[role="button"]:active {
+  transform: scale(0.965);
+}
+/* Scroll: mulus + tidak meneruskan overscroll ke gesture sistem */
+.overflow-y-auto, .overflow-auto, .overflow-y-scroll, .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+/* Overlay/sheet/drawer: will-change hanya permukaan animasi buka-tutup */
+[role="dialog"], .pf-sheet, .nawak-drawer-panel {
+  will-change: transform, opacity;
+}
+/* Sidebar nav: idle outline tanpa pill, active filled di dalam pill tonal */
+.nawak-nav-icon {
+  transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), color 160ms cubic-bezier(0.2, 0, 0, 1), transform 160ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.nawak-nav-icon svg { fill: none; }
+.nawak-nav-icon.is-active svg { fill: currentColor; }
+/* Titik PIN layar kunci: pop halus saat terisi */
+@keyframes nawak-pin-pop {
+  from { transform: scale(1.18); }
+  to { transform: scale(1); }
+}
+.nawak-pin-dot-filled { animation: nawak-pin-pop 180ms cubic-bezier(0.2, 0, 0, 1); }
+/* Kartu syarat kata sandi bersama (Profil + Sign Up), flat solid */
+.nawak-pw-card {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+}
+.nawak-pw-meter { display: flex; gap: 4px; }
+.nawak-pw-meter i {
+  flex: 1; height: 5px; border-radius: 999px;
+  background: var(--md-surface-container-highest);
+  transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.nawak-pw-title { margin: 10px 0 8px; font-size: 0.82rem; font-weight: 700; }
+.nawak-pw-checks {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px;
+  font-size: 0.78rem;
+}
+.nawak-pw-checks li {
+  display: flex; align-items: center; gap: 7px;
+  color: var(--md-on-surface-variant); line-height: 1.25; min-width: 0;
+}
+.nawak-pw-checks li.ok { color: var(--md-on-surface); font-weight: 600; }
+.nawak-pw-dot {
+  flex: 0 0 auto; width: 18px; height: 18px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 0 0 2px var(--md-outline);
+  color: var(--md-on-primary);
+  transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.nawak-pw-checks li.ok .nawak-pw-dot {
+  background: var(--md-primary);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nawak-pin-dot-filled { animation: none !important; }
+}
+:root[data-reduced-motion="true"] .nawak-pin-dot-filled { animation: none !important; }

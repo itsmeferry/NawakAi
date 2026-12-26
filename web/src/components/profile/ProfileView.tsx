@@ -16,6 +16,8 @@ import {
 } from './profileData';
 import { clearPin, isPinSet, loadAppLock, setBiometricEnabled, setPin, verifyPin } from '../../services/appLock';
 import { useApp } from '../../state/AppContext';
+import { Eye, EyeOff } from 'lucide-react';
+import { PasswordStrengthCard } from '../PasswordStrengthCard';
 
 export interface ProfileViewProps {
   initialName?: string;
@@ -208,6 +210,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
 
   useEffect(()=>{ if(initialAvatarPreset){ setAvMode(initialAvatarPreset==='initials'?'initials':'mascot'); if(initialAvatarPreset.startsWith('mascot:')) setAvExpr(initialAvatarPreset.slice(7)); } },[initialAvatarPreset]);
   useEffect(()=>{ setName(initialName); setDraftName(initialName); },[initialName]);
@@ -864,29 +868,41 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <>
               <h3>Ubah Kata Sandi</h3>
               <p>Gunakan kata sandi kuat (min. 8 karakter, huruf besar, kecil, angka &amp; simbol).</p>
-              <input className="pf-input" type={showPw ? 'text' : 'password'} value={currentPw} onChange={(e)=>setCurrentPw(e.target.value)} placeholder="Kata sandi saat ini (bila diminta)" />
-              <input
-                className="pf-input"
-                type={showPw ? 'text' : 'password'}
-                value={newPw}
-                onChange={(e) => setNewPw(e.target.value)}
-                placeholder="Kata sandi baru"
-              />
-              <div className="pf-pw-meter">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <span key={i} className={`pw-seg ${pwEval.score >= i ? `s${pwEval.score}` : ''}`} />
-                ))}
+              <div className="pf-pw-fields">
+                <span className="pf-pw-field">
+                  <input className="pf-input" type={showCurrentPw ? 'text' : 'password'} autoComplete="current-password" value={currentPw} onChange={(e)=>setCurrentPw(e.target.value)} placeholder="Kata sandi saat ini (bila diminta)" />
+                  <button type="button" className="pf-eye" aria-label={showCurrentPw ? 'Sembunyi kata sandi saat ini' : 'Lihat kata sandi saat ini'} onClick={() => setShowCurrentPw((v) => !v)}>
+                    {showCurrentPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </span>
+                <span className="pf-pw-field">
+                  <input
+                    className="pf-input"
+                    type={showPw ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={newPw}
+                    onChange={(e) => setNewPw(e.target.value)}
+                    placeholder="Kata sandi baru"
+                  />
+                  <button type="button" className="pf-eye" aria-label={showPw ? 'Sembunyi kata sandi baru' : 'Lihat kata sandi baru'} onClick={() => setShowPw((v) => !v)}>
+                    {showPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </span>
+                <PasswordStrengthCard evaluation={pwEval} />
+                <span className="pf-pw-field">
+                  <input
+                    className="pf-input"
+                    type={showConfirmPw ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={confirmPw}
+                    onChange={(e) => setConfirmPw(e.target.value)}
+                    placeholder="Ulangi kata sandi baru"
+                  />
+                  <button type="button" className="pf-eye" aria-label={showConfirmPw ? 'Sembunyi ulangi kata sandi' : 'Lihat ulangi kata sandi'} onClick={() => setShowConfirmPw((v) => !v)}>
+                    {showConfirmPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </span>
               </div>
-              <input
-                className="pf-input"
-                type={showPw ? 'text' : 'password'}
-                value={confirmPw}
-                onChange={(e) => setConfirmPw(e.target.value)}
-                placeholder="Ulangi kata sandi baru"
-              />
-              <button type="button" className="pf-btn tonal" onClick={() => setShowPw((v) => !v)}>
-                {showPw ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
-              </button>
               <div className="pf-actions">
                 <button type="button" className="pf-btn tonal" onClick={() => setSheet(null)}>Batal</button>
                 <button

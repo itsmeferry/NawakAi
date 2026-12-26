@@ -819,6 +819,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     { id: 'history', label: t.navHistory, icon: <History className="w-[18px] h-[18px]" /> },
   ];
 
+  // Haptic ringan global untuk tombol/kartu interaktif (hanya bila fitur
+  // Haptic aktif; triggerHapticLight men-throttle agar tidak dobel).
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest('button, a, [role="button"]')) void triggerHapticLight(reducedMotion);
+    };
+    document.addEventListener('pointerdown', onPointerDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [reducedMotion]);
+
   const routeTitles: Record<RouteId, string> = {
     home: 'NawakAi',
     ngobrol: t.navNgobrol,
@@ -931,26 +942,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       ? {
                           backgroundColor: item.container,
                           color: item.onContainer,
-                          boxShadow: 'inset 0 0 0 2px var(--md-primary)',
                         }
                       : {
                           backgroundColor: 'var(--md-surface-container-low)',
                           color: 'var(--md-on-surface)',
                         }
                   }
-                  className={`relative min-h-[104px] px-2 py-3 rounded-[24px] flex flex-col items-center justify-center gap-1.5 transition-transform duration-150 active:scale-95 touch-manipulation ${
+                  className={`relative min-h-[104px] px-2 py-3 rounded-[24px] flex flex-col items-center justify-center gap-1.5 ${
                     active ? 'font-semibold' : 'font-medium nawak-row-interactive'
                   }`}
                 >
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      style={{ backgroundColor: 'var(--md-primary)', color: 'var(--md-on-primary)' }}
-                      className="absolute top-1.5 right-1.5 w-[18px] h-[18px] rounded-full inline-flex items-center justify-center"
-                    >
-                      <Check className="w-3 h-3" strokeWidth={3} />
-                    </span>
-                  )}
                   <span
                     aria-hidden="true"
                     style={{ backgroundColor: item.chip, color: item.onChip }}
@@ -982,20 +983,25 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   void triggerHapticLight(reducedMotion);
                   navigate(item.id);
                 }}
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--md-navigation-selected)',
-                        color: 'var(--md-on-primary-container)',
-                      }
-                    : { color: 'var(--md-on-surface)' }
-                }
-                className={`w-full min-h-[42px] px-3 rounded-full text-[15px] flex items-center justify-between gap-2 transition-colors duration-150 ${
-                  active ? 'font-semibold' : 'font-normal nawak-row-interactive'
+                aria-current={active ? 'page' : undefined}
+                style={{ color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)' }}
+                className={`w-full min-h-[42px] px-2 rounded-full text-[15px] flex items-center justify-between gap-2 ${
+                  active ? 'font-bold' : 'font-normal nawak-row-interactive'
                 }`}
               >
-                <span className="flex items-center gap-3.5 min-w-0">
-                  <span style={{ color: active ? 'var(--md-primary)' : 'var(--md-on-surface)' }}>
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--md-navigation-selected)',
+                            color: 'var(--md-on-primary-container)',
+                          }
+                        : { color: 'var(--md-on-surface-variant)' }
+                    }
+                    className={`nawak-nav-icon ${active ? 'is-active' : ''} w-[52px] h-[32px] rounded-full inline-flex items-center justify-center shrink-0`}
+                  >
                     {item.icon}
                   </span>
                   <span className="truncate">{item.label}</span>
