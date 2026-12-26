@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.85-beta] - 2026-12-26 (Build 118)
+
+### Fixed
+- **Footer seragam, Kreasi expressive, AppLock bertema**: ruang footer seragam semua menu, tombol acak tema dihapus dari Personalisasi, kartu Images/Videos/Audio Material 3 Expressive mengikuti palet aktif, layar NawakAi Terkunci dengan maskot + keypad PIN + biometrik bertema utama.
+
 ## [0.11.84-beta] - 2026-12-26 (Build 117)
 
 ### Fixed
