@@ -158,6 +158,37 @@ export async function testFirestoreConnection(db: Firestore): Promise<void> {
   }
 }
 
+/**
+ * Pesan error Firestore yang aman ditampilkan ke UI: singkat, bahasa
+ * Indonesia, tanpa JSON mentah / uid / email / provider.
+ */
+export function friendlyFirestoreErrorMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  const haystack = `${code} ${raw}`.toLowerCase();
+  if (
+    haystack.includes('permission-denied') ||
+    haystack.includes('missing or insufficient permissions')
+  ) {
+    return 'Perubahan disimpan di perangkat. Sinkronisasi cloud belum berhasil.';
+  }
+  if (haystack.includes('unavailable') || haystack.includes('offline') || haystack.includes('network')) {
+    return 'Perubahan disimpan di perangkat. Koneksi belum tersedia untuk sinkronisasi.';
+  }
+  if (haystack.includes('unauthenticated') || haystack.includes('auth/')) {
+    return 'Sesi akun belum aktif. Masuk lagi untuk menyinkronkan perubahan.';
+  }
+  // Pesan validasi lokal bahasa Indonesia yang sudah ramah boleh diteruskan,
+  // asal bukan JSON/objek mentah.
+  if (raw && !raw.trim().startsWith('{') && !raw.trim().startsWith('[') && raw.length <= 160) {
+    return raw;
+  }
+  return 'Perubahan disimpan di perangkat. Sinkronisasi cloud belum berhasil.';
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
@@ -182,6 +213,7 @@ export function handleFirestoreError(
         })) ?? [],
     },
   };
+  // Detail teknis hanya untuk log konsol, tidak pernah ke toast UI.
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  throw new Error(friendlyFirestoreErrorMessage(error));
 }

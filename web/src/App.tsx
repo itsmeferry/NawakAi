@@ -211,6 +211,8 @@ const NawakRoot: React.FC = () => {
             onBack={() => goBack()}
             onSignOut={logoutLocalSession}
             onNameChange={(name) => { void updateActiveProfile({ displayName: name }); }}
+            initialPhone={activeUserProfile?.phoneNumber}
+            onPhoneChange={(phoneNumber) => updateActiveProfile({ phoneNumber })}
             onChangePassword={changeActivePassword}
           />
         );
