@@ -66,8 +66,9 @@
 .nawak-login__ustat{display:flex;align-items:center;gap:6px;font-size:.84rem;min-height:1.2em;margin:6px 4px 0}
 .nawak-login__ustat svg{flex:0 0 auto}
 .nawak-login__ustat.ok{color:#7BE3B8}.nawak-login__ustat.taken{color:#FF9AA8}.nawak-login__ustat.check{opacity:.7}
-.nawak-login__sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;max-height:120px;opacity:1;overflow:hidden;transition:max-height .35s ease,opacity .25s ease,margin .35s ease}
-.nawak-login__sugg.is-hidden{max-height:0;opacity:0;margin-top:0;pointer-events:none}.nawak-login__sugg button{border-radius:999px;border:1px solid #ffffff33;background:#ffffff10;color:#fff;padding:6px 12px;font:inherit;font-size:.82rem;cursor:pointer}
+.nawak-login__sugg{display:flex;gap:6px;flex-wrap:nowrap;margin-top:8px;max-height:40px;opacity:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;transition:max-height .35s ease,opacity .25s ease,margin .35s ease}
+.nawak-login__sugg::-webkit-scrollbar{display:none}
+.nawak-login__sugg.is-hidden{max-height:0;opacity:0;margin-top:0;pointer-events:none}.nawak-login__sugg button{flex:0 0 auto;white-space:nowrap;border-radius:999px;border:1px solid #ffffff33;background:#ffffff10;color:#fff;padding:7px 11px;font:inherit;font-size:.8rem;cursor:pointer}
 .nawak-login__pw button.eye{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;right:8px}
 .nawak-login__pw button.eye:hover{background:#ffffff14}
 .nawak-login__switch{background:none;border:0;color:#fff;opacity:.85;margin-top:14px;font:inherit;cursor:pointer;width:100%}

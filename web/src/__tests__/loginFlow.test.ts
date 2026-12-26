@@ -117,3 +117,17 @@ describe('form reset / lupa kata sandi',()=>{
    assert.ok(!css.includes('color-mix('));
  });
 });
+
+describe('pill suggest username sejajar satu baris',()=>{
+ const css=readFileSync(new URL('../components/nawak-login.css',import.meta.url),'utf8');
+ it('nowrap + scroll horizontal, tanpa flex-wrap bertumpuk',()=>{
+   assert.ok(css.includes('.nawak-login__sugg{display:flex;gap:6px;flex-wrap:nowrap;'));
+   assert.ok(css.includes('overflow-x:auto;overflow-y:hidden;scrollbar-width:none'));
+   assert.ok(css.includes('.nawak-login__sugg::-webkit-scrollbar{display:none}'));
+   assert.ok(!css.includes('.nawak-login__sugg{display:flex;gap:6px;flex-wrap:wrap'));
+ });
+ it('pill ukuran seragam, teks utuh tidak terpotong',()=>{
+   assert.ok(css.includes('.nawak-login__sugg button{flex:0 0 auto;white-space:nowrap;'));
+   assert.ok(css.includes('padding:7px 11px;font:inherit;font-size:.8rem'));
+ });
+});
