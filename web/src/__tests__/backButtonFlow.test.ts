@@ -100,3 +100,22 @@ test('riwayat route disaring: entri entry/duplikat/route aktif dibuang', () => {
   assert.equal(isForbiddenBackTarget('onboarding'), true);
   assert.equal(isForbiddenBackTarget('home'), false);
 });
+
+test('header Pengaturan overlay transparan, Beranda mask, footer tipis, Back Profil hierarkis', async () => {
+  const { readFileSync } = await import('node:fs');
+  const settings = readFileSync(new URL('../components/SettingsViews.tsx', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../components/HomeView.tsx', import.meta.url), 'utf8');
+  const profile = readFileSync(new URL('../components/profile/ProfileView.tsx', import.meta.url), 'utf8');
+  const shell = readFileSync(new URL('../components/AppShell.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles/nawakai-android17-m3-expressive.css', import.meta.url), 'utf8');
+  assert.ok(settings.includes('nawak-header-scrim pointer-events-none absolute inset-x-0 top-0'));
+  assert.ok(!settings.includes('Fixed Header (shrink-0'));
+  assert.ok(home.includes('nawak-home-scroll-mask'));
+  assert.ok(css.includes('.nawak-home-scroll-mask'));
+  assert.ok(css.includes('var(--native-nav-bottom, 0px)) + 24px'));
+  assert.ok(!css.includes('var(--native-nav-bottom, 0px)) + 52px'));
+  assert.ok(profile.includes('registerBackInterceptor'));
+  assert.ok(profile.includes("setScreen('menu')"));
+  assert.ok(!profile.includes('nawakSheet'));
+  assert.ok(shell.includes("route === 'settings' || route === 'profile'"));
+});

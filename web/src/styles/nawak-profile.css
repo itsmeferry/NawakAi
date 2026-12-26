@@ -77,8 +77,9 @@
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
   gap: 8px;
-  padding: 6px 0 8px;
-  background: var(--pf-bg);
+  padding: 6px 0 18px;
+  margin-bottom: -10px;
+  background: linear-gradient(to bottom, var(--pf-bg) 0%, rgba(0, 0, 0, 0.72) 45%, rgba(0, 0, 0, 0) 100%);
 }
 
 .nawak-profile-root .pf-icon-pill {

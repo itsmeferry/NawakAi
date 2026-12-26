@@ -182,7 +182,7 @@ a.nawak-card-surface:active {
   background: linear-gradient(
     to bottom,
     var(--md-background) 0%,
-    color-mix(in srgb, var(--md-background) 84%, transparent) 55%,
+    color-mix(in srgb, var(--md-background) 72%, transparent) 45%,
     rgba(0, 0, 0, 0) 100%
   );
 }
@@ -192,7 +192,7 @@ a.nawak-card-surface:active {
   background: linear-gradient(
     to bottom,
     #000000 0%,
-    rgba(0, 0, 0, 0.84) 55%,
+    rgba(0, 0, 0, 0.72) 45%,
     rgba(0, 0, 0, 0) 100%
   );
 }
@@ -207,14 +207,14 @@ a.nawak-card-surface:active {
   position: fixed;
   inset-inline: 0;
   bottom: 0;
-  height: calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 52px);
+  height: calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)) + 24px);
   pointer-events: none;
   z-index: 20;
   background: linear-gradient(
     to top,
     var(--md-background) 0%,
-    color-mix(in srgb, var(--md-background) 90%, transparent) 48%,
-    color-mix(in srgb, var(--md-background) 48%, transparent) 76%,
+    color-mix(in srgb, var(--md-background) 55%, transparent) 35%,
+    color-mix(in srgb, var(--md-background) 18%, transparent) 70%,
     rgba(0, 0, 0, 0) 100%
   );
 }
@@ -224,8 +224,8 @@ a.nawak-card-surface:active {
   background: linear-gradient(
     to top,
     #000000 0%,
-    rgba(0, 0, 0, 0.90) 48%,
-    rgba(0, 0, 0, 0.48) 76%,
+    rgba(0, 0, 0, 0.55) 35%,
+    rgba(0, 0, 0, 0.18) 70%,
     rgba(0, 0, 0, 0) 100%
   );
 }
@@ -718,4 +718,11 @@ a.nawak-card-surface:active {
 }
 @media (prefers-reduced-motion: reduce) {
   .nawak-pal-card, .nawak-pal-check { transition:none; }
+}
+
+/* Beranda: konten memudar habis sebelum zona status/header saat scroll,
+   greeting tidak lagi terangkat menimpa pill header. */
+.nawak-home-scroll-mask {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 8px), #000 calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 54px));
+  mask-image: linear-gradient(to bottom, transparent 0, transparent calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 8px), #000 calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 54px));
 }

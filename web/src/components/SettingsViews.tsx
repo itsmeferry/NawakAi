@@ -2663,14 +2663,14 @@ export const SettingsView: React.FC = () => {
       style={{ backgroundColor: 'var(--md-background)' }}
       className="relative flex-1 min-h-0 h-full w-full overflow-hidden flex flex-col"
     >
-      {/* Fixed Header (shrink-0 outside scroll container) */}
+      {/* Floating transparent header (model Beranda): konten lewat di
+          bawahnya sedikit memudar lewat .nawak-header-scrim */}
       <header
         style={{
           paddingTop:
             'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
-          backgroundColor: 'var(--md-background)',
         }}
-        className="relative shrink-0 z-40 px-4 sm:px-6 pb-3"
+        className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6"
       >
         <div className="w-full max-w-6xl mx-auto grid grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2">
           <button
@@ -2758,10 +2758,12 @@ export const SettingsView: React.FC = () => {
         </div>
       </header>
 
-      {/* Fixed Search Bar (stays pinned above scrollable list) */}
+      {/* Search pinned transparan di bawah header overlay */}
       <div
-        style={{ backgroundColor: 'var(--md-background)' }}
-        className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} shrink-0 z-30 px-4 sm:px-6 pb-3`}
+        style={{
+          top: 'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 62px)',
+        }}
+        className={`${mobileDetailOpen ? 'hidden md:block' : 'block'} absolute inset-x-0 z-30 px-4 sm:px-6 pb-3 pointer-events-none [&_button]:pointer-events-auto [&_input]:pointer-events-auto`}
       >
         <div className="w-full max-w-6xl mx-auto">
           <div className="md:max-w-[calc(41.666667%-0.625rem)]">
@@ -2840,7 +2842,7 @@ export const SettingsView: React.FC = () => {
         ref={settingsScrollRef}
         className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-10">
+        <div className={`w-full max-w-6xl mx-auto px-4 sm:px-6 pb-[calc(2.5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px)))] ${mobileDetailOpen ? 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+70px)] md:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]' : 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]'}`}>
           {inlineStatus && (
             <div
               role="status"

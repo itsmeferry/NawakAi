@@ -14,6 +14,7 @@ import {
   type ProfileScreen,
 } from './profileData';
 import { clearPin, isPinSet, loadAppLock, setBiometricEnabled, setPin, verifyPin } from '../../services/appLock';
+import { useApp } from '../../state/AppContext';
 
 export interface ProfileViewProps {
   initialName?: string;
@@ -169,6 +170,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onLanguageChange,
   onChangePassword,
 }) => {
+  const { registerBackInterceptor } = useApp();
   const [screen, setScreen] = useState<ProfileScreen>('menu');
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -230,20 +232,31 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     window.setTimeout(() => setToast(null), 2200);
   };
 
-  // Close popup sheets on Android Back / Escape (no standalone "Tutup" button)
+  // Back hierarkis satu tingkat: sheet -> tutup sheet; sub-screen
+  // (detail/security/lang) -> menu Profil; menu -> route sebelumnya
+  // (ditangani goBack AppContext, interceptor tidak mengambilnya).
+  useEffect(() => {
+    if (!sheet && screen === 'menu') return;
+    return registerBackInterceptor(() => {
+      if (sheet) {
+        setSheet(null);
+        return true;
+      }
+      if (screen !== 'menu') {
+        setScreen('menu');
+        return true;
+      }
+      return false;
+    });
+  }, [sheet, screen, registerBackInterceptor]);
+
   useEffect(() => {
     if (!sheet) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSheet(null);
     };
-    window.history.pushState({ nawakSheet: sheet }, '');
-    const onPop = () => setSheet(null);
     window.addEventListener('keydown', onKey);
-    window.addEventListener('popstate', onPop);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('popstate', onPop);
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [sheet]);
 
   const handlePickLang = (nextName: string, nextShort: string) => {
