@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.87-beta] - 2026-12-26 (Build 120)
+
+### Fixed
+- **Kreasi seragam cerah, toast pill, padding bawah, ikon bintang empat dihapus**: wadah ikon Images/Videos/Audio identik 48x48 radius 16 warna cerah palet aktif, toast pill kecil 1 baris solid primary, padding bawah seragam tanpa dobel, ikon bintang empat diganti ikon kontekstual di seluruh aplikasi (Nawak Santai: Smile).
+
 ## [0.11.86-beta] - 2026-12-26 (Build 119)
 
 ### Fixed
