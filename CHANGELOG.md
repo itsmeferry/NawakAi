@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.72-beta] - 2026-12-26 (Build 105)
+
+### Fixed
+- **Polish 5 layar**: proporsi/spacing/safe-area Splash, Onboarding, Login, Profil, Personalisasi & Tema diselaraskan (padding 16-20px, container 430px, tombol 52-54px, avatar 1:1); Profil bisa scroll, Onboarding Skip aman dari status bar, fade carousel Tema embedded dihilangkan.
+- **Avatar maskot persist**: pilihan avatar tersimpan ke state global, cache per-UID, localStorage, dan Firestore (`avatarPreset`), langsung berubah di Profil & Kelola Profil dengan check tunggal pada pilihan aktif dan rollback bila ditolak. Perlu deploy `firestore.rules` agar sinkron Firebase berjalan.
+- **Bug lain**: `color-mix()` di palet Login & kartu palet diganti solid, identitas hardcode di Profil dihapus, usia & bahasa tersimpan, biometrik wajib PIN, Onboarding menerapkan palet+bahasa terpilih.
+
 ## [0.11.71-beta] - 2026-12-26 (Build 104)
 
 ### Changed
