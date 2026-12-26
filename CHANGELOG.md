@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.83-beta] - 2026-12-26 (Build 116)
+
+### Fixed
+- **Personalisasi & Tema parity v4 + smooth 60fps**: CSS fixed (panah chip 30x30, Aksi & Kaca/Solid 32px, padding bawah cukup), panah kiri tersembunyi di posisi awal, scroll chip/Official passive + rAF throttle, Solid tanpa backdrop blur, ganti palet/mode instan.
+
 ## [0.11.82-beta] - 2026-12-26 (Build 115)
 
 ### Fixed
