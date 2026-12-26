@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.77-beta] - 2026-12-26 (Build 110)
+
+### Fixed
+- **Onboarding action bar transparan**: tombol Lewati turun agar tidak menempel status bar, action bar onboarding transparan tanpa border/shadow, tombol Back kolaps halus dan mengembang saat muncul, tombol Next fleksibel dengan tinggi minimum 52px, dan subtitle NawakVoice ellipsis satu baris.
+
 ## [0.11.76-beta] - 2026-12-26 (Build 109)
 
 ### Fixed
