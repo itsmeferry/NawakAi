@@ -1098,6 +1098,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (patch: AllowedProfilePatch): Promise<{ ok: boolean; error?: string }> => {
       const bundle = activeBundleRef.current;
       if (!bundle || !entryUserId) {
+        // Mode lokal: avatar tetap persist di localStorage per perangkat.
+        if (patch.avatarPreset !== undefined) {
+          try { window.localStorage.setItem('nawakai_avatar_preset_local', patch.avatarPreset ?? ''); } catch {}
+          setProfileDoc((prev) => prev ? { ...prev, avatarPreset: patch.avatarPreset ?? null } : prev);
+          return { ok: true };
+        }
         return { ok: false, error: 'Mode lokal: belum terhubung ke Firebase.' };
       }
       const prevDoc = profileDoc;
@@ -1107,6 +1113,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prevDoc,
           ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
           ...(patch.photoURL !== undefined ? { photoURL: patch.photoURL } : {}),
+          ...(patch.avatarPreset !== undefined ? { avatarPreset: patch.avatarPreset } : {}),
           ...(patch.ageGroup !== undefined ? { ageGroup: patch.ageGroup } : {}),
           ...(patch.language !== undefined ? { language: patch.language } : {}),
           ...(patch.colorTheme !== undefined ? { colorTheme: patch.colorTheme } : {}),
@@ -1114,6 +1121,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       try {
         await updateUserProfileSafe(bundle.db, bundle.auth, entryUserId, patch);
+        if (prevDoc) writeProfileCache(window.localStorage, { ...prevDoc, ...(patch.avatarPreset !== undefined ? { avatarPreset: patch.avatarPreset } : {}), ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}) });
         return { ok: true };
       } catch (err) {
         if (prevDoc) setProfileDoc(prevDoc);

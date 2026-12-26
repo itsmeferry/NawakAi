@@ -116,6 +116,10 @@
           "type": "string",
           "format": "date-time",
           "description": "Timestamp server login terakhir."
+        },
+        "avatarPreset": {
+          "type": "string",
+          "description": "Preset avatar maskot/inisial (nullable, opsional dokumen lama)."
         }
       },
       "required": [

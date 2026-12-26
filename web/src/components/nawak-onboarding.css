@@ -424,3 +424,11 @@
 .nawak-ob .top .spacer{flex:1}
 .nawak-ob .sheet .nawak-pal-sec{margin-top:18px}
 .nawak-ob .sheet .nawak-pal-sec-official{margin-top:2px}
+/* Polish proporsi */
+.nawak-ob{height:100dvh;height:100lvh}
+.nawak-ob .top,.nawak-ob .page,.nawak-ob .bar{padding-left:clamp(16px,5vw,20px);padding-right:clamp(16px,5vw,20px)}
+.nawak-ob .page{width:min(430px,100%);margin:0 auto}
+.nawak-ob .bar{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));background:#0B0B0D}
+.nawak-ob .back,.nawak-ob .next{min-height:52px}
+.nawak-ob .mascot img,.nawak-ob .stage img{object-fit:contain}
+@media(max-height:760px){.nawak-ob .stage{height:clamp(230px,38svh,300px)}}

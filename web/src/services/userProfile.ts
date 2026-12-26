@@ -38,6 +38,8 @@ export type AgeGroup = 'under_18' | '18_plus' | null;
 export type SubscriptionPlan = 'free' | 'premium' | 'developer';
 export type SubscriptionSource = 'local' | 'firebase' | 'play' | 'manual';
 export type UserRole = 'user' | 'developer';
+export const AVATAR_PRESET_REGEX = /^(initials|mascot:(happy|wink|curiousUp|excited|proud|blissful|cozy|aha))$/;
+export function sanitizeAvatarPreset(v: unknown): string | null { return typeof v==='string' && AVATAR_PRESET_REGEX.test(v) ? v : null; }
 
 export interface UserProfileDoc {
   uid: string;
@@ -47,6 +49,7 @@ export interface UserProfileDoc {
   username: string | null;
   usernameLower: string | null;
   photoURL: string | null;
+  avatarPreset: string | null;
   phoneNumber: string | null;
   phoneVerified: boolean;
   ageGroup: AgeGroup;
@@ -70,6 +73,7 @@ export interface ActiveProfileViewModel {
   username: string | null;
   usernameHandle: string | null;
   photoURL: string | null;
+  avatarPreset: string | null;
   email: string | null;
   emailVerified: boolean;
   phoneNumber: string | null;
@@ -91,6 +95,7 @@ export interface ActiveProfileViewModel {
 export interface AllowedProfilePatch {
   displayName?: string;
   photoURL?: string | null;
+  avatarPreset?: string | null;
   ageGroup?: AgeGroup;
   language?: string | null;
   colorTheme?: string | null;
@@ -238,6 +243,7 @@ export function mapProfileToViewModel(opts: {
     username,
     usernameHandle: username ? `@${username}` : null,
     photoURL: sanitizePhotoUrl(profile.photoURL),
+    avatarPreset: sanitizeAvatarPreset(profile.avatarPreset),
     email: profile.email,
     emailVerified: profile.emailVerified,
     phoneNumber: profile.phoneNumber,
@@ -278,6 +284,7 @@ export function validateProfilePatch(patch: AllowedProfilePatch): Record<string,
       out.photoURL = safe;
     }
   }
+  if ('avatarPreset' in patch) { const safe=sanitizeAvatarPreset(patch.avatarPreset); if(patch.avatarPreset!==null && !safe) throw new Error('Pilihan avatar tidak valid.'); out.avatarPreset=safe; }
   if ('ageGroup' in patch) {
     if (patch.ageGroup === null || patch.ageGroup === 'under_18' || patch.ageGroup === '18_plus') {
       out.ageGroup = patch.ageGroup;
@@ -336,6 +343,7 @@ export function normalizeProfileDoc(uid: string, raw: Record<string, unknown>): 
     username,
     usernameLower: username,
     photoURL: sanitizePhotoUrl(typeof raw.photoURL === 'string' ? raw.photoURL : null),
+    avatarPreset: sanitizeAvatarPreset(raw.avatarPreset),
     phoneNumber: typeof raw.phoneNumber === 'string' ? raw.phoneNumber : null,
     phoneVerified: raw.phoneVerified === true,
     ageGroup,
@@ -431,6 +439,7 @@ function buildNewUserPayload(
     username: validUser,
     usernameLower: validUser,
     photoURL: sanitizePhotoUrl(user.photoURL),
+    avatarPreset: null,
     phoneNumber: null,
     phoneVerified: false,
     ageGroup: null,

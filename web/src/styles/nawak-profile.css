@@ -840,3 +840,11 @@
 .nawak-profile-root .pf-pw-bars span.on {
   background: var(--pf-ok);
 }
+/* Polish proporsi + avatar */
+.nawak-profile-root{padding-left:clamp(16px,5vw,20px);padding-right:clamp(16px,5vw,20px)}
+.nawak-profile-root .pf-screen{width:min(430px,100%);margin:0 auto}
+.nawak-profile-root .pf-avatar{aspect-ratio:1/1;flex:0 0 auto;overflow:hidden}
+.nawak-profile-root .pf-avatar img{width:100%;height:100%;object-fit:contain}
+.nawak-profile-root .pf-btn{min-height:52px}
+.nawak-profile-root .pf-sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));max-height:calc(100lvh - env(safe-area-inset-top,0px) - 48px);overflow-y:auto}
+.nawak-profile-root .pf-row{min-height:64px}

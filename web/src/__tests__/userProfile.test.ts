@@ -13,6 +13,7 @@ import {
   readProfileCache,
   sanitizePhotoUrl,
   validateProfilePatch,
+  sanitizeAvatarPreset,
   writeProfileCache,
 } from '../services/userProfile.ts';
 import type { StorageLike } from '../services/onboardingSync.ts';
@@ -112,4 +113,12 @@ test('cache profil per uid terisolasi dan tidak tercampur', () => {
   assert.equal(readProfileCache(s, 'uid-b')?.username, 'bob_b');
   assert.equal(readProfileCache(s, 'uid-a')?.onboardingCompleted, true);
   assert.equal(readProfileCache(s, 'uid-b')?.onboardingCompleted, false);
+});
+
+test('avatarPreset maskot persist: validate/normalize/sanitize', () => {
+  assert.equal(sanitizeAvatarPreset('mascot:wink'), 'mascot:wink');
+  assert.equal(sanitizeAvatarPreset('initials'), 'initials');
+  assert.equal(sanitizeAvatarPreset('mascot:liar'), null);
+  assert.deepEqual(validateProfilePatch({ avatarPreset: 'mascot:aha' }), { avatarPreset: 'mascot:aha' });
+  assert.throws(() => validateProfilePatch({ avatarPreset: 'x' }));
 });

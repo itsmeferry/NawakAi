@@ -705,3 +705,8 @@
 .nawak-pers-root .pers-official-pill {
   white-space: nowrap;
 }
+/* Polish proporsi */
+.nawak-pers-root{padding-left:clamp(16px,5vw,20px);padding-right:clamp(16px,5vw,20px)}
+.nawak-pers-root .pers-inner{width:min(430px,100%)}
+.nawak-pers-root button{min-height:44px}
+.nawak-pers-root img{object-fit:contain}
