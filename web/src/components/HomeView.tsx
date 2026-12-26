@@ -199,9 +199,9 @@ export const HomeView: React.FC = () => {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="nawak-home-scroll-mask h-full overflow-y-auto overflow-x-clip nawak-scroll-160hz pb-safe"
+        className="nawak-home-scroll-mask h-full overflow-y-auto overflow-x-clip nawak-scroll-160hz"
       >
-        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] pb-[calc(5rem+max(env(safe-area-inset-bottom,0px),var(--native-nav-bottom,0px)))] space-y-5">
+        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] nawak-footer-pad space-y-5">
         {/* Hero Headline */}
         <motion.section
           initial={reducedMotion ? false : { opacity: 0, y: 8 }}

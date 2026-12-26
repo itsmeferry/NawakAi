@@ -8,7 +8,9 @@ import {
   Code2,
   Download,
   FileText,
+  Clapperboard,
   Film,
+  ImagePlus,
   FolderPlus,
   History,
   Home,
@@ -766,24 +768,41 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     }
   };
 
-  const drawerCreativeItems: { id: RouteId; label: string; sublabel: string; icon: React.ReactNode }[] = [
+  // Kreasi: kartu Material 3 Expressive — bentuk asimetris khas per menu,
+  // chip ikon tonal mengikuti palet aktif (primary/secondary/tertiary container).
+  const drawerCreativeItems: {
+    id: RouteId; label: string; sublabel: string; icon: React.ReactNode;
+    shape: string; chipShape: string; container: string; onContainer: string;
+  }[] = [
     {
       id: 'images',
       label: t.navImages,
       sublabel: 'Gambar',
-      icon: <ImageIcon className="w-[18px] h-[18px]" />,
+      icon: <ImagePlus className="w-5 h-5" strokeWidth={2.1} />,
+      shape: 'rounded-[24px_24px_24px_10px]',
+      chipShape: 'rounded-[14px_14px_14px_5px]',
+      container: 'var(--md-primary-container)',
+      onContainer: 'var(--md-on-primary-container)',
     },
     {
       id: 'videos',
       label: t.navVideos,
       sublabel: 'Video',
-      icon: <Film className="w-[18px] h-[18px]" />,
+      icon: <Clapperboard className="w-5 h-5" strokeWidth={2.1} />,
+      shape: 'rounded-[24px_10px_24px_24px]',
+      chipShape: 'rounded-[14px_5px_14px_14px]',
+      container: 'var(--md-secondary-container)',
+      onContainer: 'var(--md-on-secondary-container)',
     },
     {
       id: 'voice',
       label: t.navAudio,
       sublabel: 'Suara',
-      icon: <AudioLines className="w-[18px] h-[18px]" />,
+      icon: <AudioLines className="w-5 h-5" strokeWidth={2.1} />,
+      shape: 'rounded-[24px]',
+      chipShape: 'rounded-full',
+      container: 'var(--md-tertiary-container)',
+      onContainer: 'var(--md-on-tertiary-container)',
     },
   ];
 
@@ -886,7 +905,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </div>
 
       {/* Smooth 60-120fps Scrollable Navigation & Grouped History (Kreasi, Navigasi, Disematkan, Obrolan & Studio) */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+4.25rem)] pb-32 space-y-4 nawak-scroll-160hz">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+4.25rem)] nawak-footer-pad space-y-4 nawak-scroll-160hz">
         {/* Kreasi: Images (Gambar), Videos (Video), Audio (Suara) */}
         <section aria-label={t.drawerCreateSection} className="space-y-1.5">
           <div
@@ -906,25 +925,46 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     void triggerHapticLight(reducedMotion);
                     navigate(item.id);
                   }}
+                  aria-current={active ? 'page' : undefined}
                   style={
                     active
                       ? {
-                          backgroundColor: 'var(--md-navigation-selected)',
-                          color: 'var(--md-on-primary-container)',
+                          backgroundColor: item.container,
+                          color: item.onContainer,
+                          boxShadow: 'inset 0 0 0 2px var(--md-primary)',
                         }
                       : {
                           backgroundColor: 'var(--md-surface-container-low)',
                           color: 'var(--md-on-surface)',
                         }
                   }
-                  className={`min-h-[58px] px-2 py-2 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all duration-150 active:scale-95 touch-manipulation ${
-                    active ? 'font-semibold shadow-xs' : 'font-medium nawak-row-interactive'
+                  className={`relative min-h-[76px] px-2 py-2.5 ${item.shape} flex flex-col items-center justify-center gap-1 transition-transform duration-150 active:scale-95 touch-manipulation ${
+                    active ? 'font-semibold' : 'font-medium nawak-row-interactive'
                   }`}
                 >
-                  <span style={{ color: active ? 'var(--md-primary)' : 'var(--md-on-surface-variant)' }}>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: 'var(--md-primary)', color: 'var(--md-on-primary)' }}
+                      className="absolute top-1.5 right-1.5 w-[18px] h-[18px] rounded-full inline-flex items-center justify-center"
+                    >
+                      <Check className="w-3 h-3" strokeWidth={3} />
+                    </span>
+                  )}
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: item.container, color: item.onContainer }}
+                    className={`w-10 h-10 ${item.chipShape} inline-flex items-center justify-center shrink-0`}
+                  >
                     {item.icon}
                   </span>
-                  <span className="text-[12px] leading-tight truncate max-w-full">{item.label}</span>
+                  <span className="text-[12.5px] leading-tight truncate max-w-full">{item.label}</span>
+                  <span
+                    style={{ color: active ? item.onContainer : 'var(--md-on-surface-variant)', opacity: active ? 0.75 : 1 }}
+                    className="text-[10.5px] leading-none truncate max-w-full"
+                  >
+                    {item.sublabel}
+                  </span>
                 </button>
               );
             })}
@@ -1995,7 +2035,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             </div>
 
             {/* Scrollable Search Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-28 space-y-5 nawak-scroll-160hz">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 nawak-footer-pad space-y-5 nawak-scroll-160hz">
               {!globalSearchQuery.trim() ? (
                 <>
                   {globalSearchTab !== 'chats' && (

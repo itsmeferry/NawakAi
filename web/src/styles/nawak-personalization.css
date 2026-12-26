@@ -718,7 +718,7 @@
 
 /* === 100% Canvas Parity Override (defeats global button min-height:44px) === */
 .nawak-pers-root .pers-inner {
-  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: var(--nawak-footer-space, calc(24px + env(safe-area-inset-bottom, 0px))) !important;
 }
 .nawak-pers-root .pers-chip-nav {
   width: 30px !important;

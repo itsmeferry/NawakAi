@@ -61,10 +61,10 @@ test('paritas v3: hideHeader aktif, CSS AIO bebas color-mix & terisolasi, Login 
 test('personalisasi v4: parity ukuran + smooth 60fps, fitur utuh', () => {
   const view = readFileSync(new URL('../components/theme/PersonalizationView.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../styles/nawak-personalization.css', import.meta.url), 'utf8');
-  // Parity: panah 30x30, Aksi/Kaca-Solid 32px, padding bawah 40+safe-area
+  // Parity: panah 30x30, Aksi/Kaca-Solid 32px, padding bawah token footer seragam
   assert.ok(css.includes('width: 30px !important') && css.includes('min-height: 30px !important'));
   assert.ok(css.includes('.pers-pv-action') && css.includes('.pers-seg-btn') && css.includes('height: 32px !important'));
-  assert.ok(css.includes('padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important'));
+  assert.ok(css.includes('padding-bottom: var(--nawak-footer-space,'));
   // Chip nav awal tersembunyi + scroll passive rAF-throttled
   assert.ok(view.includes('chipRowRef.current.scrollLeft = 0'));
   assert.ok(view.includes('updateChipNav()'));
@@ -85,7 +85,33 @@ test('personalisasi v4: parity ukuran + smooth 60fps, fitur utuh', () => {
   // Fitur utuh
   for (const label of ['Sistem', 'Terang', 'Gelap', 'Official NawakAi', 'Material You', 'Kaca', 'Solid',
     'Getar Sentuhan (Haptic Feedback)', 'Kurangi Gerakan (Reduced Motion)',
-    'Tampilan Split Companion', 'Kirim Pesan dengan Tombol Enter', 'Acak tema']) {
+    'Tampilan Split Companion', 'Kirim Pesan dengan Tombol Enter']) {
     assert.ok(view.includes(label), label);
+  }
+});
+
+test('detail: footer seragam, tanpa acak tema, Kreasi expressive, AppLock bertema', () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  const indexCss = read('../index.css');
+  assert.ok(indexCss.includes('--nawak-footer-space: calc(24px +'));
+  assert.ok(indexCss.includes('.nawak-footer-pad'));
+  for (const rel of ['../components/HomeView.tsx', '../components/SettingsViews.tsx',
+    '../components/HistoryLibraryView.tsx', '../components/SkillsView.tsx',
+    '../components/TasksView.tsx', '../components/AppShell.tsx']) {
+    assert.ok(read(rel).includes('nawak-footer-pad'), rel);
+  }
+  assert.ok(!read('../components/HomeView.tsx').includes('5rem+max(env(safe-area-inset-bottom'));
+  assert.ok(!read('../components/SettingsViews.tsx').includes('Acak tema'));
+  assert.ok(!read('../components/theme/PersonalizationView.tsx').includes('Acak tema'));
+  const shell = read('../components/AppShell.tsx');
+  for (const label of ['ImagePlus', 'Clapperboard', 'AudioLines',
+    'var(--md-primary-container)', 'var(--md-secondary-container)', 'var(--md-tertiary-container)',
+    "navigate(item.id)"]) {
+    assert.ok(shell.includes(label), label);
+  }
+  const lock = read('../components/AppLockGate.tsx');
+  for (const label of ['NawakAi Terkunci', 'NawakAppIcon', 'Keypad PIN', 'Fingerprint',
+    'verifyPin(pin)', 'authenticateBiometric()', 'var(--md-primary)']) {
+    assert.ok(lock.includes(label), label);
   }
 });
