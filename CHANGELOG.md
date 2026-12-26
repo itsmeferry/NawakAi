@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.81-beta] - 2026-12-26 (Build 114)
+
+### Fixed
+- **Pill suggest username sejajar satu baris**: pill saran username di form Buat akun tidak lagi bertumpuk/wrap ke baris kedua; sekarang selalu sejajar satu baris dengan ukuran seragam dan bisa digeser horizontal bila username panjang, tanpa terpotong. Auto-hide setelah dipilih tetap sama.
+
 ## [0.11.80-beta] - 2026-12-26 (Build 113)
 
 ### Added
