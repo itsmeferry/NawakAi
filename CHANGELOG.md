@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.73-beta] - 2026-12-26 (Build 106)
+
+### Fixed
+- **Splash frame 0**: muka maskot close-up full-bleed langsung tampil sejak paint pertama (transform awal `scale(12)` + `useLayoutEffect`), morph/wordmark/spinner tersembunyi di frame 0 — flash morph di awal boot hilang, morph tepat di tengah layar.
+
 ## [0.11.72-beta] - 2026-12-26 (Build 105)
 
 ### Fixed
