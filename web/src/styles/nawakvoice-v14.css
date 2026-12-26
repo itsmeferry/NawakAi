@@ -515,7 +515,7 @@
 }
 @keyframes nv14OrbitSpin { to { transform: rotate(360deg); } }
 
-.nv14-sparkle {
+.nv14-shimmer {
   position: absolute;
   z-index: 4;
   width: 14px;
@@ -524,8 +524,8 @@
   pointer-events: none;
   will-change: transform, opacity;
 }
-.nv14-sparkle::before,
-.nv14-sparkle::after {
+.nv14-shimmer::before,
+.nv14-shimmer::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -534,14 +534,14 @@
   border-radius: 99px;
   box-shadow: 0 0 12px var(--glow);
 }
-.nv14-sparkle::before { width: 3px; height: 14px; transform: translate(-50%, -50%); }
-.nv14-sparkle::after { width: 14px; height: 3px; transform: translate(-50%, -50%); }
-.nv14-sparkle.s1 { left: 16%; top: 20%; }
-.nv14-sparkle.s2 { right: 14%; top: 26%; }
-.nv14-sparkle.s3 { left: 22%; bottom: 24%; }
-.nv14-sparkle.s4 { right: 20%; bottom: 18%; }
-.nv14-sparkle.s5 { left: 46%; top: 9%; }
-.nv14-sparkle.s6 { right: 42%; bottom: 8%; }
+.nv14-shimmer::before { width: 3px; height: 14px; transform: translate(-50%, -50%); }
+.nv14-shimmer::after { width: 14px; height: 3px; transform: translate(-50%, -50%); }
+.nv14-shimmer.s1 { left: 16%; top: 20%; }
+.nv14-shimmer.s2 { right: 14%; top: 26%; }
+.nv14-shimmer.s3 { left: 22%; bottom: 24%; }
+.nv14-shimmer.s4 { right: 20%; bottom: 18%; }
+.nv14-shimmer.s5 { left: 46%; top: 9%; }
+.nv14-shimmer.s6 { right: 42%; bottom: 8%; }
 
 .nv14-eye-shadow {
   position: absolute;

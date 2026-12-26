@@ -768,41 +768,41 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     }
   };
 
-  // Kreasi: kartu Material 3 Expressive — bentuk asimetris khas per menu,
-  // chip ikon tonal mengikuti palet aktif (primary/secondary/tertiary container).
+  // Kreasi: kartu Material 3 Expressive — wadah ikon identik 48x48 radius 16
+  // (squircle seragam), warna cerah primary/secondary/tertiary palet aktif.
   const drawerCreativeItems: {
     id: RouteId; label: string; sublabel: string; icon: React.ReactNode;
-    shape: string; chipShape: string; container: string; onContainer: string;
+    container: string; onContainer: string; chip: string; onChip: string;
   }[] = [
     {
       id: 'images',
       label: t.navImages,
       sublabel: 'Gambar',
       icon: <ImagePlus className="w-5 h-5" strokeWidth={2.1} />,
-      shape: 'rounded-[24px_24px_24px_10px]',
-      chipShape: 'rounded-[14px_14px_14px_5px]',
       container: 'var(--md-primary-container)',
       onContainer: 'var(--md-on-primary-container)',
+      chip: 'var(--md-primary)',
+      onChip: 'var(--md-on-primary)',
     },
     {
       id: 'videos',
       label: t.navVideos,
       sublabel: 'Video',
       icon: <Clapperboard className="w-5 h-5" strokeWidth={2.1} />,
-      shape: 'rounded-[24px_10px_24px_24px]',
-      chipShape: 'rounded-[14px_5px_14px_14px]',
       container: 'var(--md-secondary-container)',
       onContainer: 'var(--md-on-secondary-container)',
+      chip: 'var(--md-secondary)',
+      onChip: 'var(--md-on-secondary)',
     },
     {
       id: 'voice',
       label: t.navAudio,
       sublabel: 'Suara',
       icon: <AudioLines className="w-5 h-5" strokeWidth={2.1} />,
-      shape: 'rounded-[24px]',
-      chipShape: 'rounded-full',
       container: 'var(--md-tertiary-container)',
       onContainer: 'var(--md-on-tertiary-container)',
+      chip: 'var(--md-tertiary)',
+      onChip: 'var(--md-on-tertiary)',
     },
   ];
 
@@ -914,7 +914,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           >
             {t.drawerCreateSection}
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-2">
             {drawerCreativeItems.map((item) => {
               const active = route === item.id;
               return (
@@ -938,7 +938,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           color: 'var(--md-on-surface)',
                         }
                   }
-                  className={`relative min-h-[76px] px-2 py-2.5 ${item.shape} flex flex-col items-center justify-center gap-1 transition-transform duration-150 active:scale-95 touch-manipulation ${
+                  className={`relative min-h-[104px] px-2 py-3 rounded-[24px] flex flex-col items-center justify-center gap-1.5 transition-transform duration-150 active:scale-95 touch-manipulation ${
                     active ? 'font-semibold' : 'font-medium nawak-row-interactive'
                   }`}
                 >
@@ -953,8 +953,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   )}
                   <span
                     aria-hidden="true"
-                    style={{ backgroundColor: item.container, color: item.onContainer }}
-                    className={`w-10 h-10 ${item.chipShape} inline-flex items-center justify-center shrink-0`}
+                    style={{ backgroundColor: item.chip, color: item.onChip }}
+                    className="w-12 h-12 rounded-[16px] inline-flex items-center justify-center shrink-0"
                   >
                     {item.icon}
                   </span>

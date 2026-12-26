@@ -853,7 +853,7 @@
 /* Audit polish: scroll + safe-area sekali */
 .nawak-profile-root{height:100%;min-height:0;overflow-y:auto;overflow-x:clip}
 .nawak-profile-root .pf-topbar{padding:6px 0 8px}
-.nawak-profile-root .pf-toast{bottom:calc(24px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);white-space:normal;text-align:center}
+.nawak-profile-root .pf-toast{bottom:calc(24px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);white-space:nowrap;text-align:center}
 .nawak-profile-root .pf-hero-name,.nawak-profile-root .pf-hero-meta{overflow-wrap:anywhere}
 
 /* === Profile v4 Parity & Popup Thin-Blur Fix === */
@@ -874,10 +874,19 @@
   box-shadow: none !important;
 }
 .nawak-profile-root .pf-toast {
-  border-radius: 16px !important;
-  padding: 12px 16px !important;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+  background: var(--md-primary, #FF8FAB) !important;
+  color: var(--md-on-primary, #2B060E) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  padding: 10px 18px !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
   max-width: calc(100vw - 32px) !important;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: nawak-toast-in 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* Koreksi integrasi v4 (delta di atas file fixed, tanpa regresi):

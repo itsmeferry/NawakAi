@@ -23,7 +23,6 @@ import {
   Plus,
   RefreshCw,
   Share2,
-  Sparkles,
   ThumbsDown,
   ThumbsUp,
   Trash2,

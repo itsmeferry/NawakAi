@@ -21,10 +21,10 @@ import {
   Plus,
   Share2,
   Smartphone,
-  Sparkles,
   SquarePen,
   Upload,
   X,
+  Bot,
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -937,12 +937,7 @@ export const StudioView: React.FC = () => {
       {inlineStatus && (
         <div
           role="status"
-          style={{
-            backgroundColor: 'var(--md-surface-container-high)',
-            borderColor: 'var(--md-outline-variant)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="pointer-events-none mx-auto px-3 py-1 rounded-full border text-[11.5px] font-medium text-center"
+          className="nawak-toast-pill text-center"
         >
           {inlineStatus}
         </div>
@@ -1872,7 +1867,7 @@ export const StudioView: React.FC = () => {
                               style={{ color: 'var(--md-primary)' }}
                               className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
                             >
-                              <Sparkles className="w-[18px] h-[18px]" />
+                              <Bot className="w-[18px] h-[18px]" />
                             </span>
                             <div className="flex flex-col min-w-0">
                               <div className="flex items-center gap-2 min-w-0">

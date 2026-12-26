@@ -1000,12 +1000,7 @@ export const LibraryView: React.FC = () => {
       {inlineStatus && (
         <div
           role="status"
-          style={{
-            backgroundColor: '#1e1f20',
-            borderColor: 'var(--md-outline-variant)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="px-3.5 py-2 rounded-2xl border text-xs font-medium inline-flex items-center gap-2"
+          className="nawak-toast-pill inline-flex items-center gap-2"
         >
           <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span>{inlineStatus}</span>

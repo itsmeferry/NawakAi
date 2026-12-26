@@ -115,3 +115,40 @@ test('detail: footer seragam, tanpa acak tema, Kreasi expressive, AppLock bertem
     assert.ok(lock.includes(label), label);
   }
 });
+
+test('kreasi seragam, toast pill, padding tanpa dobel, tanpa ikon bintang empat', () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  const shell = read('../components/AppShell.tsx');
+  assert.ok(shell.includes('w-12 h-12 rounded-[16px]'));
+  assert.ok(!shell.includes('chipShape') && !shell.includes('rounded-[24px_'));
+  for (const chip of ['var(--md-primary)', 'var(--md-secondary)', 'var(--md-tertiary)']) {
+    assert.ok(shell.includes(chip), chip);
+  }
+  const indexCss = read('../index.css');
+  assert.ok(indexCss.includes('.nawak-toast-pill'));
+  assert.ok(indexCss.includes('border-radius: 999px'));
+  assert.ok(indexCss.includes('padding: 10px 18px'));
+  assert.ok(indexCss.includes('font-size: 0.82rem'));
+  assert.ok(indexCss.includes('white-space: nowrap'));
+  assert.ok(indexCss.includes('background: var(--md-primary)'));
+  assert.ok(indexCss.includes('color: var(--md-on-primary)'));
+  const persCss = read('../styles/nawak-personalization.css');
+  assert.ok(persCss.includes('.nawak-pers-root.is-embedded .pers-inner'));
+  assert.ok(persCss.includes('padding-bottom: 0 !important'));
+  assert.ok(persCss.includes('.pers-toast'));
+  const profCss = read('../styles/nawak-profile.css');
+  assert.ok(profCss.includes('.pf-toast'));
+  assert.ok(!profCss.includes('border-radius: 16px !important;\n  padding: 12px 16px'));
+  // Ikon bintang empat dilarang di seluruh permukaan yang disentuh.
+  for (const rel of ['../components/DynamicSuggestionPills.tsx', '../components/HomeView.tsx',
+    '../components/ImagesHubView.tsx', '../components/MediaEditorModal.tsx',
+    '../components/NgobrolView.tsx', '../components/OnboardingFlow.tsx',
+    '../components/SettingsViews.tsx', '../components/SkillMentionPopover.tsx',
+    '../components/SkillsView.tsx', '../components/StudioView.tsx',
+    '../components/StudioWorkspaceView.tsx', '../components/VideosHubView.tsx',
+    '../components/VoiceOrb.tsx', '../components/VoiceSettingsSheet.tsx',
+    '../state/AppContext.tsx', '../services/suggestionsService.ts']) {
+    assert.ok(!/sparkle/i.test(read(rel)), rel);
+  }
+  assert.ok(read('../components/VoiceSettingsSheet.tsx').includes('<Smile'));
+});

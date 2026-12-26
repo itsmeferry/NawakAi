@@ -12,12 +12,12 @@ import {
   Moon,
   Radio,
   RefreshCw,
-  Sparkles,
   Speaker,
   Volume2,
   Wrench,
   X,
   Zap,
+  Smile,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { VOICE_PERSONAS, VOICE_PRESETS } from '../services/voiceStreamEngine';
@@ -192,7 +192,7 @@ export const VoiceSettingsContent: React.FC<VoiceSettingsContentProps> = ({
       id: 'santai',
       label: VOICE_PERSONAS.santai.label,
       subtitle: isEn ? 'Warm & casual' : 'Ramah & santai',
-      icon: <Sparkles className="w-5 h-5" />,
+      icon: <Smile className="w-5 h-5" />,
     },
     {
       id: 'fokus',

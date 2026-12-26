@@ -45,7 +45,7 @@ export const DEFAULT_SUGGESTIONS: Record<SuggestionSurface, SuggestionPill[]> = 
     {
       id: 'seed-ngobrol-tulis-caption',
       label: 'Buat Caption',
-      icon: 'sparkles',
+      icon: 'lightbulb',
       surface: 'NGOBROL',
       starterText: 'Buatkan 3 caption menarik tentang: ',
     },

@@ -14,9 +14,9 @@ import {
   RectangleVertical,
   RotateCcw,
   Share2,
-  Sparkles,
   Square,
   X,
+  Wand2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -887,7 +887,7 @@ export const ImagesHubView: React.FC = () => {
                 }}
                 className="min-h-[30px] px-2.5 rounded-full font-semibold inline-flex items-center gap-1 m3-pressable touch-manipulation"
               >
-                <Sparkles className="w-3 h-3" />
+                <Wand2 className="w-3 h-3" />
                 <span>@{styleChipTag}</span>
                 <ChevronDown className="w-3 h-3" />
               </button>

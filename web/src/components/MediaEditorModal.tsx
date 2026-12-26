@@ -17,11 +17,11 @@ import {
   Palette,
   Redo2,
   Share2,
-  Sparkles,
   Trash2,
   Type,
   Undo2,
   X,
+  Wand2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -666,7 +666,7 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
                     }
                     className="min-h-[38px] px-3.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 disabled:opacity-45 m3-pressable touch-manipulation"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    <Wand2 className="w-3.5 h-3.5 text-amber-300" />
                     <span>@{preset.tag}</span>
                   </button>
                 ))}

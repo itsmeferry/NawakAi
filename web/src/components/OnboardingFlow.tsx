@@ -22,8 +22,8 @@ import {
   Mic,
   Play,
   Settings,
-  Sparkles,
   X,
+  Bot,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { LANGUAGE_OPTIONS } from '../utils/i18n';
@@ -214,7 +214,7 @@ const PAGES: PageDef[] = [
             <span className="vbig">Siap, lagi kubuatkan gambarnya</span>
             <span className="vbig">Siap, gambarnya jadi!</span>
           </div>
-          <div className="veyes"><i /><i /><span className="vthink"><Ms><Sparkles /></Ms></span></div>
+          <div className="veyes"><i /><i /><span className="vthink"><Ms><ImageIcon /></Ms></span></div>
           <div className="vcard">
             <span className="ic"><Ms><Check /></Ms></span>
             <span><b>Gambar selesai dibuat</b><small>Tersimpan di Pustaka · ketuk untuk membuka</small></span>
@@ -310,7 +310,7 @@ const PAGES: PageDef[] = [
         </div>
         <div className="ask-bubble ab-agent">“Buatkan gambar &amp; videonya ya!”</div>
         <div className="card result r-agent">
-          <span className="ic"><Ms><Sparkles /></Ms></span>
+          <span className="ic"><Ms><Bot /></Ms></span>
           <span><b>Gambar + storyboard selesai</b><small>Terverifikasi · tersimpan di Pustaka</small></span>
         </div>
       </>
