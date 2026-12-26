@@ -532,7 +532,7 @@ function buildMarkdownReport(params: {
 - **Sample Size:** \`${sampleSize}\` skenario (${skipImage ? 'image check dilewati' : 'maks 1 live @BuatGambar'})
 - **Server Health:** ${health.ok ? 'SEHAT' : 'GAGAL'} — ${health.detail}
 - **Local Eval Suite (termasuk \`walikan_daerah\`):** ${localEval.passed}/${localEval.total} (${localEval.scorePercent}%)
-- **Skor Golden Dataset:** **${golden.passed}/${golden.total} (${golden.scorePercent}%)** — baseline `server/backtest-baseline.json`
+- **Skor Golden Dataset:** **${golden.passed}/${golden.total} (${golden.scorePercent}%)** — baseline \`server/backtest-baseline.json\`
 - **Skor Live Backtest:** **${passedLive}/${totalLive} (${passRate}%)**
 - **Rata-rata Latensi Live:** **${avgLatency} ms**
 
@@ -645,7 +645,52 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('[NawakAi Backtest Bot] Fatal error:', err instanceof Error ? err.message : String(err));
-  process.exitCode = 1;
-});
+/**
+ * Laporan cadangan saat CLI fatal sebelum laporan utama terbentuk.
+ * Baris Skor/Golden/Latensi tetap ada agar notifikasi Telegram workflow
+ * tidak jatuh ke fallback generik "cek detail di link run".
+ */
+export function buildFatalBacktestReport(err: unknown, ranAt = new Date().toISOString()): string {
+  const message = sanitizePreview(err instanceof Error ? err.message : String(err), 300);
+  return `# NawakAi Automated Backtest Report
+
+- **Waktu Jalan (UTC):** \`${ranAt}\`
+- **Server Health:** GAGAL — CLI fatal sebelum selesai
+- **Skor Golden Dataset:** **-**
+- **Skor Live Backtest:** **0/0 (0%)**
+- **Rata-rata Latensi Live:** **0 ms**
+
+## Fatal
+
+CLI backtest berhenti sebelum laporan utama terbentuk: ${message}
+`;
+}
+
+export function writeFatalBacktestReport(err: unknown, reportPath?: string): string {
+  const target =
+    reportPath ??
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', 'docs', 'reports', 'backtest-latest.md');
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, buildFatalBacktestReport(err), 'utf8');
+  return target;
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+
+if (invokedDirectly) {
+  main().catch((err) => {
+    console.error('[NawakAi Backtest Bot] Fatal error:', err instanceof Error ? err.message : String(err));
+    try {
+      const written = writeFatalBacktestReport(err);
+      console.error(`[NawakAi Backtest Bot] Laporan fatal tersimpan di ${written}`);
+    } catch (writeErr) {
+      console.error(
+        '[NawakAi Backtest Bot] Gagal menulis laporan fatal:',
+        writeErr instanceof Error ? writeErr.message : String(writeErr)
+      );
+    }
+    process.exitCode = 1;
+  });
+}
