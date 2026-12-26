@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.82-beta] - 2026-12-26 (Build 115)
+
+### Fixed
+- **Teks switch Login/Buat akun**: teks di bawah tombol Log in/Buat akun lebih kecil dan menarik, kata Sign up / Log in bold warna aksen palet aktif seperti Lupa kata sandi? (pola sama di view reset).
+
 ## [0.11.81-beta] - 2026-12-26 (Build 114)
 
 ### Fixed
