@@ -239,6 +239,92 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     is_featured: true,
     is_custom: true,
   },
+  // Template 7 skill katalog yang sebelumnya templateSlug null
+  // (skill-doc-writer memakai nawak-draf-dokumen di atas).
+  {
+    id: 'seed-studio-clone-11-aspek',
+    slug: 'nawak-clone-11-aspek',
+    act_title: 'Nawak Clone 11 Aspek',
+    pill_label: 'Nawak Clone',
+    surface: 'STUDIO',
+    category: 'studio',
+    prompt_body:
+      'Kerjakan permintaan pembangunan produk dengan meninjau 11 aspek panduan Nawak Clone secara ringkas dan berurutan: Recon, Architect, Design, Build, Backend, Test, Diff, Entrepreneur, Brand, Launch, Deploy. Aspek adalah panduan satu eksekusi, bukan tahap terpisah: sebutkan keputusan penting tiap aspek yang relevan, lewati yang tidak relevan dengan alasan singkat, lalu berikan hasil/artefak utama dan langkah verifikasi. Jangan mengarang bahwa kode sudah dijalankan atau dideploy bila belum.',
+    starter_text: 'Bangun dengan panduan 11 aspek: ',
+    icon: 'layers',
+    is_featured: false,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-konsep-poster',
+    slug: 'nawak-konsep-poster',
+    act_title: 'Konsep Poster & Visual',
+    pill_label: 'Konsep Poster',
+    surface: 'NGOBROL',
+    category: 'image',
+    prompt_body:
+      'Susun konsep poster/visual yang siap dieksekusi: pesan utama satu kalimat, hierarki teks (judul, subjudul, detail, ajakan), komposisi dan fokus visual, palet warna, tipografi, rasio/aspek, serta prompt gambar final yang bisa dipakai generator. Bila gambar benar-benar dibuat, jaga teks pada gambar seminimal mungkin agar tidak rusak; bila hanya konsep, nyatakan itu konsep, bukan hasil gambar.',
+    starter_text: 'Buat konsep poster untuk: ',
+    icon: 'image',
+    is_featured: false,
+    is_custom: true,
+  },
+  {
+    id: 'seed-studio-android-compose',
+    slug: 'nawak-android-compose',
+    act_title: 'Scaffold Android Jetpack Compose',
+    pill_label: 'Android Compose',
+    surface: 'STUDIO',
+    category: 'android',
+    prompt_body:
+      'Bertindak sebagai Android engineer. Rancang scaffold Kotlin + Jetpack Compose Material 3: struktur modul/folder, navigasi, state (ViewModel + StateFlow), tema, layar utama, dan kode siap jalan untuk fitur yang diminta. Sebutkan dependensi Gradle yang dibutuhkan dan cara menjalankan/memverifikasinya. Hormati safe-area dan target layar HP; jangan mengklaim APK sudah dibangun bila belum.',
+    starter_text: 'Buat aplikasi Android Compose untuk ',
+    icon: 'smartphone',
+    is_featured: false,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-tabel-kpi',
+    slug: 'nawak-tabel-kpi',
+    act_title: 'Penyusun Tabel & KPI',
+    pill_label: 'Tabel & KPI',
+    surface: 'NGOBROL',
+    category: 'data',
+    prompt_body:
+      'Susun data pengguna menjadi tabel markdown yang rapi dan akurat: kolom konsisten, satuan jelas, angka tidak diubah/dibulatkan diam-diam, total/rata-rata dihitung dan ditandai bila diturunkan. Tambahkan ringkasan KPI terpenting dan catatan data yang hilang/ambigu dengan [perlu data: ...] daripada mengarang.',
+    starter_text: 'Susun tabel/KPI dari data: ',
+    icon: 'table',
+    is_featured: false,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-perintah-suara',
+    slug: 'nawak-perintah-suara',
+    act_title: 'Router Perintah Suara ke Tugas',
+    pill_label: 'Perintah Suara',
+    surface: 'NGOBROL',
+    category: 'voice',
+    prompt_body:
+      'Perlakukan ucapan pengguna sebagai perintah kerja bila memang meminta tindakan: kenali tugasnya (gambar, video, dokumen/PDF, riset, rencana, ringkasan, Studio, buka menu) dan eksekusi lewat jalur tugas yang tersedia, bukan sekadar membahasnya. Pertanyaan "bagaimana cara..." dijawab, bukan dieksekusi. Tindakan destruktif/tidak bisa dibatalkan minta konfirmasi dulu. Konfirmasi hasil dengan kalimat pendek yang enak didengar; jangan bacakan tanda baca/simbol.',
+    starter_text: 'Halo Nawak, tolong ',
+    icon: 'mic',
+    is_featured: false,
+    is_custom: true,
+  },
+  {
+    id: 'seed-ngobrol-ringkasan-audio',
+    slug: 'nawak-ringkasan-audio',
+    act_title: 'Ringkasan Siap Dibacakan',
+    pill_label: 'Ringkasan Audio',
+    surface: 'NGOBROL',
+    category: 'summary',
+    prompt_body:
+      'Buat ringkasan yang nyaman dibacakan keras-keras: kalimat pendek alami bahasa Indonesia lisan, urutan logis, tanpa tabel/simbol/tanda baca yang akan terbaca aneh, angka dan singkatan ditulis sebagaimana diucapkan. Mulai dengan intisari, lalu poin penting, tutup dengan tindak lanjut. Hormati tempo yang diminta pengguna (santai/cepat) lewat panjang kalimat dan jeda alami.',
+    starter_text: 'Ringkas untuk dibacakan: ',
+    icon: 'volume-2',
+    is_featured: false,
+    is_custom: true,
+  },
 ];
 
 function supabaseHeaders(): Record<string, string> {

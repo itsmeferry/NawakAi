@@ -317,7 +317,7 @@ export const SKILL_REGISTRY_METADATA: Readonly<
   'skill-nawak-clone': {
     reasoningIntent: 'studio',
     defaultExecutionMode: 'nawak_clone_11_stage',
-    templateSlug: null,
+    templateSlug: 'nawak-clone-11-aspek',
   },
   'skill-copywriter': {
     reasoningIntent: 'canvas',
@@ -332,7 +332,7 @@ export const SKILL_REGISTRY_METADATA: Readonly<
   'skill-doc-writer': {
     reasoningIntent: 'canvas',
     defaultExecutionMode: 'fast_agent',
-    templateSlug: null,
+    templateSlug: 'nawak-draf-dokumen',
   },
   'skill-pdf-summary': {
     reasoningIntent: 'pdf',
@@ -347,7 +347,7 @@ export const SKILL_REGISTRY_METADATA: Readonly<
   'skill-image-concept': {
     reasoningIntent: 'image',
     defaultExecutionMode: 'fast_agent',
-    templateSlug: null,
+    templateSlug: 'nawak-konsep-poster',
   },
   'skill-task-planner': {
     reasoningIntent: 'task_plan',
@@ -357,7 +357,7 @@ export const SKILL_REGISTRY_METADATA: Readonly<
   'skill-android-scaffold': {
     reasoningIntent: 'studio',
     defaultExecutionMode: 'agentic_full',
-    templateSlug: null,
+    templateSlug: 'nawak-android-compose',
   },
   'skill-web-builder': {
     reasoningIntent: 'studio',
@@ -372,17 +372,17 @@ export const SKILL_REGISTRY_METADATA: Readonly<
   'skill-data-matrix': {
     reasoningIntent: 'canvas',
     defaultExecutionMode: 'fast_agent',
-    templateSlug: null,
+    templateSlug: 'nawak-tabel-kpi',
   },
   'skill-voice-command': {
     reasoningIntent: 'chat',
     defaultExecutionMode: 'fast_agent',
-    templateSlug: null,
+    templateSlug: 'nawak-perintah-suara',
   },
   'skill-read-aloud': {
     reasoningIntent: 'summarize',
     defaultExecutionMode: 'fast_agent',
-    templateSlug: null,
+    templateSlug: 'nawak-ringkasan-audio',
   },
 };
 

@@ -46,23 +46,24 @@ tersebut tetap digabung dengan katalog bawaan saat aplikasi berjalan.
 
 | Skill (`id`) | Intent | Mode bawaan | Permukaan | Slug template |
 | --- | --- | --- | --- | --- |
-| `skill-nawak-clone` | `studio` | `nawak_clone_11_stage` | NawakStudio | — |
+| `skill-nawak-clone` | `studio` | `nawak_clone_11_stage` | NawakStudio | `nawak-clone-11-aspek` |
 | `skill-copywriter` | `canvas` | `fast_agent` | NawakNgobrol | `nawak-tulis-caption` |
 | `skill-bahasa-daerah-walikan` | `chat` | `fast_agent` | NawakNgobrol | `nawak-bahasa-daerah-walikan` |
-| `skill-doc-writer` | `canvas` | `fast_agent` | NawakNgobrol | — |
+| `skill-doc-writer` | `canvas` | `fast_agent` | NawakNgobrol | `nawak-draf-dokumen` |
 | `skill-pdf-summary` | `pdf` | `fast_agent` | NawakNgobrol | `nawak-rangkum-cepat` |
 | `skill-research` | `research` | `agentic_full` | NawakNgobrol | `nawak-cek-fakta` |
-| `skill-image-concept` | `image` | `fast_agent` | NawakNgobrol | — |
+| `skill-image-concept` | `image` | `fast_agent` | NawakNgobrol | `nawak-konsep-poster` |
 | `skill-task-planner` | `task_plan` | `fast_agent` | NawakNgobrol | `nawak-susun-todo` |
-| `skill-android-scaffold` | `studio` | `agentic_full` | NawakStudio | — |
+| `skill-android-scaffold` | `studio` | `agentic_full` | NawakStudio | `nawak-android-compose` |
 | `skill-web-builder` | `studio` | `agentic_full` | NawakStudio | `nawak-buat-webapp` |
 | `skill-code-debug` | `studio` | `agentic_full` | NawakStudio | `nawak-audit-kode` |
-| `skill-data-matrix` | `canvas` | `fast_agent` | NawakNgobrol | — |
-| `skill-voice-command` | `chat` | `fast_agent` | NawakVoice | — |
-| `skill-read-aloud` | `summarize` | `fast_agent` | NawakVoice | — |
+| `skill-data-matrix` | `canvas` | `fast_agent` | NawakNgobrol | `nawak-tabel-kpi` |
+| `skill-voice-command` | `chat` | `fast_agent` | NawakVoice | `nawak-perintah-suara` |
+| `skill-read-aloud` | `summarize` | `fast_agent` | NawakVoice | `nawak-ringkasan-audio` |
 
-Slug template `—` berarti belum ada template kurasi yang jelas padanannya
-di `server/promptEngine.ts`; di kode nilainya `null`, bukan slug kosong.
+Sejak template 7 skill dilengkapi, ke-14 skill katalog punya slug template
+kurasi di `server/promptEngine.ts` (skill-doc-writer memakai
+`nawak-draf-dokumen` yang sudah ada).
 
 ## Aturan sinkronisasi
 
