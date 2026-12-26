@@ -17,10 +17,10 @@ import {
   PenLine,
   Search,
   Smartphone,
-  Sparkles,
   Volume2,
   X,
   Zap,
+  Shapes,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
@@ -82,8 +82,10 @@ function renderSkillIcon(name: string) {
       return <Volume2 className={cls} />;
     case 'Languages':
       return <Languages className={cls} />;
+    case 'Shapes':
+      return <Shapes className={cls} />;
     default:
-      return <Sparkles className={cls} />;
+      return <Shapes className={cls} />;
   }
 }
 

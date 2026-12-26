@@ -3932,7 +3932,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   ? 'BarChart3'
                   : payload.category === 'Voice & Accessibility'
                     ? 'Mic'
-                    : 'Sparkles',
+                    : 'Shapes',
       badge: `@${slugHandle}`,
       handle: slugHandle,
       promptInstruction: cleanPrompt,

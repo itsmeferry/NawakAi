@@ -13,7 +13,6 @@ import {
   MessageSquare,
   Search,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import {
   fetchSuggestions,
@@ -27,7 +26,6 @@ const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {
   'check-square': CheckSquare,
   'message-square': MessageSquare,
   search: Search,
-  sparkles: Sparkles,
   lightbulb: Lightbulb,
   globe: Globe,
   'gamepad-2': Gamepad2,
@@ -184,7 +182,7 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
           })}
 
           {pills.map((pill) => {
-            const Icon = ICON_MAP[pill.icon] ?? Sparkles;
+            const Icon = ICON_MAP[pill.icon] ?? Lightbulb;
             const isActive = selectedId === pill.id;
             return (
               <button

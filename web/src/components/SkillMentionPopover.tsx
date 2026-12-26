@@ -7,7 +7,7 @@ import {
   Hammer,
   Image as ImageIcon,
   ListChecks,
-  Sparkles,
+  Bot,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import type { ComposerToolMode } from '../types/nawakai';
@@ -69,7 +69,7 @@ export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
     label: 'Ringkas Dokumen',
     description: 'Pahami poin penting dari teks atau file',
     toolMode: 'summarize',
-    icon: <Sparkles className="w-4 h-4" />,
+    icon: <FileText className="w-4 h-4" />,
   },
   {
     id: 'studio-builder',
@@ -106,7 +106,7 @@ export const SkillMentionPopover: React.FC<SkillMentionPopoverProps> = ({
       tag: s.handle || s.name.toLowerCase().replace(/[^a-z0-9-_]+/g, '-'),
       label: s.name,
       description: s.shortDescription,
-      icon: <Sparkles className="w-4 h-4" />,
+      icon: <Bot className="w-4 h-4" />,
     }));
   const seenTags = new Set(customMentions.map((m) => m.tag.toLowerCase()));
   const mergedMentions = [

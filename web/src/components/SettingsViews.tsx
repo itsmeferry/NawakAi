@@ -40,12 +40,14 @@ import {
   Shield,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   SquarePlus,
   SunMoon,
   Trash2,
   User,
   X,
+  Languages,
+  ListChecks,
+  Route,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PersonalizationView } from './theme/PersonalizationView';
@@ -1141,7 +1143,7 @@ export const SettingsView: React.FC = () => {
                   }}
                   className="w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0"
                 >
-                  <Sparkles className="w-5 h-5" />
+                  <Languages className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -1346,7 +1348,7 @@ export const SettingsView: React.FC = () => {
         {
           id: 'tasks',
           label: isEn ? 'Task & Agent Status' : 'Status Tugas & Agen',
-          icon: <Sparkles className="w-4 h-4" />,
+          icon: <ListChecks className="w-4 h-4" />,
           checked: settings.taskAlertsEnabled,
           onToggle: () => handleToggleNotif('taskAlertsEnabled', settings.taskAlertsEnabled),
         },
@@ -1905,7 +1907,7 @@ export const SettingsView: React.FC = () => {
           >
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Sparkles style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
+                <Route style={{ color: 'var(--md-primary)' }} className="w-5 h-5 shrink-0" />
                 <div className="min-w-0">
                   <h2 className="font-display font-semibold text-sm sm:text-base truncate">
                     Smart Routing &amp; Workflow
@@ -2075,7 +2077,7 @@ export const SettingsView: React.FC = () => {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Sparkles style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
+                <RefreshCw style={{ color: 'var(--md-primary)' }} className="w-5 h-5" />
                 <div>
                   <h2 className="font-display font-semibold text-sm sm:text-base">
                     Status Layanan &amp; Sinkronisasi
@@ -2409,7 +2411,7 @@ export const SettingsView: React.FC = () => {
         subtitleId: 'Personalisasi · Burgundy Klasik, Burgundy Emas, Burgundi, 13 palet lain',
         subtitleEn: 'Personalization · Burgundy Klasik, Burgundy Emas, 14 other palettes',
         keywords: ['palet', 'palette', 'warna', 'color', 'burgundy', 'official', 'resmi', 'tema'],
-        icon: <Sparkles className="w-4 h-4" />,
+        icon: <Palette className="w-4 h-4" />,
       },
       {
         id: 'sub-theme-mode',
@@ -2810,12 +2812,7 @@ export const SettingsView: React.FC = () => {
           {inlineStatus && (
             <div
               role="status"
-              style={{
-                backgroundColor: '#1e1f20',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="mb-4 px-3.5 py-2 rounded-2xl border text-xs font-medium inline-flex items-center gap-2"
+              className="nawak-toast-pill inline-flex items-center gap-2"
             >
               <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>{inlineStatus}</span>

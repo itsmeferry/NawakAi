@@ -718,7 +718,12 @@
 
 /* === 100% Canvas Parity Override (defeats global button min-height:44px) === */
 .nawak-pers-root .pers-inner {
-  padding-bottom: var(--nawak-footer-space, calc(24px + env(safe-area-inset-bottom, 0px))) !important;
+  padding-bottom: var(--nawak-footer-space, calc(24px + env(safe-area-inset-bottom, 0px)));
+}
+/* Embedded di Pengaturan/Onboarding: parent sudah nawak-footer-pad,
+   jangan dobel — jarak bawah persis calc(24px + safe-area). */
+.nawak-pers-root.is-embedded .pers-inner {
+  padding-bottom: 0 !important;
 }
 .nawak-pers-root .pers-chip-nav {
   width: 30px !important;
@@ -814,4 +819,21 @@
 }
 .nawak-pers-root .pers-switch::after {
   transition: transform 0.24s var(--pers-spring);
+}
+
+/* Toast pill kecil 1 baris solid primary (seragam global). */
+.nawak-pers-root .pers-toast {
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+  background: var(--md-primary, #FF8FAB) !important;
+  color: var(--md-on-primary, #2B060E) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  padding: 10px 18px !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: nawak-toast-in 180ms cubic-bezier(0.2, 0, 0, 1);
 }

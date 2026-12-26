@@ -44,7 +44,6 @@ import {
   RefreshCw,
   Search,
   Share2,
-  Sparkles,
   Square,
   SquarePen,
   ThumbsDown,
@@ -53,6 +52,9 @@ import {
   Volume2,
   Wand2,
   X,
+  LayoutTemplate,
+  Brain,
+  Bot,
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -450,7 +452,7 @@ export const NgobrolView: React.FC = () => {
       summarize: {
         label: 'Ringkas Dokumen',
         subtitle: 'Sari pati teks, PDF, atau lampiran panjang',
-        icon: <Sparkles className="w-[18px] h-[18px]" />,
+        icon: <FileText className="w-[18px] h-[18px]" />,
       },
       studio: {
         label: 'Studio Builder',
@@ -1798,7 +1800,7 @@ export const NgobrolView: React.FC = () => {
                                 }}
                                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
                               >
-                                <Sparkles className="w-3 h-3" />
+                                <LayoutTemplate className="w-3 h-3" />
                                 <span>{msg.templateBadge}</span>
                               </span>
                             )}
@@ -2839,7 +2841,7 @@ export const NgobrolView: React.FC = () => {
                         {(generatingToolMode === 'image' || generatingToolMode === 'video') && (
                           <div className="space-y-2">
                             <div className="flex items-center gap-2 text-xs sm:text-[13px] font-semibold">
-                              <Sparkles
+                              <Brain
                                 style={{ color: 'var(--md-primary)' }}
                                 className={`w-4 h-4 shrink-0 ${reducedMotion ? '' : 'animate-pulse'}`}
                               />
@@ -3436,7 +3438,7 @@ export const NgobrolView: React.FC = () => {
                             style={{ color: 'var(--md-primary)' }}
                             className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
                           >
-                            <Sparkles className="w-[18px] h-[18px]" />
+                            <Bot className="w-[18px] h-[18px]" />
                           </span>
                           <div className="flex flex-col min-w-0"><div className="flex items-center gap-2 min-w-0">
                             <span className="text-sm font-medium truncate">

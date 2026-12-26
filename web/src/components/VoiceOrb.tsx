@@ -192,7 +192,7 @@ const IDLE_RELAX_MS = 18_000;
 
 /**
  * Mata maskot NawakVoice v14 Patched:
- * halo + ring1 + ring2 + orbit + 6 sparkle + eyeShadow + thoughtBubble (10 SVG intent)
+ * halo + ring1 + ring2 + orbit + 6 shimmer + eyeShadow + thoughtBubble (10 SVG intent)
  * + 27 aset WebP mata transparan asli (webp-white/) dengan fisika spring lean/gaze/breath/blink.
  */
 export const VoiceOrb: React.FC<VoiceOrbProps> = ({
@@ -218,7 +218,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
   const eyesGazeRef = useRef<HTMLDivElement | null>(null);
   const eyesBounceRef = useRef<HTMLDivElement | null>(null);
   const realEyeWrapRef = useRef<HTMLDivElement | null>(null);
-  const sparkleRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const shimmerRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const thoughtRef = useRef<HTMLDivElement | null>(null);
 
   const v14State = mapStateToV14(state);
@@ -321,7 +321,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     nodAt: 0,
     nodStart: -1e9,
     pokePhase: 0 as 0 | 1 | 2 | 3,
-    sparkleEnergy: 0,
+    shimmerEnergy: 0,
     blinkStart: -1e9,
     blinkDur: 240,
     nextBlinkAt: 0,
@@ -337,7 +337,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     if (!el || !thinkingStep) return;
     simRef.current.dartAt = 0;
     if (thinkingStep.expression === 'aha' || thinkingStep.expression === 'excited') {
-      simRef.current.sparkleEnergy = Math.max(simRef.current.sparkleEnergy, 0.85);
+      simRef.current.shimmerEnergy = Math.max(simRef.current.shimmerEnergy, 0.85);
     }
     if (!reducedMotion && el.animate) {
       el.animate(
@@ -600,14 +600,14 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         eyeShadowRef.current.style.opacity = (0.85 - sim.amp * 0.25).toFixed(3);
       }
 
-      // Sparkles: speaking shimmer + poke burst
-      sim.sparkleEnergy = Math.max(0, sim.sparkleEnergy - dt * 0.85);
-      const sparkleBase = curState === 'speaking' && !reduced ? sim.amp * 0.85 : 0;
+      // Shimmer: speaking shimmer + poke burst
+      sim.shimmerEnergy = Math.max(0, sim.shimmerEnergy - dt * 0.85);
+      const shimmerBase = curState === 'speaking' && !reduced ? sim.amp * 0.85 : 0;
       for (let k = 0; k < 6; k++) {
-        const el = sparkleRefs.current[k];
+        const el = shimmerRefs.current[k];
         if (!el) continue;
         const tw = 0.5 + 0.5 * Math.sin(s * (5 + k * 1.3) + k * 2.1);
-        const energy = Math.max(sparkleBase * tw, sim.sparkleEnergy * (0.45 + tw * 0.55));
+        const energy = Math.max(shimmerBase * tw, sim.shimmerEnergy * (0.45 + tw * 0.55));
         el.style.opacity = energy.toFixed(3);
         el.style.transform = `scale(${(0.4 + energy * 0.9).toFixed(3)}) rotate(${((s * 40 + k * 60) % 90).toFixed(1)}deg)`;
       }
@@ -646,17 +646,17 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       pokeTimersRef.current = [];
       setPokeCount((c) => c + 1);
       setPokePhase(1);
-      sim.sparkleEnergy = 1;
+      sim.shimmerEnergy = 1;
       sim.gazeOverride = { x: lookX, y: lookY };
       sim.gazeOverrideUntil = performance.now() + 1350;
       sim.leanScale.v += 2.6;
       const t1 = window.setTimeout(() => {
         setPokePhase(2);
-        sim.sparkleEnergy = Math.max(sim.sparkleEnergy, 0.9);
+        sim.shimmerEnergy = Math.max(sim.shimmerEnergy, 0.9);
       }, 240);
       const t2 = window.setTimeout(() => {
         setPokePhase(3);
-        sim.sparkleEnergy = 1;
+        sim.shimmerEnergy = 1;
       }, 780);
       const t3 = window.setTimeout(() => {
         setPokePhase(0);
@@ -716,8 +716,8 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       {(['s1', 's2', 's3', 's4', 's5', 's6'] as const).map((cls, idx) => (
         <span
           key={cls}
-          ref={(el) => { sparkleRefs.current[idx] = el; }}
-          className={`nv14-sparkle ${cls}`}
+          ref={(el) => { shimmerRefs.current[idx] = el; }}
+          className={`nv14-shimmer ${cls}`}
           aria-hidden="true"
         />
       ))}
