@@ -715,3 +715,103 @@
 .nawak-pers-root.is-embedded .pers-inner{max-width:none}
 .nawak-pers-root .pers-pal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .nawak-pers-root .pers-pal-card{min-width:0}
+
+/* === 100% Canvas Parity Override (defeats global button min-height:44px) === */
+.nawak-pers-root .pers-inner {
+  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.nawak-pers-root .pers-chip-nav {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+}
+.nawak-pers-root .pers-chip-nav:not(.show) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.nawak-pers-root .pers-chip-row {
+  padding: 2px 36px 4px 2px !important;
+}
+.nawak-pers-root .pers-chip {
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 14px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.nawak-pers-root .pers-pv-action {
+  min-height: 32px !important;
+  height: 32px !important;
+  min-width: 0 !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+}
+.nawak-pers-root .pers-seg-btn {
+  min-height: 32px !important;
+  height: 32px !important;
+  min-width: 0 !important;
+  padding: 0 15px !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+}
+.nawak-pers-root .pers-pv-send {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+}
+.nawak-pers-root .pers-mode-card {
+  min-height: 0 !important;
+}
+.nawak-pers-root .pers-pal-card {
+  min-height: 0 !important;
+}
+
+/* === Smooth 60fps WebView (GPU-only, zero jank) === */
+.nawak-pers-root .pers-chip-row,
+.nawak-pers-root .pers-official-row {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.nawak-pers-root .pers-pal-card,
+.nawak-pers-root .pers-card {
+  contain: layout style;
+}
+/* Solid (default): tanpa backdrop blur sama sekali; Kaca: blur ringan saja */
+.nawak-pers-root[data-surface="solid"] .pers-card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.nawak-pers-root[data-surface="glass"] .pers-card {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+/* Animasi hanya transform/opacity (tanpa all/box-shadow/filter/width/background) */
+.nawak-pers-root .pers-pal-card {
+  transition: transform 0.2s var(--pers-spring);
+}
+.nawak-pers-root .pers-mode-phone {
+  transition: none;
+}
+.nawak-pers-root .pers-bar {
+  transition: none;
+}
+.nawak-pers-root .pers-switch {
+  transition: none;
+}
+.nawak-pers-root .pers-switch::after {
+  transition: transform 0.24s var(--pers-spring);
+}
