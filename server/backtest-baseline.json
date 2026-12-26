@@ -76,5 +76,5 @@
       "scorePercent": 100
     }
   },
-  "note": "Baseline Fase 4 (59 kasus emas offline: 23 fase 1 + 18 permukaan skill x 2). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
+  "note": "Baseline Fase 4 (71 kasus emas offline: 23 fase 1 + 18 permukaan skill x 2 + 8 @skill eksplisit + 4 voice_task tambahan). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
 }

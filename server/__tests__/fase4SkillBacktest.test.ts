@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  MENTION_GOLDEN_CASES,
   SKILL_GOLDEN_CASES,
   SKILL_SURFACES,
   compareToBaseline,
@@ -90,4 +91,22 @@ test('fase 4: routing natural skill yang dulu jatuh ke chat', () => {
   assert.equal(heuristicPlan({ prompt: 'susun rencana tugas peluncuran MVP' }).intent, 'task_plan');
   // Chat ringan tidak ikut terseret.
   assert.equal(heuristicPlan({ prompt: 'Halo apa kabar' }).intent, 'chat');
+});
+
+test('fase 4 eksplisit: 8 @skill + Images/Video/Voice tercakup', () => {
+  assert.equal(MENTION_GOLDEN_CASES.length, 8);
+  const tags = ['Berpikir', 'RisetWeb', 'BuatGambar', 'BuatVideo', 'BuatPDF', 'RingkasDokumen', 'StudioBuilder', 'RencanaTugas'];
+  for (const tag of tags) {
+    assert.ok(MENTION_GOLDEN_CASES.some((c) => c.prompt.startsWith(`@${tag} `)), tag);
+  }
+  // Images + Video sebagai permukaan skill juga ada.
+  assert.ok(SKILL_SURFACES.some((s) => s.intent === 'image'));
+  assert.ok(SKILL_SURFACES.some((s) => s.skillId === 'buat-video' && s.intent === 'video'));
+  // Voice: permukaan suara + kasus voice_task untuk gambar/video/dokumen/studio.
+  assert.ok(SKILL_SURFACES.some((s) => s.skillId === 'skill-voice-command'));
+  assert.ok(SKILL_SURFACES.some((s) => s.skillId === 'skill-read-aloud'));
+  const report = runGoldenBacktest();
+  assert.ok(report.byCategory.voice_task.total >= 7);
+  assert.ok(report.byCategory.skill_mention.total >= 11);
+  assert.equal(report.passed, report.total);
 });

@@ -14,15 +14,21 @@ membuat upgrade-nya terukur dan masuk lewat PR yang di-ACC Ferry.
   Structurer, Voice-to-Workflow Router, Accessible Audio Summary.
 - **4 permukaan di luar katalog**: @Berpikir, Kanvas, Belajar Terpandu,
   @BuatVideo.
-- Menu @ lain (@RisetWeb, @BuatGambar, @BuatPDF, @RingkasDokumen,
-  @StudioBuilder, @RencanaTugas) tumpang tindih dengan katalog di atas,
-  jadi tidak dihitung dobel. 11 aspek Nawak Clone adalah panduan satu
-  eksekusi, bukan 11 skill terpisah.
+- **Kedelapan @skill popover diuji eksplisit satu-satu**
+  (`MENTION_GOLDEN_CASES`): @Berpikir, @RisetWeb, @BuatGambar (Images),
+  @BuatVideo (Video), @BuatPDF, @RingkasDokumen, @StudioBuilder,
+  @RencanaTugas — walau sebagian tumpang tindih katalog, tidak ada yang
+  hanya diasumsikan tercakup.
+- **Voice eksplisit**: permukaan Voice-to-Workflow Router + Accessible
+  Audio Summary, plus kasus `voice_task` untuk perintah suara gambar,
+  video, riset, rencana, ringkasan, PDF, dan Studio.
+- 11 aspek Nawak Clone adalah panduan satu eksekusi, bukan 11 skill
+  terpisah.
 
 ## Yang diuji harian (offline, tanpa kuota)
 
 Tiap permukaan 2 kasus golden di `server/backtestGolden.ts`
-(`SKILL_SURFACES` + `SKILL_GOLDEN_CASES`, total golden 59 kasus):
+(`SKILL_SURFACES` + `SKILL_GOLDEN_CASES`, total golden 71 kasus):
 
 1. **Dispatch** — skill aktif meneruskan intent yang benar dan slug
    template-nya terdaftar di `server/promptEngine.ts` (atau memang `null`).
@@ -44,9 +50,12 @@ error / perbaiki bug → `studio`.
 
 ## Batas jujur
 
-- Yang harian adalah routing + dispatch + integritas template. Kualitas
-  keluaran live (gambar berkuota, Studio penuh, suara STT/TTS di HP,
-  render video yang belum ada provider-nya) tetap rotasi/manual.
+- Yang harian adalah routing + dispatch + integritas template, termasuk
+  @BuatGambar/@BuatVideo/voice_task di level routing. Kualitas keluaran
+  live tetap rotasi/manual: generate gambar berkuota (live maks 1/hari di
+  workflow), render video belum ada provider (hasilnya blueprint —
+  yang diuji harian routing + kejujurannya), STT/TTS + tempo suara wajib
+  tes HP, Studio penuh/preview manual.
 - 7 dari 14 skill katalog belum punya template prompt (`templateSlug:
   null`); perilakunya bergantung intent saja — kandidat upgrade berikutnya.
 - Metadata `SKILL_SURFACES` adalah cermin registry web; test fase 4

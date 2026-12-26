@@ -113,6 +113,25 @@ export const SKILL_GOLDEN_CASES: GoldenCase[] = SKILL_SURFACES.flatMap((s) => {
   return [dispatch, natural];
 });
 
+
+/**
+ * Fase 4 (eksplisit): kedelapan @skill di popover composer
+ * (`NAWAK_MENTION_SKILLS`) diuji satu-satu — termasuk Images
+ * (@BuatGambar) dan Video (@BuatVideo) — bukan hanya lewat permukaan
+ * katalog yang tumpang tindih. Kanvas + Belajar Terpandu ada di
+ * SKILL_SURFACES (belum di popover @).
+ */
+export const MENTION_GOLDEN_CASES: GoldenCase[] = [
+  { id: 'g-mention-berpikir', category: 'skill_mention', prompt: '@Berpikir bandingkan sewa atau beli rumah', expectedMode: 'thinking_agent' },
+  { id: 'g-mention-risetweb', category: 'skill_mention', prompt: '@RisetWeb tren baterai EV', expectedIntent: 'research' },
+  { id: 'g-mention-buatgambar', category: 'skill_mention', prompt: '@BuatGambar kucing di pantai', expectedIntent: 'image' },
+  { id: 'g-mention-buatvideo', category: 'skill_mention', prompt: '@BuatVideo kucing berlari', expectedIntent: 'video' },
+  { id: 'g-mention-buatpdf', category: 'skill_mention', prompt: '@BuatPDF laporan rapat', expectedIntent: 'pdf' },
+  { id: 'g-mention-ringkasdokumen', category: 'skill_mention', prompt: '@RingkasDokumen teks panjang ini', expectedIntent: 'summarize' },
+  { id: 'g-mention-studiobuilder', category: 'skill_mention', prompt: '@StudioBuilder aplikasi kasir', expectedIntent: 'studio' },
+  { id: 'g-mention-rencanatugas', category: 'skill_mention', prompt: '@RencanaTugas peluncuran MVP', expectedIntent: 'task_plan' },
+];
+
 export const GOLDEN_DATASET: GoldenCase[] = [
   // routing
   { id: 'g-rt-01', category: 'routing', prompt: 'Halo apa kabar', expectedIntent: 'chat', expectedMode: 'fast_agent' },
@@ -138,12 +157,18 @@ export const GOLDEN_DATASET: GoldenCase[] = [
   { id: 'g-vc-01', category: 'voice_task', prompt: 'buatkan gambar kucing di pantai', expectedIntent: 'image' },
   { id: 'g-vc-02', category: 'voice_task', prompt: 'buatkan rencana belajar 7 hari', expectedIntent: 'task_plan' },
   { id: 'g-vc-03', category: 'voice_task', prompt: 'riset tren baterai EV terbaru', expectedIntent: 'research' },
+  // Voice eksplisit: perintah suara Video/dokumen/Studio juga dieksekusi
+  { id: 'g-vc-04', category: 'voice_task', prompt: 'buatkan video kucing berlari di pantai', expectedIntent: 'video' },
+  { id: 'g-vc-05', category: 'voice_task', prompt: 'ringkas dokumen rapat ini untuk saya', expectedIntent: 'summarize' },
+  { id: 'g-vc-06', category: 'voice_task', prompt: 'buatkan PDF dari catatan ini', expectedIntent: 'pdf' },
+  { id: 'g-vc-07', category: 'voice_task', prompt: 'bangun aplikasi kasir untuk toko saya', expectedIntent: 'studio' },
   // jawaban: verifier menolak kosong/placeholder, menerima jawaban utuh
   { id: 'g-jw-01', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: 'Fotosintesis adalah proses tumbuhan mengubah cahaya, air, dan karbon dioksida menjadi glukosa dan oksigen.', expectVerifierOk: true },
   { id: 'g-jw-02', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: '', expectVerifierOk: false },
   { id: 'g-jw-03', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: 'TODO: isi jawaban di sini', expectVerifierOk: false },
   // skill: 18 permukaan x 2 kasus (dispatch + natural), Fase 4
   ...SKILL_GOLDEN_CASES,
+  ...MENTION_GOLDEN_CASES,
 ];
 
 export interface GoldenResult {
