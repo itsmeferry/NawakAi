@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.76-beta] - 2026-12-26 (Build 109)
+
+### Fixed
+- **Splash mata tepat di tengah & tanpa looping**: rumus `tx = lerp(cx, 0, slideK)` dikembalikan (offset `cx` dibutuhkan karena wordmark-actor tetap memakan ruang flex kanan saat tersembunyi), `introScale` dikurangi ×0,82 agar kedua mata terlihat utuh dan seimbang di layar 20:9, dan `startWall`/`lastElapsed` dipindah ke `useRef` di luar effect sehingga timeline mata berjalan 1x secara monotonik ke zoom-out, morph, wordmark, dan exit tanpa mengulang dari awal.
+
 ## [0.11.75-beta] - 2026-12-26 (Build 108)
 
 ### Fixed
