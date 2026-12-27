@@ -601,22 +601,22 @@ button:active, [role="button"]:active, .nav-item:active {
   transform: scale(0.90);
 }
 
-/* TimelineEyesLoader — GPU-only transform/opacity */
-@keyframes nawakEyeLean{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(2deg)}}
-@keyframes nawakEyeThink{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(2px,-1.5px,0)}}
-@keyframes nawakEyeScan{0%,100%{transform:translate3d(-2.5px,-1px,0)}50%{transform:translate3d(2.5px,-1px,0)}}
-@keyframes nawakEyePeek{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(2px,0,0)}}
-@keyframes nawakEyeFocus{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
-@keyframes nawakEyeActive{0%,100%{transform:translate3d(0,0,0) rotate(0deg)}50%{transform:translate3d(1px,-0.5px,0) rotate(2deg)}}
-@keyframes nawakEyeInspect{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
-@keyframes nawakEyePop{0%{transform:scale(.92)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
-.nawak-eye-lean{animation:nawakEyeLean 2.6s ease-in-out infinite}
-.nawak-eye-think{animation:nawakEyeThink 3s ease-in-out infinite}
-.nawak-eye-scan{animation:nawakEyeScan 2.2s ease-in-out infinite}
-.nawak-eye-peek{animation:nawakEyePeek 1.8s ease-in-out infinite}
-.nawak-eye-focus{animation:nawakEyeFocus 2.4s ease-in-out infinite}
-.nawak-eye-active{animation:nawakEyeActive 1.6s ease-in-out infinite}
-.nawak-eye-inspect{animation:nawakEyeInspect 1.4s ease-in-out infinite}
-.nawak-eye-pop{animation:nawakEyePop .45s ease-out 1}
-@media (prefers-reduced-motion: reduce){.nawak-eye-lean,.nawak-eye-think,.nawak-eye-scan,.nawak-eye-peek,.nawak-eye-focus,.nawak-eye-active,.nawak-eye-inspect,.nawak-eye-pop{animation:none!important}}
-:root[data-reduced-motion="true"] .nawak-eye-lean,:root[data-reduced-motion="true"] .nawak-eye-think,:root[data-reduced-motion="true"] .nawak-eye-scan,:root[data-reduced-motion="true"] .nawak-eye-peek,:root[data-reduced-motion="true"] .nawak-eye-focus,:root[data-reduced-motion="true"] .nawak-eye-active,:root[data-reduced-motion="true"] .nawak-eye-inspect,:root[data-reduced-motion="true"] .nawak-eye-pop{animation:none!important}
+/* UnifiedThoughtTimeline — titik status, antre reveal, lipat halus.
+   Gerakan mata loader diatur spring rAF di TimelineEyesLoader. */
+.nawak-tl-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .45s cubic-bezier(.22,1,.36,1),opacity .35s ease}
+.nawak-tl-collapse-open{grid-template-rows:1fr;opacity:1}
+.nawak-tl-collapse-inner{overflow:hidden;min-height:0}
+.nawak-tl-node{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .55s cubic-bezier(.22,1,.36,1),opacity .45s ease}
+.nawak-tl-node-in{grid-template-rows:1fr;opacity:1}
+.nawak-tl-inner{overflow:hidden;min-height:0}
+.nawak-tl-row{position:relative;padding:5.5px 0;font-size:13.5px;line-height:1.45;transform:translateY(7px);transition:transform .55s cubic-bezier(.22,1,.36,1),color .4s ease}
+.nawak-tl-node-in .nawak-tl-row{transform:none}
+.nawak-tl-dot{position:absolute;left:-28px;top:11px;width:6px;height:6px;border-radius:50%;transition:all .4s ease}
+.nawak-tl-dot-active{left:-29px;top:10px;width:8px;height:8px}
+.nawak-tl-dot-active::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1.5px solid var(--md-primary);animation:nawakTlRing 1.6s ease-out infinite}
+@keyframes nawakTlRing{0%{transform:scale(1);opacity:.55}70%{transform:scale(2.4);opacity:0}100%{transform:scale(2.4);opacity:0}}
+.nawak-tl-reduced,.nawak-tl-reduced .nawak-tl-row{transition:none!important}
+.nawak-tl-reduced .nawak-tl-dot-active::after{animation:none}
+@media (prefers-reduced-motion: reduce){.nawak-tl-collapse,.nawak-tl-node,.nawak-tl-row{transition:none!important}.nawak-tl-dot-active::after{animation:none}}
+:root[data-reduced-motion="true"] .nawak-tl-collapse,:root[data-reduced-motion="true"] .nawak-tl-node,:root[data-reduced-motion="true"] .nawak-tl-row{transition:none!important}
+:root[data-reduced-motion="true"] .nawak-tl-dot-active::after{animation:none}
