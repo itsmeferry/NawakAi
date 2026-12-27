@@ -1,0 +1,54 @@
+name: Server CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "server/**"
+      - "web/package.json"
+      - "web/package-lock.json"
+      - ".github/workflows/server-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "server/**"
+      - "web/package.json"
+      - "web/package-lock.json"
+      - ".github/workflows/server-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type check
+        run: npm run lint
+
+      - name: Run web unit tests
+        run: npm test
+
+      - name: Run server tests
+        env:
+          NODE_PATH: ${{ github.workspace }}/web/node_modules
+        run: npx tsx --test ../server/__tests__/*.test.ts
