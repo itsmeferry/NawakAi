@@ -14,6 +14,7 @@ import {
 } from '../services/intentRouter';
 import { classifyNgobrolTimelineTier } from '../services/timeline';
 import { runStudioBuildCheck } from '../services/studioBuildCheck';
+import { resolveCustomSkill } from '../services/customSkill';
 import {
   applyAgentTaskEvent,
   createAgentTask,
@@ -604,6 +605,8 @@ interface AppContextValue {
     template: string;
     planSteps: string[];
     originSurface?: 'Studio' | 'Voice' | 'Ngobrol';
+    /** false = proyek dibuat tanpa langsung membuka workspace (mis. dari Voice). */
+    openWorkspace?: boolean;
   }) => string;
   updateProjectFile: (projectId: string, filePath: string, content: string) => void;
   addProjectFile: (projectId: string, filePath: string, language: string, content: string) => void;
@@ -2541,6 +2544,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }) => {
     const convId = params.conversationId;
     const effectiveSkillId = params.activeSkillId !== undefined ? params.activeSkillId : activeSkillId;
+    const customSkill = resolveCustomSkill(persisted.customSkills, {
+      activeSkillId: effectiveSkillId,
+      prompt: params.prompt,
+    });
     clearConvReplyTimers(convId);
     replyAbortByConvRef.current[convId]?.abort();
     const abortController = new AbortController();
@@ -2592,7 +2599,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           retryPayload: {
             attachments: params.attachments,
             history: params.historyOverride ?? [],
-            activeSkillId: effectiveSkillId,
+            activeSkillId: customSkill?.id ?? effectiveSkillId,
             aspectRatio: params.aspectRatio,
             outputFormat: params.outputFormat,
           },
@@ -2679,6 +2686,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           toolMode: params.toolMode,
           originSurface: 'Ngobrol',
           activeSkillId: effectiveSkillId,
+          customSkill: customSkill ?? undefined,
           aspectRatio: params.aspectRatio,
           outputFormat: params.outputFormat,
           settings: persisted.settings,
@@ -2964,6 +2972,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       options?.referenceThumbnailUrl ||
       attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl))?.previewDataUrl;
 
+    const mentionedCustomSkill = resolveCustomSkill(persisted.customSkills, {
+      activeSkillId,
+      prompt: clean,
+    });
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}-u`,
       role: 'user',
@@ -2975,7 +2987,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       referenceThumbnailUrl: autoRefThumb,
       mediaAspectRatio: options?.aspectRatio,
       mediaOutputFormat: options?.outputFormat,
-      activeSkillId,
+      activeSkillId: mentionedCustomSkill?.id ?? activeSkillId,
     };
 
     setPersisted((prev) => ({
@@ -3020,7 +3032,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         retryPayload: {
           attachments,
           history: priorHistory,
-          activeSkillId,
+          activeSkillId: mentionedCustomSkill?.id ?? activeSkillId,
           aspectRatio: options?.aspectRatio,
           outputFormat: options?.outputFormat,
         },
@@ -3038,7 +3050,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       suggestionId,
       aspectRatio: options?.aspectRatio,
       outputFormat: options?.outputFormat,
-      activeSkillId,
+      activeSkillId: mentionedCustomSkill?.id ?? activeSkillId,
     });
   };
 
@@ -3198,6 +3210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       simulateError: false,
       filterOldErrors: true,
       historyOverride: priorHistory,
+      activeSkillId: targetMsg.activeSkillId ?? null,
     });
   };
 
@@ -3258,6 +3271,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     template,
     planSteps,
     originSurface = 'Studio',
+    openWorkspace = true,
   }) => {
     const projectId = `proj-${Date.now()}`;
     const taskId = `task-${Date.now()}`;
@@ -3379,8 +3393,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       ]),
     }));
-    setStudioViewMode('workspace');
-    setRoute('studio');
+    if (openWorkspace) {
+      setStudioViewMode('workspace');
+      setRoute('studio');
+    }
     return projectId;
   };
 
@@ -4059,7 +4075,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const useSkill = (skill: SkillItem) => {
     bumpHabitSignal(skill.samplePrompt);
     // Metadata registry skill bawaan dipakai dispatch pesan berikutnya;
-    // skill buatan pengguna tidak ada di registry dan tetap jalur lama.
+    // skill kustom diselesaikan dari customSkills + instruksinya dikirim.
     setActiveSkillId(skill.targetSurface === 'ngobrol' ? skill.id : null);
     if (skill.id === 'skill-nawak-clone') {
       updateSettings({ nawakCloneEnabled: true });

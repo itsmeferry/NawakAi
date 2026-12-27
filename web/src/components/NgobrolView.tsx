@@ -315,6 +315,7 @@ export const NgobrolView: React.FC = () => {
     setDraftAttachments: setAttachments,
     activeToolMode,
     setActiveToolMode,
+    setActiveSkillId,
     generatingByConvId,
     generatingToolMode,
     liveThinkingSteps,
@@ -3554,6 +3555,7 @@ export const NgobrolView: React.FC = () => {
                       .replace(/^\s+/, '')
                   );
                 } else {
+                  if (skill.id.startsWith('custom-skill-')) setActiveSkillId(skill.id);
                   setInputText((prev) => prev.replace(/@([a-zA-Z0-9_-]*)$/, `@${skill.tag} `));
                 }
                 window.setTimeout(() => {
