@@ -325,6 +325,20 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     is_featured: false,
     is_custom: true,
   },
+  {
+    id: 'seed-ngobrol-buat-prompt',
+    slug: 'nawak-buat-prompt',
+    act_title: 'Buat Prompt Siap Pakai',
+    pill_label: 'Buat Prompt',
+    surface: 'NGOBROL',
+    category: 'prompt',
+    prompt_body:
+      'Pahami tujuan pengguna dan untuk AI/alat apa prompt ini dipakai; tanyakan hanya konteks kritis yang benar-benar hilang, selebihnya buat asumsi wajar yang dinyatakan. Hasilkan SATU prompt siap pakai dalam blok kode yang mudah disalin, berisi: peran, konteks, input yang harus diisi pengguna (placeholder [isi: ...]), instruksi langkah demi langkah, format output, batasan, dan satu contoh singkat bila membantu. Bahasa prompt mengikuti bahasa pengguna kecuali diminta lain. Verifikasi sebelum selesai: prompt bisa langsung dipakai tanpa penjelasan tambahan, tidak menjanjikan akses/alat yang tidak ada, dan bukan cara mengakali aturan atau batas keamanan.',
+    starter_text: 'Buatkan prompt untuk ',
+    icon: 'wand-2',
+    is_featured: false,
+    is_custom: true,
+  },
 ];
 
 function supabaseHeaders(): Record<string, string> {

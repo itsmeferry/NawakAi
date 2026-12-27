@@ -18,6 +18,7 @@ import {
   Search,
   Smartphone,
   Volume2,
+  Wand2,
   X,
   Zap,
   Shapes,
@@ -80,6 +81,8 @@ function renderSkillIcon(name: string) {
       return <Mic className={cls} />;
     case 'Volume2':
       return <Volume2 className={cls} />;
+    case 'Wand2':
+      return <Wand2 className={cls} />;
     case 'Languages':
       return <Languages className={cls} />;
     case 'Shapes':

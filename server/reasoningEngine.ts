@@ -268,6 +268,9 @@ export function scoreTemplateForQuery(
   if (intent === 'canvas' && (cat === 'writing' || tpl.slug.includes('draf'))) {
     score += 6;
   }
+  if (/\bprompt\b/.test(queryLower) && (cat === 'prompt' || tpl.slug.includes('buat-prompt'))) {
+    score += 8;
+  }
   if (intent === 'learning' && (cat === 'learning' || tpl.slug.includes('belajar'))) {
     score += 6;
   }
@@ -406,7 +409,7 @@ function buildDefaultThinkingPlan(intent: ReasoningIntent, prompt: string): stri
 }
 
 export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
-  const mentionMatch = input.prompt.match(/@(RisetWeb|BuatGambar|BuatVideo|BuatPDF|RingkasDokumen|StudioBuilder|RencanaTugas)\b/i);
+  const mentionMatch = input.prompt.match(/@(RisetWeb|BuatGambar|BuatVideo|BuatPDF|RingkasDokumen|StudioBuilder|RencanaTugas|BuatPrompt)\b/i);
   const mentionToken = mentionMatch?.[1]?.toLowerCase() ?? '';
   const mentionIntentMap: Record<string, ReasoningIntent> = {
     risetweb: 'research',
@@ -416,6 +419,7 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
     ringkasdokumen: 'summarize',
     studiobuilder: 'studio',
     rencanatugas: 'task_plan',
+    buatprompt: 'canvas',
   };
 
   const cleanPrompt = input.prompt
@@ -433,6 +437,12 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
     intent = mentionIntentMap[mentionToken];
   } else if (isReformatCue && input.surface !== 'STUDIO' && (input.history?.length ?? 0) > 0) {
     intent = 'chat';
+  } else if (
+    // Meminta prompt-nya (bukan hasil medianya): "buatkan prompt gambar..."
+    // adalah tugas menulis prompt, bukan render gambar/video.
+    /\b(buat|buatkan|bikin|susun|tulis|tuliskan|perbaiki|revisi|tingkatkan)\b[^.]{0,40}\bprompt\b|\bprompt\s+(generator|siap pakai|untuk ai)\b/i.test(lower)
+  ) {
+    intent = 'canvas';
   } else if (/\b(video|klip|animasi|mp4|cinematic clip)\b/i.test(lower) && /\b(buat|buatkan|bikin|generate|render)\b/i.test(lower)) {
     intent = 'video';
   } else if (

@@ -18,7 +18,7 @@ export interface GoldenCase {
   /** Untuk kategori jawaban: output contoh yang harus lulus/ditolak verifier. */
   sampleOutput?: string;
   expectVerifierOk?: boolean;
-  /** Fase 4: permukaan skill yang diuji kasus ini (18 permukaan). */
+  /** Fase 4: permukaan skill yang diuji kasus ini (19 permukaan). */
   skillId?: string;
   skillLabel?: string;
   /** Slug template prompt skill; null = memang belum ada template. */
@@ -27,8 +27,8 @@ export interface GoldenCase {
 
 
 /**
- * Fase 4 — 18 permukaan skill yang di-backtest harian (offline, tanpa kuota):
- * 14 skill katalog (`web/src/data/skillRegistry.ts`) + 4 permukaan di luar
+ * Fase 4 — 19 permukaan skill yang di-backtest harian (offline, tanpa kuota):
+ * 15 skill katalog (`web/src/data/skillRegistry.ts`) + 4 permukaan di luar
  * katalog (@Berpikir, Kanvas, Belajar Terpandu, @BuatVideo). Metadata di sini
  * cermin registry; test fase 4 menjaga keduanya tidak drift.
  * Tiap permukaan diuji 2 kasus: dispatch skill aktif (intent+template) dan
@@ -77,6 +77,8 @@ export const SKILL_SURFACES: SkillSurface[] = [
     dispatchPrompt: 'Halo Nawak, buatkan ringkasan PDF dan siapkan drafnya', naturalPrompt: 'buatkan gambar kucing di pantai' },
   { skillId: 'skill-read-aloud', label: 'Accessible Audio Summary', intent: 'summarize', mode: 'fast_agent', templateSlug: 'nawak-ringkasan-audio',
     dispatchPrompt: 'Bacakan hasil ringkasan rapat pagi ini dengan tempo santai', naturalPrompt: 'ringkas rapat pagi ini lalu bacakan' },
+  { skillId: 'skill-buat-prompt', label: 'Buat Prompt', intent: 'canvas', mode: 'fast_agent', templateSlug: 'nawak-buat-prompt',
+    dispatchPrompt: '@BuatPrompt buatkan prompt untuk guru membuat kuis Bahasa Indonesia', naturalPrompt: 'buatkan prompt untuk membuat caption produk kopi' },
   { skillId: 'mode-berpikir', label: '@Berpikir', intent: 'chat', mode: 'thinking_agent', templateSlug: null,
     dispatchPrompt: '@Berpikir bandingkan kelebihan kekurangan sewa atau beli rumah', naturalPrompt: 'bandingkan kelebihan kekurangan sewa atau beli rumah mana lebih baik', naturalMode: 'thinking_agent' },
   { skillId: 'kanvas', label: 'Kanvas', intent: 'canvas', mode: 'fast_agent', templateSlug: null,
@@ -115,7 +117,7 @@ export const SKILL_GOLDEN_CASES: GoldenCase[] = SKILL_SURFACES.flatMap((s) => {
 
 
 /**
- * Fase 4 (eksplisit): kedelapan @skill di popover composer
+ * Fase 4 (eksplisit): kesembilan @skill di popover composer
  * (`NAWAK_MENTION_SKILLS`) diuji satu-satu — termasuk Images
  * (@BuatGambar) dan Video (@BuatVideo) — bukan hanya lewat permukaan
  * katalog yang tumpang tindih. Kanvas + Belajar Terpandu ada di
@@ -130,6 +132,7 @@ export const MENTION_GOLDEN_CASES: GoldenCase[] = [
   { id: 'g-mention-ringkasdokumen', category: 'skill_mention', prompt: '@RingkasDokumen teks panjang ini', expectedIntent: 'summarize' },
   { id: 'g-mention-studiobuilder', category: 'skill_mention', prompt: '@StudioBuilder aplikasi kasir', expectedIntent: 'studio' },
   { id: 'g-mention-rencanatugas', category: 'skill_mention', prompt: '@RencanaTugas peluncuran MVP', expectedIntent: 'task_plan' },
+  { id: 'g-mention-buatprompt', category: 'skill_mention', prompt: '@BuatPrompt prompt untuk guru membuat kuis', expectedIntent: 'canvas' },
 ];
 
 export const GOLDEN_DATASET: GoldenCase[] = [
@@ -166,7 +169,7 @@ export const GOLDEN_DATASET: GoldenCase[] = [
   { id: 'g-jw-01', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: 'Fotosintesis adalah proses tumbuhan mengubah cahaya, air, dan karbon dioksida menjadi glukosa dan oksigen.', expectVerifierOk: true },
   { id: 'g-jw-02', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: '', expectVerifierOk: false },
   { id: 'g-jw-03', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: 'TODO: isi jawaban di sini', expectVerifierOk: false },
-  // skill: 18 permukaan x 2 kasus (dispatch + natural), Fase 4
+  // skill: 19 permukaan x 2 kasus (dispatch + natural), Fase 4
   ...SKILL_GOLDEN_CASES,
   ...MENTION_GOLDEN_CASES,
 ];

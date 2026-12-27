@@ -16,13 +16,13 @@ import { CURATED_SEED_TEMPLATES } from '../promptEngine.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-test('fase 4: 18 permukaan skill, masing-masing 2 kasus golden lulus', () => {
-  assert.equal(SKILL_SURFACES.length, 18);
-  assert.equal(new Set(SKILL_SURFACES.map((s) => s.skillId)).size, 18);
-  assert.equal(SKILL_GOLDEN_CASES.length, 36);
+test('fase 4: 19 permukaan skill, masing-masing 2 kasus golden lulus', () => {
+  assert.equal(SKILL_SURFACES.length, 19);
+  assert.equal(new Set(SKILL_SURFACES.map((s) => s.skillId)).size, 19);
+  assert.equal(SKILL_GOLDEN_CASES.length, 38);
   const report = runGoldenBacktest();
   assert.equal(report.passed, report.total);
-  assert.equal(Object.keys(report.bySkill).length, 18);
+  assert.equal(Object.keys(report.bySkill).length, 19);
   for (const surface of SKILL_SURFACES) {
     const bucket = report.bySkill[surface.skillId];
     assert.ok(bucket, surface.skillId);
@@ -36,7 +36,7 @@ test('fase 4: metadata skill tidak drift dari registry web', () => {
     path.join(repoRoot, 'web/src/data/skillRegistry.ts'),
     'utf8'
   );
-  for (const surface of SKILL_SURFACES.slice(0, 14)) {
+  for (const surface of SKILL_SURFACES.slice(0, 15)) {
     assert.ok(registry.includes(`'${surface.skillId}'`), surface.skillId);
     assert.ok(
       registry.includes(`reasoningIntent: '${surface.intent}'`),
@@ -56,7 +56,7 @@ test('fase 4: regresi per skill terdeteksi dari baseline', () => {
   const baseline = JSON.parse(
     fs.readFileSync(path.join(repoRoot, 'server/backtest-baseline.json'), 'utf8')
   );
-  assert.equal(Object.keys(baseline.bySkill).length, 18);
+  assert.equal(Object.keys(baseline.bySkill).length, 19);
   assert.equal(compareToBaseline(report, baseline).regressed, false);
   const dropped = {
     ...report,
@@ -90,13 +90,16 @@ test('fase 4: routing natural skill yang dulu jatuh ke chat', () => {
   assert.equal(heuristicPlan({ prompt: 'bangun website toko online kopi' }).intent, 'studio');
   assert.equal(heuristicPlan({ prompt: 'debug error navigasi di kode ini' }).intent, 'studio');
   assert.equal(heuristicPlan({ prompt: 'susun rencana tugas peluncuran MVP' }).intent, 'task_plan');
+  assert.equal(heuristicPlan({ prompt: '@BuatPrompt prompt untuk guru membuat kuis' }).intent, 'canvas');
+  assert.equal(heuristicPlan({ prompt: 'buatkan prompt gambar kucing untuk generator gambar' }).intent, 'canvas');
+  assert.equal(heuristicPlan({ prompt: 'buatkan gambar kucing di pantai' }).intent, 'image');
   // Chat ringan tidak ikut terseret.
   assert.equal(heuristicPlan({ prompt: 'Halo apa kabar' }).intent, 'chat');
 });
 
-test('fase 4 eksplisit: 8 @skill + Images/Video/Voice tercakup', () => {
-  assert.equal(MENTION_GOLDEN_CASES.length, 8);
-  const tags = ['Berpikir', 'RisetWeb', 'BuatGambar', 'BuatVideo', 'BuatPDF', 'RingkasDokumen', 'StudioBuilder', 'RencanaTugas'];
+test('fase 4 eksplisit: 9 @skill + Images/Video/Voice tercakup', () => {
+  assert.equal(MENTION_GOLDEN_CASES.length, 9);
+  const tags = ['Berpikir', 'RisetWeb', 'BuatGambar', 'BuatVideo', 'BuatPDF', 'RingkasDokumen', 'StudioBuilder', 'RencanaTugas', 'BuatPrompt'];
   for (const tag of tags) {
     assert.ok(MENTION_GOLDEN_CASES.some((c) => c.prompt.startsWith(`@${tag} `)), tag);
   }
@@ -112,8 +115,8 @@ test('fase 4 eksplisit: 8 @skill + Images/Video/Voice tercakup', () => {
   assert.equal(report.passed, report.total);
 });
 
-test('template 7 skill: ke-14 skill katalog punya template kurasi nyata', () => {
-  const catalog = SKILL_SURFACES.slice(0, 14);
+test('template skill: ke-15 skill katalog punya template kurasi nyata', () => {
+  const catalog = SKILL_SURFACES.slice(0, 15);
   const slugs = new Set(CURATED_SEED_TEMPLATES.map((t) => t.slug));
   for (const surface of catalog) {
     assert.ok(surface.templateSlug, `${surface.skillId} templateSlug tidak boleh null`);
