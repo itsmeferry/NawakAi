@@ -279,7 +279,7 @@ export const SettingsView: React.FC = () => {
   const [bugCategory, setBugCategory] = useState('UI / Tampilan');
   const [feedbackText, setFeedbackText] = useState('');
   const [isTestingOmni, setIsTestingOmni] = useState(false);
-  const [omniTestResult, setOmniTestResult] = useState<{ status: 'connected' | 'fallback' | 'failed'; message: string } | null>(null);
+  const [omniTestResult, setOmniTestResult] = useState<{ status: 'connected' | 'failed'; message: string } | null>(null);
   const [settingsSearchMode, setSettingsSearchMode] = useState(false);
   const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
   const [memoryEligible, setMemoryEligible] = useState<boolean>(() => hasBffAuthSession());
@@ -584,13 +584,9 @@ export const SettingsView: React.FC = () => {
     {
       id: 'connected',
       label: copy.settingsConnected,
-      subtitle: settings.omniRouteEnabled
-        ? isEn
-          ? 'Smart Routing On'
-          : 'Routing Otomatis · Siap'
-        : isEn
-          ? 'Fallback Mode'
-          : 'Mode Cadangan',
+      // Routing selalu otomatis lewat layanan NawakAi; tidak ada toggle
+      // label-only yang mengklaim mode cadangan/lokal tanpa efek nyata.
+      subtitle: isEn ? 'Smart Routing' : 'Routing Otomatis',
       icon: <Link2 className="w-4 h-4" />,
     },
     {
@@ -1916,8 +1912,8 @@ export const SettingsView: React.FC = () => {
           const started = Date.now();
           const health = await bffClient.checkHealth().catch(() => null);
           const res = health?.ok
-            ? { status: 'connected' as const, message: `BFF NawakAgent terhubung (${Date.now() - started} ms).` }
-            : { status: 'failed' as const, message: 'BFF NawakAgent belum terjangkau. Coba lagi sebentar.' };
+            ? { status: 'connected' as const, message: `Layanan NawakAi terhubung (${Date.now() - started} ms).` }
+            : { status: 'failed' as const, message: 'Layanan NawakAi belum terjangkau. Coba lagi sebentar.' };
           setOmniTestResult(res);
           flashInlineStatus(res.message);
         } finally {
@@ -1942,9 +1938,12 @@ export const SettingsView: React.FC = () => {
 
       const formatActionName = (name: string) =>
         name
-          .replace(/omniroute/gi, 'smart')
-          .replace(/_?a2a/gi, '_stream')
-          .replace(/_/g, ' ');
+          .replace(/omniroute/gi, 'smart routing')
+          .replace(/\bmcp\b/gi, 'alat aksi')
+          .replace(/_?a2a/gi, '')
+          .replace(/_/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
 
       return (
         <div className="space-y-4">
@@ -1966,19 +1965,11 @@ export const SettingsView: React.FC = () => {
                   </h2>
                   <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs mt-0.5">
                     {isEn
-                      ? 'Automatic AI workflow routing with seamless online and local backup.'
-                      : 'Pengaturan jalur AI otomatis dengan cadangan lokal yang selalu siap.'}
+                      ? 'The AI path is chosen automatically for each kind of task.'
+                      : 'Jalur AI dipilih otomatis sesuai jenis tugas.'}
                   </p>
                 </div>
               </div>
-              <M3Switch
-                checked={settings.omniRouteEnabled}
-                onChange={() =>
-                  updateSettings({ omniRouteEnabled: !settings.omniRouteEnabled })
-                }
-                ariaLabel={isEn ? 'Enable Smart Routing' : 'Aktifkan Smart Routing'}
-                reducedMotion={reducedMotion}
-              />
             </div>
 
             {/* Routing Strategy Selector */}
@@ -2052,15 +2043,10 @@ export const SettingsView: React.FC = () => {
                               backgroundColor: 'var(--md-success-container)',
                               color: 'var(--md-on-success-container)',
                             }
-                          : omniTestResult.status === 'fallback'
-                            ? {
-                                backgroundColor: 'var(--md-primary-container)',
-                                color: 'var(--md-on-primary-container)',
-                              }
-                            : {
-                                backgroundColor: 'var(--md-error-container)',
-                                color: 'var(--md-on-error-container)',
-                              }
+                          : {
+                              backgroundColor: 'var(--md-error-container)',
+                              color: 'var(--md-on-error-container)',
+                            }
                       }
                       className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
                     >
@@ -2068,13 +2054,9 @@ export const SettingsView: React.FC = () => {
                         ? isEn
                           ? 'Connected'
                           : 'Terhubung'
-                        : omniTestResult.status === 'fallback'
-                          ? isEn
-                            ? 'Backup Ready'
-                            : 'Cadangan Aktif'
-                          : isEn
-                            ? 'Local Mode'
-                            : 'Mode Lokal'}
+                        : isEn
+                          ? 'Not Connected'
+                          : 'Belum Terhubung'}
                     </span>
                     <span
                       style={{ color: 'var(--md-on-surface-variant)' }}
@@ -2086,8 +2068,8 @@ export const SettingsView: React.FC = () => {
                 ) : (
                   <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                     {isEn
-                      ? 'Check server reachability and backup readiness.'
-                      : 'Uji kesiapan koneksi layanan AI dan jalur cadangan otomatis.'}
+                      ? 'Check whether the NawakAi service is reachable.'
+                      : 'Uji apakah layanan NawakAi bisa dijangkau.'}
                   </span>
                 )}
               </div>
@@ -2413,7 +2395,7 @@ export const SettingsView: React.FC = () => {
     language: onboarding.language === 'auto' ? resolvedLanguageOption.badge : selectedLanguageOption.badge,
     notifications: settings.notificationsEnabled ? copy.activeLabel : copy.inactiveLabel,
     voice: `${settings.speechRate.toFixed(1)}x`,
-    connected: settings.omniRouteEnabled ? (isEn ? 'Auto' : 'Otomatis') : (isEn ? 'Local' : 'Lokal'),
+    connected: isEn ? 'Auto' : 'Otomatis',
     about: `v${APP_CURRENT_VERSION.replace(/-beta$/i, '')}`,
   };
 
@@ -2613,13 +2595,13 @@ export const SettingsView: React.FC = () => {
         icon: <Download className="w-4 h-4" />,
       },
       {
-        id: 'sub-omniroute',
+        id: 'sub-smart-routing',
         section: 'connected',
-        titleId: 'Smart Routing OmniRoute & MCP Tools',
-        titleEn: 'OmniRoute Smart Routing & MCP Tools',
-        subtitleId: 'Layanan Terhubung · Proxy BFF, strategi combo & diagnostik',
-        subtitleEn: 'Connected Services · BFF proxy, routing strategy & tools',
-        keywords: ['omniroute', 'mcp', 'routing', 'proxy', 'server', 'endpoint', 'combo', 'fast', 'quality', 'workmanager'],
+        titleId: 'Smart Routing & Alat Aksi',
+        titleEn: 'Smart Routing & Action Tools',
+        subtitleId: 'Layanan Terhubung · Strategi routing & diagnostik koneksi',
+        subtitleEn: 'Connected Services · Routing strategy & connection diagnostics',
+        keywords: ['routing', 'jalur ai', 'alat aksi', 'koneksi', 'cepat', 'kualitas'],
         icon: <Link2 className="w-4 h-4" />,
       },
       {

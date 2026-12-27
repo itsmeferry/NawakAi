@@ -1,5 +1,5 @@
 import express from 'express';
-import { sanitizeAgentRoute } from './agentRoute.ts';
+import { sanitizeAgentRoute, tierFromExecutionMode } from './agentRoute.ts';
 import { z } from 'zod';
 import {
   hashPassword,
@@ -1234,7 +1234,7 @@ export function createBffRouter(): express.Router {
         imageMimeType: typeof req.body?.mimeType === 'string' ? req.body.mimeType : undefined,
         baseOrigin: resolveRequestOrigin(req),
       });
-      res.status(201).json({ image, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'image' }) });
+      res.status(201).json({ image, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'image' }, { endpoint: '/images/edit' }) });
     } catch (err) {
       if (err instanceof ImageGenerationError) {
         res.status(err.statusCode).json({ error: err.code, message: err.message });
@@ -1341,7 +1341,16 @@ export function createBffRouter(): express.Router {
       userId: req.auth?.sub,
       query,
     });
-    res.json(result);
+    res.json({
+      ...result,
+      // Echo route: surface asal (Voice/Ngobrol) dari klien, tier Tier 3
+      // aktual riset dipaksa server, endpoint nyata /research/search.
+      route: sanitizeAgentRoute(
+        req.body?.route,
+        { surface: 'Ngobrol', tier: 'agentic_full', branch: 'research' },
+        { forceTier: true, endpoint: '/research/search' }
+      ),
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -1562,12 +1571,19 @@ export function createBffRouter(): express.Router {
     });
     res.json({
       ...result,
-      steps: buildContextualStudioSteps(prompt, executionMode),
-      route: sanitizeAgentRoute(req.body?.route, {
-        surface: requestedMode === 'studio' ? 'Studio' : requestedMode === 'voice' ? 'Voice' : 'Ngobrol',
-        tier: result.executionMode === 'thinking_agent' || result.executionMode === 'agentic_full' ? result.executionMode : 'fast_agent',
-        branch: requestedMode === 'studio' ? 'studio' : requestedMode === 'research' ? 'research' : requestedMode === 'voice' ? 'voice' : 'chat',
-      }),
+      steps: buildContextualStudioSteps(prompt, result.executionMode),
+      // Tier route = executionMode AKTUAL hasil orchestrator (server bisa
+      // menaikkan dari permintaan klien; clone = Tier 3), bukan klaim klien.
+      // Surface asal tetap dari route klien (Voice bisa mode 'ngobrol').
+      route: sanitizeAgentRoute(
+        req.body?.route,
+        {
+          surface: requestedMode === 'studio' ? 'Studio' : requestedMode === 'voice' ? 'Voice' : 'Ngobrol',
+          tier: tierFromExecutionMode(result.executionMode),
+          branch: requestedMode === 'studio' ? 'studio' : requestedMode === 'research' ? 'research' : requestedMode === 'voice' ? 'voice' : 'chat',
+        },
+        { forceTier: true, endpoint: '/orchestrator/run' }
+      ),
     });
   });
 
@@ -1602,11 +1618,21 @@ export function createBffRouter(): express.Router {
     const steps = buildContextualStudioSteps(prompt, executionMode);
     const startedAt = Date.now();
     let currentIndex = 0;
-    const route = sanitizeAgentRoute(req.body?.route, {
-      surface: requestedMode === 'studio' ? 'Studio' : requestedMode === 'voice' ? 'Voice' : 'Ngobrol',
-      tier: executionMode === 'thinking_agent' || executionMode === 'agentic_full' ? executionMode : 'fast_agent',
-      branch: requestedMode === 'studio' ? 'studio' : requestedMode === 'research' ? 'research' : requestedMode === 'voice' ? 'voice' : 'chat',
-    });
+    const streamBranch =
+      requestedMode === 'studio' ? 'studio' : requestedMode === 'research' ? 'research' : requestedMode === 'voice' ? 'voice' : 'chat';
+    const streamSurfaceFallback =
+      requestedMode === 'studio' ? 'Studio' : requestedMode === 'voice' ? 'Voice' : 'Ngobrol';
+    // Route event steps masih provisional (mode yang diminta, clone=Tier 3);
+    // route final di event done dihitung ulang dari hasil aktual di bawah.
+    const route = sanitizeAgentRoute(
+      req.body?.route,
+      {
+        surface: streamSurfaceFallback,
+        tier: tierFromExecutionMode(executionMode),
+        branch: streamBranch,
+      },
+      { forceTier: true, endpoint: '/orchestrator/stream' }
+    );
     sendEvent('steps', { steps, route });
     sendEvent('step', { index: 0, label: steps[0], status: 'active' });
 
@@ -1655,7 +1681,18 @@ export function createBffRouter(): express.Router {
       }
       sendEvent('done', {
         ...result,
-        route,
+        // Hitung ulang dari executionMode AKTUAL: server bisa menaikkan
+        // tier dari permintaan (riset/Studio/clone), route steps tidak
+        // boleh jadi label final yang lebih rendah dari kenyataan.
+        route: sanitizeAgentRoute(
+          req.body?.route,
+          {
+            surface: streamSurfaceFallback,
+            tier: tierFromExecutionMode(result.executionMode),
+            branch: streamBranch,
+          },
+          { forceTier: true, endpoint: '/orchestrator/stream' }
+        ),
         steps,
         durationMs: Date.now() - startedAt,
       });

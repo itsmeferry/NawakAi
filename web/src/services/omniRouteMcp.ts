@@ -21,7 +21,7 @@ export const MCP_TOOLS_CATALOG: McpToolDefinition[] = [
   },
   {
     id: 'mcp-02-a2a-stream',
-    name: 'stream_omniroute_a2a',
+    name: 'stream_agent_response',
     category: 'omniroute',
     description: 'Menjalankan parsing respons streaming real-time melalui Web Worker.',
     androidAppFunction: 'com.nawakai.fsw.appfunctions.StreamOmniRoute',

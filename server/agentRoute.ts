@@ -56,6 +56,21 @@ const BRANCH_ENDPOINT: Record<AgentBranch, string> = {
   voice: '/chat/stream',
 };
 
+export type OrchestratorExecutionMode = AgentTier | 'nawak_clone_11_stage';
+
+/** Tier dari executionMode AKTUAL orchestrator; clone 11 tahap = Tier 3. */
+export function tierFromExecutionMode(raw: unknown): AgentTier {
+  if (raw === 'nawak_clone_11_stage' || raw === 'agentic_full') return 'agentic_full';
+  if (raw === 'thinking_agent') return 'thinking_agent';
+  return 'fast_agent';
+}
+
+function branchLabelFor(surface: AgentSurface, branch: AgentBranch): string {
+  if (branch === 'chat' && surface === 'Voice') return 'NawakVoice';
+  if (branch === 'chat' && surface === 'Studio') return 'Studio';
+  return BRANCH_LABEL[branch];
+}
+
 /**
  * Sanitasi metadata route dari klien. Server tidak percaya label bebas:
  * hanya enum dikenal yang diterima, endpoint diturunkan dari branch,
@@ -64,16 +79,28 @@ const BRANCH_ENDPOINT: Record<AgentBranch, string> = {
  */
 export function sanitizeAgentRoute(
   raw: unknown,
-  fallback: { surface: AgentSurface; tier: AgentTier; branch: AgentBranch }
+  fallback: { surface: AgentSurface; tier: AgentTier; branch: AgentBranch },
+  opts?: {
+    /**
+     * Tier fallback adalah tier AKTUAL hasil eksekusi server (orchestrator/
+     * riset): klaim tier klien tidak boleh menimpanya. Tanpa opsi ini tier
+     * klien dipertahankan (klasifikasi chat/media, bukan hasil orchestrator).
+     */
+    forceTier?: boolean;
+    /** Endpoint nyata yang menangani request bila beda dari peta branch. */
+    endpoint?: string;
+  }
 ): AgentRouteMeta {
   const body = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const surface = SURFACES.includes(body.surface as AgentSurface)
     ? (body.surface as AgentSurface)
     : fallback.surface;
   const rawTier = body.tier ?? body.gear; // legacy klien lama
-  const tier = TIERS.includes(rawTier as AgentTier)
-    ? (rawTier as AgentTier)
-    : fallback.tier;
+  const tier = opts?.forceTier
+    ? fallback.tier
+    : TIERS.includes(rawTier as AgentTier)
+      ? (rawTier as AgentTier)
+      : fallback.tier;
   // Branch/endpoint selalu milik endpoint yang benar-benar menangani
   // request; metadata klien tidak boleh mengklaim cabang lain.
   const branch = fallback.branch;
@@ -82,7 +109,7 @@ export function sanitizeAgentRoute(
     tier,
     branch,
     via: 'bff',
-    endpoint: BRANCH_ENDPOINT[branch],
-    label: `NawakAgent · ${TIER_SHORT[tier]} · ${BRANCH_LABEL[branch]} · BFF`,
+    endpoint: opts?.endpoint ?? BRANCH_ENDPOINT[branch],
+    label: `NawakAgent · ${TIER_SHORT[tier]} · ${branchLabelFor(surface, branch)} · BFF`,
   };
 }

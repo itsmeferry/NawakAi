@@ -25,6 +25,32 @@ export const AGENT_TIER_SHORT: Record<ExecutionMode, string> = {
   agentic_full: 'Tier 3 Agentik',
 };
 
+/** Mode mentah orchestrator server; clone 11 tahap adalah Tier 3 di klien. */
+export type OrchestratorExecutionMode = ExecutionMode | 'nawak_clone_11_stage';
+
+/**
+ * Normalisasi executionMode AKTUAL dari hasil orchestrator (bukan tebakan
+ * klien sebelum kirim). Server boleh menaikkan tier (riset/Studio/aksi
+ * berdampak tinggi/clone); nilai tak dikenal jatuh ke fallback pemanggil.
+ */
+export function normalizeExecutionMode(
+  raw: unknown,
+  fallback: ExecutionMode = 'fast_agent'
+): ExecutionMode {
+  if (raw === 'nawak_clone_11_stage' || raw === 'agentic_full') return 'agentic_full';
+  if (raw === 'thinking_agent') return 'thinking_agent';
+  if (raw === 'fast_agent') return 'fast_agent';
+  return fallback;
+}
+
+function branchLabelFor(surface: AgentSurface, branch: AgentBranch): string {
+  // Cabang chat dari suara tetap NawakVoice, bukan Ngobrol; cabang lain
+  // (Riset/NawakImage/Dokumen/dst.) namanya sudah jujur untuk semua asal.
+  if (branch === 'chat' && surface === 'Voice') return 'NawakVoice';
+  if (branch === 'chat' && surface === 'Studio') return 'Studio';
+  return BRANCH_LABEL[branch];
+}
+
 const BRANCH_ENDPOINT: Record<AgentBranch, string> = {
   chat: '/chat/completions',
   studio: '/orchestrator/stream',
@@ -90,6 +116,32 @@ export function resolveAgentRoute(params: {
     branch,
     via: 'bff',
     endpoint: params.endpoint ?? BRANCH_ENDPOINT[branch],
-    label: `NawakAgent · ${AGENT_TIER_SHORT[params.tier]} · ${BRANCH_LABEL[branch]} · BFF`,
+    label: `NawakAgent · ${AGENT_TIER_SHORT[params.tier]} · ${branchLabelFor(params.surface, branch)} · BFF`,
   };
+}
+
+/**
+ * Route final dari hasil aktual: tier/label dihitung ulang dari
+ * executionMode yang benar-benar dijalankan server, surface asal
+ * dipertahankan eksplisit (echo server tidak boleh menggeser asal Voice
+ * menjadi Ngobrol hanya karena mode orchestrator-nya 'ngobrol').
+ */
+export function resolveActualAgentRoute(params: {
+  route?: AgentRouteMeta | null;
+  executionMode?: unknown;
+  surface: AgentSurface;
+  branch?: AgentBranch;
+  endpoint?: string;
+  fallbackTier?: ExecutionMode;
+}): AgentRouteMeta {
+  const tier = normalizeExecutionMode(
+    params.executionMode ?? params.route?.tier,
+    params.fallbackTier ?? params.route?.tier ?? 'fast_agent'
+  );
+  return resolveAgentRoute({
+    surface: params.surface,
+    tier,
+    branch: params.branch ?? params.route?.branch,
+    endpoint: params.endpoint ?? params.route?.endpoint,
+  });
 }

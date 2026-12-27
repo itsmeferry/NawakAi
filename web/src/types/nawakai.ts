@@ -680,6 +680,7 @@ export interface SettingsState {
   companionSplitEnabled: boolean;
   enterToSend: boolean;
   nawakCloneEnabled: boolean;
+  /** Legacy tersimpan saja: tidak ada toggle UI dan tidak memengaruhi routing. */
   omniRouteEnabled: boolean;
   omniRouteBaseUrl: string;
   omniRouteApiKey: string;

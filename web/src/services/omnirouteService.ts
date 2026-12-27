@@ -33,7 +33,14 @@ import {
 } from '../utils/mediaIntent';
 import type { WorkflowRouteDecision } from './workflowRouter';
 import { agentStageLabel } from '../types/nawakai';
-import { resolveAgentRoute } from './agentRoute';
+import {
+  AGENT_TIER_SHORT,
+  normalizeExecutionMode,
+  resolveActualAgentRoute,
+  resolveAgentRoute,
+  type AgentRouteMeta,
+  type AgentSurface,
+} from './agentRoute';
 
 export function stripMediaMentionPrefix(raw: string): string {
   return raw
@@ -91,6 +98,8 @@ export interface OmniRouteChatResult {
   citations?: BffCitation[];
   isError?: boolean;
   executionMode: 'fast_agent' | 'thinking_agent' | 'agentic_full';
+  /** Route final (surface asal + tier aktual) bila jalur server meng-echo-nya. */
+  route?: AgentRouteMeta;
   destination?: 'NGOBROL' | 'STUDIO';
   studioPrompt?: string;
 }
@@ -321,11 +330,18 @@ export async function sendChatViaOmniRoute(params: {
   nickname?: string;
   themeName?: string;
   signal?: AbortSignal;
+  /**
+   * Permukaan asal eksplisit: tugas NawakVoice (media/dokumen/riset/video/
+   * chat) tetap Voice walau pipeline-nya sama dengan Ngobrol.
+   */
+  originSurface?: Exclude<AgentSurface, 'Home'>;
   conversationId?: string;
   suggestionId?: string;
   onStepProgress?: (stepIdx: number, customTitle?: string) => void;
 }): Promise<OmniRouteChatResult> {
   // Transport teks Ngobrol tunggal lewat BFF; gateway model hanya di server.
+  const originSurface: Exclude<AgentSurface, 'Home'> = params.originSurface ?? 'Ngobrol';
+  const plannerSurface = originSurface === 'Studio' ? 'STUDIO' : originSurface === 'Voice' ? 'VOICE' : 'NGOBROL';
   const routingStrategy: RoutingStrategy = params.settings?.routingStrategy ?? 'auto-combo';
   const personalIntelligence = params.settings?.personalIntelligence ?? true;
   const memoryOptIn = params.settings?.memoryOptIn ?? false;
@@ -392,39 +408,64 @@ export async function sendChatViaOmniRoute(params: {
           activeAgents: ngobrolDispatch.payload.activeAgents,
           requiresApproval: ngobrolDispatch.payload.requiresApproval,
           options: ngobrolDispatch.payload.options,
-          route: ngobrolDispatch.payload.route,
+          // Mode eksekusi tetap 'ngobrol', asal permukaan eksplisit:
+          // tugas berpikir dari Voice tidak tercatat sebagai Ngobrol.
+          surface: originSurface,
+          route: { ...ngobrolDispatch.payload.route, surface: originSurface },
           images: vision.images,
         },
         params.signal
       );
       const orchOutput = scrubClientInternalTerms((orch.output || '').trim());
       if (orchOutput && orch.routeSource !== 'local-safe') {
-        params.onStepProgress?.(2, 'NawakAgent · Tier 2 Berpikir · memeriksa kesimpulan');
+        // Tier AKTUAL dari hasil orchestrator: server bisa menaikkan
+        // Tier 2 -> Tier 3 (riset/Studio/aksi berdampak tinggi/clone),
+        // label/timeline/tugas tidak boleh tetap mengklaim Tier 2.
+        const actualMode = normalizeExecutionMode(
+          orch.executionMode,
+          ngobrolDispatch.payload.executionMode
+        );
+        const actualRoute = resolveActualAgentRoute({
+          route: orch.route,
+          executionMode: orch.executionMode,
+          surface: originSurface,
+          branch: orch.route?.branch ?? 'chat',
+          endpoint: '/orchestrator/run',
+          fallbackTier: actualMode,
+        });
+        const tierShort = AGENT_TIER_SHORT[actualMode];
+        params.onStepProgress?.(2, `NawakAgent · ${tierShort} · memeriksa kesimpulan`);
         const traceSteps: ThinkingStep[] = (orch.trace ?? [])
           .filter((step) => step.status !== 'skipped')
           .slice(0, 5)
           .map((step, idx) => ({
             id: `thinking-trace-${idx + 1}`,
             kind: idx === 0 ? 'intent' : step.agent === 'QA Reviewer' ? 'compose' : 'tool',
-            title: `${agentStageLabel(step.agent)} · NawakAgent Tier 2 Berpikir`,
+            title: `${agentStageLabel(step.agent)} · NawakAgent ${tierShort}`,
             detail: scrubClientInternalTerms(step.action),
           }));
         return {
           content: orchOutput,
           workflow: 'light_task',
-          comboTier: 'combo-structured',
+          comboTier:
+            actualMode === 'agentic_full'
+              ? 'combo-builder'
+              : actualMode === 'thinking_agent'
+                ? 'combo-structured'
+                : 'combo-fast',
           routeSource: orch.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
-          routeLabel: orch.route?.label ?? 'NawakAgent · Tier 2 Berpikir · Ngobrol · BFF',
+          routeLabel: actualRoute.label,
+          route: actualRoute,
           thinkingSteps:
             traceSteps.length > 0
               ? traceSteps
               : buildRouteThinkingSteps(decision, 'omniroute', attachments),
           thinkingSummary: orch.qaApproved
-            ? 'NawakAgent · Tier 2 Berpikir · terverifikasi QA'
-            : 'NawakAgent · Tier 2 Berpikir · selesai dengan catatan QA',
+            ? `NawakAgent · ${tierShort} · terverifikasi QA`
+            : `NawakAgent · ${tierShort} · selesai dengan catatan QA`,
           codeBlock: extractFirstCodeBlock(orchOutput),
           citations: orch.citations,
-          executionMode: 'thinking_agent',
+          executionMode: actualMode,
         };
       }
       // Output kosong/local-safe: lanjut ke jalur chat sebagai fallback jujur.
@@ -450,7 +491,7 @@ export async function sendChatViaOmniRoute(params: {
             previewSummary: a.previewSummary,
           })),
           activeSkill: params.toolMode ?? skillDispatch?.reasoningIntent ?? null,
-          surface: 'NGOBROL',
+          surface: plannerSurface,
         },
         params.signal
       );
@@ -551,9 +592,9 @@ export async function sendChatViaOmniRoute(params: {
         const comp = await bffClient.chatCompletion({
           prompt: `Susun Blueprint Sutradara Video AI siap pakai dalam Bahasa Indonesia untuk konsep: "${cleanVideoPrompt}". Sertakan [SPESIFIKASI FRAME & FORMAT] (${requestedVideoRatio} / 60fps), [ADEGAN UTAMA & GERAK KAMERA], [PENCAHAYAAN & WARNA], dan [AUDIO & RITME] yang ringkas dan praktis.`,
           comboTier: 'combo-structured',
-          surface: 'NGOBROL',
+          surface: plannerSurface,
           templateSlug: null,
-          route: resolveAgentRoute({ surface: 'Ngobrol', tier: 'agentic_full', branch: 'video', endpoint: '/chat/completions' }),
+          route: resolveAgentRoute({ surface: originSurface, tier: 'agentic_full', branch: 'video', endpoint: '/chat/completions' }),
           signal: params.signal,
         });
         if (comp?.text?.trim()) {
@@ -609,7 +650,7 @@ export async function sendChatViaOmniRoute(params: {
           aspectRatio: requestedVideoRatio,
           format: requestedVideoFormat,
           imageBase64: imageAtt?.previewDataUrl,
-          route: resolveAgentRoute({ surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' }),
+          route: resolveAgentRoute({ surface: originSurface, tier: 'agentic_full', branch: 'video' }),
         },
         params.signal
       );
@@ -665,6 +706,7 @@ export async function sendChatViaOmniRoute(params: {
           mediaAspectRatio: requestedVideoRatio,
           mediaOutputFormat: requestedVideoFormat,
           executionMode: 'agentic_full',
+          route: created.route,
         };
       }
 
@@ -738,7 +780,7 @@ export async function sendChatViaOmniRoute(params: {
           ? 'Menyunting gambar referensi sesuai instruksi'
           : `Merender gambar ${requestedRatio} (${targetDims.size})`
       );
-      const { image } = hasRefImage && imageAtt?.previewDataUrl
+      const { image, route: imageRoute } = hasRefImage && imageAtt?.previewDataUrl
         ? await bffClient.editImage(
             {
               prompt: cleanImagePrompt,
@@ -748,7 +790,7 @@ export async function sendChatViaOmniRoute(params: {
               aspectRatio: requestedRatio,
               format: requestedFormat,
               conversationId: params.conversationId,
-              route: resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'image', endpoint: '/images/edit' }),
+              route: resolveAgentRoute({ surface: originSurface, tier: 'fast_agent', branch: 'image', endpoint: '/images/edit' }),
             },
             params.signal
           )
@@ -759,7 +801,7 @@ export async function sendChatViaOmniRoute(params: {
               aspectRatio: requestedRatio,
               format: requestedFormat,
               conversationId: params.conversationId,
-              route: resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'image' }),
+              route: resolveAgentRoute({ surface: originSurface, tier: 'fast_agent', branch: 'image' }),
             },
             params.signal
           );
@@ -805,6 +847,7 @@ export async function sendChatViaOmniRoute(params: {
         mediaAspectRatio: requestedRatio,
         mediaOutputFormat: requestedFormat,
         executionMode: 'fast_agent',
+        route: imageRoute,
       };
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError' && params.signal?.aborted) {
@@ -837,8 +880,24 @@ export async function sendChatViaOmniRoute(params: {
   if (effectiveToolMode === 'research') {
     try {
       params.onStepProgress?.(1, 'Menelusuri referensi terverifikasi');
-      const research = await bffClient.researchSearch(resolvedToolPrompt || cleanPrompt);
+      const research = await bffClient.researchSearch(
+        resolvedToolPrompt || cleanPrompt,
+        resolveAgentRoute({
+          surface: originSurface,
+          tier: 'agentic_full',
+          branch: 'research',
+          endpoint: '/research/search',
+        })
+      );
       params.onStepProgress?.(2, 'Menyusun ringkasan beserta kutipan');
+      const researchRoute = resolveActualAgentRoute({
+        route: research.route,
+        executionMode: research.route?.tier,
+        surface: originSurface,
+        branch: 'research',
+        endpoint: '/research/search',
+        fallbackTier: 'agentic_full',
+      });
       return {
         content: scrubClientInternalTerms(research.summary),
         workflow: effectiveDecision.workflow,
@@ -846,15 +905,16 @@ export async function sendChatViaOmniRoute(params: {
         routeSource: research.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
         routeLabel:
           research.citations.length > 0
-            ? `NawakAgent · Tier 3 Agentik · Riset · BFF · ${research.citations.length} sumber`
-            : 'NawakAgent · Tier 3 Agentik · Riset · BFF',
+            ? `${researchRoute.label} · ${research.citations.length} sumber`
+            : researchRoute.label,
+        route: researchRoute,
         lightTaskSubtype: effectiveDecision.lightTaskSubtype,
         thinkingSteps: applyPlanSteps(
           buildRouteThinkingSteps(effectiveDecision, 'gemini-direct', attachments, 'research')
         ),
         thinkingSummary: `Riset selesai (${research.citations.length} sumber)`,
         citations: research.citations,
-        executionMode: 'agentic_full',
+        executionMode: researchRoute.tier,
       };
     } catch {
       // Fall through to standard flow
@@ -881,11 +941,11 @@ export async function sendChatViaOmniRoute(params: {
             : reasoningPlan
               ? reasoningPlan.suggestedTemplateSlug
               : undefined,
-        surface: 'NGOBROL',
+        surface: plannerSurface,
         // Chat ringan memakai memori opt-in yang sama dengan Mode Berpikir;
         // tamu/consent mati tetap ditolak di server.
         options: lightChatMemoryOptions(personalIntelligence, memoryOptIn),
-        route: resolveAgentRoute({ surface: 'Ngobrol', tier: refinedRoute.executionMode, branch: 'chat' }),
+        route: resolveAgentRoute({ surface: originSurface, tier: refinedRoute.executionMode, branch: 'chat' }),
         images: vision.images,
         signal: params.signal,
       });
@@ -908,6 +968,11 @@ export async function sendChatViaOmniRoute(params: {
               title: (resolvedToolPrompt || cleanPrompt).slice(0, 48),
               content: cleanReply,
               format: fmt,
+              route: resolveAgentRoute({
+                surface: originSurface,
+                tier: refinedRoute.executionMode,
+                branch: 'document',
+              }),
             });
             artifact = {
               id: docRes.artifact.id,
@@ -939,7 +1004,8 @@ export async function sendChatViaOmniRoute(params: {
           workflow: effectiveDecision.workflow,
           comboTier: effectiveDecision.comboTier,
           routeSource: bffRes.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
-          routeLabel: `${bffRes.route?.label ?? 'NawakAgent · Tier 1 Cepat · Ngobrol · BFF'} · ${bffRes.latencyMs} ms`,
+          routeLabel: `${bffRes.route?.label ?? resolveAgentRoute({ surface: originSurface, tier: refinedRoute.executionMode, branch: 'chat' }).label} · ${bffRes.latencyMs} ms`,
+          route: bffRes.route,
           lightTaskSubtype: effectiveDecision.lightTaskSubtype,
           thinkingSteps: applyPlanSteps(
             buildRouteThinkingSteps(

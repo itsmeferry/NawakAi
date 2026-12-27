@@ -27,6 +27,12 @@ import {
 import { MCP_TOOLS_CATALOG } from './omniRouteMcp';
 import type { ChatTurnMessage } from './omnirouteService';
 import { classifyWorkflow } from './workflowRouter';
+import {
+  normalizeExecutionMode,
+  resolveActualAgentRoute,
+  resolveAgentRoute,
+  type AgentRouteMeta,
+} from './agentRoute';
 import { getPreferredAudioSinkId, isNativeApp, speakSentenceChunk, stopAssistantSpeech } from '../utils/nativeBridge';
 
 export const VOICE_PERSONAS: Record<VoicePersonaId, VoicePersonaConfig> = {
@@ -478,11 +484,12 @@ async function consumeOpenAISseStream(
   response: Response,
   signal: AbortSignal,
   onDelta: (delta: string) => void
-): Promise<string> {
+): Promise<{ text: string; route?: AgentRouteMeta }> {
   if (!response.body) throw new Error('Empty stream body');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let fullText = '';
+  let route: AgentRouteMeta | undefined;
   let lineBuffer = '';
 
   try {
@@ -500,14 +507,16 @@ async function consumeOpenAISseStream(
         if (!line || !line.startsWith('data:')) continue;
         const payload = line.slice(5).trim();
         if (payload === '[DONE]') {
-          return fullText;
+          return { text: fullText, route };
         }
         try {
           const parsed = JSON.parse(payload) as {
             delta?: string;
             error?: string;
+            route?: AgentRouteMeta;
             choices?: Array<{ delta?: { content?: string }; text?: string }>;
           };
+          if (parsed.route) route = parsed.route;
           if (parsed.error) {
             throw new Error(parsed.error);
           }
@@ -535,7 +544,7 @@ async function consumeOpenAISseStream(
       // Ignore reader release errors
     }
   }
-  return fullText;
+  return { text: fullText, route };
 }
 
 export async function streamVoiceReply(params: {
@@ -634,6 +643,14 @@ export async function streamVoiceReply(params: {
         {
           prompt: spokenInstruction + `[Instruksi suara pengguna]\n${voiceSystemPrompt}\n\n[Permintaan]\n` + params.prompt.trim(),
           mode: voiceRoute.path === 'bff_research' ? 'research' : 'voice',
+          // Asal eksplisit Voice walau mode eksekusi 'research'.
+          surface: 'Voice',
+          route: resolveAgentRoute({
+            surface: 'Voice',
+            tier: voiceRoute.executionMode,
+            branch: voiceRoute.path === 'bff_research' ? 'research' : 'voice',
+            endpoint: '/orchestrator/run',
+          }),
           executionMode: voiceRoute.executionMode,
           conversationHistory: params.history.slice(-6),
           activeAgents:
@@ -658,11 +675,22 @@ export async function streamVoiceReply(params: {
           if (params.signal.aborted) throw new DOMException('Aborted', 'AbortError');
           params.onSentenceChunk(chunk);
         }
+        // Tier/label AKTUAL hasil orchestrator (server bisa menaikkan
+        // Tier 2 -> Tier 3/clone), bukan keputusan klien sebelum kirim.
+        const actualMode = normalizeExecutionMode(result.executionMode, voiceRoute.executionMode);
+        const actualRoute = resolveActualAgentRoute({
+          route: result.route,
+          executionMode: result.executionMode,
+          surface: 'Voice',
+          branch: voiceRoute.path === 'bff_research' ? 'research' : 'voice',
+          endpoint: '/orchestrator/run',
+          fallbackTier: actualMode,
+        });
         return {
           fullText,
           routeSource: 'bff',
-          routeLabel: voiceRoute.label,
-          executionMode: voiceRoute.executionMode,
+          routeLabel: actualRoute.label,
+          executionMode: actualMode,
         };
       }
       bffFallbackNote = `Catatan: jalur ${voiceRoute.label} mengembalikan jawaban kosong, jadi jawaban ini dari jalur suara cepat.`;
@@ -704,10 +732,18 @@ export async function streamVoiceReply(params: {
       });
       window.clearTimeout(connectTimer);
       if (res.ok && res.body) {
-        await consumeOpenAISseStream(res, params.signal, handleDelta);
+        const streamed = await consumeOpenAISseStream(res, params.signal, handleDelta);
         if (accumulated.trim()) {
           flushRemaining();
-          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF', executionMode: 'fast_agent', transcriptNote: bffFallbackNote };
+          const actualRoute = resolveActualAgentRoute({
+            route: streamed.route,
+            executionMode: streamed.route?.tier,
+            surface: 'Voice',
+            branch: 'voice',
+            endpoint: '/chat/stream',
+            fallbackTier: 'fast_agent',
+          });
+          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: actualRoute.label, executionMode: actualRoute.tier, transcriptNote: bffFallbackNote };
         }
       }
     } catch (err) {

@@ -1,5 +1,10 @@
 import { Capacitor } from '@capacitor/core';
-import { resolveAgentRoute, type AgentRouteMeta } from './agentRoute';
+import {
+  normalizeExecutionMode,
+  resolveAgentRoute,
+  type AgentRouteMeta,
+  type AgentSurface,
+} from './agentRoute';
 
 export interface BffUser {
   id: string;
@@ -858,7 +863,7 @@ export const bffClient = {
       history?: Array<{ role: 'user' | 'assistant'; content: string }>;
       attachments?: Array<{ name: string; type: string; previewSummary?: string }>;
       activeSkill?: string | null;
-      surface?: 'NGOBROL' | 'STUDIO';
+      surface?: 'NGOBROL' | 'STUDIO' | 'VOICE';
     },
     signal?: AbortSignal
   ): Promise<{ plan: BffReasoningPlan }> {
@@ -883,7 +888,8 @@ export const bffClient = {
     intent?: string;
     /** Slug template hasil planner; null eksplisit = tanpa template. */
     templateSlug?: string | null;
-    surface?: 'NGOBROL' | 'STUDIO';
+    /** Asal permukaan; VOICE memakai template NGOBROL di server, route.surface yang jadi asal resmi. */
+    surface?: 'NGOBROL' | 'STUDIO' | 'VOICE';
     /** Memori opt-in untuk chat ringan; server tetap memeriksa consent. */
     options?: { useMemory?: boolean; smartAgent?: boolean };
     /** Gambar lampiran untuk vision (maks 4, server memvalidasi ulang). */
@@ -957,6 +963,12 @@ export const bffClient = {
     params: {
       prompt: string;
       mode?: 'ngobrol' | 'studio' | 'research' | 'voice';
+      /**
+       * Permukaan asal eksplisit, terpisah dari mode eksekusi: tugas Voice
+       * bisa mode 'ngobrol'/'research' tapi asalnya tetap Voice. Bila
+       * diisi, surface ini menang atas route.surface bawaan pemanggil.
+       */
+      surface?: AgentSurface;
       executionMode?: string;
       intent?: string;
       conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -969,17 +981,30 @@ export const bffClient = {
     },
     signal?: AbortSignal
   ): Promise<BffOrchestratorResult> {
-    params.route ??= resolveAgentRoute({
-      surface: params.mode === 'studio' ? 'Studio' : params.mode === 'voice' ? 'Voice' : 'Ngobrol',
-      tier: params.executionMode === 'thinking_agent' || params.executionMode === 'agentic_full' ? params.executionMode : 'fast_agent',
-      branch: params.mode === 'studio' ? 'studio' : params.mode === 'research' ? 'research' : params.mode === 'voice' ? 'voice' : 'chat',
+    const { surface, ...payload } = params;
+    const originSurface: AgentSurface =
+      surface ??
+      payload.route?.surface ??
+      (payload.mode === 'studio' ? 'Studio' : payload.mode === 'voice' ? 'Voice' : 'Ngobrol');
+    payload.route = resolveAgentRoute({
+      surface: originSurface,
+      tier: normalizeExecutionMode(payload.executionMode, payload.route?.tier ?? 'fast_agent'),
+      branch:
+        payload.route?.branch ??
+        (payload.mode === 'studio'
+          ? 'studio'
+          : payload.mode === 'research'
+            ? 'research'
+            : payload.mode === 'voice'
+              ? 'voice'
+              : 'chat'),
       endpoint: '/orchestrator/run',
     });
     return bffRequest(
       '/orchestrator/run',
       {
         method: 'POST',
-        body: JSON.stringify(params),
+        body: JSON.stringify(payload),
         signal,
       },
       { timeoutMs: 65_000, retries: 0 }
@@ -1166,17 +1191,32 @@ export const bffClient = {
   },
 
   // Live Web Search & Verified Citations (Task #7)
-  async researchSearch(query: string): Promise<{
+  async researchSearch(
+    query: string,
+    route?: AgentRouteMeta
+  ): Promise<{
     query: string;
     summary: string;
     citations: BffCitation[];
     routeSource: string;
+    /** Echo server: surface asal klien, tier Tier 3 aktual riset. */
+    route?: AgentRouteMeta;
   }> {
     return bffRequest(
       '/research/search',
       {
         method: 'POST',
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({
+          query,
+          route:
+            route ??
+            resolveAgentRoute({
+              surface: 'Ngobrol',
+              tier: 'agentic_full',
+              branch: 'research',
+              endpoint: '/research/search',
+            }),
+        }),
       },
       { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
     );
