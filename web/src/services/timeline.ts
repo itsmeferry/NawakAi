@@ -24,13 +24,36 @@ const iconForStep=(s:ThinkingStep):TimelineIcon=>{
   if(/periksa|validasi|cek/.test(t)) return 'check';
   return s.kind==='tool'?'wrench':'check';
 };
+const normalizeTimelineText=(value?:string):string=>(value??'').trim().toLowerCase().replace(/(?:\.\.\.|…)+$/,'').replace(/\s+/g,' ');
+/**
+ * Buang node `thought` lama yang teksnya sama dengan label/detail node action
+ * (data tersimpan dari versi sebelumnya bisa memuat duplikat itu), serta
+ * duplikat id, tanpa mengubah urutan event lain.
+ */
+export function dedupeTimelineEvents(events:TimelineEvent[]):TimelineEvent[]{
+  const actionTexts=new Set<string>();
+  for(const ev of events){
+    if(ev.type!=='action') continue;
+    actionTexts.add(normalizeTimelineText(ev.label));
+    if(ev.detail) actionTexts.add(normalizeTimelineText(ev.detail));
+  }
+  const seenIds=new Set<string>();
+  return events.filter(ev=>{
+    if(seenIds.has(ev.id)) return false;
+    seenIds.add(ev.id);
+    if(ev.type==='thought'&&actionTexts.has(normalizeTimelineText(ev.text))) return false;
+    return true;
+  });
+}
 export function timelineEventsFromThinkingSteps(steps:ThinkingStep[],opts:{activeIndex?:number;complete?:boolean;durationMs?:number;warning?:boolean}={}):TimelineEvent[]{
   const now=Date.now(); const active=opts.activeIndex??steps.length-1;
   const events:TimelineEvent[]=[];
   steps.forEach((s,i)=>{
     if(!opts.complete&&i>active) return;
-    if(i===0) events.push({id:`${s.id}-thought`,type:'thought',text:s.detail||s.title,timestamp:now+i});
-    events.push({id:s.id,type:'action',icon:iconForStep(s),label:s.title,detail:s.detail,status:opts.complete||i<active?'done':'running',timestamp:now+i+1});
+    // Tanpa node `thought` terpisah: detail tampil di bawah node action aktif,
+    // jadi judul yang sama tidak pernah muncul dua kali.
+    const detail=normalizeTimelineText(s.detail)!==normalizeTimelineText(s.title)?s.detail:undefined;
+    events.push({id:s.id,type:'action',icon:iconForStep(s),label:s.title,detail,status:opts.complete||i<active?'done':'running',timestamp:now+i+1});
   });
   if(opts.complete) events.push({id:'timeline-done',type:'done',label:opts.warning?'Selesai dengan catatan':'Selesai',durationMs:opts.durationMs??0,timestamp:now+steps.length+2});
   return events;
