@@ -284,6 +284,13 @@ export function scoreTemplateForQuery(
     // Submode riset tahap 4: menang atas template cek fakta generik.
     score += 8;
   }
+  if (
+    /\b(aksesibilitas|accessibility|wcag|screen reader|talkback|voiceover)\b/.test(queryLower) &&
+    tpl.slug.includes('audit-aksesibilitas')
+  ) {
+    // Submode Studio tahap 5: menang atas audit kode/desain UI generik.
+    score += 8;
+  }
   if (intent === 'learning' && (cat === 'learning' || tpl.slug.includes('belajar'))) {
     score += 6;
   }
@@ -491,6 +498,13 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
     /\b(perbaiki|rapikan|buatkan|buat|susun|tulis)\b[^.]{0,40}\b(cv|curriculum vitae|surat lamaran|resume)\b/.test(lower)
   ) {
     intent = 'canvas';
+  } else if (
+    // Audit aksesibilitas = pekerjaan Studio/Web/Android, bukan chat umum.
+    /\b(audit|cek|periksa|uji|tes|review|tinjau)\b[^.]{0,30}\b(aksesibilitas|accessibility|wcag|screen reader|talkback|voiceover)\b|\baksesibilitas\b[^.]{0,30}\b(website|web|aplikasi|android|ui|tampilan|halaman)\b/i.test(
+      lower
+    )
+  ) {
+    intent = 'studio';
   } else if (detectCanvasLearningIntent(lower)) {
     // Presedensi 4: canvas/learning kuat, di bawah media/riset eksplisit
     // (cabang di atas) dan di atas isyarat berpikir/chat ringan.

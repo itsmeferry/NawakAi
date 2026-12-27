@@ -26,15 +26,16 @@ const MARKERS: Record<string, string[]> = {
   'nawak-buat-prompt': ['siap pakai', '[isi:', 'format output', 'mengakali aturan'],
   'nawak-karier-wawancara': ['SATU pertanyaan sekali jalan', 'skor 1-10', 'jangan mengarang pengalaman'],
   'nawak-validasi-ide-bisnis': ['persona', 'skor validasi 1-10', 'eksperimen validasi termurah', 'jangan mengarang URL', 'keuntungan pasti'],
+  'nawak-audit-aksesibilitas': ['WCAG', 'fokus keyboard', 'screen reader/TalkBack', 'target sentuh minimal 48dp', 'safe-area', 'jangan mengklaim lulus WCAG resmi'],
 };
 
-test('prompts: 16 template skill + submode validasi punya penanda kualitas audit', () => {
+test('prompts: 16 template skill + 2 submode punya penanda kualitas audit', () => {
   const catalog = [
     ...SKILL_SURFACES.slice(0, 16),
-    ...SKILL_SURFACES.filter((s) => s.skillId === 'submode-validasi-ide-bisnis'),
+    ...SKILL_SURFACES.filter((s) => s.skillId.startsWith('submode-')),
   ];
   const bySlug = new Map(CURATED_SEED_TEMPLATES.map((t) => [t.slug, t]));
-  assert.equal(Object.keys(MARKERS).length, 17);
+  assert.equal(Object.keys(MARKERS).length, 18);
   for (const surface of catalog) {
     const slug = surface.templateSlug;
     assert.ok(slug, surface.skillId);

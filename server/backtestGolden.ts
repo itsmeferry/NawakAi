@@ -92,6 +92,9 @@ export const SKILL_SURFACES: SkillSurface[] = [
   // Tahap 4 prompts.chat: submode riset, bukan skill katalog ke-17.
   { skillId: 'submode-validasi-ide-bisnis', label: 'Validasi Ide Bisnis (submode riset)', intent: 'research', mode: 'agentic_full', templateSlug: 'nawak-validasi-ide-bisnis',
     dispatchPrompt: '@RisetWeb validasi ide bisnis kedai kopi dekat kampus', naturalPrompt: 'validasi ide bisnis kedai kopi dekat kampus' },
+  // Tahap 5 prompts.chat: submode Studio/Web/Android, bukan skill katalog ke-17.
+  { skillId: 'submode-audit-aksesibilitas', label: 'Audit Aksesibilitas (submode Studio)', intent: 'studio', mode: 'agentic_full', templateSlug: 'nawak-audit-aksesibilitas',
+    dispatchPrompt: '@StudioBuilder audit aksesibilitas aplikasi Android ini', naturalPrompt: 'audit aksesibilitas website toko online ini' },
 ];
 
 /**
