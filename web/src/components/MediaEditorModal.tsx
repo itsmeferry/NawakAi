@@ -34,6 +34,7 @@ import {
   reframeImageDataUrlToAspectRatio,
 } from '../utils/mediaIntent';
 import { BffApiError, bffClient } from '../services/bffClient';
+import { resolveAgentRoute } from '../services/agentRoute';
 import { useApp } from '../state/AppContext';
 import type { EditorPinPoint, ImageRevisionItem } from '../types/nawakai';
 import {
@@ -281,6 +282,12 @@ export const MediaEditorModal: React.FC<MediaEditorModalProps> = ({
             mode: 'edit',
             aspectRatio: finalRatio,
             conversationId: target?.conversationId ?? null,
+            route: resolveAgentRoute({
+              surface: 'Ngobrol',
+              tier: 'fast_agent',
+              branch: 'image',
+              endpoint: '/images/edit',
+            }),
           },
           ctrl.signal
         );

@@ -560,6 +560,9 @@ export const VoiceView: React.FC = () => {
             history: priorHistory,
             attachments,
             toolMode: voiceTask.toolMode,
+            // Media/dokumen/riset/video/chat dari suara: asal Voice,
+            // bukan Ngobrol walau pipeline eksekusinya sama.
+            originSurface: 'Voice',
             settings,
             language: activeLanguage,
             nickname: onboarding.nickname,

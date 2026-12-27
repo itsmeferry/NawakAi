@@ -2665,6 +2665,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           history: historyTurns,
           attachments: params.attachments,
           toolMode: params.toolMode,
+          originSurface: 'Ngobrol',
           activeSkillId,
           aspectRatio: params.aspectRatio,
           outputFormat: params.outputFormat,

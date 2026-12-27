@@ -39,6 +39,12 @@ import { useApp } from '../state/AppContext';
 import { bffClient, DEFAULT_NATIVE_BFF_URL, fetchBffStream, getBffBaseUrl } from '../services/bffClient';
 import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
 import { isApprovalBlocked } from '../services/agentTasks';
+import {
+  normalizeExecutionMode,
+  resolveActualAgentRoute,
+  type AgentRouteMeta,
+} from '../services/agentRoute';
+import type { ExecutionMode } from '../types/nawakai';
 import type { StudioProject } from '../types/nawakai';
 import { SPEECH_LOCALES } from '../utils/i18n';
 import { triggerHapticLight } from '../utils/nativeBridge';
@@ -1193,6 +1199,10 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           : [primaryBase];
 
       let finalOutput = '';
+      // Tier AKTUAL hasil orchestrator Studio (clone = Tier 3), diisi dari
+      // event done/respons run, bukan tebakan dispatch sebelum kirim.
+      let finalExecutionMode: ExecutionMode = 'agentic_full';
+      let finalRoute: AgentRouteMeta | undefined;
       let receivedRealSseSteps = false;
 
       const wakeUpTimer = window.setTimeout(() => {
@@ -1207,9 +1217,30 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
       const streamFromBff = async (
         baseUrl: string
-      ): Promise<{ output: string; routeSource: string }> => {
+      ): Promise<{
+        output: string;
+        routeSource: string;
+        executionMode: ExecutionMode;
+        route?: AgentRouteMeta;
+      }> => {
         let output = '';
         let routeSource = '';
+        let actualExecutionMode: ExecutionMode = 'agentic_full';
+        let actualRoute: AgentRouteMeta | undefined;
+        const captureActual = (
+          data: { executionMode?: unknown; route?: AgentRouteMeta },
+          endpoint: string
+        ) => {
+          actualExecutionMode = normalizeExecutionMode(data.executionMode, actualExecutionMode);
+          actualRoute = resolveActualAgentRoute({
+            route: data.route,
+            executionMode: data.executionMode,
+            surface: 'Studio',
+            branch: 'studio',
+            endpoint: data.route?.endpoint ?? endpoint,
+            fallbackTier: actualExecutionMode,
+          });
+        };
 
         // Semua kandidat host (utama + fallback native) dan kedua
         // endpoint (stream + run) lewat helper BFF ber-auth yang sama:
@@ -1353,6 +1384,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     if (typeof data.routeSource === 'string') {
                       routeSource = data.routeSource;
                     }
+                    captureActual(data, '/orchestrator/stream');
                   } else if (eventName === 'error' && data.message) {
                     throw new Error(String(data.message));
                   }
@@ -1362,7 +1394,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               }
             }
           }
-          return { output, routeSource };
+          return { output, routeSource, executionMode: actualExecutionMode, route: actualRoute };
         }
 
         // Fallback to standard POST /orchestrator/run on the same BFF host (45s + 1x retry)
@@ -1396,6 +1428,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               if (typeof runData.routeSource === 'string') {
                 routeSource = runData.routeSource;
               }
+              captureActual(runData, '/orchestrator/run');
             }
             break;
           } catch (err) {
@@ -1406,7 +1439,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             }
           }
         }
-        return { output, routeSource };
+        return { output, routeSource, executionMode: actualExecutionMode, route: actualRoute };
       };
 
       try {
@@ -1424,10 +1457,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               (res.routeSource !== 'local-safe' || isLastCandidate);
             if (hasRealAiOutput && res.routeSource !== 'local-safe') {
               finalOutput = res.output;
+              finalExecutionMode = res.executionMode;
+              finalRoute = res.route;
               break;
             }
             if (isLastCandidate && res.output.trim()) {
               finalOutput = res.output;
+              finalExecutionMode = res.executionMode;
+              finalRoute = res.route;
             }
           } catch (candidateErr) {
             if ((candidateErr as Error).name === 'AbortError' || isLastCandidate) {
@@ -1468,6 +1505,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                 {
                   prompt: `Perbaiki output Studio berikut menjadi berkas lengkap siap pakai. Keluarkan hanya blok kode berlabel bahasa yang benar, tanpa placeholder.\n\nPermintaan: ${promptText}\nJenis project: ${kind}\nMasalah validasi: ${validationIssues.join('; ')}\n\nOutput sebelumnya:\n${finalOutput}`,
                   mode: 'studio',
+                  surface: 'Studio',
                   executionMode: 'agentic_full',
                   activeAgents: dispatchPayload.activeAgents,
                   options: dispatchPayload.options,
@@ -1477,6 +1515,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               );
               if (repair?.output && validateStudioOutput(kind, toFiles(repair.output)).length < validationIssues.length) {
                 finalOutput = repair.output;
+                finalExecutionMode = normalizeExecutionMode(repair.executionMode, finalExecutionMode);
+                finalRoute = resolveActualAgentRoute({
+                  route: repair.route,
+                  executionMode: repair.executionMode,
+                  surface: 'Studio',
+                  branch: 'studio',
+                  endpoint: '/orchestrator/run',
+                  fallbackTier: finalExecutionMode,
+                });
               }
             } catch { /* perbaikan gagal: lanjut jujur dengan catatan */ }
             validationIssues = validateStudioOutput(kind, toFiles(finalOutput));
@@ -1499,6 +1546,8 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             validationIssues.length > 0
               ? `Selesai dengan catatan validasi (${extractedCount} berkas).`
               : `Selesai membangun ${extractedCount} berkas.`,
+          // Tugas selesai memakai tier AKTUAL orchestrator, bukan rencana.
+          executionMode: finalExecutionMode,
           planSteps: currentSteps.map((st) => ({ label: st.label, done: true })),
         });
         markStudioAutoRunCompleted(runProjectId);
@@ -1516,7 +1565,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             timestamp: formatNow(),
             durationSec,
             steps: completedSteps,
-            timelineSummary: extractedCount > 0 ? `Selesai membangun ${extractedCount} berkas` : 'Selesai menyusun hasil Studio',
+            timelineSummary: `${finalRoute?.label ?? 'NawakAgent · Tier 3 Agentik · Studio · BFF'} · ${extractedCount > 0 ? `Selesai membangun ${extractedCount} berkas` : 'Selesai menyusun hasil Studio'}`,
             timelineEvents: [
               ...studioTimelineEvents(completedSteps, false),
               ...(extractedBlocks.length > 0 ? [{ id: 'studio-files-real', type: 'files' as const, files: extractedBlocks.map((b) => ({ path: b.suggestedPath, action: 'updated' as const, lang: b.lang })), timestamp: Date.now() }] : []),
