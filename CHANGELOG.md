@@ -7,18 +7,26 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.12.4--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.4-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.12.0-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.0" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0124-rc--2026-12-27-build-137"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.4-rc)" height="30" /></a>
+  <a href="#0120--2026-12-27-build-138"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.0)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
+
+## [0.12.0] · 2026-12-27 (Build 138)
+
+### NawakAgent
+- Rilis stable siklus 0.12: route NawakNgobrol/NawakStudio/NawakVoice › NawakAgent Tier 0–3 › BFF satu pintu › Agentic Loop/NawakImage/NawakVideo › QA kini utuh di aplikasi dan server.
+- Stream Studio/Voice/kalibrasi memakai autentikasi BFF dengan refresh token proaktif dan single-flight; Tier serta surface aktual dari server dibaca kembali oleh Ngobrol, Voice, dan Studio.
+- Server menegakkan kontrak route (`requestedRoute`/`rerouted`/`rerouteReason`), sanitasi history/prompt, QA merata, pagar biaya, dan menutup endpoint legacy `/api/gemini/*` dengan 410.
+- Server CI kini terpicu perubahan `server.ts`, dan narasi README diselaraskan dengan workflow NawakAgent tanpa mengubah desain.
 
 ## [0.12.4-rc] · 2026-12-27 (Build 137)
 
