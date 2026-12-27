@@ -9,6 +9,7 @@ import {
   ListChecks,
   Bot,
   Wand2,
+  Briefcase,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import type { ComposerToolMode } from '../types/nawakai';
@@ -96,6 +97,16 @@ export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
     label: 'Buat Prompt',
     description: 'Susun prompt AI siap pakai dari tujuanmu',
     icon: <Wand2 className="w-4 h-4" />,
+  },
+  {
+    // Tanpa toolMode: teks "@Wawancara " dibaca router server sebagai
+    // intent learning + template nawak-karier-wawancara; di NawakVoice
+    // ucapan yang sama memulai mode interview suara.
+    id: 'wawancara',
+    tag: 'Wawancara',
+    label: 'Karier & Wawancara',
+    description: 'Latihan interview, CV, dan surat lamaran',
+    icon: <Briefcase className="w-4 h-4" />,
   },
 ];
 

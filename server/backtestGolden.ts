@@ -79,6 +79,8 @@ export const SKILL_SURFACES: SkillSurface[] = [
     dispatchPrompt: 'Bacakan hasil ringkasan rapat pagi ini dengan tempo santai', naturalPrompt: 'ringkas rapat pagi ini lalu bacakan' },
   { skillId: 'skill-buat-prompt', label: 'Buat Prompt', intent: 'canvas', mode: 'fast_agent', templateSlug: 'nawak-buat-prompt',
     dispatchPrompt: '@BuatPrompt buatkan prompt untuk guru membuat kuis Bahasa Indonesia', naturalPrompt: 'buatkan prompt untuk membuat caption produk kopi' },
+  { skillId: 'skill-karier-wawancara', label: 'Karier & Wawancara', intent: 'learning', mode: 'fast_agent', templateSlug: 'nawak-karier-wawancara',
+    dispatchPrompt: '@Wawancara mulai latihan wawancara untuk posisi kasir', naturalPrompt: 'latihan wawancara untuk posisi kasir' },
   { skillId: 'mode-berpikir', label: '@Berpikir', intent: 'chat', mode: 'thinking_agent', templateSlug: null,
     dispatchPrompt: '@Berpikir bandingkan kelebihan kekurangan sewa atau beli rumah', naturalPrompt: 'bandingkan kelebihan kekurangan sewa atau beli rumah mana lebih baik', naturalMode: 'thinking_agent' },
   { skillId: 'kanvas', label: 'Kanvas', intent: 'canvas', mode: 'fast_agent', templateSlug: null,
@@ -117,7 +119,7 @@ export const SKILL_GOLDEN_CASES: GoldenCase[] = SKILL_SURFACES.flatMap((s) => {
 
 
 /**
- * Fase 4 (eksplisit): kesembilan @skill di popover composer
+ * Fase 4 (eksplisit): kesepuluh @skill di popover composer
  * (`NAWAK_MENTION_SKILLS`) diuji satu-satu — termasuk Images
  * (@BuatGambar) dan Video (@BuatVideo) — bukan hanya lewat permukaan
  * katalog yang tumpang tindih. Kanvas + Belajar Terpandu ada di
@@ -133,6 +135,7 @@ export const MENTION_GOLDEN_CASES: GoldenCase[] = [
   { id: 'g-mention-studiobuilder', category: 'skill_mention', prompt: '@StudioBuilder aplikasi kasir', expectedIntent: 'studio' },
   { id: 'g-mention-rencanatugas', category: 'skill_mention', prompt: '@RencanaTugas peluncuran MVP', expectedIntent: 'task_plan' },
   { id: 'g-mention-buatprompt', category: 'skill_mention', prompt: '@BuatPrompt prompt untuk guru membuat kuis', expectedIntent: 'canvas' },
+  { id: 'g-mention-wawancara', category: 'skill_mention', prompt: '@Wawancara latihan interview posisi kasir', expectedIntent: 'learning' },
 ];
 
 export const GOLDEN_DATASET: GoldenCase[] = [

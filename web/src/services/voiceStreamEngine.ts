@@ -557,6 +557,8 @@ export async function streamVoiceReply(params: {
   nickname: string;
   themeName: string;
   cameraContext?: string;
+  /** Instruksi mode khusus (mis. interview NawakVoice), ditempel ke system prompt suara. */
+  extraSystemInstruction?: string;
   signal: AbortSignal;
   onDelta: (fullText: string, delta: string) => void;
   onSentenceChunk: (chunk: string) => void;
@@ -598,7 +600,7 @@ export async function streamVoiceReply(params: {
   const customInstructions = (params.settings.voiceSystemInstructions || '').trim();
   const cameraNote = params.cameraContext ? `\n[Konteks Kamera]: ${params.cameraContext}` : '';
 
-  const voiceSystemPrompt = `${decision.systemPrompt}\n\n[Mode Suara · ${persona.label}]\n${persona.systemPromptHint}\nLevel Penalaran: ${thinkingHint}${activeToolsList.length > 0 ? `\nAlat Aktif: ${activeToolsList.join(', ')}.` : ''}${customInstructions ? `\nInstruksi Pengguna: ${customInstructions}` : ''}${cameraNote}\nAturan NawakVoice: Jangan gunakan tabel Markdown, blok kode panjang, atau format bullet bertele-tele. Jawab alami seperti berbicara langsung.`;
+  const voiceSystemPrompt = `${decision.systemPrompt}\n\n[Mode Suara · ${persona.label}]\n${persona.systemPromptHint}\nLevel Penalaran: ${thinkingHint}${activeToolsList.length > 0 ? `\nAlat Aktif: ${activeToolsList.join(', ')}.` : ''}${customInstructions ? `\nInstruksi Pengguna: ${customInstructions}` : ''}${params.extraSystemInstruction ? `\n\n${params.extraSystemInstruction}` : ''}${cameraNote}\nAturan NawakVoice: Jangan gunakan tabel Markdown, blok kode panjang, atau format bullet bertele-tele. Jawab alami seperti berbicara langsung.`;
 
   let sentenceBuffer = '';
   let accumulated = '';

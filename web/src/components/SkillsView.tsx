@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   BarChart3,
+  Briefcase,
   Bug,
   CheckCircle2,
   CheckSquare,
@@ -83,6 +84,8 @@ function renderSkillIcon(name: string) {
       return <Volume2 className={cls} />;
     case 'Wand2':
       return <Wand2 className={cls} />;
+    case 'Briefcase':
+      return <Briefcase className={cls} />;
     case 'Languages':
       return <Languages className={cls} />;
     case 'Shapes':

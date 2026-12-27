@@ -339,6 +339,20 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     is_featured: false,
     is_custom: true,
   },
+  {
+    id: 'seed-ngobrol-karier-wawancara',
+    slug: 'nawak-karier-wawancara',
+    act_title: 'Karier & Latihan Wawancara',
+    pill_label: 'Wawancara',
+    surface: 'NGOBROL',
+    category: 'career',
+    prompt_body:
+      'Bantu karier pengguna dari pengalaman nyata mereka; jangan mengarang pengalaman, ijazah, atau pencapaian. Latihan wawancara: tanyakan posisi dan tingkat pengalaman bila belum jelas, lalu ajukan SATU pertanyaan sekali jalan dan tunggu jawaban sebelum lanjut. Sesudah tiap jawaban beri umpan balik singkat (yang sudah kuat, yang perlu diperbaiki, contoh kalimat lebih baik) dan skor 1-10 beserta alasannya, lalu pertanyaan berikutnya yang makin relevan. Akhiri bila pengguna minta selesai dengan ringkasan skor, pola kekuatan/kelemahan, dan langkah latihan berikutnya. Untuk CV/surat lamaran: rapikan berbasis fakta yang diberikan, tandai data hilang dengan [isi: ...], dan verifikasi tidak ada klaim palsu.',
+    starter_text: 'Mulai latihan wawancara untuk posisi ',
+    icon: 'briefcase',
+    is_featured: false,
+    is_custom: true,
+  },
 ];
 
 function supabaseHeaders(): Record<string, string> {

@@ -271,6 +271,12 @@ export function scoreTemplateForQuery(
   if (/\bprompt\b/.test(queryLower) && (cat === 'prompt' || tpl.slug.includes('buat-prompt'))) {
     score += 8;
   }
+  if (
+    /\b(wawancara|interview|karier|lamaran|curriculum vitae|\bcv\b)\b/.test(queryLower) &&
+    (cat === 'career' || tpl.slug.includes('karier-wawancara'))
+  ) {
+    score += 8;
+  }
   if (intent === 'learning' && (cat === 'learning' || tpl.slug.includes('belajar'))) {
     score += 6;
   }
@@ -409,7 +415,7 @@ function buildDefaultThinkingPlan(intent: ReasoningIntent, prompt: string): stri
 }
 
 export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
-  const mentionMatch = input.prompt.match(/@(RisetWeb|BuatGambar|BuatVideo|BuatPDF|RingkasDokumen|StudioBuilder|RencanaTugas|BuatPrompt)\b/i);
+  const mentionMatch = input.prompt.match(/@(RisetWeb|BuatGambar|BuatVideo|BuatPDF|RingkasDokumen|StudioBuilder|RencanaTugas|BuatPrompt|Wawancara)\b/i);
   const mentionToken = mentionMatch?.[1]?.toLowerCase() ?? '';
   const mentionIntentMap: Record<string, ReasoningIntent> = {
     risetweb: 'research',
@@ -420,6 +426,7 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
     studiobuilder: 'studio',
     rencanatugas: 'task_plan',
     buatprompt: 'canvas',
+    wawancara: 'learning',
   };
 
   const cleanPrompt = input.prompt
@@ -468,6 +475,15 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
     )
   ) {
     intent = 'research';
+  } else if (
+    /\b(latihan|simulasi|mock)\s+(wawancara|interview)\b|\bwawancara\s+(kerja|untuk posisi)\b|\binterview\s+(kerja|untuk posisi)\b/.test(lower)
+  ) {
+    // Latihan wawancara = belajar bertahap satu pertanyaan sekali jalan.
+    intent = 'learning';
+  } else if (
+    /\b(perbaiki|rapikan|buatkan|buat|susun|tulis)\b[^.]{0,40}\b(cv|curriculum vitae|surat lamaran|resume)\b/.test(lower)
+  ) {
+    intent = 'canvas';
   } else if (detectCanvasLearningIntent(lower)) {
     // Presedensi 4: canvas/learning kuat, di bawah media/riset eksplisit
     // (cabang di atas) dan di atas isyarat berpikir/chat ringan.
