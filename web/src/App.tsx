@@ -31,6 +31,7 @@ const NawakRoot: React.FC = () => {
     dismissSplash,
     isAuthResolved,
     isAuthenticated,
+    emailVerified,
     isReplayOnboarding,
     onboardingCompleted,
     route,
@@ -64,6 +65,7 @@ const NawakRoot: React.FC = () => {
     splashDone,
     isAuthResolved,
     isAuthenticated,
+    emailVerified,
     onboardingCompleted,
     isReplayOnboarding,
   });

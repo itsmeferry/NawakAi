@@ -41,6 +41,14 @@ describe('entry flow gate (Splash -> Login -> Onboarding -> Beranda)', () => {
     assert.equal(resolveEntryDestination({ ...base, isReplayOnboarding: true }), 'onboarding');
   });
 
+  it('login tapi email belum terverifikasi -> tetap login', () => {
+    assert.equal(resolveEntryDestination({ ...base, emailVerified: false }), 'login');
+  });
+
+  it('emailVerified undefined (interim lokal) tidak ditahan', () => {
+    assert.equal(resolveEntryDestination(base), 'beranda');
+  });
+
   it('replay tanpa login tetap login dulu', () => {
     assert.equal(
       resolveEntryDestination({ ...base, isAuthenticated: false, isReplayOnboarding: true }),

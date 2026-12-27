@@ -15,6 +15,8 @@
 export interface EntryAuthUpdate {
   isAuthResolved: true;
   isAuthenticated: boolean;
+  /** false = akun email/password belum verifikasi email (gerbang Login). */
+  emailVerified: boolean;
   userId: string | null;
   /** false bila env Firebase belum diisi (mode interim lokal). */
   authConfigured: boolean;
@@ -38,6 +40,7 @@ export function startFirebaseEntryAuthCheck(options: {
     options.onUpdate({
       isAuthResolved: true,
       isAuthenticated: true,
+      emailVerified: true,
       userId: null,
       authConfigured: false,
       reason: 'not-configured',
@@ -54,6 +57,7 @@ export function startFirebaseEntryAuthCheck(options: {
     options.onUpdate({
       isAuthResolved: true,
       isAuthenticated: Boolean(user),
+      emailVerified: user?.emailVerified ?? false,
       userId: user?.uid ?? null,
       authConfigured: true,
       reason,

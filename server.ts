@@ -18,6 +18,7 @@ import {
   resolvePublicShareUrl,
 } from './server/shareService.ts';
 import { dataStore } from './server/store.ts';
+import { isAllowedCorsOrigin, parseAllowedOrigins } from './server/cors.ts';
 import { startMemoryConsolidationScheduler } from './server/memoryScheduler.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -37,17 +38,27 @@ function getConfiguredGeminiKey(): string | null {
 
 async function startServer() {
   const app = express();
+  const corsExtraOrigins = parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
   app.use('/api', (req, res, next) => {
     const origin = req.headers.origin;
     if (origin) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
+      if (
+        isAllowedCorsOrigin(origin, {
+          appUrl: serverConfig.appUrl,
+          extraOrigins: corsExtraOrigins,
+        })
+      ) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+      }
+      // Origin di luar allowlist: tanpa header ACAO, browser memblokir
+      // pembacaan respons (request non-browser tetap berjalan).
     } else {
       res.setHeader('Access-Control-Allow-Origin', '*');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,DELETE,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Share-Revoke-Token');
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;

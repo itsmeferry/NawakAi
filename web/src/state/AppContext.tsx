@@ -480,6 +480,7 @@ interface AppContextValue {
   dismissSplash: () => void;
   isAuthResolved: boolean;
   isAuthenticated: boolean;
+  emailVerified: boolean;
   isReplayOnboarding: boolean;
   onboardingCompleted: boolean;
   entryUserId: string | null;
@@ -723,6 +724,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [splashDone, setSplashDone] = useState(false);
   const [isAuthResolved, setIsAuthResolved] = useState(INITIAL_ENTRY_STATE.isAuthResolved);
   const [isAuthenticated, setIsAuthenticated] = useState(INITIAL_ENTRY_STATE.isAuthenticated);
+  const [emailVerified, setEmailVerified] = useState(true);
   const [isReplayOnboarding, setIsReplayOnboarding] = useState(
     INITIAL_ENTRY_STATE.isReplayOnboarding
   );
@@ -872,6 +874,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setEntryAuthClient(null);
       setProfileSyncStatus('local');
       setIsAuthenticated(true);
+      setEmailVerified(true);
       setIsAuthResolved(true);
       return;
     }
@@ -891,6 +894,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       onUpdate: (update) => {
         if (cancelled) return;
         setIsAuthenticated(update.isAuthenticated);
+        setEmailVerified(update.emailVerified);
         setEntryUserId(update.userId);
         setIsAuthResolved(true);
 
@@ -1840,6 +1844,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       splashDone,
       isAuthResolved,
       isAuthenticated,
+      emailVerified,
       onboardingCompleted,
       isReplayOnboarding,
     });
@@ -2393,8 +2398,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (cachedRaw) {
           const cached = JSON.parse(cachedRaw) as AppUpdateInfo;
           if (cached?.tagName) {
-            setUpdateInfo(cached);
-            setUpdateStatusLabel(`Mode offline · cache ${cached.tagName}`);
+            // isNewer cache bisa basi (mis. APK baru saja dipasang manual):
+            // hitung ulang terhadap versi terpasang, jangan tawarkan
+            // versi yang sama/lebih lama sebagai update.
+            const cachedVersion = (cached.latestVersion || cached.tagName).replace(/^v/i, '');
+            const cachedIsNewer = compareSemVer(cachedVersion, APP_CURRENT_VERSION) > 0;
+            setUpdateInfo({ ...cached, isNewer: cachedIsNewer });
+            setUpdateStatusLabel(
+              cachedIsNewer
+                ? `Mode offline · cache ${cached.tagName}`
+                : `Sudah versi terbaru (${APP_CURRENT_VERSION}) · cache offline`
+            );
             if (manual) showToast('Offline — menampilkan cache rilis terakhir.');
             return;
           }
@@ -4252,6 +4266,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         dismissSplash: () => { resetEntryHistory(); setSplashDone(true); },
         isAuthResolved,
         isAuthenticated,
+        emailVerified,
         isReplayOnboarding,
         onboardingCompleted,
         entryUserId,

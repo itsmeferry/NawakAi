@@ -165,11 +165,35 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
   next();
 }
 
-export function optionalAuth(req: AuthedRequest, _res: Response, next: NextFunction): void {
+export function optionalAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
   const token = extractBearerToken(req);
   if (token) {
     const payload = verifyAccessToken(token);
-    if (payload) req.auth = payload;
+    if (!payload) {
+      // Token dikirim tapi kedaluwarsa/rusak: jangan diam-diam turun
+      // jadi anonim (kuota/identitas berubah tanpa disadari klien).
+      // 401 membuat klien me-refresh sesi lalu mengulang sekali.
+      res.status(401).json({
+        error: 'INVALID_OR_EXPIRED_TOKEN',
+        message: 'Token akses tidak valid atau sudah kedaluwarsa.',
+      });
+      return;
+    }
+    req.auth = payload;
   }
   next();
+}
+
+/** Sesi akun terdaftar (bukan tamu/anonim) untuk endpoint operasional. */
+export function requireNonGuestAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
+  requireAuth(req, res, () => {
+    if (!req.auth || req.auth.isGuest) {
+      res.status(403).json({
+        error: 'ACCOUNT_REQUIRED',
+        message: 'Endpoint ini memerlukan sesi akun terdaftar.',
+      });
+      return;
+    }
+    next();
+  });
 }
