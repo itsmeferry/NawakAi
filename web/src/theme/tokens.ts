@@ -1613,7 +1613,7 @@ export function tokensToCssVariables(tokens: SemanticTokenSet): Record<string, s
   };
 }
 
-export const NAWAKAI_THEME_VERSION = '0.12.0-rc';
+export const NAWAKAI_THEME_VERSION = '0.12.1-rc';
 export const NAWAKAI_BUILD_CODE = 133;
 
 export const LAUNCHER_ICON_GRADIENTS: Record<string, string> = {
