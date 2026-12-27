@@ -34,10 +34,16 @@ export const DEFAULT_GROQ_MODELS = ['llama-3.3-70b-versatile', 'openai/gpt-oss-1
 export const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 // Daftar model gratis OpenRouter dapat berubah; urutan ini dapat ditimpa
 // kapan pun lewat OPENROUTER_MODELS di server tanpa mengubah kode.
+// Terverifikasi di katalog publik OpenRouter 2026-12-27 (pricing 0).
+// Model eksplisit dipilih yang route free-nya tidak diketahui melatih
+// dari data pengguna; openrouter/free adalah router acak model free
+// sehingga kebijakan datanya mengikuti model yang terpilih saat itu.
 export const DEFAULT_OPENROUTER_MODELS = [
   'openrouter/free',
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'openai/gpt-oss-120b:free',
+  'z-ai/glm-5.3:free',
+  'google/gemma-4-31b-it:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'recursive/flint-v1.1:free',
 ] as const;
 
 export function resolveLlmPrimaryProvider(raw?: string): LlmPrimaryProvider {

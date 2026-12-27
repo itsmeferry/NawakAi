@@ -243,14 +243,31 @@ export function resetLlmDiagnostics(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Circuit breaker per provider (in-memory): provider yang baru gagal
-// 429/502/503/timeout diistirahatkan 60 detik, 401/403 selama 5 menit,
-// sehingga request berikutnya langsung melompat ke provider sehat tanpa
-// membayar timeout yang sama berulang kali.
+// Circuit breaker + skor kesehatan per provider+model (in-memory).
+//
+// Aturan routing model di dalam satu provider:
+// - Urutan konfigurasi adalah basis dan tidak diubah oleh satu sampel.
+// - Model yang gagal 429/5xx/timeout/404 (model_not_found) masuk cooldown
+//   sendiri 60 detik dan dilewati sementara; model lain di provider yang
+//   sama tetap dicoba pada request yang sama (kecuali timeout/network yang
+//   menghentikan loop model karena host yang sama, model berikutnya lalu
+//   dicoba pada request berikutnya).
+// - 401/403 adalah masalah kredensial provider: seluruh provider cooldown
+//   5 menit.
+// - Sukses membersihkan cooldown model (dan provider) itu serta mereset
+//   kegagalan beruntunnya.
+// - Penyesuaian urutan bersifat konservatif anti-flapping: model hanya
+//   digeser ke belakang bila sudah punya >= 3 sampel DAN (gagal beruntun
+//   >= 2, atau latensi EWMA-nya >= 2x model pembanding yang juga punya
+//   >= 3 sampel dengan tingkat kegagalan lebih rendah). Urutan relatif
+//   di dalam kelompok yang sama tetap urutan konfigurasi.
+// Skor hilang saat proses restart (mis. deploy/cold start Render).
 // ---------------------------------------------------------------------------
 
 export const PROVIDER_COOLDOWN_MS = 60_000;
 export const PROVIDER_AUTH_COOLDOWN_MS = 5 * 60_000;
+export const MODEL_COOLDOWN_MS = 60_000;
+export const MODEL_HEALTH_MIN_SAMPLES = 3;
 
 interface ProviderCooldown {
   until: number;
@@ -266,11 +283,13 @@ export function cooldownMsForFailure(status: number | null, errorCode: string): 
   }
   if (
     status === 429 ||
+    status === 500 ||
     status === 502 ||
     status === 503 ||
     status === 504 ||
     errorCode === 'TIMEOUT' ||
     errorCode === 'HTTP_429' ||
+    errorCode === 'HTTP_500' ||
     errorCode === 'HTTP_502' ||
     errorCode === 'HTTP_503' ||
     errorCode === 'HTTP_504'
@@ -278,6 +297,13 @@ export function cooldownMsForFailure(status: number | null, errorCode: string): 
     return PROVIDER_COOLDOWN_MS;
   }
   return 0;
+}
+
+/** Cooldown per model: seperti provider, ditambah 404 model_not_found. */
+export function modelCooldownMsForFailure(status: number | null, errorCode: string): number {
+  if (status === 404 || errorCode === 'HTTP_404') return MODEL_COOLDOWN_MS;
+  const providerMs = cooldownMsForFailure(status, errorCode);
+  return providerMs === PROVIDER_AUTH_COOLDOWN_MS ? providerMs : providerMs > 0 ? MODEL_COOLDOWN_MS : 0;
 }
 
 export function recordProviderFailure(
@@ -297,10 +323,6 @@ export function recordProviderFailure(
 
 export function clearProviderCooldown(provider: LlmProvider): void {
   providerCooldowns.delete(provider);
-}
-
-export function resetProviderCircuitBreakers(): void {
-  providerCooldowns.clear();
 }
 
 export function getProviderCooldownRemainingMs(
@@ -351,6 +373,209 @@ export function getProviderCooldowns(
     };
   }
   return out;
+}
+
+interface ModelHealth {
+  successes: number;
+  failures: number;
+  consecutiveFailures: number;
+  ewmaLatencyMs: number | null;
+  cooldownUntil: number;
+  lastErrorCode: string | null;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+}
+
+const modelHealth = new Map<string, ModelHealth>();
+
+function modelHealthKey(provider: LlmProvider, model: string): string {
+  return `${provider}:${model}`;
+}
+
+function ensureModelHealth(provider: LlmProvider, model: string): ModelHealth {
+  const key = modelHealthKey(provider, model);
+  let entry = modelHealth.get(key);
+  if (!entry) {
+    entry = {
+      successes: 0,
+      failures: 0,
+      consecutiveFailures: 0,
+      ewmaLatencyMs: null,
+      cooldownUntil: 0,
+      lastErrorCode: null,
+      lastSuccessAt: null,
+      lastFailureAt: null,
+    };
+    modelHealth.set(key, entry);
+  }
+  return entry;
+}
+
+function updateEwma(entry: ModelHealth, latencyMs: number | undefined): void {
+  if (typeof latencyMs !== 'number' || !Number.isFinite(latencyMs) || latencyMs < 0) return;
+  entry.ewmaLatencyMs =
+    entry.ewmaLatencyMs === null ? latencyMs : entry.ewmaLatencyMs * 0.7 + latencyMs * 0.3;
+}
+
+export function recordModelSuccess(
+  provider: LlmProvider,
+  model: string,
+  latencyMs?: number,
+  now: number = Date.now()
+): void {
+  const entry = ensureModelHealth(provider, model);
+  entry.successes += 1;
+  entry.consecutiveFailures = 0;
+  entry.cooldownUntil = 0;
+  entry.lastSuccessAt = new Date(now).toISOString();
+  updateEwma(entry, latencyMs);
+}
+
+export function recordModelFailure(
+  provider: LlmProvider,
+  model: string,
+  status: number | null,
+  errorCode: string,
+  latencyMs?: number,
+  now: number = Date.now()
+): void {
+  const entry = ensureModelHealth(provider, model);
+  entry.failures += 1;
+  entry.consecutiveFailures += 1;
+  entry.lastErrorCode = errorCode;
+  entry.lastFailureAt = new Date(now).toISOString();
+  updateEwma(entry, latencyMs);
+  const cooldownMs = modelCooldownMsForFailure(status, errorCode);
+  if (cooldownMs > 0) {
+    entry.cooldownUntil = now + cooldownMs;
+  }
+  // Kredensial bermasalah mengenai seluruh provider, bukan satu model.
+  if (status === 401 || status === 403 || errorCode === 'HTTP_401' || errorCode === 'HTTP_403') {
+    recordProviderFailure(provider, status, errorCode, now);
+  }
+}
+
+export function getModelCooldownRemainingMs(
+  provider: LlmProvider,
+  model: string,
+  now: number = Date.now()
+): number {
+  const entry = modelHealth.get(modelHealthKey(provider, model));
+  if (!entry) return 0;
+  return Math.max(0, entry.cooldownUntil - now);
+}
+
+/**
+ * Kandidat model yang boleh dicoba sekarang, terurut konservatif
+ * (lihat aturan di kepala bagian ini). Model cooldown dilewati;
+ * bila semua cooldown hasilnya kosong dan pemanggil melewati provider.
+ */
+export function orderModelsByHealth(
+  provider: LlmProvider,
+  models: string[],
+  now: number = Date.now()
+): string[] {
+  const available = models.filter((m) => getModelCooldownRemainingMs(provider, m, now) <= 0);
+  if (available.length < 2) return available;
+  const healthOf = (m: string) => modelHealth.get(modelHealthKey(provider, m));
+  const samplesOf = (m: string) => {
+    const h = healthOf(m);
+    return h ? h.successes + h.failures : 0;
+  };
+  const failureRateOf = (m: string) => {
+    const h = healthOf(m);
+    const samples = samplesOf(m);
+    return h && samples > 0 ? h.failures / samples : 0;
+  };
+  const demoted = new Set<string>();
+  for (const model of available) {
+    const h = healthOf(model);
+    if (!h || samplesOf(model) < MODEL_HEALTH_MIN_SAMPLES) continue;
+    if (h.consecutiveFailures >= 2) {
+      demoted.add(model);
+      continue;
+    }
+    if (h.ewmaLatencyMs !== null) {
+      const hasMuchFasterPeer = available.some((peer) => {
+        if (peer === model || samplesOf(peer) < MODEL_HEALTH_MIN_SAMPLES) return false;
+        const peerHealth = healthOf(peer);
+        return (
+          peerHealth?.ewmaLatencyMs !== null &&
+          peerHealth?.ewmaLatencyMs !== undefined &&
+          peerHealth.ewmaLatencyMs * 2 <= (h.ewmaLatencyMs as number) &&
+          failureRateOf(peer) < failureRateOf(model)
+        );
+      });
+      if (hasMuchFasterPeer) demoted.add(model);
+    }
+  }
+  if (demoted.size === 0 || demoted.size === available.length) return available;
+  return [
+    ...available.filter((m) => !demoted.has(m)),
+    ...available.filter((m) => demoted.has(m)),
+  ];
+}
+
+export interface ModelHealthStatus {
+  provider: LlmRouterProvider;
+  model: string;
+  coolingDown: boolean;
+  cooldownRemainingMs: number;
+  cooldownUntil: string | null;
+  avgLatencyMs: number | null;
+  successes: number;
+  failures: number;
+  consecutiveFailures: number;
+  lastErrorCode: string | null;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+}
+
+/**
+ * Status kesehatan semua model terkonfigurasi untuk diagnostics
+ * terproteksi (tanpa nilai key). Model yang belum pernah dicoba
+ * tampil dengan hitungan nol.
+ */
+export function getModelHealthStatuses(now: number = Date.now()): ModelHealthStatus[] {
+  const groups: Array<[LlmRouterProvider, LlmProvider, string[]]> = [
+    ['groq', 'groq', serverConfig.groqModels],
+    ['gemini', 'gemini-fallback', serverConfig.geminiFallbackModels],
+    ['openrouter', 'openrouter', serverConfig.openRouterModels],
+    ['openai', 'openai-fallback', serverConfig.openaiFallbackModels],
+  ];
+  if (serverConfig.omniRouteEnabled) {
+    groups.push(['omniroute', 'omniroute', serverConfig.omniRouteFallbackModels]);
+  }
+  const out: ModelHealthStatus[] = [];
+  for (const [routerName, provider, models] of groups) {
+    for (const model of models) {
+      const entry = modelHealth.get(modelHealthKey(provider, model));
+      const remaining = getModelCooldownRemainingMs(provider, model, now);
+      out.push({
+        provider: routerName,
+        model,
+        coolingDown: remaining > 0,
+        cooldownRemainingMs: remaining,
+        cooldownUntil: remaining > 0 && entry ? new Date(entry.cooldownUntil).toISOString() : null,
+        avgLatencyMs:
+          entry?.ewmaLatencyMs === null || entry?.ewmaLatencyMs === undefined
+            ? null
+            : Math.round(entry.ewmaLatencyMs),
+        successes: entry?.successes ?? 0,
+        failures: entry?.failures ?? 0,
+        consecutiveFailures: entry?.consecutiveFailures ?? 0,
+        lastErrorCode: entry?.lastErrorCode ?? null,
+        lastSuccessAt: entry?.lastSuccessAt ?? null,
+        lastFailureAt: entry?.lastFailureAt ?? null,
+      });
+    }
+  }
+  return out;
+}
+
+export function resetProviderCircuitBreakers(): void {
+  providerCooldowns.clear();
+  modelHealth.clear();
 }
 
 export function sanitizeLogError(err: unknown): string {
@@ -435,8 +660,15 @@ export function recordLlmDiagnosticError(
   return code;
 }
 
-export function recordLlmDiagnosticSuccess(provider: LlmProvider, model: string): void {
+export function recordLlmDiagnosticSuccess(
+  provider: LlmProvider,
+  model: string,
+  opts?: { latencyMs?: number; healthModel?: string }
+): void {
   clearProviderCooldown(provider);
+  // Skor kesehatan dicatat ke model kandidat yang diminta (healthModel),
+  // karena provider bisa melaporkan nama model turunan (mis. router free).
+  recordModelSuccess(provider, opts?.healthModel ?? model, opts?.latencyMs);
   llmDiagnostics.lastSuccessProvider = provider;
   llmDiagnostics.lastSuccessModel = model;
   llmDiagnostics.lastSuccessAt = new Date().toISOString();
@@ -494,13 +726,18 @@ export async function callGeminiTextWithFallback(params: {
     }
   };
 
-  for (const model of serverConfig.geminiFallbackModels) {
+  const geminiModels = orderModelsByHealth('gemini-fallback', serverConfig.geminiFallbackModels);
+  if (geminiModels.length === 0) {
+    throw new Error('COOLDOWN: semua model Gemini sedang cooldown');
+  }
+  for (const model of geminiModels) {
     if (params.signal?.aborted) {
       throw primaryError instanceof Error
         ? primaryError
         : new DOMException('Aborted', 'AbortError');
     }
 
+    const attemptStartedAt = Date.now();
     const modelCtrl = new AbortController();
     const modelTimer = setTimeout(() => modelCtrl.abort(), perModelTimeoutMs);
     const onOuterAbort = () => modelCtrl.abort();
@@ -519,9 +756,12 @@ export async function callGeminiTextWithFallback(params: {
       });
       const text = (response.text ?? '').trim();
       if (text) {
-        recordLlmDiagnosticSuccess('gemini-fallback', model);
+        recordLlmDiagnosticSuccess('gemini-fallback', model, {
+          latencyMs: Date.now() - attemptStartedAt,
+        });
         return { text, model };
       }
+      recordModelFailure('gemini-fallback', model, null, 'INVALID_RESPONSE', Date.now() - attemptStartedAt);
       console.warn('[gemini] empty text response model=%s', model);
       recordPrimaryGeminiError(model, null, new Error('EMPTY_RESPONSE'), 'INVALID_RESPONSE');
     } catch (genErr) {
@@ -532,6 +772,9 @@ export async function callGeminiTextWithFallback(params: {
       const code = classifyLlmErrorCode(status, errForDiag);
 
       recordPrimaryGeminiError(model, status, errForDiag, code);
+      if (!isOuterAborted) {
+        recordModelFailure('gemini-fallback', model, status, code, Date.now() - attemptStartedAt);
+      }
 
       console.warn(
         '[gemini] generateContent failed model=%s code=%s status=%s timeoutMs=%d reason=%s',
@@ -585,8 +828,9 @@ interface OpenAiCompatibleParams {
 
 /**
  * Adapter OpenAI-compatible bersama untuk Groq, OpenRouter, OpenAI, dan
- * OmniRoute. Menghormati circuit breaker: provider yang sedang cooldown
- * langsung dilewati tanpa fetch sama sekali.
+ * OmniRoute. Menghormati circuit breaker per provider+model: provider
+ * cooldown (kredensial) atau semua model cooldown = dilewati tanpa fetch;
+ * model yang gagal cooldown sendiri, model berikutnya tetap dicoba.
  */
 export async function callOpenAiCompatibleChatCompletion(
   params: OpenAiCompatibleParams
@@ -607,7 +851,6 @@ export async function callOpenAiCompatibleChatCompletion(
   }
 
   let primaryErrorCode: string | null = null;
-  let primaryErrorStatus: number | null = null;
   let primaryErrorSummary: string | null = null;
   const recordPrimaryError = (
     model: string,
@@ -617,17 +860,23 @@ export async function callOpenAiCompatibleChatCompletion(
   ) => {
     if (!primaryErrorCode || (primaryErrorCode === 'HTTP_404' && code !== 'HTTP_404')) {
       primaryErrorCode = code;
-      primaryErrorStatus = status;
       primaryErrorSummary = `${label}:${code}`;
       recordLlmDiagnosticError(provider, model, status, errOrReason);
     }
   };
 
-  for (const model of params.models) {
+  const candidateModels = orderModelsByHealth(provider, params.models);
+  if (candidateModels.length === 0) {
+    console.warn('[%s] skipped request: semua model sedang cooldown', label);
+    return { ok: false, errorCode: 'COOLDOWN', errorSummary: `${label}:COOLDOWN` };
+  }
+
+  for (const model of candidateModels) {
     if (params.signal?.aborted) {
       return { ok: false, errorCode: 'TIMEOUT', errorSummary: `${label}:TIMEOUT` };
     }
 
+    const attemptStartedAt = Date.now();
     let stopModelLoop = false;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), params.timeoutMs);
@@ -664,6 +913,7 @@ export async function callOpenAiCompatibleChatCompletion(
         } catch (jsonErr) {
           const code = classifyLlmErrorCode(res.status, jsonErr);
           recordPrimaryError(model, res.status, jsonErr, code);
+          recordModelFailure(provider, model, res.status, code, Date.now() - attemptStartedAt);
           console.warn(
             '[%s] invalid JSON response model=%s status=%d reason=%s',
             label,
@@ -677,12 +927,16 @@ export async function callOpenAiCompatibleChatCompletion(
         const usedModel = data?.model || model;
         const text = (data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '').trim();
         if (text) {
-          recordLlmDiagnosticSuccess(provider, usedModel);
+          recordLlmDiagnosticSuccess(provider, usedModel, {
+            latencyMs: Date.now() - attemptStartedAt,
+            healthModel: model,
+          });
           return { ok: true, text, model: usedModel };
         }
 
         const code = classifyLlmErrorCode(res.status, 'EMPTY_RESPONSE');
         recordPrimaryError(model, res.status, 'EMPTY_RESPONSE', code);
+        recordModelFailure(provider, model, res.status, code, Date.now() - attemptStartedAt);
         console.warn('[%s] empty completion model=%s status=%d', label, model, res.status);
       } else {
         const errSnippet = await res.text().catch((readErr) => {
@@ -698,6 +952,7 @@ export async function callOpenAiCompatibleChatCompletion(
         const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
         const code = classifyLlmErrorCode(res.status, reason);
         recordPrimaryError(model, res.status, reason, code);
+        recordModelFailure(provider, model, res.status, code, Date.now() - attemptStartedAt);
         console.warn(
           '[%s] http failure model=%s status=%d code=%s reason=%s',
           label,
@@ -716,6 +971,9 @@ export async function callOpenAiCompatibleChatCompletion(
       const errForDiag = isTimeout ? new Error(`TIMEOUT after ${params.timeoutMs}ms`) : err;
       const code = classifyLlmErrorCode(status, errForDiag);
       recordPrimaryError(model, status, errForDiag, code);
+      if (!params.signal?.aborted) {
+        recordModelFailure(provider, model, status, code, Date.now() - attemptStartedAt);
+      }
       console.warn(
         '[%s] request error model=%s code=%s status=%s timeoutMs=%d reason=%s',
         label,
@@ -738,7 +996,8 @@ export async function callOpenAiCompatibleChatCompletion(
   }
 
   const finalCode = primaryErrorCode ?? 'REQUEST_FAILED';
-  recordProviderFailure(provider, primaryErrorStatus, finalCode);
+  // Kegagalan model sudah dicatat per model; cooldown provider hanya
+  // untuk kredensial (401/403) yang ditangani recordModelFailure.
   return {
     ok: false,
     errorCode: finalCode,
@@ -955,7 +1214,9 @@ export async function generateChatCompletion(params: {
         status ?? '-',
         sanitizeLogError(err)
       );
-      recordProviderFailure('gemini-fallback', status, code);
+      if (status === 401 || status === 403) {
+        recordProviderFailure('gemini-fallback', status, code);
+      }
       await audit('gemini-fallback', serverConfig.geminiFallbackModel, 'error', code);
       return null;
     } finally {
@@ -1086,13 +1347,14 @@ export async function generateChatCompletionStream(
   }): Promise<{ text: string; model: string } | null> => {
     if (!cfg.baseUrl || !cfg.apiKey) return null;
     if (getProviderCooldownRemainingMs(cfg.provider) > 0) return null;
-    for (const model of cfg.models) {
+    for (const model of orderModelsByHealth(cfg.provider, cfg.models)) {
       if (params.signal?.aborted) return null;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 20000);
       const onOuter = () => controller.abort();
       params.signal?.addEventListener('abort', onOuter, { once: true });
       let emitted = '';
+      const attemptStartedAt = Date.now();
       try {
         const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
           method: 'POST',
@@ -1103,7 +1365,8 @@ export async function generateChatCompletionStream(
         if (!res.ok || !res.body) {
           const code = classifyLlmErrorCode(res.status, `HTTP_${res.status}`);
           recordLlmDiagnosticError(cfg.provider, model, res.status, new Error(code));
-          if (res.status === 401 || res.status === 403) { recordProviderFailure(cfg.provider, res.status, code); return null; }
+          recordModelFailure(cfg.provider, model, res.status, code, Date.now() - attemptStartedAt);
+          if (res.status === 401 || res.status === 403) return null;
           continue;
         }
         const reader = res.body.getReader();
@@ -1128,15 +1391,21 @@ export async function generateChatCompletionStream(
           }
         }
         if (emitted.trim()) {
-          recordLlmDiagnosticSuccess(cfg.provider, model);
+          recordLlmDiagnosticSuccess(cfg.provider, model, { latencyMs: Date.now() - attemptStartedAt });
           return { text: emitted.trim(), model };
         }
+        recordModelFailure(cfg.provider, model, null, 'INVALID_RESPONSE', Date.now() - attemptStartedAt);
       } catch (err) {
-        if (emitted.trim()) return { text: emitted.trim(), model };
+        if (emitted.trim()) {
+          recordLlmDiagnosticSuccess(cfg.provider, model, { latencyMs: Date.now() - attemptStartedAt });
+          return { text: emitted.trim(), model };
+        }
         const status = extractHttpStatus(err);
         const code = classifyLlmErrorCode(status, err);
         recordLlmDiagnosticError(cfg.provider, model, status, err);
-        recordProviderFailure(cfg.provider, status, code);
+        if (!params.signal?.aborted) {
+          recordModelFailure(cfg.provider, model, status, code, Date.now() - attemptStartedAt);
+        }
         return null;
       } finally {
         clearTimeout(timer);
@@ -1154,8 +1423,9 @@ export async function generateChatCompletionStream(
       ...safeLlmHistory(params.history, 6).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
       { role: 'user', parts: [{ text: safePrompt }] },
     ];
-    for (const model of serverConfig.geminiFallbackModels) {
+    for (const model of orderModelsByHealth('gemini-fallback', serverConfig.geminiFallbackModels)) {
       let emitted = '';
+      const attemptStartedAt = Date.now();
       try {
         const stream = await ai.models.generateContentStream({
           model, contents,
@@ -1165,12 +1435,15 @@ export async function generateChatCompletionStream(
           const delta = chunk.text ?? '';
           if (delta) { emitted += delta; onDelta(delta); }
         }
-        if (emitted.trim()) { recordLlmDiagnosticSuccess('gemini-fallback', model); return { text: emitted.trim(), model }; }
+        if (emitted.trim()) { recordLlmDiagnosticSuccess('gemini-fallback', model, { latencyMs: Date.now() - attemptStartedAt }); return { text: emitted.trim(), model }; }
+        recordModelFailure('gemini-fallback', model, null, 'INVALID_RESPONSE', Date.now() - attemptStartedAt);
       } catch (err) {
-        if (emitted.trim()) return { text: emitted.trim(), model };
+        if (emitted.trim()) { recordLlmDiagnosticSuccess('gemini-fallback', model, { latencyMs: Date.now() - attemptStartedAt }); return { text: emitted.trim(), model }; }
         const status = extractHttpStatus(err);
         recordLlmDiagnosticError('gemini-fallback', model, status, err);
-        recordProviderFailure('gemini-fallback', status, classifyLlmErrorCode(status, err));
+        if (!params.signal?.aborted) {
+          recordModelFailure('gemini-fallback', model, status, classifyLlmErrorCode(status, err), Date.now() - attemptStartedAt);
+        }
         return null;
       }
     }
