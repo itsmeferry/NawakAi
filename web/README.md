@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. Note: `npm run dev`/`npm run start` run the legacy local preview server (`server.ts` in this folder); the canonical production BFF is the repository-root `server.ts`.
+Open `http://localhost:3000`. `npm run dev`/`npm run start` run the canonical repository-root `server.ts` BFF (the script links `web/node_modules` at the repository root first when needed). Server environment variables belong in the repository-root `.env` (see root `.env.example`); client `VITE_*` variables for local Vite builds belong in `web/.env.local`.
 
 ## Verify Typecheck, Tests & Production Build
 

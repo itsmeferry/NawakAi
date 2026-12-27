@@ -23,6 +23,7 @@ docs/reports/
 
 # Dependencies & build output
 node_modules/
+node_modules
 dist/
 coverage/
 *.log
