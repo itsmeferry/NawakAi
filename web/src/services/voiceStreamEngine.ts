@@ -24,12 +24,7 @@ import {
   voiceAudioCacheKey,
 } from './voiceCharacters';
 import { MCP_TOOLS_CATALOG } from './omniRouteMcp';
-import {
-  loadOmniRouteConfigFromStorage,
-  normalizeOmniRouteEndpoints,
-  resolveComboModelName,
-  type ChatTurnMessage,
-} from './omnirouteService';
+import type { ChatTurnMessage } from './omnirouteService';
 import { classifyWorkflow } from './workflowRouter';
 import { getPreferredAudioSinkId, isNativeApp, speakSentenceChunk, stopAssistantSpeech } from '../utils/nativeBridge';
 
@@ -235,7 +230,7 @@ export function decideVoiceRoute(prompt: string, opts?: { engine?: string; webSe
     return {
       path: 'bff_research',
       executionMode: 'agentic_full',
-      label: 'Riset Web · BFF',
+      label: 'NawakAgent · Agentik · Riset · BFF',
       reason: 'Prompt suara berisyarat riset web diarahkan ke orchestrator BFF agar bersitasi dan terverifikasi.',
     };
   }
@@ -243,26 +238,26 @@ export function decideVoiceRoute(prompt: string, opts?: { engine?: string; webSe
     return {
       path: 'bff_thinking',
       executionMode: 'thinking_agent',
-      label: 'Mode Berpikir · BFF',
+      label: 'NawakAgent · Berpikir · NawakVoice · BFF',
       reason: 'Cue eksplisit Mode Berpikir dari suara/teks dihormati lewat orchestrator BFF.',
     };
   }
-  if (engine === 'combo-fast' || engine === 'gemini-flash') return { path:'direct_fast', executionMode:'fast_agent', label: engine==='gemini-flash'?'Gemini Flash · Langsung':'Nawak Fast · Langsung', reason:'Mesin suara pilihan pengguna memaksa jalur stream langsung.' };
-  if (engine === 'combo-structured') return { path:'bff_thinking', executionMode:'thinking_agent', label:'Nawak Pro · BFF', reason:'Nawak Pro memakai orchestrator BFF dengan verifier.' };
+  if (engine === 'combo-fast' || engine === 'gemini-flash') return { path:'direct_fast', executionMode:'fast_agent', label: 'NawakAgent · Cepat · NawakVoice · BFF', reason:'Mesin suara cepat tetap lewat BFF satu pintu.' };
+  if (engine === 'combo-structured') return { path:'bff_thinking', executionMode:'thinking_agent', label:'NawakAgent · Berpikir · NawakVoice · BFF', reason:'Nawak Pro memakai orchestrator BFF dengan verifier.' };
   const dispatch = decideNgobrolDispatch({ prompt: text });
   if (dispatch.route === 'orchestrator_thinking') {
     return {
       path: 'bff_thinking',
       executionMode: 'thinking_agent',
-      label: 'Mode Berpikir · BFF',
+      label: 'NawakAgent · Berpikir · NawakVoice · BFF',
       reason: 'Prompt suara berisyarat analisis/perbandingan memakai router yang sama dengan NawakNgobrol.',
     };
   }
   return {
     path: 'direct_fast',
     executionMode: 'fast_agent',
-    label: 'Suara Cepat',
-    reason: 'Prompt ringan tetap jalur stream suara langsung demi latensi.',
+    label: 'NawakAgent · Cepat · NawakVoice · BFF',
+    reason: 'Prompt ringan memakai stream BFF demi latensi.',
   };
 }
 
@@ -477,12 +472,6 @@ export function detectVoiceMcpAction(
   return null;
 }
 
-function parseApiKeys(rawApiKey: string): string[] {
-  return rawApiKey
-    .split(/[\n,]+/)
-    .map((k) => k.trim())
-    .filter(Boolean);
-}
 
 async function consumeOpenAISseStream(
   response: Response,
@@ -570,11 +559,7 @@ export async function streamVoiceReply(params: {
   transcriptNote?: string;
 }> {
   const persona = getVoicePersonaConfig(params.personaId);
-  const stored = loadOmniRouteConfigFromStorage();
-  const omniEnabled = params.settings.omniRouteEnabled ?? stored.enabled;
-  const baseUrl = (params.settings.omniRouteBaseUrl ?? stored.baseUrl).trim();
-  const apiKey = params.settings.omniRouteApiKey ?? stored.apiKey;
-  const routingStrategy = params.settings.routingStrategy ?? stored.routingStrategy;
+  const routingStrategy = params.settings.routingStrategy ?? 'auto-combo';
 
   const decision = classifyWorkflow(params.prompt, {
     routingStrategy,
@@ -687,21 +672,13 @@ export async function streamVoiceReply(params: {
     }
   }
 
-  const endpoints = normalizeOmniRouteEndpoints(baseUrl);
-  const keys = parseApiKeys(apiKey);
   const safeHistory = params.history.slice(-6);
 
   const selectedEngine = params.settings.voiceModelEngine || 'auto';
-  const resolvedTier =
-    selectedEngine === 'combo-fast'
-      ? 'combo-fast'
-      : selectedEngine === 'combo-structured'
-        ? 'combo-structured'
-        : decision.comboTier;
 
   // 1. Primary: BFF /chat/stream — router server Groq -> Gemini ->
   // OpenRouter -> OpenAI (stream delta nyata), tanpa menunggu OmniRoute.
-  if (!params.signal.aborted && selectedEngine !== 'gemini-flash' && selectedEngine !== 'gemini-pro') {
+  if (!params.signal.aborted) {
     const timeoutCtrl = new AbortController();
     const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
     params.signal.addEventListener('abort', onExternalAbort, { once: true });
@@ -718,6 +695,7 @@ export async function streamVoiceReply(params: {
           systemInstruction: voiceSystemPrompt,
           history: safeHistory,
           comboTier: 'combo-fast',
+          route: { surface: 'Voice', gear: 'fast_agent', branch: 'voice', via: 'bff', endpoint: '/chat/stream', label: 'NawakAgent · Cepat · NawakVoice · BFF' },
           options: { useMemory: smartMemoryEnabled(params.settings.personalIntelligence, params.settings.memoryOptIn), smartAgent: params.settings.personalIntelligence !== false },
         }),
       });
@@ -726,7 +704,7 @@ export async function streamVoiceReply(params: {
         await consumeOpenAISseStream(res, params.signal, handleDelta);
         if (accumulated.trim()) {
           flushRemaining();
-          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: 'Suara Cepat · BFF Stream', transcriptNote: bffFallbackNote };
+          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: 'NawakAgent · Cepat · NawakVoice · BFF', transcriptNote: bffFallbackNote };
         }
       }
     } catch (err) {
@@ -737,132 +715,11 @@ export async function streamVoiceReply(params: {
     }
   }
 
-  // 2. OmniRoute klien (hanya bila diaktifkan pengguna) /v1/chat/completions
-  if (omniEnabled && endpoints.valid && selectedEngine !== 'gemini-flash' && selectedEngine !== 'gemini-pro') {
-    const maxAttempts = Math.max(1, Math.min(keys.length || 1, 2));
-    const model = resolveComboModelName(resolvedTier);
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      if (params.signal.aborted) {
-        throw new DOMException('Aborted', 'AbortError');
-      }
-      const timeoutCtrl = new AbortController();
-      const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
-      params.signal.addEventListener('abort', onExternalAbort, { once: true });
-      const connectTimer = window.setTimeout(() => {
-        if (!accumulated) timeoutCtrl.abort(new Error('OmniRoute stream connect timeout'));
-      }, 5500);
-
-      try {
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-        };
-        const activeKey = keys[attempt];
-        if (activeKey) headers.Authorization = `Bearer ${activeKey}`;
-
-        const res = await fetch(endpoints.chatCompletionsUrl, {
-          method: 'POST',
-          headers,
-          signal: timeoutCtrl.signal,
-          body: JSON.stringify({
-            model,
-            stream: true,
-            temperature: persona.id === 'fokus' ? 0.42 : persona.id === 'malam' ? 0.58 : 0.72,
-            max_tokens: 380,
-            messages: [
-              { role: 'system', content: voiceSystemPrompt },
-              ...safeHistory.map((h) => ({ role: h.role, content: h.content })),
-              { role: 'user', content: params.prompt.trim() },
-            ],
-          }),
-        });
-
-        window.clearTimeout(connectTimer);
-        if (res.ok) {
-          const contentType = res.headers.get('content-type') || '';
-          if (contentType.includes('text/event-stream') || res.body) {
-            await consumeOpenAISseStream(res, params.signal, handleDelta);
-          } else {
-            const json = (await res.json()) as {
-              choices?: Array<{ message?: { content?: string } }>;
-            };
-            const txt = (json.choices?.[0]?.message?.content ?? '').trim();
-            if (txt) handleDelta(txt);
-          }
-          if (accumulated.trim()) {
-            flushRemaining();
-            return {
-              fullText: accumulated.trim(),
-              routeSource: 'omniroute',
-              routeLabel: `Suara Cepat · Smart Stream (${decision.comboTier})`,
-              transcriptNote: bffFallbackNote,
-            };
-          }
-        }
-      } catch (err) {
-        if (params.signal.aborted) {
-          throw err;
-        }
-      } finally {
-        window.clearTimeout(connectTimer);
-        params.signal.removeEventListener('abort', onExternalAbort);
-      }
-    }
-  }
-
-  // 3. Secondary: Server-side Gemini SSE stream (/api/gemini/stream)
-  if (!params.signal.aborted) {
-    const timeoutCtrl = new AbortController();
-    const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
-    params.signal.addEventListener('abort', onExternalAbort, { once: true });
-    const connectTimer = window.setTimeout(() => {
-      if (!accumulated) timeoutCtrl.abort(new Error('Gemini stream timeout'));
-    }, 6500);
-
-    try {
-      const res = await fetch(`${getBffServerRoot()}/api/gemini/stream`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-        },
-        signal: timeoutCtrl.signal,
-        body: JSON.stringify({
-          prompt: params.prompt.trim(),
-          systemInstruction: voiceSystemPrompt,
-          history: safeHistory,
-          comboTier: resolvedTier,
-        }),
-      });
-      window.clearTimeout(connectTimer);
-
-      if (res.ok && res.body) {
-        await consumeOpenAISseStream(res, params.signal, handleDelta);
-        if (accumulated.trim()) {
-          flushRemaining();
-          return {
-            fullText: accumulated.trim(),
-            routeSource: 'gemini-direct',
-            routeLabel: 'Suara Cepat · Gemini Direct Stream',
-          transcriptNote: bffFallbackNote,
-          };
-        }
-      }
-    } catch (err) {
-      if (params.signal.aborted) {
-        throw err;
-      }
-    } finally {
-      window.clearTimeout(connectTimer);
-      params.signal.removeEventListener('abort', onExternalAbort);
-    }
-  }
-
   if (params.signal.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
 
-  // 4. Fast Local Fallback (chunked cleanly for immediate <200ms TTFA)
+  // 2. Fallback lokal jujur bila BFF tidak terjangkau (chunked cleanly for immediate <200ms TTFA)
   const local = generateLocalAssistantPayload({
     prompt: params.prompt,
     personalIntelligence: params.settings.personalIntelligence,
@@ -884,7 +741,7 @@ export async function streamVoiceReply(params: {
   return {
     fullText: accumulated.trim(),
     routeSource: 'local-offline',
-    routeLabel: 'Suara Cepat · Mode Lokal',
+    routeLabel: 'NawakAgent · Cepat · Mode Lokal (BFF tidak terjangkau)',
     transcriptNote: bffFallbackNote,
   };
 }

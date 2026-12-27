@@ -21,3 +21,19 @@ mengatakannya jujur alih-alih pura-pura berhenti.
 Tugas tersimpan lokal per UID (tugas tanpa owner hanya terlihat sebelum
 login). Nawak Clone berjalan sebagai tugas Studio nyata; timer simulasi
 11 tahap sudah dihapus.
+
+## Route satu pintu
+
+Alur resmi mengikuti poster workflow: NawakNgobrol/NawakStudio/NawakVoice
+masuk ke NawakAgent (Tier 0 balasan instan; gigi Cepat/Berpikir/Agentik),
+lalu semua eksekusi lewat BFF satu pintu sebelum bercabang ke Agentic Loop,
+NawakImage (BFF ke Cloudflare), NawakVideo (BFF; blueprint/adapter selama
+provider render belum terkonfigurasi), riset, dan dokumen. Hasil melewati
+QA verifier sebelum selesai; revisi kembali ke NawakAgent.
+
+Kontrak metadata route yang sama dipakai klien (`agentRoute.ts`) dan server
+(`server/agentRoute.ts`): permukaan, gigi, cabang, `via: bff`, endpoint
+turunan cabang, dan label UI. Server mensanitasi enum dan meng-echo route;
+label bebas/endpoint karangan klien tidak dipercaya. Fallback eksekusi
+langsung di luar BFF pada Studio/Voice dihapus: bila BFF tidak terjangkau,
+hasilnya error/fallback lokal yang dilabeli jujur.

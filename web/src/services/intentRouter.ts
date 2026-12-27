@@ -6,6 +6,7 @@ import type {
   RoutingResult,
 } from '../types/nawakai';
 import { isAmbiguousComplexPrompt, smartMemoryEnabled } from './smartAgent';
+import { resolveAgentRoute, type AgentRouteMeta } from './agentRoute';
 
 export type ExecutionMode = 'fast_agent' | 'thinking_agent' | 'agentic_full';
 export type InputChannel = 'chat' | 'voice' | 'studio';
@@ -32,6 +33,7 @@ export interface BffDispatchPayload {
   intent?: 'canvas' | 'learning';
   activeAgents: NawakAgentRole[];
   requiresApproval: boolean;
+  route: AgentRouteMeta;
   stream: true;
   options: {
     useMemory: boolean;
@@ -444,6 +446,12 @@ export function buildBffDispatchPayload(
     prompt: input.text.trim(),
     activeAgents: route.activeAgents,
     requiresApproval: route.requiresApproval,
+    route: resolveAgentRoute({
+      surface: input.originSurface,
+      gear: route.executionMode,
+      toolMode: input.toolMode,
+      branch: route.destination === 'STUDIO' ? 'studio' : undefined,
+    }),
     stream: true,
     options: {
       useMemory,

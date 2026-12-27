@@ -24,6 +24,7 @@
 
 ### NawakAgent
 - Menu **Tugas & Agen** menjadi **NawakAgent**: satu kesatuan Cepat/Berpikir/Agentik, tugas lahir otomatis dari Ngobrol kompleks/@skill/tool, Studio, dan Voice (sapaan ringan tidak dibuatkan tugas), status mengikuti event nyata, data contoh dan timer simulasi clone dihapus, aksi Setujui/Ulang/Batal benar-benar menjalankan/menghentikan eksekusi.
+- Route satu pintu sesuai poster workflow: Ngobrol/Studio/Voice masuk NawakAgent lalu semua eksekusi lewat BFF sebelum bercabang ke Agentic Loop, NawakImage, NawakVideo blueprint/adapter, riset, dan dokumen; metadata route yang sama dipakai klien/server dan label UI, fallback eksekusi langsung di luar BFF pada Studio/Voice dihapus.
 
 ---
 

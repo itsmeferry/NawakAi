@@ -1564,7 +1564,7 @@ describe('NawakVoice penyatuan sebagian router/BFF', () => {
     );
     assert.equal(route.path, 'bff_thinking');
     assert.equal(route.executionMode, 'thinking_agent');
-    assert.match(route.label, /Mode Berpikir/);
+    assert.match(route.label, /NawakAgent · Berpikir/);
   });
 
   it('routes research voice prompts to the BFF research path', () => {
