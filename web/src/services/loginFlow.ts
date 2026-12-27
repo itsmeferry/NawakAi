@@ -4,10 +4,8 @@
  * Hanya tampil bila belum login. Login sukses: onboardingCompleted
  * true -> Beranda, false -> Onboarding, transisi replace (gerbang
  * langkah 3 yang memutuskan; modul ini memvalidasi + memetakan error).
- * Provider: email+password dan Google OAuth via Supabase Auth.
- * Username unik dicek via RPC `username_available` (migrasi 007,
- * dijalankan Ferry manual di Supabase setelah 006).
- * Tidak ada secret di client selain anon key (dilindungi RLS).
+ * Provider: email+password dan Google via Firebase Auth
+ * (project nawakai-app). Username unik diklaim atomik di Firestore.
  */
 export type LoginDestination = 'beranda' | 'onboarding';
 export function shouldShowLogin(s: { isAuthResolved: boolean; isAuthenticated: boolean }): boolean {

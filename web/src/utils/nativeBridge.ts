@@ -258,26 +258,6 @@ export async function selectAudioOutputDevice(deviceId: string): Promise<boolean
   } catch { return false; }
 }
 
-export async function enterInteractiveVoicePip(): Promise<{
-  supported: boolean;
-  active: boolean;
-}> {
-  if (isNativeApp()) {
-    try {
-      return await NawakSystemBridge.enterVoicePip();
-    } catch {
-      return { supported: false, active: false };
-    }
-  }
-  // Web Document Picture-in-Picture / compact window hint
-  const docPip = (window as unknown as { documentPictureInPicture?: { requestWindow?: unknown } })
-    .documentPictureInPicture;
-  return {
-    supported: Boolean(docPip?.requestWindow),
-    active: false,
-  };
-}
-
 export async function openQuickChatBubble(title: string, preview: string): Promise<boolean> {
   if (isNativeApp()) {
     try {
@@ -288,47 +268,6 @@ export async function openQuickChatBubble(title: string, preview: string): Promi
     }
   }
   return false;
-}
-
-export async function handoffSessionToDevice(payload: {
-  surface: 'ngobrol' | 'studio' | 'voice';
-  title: string;
-  data: Record<string, unknown>;
-}): Promise<{ method: 'native' | 'broadcast' | 'clipboard'; ok: boolean }> {
-  const serialized = JSON.stringify({
-    app: 'NawakAi',
-    surface: payload.surface,
-    title: payload.title,
-    data: payload.data,
-    ts: Date.now(),
-  });
-
-  if (isNativeApp()) {
-    try {
-      const res = await NawakSystemBridge.handoffSession({
-        surface: payload.surface,
-        title: payload.title,
-        payloadJson: serialized,
-      });
-      if (res?.shared) return { method: 'native', ok: true };
-    } catch {
-      // Fall back to BroadcastChannel / clipboard
-    }
-  }
-
-  if (typeof BroadcastChannel !== 'undefined') {
-    try {
-      const channel = new BroadcastChannel('nawakai_handoff_channel');
-      channel.postMessage(serialized);
-      channel.close();
-      return { method: 'broadcast', ok: true };
-    } catch {
-      // Ignore broadcast channel errors
-    }
-  }
-
-  const copied = await copyTextSafely(`NawakAi — ${payload.title.trim() || 'Sesi Obrolan'}`);
-  return { method: 'clipboard', ok: copied };
 }
 
 export async function publishTaskLiveUpdate(opts: {
@@ -998,25 +937,6 @@ export async function exitNativeApp(): Promise<void> {
     await App.exitApp();
   } catch {
     // Ignore exit failures
-  }
-}
-
-export async function registerNativeBackButton(
-  onBack: () => boolean
-): Promise<() => void> {
-  if (!isNativeApp()) return () => {};
-  try {
-    const handle = await App.addListener('backButton', () => {
-      const handled = onBack();
-      if (!handled) {
-        void exitNativeApp();
-      }
-    });
-    return () => {
-      void handle.remove();
-    };
-  } catch {
-    return () => {};
   }
 }
 
