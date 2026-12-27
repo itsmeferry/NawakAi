@@ -1393,6 +1393,13 @@ describe('presedensi intent canvas/learning klien', () => {
     const light = resolveNgobrolRoute({ prompt: 'Halo nawak, apa kabar?' });
     assert.equal(refineNgobrolRoute(light, { intent: 'canvas' }).effectiveToolMode, 'canvas');
     assert.equal(refineNgobrolRoute(light, { intent: 'learning' }).effectiveToolMode, 'learning');
+    assert.equal(refineNgobrolRoute(light, { intent: 'canvas' }).dispatch.route, 'orchestrator_thinking');
+    const studioRefined = refineNgobrolRoute(light, { intent: 'studio' });
+    assert.equal(studioRefined.destination, 'STUDIO');
+    assert.equal(studioRefined.executionMode, 'agentic_full');
+    const studioRoute = resolveNgobrolRoute({ prompt: 'Buatkan aplikasi kasir Android untuk toko saya' });
+    assert.equal(studioRoute.destination, 'STUDIO');
+    assert.equal(studioRoute.executionMode, 'agentic_full');
   });
 });
 
@@ -1409,6 +1416,8 @@ describe('NawakNgobrol single text transport', () => {
     assert.equal(sendChat.includes('requestOmniRouteChatCompletions('), false);
     assert.equal(sendChat.includes('/api/gemini/generate'), false);
     assert.equal(sendChat.includes('tryDirectOmniRoute'), false);
+    assert.equal(source.includes('railway.app'), false);
+    assert.equal(source.includes('testOmniRouteConnection'), false);
   });
 });
 

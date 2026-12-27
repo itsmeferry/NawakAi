@@ -543,6 +543,16 @@ async function bffRequest<T>(
   }
 }
 
+export async function fetchBffStream(path: string, init: RequestInit = {}): Promise<Response> {
+  const stored = loadStoredBffSession();
+  let res = await rawFetch(path, init, stored?.accessToken, { timeoutMs: 120_000 });
+  if (res.status === 401 && stored?.refreshToken) {
+    const refreshed = await refreshSessionIfPossible();
+    if (refreshed) res = await rawFetch(path, init, refreshed, { timeoutMs: 120_000 });
+  }
+  return res;
+}
+
 export const bffClient = {
   resolveServerRootUrl(): string {
     return getBffServerRoot();
@@ -716,7 +726,7 @@ export const bffClient = {
     visionImageCount?: number;
   }> {
     const { signal, ...payload } = params;
-    payload.route ??= resolveAgentRoute({ surface: 'Ngobrol', gear: 'fast_agent', branch: 'chat' });
+    payload.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'chat' });
     return bffRequest(
       '/chat/completions',
       {
@@ -779,7 +789,7 @@ export const bffClient = {
   ): Promise<BffOrchestratorResult> {
     params.route ??= resolveAgentRoute({
       surface: params.mode === 'studio' ? 'Studio' : params.mode === 'voice' ? 'Voice' : 'Ngobrol',
-      gear: params.executionMode === 'thinking_agent' || params.executionMode === 'agentic_full' ? params.executionMode : 'fast_agent',
+      tier: params.executionMode === 'thinking_agent' || params.executionMode === 'agentic_full' ? params.executionMode : 'fast_agent',
       branch: params.mode === 'studio' ? 'studio' : params.mode === 'research' ? 'research' : params.mode === 'voice' ? 'voice' : 'chat',
       endpoint: '/orchestrator/run',
     });
@@ -869,7 +879,7 @@ export const bffClient = {
     conversationId?: string | null;
     route?: AgentRouteMeta;
   }): Promise<{ artifact: BffDocArtifact; route?: AgentRouteMeta }> {
-    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', gear: 'fast_agent', branch: 'document' });
+    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'document' });
     return bffRequest(
       '/artifacts/generate',
       {
@@ -894,7 +904,7 @@ export const bffClient = {
     },
     signal?: AbortSignal
   ): Promise<{ image: BffImageArtifact; route?: AgentRouteMeta }> {
-    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', gear: 'fast_agent', branch: 'image' });
+    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'image' });
     return bffRequest(
       '/images/generate',
       {
@@ -919,7 +929,7 @@ export const bffClient = {
     },
     signal?: AbortSignal
   ): Promise<{ image: BffImageArtifact; route?: AgentRouteMeta }> {
-    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', gear: 'fast_agent', branch: 'image', endpoint: '/images/edit' });
+    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'image', endpoint: '/images/edit' });
     return bffRequest(
       '/images/edit',
       {
@@ -944,7 +954,7 @@ export const bffClient = {
     },
     signal?: AbortSignal
   ): Promise<{ job: BffJob; deduplicated?: boolean; route?: AgentRouteMeta }> {
-    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', gear: 'agentic_full', branch: 'video' });
+    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' });
     return bffRequest(
       '/videos/generate',
       {

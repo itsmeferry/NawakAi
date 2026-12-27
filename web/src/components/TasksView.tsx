@@ -50,18 +50,18 @@ const TASK_STATUS_LABELS: Record<'All' | TaskStatus, string> = {
 const ACTIVE_STATUSES: TaskStatus[] = ['Queued', 'Planning', 'Running', 'Waiting for approval'];
 
 /** Tier NawakAgent. Tanpa executionMode, tier aktif default Tier 1 Cepat. */
-const GEARS: { mode: ExecutionMode; label: string; Icon: typeof Zap }[] = [
+const TIERS: { mode: ExecutionMode; label: string; Icon: typeof Zap }[] = [
   { mode: 'fast_agent', label: 'Tier 1 · Cepat', Icon: Zap },
   { mode: 'thinking_agent', label: 'Tier 2 · Berpikir', Icon: Brain },
   { mode: 'agentic_full', label: 'Tier 3 · Agentik', Icon: Bot },
 ];
 
-function activeGear(task: Pick<SharedTask, 'executionMode'>) {
-  return GEARS.find((g) => g.mode === task.executionMode) ?? GEARS[0];
+function activeTier(task: Pick<SharedTask, 'executionMode'>) {
+  return TIERS.find((g) => g.mode === task.executionMode) ?? TIERS[0];
 }
 
 function modeLabel(task: Pick<SharedTask, 'executionMode'>): string {
-  return `NawakAgent · ${activeGear(task).label}`;
+  return `NawakAgent · ${activeTier(task).label}`;
 }
 
 type StageState = 'done' | 'active' | 'waiting' | 'error' | 'pending';
@@ -366,14 +366,14 @@ export const TasksView: React.FC = () => {
                       role="img"
                       aria-label={`Mode ${modeLabel(selectedTask)}`}
                     >
-                      {GEARS.map(({ mode, label, Icon }) => {
-                        const gearActive = activeGear(selectedTask).mode === mode;
+                      {TIERS.map(({ mode, label, Icon }) => {
+                        const tierActive = activeTier(selectedTask).mode === mode;
                         return (
                           <div
                             key={mode}
                             aria-hidden="true"
                             style={
-                              gearActive
+                              tierActive
                                 ? {
                                     backgroundColor: 'var(--md-primary)',
                                     color: 'var(--md-on-primary)',

@@ -36,8 +36,9 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../state/AppContext';
-import { bffClient, DEFAULT_NATIVE_BFF_URL, getBffBaseUrl } from '../services/bffClient';
+import { bffClient, DEFAULT_NATIVE_BFF_URL, fetchBffStream, getBffBaseUrl } from '../services/bffClient';
 import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
+import { isApprovalBlocked } from '../services/agentTasks';
 import type { StudioProject } from '../types/nawakai';
 import { SPEECH_LOCALES } from '../utils/i18n';
 import { triggerHapticLight } from '../utils/nativeBridge';
@@ -1093,9 +1094,49 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
       // Tugas NawakAgent: pakai tugas proyek yang masih antre (autorun/
       // approve/retry), selain itu buat tugas baru untuk edit ini.
+      const routingInput = {
+        text: promptText,
+        originSurface: 'Studio' as const,
+        forcedMode: 'STUDIO' as const,
+        channel: 'studio' as const,
+        memoryOptIn: settings.memoryOptIn ?? false,
+        personalIntelligence: settings.personalIntelligence,
+      };
+      const route = routeIntent(routingInput);
+      const dispatchPayload = buildBffDispatchPayload(routingInput, route);
       const linkedTask = project.linkedTaskId
         ? tasksRef.current.find((t) => t.id === project.linkedTaskId)
         : undefined;
+      const existingTask = existingTaskId
+        ? tasksRef.current.find((t) => t.id === existingTaskId)
+        : undefined;
+      const approvedRun = Boolean(existingTask && !isApprovalBlocked(existingTask));
+      if (route.requiresApproval && !approvedRun) {
+        const waitingTaskId =
+          linkedTask && isApprovalBlocked(linkedTask)
+            ? linkedTask.id
+            : startAgentTask({
+                title: promptText.replace(/\s+/g, ' ').slice(0, 44) || project.name,
+                prompt: promptText,
+                originSurface: 'Studio',
+                destination: 'STUDIO',
+                executionMode: 'agentic_full',
+                projectId: runProjectId,
+                requiresApproval: true,
+                approvalReason: route.approvalReason,
+              });
+        reportAgentTaskEvent(waitingTaskId, {
+          status: 'Waiting for approval',
+          stage: 'Intent Analyst',
+          action: route.approvalReason || 'Menunggu persetujuan sebelum NawakAgent menjalankan Studio.',
+          executionMode: 'agentic_full',
+          projectId: runProjectId,
+          requiresApproval: true,
+          approvalReason: route.approvalReason,
+        });
+        onToast('Tugas Studio menunggu persetujuan di NawakAgent.');
+        return;
+      }
       const agentTaskId =
         existingTaskId ??
         (linkedTask && (linkedTask.status === 'Queued' || linkedTask.status === 'Planning')
@@ -1116,17 +1157,6 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         executionMode: 'agentic_full',
         projectId: runProjectId,
       });
-
-      const routingInput = {
-        text: promptText,
-        originSurface: 'Studio' as const,
-        forcedMode: 'STUDIO' as const,
-        channel: 'studio' as const,
-        memoryOptIn: settings.memoryOptIn ?? false,
-        personalIntelligence: settings.personalIntelligence,
-      };
-      const route = routeIntent(routingInput);
-      const dispatchPayload = buildBffDispatchPayload(routingInput, route);
 
       // Multi-turn history + locked active project code for incremental edits
       const currentProjectSnapshot = projectRef.current;
@@ -1192,6 +1222,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             reqCtrl.abort(new Error('TIMEOUT_45S'));
           }, 45000);
           try {
+            if (url === `${getBffBaseUrl()}/orchestrator/stream`) {
+              return await fetchBffStream('/orchestrator/stream', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+                body,
+                signal: reqCtrl.signal,
+              });
+            }
             return await fetch(url, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1562,9 +1600,13 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         (Boolean(buildPreviewHtml(project)) || extractAndroidScreens(project).length > 0)
     );
 
+    const linkedTask = project.linkedTaskId
+      ? tasksRef.current.find((t) => t.id === project.linkedTaskId)
+      : undefined;
     if (
       autoStartedRef.current !== project.id &&
-      !hasStudioAutoRunCompleted(project, persistedMsgs)
+      !hasStudioAutoRunCompleted(project, persistedMsgs) &&
+      !isApprovalBlocked(linkedTask)
     ) {
       autoStartedRef.current = project.id;
       void runStudioAgent(project.goal);

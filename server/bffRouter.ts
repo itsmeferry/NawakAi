@@ -721,7 +721,7 @@ export function createBffRouter(): express.Router {
       text: scrubInternalText(result.text),
       appliedTemplateSlug: enriched.appliedTemplateSlug,
       usedMemoryCount: memory.count,
-      route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', gear: 'fast_agent', branch: 'chat' }),
+      route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'chat' }),
     });
   });
 
@@ -815,7 +815,7 @@ export function createBffRouter(): express.Router {
           model: result.model,
           appliedTemplateSlug: enriched.appliedTemplateSlug,
           usedMemoryCount: memory.count,
-          route: sanitizeAgentRoute(req.body?.route, { surface: 'Voice', gear: 'fast_agent', branch: 'voice' }),
+          route: sanitizeAgentRoute(req.body?.route, { surface: 'Voice', tier: 'fast_agent', branch: 'voice' }),
         })}\n\n`
       );
       res.write('data: [DONE]\n\n');
@@ -1035,7 +1035,7 @@ export function createBffRouter(): express.Router {
       conversationId: typeof body.conversationId === 'string' ? body.conversationId : null,
       projectId: typeof body.projectId === 'string' ? body.projectId : null,
     });
-    res.status(out.deduplicated ? 200 : 202).json({ ...out, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', gear: 'agentic_full', branch: 'video' }) });
+    res.status(out.deduplicated ? 200 : 202).json({ ...out, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' }) });
   });
 
   router.get('/jobs/:id', requireAuth, async (req: AuthedRequest, res) => {
@@ -1122,7 +1122,7 @@ export function createBffRouter(): express.Router {
         conversationId: parsed.data.conversationId ?? null,
         baseOrigin: resolveRequestOrigin(req),
       });
-      res.status(201).json({ artifact, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', gear: 'fast_agent', branch: 'document' }) });
+      res.status(201).json({ artifact, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'document' }) });
     } catch (err) {
       res.status(500).json({ error: 'DOC_GEN_FAILED', message: (err as Error).message });
     }
@@ -1179,7 +1179,7 @@ export function createBffRouter(): express.Router {
         format,
         baseOrigin: resolveRequestOrigin(req),
       });
-      res.status(201).json({ image, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', gear: 'fast_agent', branch: 'image' }) });
+      res.status(201).json({ image, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'image' }) });
     } catch (err) {
       if (err instanceof ImageGenerationError) {
         res.status(err.statusCode).json({ error: err.code, message: err.message });
@@ -1234,7 +1234,7 @@ export function createBffRouter(): express.Router {
         imageMimeType: typeof req.body?.mimeType === 'string' ? req.body.mimeType : undefined,
         baseOrigin: resolveRequestOrigin(req),
       });
-      res.status(201).json({ image, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', gear: 'fast_agent', branch: 'image' }) });
+      res.status(201).json({ image, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'image' }) });
     } catch (err) {
       if (err instanceof ImageGenerationError) {
         res.status(err.statusCode).json({ error: err.code, message: err.message });
@@ -1289,7 +1289,7 @@ export function createBffRouter(): express.Router {
       res.status(503).json({
         error: 'VIDEO_PROVIDER_UNCONFIGURED',
         message: 'Render video belum aktif di server saat ini; blueprint sutradara tetap bisa dibuat. Silakan coba lagi nanti.',
-        route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', gear: 'agentic_full', branch: 'video' }),
+        route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' }),
       });
       return;
     }
@@ -1299,7 +1299,7 @@ export function createBffRouter(): express.Router {
       type: 'video',
       title: cleanedVideoPrompt.slice(0, 60),
       prompt: cleanedVideoPrompt,
-      originSurface: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', gear: 'agentic_full', branch: 'video' }).surface,
+      originSurface: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' }).surface,
       conversationId: parsed.data.conversationId ?? null,
       payload: {
         durationSec: parsed.data.durationSec ?? 5,
@@ -1309,7 +1309,7 @@ export function createBffRouter(): express.Router {
         baseOrigin: resolveRequestOrigin(req),
       },
     });
-    res.status(out.deduplicated ? 200 : 202).json({ ...out, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', gear: 'agentic_full', branch: 'video' }) });
+    res.status(out.deduplicated ? 200 : 202).json({ ...out, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' }) });
   });
 
   router.get('/videos/status/:jobId', optionalAuth, async (req: AuthedRequest, res) => {
@@ -1565,7 +1565,7 @@ export function createBffRouter(): express.Router {
       steps: buildContextualStudioSteps(prompt, executionMode),
       route: sanitizeAgentRoute(req.body?.route, {
         surface: requestedMode === 'studio' ? 'Studio' : requestedMode === 'voice' ? 'Voice' : 'Ngobrol',
-        gear: result.executionMode === 'thinking_agent' || result.executionMode === 'agentic_full' ? result.executionMode : 'fast_agent',
+        tier: result.executionMode === 'thinking_agent' || result.executionMode === 'agentic_full' ? result.executionMode : 'fast_agent',
         branch: requestedMode === 'studio' ? 'studio' : requestedMode === 'research' ? 'research' : requestedMode === 'voice' ? 'voice' : 'chat',
       }),
     });
@@ -1604,7 +1604,7 @@ export function createBffRouter(): express.Router {
     let currentIndex = 0;
     const route = sanitizeAgentRoute(req.body?.route, {
       surface: requestedMode === 'studio' ? 'Studio' : requestedMode === 'voice' ? 'Voice' : 'Ngobrol',
-      gear: executionMode === 'thinking_agent' || executionMode === 'agentic_full' ? executionMode : 'fast_agent',
+      tier: executionMode === 'thinking_agent' || executionMode === 'agentic_full' ? executionMode : 'fast_agent',
       branch: requestedMode === 'studio' ? 'studio' : requestedMode === 'research' ? 'research' : requestedMode === 'voice' ? 'voice' : 'chat',
     });
     sendEvent('steps', { steps, route });

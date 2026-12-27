@@ -38,3 +38,11 @@ turunan cabang, dan label UI. Server mensanitasi enum dan meng-echo route;
 label bebas/endpoint karangan klien tidak dipercaya. Fallback eksekusi
 langsung di luar BFF pada Studio/Voice dihapus: bila BFF tidak terjangkau,
 hasilnya error/fallback lokal yang dilabeli jujur.
+
+
+Gerbang persetujuan: tugas Studio berisiko tinggi lahir `Waiting for approval`;
+autorun, kirim manual, dan regenerate tidak menjalankannya sebelum Setujui
+eksplisit di NawakAgent. Destination `STUDIO` dari routing deterministik maupun
+refine planner menjadi handoff proyek Studio nyata. Stream Studio/Voice memakai
+helper BFF ber-auth (token + refresh sekali saat 401); health Settings membaca
+health BFF, bukan endpoint gateway langsung.

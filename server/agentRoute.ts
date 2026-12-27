@@ -1,5 +1,5 @@
 export type AgentSurface = 'Ngobrol' | 'Studio' | 'Voice' | 'Home';
-export type AgentGear = 'fast_agent' | 'thinking_agent' | 'agentic_full';
+export type AgentTier = 'fast_agent' | 'thinking_agent' | 'agentic_full';
 export type AgentBranch =
   | 'chat'
   | 'studio'
@@ -11,7 +11,7 @@ export type AgentBranch =
 
 export interface AgentRouteMeta {
   surface: AgentSurface;
-  gear: AgentGear;
+  tier: AgentTier;
   branch: AgentBranch;
   via: 'bff';
   endpoint: string;
@@ -19,7 +19,7 @@ export interface AgentRouteMeta {
 }
 
 const SURFACES: AgentSurface[] = ['Ngobrol', 'Studio', 'Voice', 'Home'];
-const GEARS: AgentGear[] = ['fast_agent', 'thinking_agent', 'agentic_full'];
+const TIERS: AgentTier[] = ['fast_agent', 'thinking_agent', 'agentic_full'];
 const BRANCHES: AgentBranch[] = [
   'chat',
   'studio',
@@ -30,7 +30,7 @@ const BRANCHES: AgentBranch[] = [
   'voice',
 ];
 
-const GEAR_SHORT: Record<AgentGear, string> = {
+const TIER_SHORT: Record<AgentTier, string> = {
   fast_agent: 'Tier 1 Cepat',
   thinking_agent: 'Tier 2 Berpikir',
   agentic_full: 'Tier 3 Agentik',
@@ -64,24 +64,25 @@ const BRANCH_ENDPOINT: Record<AgentBranch, string> = {
  */
 export function sanitizeAgentRoute(
   raw: unknown,
-  fallback: { surface: AgentSurface; gear: AgentGear; branch: AgentBranch }
+  fallback: { surface: AgentSurface; tier: AgentTier; branch: AgentBranch }
 ): AgentRouteMeta {
   const body = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const surface = SURFACES.includes(body.surface as AgentSurface)
     ? (body.surface as AgentSurface)
     : fallback.surface;
-  const gear = GEARS.includes(body.gear as AgentGear)
-    ? (body.gear as AgentGear)
-    : fallback.gear;
+  const rawTier = body.tier ?? body.gear; // legacy klien lama
+  const tier = TIERS.includes(rawTier as AgentTier)
+    ? (rawTier as AgentTier)
+    : fallback.tier;
   // Branch/endpoint selalu milik endpoint yang benar-benar menangani
   // request; metadata klien tidak boleh mengklaim cabang lain.
   const branch = fallback.branch;
   return {
     surface,
-    gear,
+    tier,
     branch,
     via: 'bff',
     endpoint: BRANCH_ENDPOINT[branch],
-    label: `NawakAgent · ${GEAR_SHORT[gear]} · ${BRANCH_LABEL[branch]} · BFF`,
+    label: `NawakAgent · ${TIER_SHORT[tier]} · ${BRANCH_LABEL[branch]} · BFF`,
   };
 }

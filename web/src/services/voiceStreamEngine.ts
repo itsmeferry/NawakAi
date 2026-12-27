@@ -17,7 +17,8 @@ import {
   type ExecutionMode,
 } from './intentRouter';
 import { smartMemoryEnabled } from './smartAgent';
-import { bffClient, getBffServerRoot } from './bffClient';
+import { bffClient,
+  fetchBffStream, getBffServerRoot } from './bffClient';
 import {
   getCachedVoiceAudio,
   putCachedVoiceAudio,
@@ -555,6 +556,7 @@ export async function streamVoiceReply(params: {
   fullText: string;
   routeSource: RouteSource;
   routeLabel: string;
+  executionMode: ExecutionMode;
   /** Catatan jujur khusus transkrip (tidak dibacakan), mis. fallback BFF. */
   transcriptNote?: string;
 }> {
@@ -660,6 +662,7 @@ export async function streamVoiceReply(params: {
           fullText,
           routeSource: 'bff',
           routeLabel: voiceRoute.label,
+          executionMode: voiceRoute.executionMode,
         };
       }
       bffFallbackNote = `Catatan: jalur ${voiceRoute.label} mengembalikan jawaban kosong, jadi jawaban ini dari jalur suara cepat.`;
@@ -686,7 +689,7 @@ export async function streamVoiceReply(params: {
       if (!accumulated) timeoutCtrl.abort(new Error('BFF voice stream connect timeout'));
     }, 6500);
     try {
-      const res = await fetch(`${getBffServerRoot()}/api/bff/v1/chat/stream`, {
+      const res = await fetchBffStream('/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         signal: timeoutCtrl.signal,
@@ -695,7 +698,7 @@ export async function streamVoiceReply(params: {
           systemInstruction: voiceSystemPrompt,
           history: safeHistory,
           comboTier: 'combo-fast',
-          route: { surface: 'Voice', gear: 'fast_agent', branch: 'voice', via: 'bff', endpoint: '/chat/stream', label: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF' },
+          route: { surface: 'Voice', tier: 'fast_agent', branch: 'voice', via: 'bff', endpoint: '/chat/stream', label: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF' },
           options: { useMemory: smartMemoryEnabled(params.settings.personalIntelligence, params.settings.memoryOptIn), smartAgent: params.settings.personalIntelligence !== false },
         }),
       });
@@ -704,7 +707,7 @@ export async function streamVoiceReply(params: {
         await consumeOpenAISseStream(res, params.signal, handleDelta);
         if (accumulated.trim()) {
           flushRemaining();
-          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF', transcriptNote: bffFallbackNote };
+          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF', executionMode: 'fast_agent', transcriptNote: bffFallbackNote };
         }
       }
     } catch (err) {
@@ -742,6 +745,7 @@ export async function streamVoiceReply(params: {
     fullText: accumulated.trim(),
     routeSource: 'local-offline',
     routeLabel: 'NawakAgent · Tier 1 Cepat · Mode Lokal (BFF tidak terjangkau)',
+    executionMode: 'fast_agent',
     transcriptNote: bffFallbackNote,
   };
 }

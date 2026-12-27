@@ -10,6 +10,7 @@ import {
   APP_CURRENT_VERSION,
   buildThinkingSteps,
   compareSemVer,
+  routeIntent,
 } from '../services/intentRouter';
 import { classifyNgobrolTimelineTier } from '../services/timeline';
 import {
@@ -98,10 +99,7 @@ import {
   isMemoryConsolidationDue,
   memoryConsolidationStorageKey,
 } from '../services/memoryConsolidationTrigger';
-import {
-  getDefaultOmniRouteBaseUrl,
-  sendChatViaOmniRoute,
-} from '../services/omnirouteService';
+import { sendChatViaOmniRoute } from '../services/omnirouteService';
 import { clearHabitProfile, recordHabitSignal } from '../services/recommendationEngine';
 import { resolveLauncherIconGradient, resolvePaletteTheme, tokensToCssVariables } from '../theme/tokens';
 import type {
@@ -326,7 +324,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     enterToSend: true,
     nawakCloneEnabled: false,
     omniRouteEnabled: true,
-    omniRouteBaseUrl: getDefaultOmniRouteBaseUrl(),
+    omniRouteBaseUrl: '',
     omniRouteApiKey: '',
     routingStrategy: 'auto-combo',
     showRouteInfo: true,
@@ -383,7 +381,7 @@ function loadInitialState(): PersistedState {
       ...(parsed.settings ?? {}),
       voicePersona: resolvedVoicePersona,
       preferredVoice: preferredVoiceFromPersona(resolvedVoicePersona),
-      omniRouteBaseUrl: isStaleLocalOmni ? getDefaultOmniRouteBaseUrl() : rawOmniUrl,
+      omniRouteBaseUrl: isStaleLocalOmni ? '' : rawOmniUrl,
       feedbackDrafts: Array.isArray(parsed.settings?.feedbackDrafts)
         ? parsed.settings.feedbackDrafts
         : [],
@@ -2576,6 +2574,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           originSurface: 'Ngobrol',
           destination: 'NGOBROL',
           toolMode: params.toolMode,
+          executionMode:
+            params.toolMode === 'research' || params.toolMode === 'video' || params.toolMode === 'studio'
+              ? 'agentic_full'
+              : params.toolMode
+                ? params.toolMode === 'image'
+                  ? 'fast_agent'
+                  : 'thinking_agent'
+                : routeIntent({ text: params.prompt, originSurface: 'Ngobrol', attachments: params.attachments }).executionMode,
           conversationId: convId,
           planSteps: liveSteps.map((st) => st.title),
         })
@@ -2706,6 +2712,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         if (abortController.signal.aborted) return;
         clearConvReplyTimers(convId);
+        if (result.destination === 'STUDIO') {
+          if (agentTaskId) {
+            reportAgentTaskEvent(agentTaskId, {
+              status: 'Completed',
+              stage: 'Planner',
+              action: 'Dialihkan ke NawakStudio sebagai proyek.',
+              executionMode: 'agentic_full',
+            });
+          }
+          createStudioProject({
+            name: (result.studioPrompt || params.prompt).replace(/\s+/g, ' ').slice(0, 32),
+            type: /android|apk|kotlin|compose/i.test(params.prompt) ? 'android' : /game|tetris|arcade|2d/i.test(params.prompt) ? 'game' : 'web',
+            goal: result.studioPrompt || params.prompt,
+            template: 'Web App Modern',
+            planSteps: ['Analisa Kebutuhan & Arsitektur', 'Implementasi Kode Multi-File', 'Review & Preview Interaktif'],
+            originSurface: 'Ngobrol',
+          });
+          return;
+        }
 
         const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const replyMsg: ChatMessage = {
@@ -3179,6 +3204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }) => {
     const projectId = `proj-${Date.now()}`;
     const taskId = `task-${Date.now()}`;
+    const routing = routeIntent({ text: goal, originSurface, forcedMode: 'STUDIO' });
 
     const defaultFiles =
       type === 'android'
@@ -3233,7 +3259,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       type,
       goal: goal.trim() || 'Workspace project terstruktur NawakStudio',
       template,
-      status: 'In progress',
+      status: routing.requiresApproval ? 'Needs review' : 'In progress',
       updatedAt: 'Baru saja',
       planSteps,
       files: defaultFiles,
@@ -3251,12 +3277,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prompt: goal,
       originSurface,
       destination: 'STUDIO',
-      status: 'Queued',
+      status: routing.requiresApproval ? 'Waiting for approval' : 'Queued',
       createdAt: 'Baru saja',
       ownerUid: entryUserId ?? undefined,
       executionMode: 'agentic_full',
       currentStage: 'Planner',
-      requiresApproval: false,
+      requiresApproval: routing.requiresApproval,
+      approvalReason: routing.approvalReason,
       projectId,
       planSteps: planSteps.map((label) => ({ label, done: false })),
       agentTimeline: [
@@ -3790,6 +3817,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : 'Persetujuan diterima; NawakAgent mulai menjalankan tugas.',
       requiresApproval: false,
       reopen,
+      approved: true,
     });
     if (task.projectId) {
       setPersisted((prev) => ({ ...prev, activeProjectId: task.projectId! }));

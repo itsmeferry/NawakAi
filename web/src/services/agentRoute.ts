@@ -12,14 +12,14 @@ export type AgentBranch =
 
 export interface AgentRouteMeta {
   surface: AgentSurface;
-  gear: ExecutionMode;
+  tier: ExecutionMode;
   branch: AgentBranch;
   via: 'bff';
   endpoint: string;
   label: string;
 }
 
-export const AGENT_GEAR_SHORT: Record<ExecutionMode, string> = {
+export const AGENT_TIER_SHORT: Record<ExecutionMode, string> = {
   fast_agent: 'Tier 1 Cepat',
   thinking_agent: 'Tier 2 Berpikir',
   agentic_full: 'Tier 3 Agentik',
@@ -76,7 +76,7 @@ export function branchFromToolMode(
  */
 export function resolveAgentRoute(params: {
   surface: AgentSurface;
-  gear: ExecutionMode;
+  tier: ExecutionMode;
   branch?: AgentBranch;
   toolMode?: ComposerToolMode | string | null;
   endpoint?: string;
@@ -86,10 +86,10 @@ export function resolveAgentRoute(params: {
   const branch = params.branch ?? branchFromToolMode(params.toolMode, fallback);
   return {
     surface: params.surface,
-    gear: params.gear,
+    tier: params.tier,
     branch,
     via: 'bff',
     endpoint: params.endpoint ?? BRANCH_ENDPOINT[branch],
-    label: `NawakAgent · ${AGENT_GEAR_SHORT[params.gear]} · ${BRANCH_LABEL[branch]} · BFF`,
+    label: `NawakAgent · ${AGENT_TIER_SHORT[params.tier]} · ${BRANCH_LABEL[branch]} · BFF`,
   };
 }
