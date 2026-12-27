@@ -8,6 +8,7 @@ import {
   shouldTrackAgentTask,
   visibleTasksForOwner,
 } from '../services/agentTasks';
+import { routeIntent } from '../services/intentRouter';
 
 const base = () =>
   createAgentTask({
@@ -75,4 +76,20 @@ test('gerbang approval: Waiting tidak bisa maju tanpa approved eksplisit', () =>
   const approved = applyAgentTaskEvent(waiting, { status: 'Queued', approved: true, requiresApproval: false, action: 'disetujui' });
   assert.equal(approved.status, 'Queued');
   assert.equal(isApprovalBlocked(approved), false);
+});
+
+test('approval universal: aksi berdampak tinggi wajib approval di Ngobrol, Voice, Studio', () => {
+  for (const originSurface of ['Ngobrol', 'Voice', 'Studio'] as const) {
+    const route = routeIntent({ text: 'tolong publish dan deploy aplikasi ini', originSurface });
+    assert.equal(route.requiresApproval, true, originSurface);
+    assert.ok(route.approvalReason);
+  }
+  assert.equal(
+    routeIntent({ text: 'jelaskan cara publish aplikasi', originSurface: 'Ngobrol' }).requiresApproval,
+    true
+  );
+  assert.equal(
+    routeIntent({ text: 'buatkan caption instagram', originSurface: 'Ngobrol' }).requiresApproval,
+    false
+  );
 });

@@ -1117,6 +1117,20 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         ? tasksRef.current.find((t) => t.id === existingTaskId)
         : undefined;
       const approvedRun = Boolean(existingTask && !isApprovalBlocked(existingTask));
+      // Kunci proyek: selama ada tugas menunggu approval, prompt lain
+      // tidak boleh jalan di proyek yang sama (anti-bypass), dan prompt
+      // yang ditahan tidak tertukar prompt terbaru.
+      const blockedTask = tasksRef.current.find(
+        (t) => t.projectId === runProjectId && isApprovalBlocked(t)
+      );
+      if (blockedTask && !approvedRun) {
+        onToast(
+          blockedTask.prompt === promptText
+            ? 'Tugas Studio ini menunggu persetujuan di NawakAgent.'
+            : 'Proyek terkunci: selesaikan persetujuan tugas sebelumnya di NawakAgent dulu.'
+        );
+        return;
+      }
       if (route.requiresApproval && !approvedRun) {
         const waitingTaskId =
           linkedTask && isApprovalBlocked(linkedTask)
