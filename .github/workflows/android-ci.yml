@@ -79,7 +79,7 @@ jobs:
           if (!gCode || gCode !== rCode) {
             throw new Error(`versionCode mismatch: gradle=${gCode}, router=${rCode}`);
           }
-          const validSemVer = /^(0\.0\.[1-9]\d*-alpha|0\.[1-9]\d*\.\d+(-(beta|rc))?|[1-9]\d*\.\d+\.\d+(-(beta|rc))?)$/;
+          const validSemVer = /^(0\.0\.[1-9]\d*-alpha|0\.[1-9]\d*\.\d+(-(beta|rc|stable))?|[1-9]\d*\.\d+\.\d+(-(beta|rc|stable))?)$/;
           if (!validSemVer.test(gVer)) {
             throw new Error(`Version ${gVer} violates VERSIONING.md naming rules`);
           }
