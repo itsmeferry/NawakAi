@@ -8,7 +8,12 @@ import {
   type BacktestScenario,
 } from '../evalSuite.ts';
 import { compareToBaseline, GOLDEN_DATASET, runGoldenBacktest } from '../backtestGolden.ts';
-import { candidateFromFailure, mergeCandidates, type DatasetCandidate } from '../backtestCandidates.ts';
+import {
+  candidateFromFailure,
+  mergeCandidates,
+  redactCandidateText,
+  type DatasetCandidate,
+} from '../backtestCandidates.ts';
 
 /** Jeda antar skenario dan sebelum retry cold-start, agar backtest tidak membebani server. */
 export const BACKTEST_SCENARIO_DELAY_MS = 4500;
@@ -163,6 +168,36 @@ function resolveUrl(baseUrl: string, targetUrl: string): string {
 
 function sanitizePreview(text: string, maxLen = 140): string {
   return text.replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim().slice(0, maxLen);
+}
+
+/** Teks aman untuk laporan: rahasia/PII diredaksi, markdown tidak rusak. */
+export function safeReportText(text: string, maxLen = 500): string {
+  return redactCandidateText(text, maxLen).replace(/\|/g, '\\|').replace(/`/g, "'");
+}
+
+/**
+ * Log tanya-jawab Live untuk SEMUA kasus (lulus + gagal): prompt terpilih,
+ * prompt ternormalisasi bila berbeda, dan ringkasan jawaban NawakAi.
+ * Bahan review/memory agar hasil backtest bisa ditinjau, bukan hanya skor.
+ * Tidak mengubah prompt/routing otomatis.
+ */
+export function buildQaLogSection(
+  results: Array<Pick<LiveCaseResult, 'id' | 'label' | 'prompt' | 'normalizedPrompt' | 'outputPreview' | 'passed'>>
+): string {
+  if (results.length === 0) return '_Belum ada kasus Live pada run ini._';
+  return results
+    .map((r) => {
+      const lines = [
+        `- **\`${r.id}\` (${safeReportText(r.label, 120)}) — ${r.passed ? 'PASS' : 'FAIL'}**`,
+        `  - **Pertanyaan:** ${safeReportText(r.prompt)}`,
+      ];
+      if (r.normalizedPrompt && r.normalizedPrompt.trim() !== r.prompt.trim()) {
+        lines.push(`  - **Ternormalisasi:** ${safeReportText(r.normalizedPrompt)}`);
+      }
+      lines.push(`  - **Jawaban NawakAi:** ${safeReportText(r.outputPreview) || '(kosong)'}`);
+      return lines.join('\n');
+    })
+    .join('\n');
 }
 
 async function checkServerHealth(baseUrl: string): Promise<{
@@ -519,7 +554,7 @@ function buildMarkdownReport(params: {
       : failures
           .map(
             (f) =>
-              `- **\`${f.id}\` (${f.label})**\n  - **Input:** \`${f.prompt}\`\n  - **Expected:** ${f.expectedSummary}\n  - **Actual:** ${f.actualSummary}\n  - **Alasan:** ${f.reasons.join(' | ')}`
+              `- **\`${f.id}\` (${safeReportText(f.label, 120)})**\n  - **Input:** ${safeReportText(f.prompt)}\n  - **Expected:** ${safeReportText(f.expectedSummary)}\n  - **Actual:** ${safeReportText(f.actualSummary)}\n  - **Alasan:** ${f.reasons.map((r) => safeReportText(r, 200)).join(' | ')}`
           )
           .join('\n');
 
@@ -556,6 +591,10 @@ ${Object.entries(golden.bySkill).map(([id, v]) => `| ${v.label} (\`${id}\`) | ${
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 ${detailRows || '| - | - | FAIL | - | - | 0 ms | Tidak ada skenario dijalankan |'}
 
+## Log Tanya-Jawab Live (Pertanyaan → Jawaban NawakAi)
+
+${buildQaLogSection(results)}
+
 ## Daftar Kasus Gagal (Input → Actual)
 
 ${failureSection}
@@ -568,7 +607,7 @@ ${suggestions}
 
 - **Kandidat Dataset Baru:** **${candidates.filter((c) => c.status === 'pending').length} pending** dari ${candidates.length} total (\`docs/reports/backtest-candidates.json\`)
 
-${candidates.length === 0 ? '_Belum ada kandidat._' : candidates.map((c) => `- \`${c.id}\` [${c.status}] ${c.source}/${c.category} x${c.occurrences}: \`${c.prompt}\` → ${c.suggestedAction}`).join('\n')}
+${candidates.length === 0 ? '_Belum ada kandidat._' : candidates.map((c) => `- \`${c.id}\` [${c.status}] ${c.source}/${c.category} x${c.occurrences}: ${safeReportText(c.prompt)} → ${safeReportText(c.suggestedAction)}`).join('\n')}
 `;
 }
 
