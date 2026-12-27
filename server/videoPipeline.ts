@@ -31,6 +31,123 @@ export class VideoGenerationError extends Error {
   }
 }
 
+
+export type VideoProviderKind = 'generic' | 'fal' | 'replicate';
+
+export function resolveVideoProviderKind(raw?: string): VideoProviderKind {
+  const kind = (raw ?? serverConfig.videoProvider).toLowerCase();
+  return kind === 'fal' || kind === 'replicate' ? kind : 'generic';
+}
+
+export interface VideoSubmitRequest {
+  url: string;
+  headers: Record<string, string>;
+  body: Record<string, unknown>;
+}
+
+/** Bangun request submit per provider. Murni (tanpa jaringan) agar mudah dites. */
+export function buildVideoSubmitRequest(params: {
+  kind: VideoProviderKind;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  prompt: string;
+  durationSec: number;
+  aspectRatio: VideoAspectRatio;
+  format?: 'mp4' | 'webp_clip';
+  imageBase64?: string;
+}): VideoSubmitRequest {
+  const image =
+    params.imageBase64 && /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(params.imageBase64)
+      ? params.imageBase64
+      : undefined;
+  if (params.kind === 'fal') {
+    const base = (params.baseUrl || 'https://queue.fal.run').replace(/\/+$/, '');
+    return {
+      url: `${base}/${params.model.replace(/^\/+/, '')}`,
+      headers: { 'Content-Type': 'application/json', Authorization: `Key ${params.apiKey}` },
+      body: {
+        prompt: params.prompt,
+        duration: params.durationSec,
+        aspect_ratio: params.aspectRatio,
+        ...(image ? { image_url: image } : {}),
+      },
+    };
+  }
+  if (params.kind === 'replicate') {
+    const base = (params.baseUrl || 'https://api.replicate.com/v1').replace(/\/+$/, '');
+    return {
+      url: `${base}/models/${params.model.replace(/^\/+/, '')}/predictions`,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${params.apiKey}` },
+      body: {
+        input: {
+          prompt: params.prompt,
+          duration: params.durationSec,
+          aspect_ratio: params.aspectRatio,
+          ...(image ? { image } : {}),
+        },
+      },
+    };
+  }
+  const url = /\/(videos|generations)$/i.test(params.baseUrl)
+    ? params.baseUrl
+    : `${params.baseUrl}/videos/generations`;
+  return {
+    url,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${params.apiKey}` },
+    body: {
+      prompt: params.prompt,
+      duration: params.durationSec,
+      aspect_ratio: params.aspectRatio,
+      ...(params.format ? { output_format: params.format } : {}),
+      ...(params.model ? { model: params.model } : {}),
+      ...(image ? { image } : {}),
+    },
+  };
+}
+
+export interface VideoResultExtract {
+  url: string;
+  b64: string;
+  posterUrl?: string;
+  statusUrl: string;
+  responseUrl: string;
+  jobId: string;
+  state: string;
+  error: string;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** Normalisasi respons submit/poll generik, fal, dan replicate. */
+export function extractVideoResult(data: Record<string, unknown>): VideoResultExtract {
+  const first = Array.isArray(data.data) ? asRecord(data.data[0]) : {};
+  const video = asRecord(data.video);
+  const output = data.output;
+  const outputUrl =
+    typeof output === 'string'
+      ? output
+      : Array.isArray(output) && typeof output[0] === 'string'
+        ? output[0]
+        : asString(asRecord(output).url);
+  const urls = asRecord(data.urls);
+  return {
+    url: asString(data.video_url) || asString(data.url) || asString(video.url) || asString(first.url) || outputUrl,
+    b64: asString(data.b64_json) || asString(first.b64_json),
+    posterUrl: asString(data.poster_url) || undefined,
+    statusUrl: asString(data.status_url) || asString(urls.get),
+    responseUrl: asString(data.response_url),
+    jobId: asString(data.request_id) || asString(data.id),
+    state: asString(data.status).toLowerCase(),
+    error: asString(data.error) || asString(asRecord(data.error).message),
+  };
+}
+
 const MAX_REMOTE_VIDEO_BYTES = 50 * 1024 * 1024;
 
 export function isAnyVideoProviderConfigured(): boolean {
@@ -107,28 +224,24 @@ export async function generateVideoArtifact(params: {
     );
   }
 
+  const kind = resolveVideoProviderKind();
   const baseUrl = serverConfig.videoApiBaseUrl;
   const apiKey = serverConfig.videoApiKey;
-  const submitUrl = /\/(videos|generations)$/i.test(baseUrl)
-    ? baseUrl
-    : `${baseUrl}/videos/generations`;
+  const submit = buildVideoSubmitRequest({
+    kind,
+    baseUrl,
+    apiKey,
+    model: serverConfig.videoModel,
+    prompt: cleanedPrompt.slice(0, 1200),
+    durationSec,
+    aspectRatio,
+    format: params.format,
+    imageBase64: params.imageBase64,
+  });
+  const submitUrl = submit.url;
+  const authHeaders = submit.headers;
 
   await params.onProgress?.(20);
-
-  const payload: Record<string, unknown> = {
-    prompt: cleanedPrompt.slice(0, 1200),
-    duration: durationSec,
-    aspect_ratio: aspectRatio,
-  };
-  if (params.format) {
-    payload.output_format = params.format;
-  }
-  if (serverConfig.videoModel) {
-    payload.model = serverConfig.videoModel;
-  }
-  if (params.imageBase64 && /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(params.imageBase64)) {
-    payload.image = params.imageBase64;
-  }
 
   const submitCtrl = new AbortController();
   const submitTimer = setTimeout(() => submitCtrl.abort(), 30000);
@@ -136,20 +249,17 @@ export async function generateVideoArtifact(params: {
   try {
     const res = await fetch(submitUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: authHeaders,
       signal: submitCtrl.signal,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(submit.body),
     });
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      console.warn(`[videoPipeline] submit failed HTTP ${res.status}: ${errText.slice(0, 120)}`);
+      console.warn(`[videoPipeline] submit failed HTTP ${res.status}`);
       throw new VideoGenerationError(
         'VIDEO_SUBMIT_FAILED',
-        `Provider video mengembalikan status ${res.status}${errText ? `: ${errText.slice(0, 160)}` : ''}`,
+        `Provider video mengembalikan status ${res.status}.`,
         res.status >= 500 ? 502 : 400
       );
     }
@@ -160,31 +270,21 @@ export async function generateVideoArtifact(params: {
 
   await params.onProgress?.(40);
 
-  let videoRemoteUrl =
-    (typeof submitData.video_url === 'string' && submitData.video_url) ||
-    (typeof submitData.url === 'string' && submitData.url) ||
-    (Array.isArray(submitData.data) &&
-    submitData.data[0] &&
-    typeof (submitData.data[0] as { url?: unknown }).url === 'string'
-      ? String((submitData.data[0] as { url: string }).url)
-      : '');
-  let videoB64 =
-    (typeof submitData.b64_json === 'string' && submitData.b64_json) ||
-    (Array.isArray(submitData.data) &&
-    submitData.data[0] &&
-    typeof (submitData.data[0] as { b64_json?: unknown }).b64_json === 'string'
-      ? String((submitData.data[0] as { b64_json: string }).b64_json)
-      : '');
-  let posterUrl = typeof submitData.poster_url === 'string' ? submitData.poster_url : undefined;
+  const initial = extractVideoResult(submitData);
+  let videoRemoteUrl = initial.url;
+  let videoB64 = initial.b64;
+  let posterUrl = initial.posterUrl;
 
-  const upstreamJobId = typeof submitData.id === 'string' ? submitData.id : '';
-  const explicitStatusUrl = typeof submitData.status_url === 'string' ? submitData.status_url : '';
-
-  if (!videoRemoteUrl && !videoB64 && (upstreamJobId || explicitStatusUrl)) {
+  if (!videoRemoteUrl && !videoB64 && (initial.jobId || initial.statusUrl || initial.responseUrl)) {
+    const trustedBase = baseUrl || submitUrl;
     const statusUrl =
-      explicitStatusUrl && isAllowedExternalMediaUrl(explicitStatusUrl, baseUrl)
-        ? explicitStatusUrl
-        : `${submitUrl.replace(/\/+$/, '')}/${encodeURIComponent(upstreamJobId)}`;
+      initial.statusUrl && isAllowedExternalMediaUrl(initial.statusUrl, trustedBase)
+        ? initial.statusUrl
+        : `${submitUrl.replace(/\/+$/, '')}/${encodeURIComponent(initial.jobId)}`;
+    const responseUrl =
+      initial.responseUrl && isAllowedExternalMediaUrl(initial.responseUrl, trustedBase)
+        ? initial.responseUrl
+        : '';
 
     for (let attempt = 0; attempt < 36; attempt++) {
       if (params.isCancelled?.()) {
@@ -199,38 +299,40 @@ export async function generateVideoArtifact(params: {
       const pollTimer = setTimeout(() => pollCtrl.abort(), 15000);
       try {
         const pollRes = await fetch(statusUrl, {
-          headers: { Authorization: `Bearer ${apiKey}` },
+          headers: { Authorization: authHeaders.Authorization },
           signal: pollCtrl.signal,
         });
         if (!pollRes.ok) continue;
 
         const statusJson = (await pollRes.json()) as Record<string, unknown>;
-        const state = String(statusJson.status || '').toLowerCase();
+        const extracted = extractVideoResult(statusJson);
         await params.onProgress?.(Math.min(88, 42 + attempt * 2));
 
-        if (state === 'failed' || state === 'error' || state === 'cancelled') {
-          const msg =
-            (typeof statusJson.error === 'string' && statusJson.error) ||
-            'Pembuatan video gagal pada provider.';
-          throw new VideoGenerationError('VIDEO_PROVIDER_FAILED', msg, 502);
+        if (['failed', 'error', 'cancelled', 'canceled'].includes(extracted.state)) {
+          throw new VideoGenerationError(
+            'VIDEO_PROVIDER_FAILED',
+            extracted.error || 'Pembuatan video gagal pada provider.',
+            502
+          );
         }
-
-        const candidateUrl =
-          (typeof statusJson.video_url === 'string' && statusJson.video_url) ||
-          (typeof statusJson.url === 'string' && statusJson.url) ||
-          (statusJson.output &&
-          typeof (statusJson.output as { url?: unknown }).url === 'string'
-            ? String((statusJson.output as { url: string }).url)
-            : '');
-        const candidateB64 =
-          typeof statusJson.b64_json === 'string' ? statusJson.b64_json : '';
-
-        if (typeof statusJson.poster_url === 'string') {
-          posterUrl = statusJson.poster_url;
+        if (extracted.posterUrl) posterUrl = extracted.posterUrl;
+        if (extracted.url || extracted.b64) {
+          videoRemoteUrl = extracted.url;
+          videoB64 = extracted.b64;
+          break;
         }
-        if (candidateUrl || candidateB64) {
-          videoRemoteUrl = candidateUrl;
-          videoB64 = candidateB64;
+        // fal: status COMPLETED, hasil diambil dari response_url terpisah.
+        if (extracted.state === 'completed' && responseUrl) {
+          const resultRes = await fetch(responseUrl, {
+            headers: { Authorization: authHeaders.Authorization },
+            signal: pollCtrl.signal,
+          });
+          if (resultRes.ok) {
+            const result = extractVideoResult((await resultRes.json()) as Record<string, unknown>);
+            if (result.posterUrl) posterUrl = result.posterUrl;
+            videoRemoteUrl = result.url;
+            videoB64 = result.b64;
+          }
           break;
         }
       } finally {
@@ -246,7 +348,7 @@ export async function generateVideoArtifact(params: {
   if (videoB64) {
     videoBuffer = Buffer.from(videoB64, 'base64');
   } else if (videoRemoteUrl) {
-    if (!isAllowedExternalMediaUrl(videoRemoteUrl, baseUrl)) {
+    if (!isAllowedExternalMediaUrl(videoRemoteUrl, baseUrl || submitUrl)) {
       throw new VideoGenerationError('INVALID_MEDIA_URL', 'URL video dari provider tidak valid.', 502);
     }
     const dlCtrl = new AbortController();

@@ -256,6 +256,7 @@ export const serverConfig = {
   cloudflareApiToken: getEnv('CLOUDFLARE_API_TOKEN', ''),
   cloudflareImageModel: getEnv('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell'),
 
+  videoProvider: getEnv('VIDEO_PROVIDER', 'generic').toLowerCase(),
   videoApiBaseUrl: getEnv('VIDEO_API_BASE_URL', '').replace(/\/+$/, ''),
   videoApiKey: getEnv('VIDEO_API_KEY', ''),
   videoModel: getEnv('VIDEO_MODEL', ''),
@@ -291,5 +292,9 @@ export function hasCloudflareImageConfig(): boolean {
 }
 
 export function hasVideoProviderConfig(): boolean {
+  // fal/replicate: base URL punya default resmi, cukup kunci + model.
+  if (serverConfig.videoProvider === 'fal' || serverConfig.videoProvider === 'replicate') {
+    return Boolean(serverConfig.videoApiKey && serverConfig.videoModel);
+  }
   return Boolean(serverConfig.videoApiBaseUrl && serverConfig.videoApiKey);
 }
