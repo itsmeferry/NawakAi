@@ -9,7 +9,7 @@ Format RC tanpa nomor rc: `vMAJOR.MINOR.PATCH-rc`
 Contoh gaya penulisan: `v0.1.0-rc`. Untuk NawakAi sekarang lanjutannya `v0.12.0-rc` (tidak bisa mundur ke 0.1 karena versi sekarang sudah 0.11.99; Android/update checker akan menganggapnya lebih lama).
 
 Selama RC, yang naik adalah PATCH: v0.12.0-rc → v0.12.1-rc → v0.12.2-rc.
-Rilis stable = suffix dibuang: v0.12.2-rc lolos → v0.12.0.
+Rilis stable memakai suffix `-stable` pada versi internal, tag, dan nama APK: v0.12.4-rc lolos → v0.12.0-stable. Aturan suffix ini berlaku mulai bump stable/hotfix berikutnya sesudah v0.12.1 (rilis lama v0.12.0/v0.12.1 tanpa suffix tidak di-rename; comparator updater memperlakukan tanpa suffix dan `-stable` sama-sama tahap stable).
 Build/versionCode selalu +1 setiap bump (133, 134, 135, ...), tidak reset.
 
 ## Tahapan RC → Rilis, dan berapa kali naik versi
@@ -20,8 +20,8 @@ Satu siklus minor (mis. 0.12) aturannya:
 |---|---|---:|---|
 | RC awal | v0.12.0-rc | 1× | Fitur siklus ini beku, hanya bugfix |
 | RC perbaikan | v0.12.1-rc s.d. v0.12.4-rc | maks 4× | Bug dari tes HP/backtest diperbaiki |
-| Rilis stable | v0.12.0 | 1× | RC terakhir lolos checklist, tanpa blocker |
-| Hotfix stable | v0.12.1 s.d. v0.12.2 | maks 2× | Bug penting setelah rilis |
+| Rilis stable | v0.12.0-stable | 1× | RC terakhir lolos checklist, tanpa blocker |
+| Hotfix stable | v0.12.1-stable s.d. v0.12.2-stable | maks 2× | Bug penting setelah rilis |
 | Siklus berikut | v0.13.0-rc | 1× | Fitur baru berikutnya mulai |
 
 Aturan jumlahnya:
@@ -55,10 +55,10 @@ Catatan: siklus minor boleh dilewati bila fitur sudah matang lebih cepat (mis. d
 v0.11.99-beta (Build 132)
 → v0.12.0-rc (133)
 → v0.12.1-rc (134, bila ada bug)
-→ v0.12.0 (135, stable)
-→ v0.12.1 (136, hotfix bila perlu)
+→ v0.12.0-stable (135, stable)
+→ v0.12.1-stable (136, hotfix bila perlu)
 → v0.13.0-rc (137)
-→ ... → v0.19.0 → v1.0.0-rc → v1.0.0
+→ ... → v0.19.0-stable → v1.0.0-rc → v1.0.0-stable
 
 ## Aturan lain
 
@@ -68,19 +68,19 @@ v0.11.99-beta (Build 132)
 
 ## Urutan rilis detail (isi tiap siklus)
 
-Setiap siklus polanya sama: `v0.XX.0-rc` → (perbaikan maks v0.XX.4-rc) → `v0.XX.0` stable → (hotfix maks v0.XX.2) → siklus berikut. Yang membedakan tiap siklus adalah fokusnya:
+Setiap siklus polanya sama: `v0.XX.0-rc` → (perbaikan maks v0.XX.4-rc) → `v0.XX.0-stable` → (hotfix maks v0.XX.2-stable) → siklus berikut. Yang membedakan tiap siklus adalah fokusnya:
 
 | Urutan | Siklus | Fokus | Gerbang lolos ke stable |
 |---:|---|---|---|
-| 1 | v0.12.0-rc → v0.12.0 | Stabilisasi inti: hasil tes HP v0.11.99 (@BuatPrompt, interview voice), drawer/popup, login Google/email | Tes HP Ferry lolos, backtest hijau, tidak ada blocker |
-| 2 | v0.13.0-rc → v0.13.0 | NawakVoice: realtime, STT/TTS, suara konsisten, tugas suara | Tes suara di HP: cepat, tidak kaku, subtitle sinkron |
-| 3 | v0.14.0-rc → v0.14.0 | Memory & kepintaran: opt-in memory, konsolidasi, koreksi 👎, kandidat mingguan | Memory terbukti dipakai balik, backtest per-skill stabil |
-| 4 | v0.15.0-rc → v0.15.0 | Skill & menu: 16 skill + @skill, template, verifier faktual | Semua skill lolos backtest, tidak ada menu label-saja |
-| 5 | v0.16.0-rc → v0.16.0 | Media: gambar, dokumen/PDF, video (render bila provider/dana siap, kalau belum blueprint jujur) | Hasil media terverifikasi, kuota/error ditangani rapi |
-| 6 | v0.17.0-rc → v0.17.0 | Akun & keamanan: multi-account, AppLock PIN/biometrik, firestore.rules deploy, privasi | Login/logout/add-account lolos, rules terdeploy |
-| 7 | v0.18.0-rc → v0.18.0 | Polish & aksesibilitas: UI final, performa, TalkBack, font besar, safe-area | Audit aksesibilitas + tes HP layar penuh lolos |
-| 8 | v0.19.0-rc → v0.19.0 | Siap publik: Play Store signing, listing, kebijakan privasi, crash/ANR bersih | Paket Play siap unggah, checklist publik lolos |
-| 9 | v1.0.0-rc → v1.0.0 | Rilis resmi pertama | RC lolos checklist penuh, Ferry ACC rilis |
+| 1 | v0.12.0-rc → v0.12.0-stable | Stabilisasi inti: hasil tes HP v0.11.99 (@BuatPrompt, interview voice), drawer/popup, login Google/email | Tes HP Ferry lolos, backtest hijau, tidak ada blocker |
+| 2 | v0.13.0-rc → v0.13.0-stable | NawakVoice: realtime, STT/TTS, suara konsisten, tugas suara | Tes suara di HP: cepat, tidak kaku, subtitle sinkron |
+| 3 | v0.14.0-rc → v0.14.0-stable | Memory & kepintaran: opt-in memory, konsolidasi, koreksi 👎, kandidat mingguan | Memory terbukti dipakai balik, backtest per-skill stabil |
+| 4 | v0.15.0-rc → v0.15.0-stable | Skill & menu: 16 skill + @skill, template, verifier faktual | Semua skill lolos backtest, tidak ada menu label-saja |
+| 5 | v0.16.0-rc → v0.16.0-stable | Media: gambar, dokumen/PDF, video (render bila provider/dana siap, kalau belum blueprint jujur) | Hasil media terverifikasi, kuota/error ditangani rapi |
+| 6 | v0.17.0-rc → v0.17.0-stable | Akun & keamanan: multi-account, AppLock PIN/biometrik, firestore.rules deploy, privasi | Login/logout/add-account lolos, rules terdeploy |
+| 7 | v0.18.0-rc → v0.18.0-stable | Polish & aksesibilitas: UI final, performa, TalkBack, font besar, safe-area | Audit aksesibilitas + tes HP layar penuh lolos |
+| 8 | v0.19.0-rc → v0.19.0-stable | Siap publik: Play Store signing, listing, kebijakan privasi, crash/ANR bersih | Paket Play siap unggah, checklist publik lolos |
+| 9 | v1.0.0-rc → v1.0.0-stable | Rilis resmi pertama | RC lolos checklist penuh, Ferry ACC rilis |
 
 Aturan urutannya:
 - Siklus dikerjakan berurutan 0.12 → 0.19 → 1.0.0; fokus boleh ditukar urutannya dengan ACC Ferry, tapi satu siklus satu fokus.
@@ -90,7 +90,7 @@ Aturan urutannya:
 
 ## Konvensi tag, changelog, dan file versi
 
-- Tag Git memakai prefix `v`, sama persis dengan versi: `v0.12.0-rc`, `v0.12.0`, `v1.0.0`.
+- Tag Git memakai prefix `v`, sama persis dengan versi internal: `v0.12.0-rc`, `v0.12.0-stable`, `v1.0.0-stable`. Comparator updater: tahap stable (`-stable` atau tanpa suffix pada rilis lama) selalu lebih baru dari `-rc`/`-beta` siklus yang sama berapa pun patch RC-nya; antar-stable patch menentukan urutan hotfix.
 - Setiap bump dicatat di `CHANGELOG.md` sebelum tag dibuat.
 - Setiap bump menyinkronkan seluruh file versi (package.json, package-lock.json, `app/build.gradle.kts`, konstanta versi klien, README, dan metadata test) dalam satu PR rilis.
 - `versionCode`/Build wajib naik +1 pada setiap APK baru dan tidak boleh mundur atau sama, karena Android menolak update dengan versionCode yang tidak lebih besar.

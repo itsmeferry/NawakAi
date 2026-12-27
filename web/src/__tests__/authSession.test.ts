@@ -29,6 +29,7 @@ test('Firebase belum dikonfigurasi -> interim lokal, tidak mengunci pengguna', (
   assert.equal(updates.length, 1);
   assert.equal(updates[0].isAuthenticated, true);
   assert.equal(updates[0].authConfigured, false);
+  assert.equal(updates[0].emailVerified, true);
   assert.equal(updates[0].reason, 'not-configured');
 });
 
@@ -57,4 +58,13 @@ test('login lalu logout: update auth-change, berhenti setelah unsubscribe', () =
   const count = updates.length;
   fake.emit({ uid: 'user-2', emailVerified: true, email: null });
   assert.equal(updates.length, count);
+});
+
+test('akun belum verifikasi email: emailVerified false diteruskan ke gerbang', () => {
+  const fake = fakeAuth();
+  const updates: EntryAuthUpdate[] = [];
+  startFirebaseEntryAuthCheck({ auth: fake.auth, onUpdate: (u) => updates.push(u) });
+  fake.emit({ uid: 'user-unverified', emailVerified: false, email: 'baru@b.id' });
+  assert.equal(updates[updates.length - 1].isAuthenticated, true);
+  assert.equal(updates[updates.length - 1].emailVerified, false);
 });

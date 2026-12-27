@@ -21,6 +21,7 @@ import {
   issueSessionTokens,
   optionalAuth,
   requireAuth,
+  requireNonGuestAuth,
   verifyPassword,
   type AuthedRequest,
 } from './auth.ts';
@@ -335,7 +336,7 @@ export function createBffRouter(): express.Router {
     });
   });
 
-  router.get('/diagnostics/llm', (_req, res) => {
+  router.get('/diagnostics/llm', requireNonGuestAuth, (_req, res) => {
     const llmDiag = getLlmDiagnostics();
     res.json({
       ok: true,
@@ -2036,7 +2037,7 @@ export function createBffRouter(): express.Router {
     res.json({ notifications: listNotificationHistory(userId) });
   });
 
-  router.get('/security/audit', optionalAuth, (_req, res) => {
+  router.get('/security/audit', requireNonGuestAuth, (_req, res) => {
     res.json(runSecurityAudit());
   });
 

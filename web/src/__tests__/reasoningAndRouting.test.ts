@@ -309,6 +309,18 @@ describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', (
     assert.equal(compareSemVer('0.12.0', '0.12.0'), 0);
   });
 
+  it('updater: suffix -stable adalah tahap stable internal', () => {
+    // Suffix resmi mulai bump stable/hotfix berikutnya (v0.12.2-stable).
+    assert.ok(compareSemVer('0.12.0-stable', '0.12.4-rc') > 0);
+    assert.ok(compareSemVer('0.12.2-stable', '0.12.1') > 0);
+    assert.ok(compareSemVer('0.12.2-stable', '0.12.1-stable') > 0);
+    assert.ok(compareSemVer('0.12.1-stable', '0.12.2-stable') < 0);
+    assert.ok(compareSemVer('0.12.4-rc', '0.12.0-stable') < 0);
+    assert.ok(compareSemVer('0.13.0-rc', '0.12.2-stable') > 0);
+    assert.ok(compareSemVer('0.12.0-stable', '0.11.99-beta') > 0);
+    assert.equal(compareSemVer('0.12.1-stable', '0.12.1'), 0);
+  });
+
   it('supports images, videos, and voice routes alongside live voice settings types', () => {
     const creativeRoutes: RouteId[] = ['images', 'videos', 'voice'];
     assert.deepEqual(creativeRoutes, ['images', 'videos', 'voice']);

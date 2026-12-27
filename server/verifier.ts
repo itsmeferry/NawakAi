@@ -427,7 +427,13 @@ export function finalizeChatOutput(params: {
   const filtered: VerifierResult = {
     approved: !issues.some((issue) => issue.severity === 'error'),
     status: issues.some((issue) => issue.severity === 'error') ? 'rejected' : 'approved',
-    notes: issues.length > 0 ? issues.map((issue) => issue.message) : result.notes,
+    // Catatan hanya dari isu yang tersisa sesudah filter: isu yang
+    // difilter (mis. output_too_short pada jawaban pendek sah) tidak
+    // boleh muncul sebagai catatan pada hasil approved.
+    notes:
+      issues.length > 0
+        ? issues.map((issue) => issue.message)
+        : ['Validasi keamanan & kelengkapan output lolos QA Reviewer.'],
     issues,
   };
   const finalized = finalizeVerifiedOutput(params.output, filtered);

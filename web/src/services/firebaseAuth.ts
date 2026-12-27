@@ -207,6 +207,11 @@ export async function signInWithEmailFirebase(
 
   try {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+    if (!cred.user.emailVerified) {
+      // Gerbang masuk menahan akun belum terverifikasi di Login; kirim
+      // ulang tautannya di sini supaya tidak terkunci bila email lama hilang.
+      await sendEmailVerification(cred.user).catch(() => {});
+    }
     const { profile, isNew } = await ensureUserProfile(db, auth, cred.user);
     const isDeveloperClaim = await readDeveloperClaim(cred.user, false);
     return {

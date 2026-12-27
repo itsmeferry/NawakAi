@@ -710,7 +710,11 @@ class NawakSystemPlugin : Plugin() {
 
         val posted = postNotification(
             id = id,
-            channelId = CHANNEL_LIVE_UPDATES,
+            // Notifikasi sistem HP saja (tanpa notifbar di dalam app):
+            // progres berjalan senyap di channel live, hasil akhir
+            // (selesai/gagal/menunggu persetujuan) lewat channel alert
+            // IMPORTANCE_DEFAULT supaya benar-benar terlihat di HP.
+            channelId = if (done) CHANNEL_TASK_ALERTS else CHANNEL_LIVE_UPDATES,
             title = title,
             body = body,
             progress = progress,
@@ -1212,7 +1216,15 @@ class NawakSystemPlugin : Plugin() {
             description = "Notifikasi rilis baru dan progres unduhan APK NawakAi"
             setSound(null, null)
         }
+        val taskAlertsChannel = NotificationChannel(
+            CHANNEL_TASK_ALERTS,
+            "Status Tugas NawakAgent",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Tugas NawakAgent selesai, gagal, atau menunggu persetujuan"
+        }
         manager.createNotificationChannel(liveChannel)
+        manager.createNotificationChannel(taskAlertsChannel)
         manager.createNotificationChannel(bubbleChannel)
         manager.createNotificationChannel(updatesChannel)
     }
@@ -1539,6 +1551,7 @@ class NawakSystemPlugin : Plugin() {
 
     companion object {
         private const val CHANNEL_LIVE_UPDATES = "nawak_live_updates"
+        private const val CHANNEL_TASK_ALERTS = "nawak_task_alerts"
         private const val CHANNEL_BUBBLES = "nawak_chat_bubbles"
         private const val CHANNEL_APP_UPDATES = "nawak_app_updates"
         private const val BUBBLE_NOTIFICATION_ID = 4200

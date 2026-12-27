@@ -19,6 +19,12 @@ export interface EntryState {
   isAuthResolved: boolean;
   /** Sesi pengguna valid. */
   isAuthenticated: boolean;
+  /**
+   * Email akun terverifikasi. Hanya `false` eksplisit (akun Firebase
+   * email/password yang belum klik tautan verifikasi) yang menahan di
+   * Login; undefined = mode interim lokal / pemanggil lama, tidak ditahan.
+   */
+  emailVerified?: boolean;
   /** Setup awal akun sudah selesai (sumber profil Firestore). */
   onboardingCompleted: boolean;
   /**
@@ -48,6 +54,7 @@ export const INITIAL_ENTRY_STATE: Pick<
 export function resolveEntryDestination(state: EntryState): EntryDestination {
   if (!state.splashDone || !state.isAuthResolved) return 'splash';
   if (!state.isAuthenticated) return 'login';
+  if (state.emailVerified === false) return 'login';
   if (state.isReplayOnboarding) return 'onboarding';
   if (!state.onboardingCompleted) return 'onboarding';
   return 'beranda';

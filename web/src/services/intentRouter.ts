@@ -627,14 +627,21 @@ export function compareSemVer(candidate: string, current: string): number {
   if (a.major !== b.major) return a.major - b.major;
   if (a.minor !== b.minor) return a.minor - b.minor;
   // Skema NawakAi (VERSIONING.md): patch naik selama RC satu siklus
-  // (0.12.0-rc … 0.12.4-rc, Build 133–137), lalu stable membuang suffix
-  // menjadi 0.12.0 (Build 138). Jadi dalam minor yang sama stable selalu
+  // (0.12.0-rc … 0.12.4-rc, Build 133–137), lalu stable menjadi
+  // 0.12.0-stable (suffix -stable resmi mulai bump stable/hotfix
+  // berikutnya; rilis lama tanpa suffix seperti 0.12.0/0.12.1 tetap
+  // tahap stable). Jadi dalam minor yang sama tahap stable selalu
   // lebih baru dari beta/rc berapa pun patch-nya — patch tidak boleh
-  // dibandingkan sebelum tahap, kalau tidak 0.12.0 kalah dari 0.12.4-rc
-  // dan updater tidak pernah memicu update ke stable.
-  if (!a.pre && b.pre) return 1;
-  if (a.pre && !b.pre) return -1;
+  // dibandingkan sebelum tahap, kalau tidak 0.12.0-stable kalah dari
+  // 0.12.4-rc dan updater tidak pernah memicu update ke stable.
+  // Antar-stable patch yang menentukan (hotfix 0.12.2-stable >
+  // 0.12.1-stable > 0.12.0-stable); antar-prerelease patch lalu nama
+  // tahap (rc > beta pada patch sama).
+  const stageRank = (pre: string) => (pre === '' || pre === 'stable' ? 2 : pre === 'rc' ? 1 : 0);
+  const rankDiff = stageRank(a.pre) - stageRank(b.pre);
+  if (rankDiff !== 0) return rankDiff;
   if (a.patch !== b.patch) return a.patch - b.patch;
+  if (stageRank(a.pre) === 2) return 0; // -stable == tanpa suffix (rilis lama)
   return a.pre.localeCompare(b.pre);
 }
 
