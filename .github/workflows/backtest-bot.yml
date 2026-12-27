@@ -2,8 +2,8 @@ name: NawakAi Automated Backtest Bot
 
 on:
   schedule:
-    # 08:00 WIB (UTC+7) = 01:00 UTC setiap hari
-    - cron: "0 1 * * *"
+    # 08:07 WIB (UTC+7) = 01:07 UTC setiap hari
+    - cron: "7 1 * * *"
   workflow_dispatch:
     inputs:
       sample_size:
