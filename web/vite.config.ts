@@ -17,7 +17,6 @@ export default defineConfig(() => {
           'apple-touch-icon.png',
           'icon-192.png',
           'icon-512.png',
-          'nawakvoice-orb.png',
           'offline.html',
         ],
         manifest: {
@@ -59,7 +58,13 @@ export default defineConfig(() => {
           skipWaiting: true,
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,webp,json,woff,woff2}'],
-          globIgnores: ['**/assets/aistudio/**'],
+          globIgnores: [
+            '**/assets/aistudio/**',
+            // PNG pack mata = sumber resmi Ferry, runtime memakai WebP;
+            // jangan ikut precache (file tetap di lokasi resmi).
+            '**/assets/nawakai/eyes/png-*/**',
+            '**/assets/nawakai/eyes/preview_sheet.png',
+          ],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/__/, /^\/offline\.html$/],
           runtimeCaching: [

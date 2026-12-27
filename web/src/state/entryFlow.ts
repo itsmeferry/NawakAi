@@ -3,8 +3,8 @@
  *
  * Urutan resmi: Splash -> Login -> Onboarding -> Beranda.
  * Modul ini murni (tanpa React/storage) supaya matriks plan bisa diuji
- * unit. State-nya dipegang AppContext; sumber auth Supabase menyusul
- * di item 2, layar Login di item 4.
+ * unit. State-nya dipegang AppContext; sumber auth Firebase,
+ * layar Login sesudah splash bila belum login.
  */
 
 export type EntryDestination = 'splash' | 'login' | 'onboarding' | 'beranda';
@@ -19,7 +19,7 @@ export interface EntryState {
   isAuthResolved: boolean;
   /** Sesi pengguna valid. */
   isAuthenticated: boolean;
-  /** Setup awal akun sudah selesai (sumber Supabase menyusul item 3). */
+  /** Setup awal akun sudah selesai (sumber profil Firestore). */
   onboardingCompleted: boolean;
   /**
    * Mode "Ulangi Pengenalan" dari Pengaturan (memory-only).

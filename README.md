@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/public/pwa-512x512.png" alt="Logo resmi NawakAi" width="112" />
+  <img src="web/public/icon-512.png" alt="Logo resmi NawakAi" width="112" />
 </p>
 
 <p align="center">

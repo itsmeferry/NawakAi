@@ -1,6 +1,6 @@
 /* Onboarding NawakAi — port persis preview ACC Ferry 2026-12-25
    (zip onboarding-nawakai-final). CSS preview di-scope .nawak-ob;
-   kartu warna memakai PaletteSelectionCards (CSS global langkah 2). */
+   kartu warna memakai PersonalizationView. */
 .nawak-ob{--bg1:#2B060E;--bg2:#6E0F22;--bg3:#9E1B32;--accent:#FF8FAB;--on:#2B060E;--spring:cubic-bezier(.34,1.45,.4,1);--emph:cubic-bezier(.2,0,0,1);
  font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#fff;overflow:hidden;position:relative;
  height:100%;min-height:100dvh;display:flex;flex-direction:column;

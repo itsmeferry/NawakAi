@@ -1,6 +1,6 @@
 /**
  * Sinkronisasi onboardingCompleted (checklist entry-flow item 3).
- * Sumber kebenaran: profil Supabase. Cache localStorage per userId
+ * Sumber kebenaran: profil Firestore (Firebase). Cache localStorage per userId
  * untuk cold start/offline. Server true menang atas cache false.
  * Selesai setup: cache langsung + kirim server; gagal/offline masuk
  * antrean retry per userId. Logout hanya menghapus cache sesi —

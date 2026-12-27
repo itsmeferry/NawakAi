@@ -28,15 +28,6 @@ export type VoiceEyeExpression =
   | 'excited'
   | 'shy';
 
-export interface EyeShapeSpec {
-  sx: number;
-  sy: number;
-  rot: number;
-  ty?: number;
-  lid?: number;
-}
-
-/** Koleksi lengkap 27 file WebP mata transparan — lokasi resmi tunggal /assets/nawakai/eyes/webp-white/ */
 export const NAWAK_EYE_ASSETS = [
   '01_happy_squish.webp',
   '02_curious_lean.webp',
@@ -184,17 +175,6 @@ export const VOICE_PALETTES: readonly VoicePaletteId[] = [
   'burgundy',
 ] as const;
 
-export const VOICE_PALETTE_META: Record<
-  VoicePaletteId,
-  { id: VoicePaletteId; label: string; descId: string; descEn: string }
-> = {
-  ungu: { id: 'ungu', label: 'Ungu', descId: 'Bawaan v14', descEn: 'Default v14' },
-  samudra: { id: 'samudra', label: 'Samudra', descId: 'Biru tenang', descEn: 'Calm ocean' },
-  hijau: { id: 'hijau', label: 'Hijau', descId: 'Teduh alami', descEn: 'Fresh teal' },
-  terracotta: { id: 'terracotta', label: 'Terracotta', descId: 'Hangat senja', descEn: 'Warm clay' },
-  burgundy: { id: 'burgundy', label: 'Burgundi', descId: 'Deep wine elegan', descEn: 'Deep burgundy' },
-};
-
 /**
  * Selalu menurunkan palet NawakVoice 100% dari tema umum aktif (Pengaturan Umum -> Personalisasi & Tema).
  * Argumen pertama dipertahankan opsional untuk kompatibilitas mundur, namun tidak lagi meng-override tema aktif.
@@ -286,20 +266,6 @@ export const VOICE_THINKING_SCALES: Record<VoiceThinkingLevel, number> = {
   high: 1.08,
 };
 
-export const VOICE_THINKING_MS: Record<VoiceThinkingLevel, number> = {
-  minimal: 650,
-  low: 1500,
-  medium: 2800,
-  high: 4600,
-};
-
-export const VOICE_IDLE_LEVEL_SQUINT: Record<VoiceThinkingLevel, number> = {
-  minimal: 1,
-  low: 0.97,
-  medium: 0.9,
-  high: 0.8,
-};
-
 export const VOICE_SPEAK_BOUNCE_BY_LEVEL: Record<VoiceThinkingLevel, number> = {
   minimal: 0.65,
   low: 0.9,
@@ -312,125 +278,6 @@ export const VOICE_DART_MS_BY_LEVEL: Record<VoiceThinkingLevel, number> = {
   low: 760,
   medium: 600,
   high: 380,
-};
-
-/** Baseline bentuk mata idle per Gaya Bicara (Mockup v14 exact values). */
-export const GAYA_BASE_SHAPES: Record<VoicePersonaId, [EyeShapeSpec, EyeShapeSpec]> = {
-  santai: [
-    { sx: 1, sy: 1, rot: 0, ty: 0, lid: 0 },
-    { sx: 1, sy: 1, rot: 0, ty: 0, lid: 0 },
-  ],
-  fokus: [
-    { sx: 1.16, sy: 0.62, rot: 5, ty: 0, lid: 0.4 },
-    { sx: 1.16, sy: 0.62, rot: -5, ty: 0, lid: 0.4 },
-  ],
-  malam: [
-    { sx: 1.24, sy: 0.52, rot: -2, ty: 0, lid: 0.46 },
-    { sx: 1.24, sy: 0.52, rot: 2, ty: 0, lid: 0.46 },
-  ],
-};
-
-/** Ekspresi mata listening per Thinking Level (Mockup v14 exact values). */
-export const VOICE_LISTENING_BY_LEVEL: Record<VoiceThinkingLevel, [EyeShapeSpec, EyeShapeSpec]> = {
-  minimal: [
-    { sx: 1.02, sy: 1.04, rot: -2, ty: 0, lid: 0 },
-    { sx: 1.02, sy: 1.04, rot: 2, ty: 0, lid: 0 },
-  ],
-  low: [
-    { sx: 1.02, sy: 1.12, rot: -11, ty: 4, lid: 0 },
-    { sx: 0.84, sy: 0.6, rot: 8, ty: -7, lid: 0 },
-  ],
-  medium: [
-    { sx: 1.04, sy: 0.95, rot: -6, ty: 2, lid: 0 },
-    { sx: 0.9, sy: 0.74, rot: 7, ty: -4, lid: 0 },
-  ],
-  high: [
-    { sx: 1.14, sy: 0.52, rot: 6, ty: 0, lid: 0.36 },
-    { sx: 1.14, sy: 0.52, rot: -6, ty: 0, lid: 0.36 },
-  ],
-};
-
-export const VOICE_EXPR_DEFS: Record<
-  VoiceEyeExpression,
-  { shape: [EyeShapeSpec, EyeShapeSpec]; arc: 0 | 1 }
-> = {
-  proud: {
-    shape: [
-      { sx: 1, sy: 1, rot: 0, ty: 0, lid: 0 },
-      { sx: 1, sy: 1, rot: 0, ty: 0, lid: 0 },
-    ],
-    arc: 0,
-  },
-  happy: {
-    shape: [
-      { sx: 1.02, sy: 0.92, rot: -2, ty: 0, lid: 0 },
-      { sx: 1.02, sy: 0.92, rot: 2, ty: 0, lid: 0 },
-    ],
-    arc: 1,
-  },
-  blissful: {
-    shape: [
-      { sx: 1.04, sy: 0.9, rot: -2, ty: 0, lid: 0 },
-      { sx: 1.04, sy: 0.9, rot: 2, ty: 0, lid: 0 },
-    ],
-    arc: 1,
-  },
-  curious: {
-    shape: [
-      { sx: 1.02, sy: 1.12, rot: -11, ty: 4, lid: 0 },
-      { sx: 0.84, sy: 0.6, rot: 8, ty: -7, lid: 0 },
-    ],
-    arc: 0,
-  },
-  deepThinking: {
-    shape: [
-      { sx: 1.28, sy: 0.3, rot: -6, ty: 6, lid: 0 },
-      { sx: 0.94, sy: 0.76, rot: 10, ty: -6, lid: 0 },
-    ],
-    arc: 0,
-  },
-  focused: {
-    shape: [
-      { sx: 1.16, sy: 0.46, rot: 7, ty: 0, lid: 0.42 },
-      { sx: 1.16, sy: 0.46, rot: -7, ty: 0, lid: 0.42 },
-    ],
-    arc: 0,
-  },
-  cozy: {
-    shape: [
-      { sx: 1.24, sy: 0.52, rot: -2, ty: 0, lid: 0.46 },
-      { sx: 1.24, sy: 0.52, rot: 2, ty: 0, lid: 0.46 },
-    ],
-    arc: 0,
-  },
-  surprised: {
-    shape: [
-      { sx: 1.08, sy: 1.14, rot: -2, ty: 0, lid: 0 },
-      { sx: 1.08, sy: 1.14, rot: 2, ty: 0, lid: 0 },
-    ],
-    arc: 0,
-  },
-  aha: {
-    shape: [
-      { sx: 1.08, sy: 1.14, rot: -2, ty: 0, lid: 0 },
-      { sx: 1.08, sy: 1.14, rot: 2, ty: 0, lid: 0 },
-    ],
-    arc: 0,
-  },
-  excited: {
-    shape: [
-      { sx: 1.1, sy: 1.12, rot: -3, ty: 0, lid: 0 },
-      { sx: 1.1, sy: 1.12, rot: 3, ty: 0, lid: 0 },
-    ],
-    arc: 1,
-  },
-  shy: {
-    shape: [
-      { sx: 1.08, sy: 0.85, rot: -4, ty: 0, lid: 0 },
-      { sx: 1.08, sy: 0.85, rot: 4, ty: 0, lid: 0 },
-    ],
-    arc: 1,
-  },
 };
 
 export const THINKING_DESCRIPTIONS: Record<VoiceThinkingLevel, { title: string; body: string }> = {

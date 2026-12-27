@@ -24,7 +24,7 @@ import { computeCoverCropRect } from '../utils/mediaIntent';
 import { DEFAULT_IMAGE_SUBJECT_OPTIONS } from '../data/creativeTemplates';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
-import { GAYA_BASE_SHAPES, INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
+import { INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, thinkingChain, voiceGreeting } from '../services/voiceExpression';
 import { MATERIAL_YOU_WALLPAPER_SEEDS, OFFICIAL_NAWAKAI_COLOR_THEMES, OFFICIAL_V4_COLOR_THEMES, resolvePaletteTheme } from '../theme/tokens';
 import { VOICE_COMBOS_CLIENT, voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
 import { detectVoiceTask } from '../services/voiceTaskEngine';
@@ -1830,8 +1830,6 @@ describe('NawakVoice Mockup v14 parity', () => {
     assert.equal(resolveVoicePalette('terracotta', 'sky'), 'samudra');
     assert.equal(resolveVoicePalette('ungu', 'burgundy'), 'burgundy');
     assert.deepEqual(VOICE_THINKING_SCALES, { minimal: 0.82, low: 0.92, medium: 1.0, high: 1.08 });
-    assert.equal(GAYA_BASE_SHAPES.fokus[0].lid, 0.4);
-    assert.equal(GAYA_BASE_SHAPES.malam[0].lid, 0.46);
   });
 
   it('chunks subtitles max 7 words with orphan rebalancing', () => {
@@ -1973,3 +1971,4 @@ describe('NawakVoice task execution detection', () => {
     assert.equal(detectVoiceTask('hapus semua data riwayat')?.kind, 'destructive_confirm');
   });
 });
+

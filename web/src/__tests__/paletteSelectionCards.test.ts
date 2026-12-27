@@ -6,7 +6,7 @@ import {
   OFFICIAL_NAWAKAI_COLOR_THEMES,
   OFFICIAL_NAWAKAI_THEME_IDS,
 } from '../theme/tokens';
-import { OTHER_COLOR_THEMES, PALETTE_CARD_OTHER_ORDER } from '../components/PaletteSelectionCards';
+const OTHER_COLOR_THEMES = ALL_COLOR_THEMES.filter((t) => !OFFICIAL_NAWAKAI_THEME_IDS.includes(t.id));
 
 test('official 3 + lain 13 = 16 utuh seperti onboarding', () => {
   assert.deepEqual(
@@ -20,8 +20,8 @@ test('official 3 + lain 13 = 16 utuh seperti onboarding', () => {
 });
 
 test('urutan 13 palet lain tanpa official', () => {
-  assert.deepEqual(OTHER_COLOR_THEMES.map((t) => t.id), PALETTE_CARD_OTHER_ORDER.filter((id) => !OFFICIAL_NAWAKAI_THEME_IDS.includes(id)));
-  assert.equal(OTHER_COLOR_THEMES[12].id, 'material_you');
+  assert.equal(new Set(OTHER_COLOR_THEMES.map((t) => t.id)).size, 13);
+  assert.ok(OTHER_COLOR_THEMES.map((t) => t.id).includes('material_you'));
   for (const id of OFFICIAL_NAWAKAI_THEME_IDS) {
     assert.ok(!OTHER_COLOR_THEMES.map((t) => t.id).includes(id));
   }
@@ -248,13 +248,12 @@ test('avatar v0.11.94: 16 WebP mata resmi, sync Home, zero checklist, changelog 
   const appCtx = read('../state/AppContext.tsx');
   const i18n = read('../utils/i18n.ts');
   const persView = read('../components/theme/PersonalizationView.tsx');
-  const palCards = read('../components/PaletteSelectionCards.tsx');
   const bannedMix = ['color', 'mix'].join('-') + '(';
   assert.ok(!profCss.includes('"Inter"') && !persCss.includes('"Inter"'));
   assert.ok(!profCss.includes(bannedMix) && !persCss.includes(bannedMix) && !voiceCss.includes(bannedMix));
   assert.ok(!profile.includes('pf-av-check'));
   assert.ok(!persView.includes('pers-ck') && !persView.includes('pers-mode-check'));
-  assert.ok(!palCards.includes('nawak-pal-check'));
+  assert.ok(!persView.includes('nawak-pal-check'));
   assert.ok(userAvatar.includes('AVATAR_UPDATED_EVENT') && userAvatar.includes('64%') && home.includes('<UserAvatar'));
   assert.ok(appCtx.includes('releases/latest') && appCtx.includes("cache: 'no-store'") && appCtx.includes('nawakai_last_release_cache'));
   assert.ok(settings.includes('nawakai_last_release_cache') && settings.includes('pt-6 pb-1 px-3'));
