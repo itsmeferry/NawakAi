@@ -4,6 +4,7 @@ import type {
   ExecutionMode,
   RoutingDestination,
   SharedTask,
+  TaskRetryPayload,
   TaskStatus,
 } from '../types/nawakai';
 
@@ -119,6 +120,7 @@ export function createAgentTask(params: {
   approvalReason?: string;
   initialStage?: AgentRole;
   initialAction?: string;
+  retryPayload?: TaskRetryPayload;
 }): SharedTask {
   const waiting = Boolean(params.requiresApproval);
   const stage = params.initialStage ?? 'Intent Analyst';
@@ -153,6 +155,7 @@ export function createAgentTask(params: {
     currentStage: stage,
     conversationId: params.conversationId,
     projectId: params.projectId,
+    retryPayload: params.retryPayload,
   };
 }
 
@@ -209,4 +212,26 @@ export function applyAgentTaskEvent(task: SharedTask, event: AgentTaskEvent): Sh
     projectId: event.projectId ?? task.projectId,
     artifactId: event.artifactId ?? task.artifactId,
   };
+}
+
+/**
+ * Rekonsiliasi saat aplikasi dibuka: tugas Queued/Planning/Running dari
+ * sesi lama tidak punya eksekusi hidup lagi, jadi tandai Failed terminal
+ * (bisa dijalankan ulang) — bukan Running selamanya. Waiting for approval
+ * tetap hidup karena masih bisa disetujui pengguna.
+ */
+export function reconcileStaleTasks(tasks: SharedTask[]): SharedTask[] {
+  return tasks.map((task) => {
+    if (task.status !== 'Queued' && task.status !== 'Planning' && task.status !== 'Running') return task;
+    return {
+      ...task,
+      status: 'Failed' as const,
+      updatedAt: nowLabel(),
+      errorMessage: 'Eksekusi terputus saat aplikasi ditutup. Jalankan ulang untuk mencoba lagi.',
+      agentTimeline: [
+        ...task.agentTimeline.map((a) => a.state === 'active' ? { ...a, state: 'done' as const } : a),
+        { id: `ag-${task.id}-${task.agentTimeline.length}`, agent: task.currentStage ?? 'Orchestrator', action: 'Sesi sebelumnya berakhir sebelum tugas selesai; tugas ditandai gagal agar bisa dijalankan ulang.', timestamp: nowLabel(), state: 'error' as const },
+      ],
+    };
+  });
 }

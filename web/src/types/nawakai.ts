@@ -301,6 +301,7 @@ export interface ChatMessage {
   referenceThumbnailUrl?: string;
   mediaAspectRatio?: string;
   mediaOutputFormat?: string;
+  activeSkillId?: string | null;
   cinematicPromptCard?: CinematicPromptCardData;
   codeBlock?: {
     language: string;
@@ -511,6 +512,14 @@ export interface AgentTimelineEntry {
   state: 'done' | 'active' | 'waiting' | 'error';
 }
 
+export interface TaskRetryPayload {
+  attachments?: AttachmentItem[];
+  history?: { role: 'user' | 'assistant'; content: string }[];
+  activeSkillId?: string | null;
+  aspectRatio?: string;
+  outputFormat?: string;
+}
+
 export interface SharedTask {
   id: string;
   title: string;
@@ -535,6 +544,8 @@ export interface SharedTask {
   currentStage?: AgentRole;
   toolMode?: ComposerToolMode;
   errorMessage?: string;
+  /** Payload eksekusi asli agar approve/retry setara kiriman pertama. */
+  retryPayload?: TaskRetryPayload;
 }
 
 export type SkillCategory =
