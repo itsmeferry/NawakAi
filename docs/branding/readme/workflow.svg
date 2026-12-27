@@ -1,113 +1,244 @@
-<svg viewBox="0 0 880 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram workflow agentic NawakAi">
-          <defs>
-            <linearGradient id="wfBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#190A10" />
-              <stop offset="100%" stop-color="#11080B" />
-            </linearGradient>
-            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M1 1l8 4-8 4z" fill="#FFB2BE" />
-            </marker>
-          </defs>
-          <rect width="880" height="390" rx="18" fill="url(#wfBg)" />
+<svg viewBox="0 0 1560 896" width="1560" height="896" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M0.5 1.2L8.8 5L0.5 8.8L2.5 5Z" fill="#F4CDD5" />
+    </marker>
+    <marker id="arr-dash" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M0.5 1.2L8.8 5L0.5 8.8L2.5 5Z" fill="#E8A8B6" />
+    </marker>
+  </defs>
 
-          <text x="28" y="30" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#FFB2BE" letter-spacing="1.4" opacity="0.92">WORKFLOW AGENTIC · DARI TUJUAN HINGGA HASIL TERVALIDASI</text>
+  <!-- Solid Official Deep Burgundy Background -->
+  <rect width="1560" height="896" rx="22" fill="#16050B" />
 
-          <!-- COL 1: INPUT -->
-          <rect x="24" y="128" width="132" height="106" rx="16" fill="#2A0E16" />
-          <circle cx="90" cy="156" r="14" fill="#6E0F22" />
-          <path d="M84 156h12M90 150v12" stroke="#FFB2BE" stroke-width="2.2" stroke-linecap="round" />
-          <text x="90" y="188" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Input Tujuan</text>
-          <text x="90" y="206" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.5" fill="#D2BFC5">Teks · File · Suara</text>
-          <text x="90" y="220" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#A08B92">atau @Skill</text>
+  <!-- Header -->
+  <text x="36" y="54" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="23" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">WORKFLOW NAWAKAI &#x00B7; SATU ALUR, SATU PINTU BFF</text>
+  <text x="36" y="79" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13.5" font-weight="500" fill="#D8B9C1">v0.12.3-rc &#x2014; Satu Nawak, Sejuta Solusi. Baca kiri &#x203A; kanan; semua eksekusi lewat BFF.</text>
 
-          <!-- Arrow 1 -> 2 -->
-          <line x1="156" y1="181" x2="184" y2="181" stroke="#FFB2BE" stroke-width="2" marker-end="url(#arr)" opacity="0.88" />
+  <!-- Column Eyebrows -->
+  <text x="36" y="106" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700" fill="#FFB2BE" letter-spacing="1.2">1 &#x00B7; PERMUKAAN</text>
+  <text x="326" y="106" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700" fill="#FFB2BE" letter-spacing="1.2">2 &#x00B7; NAWAKAGENT</text>
+  <text x="636" y="106" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700" fill="#FFB2BE" letter-spacing="1.2">3 &#x00B7; BFF &#x00B7; SATU PINTU</text>
+  <text x="946" y="106" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700" fill="#FFB2BE" letter-spacing="1.2">4 &#x00B7; CABANG EKSEKUSI</text>
+  <text x="1276" y="106" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700" fill="#FFB2BE" letter-spacing="1.2">5 &#x00B7; QA &amp; HASIL</text>
 
-          <!-- COL 2: AGENTIC ORCHESTRATOR -->
-          <rect x="188" y="96" width="166" height="170" rx="16" fill="#6E0F22" />
-          <rect x="210" y="112" width="122" height="20" rx="10" fill="#3A0712" />
-          <text x="271" y="125.5" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.3" font-weight="700" fill="#FFB2BE" letter-spacing="0.6">AGENTIC ORCHESTRATOR</text>
-          <text x="271" y="156" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">Intent &amp; Context</text>
-          <text x="271" y="174" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">Analysis</text>
-          <line x1="212" y1="190" x2="330" y2="190" stroke="#FFB2BE" stroke-width="1" opacity="0.3" />
-          <text x="271" y="209" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.2" fill="#FFD6DC">Klasifikasi kompleksitas</text>
-          <text x="271" y="224" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.2" fill="#FFD6DC">Pilih agen &amp; Skills berizin</text>
-          <text x="271" y="244" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.5" fill="#FFB2BE" opacity="0.9">Klarifikasi jika belum jelas</text>
+  <!-- ==================== CONNECTORS (100% unobstructed & clearly separated) ==================== -->
+  <!-- Col 1 -> Col 2 -->
+  <path d="M246 194 H286 V264 H322" fill="none" stroke="#F4CDD5" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arr)" />
+  <path d="M246 382 H322" fill="none" stroke="#F4CDD5" stroke-width="1.7" marker-end="url(#arr)" />
+  <path d="M246 570 H286 V500 H322" fill="none" stroke="#F4CDD5" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arr)" />
 
-          <!-- Branch arrows from COL 2 -> COL 3 -->
-          <path d="M354 126 C374 126, 374 74, 394 74" fill="none" stroke="#FFB2BE" stroke-width="1.8" marker-end="url(#arr)" opacity="0.7" />
-          <path d="M354 156 L394 138" fill="none" stroke="#FFB2BE" stroke-width="1.8" marker-end="url(#arr)" opacity="0.88" />
-          <path d="M354 206 L394 210" fill="none" stroke="#FFB2BE" stroke-width="1.8" marker-end="url(#arr)" opacity="0.88" />
-          <path d="M354 238 C374 238, 374 276, 394 276" fill="none" stroke="#FFB2BE" stroke-width="1.8" marker-end="url(#arr)" opacity="0.7" />
+  <!-- Col 2 -> Col 3 -->
+  <path d="M556 382 H632" fill="none" stroke="#F4CDD5" stroke-width="1.8" marker-end="url(#arr)" />
 
-          <!-- COL 3: 4 JALUR EKSEKUSI -->
-          <!-- Tier 0 -->
-          <rect x="398" y="48" width="212" height="50" rx="13" fill="#221217" />
-          <rect x="410" y="61" width="46" height="24" rx="8" fill="#3A0712" />
-          <text x="433" y="76.5" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.2" font-weight="700" fill="#FFB2BE">TIER 0</text>
-          <text x="466" y="71" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" font-weight="700" fill="#FFFFFF">Balasan Instan</text>
-          <text x="466" y="86" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#C4B0B6">“hai”, “hi”, “halo” · tanpa timeline</text>
+  <!-- Col 3 -> Col 4 -->
+  <path d="M866 264 H906 V194 H942" fill="none" stroke="#F4CDD5" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arr)" />
+  <path d="M866 382 H942" fill="none" stroke="#F4CDD5" stroke-width="1.7" marker-end="url(#arr)" />
+  <path d="M866 500 H906 V570 H942" fill="none" stroke="#F4CDD5" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arr)" />
 
-          <!-- NawakNgobrol -->
-          <rect x="398" y="108" width="212" height="62" rx="13" fill="#2C1018" />
-          <circle cx="418" cy="139" r="9" fill="#6E0F22" />
-          <text x="435" y="130" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">NawakNgobrol (Ringan)</text>
-          <text x="435" y="145" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#D4C0C6">Skills &amp; tools berizin → Riset,</text>
-          <text x="435" y="159" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#D4C0C6">dokumen, gambar &amp; video</text>
+  <!-- Col 4 -> Col 5 (Verifier) — 3 separate clean vertical lanes, zero overlap -->
+  <path d="M1180 172 H1272" fill="none" stroke="#F4CDD5" stroke-width="1.7" marker-end="url(#arr)" />
+  <path d="M1180 382 H1220 V198 H1272" fill="none" stroke="#F4CDD5" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arr)" />
+  <path d="M1180 570 H1244 V224 H1272" fill="none" stroke="#F4CDD5" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arr)" />
 
-          <!-- NawakStudio -->
-          <rect x="398" y="180" width="212" height="64" rx="13" fill="#34111B" />
-          <circle cx="418" cy="212" r="9" fill="#8E1D34" />
-          <text x="435" y="202" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">NawakStudio (Kompleks)</text>
-          <text x="435" y="217" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#D4C0C6">Plan &amp; workspace terisolasi →</text>
-          <text x="435" y="231" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#D4C0C6">Agen spesialis · Build &amp; Test</text>
+  <!-- Verifier -> Selesai & Artefak (clear 32px vertical drop) -->
+  <path d="M1392 272 V300" fill="none" stroke="#F4CDD5" stroke-width="1.8" marker-end="url(#arr)" />
 
-          <!-- NawakVoice -->
-          <rect x="398" y="254" width="212" height="48" rx="13" fill="#261017" />
-          <circle cx="418" cy="278" r="9" fill="#5A1222" />
-          <text x="435" y="275" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" font-weight="700" fill="#FFFFFF">NawakVoice (Suara)</text>
-          <text x="435" y="290" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#D4C0C6">Meneruskan ke Ngobrol / Studio</text>
+  <!-- Loop Revisi (unbroken dashed line around right & bottom, pill sits BELOW it) -->
+  <path d="M1508 382 H1534 V694 H441 V652" fill="none" stroke="#E8A8B6" stroke-width="1.6" stroke-dasharray="7 5" stroke-linejoin="round" marker-end="url(#arr-dash)" />
 
-          <!-- Merge arrows COL 3 -> COL 4 -->
-          <path d="M610 139 L642 152" fill="none" stroke="#FFB2BE" stroke-width="1.8" marker-end="url(#arr)" opacity="0.85" />
-          <path d="M610 212 L642 184" fill="none" stroke="#FFB2BE" stroke-width="1.8" marker-end="url(#arr)" opacity="0.85" />
-          <path d="M610 278 C628 278, 626 206, 642 198" fill="none" stroke="#FFB2BE" stroke-width="1.8" marker-end="url(#arr)" opacity="0.65" />
+  <!-- ==================== COLUMN 1: PERMUKAAN ==================== -->
+  <rect x="36" y="116" width="210" height="156" rx="18" fill="#2A0B16" />
+  <circle cx="222" cy="142" r="5" fill="#2DD483" />
+  <text x="58" y="148" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">NawakNgobrol</text>
+  <text x="58" y="170" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="600" fill="#FFB2BE">Teks &#x00B7; @Skill &#x00B7; lampiran</text>
+  <text x="58" y="196" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#D5BEC5">Chat, riset, dokumen,</text>
+  <text x="58" y="214" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#D5BEC5">gambar, video &amp; PDF.</text>
 
-          <!-- COL 4: TIMELINE + QA + DONE -->
-          <rect x="646" y="72" width="210" height="82" rx="16" fill="#251016" />
-          <text x="664" y="95" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.2" font-weight="700" fill="#FFB2BE" letter-spacing="0.8">AGENTIC LOOP · EVENT-DRIVEN</text>
-          <text x="664" y="115" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.2" font-weight="700" fill="#FFFFFF">Plan → Eksekusi → Cek</text>
-          <text x="664" y="132" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.9" fill="#CBB8BE">Timeline 1 per 1 nyata + ekspresi</text>
-          <text x="664" y="145" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.9" fill="#CBB8BE">mata hidup mengikuti tahap aktif</text>
+  <rect x="36" y="304" width="210" height="156" rx="18" fill="#2A0B16" />
+  <circle cx="222" cy="330" r="5" fill="#2DD483" />
+  <text x="58" y="336" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">NawakStudio</text>
+  <text x="58" y="358" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="600" fill="#FFB2BE">Buat &amp; edit proyek</text>
+  <text x="58" y="384" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#D5BEC5">Web / aplikasi multi-berkas,</text>
+  <text x="58" y="402" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#D5BEC5">Clone 11 aspek &amp; pratinjau.</text>
 
-          <line x1="751" y1="154" x2="751" y2="173" stroke="#FFB2BE" stroke-width="2" marker-end="url(#arr)" />
+  <rect x="36" y="492" width="210" height="156" rx="18" fill="#2A0B16" />
+  <circle cx="222" cy="518" r="5" fill="#5EA8FF" />
+  <text x="58" y="524" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">NawakVoice</text>
+  <text x="58" y="546" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="600" fill="#FFB2BE">Suara realtime</text>
+  <text x="58" y="572" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#D5BEC5">Dengar, jawab lisan, &amp;</text>
+  <text x="58" y="590" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#D5BEC5">teruskan tugas gambar/video.</text>
 
-          <!-- QA / Safety / Auto-repair -->
-          <rect x="646" y="177" width="210" height="58" rx="14" fill="#3B101C" />
-          <text x="664" y="199" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" font-weight="700" fill="#FFFFFF">Review · QA · Safety</text>
-          <text x="664" y="216" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#FFD6DC">1x perbaikan otomatis · Izin owner</text>
-          <text x="664" y="228" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" fill="#FFD6DC">untuk aksi penting (deploy/push)</text>
+  <!-- ==================== COLUMN 2: NAWAKAGENT ==================== -->
+  <rect x="326" y="116" width="230" height="532" rx="20" fill="#5E0E24" />
+  <text x="441" y="148" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="17" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">NAWAKAGENT</text>
+  <text x="441" y="168" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.3" fill="#F2CED6">Satu orkestrator semua permukaan.</text>
+  <text x="441" y="184" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.3" fill="#F2CED6">intentRouter &#x00B7; 16 skill &#x00B7; 10 @skill.</text>
 
-          <!-- Dashed auto-repair loop back up -->
-          <path d="M856 206 C872 206, 872 114, 856 114" fill="none" stroke="#FFB2BE" stroke-width="1.3" stroke-dasharray="3.5 3.5" opacity="0.65" />
+  <rect x="344" y="206" width="194" height="92" rx="14" fill="#3D0817" />
+  <circle cx="520" cy="226" r="4.5" fill="#2DD483" />
+  <text x="360" y="228" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#FFB2BE" letter-spacing="0.8">TIER 0</text>
+  <text x="360" y="250" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Balasan Instan</text>
+  <text x="360" y="269" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#E4C8D0">&#x201C;hai&#x201D; &#x00B7; &#x201C;hi&#x201D; &#x00B7; &#x201C;halo&#x201D; &#x2014; bypass</text>
+  <text x="360" y="284" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#E4C8D0">timeline</text>
 
-          <line x1="751" y1="235" x2="751" y2="254" stroke="#FFB2BE" stroke-width="2" marker-end="url(#arr)" />
+  <rect x="344" y="309" width="194" height="92" rx="14" fill="#3D0817" />
+  <circle cx="520" cy="329" r="4.5" fill="#2DD483" />
+  <text x="360" y="331" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#FFB2BE" letter-spacing="0.8">TIER 1 &#x00B7; CEPAT</text>
+  <text x="360" y="353" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">fast_agent</text>
+  <text x="360" y="372" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#E4C8D0">Chat ringan &#x00B7; 1&#x00D7; LLM &#x00B7; memory</text>
+  <text x="360" y="387" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#E4C8D0">opt-in</text>
 
-          <!-- DONE -->
-          <rect x="646" y="258" width="210" height="62" rx="16" fill="#6E0F22" />
-          <circle cx="674" cy="289" r="13" fill="#FFB2BE" />
-          <path d="M668 289l4 4 8-8" fill="none" stroke="#3A0712" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-          <text x="698" y="284" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">Selesai &amp; Artefak</text>
-          <text x="698" y="301" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.9" fill="#FFD6DC">Tinjau · Revisi · Lanjutkan</text>
+  <rect x="344" y="412" width="194" height="92" rx="14" fill="#3D0817" />
+  <circle cx="520" cy="432" r="4.5" fill="#2DD483" />
+  <text x="360" y="434" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#FFB2BE" letter-spacing="0.8">TIER 2 &#x00B7; BERPIKIR</text>
+  <text x="360" y="456" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">thinking_agent</text>
+  <text x="360" y="475" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#E4C8D0">Banding &#x00B7; hitung &#x00B7; putuskan</text>
+  <text x="360" y="490" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#E4C8D0">maks 3 loop</text>
 
-          <!-- Bottom Legend Strip -->
-          <rect x="24" y="338" width="832" height="32" rx="16" fill="#1C0C11" />
-          <circle cx="46" cy="354" r="4" fill="#FFB2BE" />
-          <text x="58" y="357.5" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.2" fill="#D9C8CE">Multi-agen &amp; Skills terkelola</text>
-          <circle cx="242" cy="354" r="4" fill="#8E1D34" />
-          <text x="254" y="357.5" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.2" fill="#D9C8CE">Persetujuan untuk aksi sensitif</text>
-          <circle cx="458" cy="354" r="4" fill="#FFFFFF" />
-          <text x="470" y="357.5" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.2" fill="#D9C8CE">Status transparan (Running → Validating → Selesai)</text>
-          <path d="M750 354h16" stroke="#FFB2BE" stroke-width="1.5" stroke-dasharray="3 3" />
-          <text x="772" y="357.5" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.2" fill="#D9C8CE">Loop revisi</text>
-        </svg>
+  <rect x="344" y="515" width="194" height="92" rx="14" fill="#3D0817" />
+  <circle cx="520" cy="535" r="4.5" fill="#2DD483" />
+  <text x="360" y="537" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#FFB2BE" letter-spacing="0.8">TIER 3 &#x00B7; AGENTIK</text>
+  <text x="360" y="559" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">agentic_full</text>
+  <text x="360" y="578" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#E4C8D0">Riset &#x00B7; tool &#x00B7; Studio / Clone</text>
+  <text x="360" y="593" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#E4C8D0">maks 5 loop</text>
+
+  <text x="441" y="630" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="600" fill="#F2CED6">Pilih tier + skill, lalu kirim ke BFF</text>
+
+  <!-- ==================== COLUMN 3: BFF SATU PINTU ==================== -->
+  <rect x="636" y="116" width="230" height="532" rx="20" fill="#470B1C" />
+  <circle cx="840" cy="144" r="5" fill="#2DD483" />
+  <text x="751" y="149" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">BFF</text>
+  <text x="751" y="169" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.2" font-weight="700" fill="#FFB2BE" letter-spacing="1.0">OTAK SERVER &#x00B7; SATU PINTU</text>
+
+  <rect x="654" y="196" width="194" height="98" rx="14" fill="#2D0712" />
+  <text x="670" y="224" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13.5" font-weight="700" fill="#FFFFFF">Routing LLM berantai</text>
+  <text x="670" y="244" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">Groq &#x203A; Gemini &#x203A; OpenRouter</text>
+  <text x="670" y="260" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">&#x203A; OpenAI</text>
+  <text x="670" y="279" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" fill="#FFB2BE">Circuit breaker aktif</text>
+
+  <rect x="654" y="305" width="194" height="92" rx="14" fill="#2D0712" />
+  <text x="670" y="333" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13.5" font-weight="700" fill="#FFFFFF">Memory opt-in</text>
+  <text x="670" y="353" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">Konteks relevan hanya bila</text>
+  <text x="670" y="370" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">pengguna mengizinkan.</text>
+
+  <rect x="654" y="408" width="194" height="98" rx="14" fill="#2D0712" />
+  <text x="670" y="436" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13.5" font-weight="700" fill="#FFFFFF">Endpoint media</text>
+  <text x="670" y="456" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">Gambar &amp; video masuk lewat</text>
+  <text x="670" y="472" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">BFF &#x2014; kunci provider tidak</text>
+  <text x="670" y="488" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">disimpan di aplikasi.</text>
+
+  <rect x="654" y="517" width="194" height="90" rx="14" fill="#2D0712" />
+  <text x="670" y="545" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13.5" font-weight="700" fill="#FFFFFF">Tugas otomatis</text>
+  <text x="670" y="565" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">Status NawakAgent mengikuti</text>
+  <text x="670" y="582" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.2" fill="#DBC3C9">event nyata Ngobrol/Studio/Voice.</text>
+
+  <text x="751" y="630" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="600" fill="#F2CED6">Semua cabang keluar dari sini</text>
+
+  <!-- ==================== COLUMN 4: CABANG EKSEKUSI ==================== -->
+  <rect x="946" y="116" width="234" height="156" rx="18" fill="#2A0B16" />
+  <circle cx="1156" cy="142" r="5" fill="#5EA8FF" />
+  <text x="968" y="142" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" font-weight="700" fill="#FFB2BE" letter-spacing="0.9">AGENTIC LOOP</text>
+  <text x="968" y="166" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="15.5" font-weight="800" fill="#FFFFFF">Plan &#x203A; Eksekusi &#x203A; Cek</text>
+  <text x="968" y="192" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">Teks &amp; Studio &#x00B7; timeline titik</text>
+  <text x="968" y="210" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">status, node nyata &amp; ikon</text>
+  <text x="968" y="228" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">mata SVG 18px ekspresif.</text>
+
+  <rect x="946" y="304" width="234" height="156" rx="18" fill="#2A0B16" />
+  <circle cx="1156" cy="330" r="5" fill="#2DD483" />
+  <text x="968" y="330" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" font-weight="700" fill="#FFB2BE" letter-spacing="0.9">NAWAKIMAGE</text>
+  <text x="968" y="354" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="15.5" font-weight="800" fill="#FFFFFF">Generate &amp; Edit Gambar</text>
+  <text x="968" y="380" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">via BFF &#x00B7; Cloudflare live</text>
+  <text x="968" y="398" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">prompt/@style &#x00B7; rasio &#x00B7; referensi</text>
+  <text x="968" y="416" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">foto &#x00B7; hasil tersimpan ke Pustaka.</text>
+
+  <rect x="946" y="492" width="234" height="156" rx="18" fill="#2A0B16" />
+  <circle cx="1156" cy="518" r="5" fill="#F5B841" />
+  <text x="968" y="518" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" font-weight="700" fill="#FFB2BE" letter-spacing="0.9">NAWAKVIDEO</text>
+  <text x="968" y="542" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="15.5" font-weight="800" fill="#FFFFFF">Storyboard &amp; Director</text>
+  <text x="968" y="568" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">via BFF &#x00B7; blueprint/adapter.</text>
+  <text x="968" y="586" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">Provider render belum aktif &#x2014;</text>
+  <text x="968" y="604" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#D5BEC5">menunggu dana/provider.</text>
+
+  <!-- ==================== COLUMN 5: QA & HASIL ==================== -->
+  <rect x="1276" y="116" width="232" height="156" rx="18" fill="#2A0B16" />
+  <circle cx="1484" cy="142" r="5" fill="#2DD483" />
+  <text x="1298" y="142" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="9.8" font-weight="700" fill="#FFB2BE" letter-spacing="0.9">REVIEW &#x00B7; QA &#x00B7; SAFETY</text>
+  <text x="1298" y="166" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">Verifier</text>
+  <text x="1298" y="191" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.6" fill="#D5BEC5">Diblokir / terdegradasi / lolos</text>
+  <text x="1298" y="209" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.6" fill="#D5BEC5">1&#x00D7; auto-repair &#x00B7; izin owner untuk</text>
+  <text x="1298" y="227" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.6" fill="#D5BEC5">aksi sensitif. Cek teks, kode,</text>
+  <text x="1298" y="245" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.6" fill="#D5BEC5">gambar &amp; blueprint video.</text>
+
+  <rect x="1276" y="304" width="232" height="156" rx="18" fill="#5E0E24" />
+  <circle cx="1320" cy="351" r="21" fill="#FDE8EC" />
+  <path d="M1311.5 351.5L1317.2 357.2L1329 345.4" fill="none" stroke="#5E0E24" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="1354" y="347" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="17" font-weight="800" fill="#FFFFFF">Selesai</text>
+  <text x="1354" y="368" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="17" font-weight="800" fill="#FFFFFF">&amp; Artefak</text>
+  <text x="1298" y="399" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#F2CED6">Jawaban &#x00B7; berkas &#x00B7; gambar &#x00B7;</text>
+  <text x="1298" y="417" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#F2CED6">blueprint. Tinjau &#x00B7; Revisi &#x00B7;</text>
+  <text x="1298" y="435" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.8" fill="#F2CED6">Lanjutkan.</text>
+
+  <rect x="1276" y="492" width="232" height="156" rx="18" fill="#2A0B16" />
+  <text x="1298" y="519" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="700" fill="#FFB2BE" letter-spacing="0.9">CATATAN JUJUR</text>
+  <text x="1298" y="543" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.5" fill="#D5BEC5">Video belum render live &#x2014; yang</text>
+  <text x="1298" y="560" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.5" fill="#D5BEC5">keluar masih blueprint/director.</text>
+  <text x="1298" y="580" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.5" fill="#D5BEC5">Review mingguan &amp; backtest</text>
+  <text x="1298" y="597" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.5" fill="#D5BEC5">dijadwalkan terpisah (08.07 WIB)</text>
+  <text x="1298" y="614" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11.5" fill="#D5BEC5">dan bisa bergeser dari GitHub.</text>
+
+  <!-- ==================== OFFSET PILL LABELS (ZERO OVERLAP WITH ARROWS) ==================== -->
+  <!-- Col 1 -> Col 2 -->
+    <rect x="256.0" y="164.5" width="44" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="278.0" y="177.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">teks</text>
+    <rect x="258.0" y="352.5" width="52" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="284.0" y="365.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">proyek</text>
+    <rect x="254.0" y="580.5" width="48" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="278.0" y="593.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">suara</text>
+
+  <!-- Col 2 -> Col 3 -->
+    <rect x="569.0" y="352.5" width="50" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="594.0" y="365.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">intent</text>
+
+  <!-- Col 3 -> Col 4 -->
+    <rect x="890.0" y="164.5" width="44" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="912.0" y="177.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">LLM</text>
+    <rect x="876.0" y="352.5" width="56" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="904.0" y="365.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">gambar</text>
+    <rect x="888.0" y="580.5" width="48" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="912.0" y="593.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">video</text>
+
+  <!-- Col 4 -> Col 5 -->
+    <rect x="1191.0" y="142.5" width="70" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="1226.0" y="155.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">teks / kode</text>
+    <rect x="1191.0" y="392.5" width="54" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="1218.0" y="405.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">gambar</text>
+    <rect x="1193.0" y="580.5" width="62" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="1224.0" y="593.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">blueprint</text>
+
+  <!-- Verifier -> Selesai (placed to the RIGHT of the vertical arrow) -->
+    <rect x="1404.0" y="278.5" width="84" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="1446.0" y="291.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">lolos / repair</text>
+
+  <!-- Loop Revisi (placed BELOW the dashed line so line stays unbroken) -->
+    <rect x="837.0" y="708.5" width="300" height="19" rx="9.5" fill="#2E0916" stroke="#7E1B33" stroke-width="1" />
+  <text x="987.0" y="721.4" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="600" fill="#FFE6EB">Loop revisi &#x2014; minta ubah, kembali ke NawakAgent</text>
+
+  <!-- ==================== LEGEND BAR ==================== -->
+  <rect x="36" y="748" width="1472" height="44" rx="14" fill="#210811" />
+  <circle cx="64" cy="770" r="5" fill="#2DD483" />
+  <text x="78" y="774" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="500" fill="#F0DDE2">Terbukti live / kode+test</text>
+
+  <circle cx="348" cy="770" r="5" fill="#5EA8FF" />
+  <text x="362" y="774" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="500" fill="#F0DDE2">Ada di APK &#x00B7; tes HP pending</text>
+
+  <circle cx="680" cy="770" r="5" fill="#F5B841" />
+  <text x="694" y="774" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="500" fill="#F0DDE2">Blueprint / menunggu provider</text>
+
+  <line x1="1010" y1="770" x2="1048" y2="770" stroke="#E8A8B6" stroke-width="1.8" stroke-dasharray="6 5" />
+  <text x="1060" y="774" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="500" fill="#F0DDE2">Loop revisi</text>
+
+  <!-- ==================== FOOTNOTE ==================== -->
+  <text x="36" y="826" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#C4AEB5">Alur: permukaan &#x203A; NawakAgent memilih tier/skill &#x203A; BFF satu pintu &#x203A; cabang eksekusi (loop / gambar / video) &#x203A; QA &#x203A; selesai. Gambar &amp; video tidak bypass BFF.</text>
+  <text x="36" y="850" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#C4AEB5">NawakImage live via Cloudflare di belakang BFF. NawakVideo masih blueprint/adapter di BFF sampai provider render terkonfigurasi.</text>
+</svg>
