@@ -1,74 +1,96 @@
-# Standar Aturan Versi APK
+# Aturan Versioning NawakAi — RC ke Rilis v1.0.0
 
-Panduan penomoran versi global untuk seluruh proyek aplikasi Android (`versionName` dan `versionCode`) dengan alur rilis terstruktur dari tahap pengembangan awal hingga rilis publik.
+Status: DI-ACC Ferry 27 Des 2026, termasuk urutan rilis. Aturan ini menggantikan standar versioning lama di file ini.
+Basis saat aturan ditetapkan: v0.11.99-beta / Build 132 (27 Des 2026). Bump APK berikutnya memakai aturan ini: **v0.12.0-rc / Build 133**.
 
-## 1. Alur Tahapan Rilis
+## Penulisan versi
 
-Setiap rilis mayor mengikuti empat fase berurutan:
+Format RC tanpa nomor rc: `vMAJOR.MINOR.PATCH-rc`
+Contoh gaya penulisan: `v0.1.0-rc`. Untuk NawakAi sekarang lanjutannya `v0.12.0-rc` (tidak bisa mundur ke 0.1 karena versi sekarang sudah 0.11.99; Android/update checker akan menganggapnya lebih lama).
 
-**`alpha` → `beta` → `rc` → `stable`**
+Selama RC, yang naik adalah PATCH: v0.12.0-rc → v0.12.1-rc → v0.12.2-rc.
+Rilis stable = suffix dibuang: v0.12.2-rc lolos → v0.12.0.
+Build/versionCode selalu +1 setiap bump (133, 134, 135, ...), tidak reset.
 
-| Fase | Rentang `versionName` | Kenaikan | Batas Maksimal | Tujuan & Kriteria |
-| :--- | :--- | :--- | :--- | :--- |
-| **Alpha** | `0.0.1-alpha` – `0.0.9-alpha` | `+0.0.1` | 9–10x build | Uji internal developer, fitur belum lengkap, UI masih bisa berubah drastis. |
-| **Beta** | `0.1.0-beta` – `0.9.0-beta` | `+0.1.0` | 9–10x gelombang | Fitur utama sudah lengkap (*feature complete*), siap uji terbatas/publik. |
-| **RC** | `1.0.1-rc` – `1.0.9-rc` | `+0.0.1` | 9x build | *Release Candidate*: fitur dikunci, hanya perbaikan bug kritis sebelum rilis. |
-| **Stable** | `1.1.0` | — | Rilis resmi | Lolos uji RC tanpa bug kritis, siap distribusi produksi. |
+## Tahapan RC → Rilis, dan berapa kali naik versi
 
-> **Catatan fleksibilitas di fase Beta:** Jika ditemukan bug di tengah gelombang beta (misalnya pada `0.2.0-beta`) yang harus cepat ditambal tanpa menghitungnya sebagai gelombang fitur baru, naikkan digit paling belakang (`0.2.1-beta`, `0.2.2-beta`).
+Satu siklus minor (mis. 0.12) aturannya:
 
-## 2. Aturan Wajib `versionCode` (Android)
+| Tahap | Versi | Berapa kali bump | Syarat naik tahap |
+|---|---|---:|---|
+| RC awal | v0.12.0-rc | 1× | Fitur siklus ini beku, hanya bugfix |
+| RC perbaikan | v0.12.1-rc s.d. v0.12.4-rc | maks 4× | Bug dari tes HP/backtest diperbaiki |
+| Rilis stable | v0.12.0 | 1× | RC terakhir lolos checklist, tanpa blocker |
+| Hotfix stable | v0.12.1 s.d. v0.12.2 | maks 2× | Bug penting setelah rilis |
+| Siklus berikut | v0.13.0-rc | 1× | Fitur baru berikutnya mulai |
 
-Berbeda dengan `versionName` yang dibaca manusia, `versionCode` adalah bilangan bulat yang dibaca sistem Android dan Play Store:
+Aturan jumlahnya:
+- RC per siklus: **minimal 1×, maksimal 5× bump** (0.12.0-rc sampai 0.12.4-rc).
+- Kalau RC ke-5 masih belum lolos: siklus dinyatakan belum siap, kembali beta di minor berikutnya (mis. v0.13.0-beta), bukan RC tanpa batas.
+- Stable per siklus: **1× rilis + maks 2× hotfix**.
+- Total per siklus minor: **minimal 2× bump** (1 RC + 1 stable), **maksimal 8× bump** (5 RC + 1 stable + 2 hotfix).
+- Patch tidak pernah sampai 10: lewat batas siklus, naik MINOR.
 
-1. **Mulai dari `1`** pada build `0.0.1-alpha`.
-2. **Wajib naik `+1`** pada setiap build APK baru yang dihasilkan (termasuk hotfix, beta, RC, dan stable).
-3. **Tidak boleh mundur atau sama** dengan versi sebelumnya, karena Android menolak pemasangan update APK jika `versionCode` tidak lebih besar dari yang sudah terpasang.
-4. Tidak harus menunggu kuota maksimal fase habis untuk naik tahap. Jika di `0.0.5-alpha` (`versionCode = 5`) aplikasi sudah siap masuk Beta, build berikutnya langsung menjadi `0.1.0-beta` (`versionCode = 6`).
+## Jalan menuju v1.0.0 (maksimal)
 
-## 3. Aturan Pasca-Rilis (`1.1.0` ke atas)
+| Siklus | Tahap | Bump minimal | Bump maksimal |
+|---|---|---:|---:|
+| v0.12 | rc → stable | 2 | 8 |
+| v0.13 | rc → stable | 2 | 8 |
+| v0.14 | rc → stable | 2 | 8 |
+| v0.15 | rc → stable | 2 | 8 |
+| v0.16 | rc → stable | 2 | 8 |
+| v0.17 | rc → stable | 2 | 8 |
+| v0.18 | rc → stable | 2 | 8 |
+| v0.19 | rc → stable | 2 | 8 |
+| v1.0.0 | rc → rilis resmi | 2 | 6 |
+| **Total dari sekarang** | **v0.11.99-beta → v1.0.0** | **18× bump** | **70× bump** |
 
-Setelah aplikasi mencapai rilis stabil **`1.1.0`**, gunakan pola kenaikan berikut:
+v1.0.0 adalah batas maksimal tahap ini: setelah v0.19 stable, siklus berikutnya langsung v1.0.0-rc (bukan v0.20). Syarat v1.0.0: RC lolos checklist penuh + Play Store signing siap + tidak ada blocker.
 
-- **Perbaikan Bug / Hotfix (`+0.0.1`):** `1.1.1`, `1.1.2`, `1.1.3`, dst.
-- **Penambahan Fitur Baru (`+0.1.0`):** `1.2.0`, `1.3.0`, `1.4.0`, dst.
-  - Jika fitur baru butuh pengujian terlebih dahulu, gunakan suffix: `1.2.0-beta` → `1.2.0-rc` → `1.2.0`.
-- **Rombak Besar / Generasi v2:** Mengulang siklus RC di blok angka baru (`2.0.1-rc` – `2.0.9-rc`) lalu rilis stabil di **`2.1.0`**.
+Catatan: siklus minor boleh dilewati bila fitur sudah matang lebih cepat (mis. dari v0.14 stable langsung v1.0.0-rc). Angka 18–70 adalah rentang bila semua siklus 0.12–0.19 dipakai.
 
-## 4. Contoh Penerapan di `app/build.gradle.kts`
+## Contoh urutan nyata berikutnya
 
-```kotlin
-android {
-    defaultConfig {
-        applicationId = "com.contoh.app"
-        minSdk = 26
-        targetSdk = 35
+v0.11.99-beta (Build 132)
+→ v0.12.0-rc (133)
+→ v0.12.1-rc (134, bila ada bug)
+→ v0.12.0 (135, stable)
+→ v0.12.1 (136, hotfix bila perlu)
+→ v0.13.0-rc (137)
+→ ... → v0.19.0 → v1.0.0-rc → v1.0.0
 
-        // Naikkan +1 setiap build APK baru
-        versionCode = 1
+## Aturan lain
 
-        // Ikuti pola: 0.0.1-alpha | 0.1.0-beta | 1.0.1-rc | 1.1.0
-        versionName = "0.0.1-alpha"
-    }
-}
-```
+- Fitur baru hanya masuk di awal siklus minor baru, tidak di tengah RC.
+- Server/docs/workflow saja: tidak bump.
+- Setiap bump: 8 file versi sinkron + CHANGELOG + Build +1.
 
-## 5. Konvensi Tag Git & Changelog
+## Urutan rilis detail (isi tiap siklus)
 
-Gunakan prefix `v` pada Git tag agar konsisten di seluruh repositori dan alur rilis CI/CD:
+Setiap siklus polanya sama: `v0.XX.0-rc` → (perbaikan maks v0.XX.4-rc) → `v0.XX.0` stable → (hotfix maks v0.XX.2) → siklus berikut. Yang membedakan tiap siklus adalah fokusnya:
 
-- Alpha: `git tag v0.0.1-alpha`
-- Beta: `git tag v0.1.0-beta`
-- RC: `git tag v1.0.1-rc`
-- Stable: `git tag v1.1.0`
+| Urutan | Siklus | Fokus | Gerbang lolos ke stable |
+|---:|---|---|---|
+| 1 | v0.12.0-rc → v0.12.0 | Stabilisasi inti: hasil tes HP v0.11.99 (@BuatPrompt, interview voice), drawer/popup, login Google/email | Tes HP Ferry lolos, backtest hijau, tidak ada blocker |
+| 2 | v0.13.0-rc → v0.13.0 | NawakVoice: realtime, STT/TTS, suara konsisten, tugas suara | Tes suara di HP: cepat, tidak kaku, subtitle sinkron |
+| 3 | v0.14.0-rc → v0.14.0 | Memory & kepintaran: opt-in memory, konsolidasi, koreksi 👎, kandidat mingguan | Memory terbukti dipakai balik, backtest per-skill stabil |
+| 4 | v0.15.0-rc → v0.15.0 | Skill & menu: 16 skill + @skill, template, verifier faktual | Semua skill lolos backtest, tidak ada menu label-saja |
+| 5 | v0.16.0-rc → v0.16.0 | Media: gambar, dokumen/PDF, video (render bila provider/dana siap, kalau belum blueprint jujur) | Hasil media terverifikasi, kuota/error ditangani rapi |
+| 6 | v0.17.0-rc → v0.17.0 | Akun & keamanan: multi-account, AppLock PIN/biometrik, firestore.rules deploy, privasi | Login/logout/add-account lolos, rules terdeploy |
+| 7 | v0.18.0-rc → v0.18.0 | Polish & aksesibilitas: UI final, performa, TalkBack, font besar, safe-area | Audit aksesibilitas + tes HP layar penuh lolos |
+| 8 | v0.19.0-rc → v0.19.0 | Siap publik: Play Store signing, listing, kebijakan privasi, crash/ANR bersih | Paket Play siap unggah, checklist publik lolos |
+| 9 | v1.0.0-rc → v1.0.0 | Rilis resmi pertama | RC lolos checklist penuh, Ferry ACC rilis |
 
-Sebelum melakukan bump versi dan membuat tag baru, catat perubahan utama di `CHANGELOG.md` dengan format ringkas:
+Aturan urutannya:
+- Siklus dikerjakan berurutan 0.12 → 0.19 → 1.0.0; fokus boleh ditukar urutannya dengan ACC Ferry, tapi satu siklus satu fokus.
+- Siklus boleh dilewati/digabung bila fokusnya sudah terbukti lolos lebih cepat (mis. media belum ada dana: v0.16 tetap jalan dengan blueprint jujur, tidak menahan siklus lain).
+- Fitur baru di luar fokus siklus menunggu siklus berikutnya, tidak menyusup ke RC berjalan.
+- Setiap stable dicatat di CHANGELOG sebagai tonggak siklus; RC tidak diumumkan sebagai rilis resmi.
 
-```markdown
-## [0.1.0-beta] - YYYY-MM-DD
-### Added
-- Fitur utama selesai dan siap diuji terbatas.
+## Konvensi tag, changelog, dan file versi
 
-### Fixed
-- Perbaikan bug dari fase alpha.
-```
+- Tag Git memakai prefix `v`, sama persis dengan versi: `v0.12.0-rc`, `v0.12.0`, `v1.0.0`.
+- Setiap bump dicatat di `CHANGELOG.md` sebelum tag dibuat.
+- Setiap bump menyinkronkan seluruh file versi (package.json, package-lock.json, `app/build.gradle.kts`, konstanta versi klien, README, dan metadata test) dalam satu PR rilis.
+- `versionCode`/Build wajib naik +1 pada setiap APK baru dan tidak boleh mundur atau sama, karena Android menolak update dengan versionCode yang tidak lebih besar.

@@ -43,6 +43,10 @@ Backend dan orkestrasi produksi (BFF Control Plane, dokumen/gambar/riset server-
 - **Chat ringan + memori opt-in** (PR #50) — `fast_agent` memakai memori hanya bila login, toggle opt-in menyala, dan consent server aktif.
 - Rilis **v0.11.48-beta / Build 81** (PR #51). Verifikasi: klien 72/72, server 69/69, eval 38/38.
 
+## Urutan siklus rilis menuju v1.0.0
+
+Mulai bump berikutnya NawakAi memakai aturan versioning baru yang di-ACC Ferry pada 2026-12-27: siklus minor 0.12 → 0.19, masing-masing `rc` (maks 5× bump) → stable (1×) + hotfix (maks 2×), lalu langsung `v1.0.0-rc` → `v1.0.0`. Fokus berurutan: stabilisasi inti, NawakVoice, memory, skill, media, akun & keamanan, polish & aksesibilitas, siap publik, rilis resmi. Detail aturan dan gerbang lolos tiap siklus: [VERSIONING.md](../../VERSIONING.md).
+
 ## Belum tercapai
 
 Lihat [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md): provider render video, aktivasi akun upstream OmniRoute (atau gateway sendiri), migrasi 004 untuk share links permanen, uji HP fisik menyeluruh, dan Play Store signing/publikasi.
