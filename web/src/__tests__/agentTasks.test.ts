@@ -4,6 +4,7 @@ import {
   applyAgentTaskEvent,
   createAgentTask,
   isApprovalBlocked,
+  reconcileStaleTasks,
   sanitizeStoredTasks,
   shouldTrackAgentTask,
   visibleTasksForOwner,
@@ -92,4 +93,30 @@ test('approval universal: aksi berdampak tinggi wajib approval di Ngobrol, Voice
     routeIntent({ text: 'buatkan caption instagram', originSurface: 'Ngobrol' }).requiresApproval,
     false
   );
+});
+
+test('retryPayload tersimpan utuh di tugas', () => {
+  const task = createAgentTask({
+    id: 't-retry', title: 'x', prompt: 'buat gambar', originSurface: 'Ngobrol',
+    destination: 'NGOBROL', ownerUid: null, toolMode: 'image',
+    retryPayload: {
+      attachments: [{ id: 'a1', name: 'ref.png', type: 'image' } as never],
+      history: [{ role: 'user', content: 'sebelumnya' }],
+      activeSkillId: 'skill-x', aspectRatio: '9:16', outputFormat: 'webp_anim',
+    },
+  });
+  assert.equal(task.retryPayload?.attachments?.[0]?.name, 'ref.png');
+  assert.equal(task.retryPayload?.history?.[0]?.content, 'sebelumnya');
+  assert.equal(task.retryPayload?.activeSkillId, 'skill-x');
+  assert.equal(task.retryPayload?.aspectRatio, '9:16');
+  assert.equal(task.retryPayload?.outputFormat, 'webp_anim');
+});
+
+test('rekonsiliasi: tugas basi terminal, waiting approval tetap hidup', () => {
+  const mk = (id: string, status: string) => ({ ...createAgentTask({
+    id, title: 'x', prompt: 'p', originSurface: 'Ngobrol', destination: 'NGOBROL', ownerUid: null,
+  }), status }) as never;
+  const out = reconcileStaleTasks([mk('a', 'Running'), mk('b', 'Planning'), mk('c', 'Queued'), mk('d', 'Waiting for approval'), mk('e', 'Completed')]);
+  assert.deepEqual(out.map((t) => t.status), ['Failed', 'Failed', 'Failed', 'Waiting for approval', 'Completed']);
+  assert.match(out[0].errorMessage ?? '', /Jalankan ulang/);
 });

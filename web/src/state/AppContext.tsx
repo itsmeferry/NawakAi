@@ -17,6 +17,7 @@ import {
   applyAgentTaskEvent,
   createAgentTask,
   isActiveTaskStatus,
+  reconcileStaleTasks,
   sanitizeStoredTasks,
   shouldTrackAgentTask,
   visibleTasksForOwner,
@@ -426,7 +427,7 @@ function loadInitialState(): PersistedState {
       return false;
     });
 
-    const loadedTasks = sanitizeStoredTasks(parsed.tasks);
+    const loadedTasks = reconcileStaleTasks(sanitizeStoredTasks(parsed.tasks));
     return {
       ...DEFAULT_PERSISTED_STATE,
       ...parsed,
@@ -647,6 +648,7 @@ interface AppContextValue {
     planSteps?: string[];
     requiresApproval?: boolean;
     approvalReason?: string;
+    retryPayload?: SharedTask['retryPayload'];
   }) => string;
   reportAgentTaskEvent: (taskId: string, event: AgentTaskEvent) => void;
   registerAgentTaskAbort: (taskId: string, controller: AbortController | null) => void;
@@ -2534,8 +2536,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     outputFormat?: 'image' | 'webp_anim' | 'mp4' | 'webp_clip';
     /** Pakai tugas NawakAgent yang sudah ada (approve/retry/routed). */
     agentTaskId?: string;
+    activeSkillId?: string | null;
   }) => {
     const convId = params.conversationId;
+    const effectiveSkillId = params.activeSkillId !== undefined ? params.activeSkillId : activeSkillId;
     clearConvReplyTimers(convId);
     replyAbortByConvRef.current[convId]?.abort();
     const abortController = new AbortController();
@@ -2565,7 +2569,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prompt: params.prompt,
       toolMode: params.toolMode,
       hasSkillMention: /@[A-Za-z]/.test(params.prompt),
-      hasActiveSkill: Boolean(activeSkillId),
+      hasActiveSkill: Boolean(effectiveSkillId),
       attachmentsCount: params.attachments.length,
     })
       ? startAgentTask({
@@ -2584,6 +2588,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 : routeIntent({ text: params.prompt, originSurface: 'Ngobrol', attachments: params.attachments }).executionMode,
           conversationId: convId,
           planSteps: liveSteps.map((st) => st.title),
+          retryPayload: {
+            attachments: params.attachments,
+            history: params.historyOverride ?? [],
+            activeSkillId: effectiveSkillId,
+            aspectRatio: params.aspectRatio,
+            outputFormat: params.outputFormat,
+          },
         })
       : null);
     if (agentTaskId) {
@@ -2666,7 +2677,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           attachments: params.attachments,
           toolMode: params.toolMode,
           originSurface: 'Ngobrol',
-          activeSkillId,
+          activeSkillId: effectiveSkillId,
           aspectRatio: params.aspectRatio,
           outputFormat: params.outputFormat,
           settings: persisted.settings,
@@ -2963,6 +2974,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       referenceThumbnailUrl: autoRefThumb,
       mediaAspectRatio: options?.aspectRatio,
       mediaOutputFormat: options?.outputFormat,
+      activeSkillId,
     };
 
     setPersisted((prev) => ({
@@ -3004,6 +3016,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         planSteps: approvalRoute.taskPlan,
         requiresApproval: true,
         approvalReason: approvalRoute.approvalReason,
+        retryPayload: {
+          attachments,
+          history: priorHistory,
+          activeSkillId,
+          aspectRatio: options?.aspectRatio,
+          outputFormat: options?.outputFormat,
+        },
       });
       showToast('Menunggu persetujuan di NawakAgent sebelum dijalankan.');
       return;
@@ -3018,6 +3037,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       suggestionId,
       aspectRatio: options?.aspectRatio,
       outputFormat: options?.outputFormat,
+      activeSkillId,
     });
   };
 
@@ -3072,6 +3092,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toolMode: lastUser.toolMode ?? null,
       simulateError: false,
       filterOldErrors: true,
+      historyOverride: conv.messages
+        .slice(0, conv.messages.findIndex((m) => m.id === lastUser.id))
+        .filter((m) => !m.isError)
+        .slice(-12)
+        .map((m) => ({ role: m.role, content: m.content })),
+      activeSkillId: lastUser.activeSkillId ?? null,
+      aspectRatio: lastUser.mediaAspectRatio as '16:9' | '4:3' | '1:1' | '3:4' | '9:16' | undefined,
+      outputFormat: lastUser.mediaOutputFormat as 'image' | 'webp_anim' | 'mp4' | 'webp_clip' | undefined,
     });
   };
 
@@ -3097,6 +3125,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .filter((m) => !m.isError)
         .slice(-12)
         .map((m) => ({ role: m.role, content: m.content })),
+      activeSkillId: precedingUser.activeSkillId ?? null,
+      aspectRatio: precedingUser.mediaAspectRatio as '16:9' | '4:3' | '1:1' | '3:4' | '9:16' | undefined,
+      outputFormat: precedingUser.mediaOutputFormat as 'image' | 'webp_anim' | 'mp4' | 'webp_clip' | undefined,
     });
     showToast('Membuat ulang respons lewat routing aktif...');
   };
@@ -3592,6 +3623,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       activeAgents: routing.activeAgents,
       currentStage: 'Intent Analyst',
       planSteps: routing.taskPlan.map((label) => ({ label, done: false })),
+      retryPayload: { attachments: attachments ?? [] },
       agentTimeline: [
         {
           id: `ag-${taskId}-0`,
@@ -3857,14 +3889,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return true;
     }
     if (task.conversationId) {
+      const payload = task.retryPayload;
+      const conv = persistedRef.current.conversations.find((c) => c.id === task.conversationId);
+      const originMsg = [...(conv?.messages ?? [])].reverse().find((m) => m.role === 'user' && m.content === task.prompt);
       runProgressiveReply({
         conversationId: task.conversationId,
         prompt: task.prompt,
-        attachments: [],
-        toolMode: task.toolMode ?? null,
+        attachments: payload?.attachments ?? originMsg?.attachments ?? [],
+        toolMode: task.toolMode ?? originMsg?.toolMode ?? null,
         simulateError: false,
-        historyOverride: [],
+        historyOverride: payload?.history ?? (conv && originMsg
+          ? conv.messages.slice(0, conv.messages.findIndex((m) => m.id === originMsg.id)).filter((m) => !m.isError).slice(-12).map((m) => ({ role: m.role, content: m.content }))
+          : []),
         agentTaskId: task.id,
+        activeSkillId: payload?.activeSkillId ?? originMsg?.activeSkillId ?? null,
+        aspectRatio: (payload?.aspectRatio ?? originMsg?.mediaAspectRatio) as '16:9' | '4:3' | '1:1' | '3:4' | '9:16' | undefined,
+        outputFormat: (payload?.outputFormat ?? originMsg?.mediaOutputFormat) as 'image' | 'webp_anim' | 'mp4' | 'webp_clip' | undefined,
       });
       return true;
     }
@@ -3892,7 +3932,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     if (task.status === 'Running' || task.status === 'Planning') {
-      showToast('Generasi tugas ini tidak terhubung ke sesi aktif, jadi tidak bisa dihentikan dari sini.');
+      // Sesi eksekusi sudah tidak hidup (mis. setelah restart): batalkan
+      // secara terminal agar status tidak Running selamanya.
+      reportAgentTaskEvent(taskId, {
+        status: 'Cancelled',
+        stage: 'Orchestrator',
+        action: 'Tugas dibatalkan pengguna; sesi eksekusi lama sudah tidak aktif.',
+        requiresApproval: false,
+      });
+      showToast('Tugas dibatalkan.');
       return;
     }
     reportAgentTaskEvent(taskId, {
