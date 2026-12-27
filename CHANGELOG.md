@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.0-rc] - 2026-12-27 (Build 133)
+
+### Ditingkatkan (Release Candidate 0.12)
+- **Header Beranda tetap stabil:** pill header tidak menghilang lagi saat layar digulir cepat.
+- **Toast popup terkunci di bawah layar:** notifikasi singkat tampil rapi di posisi tetap tanpa terpotong area scroll.
+- **Tombol carousel & NawakVoice lebih bersih:** panah geser, mic, keyboard, dan tombol tutup dibuat flat tanpa border tipis dengan efek tekan halus.
+- **Tentang NawakAi lebih rapi:** ruang atas ikon maskot ditambah dan catatan **Apa yang Baru** dibuat singkat serta mudah dibaca.
+
 ## [0.11.99-beta] - 2026-12-27 (Build 132)
 
 ### Diperbaiki
