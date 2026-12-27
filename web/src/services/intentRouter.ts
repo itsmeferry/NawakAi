@@ -626,9 +626,15 @@ export function compareSemVer(candidate: string, current: string): number {
   const b = parse(current);
   if (a.major !== b.major) return a.major - b.major;
   if (a.minor !== b.minor) return a.minor - b.minor;
-  if (a.patch !== b.patch) return a.patch - b.patch;
+  // Skema NawakAi (VERSIONING.md): patch naik selama RC satu siklus
+  // (0.12.0-rc … 0.12.4-rc, Build 133–137), lalu stable membuang suffix
+  // menjadi 0.12.0 (Build 138). Jadi dalam minor yang sama stable selalu
+  // lebih baru dari beta/rc berapa pun patch-nya — patch tidak boleh
+  // dibandingkan sebelum tahap, kalau tidak 0.12.0 kalah dari 0.12.4-rc
+  // dan updater tidak pernah memicu update ke stable.
   if (!a.pre && b.pre) return 1;
   if (a.pre && !b.pre) return -1;
+  if (a.patch !== b.patch) return a.patch - b.patch;
   return a.pre.localeCompare(b.pre);
 }
 

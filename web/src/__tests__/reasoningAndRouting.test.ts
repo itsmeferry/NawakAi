@@ -272,6 +272,7 @@ describe('NawakAi Bahasa Walikan Malangan & Bahasa Daerah routing', () => {
 import {
   APP_CURRENT_VERSION,
   APP_VERSION_CODE,
+  compareSemVer,
 } from '../services/intentRouter';
 import {
   NAWAKAI_BUILD_CODE,
@@ -293,6 +294,19 @@ describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', (
     assert.equal(APP_VERSION_CODE, 138);
     assert.equal(NAWAKAI_THEME_VERSION, APP_CURRENT_VERSION);
     assert.equal(NAWAKAI_BUILD_CODE, APP_VERSION_CODE);
+  });
+
+  it('updater: stable satu siklus lebih baru dari RC terakhirnya', () => {
+    // Regresi screenshot Ferry: terpasang v0.12.4-rc (Build 137),
+    // rilis v0.12.0 stable (Build 138) tampil "Up to Date".
+    assert.ok(compareSemVer('0.12.0', '0.12.4-rc') > 0);
+    assert.ok(compareSemVer('v0.12.0', '0.12.0-rc') > 0);
+    assert.ok(compareSemVer('0.12.4-rc', '0.12.0') < 0);
+    assert.ok(compareSemVer('0.12.4-rc', '0.12.3-rc') > 0);
+    assert.ok(compareSemVer('0.12.1', '0.12.0') > 0);
+    assert.ok(compareSemVer('0.13.0-rc', '0.12.0') > 0);
+    assert.ok(compareSemVer('0.12.0-rc', '0.11.99-beta') > 0);
+    assert.equal(compareSemVer('0.12.0', '0.12.0'), 0);
   });
 
   it('supports images, videos, and voice routes alongside live voice settings types', () => {
