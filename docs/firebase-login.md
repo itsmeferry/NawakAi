@@ -1,15 +1,13 @@
 # Migrasi Login NawakAi ke Firebase
 
-> Status: Implementasi repo selesai pada branch `feat/firebase-login`. **Jangan dianggap "100% live di APK"** sebelum langkah Console di bawah selesai, `app/google-services.json` terpasang, dan tes di HP Galaxy S21 Ultra lolos.
+> Status (2026-12-27): **live** di project Firebase terpisah **`nawakai-app`** — Email/Password + verifikasi, profil Firestore realtime, `@itsmefsw` custom claim Developer, multi-akun, dan Google Sign-In native Android (rilis v0.11.67-beta, `app/google-services.json` terpasang untuk `com.nawakai.fsw`). Sisa manual owner: deploy `firestore.rules` terbaru untuk sinkron cloud `avatarPreset` + `phoneNumber`. Bagian audit di bawah adalah catatan historis bertanggal, bukan instruksi aktif.
 
 ## 1. Project Firebase
-- **Nama yang diminta:** `NawakAi`
-- **Project ID yang diprovisikan oleh AI Studio (`ProvisionFirebase`):** `prismatic-quarter-h4cnq`
-- **Firestore Database ID (Enterprise Edition):** `ai-studio-nawakaivnext-1514059f-6987-4d2c-a8d8-bdc98e6a6f3c`
+- **Project aktif:** `nawakai-app` (project number `812031033882`), khusus NawakAi `com.nawakai.fsw`.
+- **Firestore Database ID (named database):** `ai-studio-nawakaivnext-1514059f-6987-4d2c-a8d8-bdc98e6a6f3c`
 - **Region Firestore yang diminta saat provisi:** `asia-southeast2` (Jakarta) — silakan verifikasi region final di Firebase Console.
-- **Storage Bucket:** `prismatic-quarter-h4cnq.firebasestorage.app`
 
-> Catatan jujur: Bila Ferry ingin Project ID / Display Name persis `NawakAi` di akun Google sendiri, buat project baru bernama `NawakAi` di Console lalu ganti nilai `VITE_FIREBASE_*` dan `app/google-services.json`.
+> ⚠️ **Historis — jangan dipakai:** project `prismatic-quarter-h4cnq` yang dulu diprovisikan AI Studio ternyata project produksi **Nashira Tahlil** (`com.nashira.fsw`). Jangan pernah mendaftarkan NawakAi, mengganti nama, atau mengunduh konfigurasi dari project itu; pool Auth kedua aplikasi tidak boleh tercampur. Penyebutan project tersebut di bagian audit historis dokumen ini hanya catatan kejadian, bukan instruksi.
 
 ## 2. Registrasi App Web & Android (`com.nawakai.fsw`)
 1. Package Android terverifikasi dari `app/build.gradle.kts`: **`com.nawakai.fsw`**.
@@ -18,12 +16,12 @@
    - Tambahkan **SHA-1 & SHA-256** debug keystore **dan** release keystore (yang dipakai CI / rilis APK).
    - Unduh `google-services.json` lalu letakkan di **`app/google-services.json`** (root repo memakai struktur `app/`, bukan `android/app/`).
 3. Tambahkan plugin Google Services di Gradle hanya setelah `app/google-services.json` tersedia agar CI tidak gagal saat file belum ada.
-4. Daftarkan Web App `NawakAi Web` untuk mendapatkan konfigurasi `VITE_FIREBASE_*` (sudah dibuat via AI Studio pada project `prismatic-quarter-h4cnq`).
+4. Web App terdaftar di project `nawakai-app`; 7/7 GitHub Actions Variables `VITE_FIREBASE_*` aktif di CI.
 
 ## 3. Provider Authentication
 Di Firebase Console → Authentication → Sign-in method:
-- **Google Sign-In:** Dikonfigurasi otomatis oleh AI Studio pada project `prismatic-quarter-h4cnq`. Pastikan support email dan Authorized Domains sesuai.
-- **Email/Password:** **Wajib diaktifkan manual oleh Ferry** di Console.
+- **Google Sign-In:** aktif di `nawakai-app`, termasuk native Android via Credential Manager (SHA fingerprint terdaftar, `app/google-services.json` di repo).
+- **Email/Password:** aktif, termasuk verifikasi email dan reset kata sandi.
 - **Email Enumeration Protection:** Aktifkan di Authentication → Settings bila tersedia.
 - **Phone Auth (OTP):** Opsional. Bila ingin verifikasi nomor telepon di menu Profil berjalan, aktifkan Phone Auth + reCAPTCHA/App Check di Console. Saat belum aktif, menu Profil jujur menampilkan status bahwa OTP memerlukan aktivasi Console dan tidak menandai nomor sebagai terverifikasi.
 - **Firebase Storage:** Aktifkan di Console dan deploy `storage.rules` agar unggah foto avatar bekerja.
@@ -102,7 +100,9 @@ firebase emulators:exec --only firestore "npx tsx --test firestore.rules.test.ts
 
 ---
 
-## 11. Audit Akhir (Basis `a586f86` — `v0.11.63-beta` / Build `96`, `2026-12-25`)
+## 11. Audit Akhir — HISTORIS (Basis `a586f86` — `v0.11.63-beta` / Build `96`, `2026-12-25`)
+
+> Tabel dan pilihan project di bagian ini adalah potret keadaan 2026-12-25 sebelum aktivasi `nawakai-app`. Status aktif ada di kepala dokumen; jangan menjalankan opsi project lama di bawah.
 
 | Area | Status | Bukti & Catatan |
 |---|---|---|
@@ -117,11 +117,11 @@ firebase emulators:exec --only firestore "npx tsx --test firestore.rules.test.ts
 | Role Developer (`fsurya1992@gmail.com` / `@itsmefsw`) | ❌ Manual Ferry | Menunggu login + verifikasi email + eksekusi lokal `scripts/bootstrap-developer.mjs`. |
 | UI ACC, BFF Supabase, `nawakai_vnext_phase1_v5` | ✅ | Tidak di-redesign, BFF Supabase memori/prompt tetap utuh, key storage lama tidak disentuh. |
 
-### Pilihan Project Firebase untuk Ferry (sebelum rilis APK Firebase aktif)
+### Pilihan Project Firebase — HISTORIS, sudah diputuskan (project terpisah `nawakai-app`, bukan opsi (a))
 - **Opsi (a) — Pakai project hasil provisi AI Studio:** Project ID `prismatic-quarter-h4cnq` (Database ID `ai-studio-nawakaivnext-1514059f-6987-4d2c-a8d8-bdc98e6a6f3c`, rules sudah terdeploy). Ferry cukup meminta/memastikan akses Owner di Firebase Console, rename Display Name ke `NawakAi`, lalu aktifkan Email/Password + Storage + daftarkan Android `com.nawakai.fsw` (SHA debug & release) + taruh `app/google-services.json` + isi GitHub Variables/Secrets `VITE_FIREBASE_*`.
 - **Opsi (b) — Buat project baru milik penuh Ferry bernama `NawakAi`:** Buat project baru di akun Google Ferry (region `asia-southeast2` Jakarta), aktifkan Email/Password + Google + Storage, daftarkan Web & Android `com.nawakai.fsw` (SHA debug & release), deploy `firestore.rules` & `storage.rules`, letakkan `app/google-services.json`, lalu isi GitHub Variables/Secrets `VITE_FIREBASE_*` (termasuk `VITE_FIREBASE_FIRESTORE_DATABASE_ID` bila memakai named database).
 
 ### Status Aktivasi Live (`v0.11.64-beta` / Build `97`, `2026-12-25`)
 - Project Firebase aktif: **`nawakai-app`** (Project number `812031033882`, database `ai-studio-nawakaivnext-1514059f-6987-4d2c-a8d8-bdc98e6a6f3c`).
 - Terverifikasi live: `firestore.rules` aktif (`users` GET 403, `usernames/{valid}` GET 404, `usernames` LIST 403), provider Email/Password aktif, `localhost` ada di Authorized domains, dan 7/7 GitHub Actions Variables `VITE_FIREBASE_*` terisi.
-- Opsional berikutnya: integrasi `app/google-services.json` untuk `com.nawakai.fsw` (login Google native APK), aktivasi Storage untuk unggah avatar, serta bootstrap lokal role Developer (`fsurya1992@gmail.com` / `@itsmefsw`).
+- Lanjutan yang sudah terjadi sesudah catatan ini: `app/google-services.json` terintegrasi + Google native rilis v0.11.67-beta, role Developer `@itsmefsw` live. Sisa: deploy `firestore.rules` terbaru (avatarPreset/phoneNumber) dan aktivasi Storage bila unggah avatar cloud diinginkan.

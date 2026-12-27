@@ -1,15 +1,16 @@
 # Next Focus Backlog — Sisa Pekerjaan NawakAi
 
-Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.63-beta / Build 96** (2026-12-25). Capaian yang sudah terverifikasi ada di [milestones.md](milestones.md). Item disusun dari yang paling berdampak ke pengguna.
+Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.12.0-rc / Build 133** (2026-12-27), siklus RC 0.12 stabilisasi inti. Capaian yang sudah terverifikasi ada di [milestones.md](milestones.md). Item disusun dari yang paling berdampak ke pengguna.
 
-## Status kini (terverifikasi produksi, 2026-12-23)
+## Status kini (terverifikasi produksi, 2026-12-27)
 
 - Aplikasi Android/Web/PWA satu codebase klien web + Capacitor; BFF produksi di Render (`https://nawakai.onrender.com`) terhubung ke Supabase; CI merilis APK + OTA updater.
 - Mesin penalaran bertingkat aktif: `fast_agent` (Mode Cepat), `thinking_agent` (Mode Berpikir, `@Berpikir`), `agentic_full` (Mode Agentik), dengan skill registry tunggal, verifier terstruktur, dan eval per intent/mode.
 - Memori pribadi **opt-in** aktif (toggle Privasi, mati secara bawaan); migrasi Supabase `005_user_memory.sql` sudah dijalankan owner.
 - Gambar aktif via Cloudflare Workers AI (fallback Gemini/OpenAI); riset web aktif dengan sitasi (fallback Bing RSS locale Indonesia).
-- Chat produksi saat ini dijawab **Gemini fallback** karena akun upstream OmniRoute belum aktif; NawakAi tidak lagi bergantung pada OmniRoute untuk gambar dan riset.
-- Audit `@skill`: 7 dari 8 sehat; `@BuatVideo` belum punya provider render.
+- Routing chat otomatis **Groq → Gemini → OpenRouter → OpenAI** dengan circuit breaker; OmniRoute nonaktif kecuali `OMNIROUTE_ENABLED=true`.
+- Login Firebase live di project `nawakai-app` (Email/Password, Google native, multi-akun, AppLock); katalog 16 skill + 10 `@skill`, backtest harian + golden dataset 81 kasus.
+- `@BuatVideo` belum punya provider render (blueprint saja); adapter fal/Replicate siap, menunggu keputusan dana/provider owner.
 
 ## Sisa pekerjaan
 
@@ -19,11 +20,10 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.63-beta / Buil
 - **Keputusan yang dibutuhkan:** pilih provider render video (dan model/biayanya), lalu konfigurasi env di Render.
 - **Kriteria selesai:** health menunjukkan `videoProviderConfigured: true` dan tes live generate → status → hasil video selesai atau gagal dengan pesan jujur.
 
-### 2. Aktivasi OmniRoute atau gateway sendiri
+### 2. Deploy `firestore.rules` terbaru
 
-- **Masalah:** server OmniRoute hidup, tetapi akun-akun upstream di belakangnya tidak aktif (503 `ALL_ACCOUNTS_INACTIVE`), sehingga chat jatuh ke Gemini fallback.
-- **Pilihan:** (a) aktifkan lagi akun upstream dari dashboard OmniRoute; (b) host gateway sendiri — percobaan Oracle Cloud free tier region Singapore sebelumnya belum jadi karena kapasitas/quota selalu penuh (opsi: upgrade Pay As You Go agar tetap di jatah Always Free, shape AMD kecil, atau VPS murah).
-- **Kriteria selesai:** diagnostics menunjukkan jalur OmniRoute sukses dan `routeSource` chat bukan lagi `gemini-fallback`, atau keputusan resmi menjadikan Gemini jalur utama.
+- **Masalah:** rules terbaru (sinkron cloud `avatarPreset` + `phoneNumber`) belum terkonfirmasi terdeploy; tanpa deploy, keduanya persisten lokal/cache dan sinkron cloud bisa ditolak server.
+- **Kriteria selesai:** owner deploy rules ke project `nawakai-app` dan perubahan avatar/nomor terverifikasi tersimpan di Firestore.
 
 ### 3. Migrasi 004 — share links permanen
 
@@ -47,6 +47,6 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.11.63-beta / Buil
 
 ### 7. Kebersihan branch & Dependabot
 
-- Branch ter-merge dibersihkan owner pada 2026-12-23 (tersisa `main`, branch Dependabot ber-PR terbuka, PR #13, dan branch blueprint).
-- **Keputusan yang dibutuhkan:** aktifkan "Automatically delete head branches" di Settings repo agar branch ter-merge terhapus sendiri; tinjau PR Dependabot lama yang masih menunjuk path `prototype/phase-1-web` (tutup agar dibuat ulang ke `web/`).
+- Bersih-bersih repo bertahap 2026-12-27: 5 PR Dependabot era `prototype/phase-1-web` sudah ditutup; tersisa 13 PR Dependabot relevan (web/Gradle/Actions) untuk diproses per kelompok dan draft PR #13.
+- **Keputusan yang dibutuhkan:** aktifkan "Automatically delete head branches" di Settings repo dan hapus 8 branch mati yang tidak bisa dihapus lewat tool (daftar di laporan cleanup tahap 1).
 - Kunci penyimpanan lokal pengguna (`nawakai_vnext_phase1_v5`) adalah nama legacy internal dan **tidak** diganti tanpa migrasi eksplisit, agar data pengguna tidak hilang.

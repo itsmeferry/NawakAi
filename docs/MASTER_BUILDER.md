@@ -1,5 +1,7 @@
 # NawakAi — Master Builder
 
+> **Status dokumen (2026-12-27):** blueprint produk historis dari fase fondasi. NawakAi sudah jauh melewati Phase 1/mock data — status nyata **v0.12.0-rc / Build 133** (siklus RC 0.12), capaian terverifikasi di [docs/roadmap/milestones.md](roadmap/milestones.md), sisa pekerjaan di [docs/roadmap/NEXT-FOCUS-BACKLOG.md](roadmap/NEXT-FOCUS-BACKLOG.md), aturan versi di [VERSIONING.md](../VERSIONING.md). Bagian milestone P0–P7 dan "First implementation instruction" di bawah adalah catatan sejarah rencana awal, **bukan instruksi aktif**; guardrail Parity Lock (§13) tetap berlaku.
+
 **Product:** NawakAi — Unified AI Workspace  
 **Android application ID:** `com.nawakai.fsw`  
 **Experiences:** NawakNgobrol · NawakStudio · NawakVoice  
@@ -132,7 +134,7 @@ tests/evaluations/
 
 Do not create empty modules solely to match the tree; add them when contracts and owners are defined.
 
-## 11. Milestones and gates
+## 11. Milestones and gates — historis (P0–P7 fondasi selesai; lihat milestones.md)
 
 - **P0 Repository audit:** inventory branches, build system, workflows, release state and data risks; preserve recovery path.
 - **P1 UI foundation:** onboarding, drawer, Ngobrol, Studio shell, Voice states, bottom navigation and settings using mock data.
@@ -145,7 +147,7 @@ Do not create empty modules solely to match the tree; add them when contracts an
 
 A phase is complete only when acceptance criteria and tests pass and the owner approves evidence. Code generation alone is not completion.
 
-## 12. First implementation instruction
+## 12. First implementation instruction — historis, jangan dijalankan ulang
 
 Audit repository structure, build system, branches, CI, releases, application ID and data risks before editing. Treat this document as product source of truth. Preserve original NawakAi v4 assets unchanged under `assets/brand/nawakai-v4/`. Provide gap analysis and reversible migration plan. Stop before deleting/replacing/mass-moving source, changing package identity, provisioning paid services, creating production databases, adding secrets or deploying.
 

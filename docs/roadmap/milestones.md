@@ -2,7 +2,7 @@
 
 Dokumen ini mencatat capaian NawakAi yang sudah terverifikasi, per tahap. Pekerjaan yang belum selesai ada di [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md); riwayat versi lengkap ada di [CHANGELOG.md](../../CHANGELOG.md).
 
-Status saat dokumen ini diperbarui: **v0.11.63-beta / Build 96** (2026-12-25).
+Status saat dokumen ini diperbarui: **v0.12.0-rc / Build 133** (2026-12-27), siklus RC 0.12 (stabilisasi inti) berjalan; aturan siklus di [VERSIONING.md](../../VERSIONING.md).
 
 ## Fondasi (Phase 0–7, selesai)
 
@@ -43,10 +43,26 @@ Backend dan orkestrasi produksi (BFF Control Plane, dokumen/gambar/riset server-
 - **Chat ringan + memori opt-in** (PR #50) — `fast_agent` memakai memori hanya bila login, toggle opt-in menyala, dan consent server aktif.
 - Rilis **v0.11.48-beta / Build 81** (PR #51). Verifikasi: klien 72/72, server 69/69, eval 38/38.
 
+## Entry, akun & Firebase (2026-12-25–26)
+
+- **Gate Splash → Login → Onboarding → Beranda** dengan splash morph final, onboarding bahasa (Bahasa Pintar AUTO, Bahasa Daerah di atas Bahasa Negara) + palet warna, 16 palet global dengan 3 Official Burgundy terpisah/berbadge, launcher 16 alias mengikuti palet.
+- **Login Firebase live** di project terpisah `nawakai-app`: Email/Password + verifikasi, profil Firestore realtime, username unik, `@itsmefsw` dengan custom claim Developer, multi-akun tambah/beralih + logout, AppLock biometrik native + PIN 6 digit ter-hash, ubah/reset kata sandi.
+- **Google Sign-In native Android** (Credential Manager) rilis v0.11.67-beta setelah SHA fingerprint + `app/google-services.json` terdaftar untuk `com.nawakai.fsw`.
+- Catatan jujur: deploy `firestore.rules` terbaru untuk sinkron cloud `avatarPreset` + `phoneNumber` masih menunggu owner; tanpa itu keduanya persisten lokal/cache. Uji HP menyeluruh per rilis tetap di tangan owner (lihat backlog).
+
+## NawakVoice, engine & skill (2026-12-24–27)
+
+- **NawakVoice task engine**: perintah suara mengeksekusi tugas langsung (gambar, dokumen/PDF, riset, Studio, menu); video masih director blueprint tanpa provider render. Streaming Groq-first, TTS ElevenLabs suara desain owner (Nadia/Arga/Sena) dengan cache kalimat 3 lapis, normalisasi teks lisan agar tanda baca tidak dibacakan, subtitle sinkron audio.
+- **Routing LLM** otomatis Groq → Gemini → OpenRouter → OpenAI dengan circuit breaker; OmniRoute nonaktif kecuali `OMNIROUTE_ENABLED=true`.
+- **Engine fase 1–4**: backtest harian otomatis + laporan Telegram (skor Live + Golden Dataset), konsolidasi memori opt-in terjadwal (trigger aplikasi + sweep server, retrieval relevan, embedding hybrid opsional mati secara bawaan), kandidat belajar dari kegagalan backtest + koreksi 👎 untuk review manusia (tidak pernah mengubah prompt/routing otomatis), backtest per skill.
+- **Katalog skill 16** (termasuk Buat Prompt + Karier & Wawancara dengan mode interview NawakVoice) dan submode Validasi Ide Bisnis + Audit Aksesibilitas; 10 `@skill` eksplisit, 22 permukaan backtest, golden dataset 81 kasus.
+- **Timeline global** event-driven satu komponen untuk Ngobrol + semua mode Studio (sapaan murni tanpa timeline, node muncul saat tahap nyata berjalan, penutup Selesai), loader mata dari asset terpusat `web/public/assets/nawakai/eyes/` (111 file, folder duplikat lama dihapus).
+- **Bersih-bersih repo bertahap** (2026-12-27): PR Dependabot usang ditutup, manifest dependensi dijujurkan, asset/config usang dan server legacy dihapus, guard bootstrap Developer menolak project Firebase selain `nawakai-app`.
+
 ## Urutan siklus rilis menuju v1.0.0
 
-Mulai bump berikutnya NawakAi memakai aturan versioning baru yang di-ACC Ferry pada 2026-12-27: siklus minor 0.12 → 0.19, masing-masing `rc` (maks 5× bump) → stable (1×) + hotfix (maks 2×), lalu langsung `v1.0.0-rc` → `v1.0.0`. Fokus berurutan: stabilisasi inti, NawakVoice, memory, skill, media, akun & keamanan, polish & aksesibilitas, siap publik, rilis resmi. Detail aturan dan gerbang lolos tiap siklus: [VERSIONING.md](../../VERSIONING.md).
+Bump pertama aturan ini sudah rilis sebagai **v0.12.0-rc / Build 133** (2026-12-27). NawakAi memakai aturan versioning baru yang di-ACC Ferry pada 2026-12-27: siklus minor 0.12 → 0.19, masing-masing `rc` (maks 5× bump) → stable (1×) + hotfix (maks 2×), lalu langsung `v1.0.0-rc` → `v1.0.0`. Fokus berurutan: stabilisasi inti, NawakVoice, memory, skill, media, akun & keamanan, polish & aksesibilitas, siap publik, rilis resmi. Detail aturan dan gerbang lolos tiap siklus: [VERSIONING.md](../../VERSIONING.md).
 
 ## Belum tercapai
 
-Lihat [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md): provider render video, aktivasi akun upstream OmniRoute (atau gateway sendiri), migrasi 004 untuk share links permanen, uji HP fisik menyeluruh, dan Play Store signing/publikasi.
+Lihat [NEXT-FOCUS-BACKLOG.md](NEXT-FOCUS-BACKLOG.md): gerbang siklus RC 0.12 (uji HP stabilisasi inti), provider render video (menunggu dana/provider), deploy `firestore.rules` terbaru, migrasi 004 untuk share links permanen, dan Play Store signing/publikasi.
