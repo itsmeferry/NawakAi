@@ -20,6 +20,10 @@ export interface VerifierIssue {
     | 'internal_term_leak'
     | 'studio_structure_missing'
     | 'research_citations_missing'
+    | 'research_citation_invalid'
+    | 'research_citation_marker_invalid'
+    | 'research_source_mismatch'
+    | 'research_claims_unsupported'
     | 'thinking_structure_weak'
     | 'learning_structure_weak'
     | 'canvas_structure_weak';
@@ -71,6 +75,12 @@ const BLOCKING_CODES: ReadonlySet<VerifierIssue['code']> = new Set([
 const DEGRADED_CAVEATS: Partial<Record<VerifierIssue['code'], string>> = {
   research_citations_missing:
     'sitasi sumber belum dapat diverifikasi, jadi klaim faktual di atas belum terkonfirmasi ke sumber primer — periksa kembali sebelum dijadikan dasar keputusan',
+  research_citation_marker_invalid:
+    'penanda sitasi di jawaban tidak cocok dengan daftar sumber yang tersedia, jadi rujukan klaimnya belum terkonfirmasi — periksa kembali sebelum dijadikan dasar keputusan',
+  research_source_mismatch:
+    'tautan sumber di jawaban tidak ditemukan pada daftar sumber hasil pencarian, jadi rujukan klaimnya belum terkonfirmasi — periksa kembali sebelum dijadikan dasar keputusan',
+  research_claims_unsupported:
+    'sebagian klaim angka/tanggal di jawaban belum ditandai rujukan sumbernya, jadi periksa kembali angka tersebut ke daftar sumber sebelum dijadikan dasar keputusan',
   thinking_structure_weak:
     'struktur analisis dan kesimpulan Mode Berpikir belum terverifikasi, jadi jawaban di atas belum melewati pemeriksaan penalaran penuh',
   learning_structure_weak:
@@ -147,7 +157,32 @@ const INTERNAL_TERM_PATTERNS: RegExp[] = [
   /(^|[\s('"`])\.env(?=$|[\s'"),.;:!?])/,
 ];
 
-const CITATION_MARKER_PATTERN = /(https?:\/\/\S+|\[\d+\])/;
+const CITATION_MARKER_PATTERN = /\[(\d+)\]/g;
+const OUTPUT_URL_PATTERN = /https?:\/\/[^\s)\]}>"']+/gi;
+
+/** Klaim faktual yang wajib bisa ditelusuri ke sumber: angka, persen, uang, tanggal/tahun. */
+const FACTUAL_CLAIM_PATTERN =
+  /(\d+(?:[.,]\d+)?\s?%|\bRp\s?\d|\b(?:19|20)\d{2}\b|\d+(?:[.,]\d+)?\s?(?:juta|miliar|triliun|ribu|persen|derajat|km|kg|ton|hektare|dolar|usd)\b)/i;
+
+function normalizeUrlForMatch(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[.,;:!?]+$/, '')
+    .replace(/^https?:\/\/(?:www\.)?/i, '')
+    .replace(/\/$/, '')
+    .toLowerCase();
+}
+
+function isValidCitation(citation: VerifierCitation): boolean {
+  if (citation.verified === false) return false;
+  if (!citation.url) return false;
+  try {
+    const parsed = new URL(citation.url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 const LEARNING_STRUCTURE_PATTERN =
   /(langkah|tahap|contoh|latihan|cek pemahaman|kesalahan umum|konsep inti|^#{1,3}\s|^\d+[.)]\s)/im;
@@ -205,15 +240,82 @@ export function verifyOutput(input: VerifierInput): VerifierResult {
   }
 
   if (input.intent === 'research') {
-    const hasCitations =
-      (input.citations?.length ?? 0) > 0 || CITATION_MARKER_PATTERN.test(output);
-    if (!hasCitations) {
+    const citations = input.citations ?? [];
+    const validCitations = citations.filter(isValidCitation);
+    // Penanda [n] atau URL di teks saja tidak cukup: tanpa daftar sumber
+    // hasil pencarian, rujukan itu tidak bisa diverifikasi (bisa karangan).
+    if (validCitations.length === 0) {
       issues.push({
         code: 'research_citations_missing',
         severity: 'error',
         message:
-          'Output riset belum menyertakan sitasi; klaim faktualnya perlu diperiksa ke sumber primer.',
+          'Output riset belum menyertakan sitasi sumber yang valid dan terverifikasi; klaim faktualnya perlu diperiksa ke sumber primer.',
       });
+    } else {
+      if (validCitations.length < citations.length) {
+        issues.push({
+          code: 'research_citation_invalid',
+          severity: 'warning',
+          message:
+            'Sebagian sitasi riset tidak valid atau belum terverifikasi dan tidak dihitung sebagai sumber.',
+        });
+      }
+
+      const markers = [...output.matchAll(CITATION_MARKER_PATTERN)].map((m) =>
+        Number(m[1])
+      );
+      if (markers.some((n) => n < 1 || n > validCitations.length)) {
+        issues.push({
+          code: 'research_citation_marker_invalid',
+          severity: 'error',
+          message:
+            'Penanda sitasi [n] di output riset berada di luar daftar sumber yang tersedia.',
+        });
+      }
+
+      const knownSources = new Set<string>();
+      for (const citation of validCitations) {
+        knownSources.add(normalizeUrlForMatch(citation.url!));
+        try {
+          knownSources.add(new URL(citation.url!).hostname.replace(/^www\./, '').toLowerCase());
+        } catch {
+          // URL sudah divalidasi isValidCitation; abaikan bila gagal parse ulang.
+        }
+        if (citation.domain) knownSources.add(citation.domain.replace(/^www\./, '').toLowerCase());
+      }
+      const outputUrls = output.match(OUTPUT_URL_PATTERN) ?? [];
+      const unknownUrl = outputUrls.some((raw) => {
+        const normalized = normalizeUrlForMatch(raw);
+        const host = normalized.split('/')[0];
+        return !knownSources.has(normalized) && !knownSources.has(host);
+      });
+      if (unknownUrl) {
+        issues.push({
+          code: 'research_source_mismatch',
+          severity: 'error',
+          message:
+            'Output riset memuat tautan sumber yang tidak ada pada daftar sumber hasil pencarian.',
+        });
+      }
+
+      // Klaim angka/tanggal per kalimat: bila penanda sitasi dipakai,
+      // kalimat faktual tanpa penanda adalah inkonsistensi (error, loop
+      // perbaikan). Bila tidak ada penanda sama sekali (mis. ringkasan
+      // grounding), cukup warning — daftar sumber tetap tampil di UI.
+      const sentences = output.split(/(?<=[.!?])\s+|\n+/);
+      const unsupportedClaims = sentences.filter(
+        (sentence) =>
+          FACTUAL_CLAIM_PATTERN.test(sentence) &&
+          !/\[\d+\]/.test(sentence) &&
+          !/https?:\/\//i.test(sentence)
+      );
+      if (unsupportedClaims.length > 0) {
+        issues.push({
+          code: 'research_claims_unsupported',
+          severity: markers.length > 0 ? 'error' : 'warning',
+          message: `${unsupportedClaims.length} klaim angka/tanggal di output riset belum ditandai rujukan sumbernya.`,
+        });
+      }
     }
   }
 
