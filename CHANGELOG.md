@@ -7,18 +7,26 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.12.1-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.1" />
+  <img src="https://img.shields.io/badge/VERSION-v0.12.2-stable-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.2-stable" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0121--2026-12-27-build-139"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.1)" height="30" /></a>
+  <a href="#0122-stable--2026-12-27-build-140"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.2-stable)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
+
+## [0.12.2-stable] · 2026-12-27 (Build 140)
+
+### Audit-fix tahap 1–6
+- **Persetujuan universal**: aksi berisiko dari Ngobrol, NawakVoice, dan NawakStudio kini sama-sama melewati gerbang persetujuan NawakAgent, dan proyek Studio terkunci selama eksekusi; retry/approve menjalankan ulang payload asli lengkap, tugas basi dari sesi lama direkonsiliasi, dan Build Check Studio memeriksa struktur/sintaks nyata, bukan simulasi selalu sukses.
+- **@skill kustom nyata** kini instruksinya benar-benar masuk ke router dan BFF, dan perintah Studio dari NawakVoice membuat proyek Studio sungguhan.
+- **Profile & Settings data nyata**: toggle notifikasi, perangkat terhubung, akun terhubung, dan status izin mikrofon/kamera membaca data sebenarnya; data contoh dan toggle simulasi dihapus, dan status tugas NawakAgent mengirim **notifikasi sistem HP** (tanpa notifbar di dalam aplikasi).
+- **Keamanan & updater**: gerbang masuk memeriksa verifikasi email, cache updater offline dihitung ulang, diagnostics/security-audit wajib login, CORS memakai allowlist, token rusak ditolak tegas, label QA dibersihkan, dan versi stable kini memakai suffix `-stable` pada versi internal, tag, dan nama APK.
 
 ## [0.12.1] · 2026-12-27 (Build 139)
 
