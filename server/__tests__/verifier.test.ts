@@ -89,6 +89,91 @@ describe('NawakAi verifier QA Reviewer', () => {
     assert.deepEqual(result.issues, []);
   });
 
+  it('rejects research markers without a verifiable source list', () => {
+    const result = verifyOutput({
+      output: 'Adopsi pembayaran digital naik 25% tahun ini menurut laporan resmi [1].',
+      intent: 'research',
+      executionMode: 'agentic_full',
+      citations: [],
+    });
+    assert.equal(result.approved, false);
+    assert.ok(result.issues.some((i) => i.code === 'research_citations_missing'));
+  });
+
+  it('rejects research citation markers outside the source list', () => {
+    const result = verifyOutput({
+      output: 'Adopsi pembayaran digital naik menurut laporan resmi [3].',
+      intent: 'research',
+      executionMode: 'agentic_full',
+      citations: [{ title: 'Laporan', url: 'https://example.com/laporan', verified: true }],
+    });
+    assert.equal(result.approved, false);
+    assert.ok(result.issues.some((i) => i.code === 'research_citation_marker_invalid'));
+  });
+
+  it('rejects research output linking sources not in the search results', () => {
+    const result = verifyOutput({
+      output:
+        'Temuan utamanya dirangkum di https://situs-karangan.example/artikel untuk dibaca lebih lanjut.',
+      intent: 'research',
+      executionMode: 'agentic_full',
+      citations: [{ title: 'Laporan', url: 'https://example.com/laporan', verified: true }],
+    });
+    assert.equal(result.approved, false);
+    assert.ok(result.issues.some((i) => i.code === 'research_source_mismatch'));
+  });
+
+  it('flags numeric claims without markers when citations are used', () => {
+    const result = verifyOutput({
+      output:
+        'Adopsi naik menurut laporan resmi [1]. Nilai transaksinya mencapai Rp 500 juta pada 2026.',
+      intent: 'research',
+      executionMode: 'agentic_full',
+      citations: [{ title: 'Laporan', url: 'https://example.com/laporan', verified: true }],
+    });
+    assert.equal(result.approved, false);
+    const issue = result.issues.find((i) => i.code === 'research_claims_unsupported');
+    assert.equal(issue?.severity, 'error');
+  });
+
+  it('warns (not rejects) on numeric claims when no markers are used at all', () => {
+    const result = verifyOutput({
+      output: 'Nilai transaksi pembayaran digital mencapai Rp 500 juta pada 2026 menurut laporan.',
+      intent: 'research',
+      executionMode: 'agentic_full',
+      citations: [{ title: 'Laporan', url: 'https://example.com/laporan', verified: true }],
+    });
+    assert.equal(result.approved, true);
+    const issue = result.issues.find((i) => i.code === 'research_claims_unsupported');
+    assert.equal(issue?.severity, 'warning');
+  });
+
+  it('ignores unverified or malformed citations as sources', () => {
+    const result = verifyOutput({
+      output: 'Adopsi pembayaran digital meningkat menurut laporan resmi yang dirujuk.',
+      intent: 'research',
+      executionMode: 'agentic_full',
+      citations: [
+        { title: 'Belum terverifikasi', url: 'https://example.com/a', verified: false },
+        { title: 'Rusak', url: 'bukan-url', verified: true },
+      ],
+    });
+    assert.equal(result.approved, false);
+    assert.ok(result.issues.some((i) => i.code === 'research_citations_missing'));
+  });
+
+  it('accepts research output with in-range markers and matching source links', () => {
+    const result = verifyOutput({
+      output:
+        'Adopsi naik 25% menurut laporan resmi [1]. Rinciannya ada di https://example.com/laporan.',
+      intent: 'research',
+      executionMode: 'agentic_full',
+      citations: [{ title: 'Laporan', url: 'https://example.com/laporan', verified: true }],
+    });
+    assert.equal(result.approved, true);
+    assert.deepEqual(result.issues, []);
+  });
+
   it('rejects Mode Berpikir output that lacks analysis structure', () => {
     const weak = verifyOutput({
       output: 'Pilihan itu bagus dan langsung dijalankan saja mulai besok pagi tanpa menunggu lagi.',
