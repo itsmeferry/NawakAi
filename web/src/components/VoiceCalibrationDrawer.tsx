@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Activity, CheckCircle2, Gauge, Smartphone, Volume2, X } from 'lucide-react';
-import { getBffBaseUrl } from '../services/bffClient';
+import { fetchBffStream } from '../services/bffClient';
+import { resolveAgentRoute } from '../services/agentRoute';
 import { VOICE_PERSONAS } from '../services/voiceStreamEngine';
 import type { VoicePersonaId } from '../types/nawakai';
 import { isNativeApp, speakSentenceChunk } from '../utils/nativeBridge';
@@ -49,7 +50,16 @@ export const VoiceCalibrationDrawer: React.FC<Props> = ({ open, onClose }) => {
   const [qaState, setQaState] = useState<Record<string, boolean>>(loadQaState);
   const [vadThreshold, setVadThreshold] = useState<number>(loadVadThreshold);
   const [ttfaMs, setTtfaMs] = useState<number | null>(null);
+  const [ttfaError, setTtfaError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
+  const benchmarkAbortRef = useRef<AbortController | null>(null);
+
+  // Tutup panel / unmount membatalkan benchmark yang masih berjalan,
+  // agar tidak ada hasil TTFA basi yang muncul belakangan.
+  useEffect(() => {
+    if (!open) benchmarkAbortRef.current?.abort();
+  }, [open]);
+  useEffect(() => () => benchmarkAbortRef.current?.abort(), []);
 
   if (!open) return null;
 
@@ -75,29 +85,115 @@ export const VoiceCalibrationDrawer: React.FC<Props> = ({ open, onClose }) => {
   };
 
   const runTtfaBenchmark = async () => {
+    benchmarkAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    benchmarkAbortRef.current = ctrl;
     setTesting(true);
+    setTtfaMs(null);
+    setTtfaError(null);
+    const timeoutMs = 20_000;
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, timeoutMs);
     const t0 = performance.now();
     try {
-      const res = await fetch(`${getBffBaseUrl()}/chat/stream`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: 'Ucapkan satu kalimat sapaan singkat.',
-          comboTier: 'combo-fast',
-        }),
-      });
-      const reader = res.body?.getReader();
-      if (reader) {
-        await reader.read();
-        const elapsed = Math.round(performance.now() - t0);
-        setTtfaMs(elapsed);
-        reader.cancel().catch(() => {});
-      } else {
-        setTtfaMs(Math.round(performance.now() - t0));
+      // Jalur yang sama dengan NawakVoice asli: helper BFF ber-auth
+      // (refresh proaktif single-flight) + route Voice Tier 1 Cepat.
+      const res = await fetchBffStream(
+        '/chat/stream',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+          body: JSON.stringify({
+            prompt: 'Ucapkan satu kalimat sapaan singkat.',
+            comboTier: 'combo-fast',
+            route: resolveAgentRoute({ surface: 'Voice', tier: 'fast_agent', branch: 'voice' }),
+          }),
+          signal: ctrl.signal,
+        },
+        { timeoutMs }
+      );
+      if (!res.ok) {
+        const detail = (await res.json().catch(() => null)) as
+          | { message?: string; error?: string }
+          | null;
+        throw new Error(
+          `Server menolak benchmark (HTTP ${res.status})${detail?.message ? `: ${detail.message}` : ''}.`
+        );
       }
-    } catch {
+      if (!res.body) {
+        throw new Error('Server tidak mengirim stream, TTFA tidak dapat diukur.');
+      }
+      // TTFA hanya sah saat delta teks pertama benar-benar tiba:
+      // header 200 / byte pertama / event done tanpa delta bukan audio.
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let firstDeltaAt: number | null = null;
+      try {
+        while (firstDeltaAt === null) {
+          const remainingMs = timeoutMs - (performance.now() - t0);
+          if (remainingMs <= 0) {
+            timedOut = true;
+            throw new DOMException('Aborted', 'AbortError');
+          }
+          const { value, done } = await Promise.race([
+            reader.read(),
+            new Promise<never>((_, reject) => {
+              const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+              if (ctrl.signal.aborted) onAbort();
+              else ctrl.signal.addEventListener('abort', onAbort, { once: true });
+              window.setTimeout(onAbort, remainingMs);
+            }),
+          ]);
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line.startsWith('data:')) continue;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            let data: { delta?: unknown; error?: unknown };
+            try {
+              data = JSON.parse(payload) as { delta?: unknown; error?: unknown };
+            } catch {
+              continue;
+            }
+            if (typeof data.error === 'string' && data.error) {
+              throw new Error(`Stream gagal: ${data.error}`);
+            }
+            if (typeof data.delta === 'string' && data.delta.length > 0) {
+              firstDeltaAt = performance.now();
+              break;
+            }
+          }
+        }
+      } finally {
+        reader.cancel().catch(() => {});
+      }
+      if (firstDeltaAt === null) {
+        throw new Error('Stream selesai tanpa delta teks, TTFA tidak dapat diukur.');
+      }
+      setTtfaMs(Math.round(firstDeltaAt - t0));
+    } catch (err) {
+      // Jujur: timeout/abort/error tidak menghasilkan angka TTFA.
       setTtfaMs(null);
+      if (timedOut) {
+        setTtfaError(`Timeout ${Math.round(timeoutMs / 1000)} detik: delta pertama belum tiba.`);
+      } else if (err instanceof Error && err.name === 'AbortError') {
+        setTtfaError('Benchmark dibatalkan sebelum delta pertama tiba.');
+      } else if (err instanceof Error && err.name === 'TimeoutError') {
+        setTtfaError(`Timeout ${Math.round(timeoutMs / 1000)} detik: server belum merespons.`);
+      } else {
+        setTtfaError(err instanceof Error ? err.message : 'Benchmark gagal: kesalahan tidak dikenal.');
+      }
     } finally {
+      window.clearTimeout(timer);
+      if (benchmarkAbortRef.current === ctrl) benchmarkAbortRef.current = null;
       setTesting(false);
     }
   };
@@ -181,6 +277,11 @@ export const VoiceCalibrationDrawer: React.FC<Props> = ({ open, onClose }) => {
           >
             {testing ? 'Mengukur TTFA...' : 'Uji Time-to-First-Audio'}
           </button>
+          {ttfaError && (
+            <p style={{ color: 'var(--md-error)' }} className="text-[11px]" role="alert">
+              {ttfaError}
+            </p>
+          )}
 
           <div className="space-y-1.5 pt-2">
             <div className="flex items-center justify-between text-xs">
