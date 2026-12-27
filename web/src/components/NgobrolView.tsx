@@ -1878,6 +1878,7 @@ export const NgobrolView: React.FC = () => {
                           <>
                             {msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
                               <UnifiedThoughtTimeline
+                                mode="ngobrol"
                                 events={timelineEventsFromThinkingSteps(msg.thinkingSteps, { complete: true })}
                                 summaryText={msg.thinkingSummary || timelineSummary(timelineEventsFromThinkingSteps(msg.thinkingSteps, { complete: true }))}
                                 isComplete
@@ -2833,6 +2834,7 @@ export const NgobrolView: React.FC = () => {
                         )}
                         {liveThinkingSteps.length > 0 && (
                           <UnifiedThoughtTimeline
+                            mode="ngobrol"
                             events={timelineEventsFromThinkingSteps(liveThinkingSteps, { activeIndex: safeActiveIdx })}
                             summaryText={activeStep?.title || 'Memahami permintaan...'}
                             defaultExpanded

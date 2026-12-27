@@ -541,6 +541,7 @@ const WorkspaceMessageList = memo(
             <div key={msg.id} className="space-y-3">
               {(msg.timelineEvents?.length || hasSteps) && (
                 <UnifiedThoughtTimeline
+                  mode="studio"
                   events={msg.timelineEvents?.length ? msg.timelineEvents : studioTimelineEvents(msg.steps!, true, filesCount, (msg.durationSec ?? 0) * 1000)}
                   summaryText={msg.timelineSummary || (msg.durationSec ? `Selesai dalam ${msg.durationSec.toFixed(1).replace('.', ',')} dtk` : 'Ringkasan proses')}
                   durationMs={(msg.durationSec ?? 0) * 1000}
@@ -1931,6 +1932,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               {isGenerating && (
                 <div className="max-w-3xl mx-auto px-4 pb-6">
                   <UnifiedThoughtTimeline
+                    mode="studio"
                     events={studioTimelineEvents(liveSteps, false)}
                     summaryText={connectionStatus || 'Sedang berpikir'}
                     defaultExpanded

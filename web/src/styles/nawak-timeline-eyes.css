@@ -1,0 +1,115 @@
+/* Ikon mata timeline 18px ekspresif — SVG vektor + animasi GPU saja.
+   Zero fungsi campur CSS, zero ikon bintang empat, zero border tipis dekoratif.
+   Garis vertikal 1.5px adalah sumbu timeline, sejajar tengah mata. */
+
+.nwk-tl-eye-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #ffffff;
+  --nwk-tl-accent: #ffb2be;
+  --nwk-tl-accent-soft: #e69aa7;
+  overflow: visible;
+}
+
+.light .nwk-tl-eye-slot,
+:root[data-theme="light"] .nwk-tl-eye-slot {
+  color: #1b1416;
+  --nwk-tl-accent: #e69aa7;
+  --nwk-tl-accent-soft: #e69aa7;
+}
+
+.nwk-tl-eyes-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.nwk-tl-eye-group {
+  transform-box: fill-box;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.nwk-tl-eye-accent {
+  fill: var(--nwk-tl-accent);
+}
+
+.nwk-tl-eye-accent-soft {
+  stroke: var(--nwk-tl-accent-soft);
+}
+
+/* Header & garis vertikal sejajar tepat di tengah mata 18px */
+.nwk-tl-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nwk-tl-body {
+  position: relative;
+  margin-left: 8.25px; /* 18px / 2 - 0.75px */
+  padding-left: 16px;
+}
+
+.nwk-tl-body::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 1.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.light .nwk-tl-body::before,
+:root[data-theme="light"] .nwk-tl-body::before {
+  background: rgba(27, 20, 22, 0.14);
+}
+
+/* Animasi halus GPU per ekspresi (transform/opacity saja) */
+@keyframes nwkLean { 0%,100%{transform:rotate(-4deg)} 50%{transform:rotate(4deg) translateY(-0.8px)} }
+@keyframes nwkThink { 0%,100%{transform:translate(-1.5px,-1.6px)} 50%{transform:translate(1.1px,-2.3px)} }
+@keyframes nwkScan { 0%,100%{transform:translateX(-2.2px)} 50%{transform:translateX(2.2px)} }
+@keyframes nwkRead { 0%{transform:translate(-1.6px,0.5px)} 45%{transform:translate(1.6px,0.5px)} 55%{transform:translate(-1.6px,1.8px)} 100%{transform:translate(1.6px,1.8px)} }
+@keyframes nwkCode { 0%,100%{transform:translateX(-1px) scaleY(0.76)} 35%{transform:translateX(1px) scaleY(0.76)} 70%{transform:translateX(0) scaleY(0.84)} }
+@keyframes nwkCreative { 0%,100%{transform:scale(1)} 45%{transform:scale(1.09) translateY(-1px)} }
+@keyframes nwkVoice { 0%,100%{transform:scale(1,0.92);opacity:0.9} 50%{transform:scale(1.05,1.12);opacity:1} }
+@keyframes nwkValidate { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-1.8px)} 60%{transform:translateX(1.8px)} 80%{transform:translateX(0)} }
+@keyframes nwkRepair { 0%,100%{transform:scale(1)} 25%{transform:scale(1.16) translateY(-1.2px)} 55%{transform:scale(0.96)} }
+@keyframes nwkDone { 0%,100%{transform:translateY(0) scale(1)} 45%{transform:translateY(-1.1px) scale(1.05)} }
+@keyframes nwkError { 0%,100%{transform:translateY(1px) scaleY(0.9);opacity:0.85} 50%{transform:translateY(1.8px) scaleY(0.86);opacity:0.72} }
+
+.nwk-tl-expr-intent .nwk-tl-eyes-svg { animation: nwkLean 1.9s ease-in-out infinite; }
+.nwk-tl-expr-thought .nwk-tl-eye-group { animation: nwkThink 2.4s ease-in-out infinite; }
+.nwk-tl-expr-search .nwk-tl-eye-group { animation: nwkScan 1.5s ease-in-out infinite; }
+.nwk-tl-expr-file .nwk-tl-eye-group { animation: nwkRead 2.1s ease-in-out infinite; }
+.nwk-tl-expr-code .nwk-tl-eye-group { animation: nwkCode 1.2s ease-in-out infinite; }
+.nwk-tl-expr-creative .nwk-tl-eyes-svg { animation: nwkCreative 1.6s ease-in-out infinite; }
+.nwk-tl-expr-voice .nwk-tl-eye-group { animation: nwkVoice 1.15s ease-in-out infinite; }
+.nwk-tl-expr-validate .nwk-tl-eye-group { animation: nwkValidate 1.8s ease-in-out infinite; }
+.nwk-tl-expr-repair .nwk-tl-eyes-svg { animation: nwkRepair 1.3s ease-in-out infinite; }
+.nwk-tl-expr-greeting .nwk-tl-eyes-svg { animation: nwkDone 1.9s ease-in-out infinite; }
+.nwk-tl-expr-done .nwk-tl-eyes-svg { animation: nwkDone 2.6s ease-in-out infinite; }
+.nwk-tl-expr-error .nwk-tl-eyes-svg { animation: nwkError 2.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nwk-tl-eyes-svg,
+  .nwk-tl-eye-group {
+    animation: none !important;
+  }
+}
+
+:root[data-reduced-motion="true"] .nwk-tl-eyes-svg,
+:root[data-reduced-motion="true"] .nwk-tl-eye-group,
+.nwk-tl-reduced-motion .nwk-tl-eyes-svg,
+.nwk-tl-reduced-motion .nwk-tl-eye-group {
+  animation: none !important;
+}
