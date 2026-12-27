@@ -21,6 +21,20 @@ import {
 } from './promptEngine.ts';
 import { dataStore } from './store.ts';
 
+/**
+ * Latensi tahap 3: planner LLM bersifat opsional (fallback heuristik selalu
+ * tersedia), jadi timeout per provider dipangkas dan total anggaran planner
+ * dibatasi. Sebelumnya rantai fallback bisa menumpuk 8+13+10+6 detik
+ * sebelum jawaban dimulai.
+ */
+export const PLANNER_TIMEOUTS_MS = {
+  groq: 4000,
+  gemini: 6000,
+  openrouter: 5000,
+  openai: 4000,
+} as const;
+export const PLANNER_TOTAL_BUDGET_MS = 6000;
+
 export type ReasoningIntent =
   | 'chat'
   | 'research'
@@ -606,7 +620,7 @@ async function runLlmPlannerWithBudget(
 
   const plannerAttempts: Record<string, PlannerAttempt> = {
     groq: compatibleAttempt('groq', 'groq', Boolean(serverConfig.groqApiKey), serverConfig.groqModels[0], () =>
-      callGroqChatCompletion({ temperature: 0.15, timeoutMs: 8000, responseFormatJson: true, messages: plannerMessages })
+      callGroqChatCompletion({ temperature: 0.15, timeoutMs: PLANNER_TIMEOUTS_MS.groq, responseFormatJson: true, messages: plannerMessages })
     ),
     gemini: async () => {
       if (!serverConfig.geminiApiKey) {
@@ -617,7 +631,7 @@ async function runLlmPlannerWithBudget(
         return { text: null, model: null, errorSummary: 'gemini:COOLDOWN', diagnosticProvider: 'gemini-fallback' as const };
       }
       const geminiCtrl = new AbortController();
-      const geminiTimer = setTimeout(() => geminiCtrl.abort(), 13000);
+      const geminiTimer = setTimeout(() => geminiCtrl.abort(), PLANNER_TIMEOUTS_MS.gemini + 1000);
       try {
         const res = await callGeminiTextWithFallback({
           apiKey: serverConfig.geminiApiKey,
@@ -627,7 +641,7 @@ async function runLlmPlannerWithBudget(
           responseMimeType: 'application/json',
           temperature: 0.15,
           signal: geminiCtrl.signal,
-          perModelTimeoutMs: 12000,
+          perModelTimeoutMs: PLANNER_TIMEOUTS_MS.gemini,
         });
         return { text: res.text, model: res.model, errorSummary: null, diagnosticProvider: 'gemini-fallback' as const };
       } catch (err) {
@@ -653,7 +667,7 @@ async function runLlmPlannerWithBudget(
       () =>
         callOpenRouterChatCompletion({
           temperature: 0.15,
-          timeoutMs: 10000,
+          timeoutMs: PLANNER_TIMEOUTS_MS.openrouter,
           responseFormatJson: true,
           messages: plannerMessages,
         })
@@ -666,7 +680,7 @@ async function runLlmPlannerWithBudget(
       () =>
         callOpenAiChatCompletion({
           temperature: 0.15,
-          timeoutMs: 6000,
+          timeoutMs: PLANNER_TIMEOUTS_MS.openai,
           responseFormatJson: true,
           messages: plannerMessages,
         })
@@ -685,7 +699,12 @@ async function runLlmPlannerWithBudget(
     ),
   };
 
+  const plannerStartedAt = Date.now();
   for (const provider of resolveLlmProviderPriority()) {
+    if (Date.now() - plannerStartedAt >= PLANNER_TOTAL_BUDGET_MS) {
+      errorParts.push('planner:BUDGET_EXCEEDED');
+      break;
+    }
     const attempt = await plannerAttempts[provider]();
     if (attempt.text) {
       const parsed = parseJsonObjectSafe(attempt.text);

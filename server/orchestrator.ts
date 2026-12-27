@@ -525,6 +525,15 @@ export async function runMultiAgentOrchestrator(params: {
 
   const isRegionalOrWalikan = hasRegionalOrWalikanMarkers(params.prompt);
   const isReformatTask = isReformatOrCopyRequest(params.prompt) && sanitizedHistory.some((h) => h.role === 'assistant');
+  // Latensi tahap 3: pemilihan template dan retrieval memory opt-in tidak
+  // saling bergantung, jadi jalankan paralel (sebelumnya berurutan dan
+  // latensinya menumpuk sebelum token pertama).
+  const tMem = Date.now();
+  const memoryPromise = buildOptInMemoryBlock({
+    userId: params.userId,
+    query: params.prompt,
+    enabled: params.options?.useMemory === true && params.options?.smartAgent !== false,
+  });
   const autoTemplate =
     editIntent === 'MODIFY_EXISTING' || isReformatTask
       ? null
@@ -550,13 +559,9 @@ export async function runMultiAgentOrchestrator(params: {
 
   // Opt-in Memory Agent: hanya bila klien eksplisit useMemory (Smart
   // Nawak Agent + opt-in memori di klien) dan Smart tidak dimatikan.
-  // Consent server tetap diperiksa di buildOptInMemoryBlock.
-  const tMem = Date.now();
-  const memory = await buildOptInMemoryBlock({
-    userId: params.userId,
-    query: params.prompt,
-    enabled: params.options?.useMemory === true && params.options?.smartAgent !== false,
-  });
+  // Consent server tetap diperiksa di buildOptInMemoryBlock. Promise-nya
+  // sudah dimulai paralel dengan pemilihan template di atas.
+  const memory = await memoryPromise;
   if (memory.count > 0) {
     trace.push({
       agent: 'Memory & Context Agent',
