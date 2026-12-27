@@ -116,6 +116,7 @@ export const VoiceView: React.FC = () => {
     refreshAudioDevices,
     selectAudioDevice,
     startAgentTask,
+    createStudioProject,
     reportAgentTaskEvent,
     registerAgentTaskAbort,
   } = useApp();
@@ -579,6 +580,66 @@ export const VoiceView: React.FC = () => {
           summary: voiceTask.spokenStart,
           a2aStage: 'Menjalankan tugas',
         });
+        if (voiceTask.kind === 'studio') {
+          // Voice -> Studio membuat proyek nyata (bukan hanya kartu
+          // "Buka Studio" tanpa proyek): proyek aktif disiapkan, kartu
+          // membuka workspace proyek itu.
+          const projectType = /android|apk|kotlin/i.test(clean)
+            ? 'android'
+            : /game|platformer/i.test(clean)
+              ? 'game'
+              : 'web';
+          const projectId = createStudioProject({
+            name: clean.replace(/\s+/g, ' ').slice(0, 34),
+            type: projectType,
+            goal: clean,
+            template: projectType === 'android' ? 'Material 3 Expressive Starter' : 'Responsive App Starter',
+            planSteps: [
+              'Tinjau brief dari NawakVoice',
+              'Rancang struktur komponen & alur utama',
+              'Bangun kode awal dan uji pratinjau',
+            ],
+            originSurface: 'Voice',
+            openWorkspace: false,
+          });
+          const content = 'Proyek Studio-nya sudah saya buat dari perintah suara ini. Ketuk Buka Studio untuk melihat workspace-nya ya.';
+          setAssistantSpeech(content);
+          setActionCard({
+            id: cardId,
+            toolId: 'voice-task-studio',
+            toolName: voiceTask.title,
+            status: 'completed',
+            title: voiceTask.title,
+            summary: 'Proyek Studio dibuat dari NawakVoice',
+            targetRoute: 'studio',
+            actionLabel: 'Buka Studio',
+            a2aStage: 'Completed',
+            detailText: content,
+          });
+          setTranscriptTurns((prev) => [
+            ...prev,
+            { id: assistantTurnId, role: 'assistant', text: content, createdAt: nowTime, routeLabel: 'NawakVoice · Studio Builder' },
+          ]);
+          voiceConvIdRef.current = saveVoiceExchangeToHistory({
+            conversationId: voiceConvIdRef.current,
+            userText: clean,
+            assistantText: content,
+            personaLabel: persona.label,
+            routeLabel: 'NawakVoice · Studio Builder',
+          });
+          reportAgentTaskEvent(agentTaskId, {
+            status: 'Completed',
+            stage: 'QA Reviewer',
+            action: 'Proyek Studio dibuat dari perintah suara.',
+            executionMode: 'agentic_full',
+            conversationId: voiceConvIdRef.current ?? undefined,
+            projectId,
+          });
+          registerAgentTaskAbort(agentTaskId, null);
+          speakTaskText(content);
+          return;
+        }
+
         try {
           const attachments = cameraAtt?.previewUrl
             ? [{
@@ -662,8 +723,6 @@ export const VoiceView: React.FC = () => {
             status: result.isError ? 'error' : 'completed',
             title: voiceTask.title,
             summary: result.routeLabel || voiceTask.title,
-            targetRoute: voiceTask.kind === 'studio' ? 'studio' : undefined,
-            actionLabel: voiceTask.kind === 'studio' ? 'Buka Studio' : undefined,
             a2aStage: result.isError ? 'Error' : 'Completed',
             imageUrl,
             videoUrl: result.generatedVideoUrl,

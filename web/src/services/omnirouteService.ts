@@ -17,6 +17,7 @@ import { buildFallbackCinematicPrompt } from '../data/creativeTemplates';
 import { generateLocalAssistantPayload, lightChatMemoryOptions } from './intentRouter';
 import { applySmartHistoryWindow } from './smartAgent';
 import { refineNgobrolRoute, resolveNgobrolRoute } from './ngobrolRoute';
+import { buildCustomSkillPrompt, type CustomSkillRef } from './customSkill';
 import {
   BffApiError,
   bffClient,
@@ -323,6 +324,8 @@ export async function sendChatViaOmniRoute(params: {
   attachments?: AttachmentItem[];
   toolMode?: ComposerToolMode | null;
   activeSkillId?: string | null;
+  /** Skill kustom pengguna: instruksinya disuntikkan ke prompt BFF. */
+  customSkill?: CustomSkillRef;
   aspectRatio?: '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
   outputFormat?: 'image' | 'webp_anim' | 'mp4' | 'webp_clip';
   settings?: Partial<SettingsState>;
@@ -383,7 +386,7 @@ export async function sendChatViaOmniRoute(params: {
     visionIncludedNames: new Set(vision.images.map((img) => img.name)),
     visionSkipped: vision.skipped,
   });
-  const enrichedPrompt = `${params.prompt.trim()}${attachmentContext}`;
+  const enrichedPrompt = `${params.customSkill ? buildCustomSkillPrompt(params.customSkill, params.prompt) : params.prompt.trim()}${attachmentContext}`;
 
   const safeHistory = applySmartHistoryWindow(params.history, personalIntelligence);
   const cleanPrompt = cleanPromptForRoute;
@@ -490,7 +493,7 @@ export async function sendChatViaOmniRoute(params: {
             type: a.type,
             previewSummary: a.previewSummary,
           })),
-          activeSkill: params.toolMode ?? skillDispatch?.reasoningIntent ?? null,
+          activeSkill: params.toolMode ?? (params.customSkill ? `custom:${params.customSkill.handle ?? params.customSkill.id}` : skillDispatch?.reasoningIntent ?? null),
           surface: plannerSurface,
         },
         params.signal
@@ -510,6 +513,7 @@ export async function sendChatViaOmniRoute(params: {
     reasoningPlan.clarificationQuestion &&
     !params.toolMode &&
     !skillDispatch &&
+    !params.customSkill &&
     attachments.length === 0
   ) {
     const clarifySteps: ThinkingStep[] = (
@@ -544,7 +548,11 @@ export async function sendChatViaOmniRoute(params: {
   const effectiveToolMode: ComposerToolMode | null = refinedRoute.effectiveToolMode;
   const effectiveDecision = refinedRoute.decision;
 
-  const resolvedToolPrompt = (reasoningPlan?.toolPrompt || cleanPrompt).trim();
+  const baseToolPrompt = (reasoningPlan?.toolPrompt || cleanPrompt).trim();
+  const resolvedToolPrompt =
+    params.customSkill && effectiveToolMode !== 'image' && effectiveToolMode !== 'video'
+      ? buildCustomSkillPrompt(params.customSkill, baseToolPrompt)
+      : baseToolPrompt;
   const applyPlanSteps = (fallbackSteps: ThinkingStep[]): ThinkingStep[] => {
     if (!reasoningPlan?.thinkingPlan?.length) return fallbackSteps;
     return reasoningPlan.thinkingPlan.slice(0, 4).map((title, idx, arr) => ({
