@@ -719,7 +719,11 @@ async function runLlmPlannerWithBudget(
       } catch (err) {
         const status = extractHttpStatus(err);
         const code = classifyLlmErrorCode(status, err);
-        recordProviderFailure('gemini-fallback', status, code);
+        // Kegagalan model sudah dicatat per model di callGeminiTextWithFallback;
+        // cooldown provider hanya untuk kredensial 401/403.
+        if (status === 401 || status === 403) {
+          recordProviderFailure('gemini-fallback', status, code);
+        }
         console.warn(
           '[reasoningEngine] Gemini planner gagal (code=%s status=%s reason=%s)',
           code,
