@@ -38,7 +38,7 @@
 
 ---
 
-## v0.12.0-rc · 2026-12-27
+## [0.12.0-rc] · 2026-12-27
 
 **Ditingkatkan**
 - Header Beranda stabil saat layar digulir cepat.
