@@ -26,7 +26,8 @@ export interface VerifierIssue {
     | 'research_claims_unsupported'
     | 'thinking_structure_weak'
     | 'learning_structure_weak'
-    | 'canvas_structure_weak';
+    | 'canvas_structure_weak'
+    | 'buat_prompt_leak';
   severity: VerifierSeverity;
   message: string;
 }
@@ -45,6 +46,10 @@ export interface VerifierInput {
   intent?: string;
   executionMode?: string;
   citations?: VerifierCitation[];
+  /** Template terpasang, mis. `nawak-buat-prompt` untuk cek kebocoran format. */
+  templateSlug?: string | null;
+  /** Prompt pengguna, agar bagian yang memang diminta tidak ditandai bocor. */
+  userPrompt?: string;
 }
 
 export type QaStatus = 'approved' | 'degraded' | 'blocked';
@@ -87,6 +92,8 @@ const DEGRADED_CAVEATS: Partial<Record<VerifierIssue['code'], string>> = {
     'struktur belajar bertahap (langkah/contoh/latihan) belum terverifikasi lengkap, jadi periksa kembali urutan materinya',
   canvas_structure_weak:
     'struktur draf dokumen belum terverifikasi lengkap, jadi periksa kembali kerangka dan kelengkapan bagiannya',
+  buat_prompt_leak:
+    'hasil Buat Prompt belum ringkas satu blok siap salin, jadi periksa kembali sebelum dipakai',
   studio_structure_missing:
     'struktur file/langkah teknis Studio belum terverifikasi lengkap, jadi periksa kembali kelengkapan hasilnya sebelum dipakai',
 };
@@ -332,7 +339,33 @@ export function verifyOutput(input: VerifierInput): VerifierResult {
     });
   }
 
-  if (input.intent === 'canvas' && !CANVAS_STRUCTURE_PATTERN.test(output)) {
+  // Buat Prompt: satu blok kode siap salin, tanpa bocor arsitektur/
+  // workflow/email/JSON panjang yang tidak diminta (kasus v0.11.98:
+  // "@BuatPrompt untuk ai studio..." dijawab dokumen workflow + email).
+  if (input.templateSlug === 'nawak-buat-prompt') {
+    const asked = (input.userPrompt || '').toLowerCase();
+    const leakPatterns: Array<[RegExp, RegExp]> = [
+      [/\barsitektur\b/i, /arsitektur/],
+      [/\bworkflow\b/i, /workflow|alur kerja/],
+      [/contoh (pesan|email)|subject\s*:/i, /email|pesan untuk tim/],
+      [/langkah implementasi|implementasi di/i, /implementasi/],
+      [/```json/i, /json/],
+    ];
+    const leaked = leakPatterns.some(
+      ([inOutput, inAsk]) => inOutput.test(output) && !inAsk.test(asked)
+    );
+    const codeBlocks = (output.match(/```/g) || []).length / 2;
+    if (leaked || codeBlocks < 1 || output.length > 4500) {
+      issues.push({
+        code: 'buat_prompt_leak',
+        severity: 'error',
+        message:
+          'Output Buat Prompt harus satu prompt ringkas dalam satu blok kode siap salin, tanpa arsitektur/workflow/email/JSON yang tidak diminta.',
+      });
+    }
+  }
+
+  if (input.intent === 'canvas' && input.templateSlug !== 'nawak-buat-prompt' && !CANVAS_STRUCTURE_PATTERN.test(output)) {
     issues.push({
       code: 'canvas_structure_weak',
       severity: 'error',

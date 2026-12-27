@@ -764,6 +764,18 @@ export const VoiceView: React.FC = () => {
         characterVoice: settings.voicePreset ?? 'nadia',
         characterStyle: settings.voicePersona,
         playbackRate: settings.speechRate || 1,
+        // Interview: kunci suara terpilih selama sesi; pindah provider
+        // (generated -> perangkat) diumumkan, tidak diam-diam bergantian.
+        lockSession: interviewStarting,
+        onProviderSwitch: () => {
+          if (mountedRef.current) {
+            flashInlineFeedback(
+              isEn
+                ? 'Generated voice unavailable, continuing this session with the device voice.'
+                : 'Suara generated tidak tersedia, sesi ini dilanjutkan dengan suara perangkat.'
+            );
+          }
+        },
         onStart: () => {
           if (mountedRef.current && !abortCtrl.signal.aborted) {
             setThinkingStep(null); setVoiceState('SPEAKING');
@@ -772,6 +784,7 @@ export const VoiceView: React.FC = () => {
         },
         onDrain: () => {
           bargeInMonitorRef.current.stop();
+          if (interviewEnding) speechQueueRef.current.unlockVoiceSession();
           if (!mountedRef.current || abortCtrl.signal.aborted) return;
           if (voiceStateRef.current === 'SPEAKING') {
             setVoiceState('IDLE');
@@ -1186,6 +1199,7 @@ export const VoiceView: React.FC = () => {
     interviewActiveRef.current = false;
     interviewQuestionRef.current = 0;
     setInterviewActive(false);
+    speechQueueRef.current.unlockVoiceSession();
     setAssistantSpeech(t.voiceGreeting);
   };
 

@@ -889,6 +889,27 @@ export async function streamVoiceReply(params: {
   };
 }
 
+export type VoiceProviderMode = 'undecided' | 'generated' | 'device';
+
+/**
+ * Konsistensi suara satu sesi (mis. interview): provider diputuskan sekali.
+ * Chunk pertama gagal generate -> seluruh sesi suara perangkat (bukan
+ * bergantian cache ElevenLabs / perangkat per kalimat). Sudah terlanjur
+ * generated lalu gagal -> pindah perangkat sekali dan diumumkan pemanggil.
+ */
+export function nextVoiceProviderMode(
+  current: VoiceProviderMode,
+  generatedOk: boolean
+): { mode: VoiceProviderMode; switched: boolean } {
+  if (current === 'device') return { mode: 'device', switched: false };
+  if (generatedOk) return { mode: 'generated', switched: false };
+  return { mode: 'device', switched: current === 'generated' };
+}
+
+export function shouldUseGeneratedVoice(mode: VoiceProviderMode): boolean {
+  return mode !== 'device';
+}
+
 /**
  * Sentence-chunked streaming TTS queue. Speaks sentences sequentially as they arrive
  * from LLM streams, and stops instantaneously on interrupt / barge-in.
@@ -907,6 +928,9 @@ export class VoiceSpeechQueue {
   private characterStyle: 'santai' | 'fokus' | 'malam' = 'santai';
   private playbackRate = 1;
   private generatedDisabled = false;
+  private sessionLocked = false;
+  private providerMode: VoiceProviderMode = 'undecided';
+  private onProviderSwitchCb?: (mode: VoiceProviderMode) => void;
   private currentAudio: HTMLAudioElement | null = null;
   private prefetched = new Map<string, Promise<Blob | null>>();
   private onStartCb?: () => void;
@@ -922,21 +946,45 @@ export class VoiceSpeechQueue {
     characterVoice?: 'nadia' | 'arga' | 'sena';
     characterStyle?: 'santai' | 'fokus' | 'malam';
     playbackRate?: number;
+    onProviderSwitch?: (mode: VoiceProviderMode) => void;
+    /** Kunci identitas sesi ini sesudah configure (awal interview). */
+    lockSession?: boolean;
     onStart?: () => void;
     onChunkStart?: (chunk: string) => void;
     onDrain?: () => void;
   }) {
-    this.lang = opts.lang;
-    this.rate = opts.rate;
-    this.pitch = opts.pitch;
-    this.volume = opts.volume;
-    this.voiceUri = opts.voiceUri;
-    if (opts.characterVoice) this.characterVoice = opts.characterVoice;
-    if (opts.characterStyle) this.characterStyle = opts.characterStyle;
-    if (opts.playbackRate) this.playbackRate = Math.max(0.8, Math.min(1.4, opts.playbackRate));
+    // Sesi terkunci (interview): identitas suara tidak berubah di tengah
+    // sesi walau pengaturan diganti; callback tetap diperbarui per giliran.
+    if (!this.sessionLocked) {
+      this.lang = opts.lang;
+      this.rate = opts.rate;
+      this.pitch = opts.pitch;
+      this.volume = opts.volume;
+      this.voiceUri = opts.voiceUri;
+      if (opts.characterVoice) this.characterVoice = opts.characterVoice;
+      if (opts.characterStyle) this.characterStyle = opts.characterStyle;
+      if (opts.playbackRate) this.playbackRate = Math.max(0.8, Math.min(1.4, opts.playbackRate));
+    }
+    if (opts.onProviderSwitch) this.onProviderSwitchCb = opts.onProviderSwitch;
+    if (opts.lockSession && !this.sessionLocked) this.lockVoiceSession();
     this.onStartCb = opts.onStart;
     this.onChunkStartCb = opts.onChunkStart;
     this.onDrainCb = opts.onDrain;
+  }
+
+  /** Kunci suara terpilih + provider untuk satu sesi (interview). */
+  lockVoiceSession() {
+    this.sessionLocked = true;
+    this.providerMode = 'undecided';
+    this.generatedDisabled = false;
+    this.prefetched.clear();
+  }
+
+  unlockVoiceSession() {
+    this.sessionLocked = false;
+    this.providerMode = 'undecided';
+    this.generatedDisabled = false;
+    this.prefetched.clear();
   }
 
   reset() {
@@ -945,6 +993,14 @@ export class VoiceSpeechQueue {
     this.abortCtrl?.abort();
     this.abortCtrl = new AbortController();
     this.active = false;
+    // Promise gagal lama tidak boleh membekukan kalimat yang sama jadi
+    // suara perangkat selamanya; di luar sesi terkunci provider juga
+    // diputuskan ulang per giliran, bukan mati permanen sekali gagal.
+    this.prefetched.clear();
+    if (!this.sessionLocked) {
+      this.generatedDisabled = false;
+      this.providerMode = 'undecided';
+    }
   }
 
   enqueue(chunk: string) {
@@ -953,7 +1009,7 @@ export class VoiceSpeechQueue {
     this.queue.push(cleaned);
     // Prefetch paralel sejak chunk masuk antrean (bukan menunggu chunk
     // sebelumnya selesai diputar) agar jeda antar kalimat ~0.
-    if (!this.generatedDisabled) {
+    if (!this.generatedDisabled && shouldUseGeneratedVoice(this.providerMode)) {
       if (!this.abortCtrl || this.abortCtrl.signal.aborted) this.abortCtrl = new AbortController();
       void this.fetchGenerated(cleaned, this.abortCtrl.signal);
     }
@@ -997,20 +1053,29 @@ export class VoiceSpeechQueue {
       // Cache kosong + provider server sudah gagal di sesi ini:
       // jangan panggil server lagi, klien jatuh ke suara perangkat.
       if (this.generatedDisabled) return null;
-      try {
-        const { blob } = await bffClient.synthesizeVoice({
-          text: chunk,
-          voice: this.characterVoice,
-          style: this.characterStyle,
-          signal,
-        });
-        void putCachedVoiceAudio(key, blob);
-        return blob;
-      } catch {
-        return null;
+      // Sesi terkunci: coba sekali lagi sebelum menyerah ke perangkat,
+      // kegagalan sesaat (cold start/kuota) tidak mengganti suara sesi.
+      const attempts = this.sessionLocked ? 2 : 1;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+          const { blob } = await bffClient.synthesizeVoice({
+            text: chunk,
+            voice: this.characterVoice,
+            style: this.characterStyle,
+            signal,
+          });
+          void putCachedVoiceAudio(key, blob);
+          return blob;
+        } catch {
+          if (signal.aborted) return null;
+        }
       }
+      return null;
     })();
     this.prefetched.set(key, promise);
+    void promise.then((blob) => {
+      if (!blob && this.prefetched.get(key) === promise) this.prefetched.delete(key);
+    });
     return promise;
   }
 
@@ -1049,15 +1114,24 @@ export class VoiceSpeechQueue {
       if (!nextChunk) continue;
       // Siapkan kalimat berikutnya selagi kalimat ini diputar.
       const upcoming = this.queue[0];
-      if (upcoming && !this.generatedDisabled) void this.fetchGenerated(upcoming, signal);
+      if (upcoming && !this.generatedDisabled && shouldUseGeneratedVoice(this.providerMode)) {
+        void this.fetchGenerated(upcoming, signal);
+      }
 
       let played = false;
       {
         // Cache perangkat selalu dicek dulu, bahkan setelah provider
         // server gagal; suara perangkat hanya untuk kalimat yang
         // belum tersimpan di cache.
-        const blob = await this.fetchGenerated(nextChunk, signal);
+        const blob = shouldUseGeneratedVoice(this.providerMode)
+          ? await this.fetchGenerated(nextChunk, signal)
+          : null;
         if (signal.aborted) { this.active = false; return; }
+        {
+          const next = nextVoiceProviderMode(this.providerMode, Boolean(blob));
+          this.providerMode = next.mode;
+          if (next.switched) this.onProviderSwitchCb?.(next.mode);
+        }
         if (blob) {
           this.onChunkStartCb?.(nextChunk);
           const result = await this.playBlob(blob, signal);

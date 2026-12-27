@@ -43,3 +43,36 @@ test('skill ke-16 Karier & Wawancara: registry voice + @Wawancara', () => {
   assert.equal(entry.templateSlug, 'nawak-karier-wawancara');
   assert.ok(NAWAK_MENTION_SKILLS.some((s) => s.tag === 'Wawancara' && !s.toolMode));
 });
+
+import {
+  nextVoiceProviderMode,
+  shouldUseGeneratedVoice,
+} from '../services/voiceStreamEngine.ts';
+
+test('suara interview konsisten: provider diputuskan sekali per sesi', () => {
+  // Chunk pertama gagal generate -> seluruh sesi perangkat, tidak bergantian.
+  assert.deepEqual(nextVoiceProviderMode('undecided', false), {
+    mode: 'device',
+    switched: false,
+  });
+  assert.equal(shouldUseGeneratedVoice('device'), false);
+  // Generated jalan -> tetap generated.
+  assert.deepEqual(nextVoiceProviderMode('undecided', true), {
+    mode: 'generated',
+    switched: false,
+  });
+  assert.deepEqual(nextVoiceProviderMode('generated', true), {
+    mode: 'generated',
+    switched: false,
+  });
+  // Sudah generated lalu gagal -> pindah sekali dan ditandai switched
+  // agar pemanggil mengumumkan, bukan diam-diam bergantian per kalimat.
+  assert.deepEqual(nextVoiceProviderMode('generated', false), {
+    mode: 'device',
+    switched: true,
+  });
+  assert.deepEqual(nextVoiceProviderMode('device', true), {
+    mode: 'device',
+    switched: false,
+  });
+});

@@ -268,8 +268,16 @@ export function scoreTemplateForQuery(
   if (intent === 'canvas' && (cat === 'writing' || tpl.slug.includes('draf'))) {
     score += 6;
   }
-  if (/\bprompt\b/.test(queryLower) && (cat === 'prompt' || tpl.slug.includes('buat-prompt'))) {
+  // Mention eksplisit menang mutlak: "@BuatPrompt untuk ai studio..."
+  // tidak memuat kata "prompt" terpisah, jadi tanpa ini template draf
+  // dokumen (canvas+writing) menang dan jawaban bocor jadi dokumen panjang.
+  if (/@buatprompt\b/.test(queryLower) && tpl.slug.includes('buat-prompt')) {
+    score += 20;
+  } else if (/\bprompt\b/.test(queryLower) && (cat === 'prompt' || tpl.slug.includes('buat-prompt'))) {
     score += 8;
+  }
+  if (/@wawancara\b/.test(queryLower) && tpl.slug.includes('karier-wawancara')) {
+    score += 20;
   }
   if (
     /\b(wawancara|interview|karier|lamaran|curriculum vitae|\bcv\b)\b/.test(queryLower) &&
@@ -328,6 +336,17 @@ export async function pickBestAutoTemplate(params: {
   const targetSurface: PromptSurface =
     params.surface ?? (params.intent === 'studio' ? 'STUDIO' : 'NGOBROL');
   const queryLower = params.prompt.trim().toLowerCase();
+  // Mention @skill eksplisit = template pasti, tidak lewat skor/search:
+  // searchQuery 3 kata pertama bisa tidak memuat template tujuannya.
+  const mentionTemplateSlug = /@buatprompt\b/.test(queryLower)
+    ? 'nawak-buat-prompt'
+    : /@wawancara\b/.test(queryLower)
+      ? 'nawak-karier-wawancara'
+      : null;
+  if (mentionTemplateSlug) {
+    const exact = CURATED_SEED_TEMPLATES.find((t) => t.slug === mentionTemplateSlug);
+    if (exact) return exact;
+  }
   const searchQuery =
     queryLower.split(/\s+/).filter((w) => w.length >= 3).slice(0, 3).join(' ') ||
     INTENT_SEARCH_KEYWORD[params.intent];
@@ -969,7 +988,9 @@ export async function planUserRequest(input: ReasoningPlanInput): Promise<Reason
   }
 
   const bestTpl = await pickBestAutoTemplate({
-    prompt: merged.normalizedPrompt,
+    // Prompt mentah (mention @BuatPrompt/@Wawancara masih ada), bukan
+    // normalizedPrompt yang mention-nya sudah dibuang heuristicPlan.
+    prompt: input.prompt,
     intent: merged.intent,
     surface: input.surface ?? (merged.intent === 'studio' ? 'STUDIO' : 'NGOBROL'),
   });

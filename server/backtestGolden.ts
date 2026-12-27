@@ -140,7 +140,7 @@ export const MENTION_GOLDEN_CASES: GoldenCase[] = [
   { id: 'g-mention-ringkasdokumen', category: 'skill_mention', prompt: '@RingkasDokumen teks panjang ini', expectedIntent: 'summarize' },
   { id: 'g-mention-studiobuilder', category: 'skill_mention', prompt: '@StudioBuilder aplikasi kasir', expectedIntent: 'studio' },
   { id: 'g-mention-rencanatugas', category: 'skill_mention', prompt: '@RencanaTugas peluncuran MVP', expectedIntent: 'task_plan' },
-  { id: 'g-mention-buatprompt', category: 'skill_mention', prompt: '@BuatPrompt prompt untuk guru membuat kuis', expectedIntent: 'canvas' },
+  { id: 'g-mention-buatprompt', category: 'skill_mention', prompt: '@BuatPrompt untuk ai studio pembuatan video hyper realistis spiderman', expectedIntent: 'canvas' },
   { id: 'g-mention-wawancara', category: 'skill_mention', prompt: '@Wawancara latihan interview posisi kasir', expectedIntent: 'learning' },
 ];
 
