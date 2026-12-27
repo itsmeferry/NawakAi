@@ -2,16 +2,28 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { TimelineEvent } from '../types/timeline';
 import { dedupeTimelineEvents } from '../services/timeline';
-import { TimelineEyesLoader, type TimelineEyeStage } from './TimelineEyesLoader';
+import { TimelineEyesLoader } from './TimelineEyesLoader';
+import { resolveTimelineEyeExpr, type TimelineEyeExpression, type TimelineEyeMode } from '../services/timelineEyes';
 
-function stageFor(events:TimelineEvent[]):TimelineEyeStage{
+const ICON_EXPRESSION:Record<string,TimelineEyeExpression>={
+  search:'search', file:'file', code:'code', terminal:'code',
+  check:'validate', image:'creative', video:'creative', wrench:'repair',
+};
+
+/**
+ * Ekspresi mata header dari event terakhir yang sudah terungkap:
+ * status error/warning/done menang, selebihnya resolver teks/langkah
+ * dengan petunjuk icon event sebagai penguat bila teksnya generik.
+ */
+function expressionFor(events:TimelineEvent[],mode:TimelineEyeMode,summaryText:string):TimelineEyeExpression{
   const last=[...events].reverse().find(e=>e.type!=='files');
-  if(!last) return 'intent';
-  if(last.type==='done') return last.label==='Selesai'?'done':'done-note';
-  if(last.type==='thought') return 'thought';
-  if(last.status==='warning'||last.status==='error') return 'warning';
-  if(last.icon==='check') return 'validate';
-  return last.icon as TimelineEyeStage;
+  if(!last) return resolveTimelineEyeExpr(summaryText,'running',mode);
+  if(last.type==='done') return last.label==='Selesai'?'done':'repair';
+  if(last.type==='thought') return resolveTimelineEyeExpr(last.text,'running',mode);
+  if(last.status==='error') return 'error';
+  if(last.status==='warning') return 'repair';
+  const fromText=resolveTimelineEyeExpr(`${last.label} ${last.detail||''}`,'running',mode);
+  return fromText==='thought'?(ICON_EXPRESSION[last.icon]||fromText):fromText;
 }
 
 function useSystemReducedMotion():boolean{
@@ -35,8 +47,8 @@ function useSystemReducedMotion():boolean{
  */
 export const UnifiedThoughtTimeline:React.FC<{
   events:TimelineEvent[]; summaryText:string; durationMs?:number; isComplete?:boolean;
-  defaultExpanded?:boolean; reducedMotion?:boolean; onOpenFiles?:()=>void;
-}>=({events,summaryText,durationMs,isComplete=false,defaultExpanded=false,reducedMotion=false,onOpenFiles})=>{
+  defaultExpanded?:boolean; reducedMotion?:boolean; onOpenFiles?:()=>void; mode?:TimelineEyeMode;
+}>=({events,summaryText,durationMs,isComplete=false,defaultExpanded=false,reducedMotion=false,onOpenFiles,mode='ngobrol'})=>{
   const systemReduced=useSystemReducedMotion();
   const reduced=reducedMotion||systemReduced;
   const clean=useMemo(()=>dedupeTimelineEvents(events),[events]);
@@ -64,7 +76,6 @@ export const UnifiedThoughtTimeline:React.FC<{
     return -1;
   })();
   const secs=durationMs&&durationMs>0?` · ${(durationMs/1000).toFixed(1).replace('.',',')} dtk`:'';
-  const stillRevealing=visibleCount<clean.length;
 
   const dot=(kind:'active'|'done'|'accent'|'error')=>(
     <span aria-hidden="true" className={`nawak-tl-dot${kind==='active'?' nawak-tl-dot-active':''}`}
@@ -74,14 +85,14 @@ export const UnifiedThoughtTimeline:React.FC<{
   return <div className="bg-transparent">
     <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}
       style={{color:'var(--nawak-thinking-fg)',fontFamily:'var(--font-sans)'}}
-      className="flex max-w-full items-center gap-[11px] py-0.5 pr-2 text-left text-[13.5px] font-medium touch-manipulation [-webkit-tap-highlight-color:transparent]">
-      <TimelineEyesLoader stage={stageFor(visible)} running={!isComplete||stillRevealing} reducedMotion={reduced}/>
+      className="nwk-tl-header max-w-full py-0.5 pr-2 text-left text-[13.5px] font-medium touch-manipulation [-webkit-tap-highlight-color:transparent]">
+      <TimelineEyesLoader size={18} expression={expressionFor(visible,mode,summaryText)} reducedMotion={reduced}/>
       <span className="min-w-0 flex-1 truncate leading-[1.35]" style={{color:'rgba(255,255,255,0.82)'}}>{summaryText}{secs}</span>
       <ChevronDown className={`h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-300 ${open?'rotate-0':'-rotate-90'}`}/>
     </button>
     <div className={`nawak-tl-collapse${open?' nawak-tl-collapse-open':''}${reduced?' nawak-tl-reduced':''}`} aria-hidden={!open}>
       <div className="nawak-tl-collapse-inner">
-        <div className="relative ml-[23px] mt-2 pl-[25px] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[1.5px] before:rounded-full before:bg-[rgba(255,255,255,0.12)] before:content-['']">
+        <div className="nwk-tl-body mt-2">
           {clean.map((ev,i)=>{
             const shown=i<visibleCount;
             const nodeClass=`nawak-tl-node${shown?' nawak-tl-node-in':''}${reduced?' nawak-tl-reduced':''}`;

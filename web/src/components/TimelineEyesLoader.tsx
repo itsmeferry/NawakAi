@@ -1,96 +1,176 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
+import '../styles/nawak-timeline-eyes.css';
 
-export type TimelineEyeStage = 'intent'|'thought'|'search'|'file'|'code'|'tool'|'image'|'video'|'terminal'|'validate'|'warning'|'done'|'done-note';
-export const TIMELINE_EYE_FILES: Record<TimelineEyeStage,string> = {
-  intent:'02_curious_lean.webp', thought:'19_deep_thinking.webp', search:'14_curious_up_peek.webp',
-  file:'25_sneaky_side_peek.webp', code:'26_laser_focused.webp', tool:'20_speedy_determined.webp',
-  image:'20_speedy_determined.webp', video:'20_speedy_determined.webp', terminal:'20_speedy_determined.webp',
-  validate:'08_alert_peek.webp', warning:'22_aha_alert.webp', done:'01_happy_squish.webp', 'done-note':'15_proud_steady.webp',
-};
-const ALL_FILES=[...new Set(Object.values(TIMELINE_EYE_FILES))];
-let preloaded=false;
-export function preloadTimelineEyes(variant:'webp-white'|'webp-navy'='webp-white'){
-  if(preloaded||typeof Image==='undefined') return; preloaded=true;
-  ALL_FILES.forEach(f=>{const img=new Image(); img.decoding='async'; img.src=`/assets/nawakai/eyes/${variant}/${f}`;});
+import type { TimelineEyeExpression } from '../services/timelineEyes';
+
+export type { TimelineEyeExpression, TimelineEyeMode } from '../services/timelineEyes';
+export { resolveTimelineEyeExpr } from '../services/timelineEyes';
+
+interface TimelineEyesLoaderProps {
+  expression: TimelineEyeExpression;
+  /** Lebar SVG dalam px; slot selalu persegi sebesar nilai ini. Bawaan 18. */
+  size?: number;
+  className?: string;
+  title?: string;
+  reducedMotion?: boolean;
 }
+
+function EyeShape({ expression }: { expression: TimelineEyeExpression }) {
+  switch (expression) {
+    case 'intent':
+      return (
+        <>
+          <rect x="5" y="4" width="10" height="14" rx="5" fill="currentColor" />
+          <rect x="25" y="5.5" width="10" height="12.5" rx="5" fill="currentColor" />
+        </>
+      );
+    case 'thought':
+      return (
+        <>
+          <rect x="5.5" y="4.5" width="9.5" height="12" rx="4.75" fill="currentColor" />
+          <rect x="25" y="4.5" width="9.5" height="12" rx="4.75" fill="currentColor" />
+        </>
+      );
+    case 'search':
+      return (
+        <>
+          <circle cx="11" cy="11" r="5.6" fill="currentColor" />
+          <circle cx="29" cy="11" r="5.6" fill="currentColor" />
+        </>
+      );
+    case 'file':
+      return (
+        <>
+          <rect x="5" y="6.5" width="11" height="9" rx="4.5" fill="currentColor" />
+          <rect x="24" y="6.5" width="11" height="9" rx="4.5" fill="currentColor" />
+        </>
+      );
+    case 'code':
+      return (
+        <>
+          <rect x="4.5" y="7.8" width="12" height="6.4" rx="3.2" fill="currentColor" />
+          <rect x="23.5" y="7.8" width="12" height="6.4" rx="3.2" fill="currentColor" />
+        </>
+      );
+    case 'creative':
+      return (
+        <>
+          <ellipse cx="10.5" cy="11" rx="6" ry="7" fill="currentColor" />
+          <ellipse cx="29.5" cy="11" rx="6" ry="7" fill="currentColor" />
+        </>
+      );
+    case 'voice':
+      return (
+        <>
+          <rect className="nwk-tl-eye-accent" x="6" y="4" width="8.6" height="14" rx="4.3" />
+          <rect className="nwk-tl-eye-accent" x="25.4" y="4" width="8.6" height="14" rx="4.3" />
+        </>
+      );
+    case 'validate':
+      return (
+        <>
+          <path d="M5 12C5 8.2 7.6 5.5 11 5.5C14.4 5.5 16.5 8.2 16.5 12H5Z" fill="currentColor" />
+          <path d="M23.5 12C23.5 8.2 25.6 5.5 29 5.5C32.4 5.5 35 8.2 35 12H23.5Z" fill="currentColor" />
+        </>
+      );
+    case 'repair':
+      return (
+        <>
+          <circle className="nwk-tl-eye-accent" cx="10.5" cy="11" r="6.6" />
+          <circle className="nwk-tl-eye-accent" cx="29.5" cy="11" r="5" />
+        </>
+      );
+    case 'greeting':
+      return (
+        <>
+          <path
+            d="M4.5 14C6.2 7.2 14.3 7.2 16 14"
+            stroke="currentColor"
+            strokeWidth="3.6"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <ellipse cx="29.5" cy="11.5" rx="5.2" ry="6" fill="currentColor" />
+        </>
+      );
+    case 'error':
+      return (
+        <>
+          <path
+            className="nwk-tl-eye-accent-soft"
+            d="M5 10C7 14.5 14 14.5 16 10"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            className="nwk-tl-eye-accent-soft"
+            d="M24 10C26 14.5 33 14.5 35 10"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </>
+      );
+    case 'done':
+    default:
+      return (
+        <>
+          <path
+            d="M4.5 14.5C6.2 7 14.3 7 16 14.5"
+            stroke="currentColor"
+            strokeWidth="3.8"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M24 14.5C25.7 7 33.8 7 35.5 14.5"
+            stroke="currentColor"
+            strokeWidth="3.8"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </>
+      );
+  }
+}
+
 /**
- * Arah pandang per tahap (px, px, derajat). Gerakan memakai spring rAF di
- * wrapper gaze, kedip di wrapper terpisah, dan pergantian ekspresi crossfade
- * dua layer gambar — ketiganya tidak pernah menimpa transform satu sama lain.
+ * Ikon mata timeline SVG vektor ringkas 18px (slot 18x18, tinggi SVG
+ * proporsional dari viewBox 40x22). Animasi murni transform/opacity GPU
+ * per ekspresi di nawak-timeline-eyes.css; warna utama currentColor
+ * (putih di gelap, #1B1416 di terang), aksen voice/repair/error dari
+ * variabel CSS. Menggantikan sprite WebP lebar di header timeline;
+ * asset mata terpusat tetap dipakai NawakVoice dan avatar Profil.
  */
-const GAZE: Record<TimelineEyeStage,{x:number;y:number;r:number}> = {
-  intent:{x:-2,y:0,r:-2}, thought:{x:3,y:-1.5,r:2}, search:{x:-3,y:-2,r:-2},
-  file:{x:3,y:0,r:2}, code:{x:2,y:1,r:1.4}, tool:{x:-2,y:1.5,r:-1.4},
-  image:{x:-2,y:1.5,r:-1.4}, video:{x:-2,y:1.5,r:-1.4}, terminal:{x:-2,y:1.5,r:-1.4},
-  validate:{x:0,y:-1,r:0}, warning:{x:0,y:0,r:0}, done:{x:0,y:0,r:0}, 'done-note':{x:0,y:0,r:0},
-};
-
-export const TimelineEyesLoader:React.FC<{stage:TimelineEyeStage;running?:boolean;reducedMotion?:boolean;variant?:'webp-white'|'webp-navy';size?:'sm'|'md'}>=({stage,running=false,reducedMotion=false,variant='webp-white',size='sm'})=>{
-  const src=`/assets/nawakai/eyes/${variant}/${TIMELINE_EYE_FILES[stage]}`;
-  // Dua layer gambar bergantian: layer belakang dimuat ekspresi baru lalu
-  // di-fade masuk, layer depan di-fade keluar (morph halus, bukan patah).
-  const [layers,setLayers]=useState<{a:string;b:string;show:'a'|'b'}>({a:src,b:src,show:'a'});
-  const [blink,setBlink]=useState(false);
-  const gazeRef=useRef<HTMLSpanElement|null>(null);
-  const motion=useRef({x:0,y:0,r:0,vx:0,vy:0,vr:0});
-
-  useEffect(()=>{preloadTimelineEyes(variant);},[variant]);
-  useEffect(()=>{
-    setLayers(prev=>{
-      const shown=prev.show==='a'?prev.a:prev.b;
-      if(shown===src) return prev;
-      return prev.show==='a'?{a:prev.a,b:src,show:'b'}:{a:src,b:prev.b,show:'a'};
-    });
-  },[src]);
-
-  // Gaze spring + napas halus; berhenti sendiri saat sudah tenang dan selesai.
-  useEffect(()=>{
-    const el=gazeRef.current; if(!el) return;
-    if(reducedMotion){ el.style.transform=''; motion.current={x:0,y:0,r:0,vx:0,vy:0,vr:0}; return; }
-    const target=GAZE[stage]; let raf=0; let alive=true;
-    const tick=()=>{
-      if(!alive) return;
-      const m=motion.current; const k=0.045; const d=0.82;
-      m.vx=(m.vx+(target.x-m.x)*k)*d; m.vy=(m.vy+(target.y-m.y)*k)*d; m.vr=(m.vr+(target.r-m.r)*k)*d;
-      m.x+=m.vx; m.y+=m.vy; m.r+=m.vr;
-      const breathe=running?Math.sin(performance.now()/1400)*0.7:0;
-      el.style.transform=`translate3d(${m.x.toFixed(2)}px,${(m.y+breathe).toFixed(2)}px,0) rotate(${m.r.toFixed(2)}deg)`;
-      const settled=Math.abs(target.x-m.x)+Math.abs(target.y-m.y)+Math.abs(target.r-m.r)<0.05
-        &&Math.abs(m.vx)+Math.abs(m.vy)+Math.abs(m.vr)<0.05;
-      if(running||!settled) raf=requestAnimationFrame(tick);
-    };
-    raf=requestAnimationFrame(tick);
-    return ()=>{alive=false;cancelAnimationFrame(raf);};
-  },[stage,running,reducedMotion]);
-
-  useEffect(()=>{
-    if(!running||reducedMotion||stage==='done'||stage==='done-note') return;
-    let alive=true; let t1=0; let t2=0;
-    const loop=()=>{ t1=window.setTimeout(()=>{ if(!alive)return; setBlink(true);
-      t2=window.setTimeout(()=>{ if(!alive)return; setBlink(false); loop(); },115);
-    },2400+Math.random()*2200); };
-    loop(); return ()=>{alive=false;window.clearTimeout(t1);window.clearTimeout(t2);setBlink(false);};
-  },[running,reducedMotion,stage]);
-
-  // Wadah 48x36 (sm). Tinggi gambar dikunci, lebar mengikuti rasio asli
-  // ekspresi dan dibatasi lebar wadah — bentuk tidak gepeng, tidak menyusut.
-  const boxW=size==='md'?56:48; const boxH=size==='md'?42:36; const imgH=size==='md'?36:31;
-  const fade=reducedMotion?0:380;
-  const imgStyle=(visible:boolean):React.CSSProperties=>({
-    position:'absolute',left:'50%',top:'50%',height:imgH,width:'auto',maxWidth:boxW,
-    objectFit:'contain',transform:'translate(-50%,-50%)',pointerEvents:'none',
-    opacity:visible?1:0,transition:`opacity ${fade}ms ease`,
-  });
-  return <span aria-hidden="true" className="relative inline-block shrink-0" style={{width:boxW,height:boxH}}>
-    <span ref={gazeRef} className="absolute inset-0 block" style={{willChange:'transform'}}>
-      <span className="absolute inset-0 block" style={{
-        transformOrigin:'50% 55%',
-        transform:blink?'scaleY(0.12)':'scaleY(1)',
-        transition:blink?'transform 90ms ease-in':'transform 160ms ease-out',
-      }}>
-        <img src={layers.a} alt="" decoding="async" draggable={false} style={imgStyle(layers.show==='a')}/>
-        <img src={layers.b} alt="" decoding="async" draggable={false} style={imgStyle(layers.show==='b')}/>
-      </span>
+export const TimelineEyesLoader: React.FC<TimelineEyesLoaderProps> = ({
+  expression,
+  size = 18,
+  className = '',
+  title,
+  reducedMotion = false,
+}) => {
+  return (
+    <span
+      className={`nwk-tl-eye-slot nwk-tl-expr-${expression}${reducedMotion ? ' nwk-tl-reduced-motion' : ''} ${className}`.trim()}
+      style={{ width: size, height: size }}
+      aria-label={title || expression}
+      role="img"
+    >
+      <svg
+        className="nwk-tl-eyes-svg"
+        viewBox="0 0 40 22"
+        width={size}
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <g className="nwk-tl-eye-group">
+          <EyeShape expression={expression} />
+        </g>
+      </svg>
     </span>
-  </span>;
+  );
 };
+
+export default TimelineEyesLoader;
