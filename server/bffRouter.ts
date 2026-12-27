@@ -1,5 +1,19 @@
 import express from 'express';
-import { sanitizeAgentRoute, tierFromExecutionMode } from './agentRoute.ts';
+import {
+  branchForPlanIntent,
+  routeForJobType,
+  sanitizeAgentRoute,
+  sanitizeComboTier,
+  tierFromExecutionMode,
+} from './agentRoute.ts';
+import {
+  sanitizeActiveSkill,
+  sanitizeAttachmentMeta,
+  sanitizeHistory,
+  sanitizePrompt,
+  sanitizeSystemInstruction,
+} from './inputSanitize.ts';
+import { createStreamScrubber, finalizeChatOutput } from './verifier.ts';
 import { z } from 'zod';
 import {
   hashPassword,
@@ -32,11 +46,13 @@ import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './i
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
   cancelJob,
-  checkDailyQuota,
   checkRateLimit,
   enqueueJob,
+  guardCost,
+  rateLimitKeyFor,
   registerJobExecutor,
   retryJob,
+  type QuotaKind,
 } from './jobQueue.ts';
 import {
   generateChatCompletion,
@@ -231,9 +247,8 @@ registerJobExecutor('chat', async (job, { setProgress }) => {
     userId: job.user_id,
     jobId: job.id,
     prompt: job.prompt,
-    systemInstruction:
-      typeof job.payload.systemInstruction === 'string' ? job.payload.systemInstruction : undefined,
-    comboTier: typeof job.payload.comboTier === 'string' ? job.payload.comboTier : 'combo-fast',
+    systemInstruction: sanitizeSystemInstruction(job.payload.systemInstruction) || undefined,
+    comboTier: sanitizeComboTier(job.payload.comboTier),
   });
   return { result: res as unknown as Record<string, unknown> };
 });
@@ -282,6 +297,16 @@ function visionFromBody(body: unknown): {
   return { images, skippedNote, skippedCount: skipped.length };
 }
 
+/** Tulis hasil guardCost yang gagal; true bila request harus berhenti. */
+function rejectIfGuarded(
+  res: express.Response,
+  guard: Awaited<ReturnType<typeof guardCost>>
+): boolean {
+  if (guard.ok) return false;
+  res.status(guard.status).json(guard.body);
+  return true;
+}
+
 export function createBffRouter(): express.Router {
   const router = express.Router();
 
@@ -289,7 +314,8 @@ export function createBffRouter(): express.Router {
   // Health & Diagnostics
   // -------------------------------------------------------------------------
   router.get('/health', (_req, res) => {
-    const llmDiag = getLlmDiagnostics();
+    // Health publik hanya status kesiapan: tanpa nama/daftar model,
+    // error terakhir, atau detail provider (itu wilayah diagnostics).
     res.json({
       ok: true,
       service: 'nawakai-bff',
@@ -298,36 +324,14 @@ export function createBffRouter(): express.Router {
       storageProvider: serverConfig.supabaseEnabled ? 'supabase' : 'local',
       omniRouteConfigured: Boolean(serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey),
       omniRouteEnabled: serverConfig.omniRouteEnabled,
-      llmPrimaryProvider: serverConfig.llmPrimaryProvider,
-      llmProviderPriority: resolveLlmProviderPriority(),
       groqConfigured: hasGroqConfig(),
-      groqModels: serverConfig.groqModels,
       openRouterConfigured: hasOpenRouterConfig(),
-      openRouterModels: serverConfig.openRouterModels,
-      providerCooldowns: getProviderCooldowns(),
       cloudflareImageConfigured: hasCloudflareImageConfig(),
       videoProviderConfigured: hasVideoProviderConfig(),
       elevenLabsConfigured: hasElevenLabsConfig(),
       azureSpeechConfigured: hasAzureSpeechConfig(),
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
-      geminiFallbackModel: serverConfig.geminiFallbackModel,
-      geminiFallbackModels: serverConfig.geminiFallbackModels,
       openaiFallbackConfigured: hasOpenAiFallbackConfig(),
-      openaiFallbackModel: serverConfig.openaiFallbackModel,
-      omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
-      lastLlmErrorCode: llmDiag.lastLlmErrorCode,
-      lastLlmErrorProvider: llmDiag.lastLlmErrorProvider,
-      lastLlmErrorModel: llmDiag.lastLlmErrorModel,
-      lastLlmErrorSummary: llmDiag.lastLlmErrorSummary,
-      lastLlmErrorAt: llmDiag.lastLlmErrorAt,
-      lastOmniRouteErrorCode: llmDiag.lastOmniRouteErrorCode,
-      lastGeminiErrorCode: llmDiag.lastGeminiErrorCode,
-      lastOpenAiErrorCode: llmDiag.lastOpenAiErrorCode,
-      lastGroqErrorCode: llmDiag.lastGroqErrorCode,
-      lastOpenRouterErrorCode: llmDiag.lastOpenRouterErrorCode,
-      lastSuccessProvider: llmDiag.lastSuccessProvider,
-      lastSuccessModel: llmDiag.lastSuccessModel,
-      lastSuccessAt: llmDiag.lastSuccessAt,
     });
   });
 
@@ -367,6 +371,12 @@ export function createBffRouter(): express.Router {
   });
 
   router.post('/auth/register', async (req, res) => {
+    // Pagar pembuatan akun per IP (limit config yang sama).
+    const rl = checkRateLimit(`auth-ip:${req.ip || 'unknown'}`);
+    if (!rl.allowed) {
+      res.status(429).json({ error: 'RATE_LIMITED', message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`, retryAfterSec: rl.retryAfterSec });
+      return;
+    }
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_INPUT', message: 'Email valid & password minimal 8 karakter diperlukan.' });
@@ -418,6 +428,11 @@ export function createBffRouter(): express.Router {
   });
 
   router.post('/auth/guest', async (req, res) => {
+    const rl = checkRateLimit(`auth-ip:${req.ip || 'unknown'}`);
+    if (!rl.allowed) {
+      res.status(429).json({ error: 'RATE_LIMITED', message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`, retryAfterSec: rl.retryAfterSec });
+      return;
+    }
     const displayName =
       typeof req.body?.displayName === 'string' && req.body.displayName.trim()
         ? req.body.displayName.trim().slice(0, 40)
@@ -584,7 +599,7 @@ export function createBffRouter(): express.Router {
       content: parsed.data.content,
       tool_mode: parsed.data.toolMode ?? null,
       workflow: parsed.data.workflow ?? null,
-      combo_tier: parsed.data.comboTier ?? null,
+      combo_tier: parsed.data.comboTier ? sanitizeComboTier(parsed.data.comboTier) : null,
       route_source: parsed.data.routeSource ?? null,
       metadata: parsed.data.metadata ?? {},
     });
@@ -593,38 +608,18 @@ export function createBffRouter(): express.Router {
 
   // Layer 1 Structured Reasoning Planner + Auto prompts.chat selector
   router.post('/reasoning/plan', optionalAuth, async (req: AuthedRequest, res) => {
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const prompt = sanitizePrompt(req.body?.prompt);
     if (!prompt) {
       res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt tidak boleh kosong.' });
       return;
     }
-    const history = Array.isArray(req.body?.history)
-      ? req.body.history
-          .filter(
-            (h: unknown): h is { role: 'user' | 'assistant'; content: string } =>
-              Boolean(h) &&
-              typeof h === 'object' &&
-              ((h as { role?: unknown }).role === 'user' ||
-                (h as { role?: unknown }).role === 'assistant') &&
-              typeof (h as { content?: unknown }).content === 'string'
-          )
-          .slice(-10)
-      : [];
-    const attachments = Array.isArray(req.body?.attachments)
-      ? req.body.attachments
-          .filter(
-            (a: unknown): a is { name: string; type: string; previewSummary?: string } =>
-              Boolean(a) &&
-              typeof a === 'object' &&
-              typeof (a as { name?: unknown }).name === 'string'
-          )
-          .slice(0, 6)
-      : [];
+    // Planner bisa memanggil LLM: rate-limit saja, kuota chat dibakar
+    // sekali di eksekusi (chat/orchestrator), bukan dobel di plan.
+    if (rejectIfGuarded(res, await guardCost(req, { scope: 'reasoning-plan' }))) return;
+    const history = sanitizeHistory(req.body?.history, { maxTurns: 10 });
+    const attachments = sanitizeAttachmentMeta(req.body?.attachments);
     const surface = req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL';
-    const activeSkill =
-      typeof req.body?.activeSkill === 'string' && req.body.activeSkill.trim()
-        ? req.body.activeSkill.trim()
-        : null;
+    const activeSkill = sanitizeActiveSkill(req.body?.activeSkill);
 
     const plan = await planUserRequest({
       userId: req.auth?.sub,
@@ -634,39 +629,41 @@ export function createBffRouter(): express.Router {
       activeSkill,
       surface,
     });
-    res.json({ plan });
+    res.json({
+      plan,
+      // Route plan: branch akhir dari intent hasil planner, endpoint
+      // nyata /reasoning/plan; tier permintaan klien dipertahankan.
+      route: sanitizeAgentRoute(
+        req.body?.route,
+        {
+          surface: surface === 'STUDIO' ? 'Studio' : 'Ngobrol',
+          tier: 'fast_agent',
+          branch: branchForPlanIntent(plan.intent),
+        },
+        { endpoint: '/reasoning/plan' }
+      ),
+    });
   });
 
   // Live Chat Completion (supports both authenticated & guest preview)
   router.post('/chat/completions', optionalAuth, async (req: AuthedRequest, res) => {
-    const userId = req.auth?.sub || 'anon-preview';
-    const rl = checkRateLimit(userId);
-    if (!rl.allowed) {
-      res.status(429).json({
-        error: 'RATE_LIMITED',
-        message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`,
-      });
-      return;
-    }
-    if (req.auth) {
-      const quota = await checkDailyQuota(req.auth.sub, 'chat');
-      if (!quota.allowed) {
-        res.status(429).json({
-          error: 'QUOTA_EXCEEDED',
-          message: `Kuota harian chat (${quota.limit}) telah tercapai.`,
-        });
-        return;
-      }
-      await dataStore.incrementQuota(req.auth.sub, { chat_count: 1 });
-    }
-
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    // Validasi dulu, baru bakar rate-limit/kuota: prompt kosong/invalid
+    // tidak boleh menghabiskan kuota harian pengguna.
+    const prompt = sanitizePrompt(req.body?.prompt);
     if (!prompt) {
       res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt tidak boleh kosong.' });
       return;
     }
+    if (
+      rejectIfGuarded(
+        res,
+        await guardCost(req, { scope: 'chat', quotaKind: 'chat', consumeQuota: true })
+      )
+    ) {
+      return;
+    }
 
-    const history = Array.isArray(req.body?.history) ? req.body.history : [];
+    const history = sanitizeHistory(req.body?.history);
     const isReformatTask = isReformatOrCopyRequest(prompt);
     const intentHint =
       typeof req.body?.intent === 'string' ? (req.body.intent as ReasoningIntent) : 'chat';
@@ -678,8 +675,7 @@ export function createBffRouter(): express.Router {
       isReformatTask,
     });
 
-    const baseSys =
-      typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : '';
+    const baseSys = sanitizeSystemInstruction(req.body?.systemInstruction);
     const enriched = await enrichSystemInstructionWithSuggestion({
       suggestionId: req.body?.suggestionId,
       systemInstruction: isReformatTask
@@ -710,15 +706,24 @@ export function createBffRouter(): express.Router {
       history,
       comboTier: isReformatTask
         ? 'combo-structured'
-        : typeof req.body?.comboTier === 'string'
-          ? req.body.comboTier
-          : 'combo-fast',
+        : sanitizeComboTier(req.body?.comboTier),
       templateSlug: enriched.appliedTemplateSlug,
     });
 
+    // QA merata dengan orchestrator: scrub + verifyOutput/finalize.
+    const qa = finalizeChatOutput({
+      output: scrubInternalText(result.text),
+      intent: intentHint,
+      templateSlug: enriched.appliedTemplateSlug,
+      userPrompt: prompt,
+      isReformatTask,
+    });
     res.json({
       ...result,
-      text: scrubInternalText(result.text),
+      text: qa.output,
+      qaApproved: qa.qaApproved,
+      qaStatus: qa.qaStatus,
+      qaNotes: qa.qaNotes,
       appliedTemplateSlug: enriched.appliedTemplateSlug,
       usedMemoryCount: memory.count,
       route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'chat' }),
@@ -727,9 +732,18 @@ export function createBffRouter(): express.Router {
 
   // SSE Streaming Chat Endpoint
   router.post('/chat/stream', optionalAuth, async (req: AuthedRequest, res) => {
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const prompt = sanitizePrompt(req.body?.prompt);
     if (!prompt) {
       res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt tidak boleh kosong.' });
+      return;
+    }
+    // Pagar biaya sebelum header SSE: penolakan tetap JSON 429 biasa.
+    if (
+      rejectIfGuarded(
+        res,
+        await guardCost(req, { scope: 'chat-stream', quotaKind: 'chat', consumeQuota: true })
+      )
+    ) {
       return;
     }
 
@@ -740,18 +754,16 @@ export function createBffRouter(): express.Router {
 
     try {
       const isReformatTask = isReformatOrCopyRequest(prompt);
+      const intentHint =
+        typeof req.body?.intent === 'string' ? (req.body.intent as ReasoningIntent) : 'chat';
       const autoTemplate = await resolveAutoTemplate({
         body: req.body,
         prompt,
-        intent:
-          typeof req.body?.intent === 'string'
-            ? (req.body.intent as ReasoningIntent)
-            : 'chat',
+        intent: intentHint,
         surface: req.body?.surface === 'STUDIO' ? 'STUDIO' : 'NGOBROL',
         isReformatTask,
       });
-      const baseSys =
-        typeof req.body?.systemInstruction === 'string' ? req.body.systemInstruction : '';
+      const baseSys = sanitizeSystemInstruction(req.body?.systemInstruction);
       const enriched = await enrichSystemInstructionWithSuggestion({
         suggestionId: req.body?.suggestionId,
         systemInstruction: isReformatTask
@@ -769,50 +781,94 @@ export function createBffRouter(): express.Router {
       const effectivePrompt = isReformatTask
         ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
         : `${prompt}${memory.block}${vision.skippedNote}`;
+      const history = sanitizeHistory(req.body?.history);
 
       // Stream delta nyata (Groq dulu) agar NawakVoice bisa mulai TTS
       // kalimat pertama selagi LLM menulis; vision/reformat tetap jalur
-      // non-stream yang sudah terbukti.
+      // non-stream yang sudah terbukti. Delta melewati scrubber holdback
+      // ekor pendek: secret/istilah internal yang terbelah antar-delta
+      // tidak terkirim utuh, tanpa mem-buffer seluruh jawaban.
       let result: { text: string; routeSource: string; model: string };
+      let sentText = '';
+      const scrubber = createStreamScrubber(scrubInternalText);
+      const sendDelta = (delta: string) => {
+        if (!delta) return;
+        sentText += delta;
+        res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+      };
       const canStream = !isReformatTask && vision.images.length === 0;
       const streamed = canStream
         ? await generateChatCompletionStream(
             {
               prompt: effectivePrompt,
               systemInstruction: enriched.systemInstruction || undefined,
-              history: Array.isArray(req.body?.history) ? req.body.history : [],
+              history,
             },
-            (delta) => res.write(`data: ${JSON.stringify({ delta })}\n\n`)
+            (delta) => sendDelta(scrubber.push(delta))
           )
         : null;
       if (streamed && streamed.text) {
         result = streamed;
+        sendDelta(scrubber.flush());
       } else {
         result = await generateChatCompletion({
           userId: req.auth?.sub,
           prompt: effectivePrompt,
           images: vision.images,
           systemInstruction: enriched.systemInstruction || undefined,
-          history: Array.isArray(req.body?.history) ? req.body.history : [],
+          history,
           comboTier: isReformatTask
             ? 'combo-structured'
-            : typeof req.body?.comboTier === 'string'
-              ? req.body.comboTier
-              : 'combo-fast',
+            : sanitizeComboTier(req.body?.comboTier),
           templateSlug: enriched.appliedTemplateSlug,
         });
-        const safeText = scrubInternalText(result.text);
-        const words = safeText.split(/(\s+)/);
+        // Jalur non-stream bisa di-QA penuh sebelum dikirim: output
+        // blocked diganti teks aman, bukan disiarkan apa adanya.
+        const qa = finalizeChatOutput({
+          output: scrubInternalText(result.text),
+          intent: intentHint,
+          templateSlug: enriched.appliedTemplateSlug,
+          userPrompt: prompt,
+          isReformatTask,
+        });
+        const words = qa.output.split(/(\s+)/);
         for (let i = 0; i < words.length; i += 4) {
-          const delta = words.slice(i, i + 4).join('');
-          res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+          sendDelta(words.slice(i, i + 4).join(''));
         }
+        res.write(
+          `data: ${JSON.stringify({
+            done: true,
+            routeSource: result.routeSource,
+            model: result.model,
+            qaApproved: qa.qaApproved,
+            qaStatus: qa.qaStatus,
+            qaNotes: qa.qaNotes,
+            appliedTemplateSlug: enriched.appliedTemplateSlug,
+            usedMemoryCount: memory.count,
+            route: sanitizeAgentRoute(req.body?.route, { surface: 'Voice', tier: 'fast_agent', branch: 'voice' }),
+          })}\n\n`
+        );
+        res.write('data: [DONE]\n\n');
+        res.end();
+        return;
       }
+      // QA atas teks yang benar-benar terkirim (sudah ter-scrub);
+      // statusnya jujur di event done walau delta sudah mengalir.
+      const qa = finalizeChatOutput({
+        output: sentText,
+        intent: intentHint,
+        templateSlug: enriched.appliedTemplateSlug,
+        userPrompt: prompt,
+        isReformatTask,
+      });
       res.write(
         `data: ${JSON.stringify({
           done: true,
           routeSource: result.routeSource,
           model: result.model,
+          qaApproved: qa.qaApproved,
+          qaStatus: qa.qaStatus,
+          qaNotes: qa.qaNotes,
           appliedTemplateSlug: enriched.appliedTemplateSlug,
           usedMemoryCount: memory.count,
           route: sanitizeAgentRoute(req.body?.route, { surface: 'Voice', tier: 'fast_agent', branch: 'voice' }),
@@ -821,7 +877,7 @@ export function createBffRouter(): express.Router {
       res.write('data: [DONE]\n\n');
       res.end();
     } catch (err) {
-      res.write(`data: ${JSON.stringify({ error: (err as Error).message || 'Stream failed' })}\n\n`);
+      res.write(`data: ${JSON.stringify({ error: scrubInternalText((err as Error).message || 'Stream failed') })}\n\n`);
       res.end();
     }
   });
@@ -909,6 +965,9 @@ export function createBffRouter(): express.Router {
       res.status(400).json({ error: 'INVALID_INPUT', message: 'Teks suara diperlukan.' });
       return;
     }
+    // TTS berbayar per kalimat: rate-limit scope sendiri (per user/IP)
+    // agar tidak memakan jatah chat; tanpa kuota harian khusus.
+    if (rejectIfGuarded(res, await guardCost(req, { scope: 'voice-tts' }))) return;
     try {
       const result = await synthesizeVoice(parsed.data);
       prewarmVoiceGreetings();
@@ -1013,7 +1072,7 @@ export function createBffRouter(): express.Router {
   });
 
   router.post('/jobs', requireAuth, async (req: AuthedRequest, res) => {
-    const rl = checkRateLimit(req.auth!.sub);
+    const rl = checkRateLimit(rateLimitKeyFor(req, 'jobs'));
     if (!rl.allowed) {
       res.status(429).json({ error: 'RATE_LIMITED', retryAfterSec: rl.retryAfterSec });
       return;
@@ -1035,7 +1094,15 @@ export function createBffRouter(): express.Router {
       conversationId: typeof body.conversationId === 'string' ? body.conversationId : null,
       projectId: typeof body.projectId === 'string' ? body.projectId : null,
     });
-    res.status(out.deduplicated ? 200 : 202).json({ ...out, route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' }) });
+    const jobRoute = routeForJobType(type);
+    res.status(out.deduplicated ? 200 : 202).json({
+      ...out,
+      route: sanitizeAgentRoute(
+        req.body?.route,
+        { surface: 'Ngobrol', tier: jobRoute.tier, branch: jobRoute.branch },
+        { forceTier: true, endpoint: '/jobs' }
+      ),
+    });
   });
 
   router.get('/jobs/:id', requireAuth, async (req: AuthedRequest, res) => {
@@ -1057,6 +1124,20 @@ export function createBffRouter(): express.Router {
   });
 
   router.post('/jobs/:id/retry', requireAuth, async (req: AuthedRequest, res) => {
+    const existing = await dataStore.getJobById(req.auth!.sub, req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'JOB_NOT_FOUND' });
+      return;
+    }
+    const quotaKind: QuotaKind =
+      existing.type === 'document' || existing.type === 'image' || existing.type === 'video' || existing.type === 'research'
+        ? existing.type
+        : 'chat';
+    if (
+      rejectIfGuarded(res, await guardCost(req, { scope: 'jobs-retry', quotaKind }))
+    ) {
+      return;
+    }
     try {
       const job = await retryJob(req.auth!.sub, req.params.id);
       if (!job) {
@@ -1106,12 +1187,12 @@ export function createBffRouter(): express.Router {
       return;
     }
     const userId = req.auth?.sub || 'anon-preview';
-    if (req.auth) {
-      const quota = await checkDailyQuota(req.auth.sub, 'document');
-      if (!quota.allowed) {
-        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: `Kuota dokumen harian (${quota.limit}) tercapai.` });
-        return;
-      }
+    // Rate-limit per user/IP + cek kuota dokumen; increment tetap di
+    // docGenerator agar tidak dobel.
+    if (
+      rejectIfGuarded(res, await guardCost(req, { scope: 'artifacts', quotaKind: 'document' }))
+    ) {
+      return;
     }
     try {
       const artifact = await generateDocumentArtifact({
@@ -1139,18 +1220,7 @@ export function createBffRouter(): express.Router {
       return;
     }
     const userId = req.auth?.sub || 'anon-preview';
-    const rl = checkRateLimit(userId);
-    if (!rl.allowed) {
-      res.status(429).json({ error: 'RATE_LIMITED', message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`, retryAfterSec: rl.retryAfterSec });
-      return;
-    }
-    if (req.auth) {
-      const quota = await checkDailyQuota(req.auth.sub, 'image');
-      if (!quota.allowed) {
-        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: `Kuota gambar harian (${quota.limit}) tercapai.` });
-        return;
-      }
-    }
+    if (rejectIfGuarded(res, await guardCost(req, { scope: 'image', quotaKind: 'image' }))) return;
     const rawRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio : '';
     const aspectRatio = (['1:1', '9:16', '3:4', '4:3', '16:9'] as const).includes(
       rawRatio as '1:1' | '9:16' | '3:4' | '4:3' | '16:9'
@@ -1200,18 +1270,7 @@ export function createBffRouter(): express.Router {
       return;
     }
     const userId = req.auth?.sub || 'anon-preview';
-    const rl = checkRateLimit(userId);
-    if (!rl.allowed) {
-      res.status(429).json({ error: 'RATE_LIMITED', message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`, retryAfterSec: rl.retryAfterSec });
-      return;
-    }
-    if (req.auth) {
-      const quota = await checkDailyQuota(req.auth.sub, 'image');
-      if (!quota.allowed) {
-        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: `Kuota gambar harian (${quota.limit}) tercapai.` });
-        return;
-      }
-    }
+    if (rejectIfGuarded(res, await guardCost(req, { scope: 'image', quotaKind: 'image' }))) return;
     const rawRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio : '';
     const aspectRatio = (['1:1', '9:16', '3:4', '4:3', '16:9'] as const).includes(
       rawRatio as '1:1' | '9:16' | '3:4' | '4:3' | '16:9'
@@ -1269,22 +1328,7 @@ export function createBffRouter(): express.Router {
       return;
     }
     const userId = req.auth?.sub || 'anon-preview';
-    const rl = checkRateLimit(userId);
-    if (!rl.allowed) {
-      res.status(429).json({
-        error: 'RATE_LIMITED',
-        message: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.`,
-        retryAfterSec: rl.retryAfterSec,
-      });
-      return;
-    }
-    if (req.auth) {
-      const quota = await checkDailyQuota(req.auth.sub, 'video');
-      if (!quota.allowed) {
-        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: `Kuota video harian (${quota.limit}) tercapai.` });
-        return;
-      }
-    }
+    if (rejectIfGuarded(res, await guardCost(req, { scope: 'video', quotaKind: 'video' }))) return;
     if (!hasVideoProviderConfig()) {
       res.status(503).json({
         error: 'VIDEO_PROVIDER_UNCONFIGURED',
@@ -1299,7 +1343,10 @@ export function createBffRouter(): express.Router {
       type: 'video',
       title: cleanedVideoPrompt.slice(0, 60),
       prompt: cleanedVideoPrompt,
-      originSurface: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' }).surface,
+      originSurface: (() => {
+        const surface = sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' }).surface;
+        return surface === 'Home' ? 'Ngobrol' : surface;
+      })(),
       conversationId: parsed.data.conversationId ?? null,
       payload: {
         durationSec: parsed.data.durationSec ?? 5,
@@ -1332,17 +1379,38 @@ export function createBffRouter(): express.Router {
   // Task #7: Live Web Search & Verified Citations
   // -------------------------------------------------------------------------
   router.post('/research/search', optionalAuth, async (req: AuthedRequest, res) => {
-    const query = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+    const query = sanitizePrompt(req.body?.query, 2_000);
     if (!query) {
       res.status(400).json({ error: 'INVALID_QUERY', message: 'Pertanyaan riset wajib diisi.' });
+      return;
+    }
+    // Kuota riset kind nyata (research_count), bukan numpang chat.
+    if (
+      rejectIfGuarded(
+        res,
+        await guardCost(req, { scope: 'research', quotaKind: 'research', consumeQuota: true })
+      )
+    ) {
       return;
     }
     const result = await runLiveWebResearch({
       userId: req.auth?.sub,
       query,
     });
+    // QA riset merata: sitasi/marker/secret diverifikasi, hasil akhir
+    // degraded/blocked jujur, tidak lolos diam-diam.
+    const qa = finalizeChatOutput({
+      output: scrubInternalText(result.summary),
+      intent: 'research',
+      userPrompt: query,
+      citations: result.citations,
+    });
     res.json({
       ...result,
+      summary: qa.output,
+      qaApproved: qa.qaApproved,
+      qaStatus: qa.qaStatus,
+      qaNotes: qa.qaNotes,
       // Echo route: surface asal (Voice/Ngobrol) dari klien, tier Tier 3
       // aktual riset dipaksa server, endpoint nyata /research/search.
       route: sanitizeAgentRoute(
@@ -1364,7 +1432,7 @@ export function createBffRouter(): express.Router {
 
   router.post('/studio/builds', optionalAuth, (req: AuthedRequest, res) => {
     const userId = req.auth?.sub || 'anon-preview';
-    const rl = checkRateLimit(userId);
+    const rl = checkRateLimit(rateLimitKeyFor(req, 'studio-builds'));
     if (!rl.allowed) {
       res.status(429).json({ error: 'RATE_LIMITED', retryAfterSec: rl.retryAfterSec });
       return;
@@ -1532,9 +1600,17 @@ export function createBffRouter(): express.Router {
   };
 
   router.post('/orchestrator/run', optionalAuth, async (req: AuthedRequest, res) => {
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const prompt = sanitizePrompt(req.body?.prompt);
     if (!prompt) {
       res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt wajib diisi.' });
+      return;
+    }
+    if (
+      rejectIfGuarded(
+        res,
+        await guardCost(req, { scope: 'orchestrator', quotaKind: 'chat', consumeQuota: true })
+      )
+    ) {
       return;
     }
     const requestedMode = ['ngobrol', 'studio', 'research', 'voice'].includes(req.body?.mode)
@@ -1588,9 +1664,18 @@ export function createBffRouter(): express.Router {
   });
 
   router.post('/orchestrator/stream', optionalAuth, async (req: AuthedRequest, res) => {
-    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const prompt = sanitizePrompt(req.body?.prompt);
     if (!prompt) {
       res.status(400).json({ error: 'INVALID_PROMPT', message: 'Prompt wajib diisi.' });
+      return;
+    }
+    // Pagar sebelum header SSE agar penolakan tetap JSON 429.
+    if (
+      rejectIfGuarded(
+        res,
+        await guardCost(req, { scope: 'orchestrator-stream', quotaKind: 'chat', consumeQuota: true })
+      )
+    ) {
       return;
     }
     const requestedMode = ['ngobrol', 'studio', 'research', 'voice'].includes(req.body?.mode)

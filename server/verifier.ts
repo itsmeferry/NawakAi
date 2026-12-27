@@ -398,3 +398,89 @@ function toResult(issues: VerifierIssue[]): VerifierResult {
   }
   return { approved, status: approved ? 'approved' : 'rejected', notes, issues };
 }
+
+/**
+ * QA jalur chat/stream/riset satu pintu di atas verifyOutput+finalize.
+ * Perbedaan sadar dari orchestrator: jawaban chat pendek yang sah
+ * ("Siap!") tidak diblokir output_too_short, dan reformat verbatim
+ * hanya digerbang secret_leak (isi salinan memang milik pengguna,
+ * placeholder/TODO di dalamnya bukan kegagalan QA).
+ */
+export function finalizeChatOutput(params: {
+  output: string;
+  intent?: string;
+  templateSlug?: string | null;
+  userPrompt?: string;
+  citations?: VerifierCitation[];
+  isReformatTask?: boolean;
+}): FinalizedOutput & { qaNotes: string[] } {
+  const result = verifyOutput({
+    output: params.output,
+    intent: params.intent,
+    templateSlug: params.templateSlug,
+    userPrompt: params.userPrompt,
+    citations: params.citations,
+  });
+  const issues = params.isReformatTask
+    ? result.issues.filter((issue) => issue.code === 'secret_leak')
+    : result.issues.filter((issue) => issue.code !== 'output_too_short');
+  const filtered: VerifierResult = {
+    approved: !issues.some((issue) => issue.severity === 'error'),
+    status: issues.some((issue) => issue.severity === 'error') ? 'rejected' : 'approved',
+    notes: issues.length > 0 ? issues.map((issue) => issue.message) : result.notes,
+    issues,
+  };
+  const finalized = finalizeVerifiedOutput(params.output, filtered);
+  return { ...finalized, qaNotes: finalized.notes };
+}
+
+/**
+ * Scrubber stream per-delta dengan holdback ekor pendek: delta tidak
+ * diteruskan mentah, melainkan ditahan sebagian ekornya agar pola
+ * secret/istilah internal yang terbelah antar-delta tidak terkirim utuh
+ * ke klien. Bukan buffer penuh — teks mengalir begitu melewati ekor.
+ *
+ * Ekor ditahan minimal `holdbackChars`, dan diperpanjang dari awal pola
+ * berisiko (prefix secret/env) yang belum tertutup whitespace, dengan
+ * cap keras agar stream token raksasa tetap mengalir setelah di-scrub.
+ */
+const STREAM_RISKY_START_RE =
+  /(ghp_|sk-|AIza|agent-itsmefsw|prompt_templates|OmniRoute|VITE_[A-Z0-9_]*|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_(?:API_KEY|API_TOKEN|ACCESS_TOKEN|SECRET|BASE_URL|ACCOUNT_ID)|\.env)/;
+const STREAM_MAX_HELD_CHARS = 1024;
+
+export function createStreamScrubber(
+  scrub: (text: string) => string,
+  holdbackChars = 128
+): { push: (delta: string) => string; flush: () => string } {
+  let held = '';
+  const emitUpTo = (count: number): string => {
+    if (count <= 0) return '';
+    const chunk = held.slice(0, count);
+    held = held.slice(count);
+    return scrub(chunk);
+  };
+  return {
+    push(delta: string): string {
+      if (typeof delta !== 'string' || !delta) return '';
+      held += delta;
+      let emitCount = held.length - holdbackChars;
+      if (emitCount <= 0) return '';
+      const risky = held.search(STREAM_RISKY_START_RE);
+      if (risky >= 0 && risky < emitCount) {
+        // Pola berisiko belum tentu selesai: tahan dari awalnya sampai
+        // tokennya tertutup (whitespace) atau cap keras tercapai, lalu
+        // scrub akan meredaksi pola utuhnya.
+        const tokenEnd = held.slice(risky).search(/\s/);
+        if (tokenEnd < 0 && held.length <= STREAM_MAX_HELD_CHARS) {
+          emitCount = risky;
+        }
+      }
+      return emitUpTo(emitCount);
+    },
+    flush(): string {
+      const rest = held;
+      held = '';
+      return rest ? scrub(rest) : '';
+    },
+  };
+}

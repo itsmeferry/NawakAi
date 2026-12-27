@@ -266,6 +266,7 @@ export const serverConfig = {
   dailyImageQuota: Math.max(5, Number(process.env.DAILY_IMAGE_QUOTA) || 25),
   dailyVideoQuota: Math.max(1, Number(process.env.DAILY_VIDEO_QUOTA) || 10),
   dailyDocQuota: Math.max(5, Number(process.env.DAILY_DOC_QUOTA) || 40),
+  dailyResearchQuota: Math.max(5, Number(process.env.DAILY_RESEARCH_QUOTA) || 50),
   maxUploadBytes: Math.max(1024 * 1024, Number(process.env.MAX_UPLOAD_BYTES) || 15 * 1024 * 1024),
 };
 

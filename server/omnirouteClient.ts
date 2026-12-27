@@ -1,6 +1,26 @@
 import { GoogleGenAI } from '@google/genai';
 import { OMNIROUTE_MAX_TIMEOUT_MS, serverConfig } from './config.ts';
 import { dataStore } from './store.ts';
+import { sanitizeComboTier } from './agentRoute.ts';
+import { capClientText, sanitizeHistory } from './inputSanitize.ts';
+
+/**
+ * Pertahanan lapis kedua di pintu LLM: history apa pun yang sampai ke
+ * sini disanitasi ulang (role system klien dibuang, null/non-string
+ * aman, cap turn/char), prompt/systemInstruction dibatasi, dan
+ * comboTier hanya whitelist. Pemanggil internal tetap sah karena
+ * instruksi sistem lewat parameter systemInstruction, bukan history.
+ */
+const MAX_LLM_SYSTEM_CHARS = 32_000;
+function safeLlmHistory(raw: unknown, maxTurns = 14) {
+  return sanitizeHistory(raw, { maxTurns });
+}
+function safeLlmPrompt(raw: unknown): string {
+  return capClientText(raw, 36_000);
+}
+function safeLlmSystem(raw: unknown): string {
+  return capClientText(raw, MAX_LLM_SYSTEM_CHARS).trim();
+}
 
 export interface OmniChatTurn {
   role: 'user' | 'assistant' | 'system';
@@ -438,7 +458,7 @@ export async function callGeminiTextWithFallback(params: {
     httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
   });
 
-  const safeHistory = (params.history ?? []).filter((t) => t.content.trim().length > 0).slice(-14);
+  const safeHistory = safeLlmHistory(params.history);
   let lastAssistantIdx = -1;
   for (let i = safeHistory.length - 1; i >= 0; i -= 1) {
     if (safeHistory[i].role === 'assistant') {
@@ -491,7 +511,7 @@ export async function callGeminiTextWithFallback(params: {
         model,
         contents,
         config: {
-          ...(params.systemInstruction ? { systemInstruction: params.systemInstruction } : {}),
+          ...(safeLlmSystem(params.systemInstruction) ? { systemInstruction: safeLlmSystem(params.systemInstruction) } : {}),
           ...(params.responseMimeType ? { responseMimeType: params.responseMimeType } : {}),
           ...(typeof params.temperature === 'number' ? { temperature: params.temperature } : {}),
           abortSignal: modelCtrl.signal,
@@ -832,31 +852,22 @@ export async function generateChatCompletion(params: {
   images?: VisionImage[];
 }): Promise<OmniChatResult> {
   const start = Date.now();
-  const comboTier = params.comboTier || 'combo-fast';
+  const comboTier = sanitizeComboTier(params.comboTier);
   const temperature =
     comboTier === 'combo-builder' ? 0.35 : comboTier === 'combo-structured' ? 0.45 : 0.68;
   const images = (params.images ?? []).slice(0, MAX_VISION_IMAGES);
   const hasVision = images.length > 0;
 
   const messages: OmniChatTurn[] = [];
-  if (params.systemInstruction?.trim()) {
-    messages.push({ role: 'system', content: params.systemInstruction.trim() });
+  const safeSystem = safeLlmSystem(params.systemInstruction);
+  if (safeSystem) {
+    messages.push({ role: 'system', content: safeSystem });
   }
-  const safeHistory = (params.history ?? []).filter((h) => h.content.trim()).slice(-14);
-  let lastAssistantIdx = -1;
-  for (let i = safeHistory.length - 1; i >= 0; i -= 1) {
-    if (safeHistory[i].role === 'assistant') {
-      lastAssistantIdx = i;
-      break;
-    }
+  for (const h of safeLlmHistory(params.history)) {
+    messages.push({ role: h.role, content: h.content });
   }
-  safeHistory.forEach((h, idx) => {
-    messages.push({
-      role: h.role,
-      content: h.content.slice(0, idx === lastAssistantIdx ? 24000 : 8000),
-    });
-  });
-  messages.push({ role: 'user', content: params.prompt.slice(0, 36000) });
+  const safePrompt = safeLlmPrompt(params.prompt);
+  messages.push({ role: 'user', content: safePrompt });
   const visionMessages = buildVisionMessages(messages, images);
 
   const audit = async (
@@ -925,9 +936,9 @@ export async function generateChatCompletion(params: {
     try {
       const geminiResult = await callGeminiTextWithFallback({
         apiKey: geminiKey,
-        prompt: params.prompt,
-        systemInstruction: params.systemInstruction,
-        history: params.history,
+        prompt: safePrompt,
+        systemInstruction: safeSystem || undefined,
+        history: safeLlmHistory(params.history),
         temperature,
         signal: controller.signal,
         perModelTimeoutMs: structured ? 28000 : 12000,
@@ -1061,11 +1072,13 @@ export async function generateChatCompletionStream(
   const start = Date.now();
   const temperature = params.temperature ?? 0.68;
   const messages: LlmMessage[] = [];
-  if (params.systemInstruction?.trim()) messages.push({ role: 'system', content: params.systemInstruction.trim() });
-  for (const h of (params.history ?? []).filter((t) => t.content.trim()).slice(-6)) {
-    messages.push({ role: h.role, content: h.content.slice(0, 8000) });
+  const safeSystem = safeLlmSystem(params.systemInstruction);
+  if (safeSystem) messages.push({ role: 'system', content: safeSystem });
+  for (const h of safeLlmHistory(params.history, 6)) {
+    messages.push({ role: h.role, content: h.content });
   }
-  messages.push({ role: 'user', content: params.prompt.slice(0, 36000) });
+  const safePrompt = safeLlmPrompt(params.prompt);
+  messages.push({ role: 'user', content: safePrompt });
 
   const streamOpenAiCompatible = async (cfg: {
     provider: LlmProvider; label: string; baseUrl: string; apiKey: string | null;
@@ -1138,15 +1151,15 @@ export async function generateChatCompletionStream(
     if (!apiKey || getProviderCooldownRemainingMs('gemini-fallback') > 0) return null;
     const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
     const contents = [
-      ...(params.history ?? []).filter((t) => t.content.trim()).slice(-6).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content.slice(0, 8000) }] })),
-      { role: 'user', parts: [{ text: params.prompt.slice(0, 36000) }] },
+      ...safeLlmHistory(params.history, 6).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
+      { role: 'user', parts: [{ text: safePrompt }] },
     ];
     for (const model of serverConfig.geminiFallbackModels) {
       let emitted = '';
       try {
         const stream = await ai.models.generateContentStream({
           model, contents,
-          config: { ...(params.systemInstruction ? { systemInstruction: params.systemInstruction } : {}), temperature, abortSignal: params.signal },
+          config: { ...(safeSystem ? { systemInstruction: safeSystem } : {}), temperature, abortSignal: params.signal },
         });
         for await (const chunk of stream) {
           const delta = chunk.text ?? '';
