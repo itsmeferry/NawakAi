@@ -696,14 +696,22 @@ export const SettingsView: React.FC = () => {
         <div className="pt-6 pb-1 px-3 flex flex-col items-center text-center space-y-3">
           <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
           <div className="space-y-1">
-            <h2 className="font-display font-bold text-xl tracking-tight">NawakAi</h2>
+            <h2 className="font-display font-bold text-xl tracking-tight">
+              Nawak<span style={{ color: 'var(--md-primary)' }}>Ai</span>
+            </h2>
+            <p
+              style={{ color: 'var(--md-primary)' }}
+              className="font-display text-xs sm:text-[13px] font-semibold tracking-wide"
+            >
+              {isEn ? 'One Nawak, Endless Solutions.' : 'Satu Nawak, Sejuta Solusi.'}
+            </p>
             <p
               style={{ color: 'var(--md-on-surface-variant)' }}
               className="text-xs sm:text-[13px] leading-relaxed max-w-sm"
             >
               {isEn
-                ? 'Personal AI assistant & creative studio crafted for fast, calm, and responsive daily productivity.'
-                : 'Asisten AI pribadi dan ruang kreasi untuk percakapan, desain, serta pengembangan aplikasi yang ringan dan responsif.'}
+                ? 'Inspired by the Malang word Nawak (companion), NawakAi is your AI companion that understands your goal — ready to chat, think, create, and build projects to completion in one unified workspace.'
+                : 'Terinspirasi dari kata Nawak (kawan), NawakAi adalah kawan AI yang paham maksudmu — siap diajak ngobrol, berpikir, berkarya, hingga membangun proyek sampai tuntas dalam satu ruang.'}
             </p>
           </div>
         </div>
@@ -3382,11 +3390,19 @@ export const AboutHelpView: React.FC = () => {
       <div className="pt-4 pb-1 px-3 flex flex-col items-center text-center space-y-3">
         <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold tracking-tight">NawakAi</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">
+            Nawak<span style={{ color: 'var(--md-primary)' }}>Ai</span>
+          </h1>
+          <p
+            style={{ color: 'var(--md-primary)' }}
+            className="font-display text-xs sm:text-[13px] font-semibold tracking-wide"
+          >
+            {isEn ? 'One Nawak, Endless Solutions.' : 'Satu Nawak, Sejuta Solusi.'}
+          </p>
           <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm max-w-md leading-relaxed">
             {isEn
-              ? 'Personal AI assistant & creative studio crafted for fast, calm, and responsive daily productivity.'
-              : 'Asisten AI pribadi dan ruang kreasi untuk percakapan, desain, serta pengembangan aplikasi yang ringan dan responsif.'}
+              ? 'Inspired by the Malang word Nawak (companion), NawakAi is your AI companion that understands your goal — ready to chat, think, create, and build projects to completion in one unified workspace.'
+              : 'Terinspirasi dari kata Nawak (kawan), NawakAi adalah kawan AI yang paham maksudmu — siap diajak ngobrol, berpikir, berkarya, hingga membangun proyek sampai tuntas dalam satu ruang.'}
           </p>
         </div>
       </div>
