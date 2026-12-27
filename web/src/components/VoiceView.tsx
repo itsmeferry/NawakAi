@@ -42,6 +42,7 @@ import {
   summarizeForSpeech,
 } from '../services/voiceStreamEngine';
 import { detectVoiceTask } from '../services/voiceTaskEngine';
+import { routeIntent } from '../services/intentRouter';
 import {
   buildVoiceInterviewInstruction,
   detectVoiceInterviewSignal,
@@ -436,6 +437,41 @@ export const VoiceView: React.FC = () => {
         speechQueueRef.current.enqueue(summarizeForSpeech(text));
         speechQueueRef.current.markStreamComplete();
       };
+
+      // Gerbang approval universal Voice: perintah berdampak tinggi
+      // ditahan sebagai tugas menunggu persetujuan, tidak dieksekusi.
+      const approvalRoute = interviewTurn
+        ? null
+        : routeIntent({ text: clean, originSurface: 'Voice', channel: 'voice' });
+      if (approvalRoute?.requiresApproval) {
+        const notice =
+          'Perintah ini berdampak tinggi, jadi saya tahan dulu. Setujui di NawakAgent kalau mau saya jalankan.';
+        voiceConvIdRef.current = saveVoiceExchangeToHistory({
+          conversationId: voiceConvIdRef.current,
+          userText: clean,
+          assistantText: notice,
+          personaLabel: persona.label,
+          routeLabel: 'NawakVoice · Menunggu persetujuan',
+        });
+        startAgentTask({
+          title: clean.replace(/\s+/g, ' ').slice(0, 44) || 'Tugas NawakVoice',
+          prompt: clean,
+          originSurface: 'Voice',
+          destination: approvalRoute.destination,
+          executionMode: approvalRoute.executionMode,
+          conversationId: voiceConvIdRef.current ?? undefined,
+          planSteps: approvalRoute.taskPlan,
+          requiresApproval: true,
+          approvalReason: approvalRoute.approvalReason,
+        });
+        setTranscriptTurns((prev) => [
+          ...prev,
+          { id: assistantTurnId, role: 'assistant', text: notice, createdAt: nowTime, routeLabel: 'NawakVoice · Menunggu persetujuan' },
+        ]);
+        setAssistantSpeech(notice);
+        speakTaskText(notice);
+        return;
+      }
 
       const cameraAtt = cameraAttachmentRef.current;
       const voiceTask = interviewTurn

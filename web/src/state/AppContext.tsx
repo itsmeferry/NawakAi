@@ -2984,6 +2984,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setActiveToolMode(null);
     setActiveSkillId(null);
+    // Gerbang approval universal: aksi berdampak tinggi dari Ngobrol
+    // tidak dieksekusi sebelum pengguna menyetujui di NawakAgent.
+    const approvalRoute = routeIntent({
+      text: clean,
+      originSurface: 'Ngobrol',
+      attachments,
+      toolMode: effectiveTool ?? null,
+    });
+    if (approvalRoute.requiresApproval) {
+      startAgentTask({
+        title: deriveSmartTitle(clean, 'Tugas NawakAgent', 44),
+        prompt: clean,
+        originSurface: 'Ngobrol',
+        destination: approvalRoute.destination,
+        executionMode: approvalRoute.executionMode,
+        toolMode: effectiveTool ?? null,
+        conversationId,
+        planSteps: approvalRoute.taskPlan,
+        requiresApproval: true,
+        approvalReason: approvalRoute.approvalReason,
+      });
+      showToast('Menunggu persetujuan di NawakAgent sebelum dijalankan.');
+      return;
+    }
     runProgressiveReply({
       conversationId,
       prompt: clean,
