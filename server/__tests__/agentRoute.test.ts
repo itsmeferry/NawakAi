@@ -10,7 +10,7 @@ test('branch/endpoint milik endpoint nyata, bukan klaim klien', () => {
   assert.equal(route.via, 'bff');
   assert.equal(route.branch, 'chat');
   assert.equal(route.endpoint, '/chat/completions');
-  assert.match(route.label, /NawakAgent · Agentik · Ngobrol · BFF/);
+  assert.match(route.label, /NawakAgent · Tier 3 Agentik · Ngobrol · BFF/);
 });
 
 test('route tak dikenal jatuh ke fallback endpoint', () => {
@@ -24,6 +24,6 @@ test('route tak dikenal jatuh ke fallback endpoint', () => {
     branch: 'studio',
     via: 'bff',
     endpoint: '/orchestrator/stream',
-    label: 'NawakAgent · Agentik · Studio · BFF',
+    label: 'NawakAgent · Tier 3 Agentik · Studio · BFF',
   });
 });

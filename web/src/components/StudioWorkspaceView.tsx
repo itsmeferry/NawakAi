@@ -1402,7 +1402,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
         if (!finalOutput.trim()) {
           throw new Error(
-            'NawakAgent · Agentik belum mendapat respons dari BFF Studio. Coba kirim ulang sebentar lagi.'
+            'NawakAgent · Tier 3 Agentik belum mendapat respons dari BFF Studio. Coba kirim ulang sebentar lagi.'
           );
         }
 

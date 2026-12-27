@@ -791,7 +791,7 @@ export async function sendChatViaOmniRoute(params: {
   const ngobrolDispatch = ngobrolRoute.dispatch;
   if (ngobrolDispatch.route === 'orchestrator_thinking' && ngobrolDispatch.payload && !params.signal?.aborted) {
     try {
-      params.onStepProgress?.(1, 'NawakAgent · Berpikir · menyusun kerangka analisis');
+      params.onStepProgress?.(1, 'NawakAgent · Tier 2 Berpikir · menyusun kerangka analisis');
       const orch = await bffClient.runOrchestrator(
         {
           prompt: enrichedPrompt,
@@ -809,14 +809,14 @@ export async function sendChatViaOmniRoute(params: {
       );
       const orchOutput = scrubClientInternalTerms((orch.output || '').trim());
       if (orchOutput && orch.routeSource !== 'local-safe') {
-        params.onStepProgress?.(2, 'NawakAgent · Berpikir · memeriksa kesimpulan');
+        params.onStepProgress?.(2, 'NawakAgent · Tier 2 Berpikir · memeriksa kesimpulan');
         const traceSteps: ThinkingStep[] = (orch.trace ?? [])
           .filter((step) => step.status !== 'skipped')
           .slice(0, 5)
           .map((step, idx) => ({
             id: `thinking-trace-${idx + 1}`,
             kind: idx === 0 ? 'intent' : step.agent === 'QA Reviewer' ? 'compose' : 'tool',
-            title: `${agentStageLabel(step.agent)} · NawakAgent Berpikir`,
+            title: `${agentStageLabel(step.agent)} · NawakAgent Tier 2 Berpikir`,
             detail: scrubClientInternalTerms(step.action),
           }));
         return {
@@ -824,14 +824,14 @@ export async function sendChatViaOmniRoute(params: {
           workflow: 'light_task',
           comboTier: 'combo-structured',
           routeSource: orch.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
-          routeLabel: orch.route?.label ?? 'NawakAgent · Berpikir · Ngobrol · BFF',
+          routeLabel: orch.route?.label ?? 'NawakAgent · Tier 2 Berpikir · Ngobrol · BFF',
           thinkingSteps:
             traceSteps.length > 0
               ? traceSteps
               : buildRouteThinkingSteps(decision, 'omniroute', attachments),
           thinkingSummary: orch.qaApproved
-            ? 'NawakAgent · Berpikir · terverifikasi QA'
-            : 'NawakAgent · Berpikir · selesai dengan catatan QA',
+            ? 'NawakAgent · Tier 2 Berpikir · terverifikasi QA'
+            : 'NawakAgent · Tier 2 Berpikir · selesai dengan catatan QA',
           codeBlock: extractFirstCodeBlock(orchOutput),
           citations: orch.citations,
           executionMode: 'thinking_agent',
@@ -973,7 +973,7 @@ export async function sendChatViaOmniRoute(params: {
         workflow: decision.workflow,
         comboTier: decision.comboTier,
         routeSource: 'gemini-direct',
-        routeLabel: `NawakAgent · Agentik · NawakVideo blueprint · ${card.aspectRatio} / 60fps`,
+        routeLabel: `NawakAgent · Tier 3 Agentik · NawakVideo blueprint · ${card.aspectRatio} / 60fps`,
         lightTaskSubtype: decision.lightTaskSubtype,
         thinkingSteps: applyPlanSteps(
           buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video')
@@ -1046,7 +1046,7 @@ export async function sendChatViaOmniRoute(params: {
           workflow: decision.workflow,
           comboTier: decision.comboTier,
           routeSource: 'gemini-direct',
-          routeLabel: `NawakAgent · Agentik · NawakVideo · BFF · ${completedVideo.sizeLabel}`,
+          routeLabel: `NawakAgent · Tier 3 Agentik · NawakVideo · BFF · ${completedVideo.sizeLabel}`,
           lightTaskSubtype: decision.lightTaskSubtype,
           thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'video'),
           thinkingSummary: `Video siap (${completedVideo.sizeLabel})`,
@@ -1185,7 +1185,7 @@ export async function sendChatViaOmniRoute(params: {
         routeLabel:
           image.routeSource === 'reframe-preserve'
             ? `Bingkai Ulang · ${requestedRatio}`
-            : `NawakAgent · Cepat · NawakImage · BFF · ${image.sizeLabel}`,
+            : `NawakAgent · Tier 1 Cepat · NawakImage · BFF · ${image.sizeLabel}`,
         lightTaskSubtype: decision.lightTaskSubtype,
         thinkingSteps: buildRouteThinkingSteps(decision, 'gemini-direct', attachments, 'image'),
         thinkingSummary: `Gambar siap (${image.sizeLabel})`,
@@ -1211,7 +1211,7 @@ export async function sendChatViaOmniRoute(params: {
         workflow: effectiveDecision.workflow,
         comboTier: effectiveDecision.comboTier,
         routeSource: 'gemini-direct',
-        routeLabel: 'NawakAgent · Cepat · NawakImage · BFF tidak terjangkau',
+        routeLabel: 'NawakAgent · Tier 1 Cepat · NawakImage · BFF tidak terjangkau',
         lightTaskSubtype: effectiveDecision.lightTaskSubtype,
         thinkingSteps: applyPlanSteps(
           buildRouteThinkingSteps(effectiveDecision, 'gemini-direct', attachments, 'image')
@@ -1235,8 +1235,8 @@ export async function sendChatViaOmniRoute(params: {
         routeSource: research.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
         routeLabel:
           research.citations.length > 0
-            ? `NawakAgent · Agentik · Riset · BFF · ${research.citations.length} sumber`
-            : 'NawakAgent · Agentik · Riset · BFF',
+            ? `NawakAgent · Tier 3 Agentik · Riset · BFF · ${research.citations.length} sumber`
+            : 'NawakAgent · Tier 3 Agentik · Riset · BFF',
         lightTaskSubtype: effectiveDecision.lightTaskSubtype,
         thinkingSteps: applyPlanSteps(
           buildRouteThinkingSteps(effectiveDecision, 'gemini-direct', attachments, 'research')
@@ -1327,7 +1327,7 @@ export async function sendChatViaOmniRoute(params: {
           workflow: effectiveDecision.workflow,
           comboTier: effectiveDecision.comboTier,
           routeSource: bffRes.routeSource === 'omniroute' ? 'omniroute' : 'gemini-direct',
-          routeLabel: `${bffRes.route?.label ?? 'NawakAgent · Cepat · Ngobrol · BFF'} · ${bffRes.latencyMs} ms`,
+          routeLabel: `${bffRes.route?.label ?? 'NawakAgent · Tier 1 Cepat · Ngobrol · BFF'} · ${bffRes.latencyMs} ms`,
           lightTaskSubtype: effectiveDecision.lightTaskSubtype,
           thinkingSteps: applyPlanSteps(
             buildRouteThinkingSteps(

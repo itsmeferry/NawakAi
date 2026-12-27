@@ -4,17 +4,17 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolveAgentRoute } from '../services/agentRoute';
 
-test('route media selalu lewat BFF dengan label gigi jelas', () => {
+test('route media selalu lewat BFF dengan label tier jelas', () => {
   const image = resolveAgentRoute({ surface: 'Ngobrol', gear: 'fast_agent', toolMode: 'image' });
   assert.equal(image.branch, 'image');
   assert.equal(image.via, 'bff');
   assert.equal(image.endpoint, '/images/generate');
-  assert.match(image.label, /NawakAgent · Cepat · NawakImage · BFF/);
+  assert.match(image.label, /NawakAgent · Tier 1 Cepat · NawakImage · BFF/);
 
   const video = resolveAgentRoute({ surface: 'Voice', gear: 'agentic_full', toolMode: 'video' });
   assert.equal(video.branch, 'video');
   assert.equal(video.endpoint, '/videos/generate');
-  assert.match(video.label, /Agentik · NawakVideo/);
+  assert.match(video.label, /Tier 3 Agentik · NawakVideo/);
 });
 
 test('permukaan menentukan branch bawaan', () => {

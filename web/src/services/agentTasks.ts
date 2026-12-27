@@ -18,9 +18,9 @@ import type {
 export const SAMPLE_TASK_IDS = new Set(['task-voice-caption', 'task-studio-android']);
 
 export const AGENT_GEAR_LABELS: Record<ExecutionMode, string> = {
-  fast_agent: 'NawakAgent · Cepat',
-  thinking_agent: 'NawakAgent · Berpikir',
-  agentic_full: 'NawakAgent · Agentik',
+  fast_agent: 'NawakAgent · Tier 1 Cepat',
+  thinking_agent: 'NawakAgent · Tier 2 Berpikir',
+  agentic_full: 'NawakAgent · Tier 3 Agentik',
 };
 
 export function agentGearLabel(mode?: ExecutionMode): string {

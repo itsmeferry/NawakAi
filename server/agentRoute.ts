@@ -31,9 +31,9 @@ const BRANCHES: AgentBranch[] = [
 ];
 
 const GEAR_SHORT: Record<AgentGear, string> = {
-  fast_agent: 'Cepat',
-  thinking_agent: 'Berpikir',
-  agentic_full: 'Agentik',
+  fast_agent: 'Tier 1 Cepat',
+  thinking_agent: 'Tier 2 Berpikir',
+  agentic_full: 'Tier 3 Agentik',
 };
 
 const BRANCH_LABEL: Record<AgentBranch, string> = {

@@ -230,7 +230,7 @@ export function decideVoiceRoute(prompt: string, opts?: { engine?: string; webSe
     return {
       path: 'bff_research',
       executionMode: 'agentic_full',
-      label: 'NawakAgent · Agentik · Riset · BFF',
+      label: 'NawakAgent · Tier 3 Agentik · Riset · BFF',
       reason: 'Prompt suara berisyarat riset web diarahkan ke orchestrator BFF agar bersitasi dan terverifikasi.',
     };
   }
@@ -238,25 +238,25 @@ export function decideVoiceRoute(prompt: string, opts?: { engine?: string; webSe
     return {
       path: 'bff_thinking',
       executionMode: 'thinking_agent',
-      label: 'NawakAgent · Berpikir · NawakVoice · BFF',
+      label: 'NawakAgent · Tier 2 Berpikir · NawakVoice · BFF',
       reason: 'Cue eksplisit Mode Berpikir dari suara/teks dihormati lewat orchestrator BFF.',
     };
   }
-  if (engine === 'combo-fast' || engine === 'gemini-flash') return { path:'direct_fast', executionMode:'fast_agent', label: 'NawakAgent · Cepat · NawakVoice · BFF', reason:'Mesin suara cepat tetap lewat BFF satu pintu.' };
-  if (engine === 'combo-structured') return { path:'bff_thinking', executionMode:'thinking_agent', label:'NawakAgent · Berpikir · NawakVoice · BFF', reason:'Nawak Pro memakai orchestrator BFF dengan verifier.' };
+  if (engine === 'combo-fast' || engine === 'gemini-flash') return { path:'direct_fast', executionMode:'fast_agent', label: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF', reason:'Mesin suara cepat tetap lewat BFF satu pintu.' };
+  if (engine === 'combo-structured') return { path:'bff_thinking', executionMode:'thinking_agent', label:'NawakAgent · Tier 2 Berpikir · NawakVoice · BFF', reason:'Nawak Pro memakai orchestrator BFF dengan verifier.' };
   const dispatch = decideNgobrolDispatch({ prompt: text });
   if (dispatch.route === 'orchestrator_thinking') {
     return {
       path: 'bff_thinking',
       executionMode: 'thinking_agent',
-      label: 'NawakAgent · Berpikir · NawakVoice · BFF',
+      label: 'NawakAgent · Tier 2 Berpikir · NawakVoice · BFF',
       reason: 'Prompt suara berisyarat analisis/perbandingan memakai router yang sama dengan NawakNgobrol.',
     };
   }
   return {
     path: 'direct_fast',
     executionMode: 'fast_agent',
-    label: 'NawakAgent · Cepat · NawakVoice · BFF',
+    label: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF',
     reason: 'Prompt ringan memakai stream BFF demi latensi.',
   };
 }
@@ -695,7 +695,7 @@ export async function streamVoiceReply(params: {
           systemInstruction: voiceSystemPrompt,
           history: safeHistory,
           comboTier: 'combo-fast',
-          route: { surface: 'Voice', gear: 'fast_agent', branch: 'voice', via: 'bff', endpoint: '/chat/stream', label: 'NawakAgent · Cepat · NawakVoice · BFF' },
+          route: { surface: 'Voice', gear: 'fast_agent', branch: 'voice', via: 'bff', endpoint: '/chat/stream', label: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF' },
           options: { useMemory: smartMemoryEnabled(params.settings.personalIntelligence, params.settings.memoryOptIn), smartAgent: params.settings.personalIntelligence !== false },
         }),
       });
@@ -704,7 +704,7 @@ export async function streamVoiceReply(params: {
         await consumeOpenAISseStream(res, params.signal, handleDelta);
         if (accumulated.trim()) {
           flushRemaining();
-          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: 'NawakAgent · Cepat · NawakVoice · BFF', transcriptNote: bffFallbackNote };
+          return { fullText: accumulated.trim(), routeSource: 'bff', routeLabel: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF', transcriptNote: bffFallbackNote };
         }
       }
     } catch (err) {
@@ -741,7 +741,7 @@ export async function streamVoiceReply(params: {
   return {
     fullText: accumulated.trim(),
     routeSource: 'local-offline',
-    routeLabel: 'NawakAgent · Cepat · Mode Lokal (BFF tidak terjangkau)',
+    routeLabel: 'NawakAgent · Tier 1 Cepat · Mode Lokal (BFF tidak terjangkau)',
     transcriptNote: bffFallbackNote,
   };
 }

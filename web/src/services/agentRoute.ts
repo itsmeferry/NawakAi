@@ -20,9 +20,9 @@ export interface AgentRouteMeta {
 }
 
 export const AGENT_GEAR_SHORT: Record<ExecutionMode, string> = {
-  fast_agent: 'Cepat',
-  thinking_agent: 'Berpikir',
-  agentic_full: 'Agentik',
+  fast_agent: 'Tier 1 Cepat',
+  thinking_agent: 'Tier 2 Berpikir',
+  agentic_full: 'Tier 3 Agentik',
 };
 
 const BRANCH_ENDPOINT: Record<AgentBranch, string> = {
@@ -70,7 +70,7 @@ export function branchFromToolMode(
 
 /**
  * Kontrak route satu pintu: permukaan memilih pintu masuk, NawakAgent
- * memilih gigi, semua eksekusi (termasuk Image/Video) lewat BFF.
+ * memilih tier, semua eksekusi (termasuk Image/Video) lewat BFF.
  * Metadata ini dikirim ke server dan di-echo balik agar UI, timeline,
  * dan tugas otomatis membaca route yang sama.
  */

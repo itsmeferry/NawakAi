@@ -49,11 +49,11 @@ const TASK_STATUS_LABELS: Record<'All' | TaskStatus, string> = {
 /** Status yang masih hidup: boleh dibatalkan, tahapnya bisa menyala. */
 const ACTIVE_STATUSES: TaskStatus[] = ['Queued', 'Planning', 'Running', 'Waiting for approval'];
 
-/** Tiga gigi NawakAgent. Tanpa executionMode, gigi aktif default Cepat. */
+/** Tier NawakAgent. Tanpa executionMode, tier aktif default Tier 1 Cepat. */
 const GEARS: { mode: ExecutionMode; label: string; Icon: typeof Zap }[] = [
-  { mode: 'fast_agent', label: 'Cepat', Icon: Zap },
-  { mode: 'thinking_agent', label: 'Berpikir', Icon: Brain },
-  { mode: 'agentic_full', label: 'Agentik', Icon: Bot },
+  { mode: 'fast_agent', label: 'Tier 1 · Cepat', Icon: Zap },
+  { mode: 'thinking_agent', label: 'Tier 2 · Berpikir', Icon: Brain },
+  { mode: 'agentic_full', label: 'Tier 3 · Agentik', Icon: Bot },
 ];
 
 function activeGear(task: Pick<SharedTask, 'executionMode'>) {
@@ -355,7 +355,7 @@ export const TasksView: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Indikator hidup: gigi mode + tahap berjalan tugas terpilih */}
+                  {/* Indikator hidup: tier mode + tahap berjalan tugas terpilih */}
                   <div className="space-y-2.5">
                     <div
                       style={{
