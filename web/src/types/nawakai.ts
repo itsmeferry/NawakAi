@@ -528,6 +528,13 @@ export interface SharedTask {
   conversationId?: string;
   projectId?: string;
   artifactId?: string;
+  /** Pemilik tugas (UID Firebase); kosong = tugas lokal sebelum login. */
+  ownerUid?: string;
+  updatedAt?: string;
+  /** Tahap NawakAgent yang sedang/terakhir aktif menurut event nyata. */
+  currentStage?: AgentRole;
+  toolMode?: ComposerToolMode;
+  errorMessage?: string;
 }
 
 export type SkillCategory =

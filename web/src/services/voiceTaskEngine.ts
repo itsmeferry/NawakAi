@@ -53,7 +53,7 @@ const OPEN_MENU: Array<{ pattern: RegExp; route: RouteId; label: string }> = [
   { pattern: /\b(buka|tampilkan|pergi ke|open)\b.*\b(pustaka|library)\b/i, route: 'library', label: 'Pustaka' },
   { pattern: /\b(buka|tampilkan|pergi ke|open)\b.*\b(riwayat|history)\b/i, route: 'history', label: 'Riwayat' },
   { pattern: /\b(buka|tampilkan|pergi ke|open)\b.*\b(pengaturan|settings)\b/i, route: 'settings', label: 'Pengaturan' },
-  { pattern: /\b(buka|tampilkan|pergi ke|open)\b.*\b(tugas|tasks)\b/i, route: 'tasks', label: 'Tugas' },
+  { pattern: /\b(buka|tampilkan|pergi ke|open)\b.*\b(nawak\s*agent|tugas|tasks)\b/i, route: 'tasks', label: 'NawakAgent' },
 ];
 
 export function detectVoiceTask(

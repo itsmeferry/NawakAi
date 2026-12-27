@@ -727,7 +727,19 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   onRunBuild,
   onToast,
 }) => {
-  const { setDrawerOpen, settings, registerBackInterceptor } = useApp();
+  const {
+    setDrawerOpen,
+    settings,
+    registerBackInterceptor,
+    tasks,
+    startAgentTask,
+    reportAgentTaskEvent,
+    registerAgentTaskAbort,
+    studioAgentRunRequest,
+    clearStudioAgentRunRequest,
+  } = useApp();
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
   const [studioMenuOpen, setStudioMenuOpen] = useState(false);
   const [pane, setPane] = useState<'chat' | 'preview'>('chat');
   const [filesDrawerOpen, setFilesDrawerOpen] = useState(false);
@@ -1074,11 +1086,37 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   );
 
   const runStudioAgent = useCallback(
-    async (promptText: string) => {
+    async (promptText: string, existingTaskId?: string) => {
       const runProjectId = project.id;
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
+
+      // Tugas NawakAgent: pakai tugas proyek yang masih antre (autorun/
+      // approve/retry), selain itu buat tugas baru untuk edit ini.
+      const linkedTask = project.linkedTaskId
+        ? tasksRef.current.find((t) => t.id === project.linkedTaskId)
+        : undefined;
+      const agentTaskId =
+        existingTaskId ??
+        (linkedTask && (linkedTask.status === 'Queued' || linkedTask.status === 'Planning')
+          ? linkedTask.id
+          : startAgentTask({
+              title: promptText.replace(/\s+/g, ' ').slice(0, 44) || project.name,
+              prompt: promptText,
+              originSurface: 'Studio',
+              destination: 'STUDIO',
+              executionMode: 'agentic_full',
+              projectId: runProjectId,
+            }));
+      registerAgentTaskAbort(agentTaskId, ctrl);
+      reportAgentTaskEvent(agentTaskId, {
+        status: 'Planning',
+        stage: 'Planner',
+        action: 'NawakAgent menyusun rencana Studio.',
+        executionMode: 'agentic_full',
+        projectId: runProjectId,
+      });
 
       const routingInput = {
         text: promptText,
@@ -1233,6 +1271,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                     }));
                     setLiveSteps([...currentSteps]);
                     setConnectionStatus(data.steps[0] || '');
+                    reportAgentTaskEvent(agentTaskId, {
+                      status: 'Running',
+                      stage: 'Studio Engineer',
+                      action: data.steps[0] || 'Studio mulai bekerja.',
+                      planSteps: currentSteps.map((st) => ({
+                        label: st.label,
+                        done: st.status === 'done',
+                      })),
+                    });
                   } else if (eventName === 'step' && typeof data.index === 'number') {
                     receivedRealSseSteps = true;
                     window.clearTimeout(wakeUpTimer);
@@ -1245,6 +1292,19 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
                           : s
                     );
                     setLiveSteps([...currentSteps]);
+                    if (data.label) {
+                      reportAgentTaskEvent(agentTaskId, {
+                        status: 'Running',
+                        stage: /periksa|validasi|cek/i.test(data.label)
+                          ? 'QA Reviewer'
+                          : 'Studio Engineer',
+                        action: data.label,
+                        planSteps: currentSteps.map((st) => ({
+                          label: st.label,
+                          done: st.status === 'done',
+                        })),
+                      });
+                    }
                     if (data.status === 'active' && data.label) {
                       setConnectionStatus(data.label);
                     }
@@ -1453,6 +1513,11 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             currentSteps = [...currentSteps.map((x) => ({ ...x, status: 'done' as const })), { label: 'Menemukan output belum lengkap — memperbaiki struktur file...', status: 'active' as const }];
             setLiveSteps([...currentSteps]);
             setConnectionStatus('Memperbaiki struktur file...');
+            reportAgentTaskEvent(agentTaskId, {
+              status: 'Running',
+              stage: 'QA Reviewer',
+              action: 'Validasi menemukan output belum lengkap; memperbaiki 1x.',
+            });
             try {
               const repair = await requestOmniRouteChatCompletions({
                 messages: [
@@ -1479,6 +1544,15 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         }));
         const durationSec = Math.max(0.8, (Date.now() - startedAt) / 1000);
 
+        reportAgentTaskEvent(agentTaskId, {
+          status: 'Completed',
+          stage: 'QA Reviewer',
+          action:
+            validationIssues.length > 0
+              ? `Selesai dengan catatan validasi (${extractedCount} berkas).`
+              : `Selesai membangun ${extractedCount} berkas.`,
+          planSteps: currentSteps.map((st) => ({ label: st.label, done: true })),
+        });
         markStudioAutoRunCompleted(runProjectId);
         setLiveTimelineOpen(false);
         setExpandedProgressId(null);
@@ -1511,7 +1585,20 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         window.clearTimeout(wakeUpTimer);
         clearFallbackTimers();
         window.clearTimeout(timeoutId);
-        if ((err as Error).name === 'AbortError' && !err?.toString().includes('Batas waktu')) return;
+        if ((err as Error).name === 'AbortError' && !err?.toString().includes('Batas waktu')) {
+          reportAgentTaskEvent(agentTaskId, {
+            status: 'Cancelled',
+            stage: 'Orchestrator',
+            action: 'Generate Studio dibatalkan sebelum selesai.',
+          });
+          return;
+        }
+        reportAgentTaskEvent(agentTaskId, {
+          status: 'Failed',
+          stage: 'QA Reviewer',
+          action: 'Generate Studio gagal.',
+          errorMessage: err instanceof Error ? err.message : 'Gagal terhubung ke Studio.',
+        });
         if (activeProjectIdRef.current !== runProjectId) return;
         const msg =
           err instanceof Error
@@ -1528,6 +1615,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           },
         ]);
       } finally {
+        registerAgentTaskAbort(agentTaskId, null);
         if (activeProjectIdRef.current === runProjectId) {
           setIsGenerating(false);
           setConnectionStatus('');
@@ -1539,8 +1627,13 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       applyExtractedFiles,
       isPreviewIntent,
       project.id,
+      project.linkedTaskId,
+      project.name,
+      registerAgentTaskAbort,
+      reportAgentTaskEvent,
       selectedFilePath,
       settings.memoryOptIn,
+      startAgentTask,
       updateProjectMessages,
     ]
   );
@@ -1575,6 +1668,18 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
       abortRef.current?.abort();
     };
   }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Approve/retry dari halaman NawakAgent menjalankan Studio sungguhan.
+  useEffect(() => {
+    if (!studioAgentRunRequest || studioAgentRunRequest.projectId !== project.id) return;
+    const req = studioAgentRunRequest;
+    clearStudioAgentRunRequest(req.nonce);
+    updateProjectMessages(project.id, (prev) => [
+      ...prev,
+      { id: `u-${Date.now()}`, role: 'user', text: req.prompt, timestamp: formatNow() },
+    ]);
+    void runStudioAgent(req.prompt, req.taskId);
+  }, [clearStudioAgentRunRequest, project.id, runStudioAgent, studioAgentRunRequest, updateProjectMessages]);
 
   const handleSend = () => {
     const text = composerText.trim();

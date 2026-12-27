@@ -2,16 +2,26 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Bot,
+  Brain,
+  Check,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Layers,
   MessageSquare,
   RefreshCw,
   XCircle,
+  Zap,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
-import { agentStageLabel, type AgentRole, type TaskStatus } from '../types/nawakai';
+import {
+  agentStageLabel,
+  type AgentRole,
+  type ExecutionMode,
+  type SharedTask,
+  type TaskStatus,
+} from '../types/nawakai';
 import { COPY } from '../utils/i18n';
 
 const ALL_STATUSES: ('All' | TaskStatus)[] = [
@@ -36,17 +46,72 @@ const TASK_STATUS_LABELS: Record<'All' | TaskStatus, string> = {
   Cancelled: 'Dibatalkan',
 };
 
-const AGENT_ROLES: { role: AgentRole; summary: string }[] = [
-  { role: 'Orchestrator', summary: 'Mengkoordinasikan alur tugas antar permukaan.' },
-  { role: 'Intent Analyst', summary: 'Mengklasifikasikan permintaan ke Ngobrol/Studio.' },
-  { role: 'Planner', summary: 'Menyusun langkah rencana sebelum eksekusi.' },
-  { role: 'Ngobrol Specialist', summary: 'Menangani konten ringan, ringkasan, dan draf.' },
-  { role: 'Studio Engineer', summary: 'Mengelola struktur project & kode multi-file.' },
-  { role: 'Voice Interface Agent', summary: 'Menangani interaksi dan transkrip suara.' },
-  { role: 'Research Agent', summary: 'Mengumpulkan perbandingan topik & referensi terstruktur.' },
-  { role: 'QA Reviewer', summary: 'Memeriksa kelengkapan dan batasan keamanan.' },
-  { role: 'Memory & Context Agent', summary: 'Menjaga konteks tugas atas izin pengguna.' },
+/** Status yang masih hidup: boleh dibatalkan, tahapnya bisa menyala. */
+const ACTIVE_STATUSES: TaskStatus[] = ['Queued', 'Planning', 'Running', 'Waiting for approval'];
+
+/** Tiga gigi NawakAgent. Tanpa executionMode, gigi aktif default Cepat. */
+const GEARS: { mode: ExecutionMode; label: string; Icon: typeof Zap }[] = [
+  { mode: 'fast_agent', label: 'Cepat', Icon: Zap },
+  { mode: 'thinking_agent', label: 'Berpikir', Icon: Brain },
+  { mode: 'agentic_full', label: 'Agentik', Icon: Bot },
 ];
+
+function activeGear(task: Pick<SharedTask, 'executionMode'>) {
+  return GEARS.find((g) => g.mode === task.executionMode) ?? GEARS[0];
+}
+
+function modeLabel(task: Pick<SharedTask, 'executionMode'>): string {
+  return `NawakAgent · ${activeGear(task).label}`;
+}
+
+type StageState = 'done' | 'active' | 'waiting' | 'error' | 'pending';
+
+/**
+ * Tahap berjalan ringkas dari data tugas yang nyata: urutan agentTimeline,
+ * lalu activeAgents yang belum mulai, plus currentStage bila ada.
+ * Selesai = redup + centang, aktif = menyala, belum mulai = sangat redup.
+ */
+function deriveStages(task: SharedTask): { role: AgentRole; state: StageState }[] {
+  const order: AgentRole[] = [];
+  const fromTimeline = new Map<AgentRole, StageState>();
+  for (const entry of task.agentTimeline) {
+    if (!order.includes(entry.agent)) order.push(entry.agent);
+    fromTimeline.set(entry.agent, entry.state);
+  }
+  for (const role of task.activeAgents ?? []) {
+    if (!order.includes(role)) order.push(role);
+  }
+  if (task.currentStage && !order.includes(task.currentStage)) {
+    order.push(task.currentStage);
+  }
+
+  const isActive = ACTIVE_STATUSES.includes(task.status);
+  const stages = order.map((role) => {
+    let state: StageState = fromTimeline.get(role) ?? 'pending';
+    if (task.status === 'Completed') {
+      state = 'done';
+    } else if (role === task.currentStage) {
+      if (task.status === 'Waiting for approval') state = 'waiting';
+      else if (isActive && task.status !== 'Queued') state = 'active';
+      else if (task.status === 'Failed') state = 'error';
+      else if (task.status === 'Cancelled' && state === 'active') state = 'pending';
+    }
+    return { role, state };
+  });
+
+  // Tugas sedang jalan tapi tidak ada tahap yang ditandai aktif (mis. data
+  // lama tanpa currentStage): nyalakan tahap terakhir yang sudah tersentuh.
+  if (
+    (task.status === 'Planning' || task.status === 'Running' || task.status === 'Waiting for approval') &&
+    !stages.some((s) => s.state === 'active' || s.state === 'waiting')
+  ) {
+    const lastTouched = [...stages].reverse().find((s) => s.state !== 'pending') ?? stages[0];
+    if (lastTouched) {
+      lastTouched.state = task.status === 'Waiting for approval' ? 'waiting' : 'active';
+    }
+  }
+  return stages;
+}
 
 export const TasksView: React.FC = () => {
   const {
@@ -61,78 +126,37 @@ export const TasksView: React.FC = () => {
     setActiveProjectId,
     setStudioViewMode,
     activeLanguage,
-    reducedMotion,
   } = useApp();
 
   const t = COPY[activeLanguage];
   const [statusFilter, setStatusFilter] = useState<'All' | TaskStatus>('All');
-  const [showRolesInfo, setShowRolesInfo] = useState(false);
 
   const filteredTasks = useMemo(() => {
-    if (statusFilter === 'All') return tasks;
-    return tasks.filter((t) => t.status === statusFilter);
+    const all = tasks;
+    if (statusFilter === 'All') return all;
+    return all.filter((task) => task.status === statusFilter);
   }, [tasks, statusFilter]);
 
   const selectedTask =
-    filteredTasks.find((t) => t.id === activeTaskId) ?? filteredTasks[0] ?? null;
+    filteredTasks.find((task) => task.id === activeTaskId) ?? filteredTasks[0] ?? null;
+
+  const stages = selectedTask ? deriveStages(selectedTask) : [];
+  const latestTimelineEntry = selectedTask?.agentTimeline[selectedTask.agentTimeline.length - 1];
+  const canCancel = selectedTask ? ACTIVE_STATUSES.includes(selectedTask.status) : false;
+  const canRetry =
+    selectedTask?.status === 'Failed' || selectedTask?.status === 'Cancelled';
 
   return (
     <div className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-7 nawak-footer-pad space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-            Konteks Tugas Terpadu · Voice · Ngobrol · Studio · Nawak Clone
-          </p>
-          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
-            {t.navTasks}
-          </h1>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowRolesInfo((s) => !s)}
-          style={{
-            backgroundColor: 'var(--md-surface-container-low)',
-            borderColor: 'var(--md-outline-variant)',
-            color: 'var(--md-on-surface)',
-          }}
-          className="min-h-[40px] px-4 rounded-full border text-xs font-medium self-start sm:self-auto whitespace-nowrap shrink-0 nawak-row-interactive m3-transition m3-pressable"
-        >
-          {showRolesInfo ? 'Tutup tahap kerja' : 'Lihat tahap kerja'}
-        </button>
+      <div className="min-w-0">
+        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-bold tracking-tight">
+          {t.navTasks}
+        </h1>
+        <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs sm:text-sm">
+          Otomatis dari Ngobrol, Studio &amp; Voice — tugas kompleks muncul sendiri di sini,
+          tanpa perlu dibuat manual.
+        </p>
       </div>
-
-      <AnimatePresence initial={false}>
-        {showRolesInfo && (
-          <motion.div
-            key="agent-roles-panel"
-            initial={reducedMotion ? false : { opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
-            }}
-            className="p-4 rounded-2xl border space-y-3 nawak-card-surface overflow-hidden"
-          >
-            <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
-              Tahap kerja NawakAi: satu eksekutor LLM, pencarian web sebagai tool, tahap lain koordinasi dan pemeriksaan deterministik.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {AGENT_ROLES.map((item) => (
-                <div
-                  key={item.role}
-                  style={{ backgroundColor: 'var(--md-surface-container)' }}
-                  className="p-3 rounded-xl text-xs space-y-0.5"
-                >
-                  <div className="font-semibold">{agentStageLabel(item.role)}</div>
-                  <div style={{ color: 'var(--md-on-surface-variant)' }}>{item.summary}</div>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Status Filter */}
       <div data-no-drawer-swipe="true" className="flex gap-1.5 overflow-x-auto pb-1 touch-pan-x">
@@ -166,281 +190,438 @@ export const TasksView: React.FC = () => {
 
       {/* Master-Detail Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 space-y-2.5">
-          {filteredTasks.length === 0 ? (
+        {filteredTasks.length === 0 ? (
+          <div
+            style={{
+              backgroundColor: 'var(--md-surface-container-low)',
+              borderColor: 'var(--md-outline-variant)',
+              color: 'var(--md-on-surface)',
+            }}
+            className="lg:col-span-12 p-6 rounded-2xl border text-center space-y-2 nawak-card-surface"
+          >
             <div
               style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface-variant)',
+                backgroundColor: 'var(--md-primary-container)',
+                color: 'var(--md-on-primary-container)',
               }}
-              className="p-5 rounded-2xl border text-sm"
+              className="mx-auto w-11 h-11 rounded-2xl flex items-center justify-center"
             >
-              Tidak ada tugas dengan status {TASK_STATUS_LABELS[statusFilter] ?? statusFilter}.
+              <Bot className="w-5 h-5" />
             </div>
-          ) : (
-            filteredTasks.map((tk) => {
-              const active = selectedTask?.id === tk.id;
-              return (
-                <button
-                  key={tk.id}
-                  type="button"
-                  onClick={() => setActiveTaskId(tk.id)}
-                  style={{
-                    backgroundColor: active
-                      ? 'var(--md-primary-container)'
-                      : 'var(--md-surface-container-low)',
-                    borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                    color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
-                  }}
-                  className="w-full text-left p-3.5 rounded-2xl border m3-transition m3-pressable space-y-1 nawak-card-surface"
-                >
-                  <div className="text-xs opacity-80">
-                    {tk.originSurface} → {tk.destination} · {TASK_STATUS_LABELS[tk.status] ?? tk.status}
-                  </div>
-                  <div className="font-display font-semibold text-sm">{tk.title}</div>
-                  <div className="text-xs opacity-70">{tk.createdAt}</div>
-                </button>
-              );
-            })
-          )}
-        </div>
-
-        <div className="lg:col-span-7">
-          {selectedTask ? (
-            <div
-              style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-              className="p-4 sm:p-5 rounded-2xl border space-y-4 nawak-card-surface"
-            >
-              <div className="space-y-1.5">
-                <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
-                  Asal: {selectedTask.originSurface} · Tujuan: {selectedTask.destination} ·{' '}
-                  {TASK_STATUS_LABELS[selectedTask.status] ?? selectedTask.status}
-                </div>
-                <h2 className="font-display text-xl font-bold">{selectedTask.title}</h2>
-                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">
-                  “{selectedTask.prompt}”
-                </p>
-              </div>
-
-              {selectedTask.requiresApproval && selectedTask.status === 'Waiting for approval' && (
-                <div
-                  style={{
-                    backgroundColor: 'var(--md-warning-container)',
-                    color: 'var(--md-on-warning-container)',
-                    borderColor: 'var(--md-warning)',
-                  }}
-                  className="p-4 rounded-2xl border space-y-3"
-                >
-                  <div className="flex items-start gap-2.5 text-sm font-medium">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{selectedTask.approvalReason || 'Memerlukan persetujuan Anda.'}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => approveTask(selectedTask.id)}
-                      style={{
-                        backgroundColor: 'var(--md-warning)',
-                        color: 'var(--md-on-warning)',
-                      }}
-                      className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
-                    >
-                      Setujui & Lanjutkan
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => cancelTask(selectedTask.id)}
-                      style={{ borderColor: 'var(--md-outline)' }}
-                      className="min-h-[40px] px-4 rounded-xl border text-xs font-medium m3-transition m3-pressable"
-                    >
-                      Batalkan Tugas
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Plan Steps */}
-              <div className="space-y-2.5">
-                <div
+            {tasks.length === 0 ? (
+              <>
+                <div className="font-display font-semibold text-base">Belum ada tugas</div>
+                <p
                   style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="flex items-center justify-between text-xs"
+                  className="text-sm max-w-md mx-auto"
                 >
-                  <span className="font-semibold">Rencana Langkah Eksekusi</span>
-                  <span className="tabular-nums">
-                    {selectedTask.planSteps.filter((s) => s.done).length} /{' '}
-                    {selectedTask.planSteps.length}
-                  </span>
+                  Tugas muncul otomatis di sini saat kamu meminta hal kompleks, memakai @skill
+                  atau tool di Ngobrol, bekerja di Studio, atau memberi perintah lewat Voice.
+                  Sapaan dan obrolan ringan tidak dibuatkan tugas — jadi kalau halaman ini
+                  kosong, itu normal.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="font-display font-semibold text-base">
+                  Tidak ada tugas dengan status {TASK_STATUS_LABELS[statusFilter] ?? statusFilter}
                 </div>
-                <div className="space-y-1.5">
-                  {selectedTask.planSteps.map((step, i) => (
-                    <div
-                      key={i}
-                      style={{ backgroundColor: 'var(--md-surface-container)' }}
-                      className="p-3 rounded-xl text-xs flex items-center gap-2.5"
-                    >
-                      {step.done ? (
-                        <CheckCircle2
-                          style={{ color: 'var(--md-success)' }}
-                          className="w-4 h-4 shrink-0"
-                        />
-                      ) : (
-                        <Clock
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="w-4 h-4 shrink-0"
-                        />
-                      )}
-                      <span>{step.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Agent Timeline */}
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div
-                    style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-xs font-semibold"
-                  >
-                    Linimasa Aktivitas Agent
-                  </div>
-                  {selectedTask.executionMode && (
-                    <span
-                      style={{
-                        backgroundColor:
-                          selectedTask.executionMode === 'agentic_full'
-                            ? 'var(--md-primary-container)'
-                            : 'var(--md-secondary-container)',
-                        color:
-                          selectedTask.executionMode === 'agentic_full'
-                            ? 'var(--md-on-primary-container)'
-                            : 'var(--md-on-secondary-container)',
-                      }}
-                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
-                    >
-                      {selectedTask.executionMode === 'agentic_full'
-                        ? 'Jalur Agen Penuh'
-                        : selectedTask.executionMode === 'thinking_agent'
-                          ? 'Jalur Berpikir'
-                          : 'Jalur Cepat'}
-                    </span>
-                  )}
-                </div>
-                {selectedTask.activeAgents && selectedTask.activeAgents.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedTask.activeAgents.map((role) => (
-                      <span
-                        key={role}
-                        style={{
-                          backgroundColor: 'var(--md-surface-container)',
-                          color: 'var(--md-on-surface-variant)',
-                        }}
-                        className="text-[11px] font-medium px-2.5 py-1 rounded-lg"
-                      >
-                        {agentStageLabel(role)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="space-y-2">
-                  {selectedTask.agentTimeline.map((ag) => (
-                    <div
-                      key={ag.id}
-                      style={{ borderColor: 'var(--md-outline-variant)' }}
-                      className="p-3 rounded-xl border text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold">{agentStageLabel(ag.agent)}</span>
-                        <span
-                          style={{ color: 'var(--md-on-surface-variant)' }}
-                          className="tabular-nums"
-                        >
-                          {ag.timestamp}
-                        </span>
-                      </div>
-                      <p style={{ color: 'var(--md-on-surface-variant)' }}>{ag.action}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div
-                style={{ borderColor: 'var(--md-divider)' }}
-                className="pt-3 border-t flex flex-wrap gap-2.5"
-              >
-                {selectedTask.conversationId && (
+                <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">
+                  Coba pilih filter status lain di atas.
+                </p>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="lg:col-span-5 space-y-2.5">
+              {filteredTasks.map((tk) => {
+                const active = selectedTask?.id === tk.id;
+                return (
                   <button
+                    key={tk.id}
                     type="button"
-                    onClick={() => {
-                      setActiveConversationId(selectedTask.conversationId!);
-                      navigate('ngobrol');
-                    }}
+                    onClick={() => setActiveTaskId(tk.id)}
                     style={{
-                      backgroundColor: 'var(--md-primary)',
-                      color: 'var(--md-on-primary)',
+                      backgroundColor: active
+                        ? 'var(--md-primary-container)'
+                        : 'var(--md-surface-container-low)',
+                      borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                      color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface)',
                     }}
-                    className="min-h-[42px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
+                    className="w-full text-left p-3.5 rounded-2xl border m3-transition m3-pressable space-y-1 nawak-card-surface"
                   >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    Buka di NawakNgobrol
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <div className="text-xs opacity-80">
+                      {tk.originSurface} → {tk.destination} ·{' '}
+                      {TASK_STATUS_LABELS[tk.status] ?? tk.status}
+                    </div>
+                    <div className="font-display font-semibold text-sm">{tk.title}</div>
+                    <div className="text-xs opacity-70">
+                      {modeLabel(tk)}
+                      {tk.currentStage && ACTIVE_STATUSES.includes(tk.status)
+                        ? ` · ${agentStageLabel(tk.currentStage)}`
+                        : ''}{' '}
+                      · {tk.updatedAt ?? tk.createdAt}
+                    </div>
                   </button>
-                )}
-                {selectedTask.projectId && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigate('studio');
-                      setActiveProjectId(selectedTask.projectId!);
-                      setStudioViewMode('workspace');
-                    }}
-                    style={{
-                      backgroundColor: 'var(--md-secondary-container)',
-                      color: 'var(--md-on-secondary-container)',
-                    }}
-                    className="min-h-[42px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    Buka di NawakStudio
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => retryTask(selectedTask.id)}
+                );
+              })}
+            </div>
+
+            <div className="lg:col-span-7">
+              {selectedTask ? (
+                <div
                   style={{
+                    backgroundColor: 'var(--md-surface-container-low)',
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface)',
                   }}
-                  className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
+                  className="p-4 sm:p-5 rounded-2xl border space-y-4 nawak-card-surface"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Jalankan ulang
-                </button>
-                {selectedTask.status !== 'Cancelled' && selectedTask.status !== 'Completed' && (
-                  <button
-                    type="button"
-                    onClick={() => cancelTask(selectedTask.id)}
-                    style={{
-                      borderColor: 'var(--md-error)',
-                      color: 'var(--md-error)',
-                    }}
-                    className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-error-container)] m3-transition m3-pressable"
+                  <div className="space-y-1.5">
+                    <div
+                      style={{ color: 'var(--md-on-surface-variant)' }}
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium"
+                    >
+                      <span>
+                        Asal: {selectedTask.originSurface} · Tujuan: {selectedTask.destination} ·{' '}
+                        {TASK_STATUS_LABELS[selectedTask.status] ?? selectedTask.status}
+                      </span>
+                      <span
+                        style={{
+                          backgroundColor: 'var(--md-primary-container)',
+                          color: 'var(--md-on-primary-container)',
+                        }}
+                        className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                      >
+                        {modeLabel(selectedTask)}
+                      </span>
+                    </div>
+                    <h2 className="font-display text-xl font-bold">{selectedTask.title}</h2>
+                    <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-sm">
+                      “{selectedTask.prompt}”
+                    </p>
+                  </div>
+
+                  {selectedTask.errorMessage && (
+                    <div
+                      style={{
+                        backgroundColor: 'var(--md-error-container)',
+                        color: 'var(--md-on-error-container)',
+                        borderColor: 'var(--md-error)',
+                      }}
+                      className="p-3.5 rounded-2xl border flex items-start gap-2.5 text-sm"
+                      role="alert"
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{selectedTask.errorMessage}</span>
+                    </div>
+                  )}
+
+                  {selectedTask.status === 'Waiting for approval' && (
+                    <div
+                      style={{
+                        backgroundColor: 'var(--md-warning-container)',
+                        color: 'var(--md-on-warning-container)',
+                        borderColor: 'var(--md-warning)',
+                      }}
+                      className="p-4 rounded-2xl border space-y-3"
+                    >
+                      <div className="flex items-start gap-2.5 text-sm font-medium">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{selectedTask.approvalReason || 'Memerlukan persetujuan Anda.'}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => approveTask(selectedTask.id)}
+                          style={{
+                            backgroundColor: 'var(--md-warning)',
+                            color: 'var(--md-on-warning)',
+                          }}
+                          className="min-h-[40px] px-4 rounded-xl text-xs font-medium m3-transition m3-pressable"
+                        >
+                          Setujui &amp; Lanjutkan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => cancelTask(selectedTask.id)}
+                          style={{ borderColor: 'var(--md-outline)' }}
+                          className="min-h-[40px] px-4 rounded-xl border text-xs font-medium m3-transition m3-pressable"
+                        >
+                          Batalkan Tugas
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Indikator hidup: gigi mode + tahap berjalan tugas terpilih */}
+                  <div className="space-y-2.5">
+                    <div
+                      style={{
+                        backgroundColor: 'var(--md-surface-container)',
+                        borderColor: 'var(--md-outline-variant)',
+                      }}
+                      className="flex rounded-full border p-1"
+                      role="img"
+                      aria-label={`Mode ${modeLabel(selectedTask)}`}
+                    >
+                      {GEARS.map(({ mode, label, Icon }) => {
+                        const gearActive = activeGear(selectedTask).mode === mode;
+                        return (
+                          <div
+                            key={mode}
+                            aria-hidden="true"
+                            style={
+                              gearActive
+                                ? {
+                                    backgroundColor: 'var(--md-primary)',
+                                    color: 'var(--md-on-primary)',
+                                  }
+                                : { color: 'var(--md-on-surface-variant)', opacity: 0.55 }
+                            }
+                            className="flex-1 min-h-[36px] rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold m3-transition"
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                            {label}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {stages.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-y-1.5">
+                        {stages.map((stage, i) => (
+                          <React.Fragment key={stage.role}>
+                            {i > 0 && (
+                              <ChevronRight
+                                style={{ color: 'var(--md-on-surface-variant)', opacity: 0.4 }}
+                                className="w-3.5 h-3.5 mx-0.5 shrink-0"
+                              />
+                            )}
+                            <span
+                              style={
+                                stage.state === 'active'
+                                  ? {
+                                      backgroundColor: 'var(--md-primary-container)',
+                                      color: 'var(--md-on-primary-container)',
+                                    }
+                                  : stage.state === 'waiting'
+                                    ? {
+                                        backgroundColor: 'var(--md-warning-container)',
+                                        color: 'var(--md-on-warning-container)',
+                                      }
+                                    : stage.state === 'error'
+                                      ? {
+                                          backgroundColor: 'var(--md-error-container)',
+                                          color: 'var(--md-on-error-container)',
+                                        }
+                                      : {
+                                          color: 'var(--md-on-surface-variant)',
+                                          opacity: stage.state === 'done' ? 0.75 : 0.4,
+                                        }
+                              }
+                              className={`inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full ${
+                                stage.state === 'active' || stage.state === 'waiting'
+                                  ? 'font-semibold'
+                                  : 'font-medium'
+                              }`}
+                            >
+                              {stage.state === 'done' ? (
+                                <Check className="w-3 h-3 shrink-0" />
+                              ) : stage.state === 'error' ? (
+                                <XCircle className="w-3 h-3 shrink-0" />
+                              ) : (
+                                <span
+                                  style={{
+                                    backgroundColor:
+                                      stage.state === 'active'
+                                        ? 'var(--md-primary)'
+                                        : stage.state === 'waiting'
+                                          ? 'var(--md-warning)'
+                                          : 'var(--md-on-surface-variant)',
+                                  }}
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    stage.state === 'active' ? 'animate-pulse' : ''
+                                  }`}
+                                />
+                              )}
+                              {agentStageLabel(stage.role)}
+                            </span>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    )}
+
+                    {latestTimelineEntry && (
+                      <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                        {latestTimelineEntry.action}
+                        {latestTimelineEntry.timestamp ? (
+                          <span className="tabular-nums"> · {latestTimelineEntry.timestamp}</span>
+                        ) : null}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Plan Steps */}
+                  {selectedTask.planSteps.length > 0 && (
+                    <div className="space-y-2.5">
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="flex items-center justify-between text-xs"
+                      >
+                        <span className="font-semibold">Rencana Langkah Eksekusi</span>
+                        <span className="tabular-nums">
+                          {selectedTask.planSteps.filter((s) => s.done).length} /{' '}
+                          {selectedTask.planSteps.length}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {selectedTask.planSteps.map((step, i) => (
+                          <div
+                            key={i}
+                            style={{ backgroundColor: 'var(--md-surface-container)' }}
+                            className="p-3 rounded-xl text-xs flex items-center gap-2.5"
+                          >
+                            {step.done ? (
+                              <CheckCircle2
+                                style={{ color: 'var(--md-success)' }}
+                                className="w-4 h-4 shrink-0"
+                              />
+                            ) : (
+                              <Clock
+                                style={{ color: 'var(--md-on-surface-variant)' }}
+                                className="w-4 h-4 shrink-0"
+                              />
+                            )}
+                            <span>{step.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Agent Timeline ringkas */}
+                  {selectedTask.agentTimeline.length > 0 && (
+                    <div className="space-y-1">
+                      <div
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                        className="text-xs font-semibold pb-1"
+                      >
+                        Linimasa Aktivitas Agent
+                      </div>
+                      {selectedTask.agentTimeline.map((ag) => (
+                        <div key={ag.id} className="flex items-start gap-2.5 text-xs py-1">
+                          <span
+                            style={{
+                              backgroundColor:
+                                ag.state === 'done'
+                                  ? 'var(--md-success)'
+                                  : ag.state === 'error'
+                                    ? 'var(--md-error)'
+                                    : ag.state === 'waiting'
+                                      ? 'var(--md-warning)'
+                                      : 'var(--md-primary)',
+                              opacity: ag.state === 'done' ? 0.6 : 1,
+                            }}
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 mt-1.5 ${
+                              ag.state === 'active' ? 'animate-pulse' : ''
+                            }`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <span className="font-semibold">{agentStageLabel(ag.agent)}</span>
+                            <span style={{ color: 'var(--md-on-surface-variant)' }}>
+                              {' — '}
+                              {ag.action}
+                            </span>
+                          </div>
+                          <span
+                            style={{ color: 'var(--md-on-surface-variant)' }}
+                            className="tabular-nums shrink-0"
+                          >
+                            {ag.timestamp}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Actions */}
+                  <div
+                    style={{ borderColor: 'var(--md-divider)' }}
+                    className="pt-3 border-t flex flex-wrap gap-2.5"
                   >
-                    <XCircle className="w-3.5 h-3.5" />
-                    Batalkan
-                  </button>
-                )}
-              </div>
+                    {selectedTask.conversationId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveConversationId(selectedTask.conversationId!);
+                          navigate('ngobrol');
+                        }}
+                        style={{
+                          backgroundColor: 'var(--md-primary)',
+                          color: 'var(--md-on-primary)',
+                        }}
+                        className="min-h-[42px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        Buka di NawakNgobrol
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {selectedTask.projectId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigate('studio');
+                          setActiveProjectId(selectedTask.projectId!);
+                          setStudioViewMode('workspace');
+                        }}
+                        style={{
+                          backgroundColor: 'var(--md-secondary-container)',
+                          color: 'var(--md-on-secondary-container)',
+                        }}
+                        className="min-h-[42px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 m3-transition m3-pressable"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        Buka di NawakStudio
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {canRetry && (
+                      <button
+                        type="button"
+                        onClick={() => retryTask(selectedTask.id)}
+                        style={{
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                        className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 nawak-row-interactive m3-transition m3-pressable"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Jalankan ulang
+                      </button>
+                    )}
+                    {canCancel && (
+                      <button
+                        type="button"
+                        onClick={() => cancelTask(selectedTask.id)}
+                        style={{
+                          borderColor: 'var(--md-error)',
+                          color: 'var(--md-error)',
+                        }}
+                        className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--md-error-container)] m3-transition m3-pressable"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        Batalkan
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
+          </>
+        )}
       </div>
     </div>
   );

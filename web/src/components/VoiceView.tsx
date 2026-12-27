@@ -114,6 +114,9 @@ export const VoiceView: React.FC = () => {
     selectedAudioDeviceId,
     refreshAudioDevices,
     selectAudioDevice,
+    startAgentTask,
+    reportAgentTaskEvent,
+    registerAgentTaskAbort,
   } = useApp();
 
   const t = COPY[activeLanguage];
@@ -442,6 +445,19 @@ export const VoiceView: React.FC = () => {
           });
       if (voiceTask) {
         const cardId = `task-${Date.now()}`;
+        const agentTaskId = startAgentTask({
+          title: voiceTask.title,
+          prompt: clean,
+          originSurface: 'Voice',
+          destination: voiceTask.kind === 'studio' ? 'STUDIO' : 'NGOBROL',
+          toolMode: voiceTask.toolMode ?? null,
+        });
+        registerAgentTaskAbort(agentTaskId, abortCtrl);
+        reportAgentTaskEvent(agentTaskId, {
+          status: 'Planning',
+          stage: 'Voice Interface Agent',
+          action: 'Perintah suara diterima NawakAgent.',
+        });
         const finishWithText = (text: string, status: 'completed' | 'error', summary: string) => {
           setAssistantSpeech(text);
           setActionCard({
@@ -467,6 +483,14 @@ export const VoiceView: React.FC = () => {
             personaLabel: persona.label,
             routeLabel: `NawakVoice · ${voiceTask.title}`,
           });
+          reportAgentTaskEvent(agentTaskId, {
+            status: status === 'completed' ? 'Completed' : 'Failed',
+            stage: 'QA Reviewer',
+            action: summary,
+            conversationId: voiceConvIdRef.current ?? undefined,
+            errorMessage: status === 'error' ? summary : undefined,
+          });
+          registerAgentTaskAbort(agentTaskId, null);
           speakTaskText(text);
         };
 
@@ -498,6 +522,11 @@ export const VoiceView: React.FC = () => {
         }
 
         setVoiceState('WORKING');
+        reportAgentTaskEvent(agentTaskId, {
+          status: 'Running',
+          stage: 'Ngobrol Specialist',
+          action: voiceTask.spokenStart,
+        });
         setAssistantSpeech(voiceTask.spokenStart);
         setActionCard({
           id: cardId,
@@ -532,6 +561,13 @@ export const VoiceView: React.FC = () => {
             signal: abortCtrl.signal,
             onStepProgress: (_step, customTitle) => {
               if (!mountedRef.current || abortCtrl.signal.aborted || !customTitle) return;
+              reportAgentTaskEvent(agentTaskId, {
+                status: 'Running',
+                stage: /riset|mencari|sumber/i.test(customTitle)
+                  ? 'Research Agent'
+                  : 'Ngobrol Specialist',
+                action: customTitle,
+              });
               setAssistantSpeech(customTitle);
               setActionCard((prev) => (prev && prev.id === cardId ? { ...prev, summary: customTitle, a2aStage: customTitle } : prev));
             },
@@ -600,10 +636,28 @@ export const VoiceView: React.FC = () => {
             personaLabel: persona.label,
             routeLabel: result.routeLabel,
           });
+          reportAgentTaskEvent(agentTaskId, {
+            status: result.isError ? 'Failed' : 'Completed',
+            stage: 'QA Reviewer',
+            action: result.isError ? 'Tugas suara gagal.' : 'Tugas suara selesai.',
+            executionMode: result.executionMode,
+            conversationId: voiceConvIdRef.current ?? undefined,
+            artifactId: result.artifact?.id,
+            errorMessage: result.isError ? 'Generasi mengembalikan error.' : undefined,
+          });
+          registerAgentTaskAbort(agentTaskId, null);
           speakTaskText(content);
           return;
         } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') return;
+          if (err instanceof Error && err.name === 'AbortError') {
+            reportAgentTaskEvent(agentTaskId, {
+              status: 'Cancelled',
+              stage: 'Orchestrator',
+              action: 'Tugas suara dibatalkan sebelum selesai.',
+            });
+            registerAgentTaskAbort(agentTaskId, null);
+            return;
+          }
           if (!mountedRef.current) return;
           finishWithText(
             'Maaf, tugasnya gagal dijalankan barusan. Coba ulangi perintahnya sebentar lagi ya.',
