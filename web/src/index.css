@@ -150,11 +150,11 @@
   padding-bottom: var(--nawak-footer-space);
 }
 
-/* Toast global: pill kecil 1 baris solid primary palet aktif. */
+/* Toast global: pill kecil 1 baris solid tonal, selalu terkunci di viewport. */
 .nawak-toast-pill {
-  position: fixed;
+  position: fixed !important;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   transform: translate3d(-50%, 0, 0);
   max-width: calc(100vw - 32px);
   padding: 8px 16px;
@@ -171,7 +171,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  z-index: 120;
+  z-index: 99999;
   pointer-events: none;
   animation: nawak-toast-in 160ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -585,4 +585,18 @@ button:active, [role="button"]:active, .nav-item:active {
 .nawak-capsule-btn:active {
   transform: scale(0.92);
   background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.nawak-carousel-arrow {
+  border: 0 !important;
+  outline: none;
+  box-shadow: none;
+  background-color: var(--md-surface-container-highest, #1E1E24);
+  color: var(--md-on-surface);
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+.nawak-carousel-arrow:active:not(:disabled) {
+  transform: scale(0.90);
 }

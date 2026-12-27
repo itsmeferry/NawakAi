@@ -652,15 +652,28 @@ export const SettingsView: React.FC = () => {
             .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
             .replace(/\*\*([^*]+)\*\*/g, '$1')
             .replace(/`([^`]+)`/g, '$1')
+            .replace(/\s*\(PR\s*#\d+\)/gi, '')
+            .replace(/\s*\bPR\s*#\d+\b/gi, '')
+            .replace(/;\s*verifier[^.;]*\.?/gi, '')
+            .replace(/,\s*provider diputuskan sekali[^.;]*/gi, '')
+            .replace(/\s{2,}/g, ' ')
             .trim()
         )
         .filter((line) => line.length >= 6 && !line.startsWith('http'))
-        .slice(0, 6);
+        .slice(0, 4);
       if (parsed.length > 0) return parsed;
     }
     return isEn
-      ? ['Check for updates to load the latest release notes from GitHub.']
-      : ['Ketuk Periksa Update Sekarang untuk memuat catatan rilis terbaru dari GitHub.'];
+      ? [
+          'More accurate prompt creation results ready to copy right away.',
+          'More consistent voice tone throughout NawakVoice sessions.',
+          'Smoother touch controls and cleaner visual appearance.',
+        ]
+      : [
+          'Hasil Buat Prompt lebih rapi dan siap langsung disalin.',
+          'Suara NawakVoice lebih konsisten sepanjang percakapan.',
+          'Tampilan dan kontrol sentuh terasa lebih halus dan nyaman.',
+        ];
   }, [cachedReleaseFallback, isEn, updateInfo]);
 
   const lastCheckedDisplay = useMemo(() => {
@@ -678,7 +691,7 @@ export const SettingsView: React.FC = () => {
       `v${APP_CURRENT_VERSION}`;
 
     return (
-      <div className="space-y-4">
+      <div className="pt-8 sm:pt-10 space-y-4">
         {/* Centered Header & Short Description (About NASHIRA style) */}
         <div className="pt-6 pb-1 px-3 flex flex-col items-center text-center space-y-3">
           <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
@@ -2816,14 +2829,14 @@ export const SettingsView: React.FC = () => {
         className="flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz"
       >
         <div className={`w-full max-w-6xl mx-auto px-4 sm:px-6 nawak-footer-pad ${mobileDetailOpen ? 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+80px)] md:pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]' : 'pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+126px)]'}`}>
-          {inlineStatus && (
-            <div
-              role="status"
-              className="nawak-toast-pill"
-            >
-              {inlineStatus}
-            </div>
-          )}
+          {inlineStatus &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <div role="status" className="nawak-toast-pill">
+                {inlineStatus}
+              </div>,
+              document.body
+            )}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         {/* Category List + Static In-Flow Search Bar */}
         <div
@@ -3365,8 +3378,8 @@ export const AboutHelpView: React.FC = () => {
   const isEn = activeLanguage === 'en';
 
   return (
-    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
-      <div className="pt-2 pb-1 px-3 flex flex-col items-center text-center space-y-3">
+    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-12 pb-8 sm:pt-14 space-y-5">
+      <div className="pt-4 pb-1 px-3 flex flex-col items-center text-center space-y-3">
         <NawakAppIcon iconStyleId={onboarding.appIconStyle} size={64} />
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-bold tracking-tight">NawakAi</h1>

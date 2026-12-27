@@ -1009,14 +1009,14 @@ export const LibraryView: React.FC = () => {
 
   return (
     <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 nawak-footer-pad space-y-4">
-      {inlineStatus && (
-        <div
-          role="status"
-          className="nawak-toast-pill"
-        >
-          {inlineStatus}
-        </div>
-      )}
+      {inlineStatus &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div role="status" className="nawak-toast-pill">
+            {inlineStatus}
+          </div>,
+          document.body
+        )}
       <div>
         <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs font-medium">
           Koleksi artifact, dokumen, brief, gambar, video & kode Anda

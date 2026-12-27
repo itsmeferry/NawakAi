@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import '../../styles/nawak-personalization.css';
 import {
   ALL_THEMES,
@@ -555,7 +556,15 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
 
         </>)}
 
-        {toast && <div className="pers-toast">{toast}</div>}
+        {toast &&
+          !hideInteraction &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div role="status" className="nawak-toast-pill">
+              {toast}
+            </div>,
+            document.body
+          )}
       </div>
     </div>
   );

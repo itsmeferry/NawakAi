@@ -1063,7 +1063,12 @@
   background: var(--md-primary-container, var(--pf-av-mid));
 }
 .nawak-profile-root .pf-toast {
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+  position: fixed !important;
+  left: 50% !important;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+  transform: translate3d(-50%, 0, 0) !important;
+  z-index: 99999 !important;
+  pointer-events: none !important;
   padding: 8px 16px !important;
   border-radius: 999px !important;
   border: 0 !important;

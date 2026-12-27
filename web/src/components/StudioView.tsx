@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { SMART_AGENT_SUBTEXT } from '../services/smartAgent';
 import {
   Archive,
@@ -934,14 +935,14 @@ export const StudioView: React.FC = () => {
         </AnimatePresence>
       </div>
       </div>
-      {inlineStatus && (
-        <div
-          role="status"
-          className="nawak-toast-pill text-center"
-        >
-          {inlineStatus}
-        </div>
-      )}
+      {inlineStatus &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div role="status" className="nawak-toast-pill text-center">
+            {inlineStatus}
+          </div>,
+          document.body
+        )}
     </header>
   );
 

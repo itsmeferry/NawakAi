@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowUpRight,
   AudioLines,
@@ -96,39 +96,22 @@ export const HomeView: React.FC = () => {
     return picked.slice(0, 5);
   }, [conversations, projectStatusLabel, projects]);
 
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const lastScrollTopRef = useRef(0);
-  const [headerVisible, setHeaderVisible] = useState(true);
-
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const current = e.currentTarget.scrollTop;
-    const delta = current - lastScrollTopRef.current;
-    if (current <= 24) {
-      setHeaderVisible(true);
-    } else if (current > 28 && delta > 6) {
-      setHeaderVisible(false);
-    } else if (delta < -6) {
-      setHeaderVisible(true);
-    }
-    lastScrollTopRef.current = current;
-  };
-
   const hasHistory = historyItems.length > 0;
 
   return (
     <div
       style={{ backgroundColor: 'var(--md-background)' }}
-      className="relative flex-1 min-h-0 h-full overflow-hidden"
+      className="relative flex-1 min-h-0 h-full overflow-hidden flex flex-col"
     >
-      {/* Floating Transparent Header with Frosted Glass Pills + Auto-Hide on Scroll */}
+      {/* Pinned Top Pill Header separated from the scroll container so fast scrolls never hide it */}
       <header
         style={{
           paddingTop:
             'calc(max(env(safe-area-inset-top, 0px), var(--native-nav-top, 0px)) + 0.625rem)',
+          transform: 'translate3d(0, 0, 0)',
+          WebkitTransform: 'translate3d(0, 0, 0)',
         }}
-        className={`nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6 transition-[transform,opacity] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          headerVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'
-        }`}
+        className="nawak-header-scrim pointer-events-none absolute inset-x-0 top-0 z-40 px-4 sm:px-6 pb-6 will-change-transform"
       >
         <div className="w-full max-w-4xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="flex items-center gap-2 justify-self-start">
@@ -147,9 +130,7 @@ export const HomeView: React.FC = () => {
                 WebkitBackdropFilter: 'blur(20px) saturate(155%)',
                 boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
               }}
-              className={`lg:hidden w-10 h-10 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation ${
-                headerVisible ? 'pointer-events-auto' : 'pointer-events-none'
-              }`}
+              className="lg:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -169,9 +150,7 @@ export const HomeView: React.FC = () => {
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',
               boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
             }}
-            className={`justify-self-center inline-flex items-center justify-center h-9 px-3.5 rounded-full m3-pressable min-w-0 max-w-full ${
-              headerVisible ? 'pointer-events-auto' : 'pointer-events-none'
-            }`}
+            className="pointer-events-auto justify-self-center inline-flex items-center justify-center h-9 px-3.5 rounded-full m3-pressable min-w-0 max-w-full"
           >
             <span className="text-sm font-semibold tracking-tight truncate">
               Hai, {greetingName}
@@ -183,9 +162,7 @@ export const HomeView: React.FC = () => {
               type="button"
               onClick={() => navigate('profile')}
               aria-label={t.openProfile}
-              className={`w-10 h-10 rounded-full inline-flex items-center justify-center overflow-hidden m3-pressable touch-manipulation ${
-                headerVisible ? 'pointer-events-auto' : 'pointer-events-none'
-              }`}
+              className="pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center overflow-hidden m3-pressable touch-manipulation"
             >
               <UserAvatar
                 name={activeUserProfile?.displayName || greetingName}
@@ -197,12 +174,8 @@ export const HomeView: React.FC = () => {
         </div>
       </header>
 
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className="nawak-home-scroll-mask h-full overflow-y-auto overflow-x-clip nawak-scroll-160hz"
-      >
-        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+62px)] nawak-footer-pad space-y-5">
+      <div className="nawak-home-scroll-mask flex-1 min-h-0 overflow-y-auto overflow-x-clip nawak-scroll-160hz">
+        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(max(env(safe-area-inset-top,0px),var(--native-nav-top,0px))+68px)] nawak-footer-pad space-y-5">
         {/* Hero Headline */}
         <motion.section
           initial={reducedMotion ? false : { opacity: 0, y: 8 }}

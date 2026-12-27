@@ -112,11 +112,11 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
           : 'none';
 
   const arrowStyle: React.CSSProperties = {
-    backgroundColor: 'rgba(var(--md-surface-container-high-rgb), 0.86)',
-    backdropFilter: 'blur(12px)',
-    WebkitBackdropFilter: 'blur(12px)',
+    backgroundColor: 'var(--md-surface-container-highest, #1E1E24)',
     color: 'var(--md-on-surface)',
-    borderColor: 'rgba(var(--md-outline-variant-rgb), 0.55)',
+    border: '0',
+    outline: 'none',
+    boxShadow: 'none',
   };
 
   return (
@@ -128,7 +128,7 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
           onClick={() => scrollByAmount(-200)}
           aria-label="Gulir saran ke kiri"
           style={arrowStyle}
-          className="w-8 h-8 rounded-full border inline-flex items-center justify-center shrink-0 shadow-xs m3-pressable touch-manipulation"
+          className="nawak-carousel-arrow w-8 h-8 p-0 rounded-full inline-flex items-center justify-center shrink-0 touch-manipulation"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -220,7 +220,7 @@ export const DynamicSuggestionPills: React.FC<DynamicSuggestionPillsProps> = ({
           onClick={() => scrollByAmount(200)}
           aria-label="Gulir saran ke kanan"
           style={arrowStyle}
-          className="w-8 h-8 rounded-full border inline-flex items-center justify-center shrink-0 shadow-xs m3-pressable touch-manipulation"
+          className="nawak-carousel-arrow w-8 h-8 p-0 rounded-full inline-flex items-center justify-center shrink-0 touch-manipulation"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
