@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.98-beta] - 2026-12-27 (Build 131)
+
+### Ditambahkan (Adaptasi prompts.chat tahap 1–5)
+- **14 template skill diperkuat (PR #156):** pola input → langkah → format output → batasan → verifikasi, ringkas bahasa Indonesia, tanpa impor mentah.
+- **Skill ke-15 Buat Prompt + `@BuatPrompt` (PR #157):** satu prompt siap pakai dalam blok kode dengan placeholder, format output, batasan, dan verifikasi.
+- **Skill ke-16 Karier & Wawancara + `@Wawancara` (PR #158):** mode interview NawakVoice — satu pertanyaan sekali jalan lewat suara, umpan balik + skor 1-10, ringkasan akhir, transkrip tersimpan di Riwayat.
+- **Validasi Ide Bisnis (PR #159):** submode riset dengan skor validasi per aspek, eksperimen termurah, dan klaim pasar wajib bersumber.
+- **Audit Aksesibilitas (PR #160):** submode Studio berbasis prinsip WCAG — kontras, fokus keyboard, label screen reader/TalkBack, target sentuh, safe-area.
+- **Backtest diperluas:** 22 permukaan, golden dataset 81 kasus, skor per skill harian.
+
 ## [0.11.97-beta] - 2026-12-27 (Build 130)
 
 ### Ditingkatkan (Polish App Drawer)
