@@ -1,0 +1,173 @@
+# Kontrak NawakAi Hub v1 (Fase 0)
+
+NawakAi master menjadi hub untuk aplikasi Ferry lain; WargaKITA adalah
+penerapan perdana (tenant `rt17` dan `rt15`). Namespace `/hub/v1`
+terpisah dari BFF aplikasi NawakAi sendiri (`/api/bff/v1`) agar
+pengerasan hub tidak mengubah perilaku aplikasi utama.
+
+## Prinsip
+
+- Master tidak menyimpan isi percakapan aplikasi pemanggil dan tidak
+  menulis langsung ke database aplikasi pemanggil.
+- Aksi tulis selalu dieksekusi sisi aplikasi pemanggil dengan
+  persetujuan pengguna; `proposed_actions` selalu ada di respons dan
+  kosong pada fase 0.
+- Secret hub hanya hidup di environment server master dan secret
+  adapter server aplikasi pemanggil. Secret tidak pernah masuk
+  repo, chat, atau APK, dan dibuat sendiri oleh pemilik server.
+- Log hub hanya memuat `request_id`, aplikasi, tenant, hash user,
+  permukaan, tier, charge, latensi, dan kode error.
+
+## Endpoint
+
+| Method | Path | Scope | Status fase 0 |
+|---|---|---|---|
+| GET | `/hub/v1/health` | — | Hidup, tanpa auth |
+| GET | `/hub/v1/capabilities` | kredensial valid | Hidup |
+| GET | `/hub/v1/usage` | kredensial valid | Hidup |
+| POST | `/hub/v1/chat` | `chat` | Hidup |
+| POST | `/hub/v1/chat/stream` | `chat:stream` | Hidup (SSE) |
+| POST | `/hub/v1/research` | `research` | `501 FEATURE_NOT_ENABLED` |
+| POST | `/hub/v1/images/generate` | `image` | `501 FEATURE_NOT_ENABLED` |
+| POST | `/hub/v1/tts` | `tts` | `501 FEATURE_NOT_ENABLED` |
+| POST | `/hub/v1/documents/generate` | `documents` | `501 FEATURE_NOT_ENABLED` |
+| POST | `/hub/v1/agent/tasks` | `agent` | `501 FEATURE_NOT_ENABLED` |
+| GET | `/hub/v1/agent/tasks/:id` | `agent` | `501 FEATURE_NOT_ENABLED` |
+
+`HUB_ENABLED=false` membuat semua `/hub/v1` menjawab
+`501 FEATURE_NOT_ENABLED` tanpa perlu deploy ulang kode.
+
+## Auth dan tanda tangan
+
+Kredensial terpisah per aplikasi+tenant, didefinisikan pemilik server
+di environment `HUB_CREDENTIALS_JSON`:
+
+```json
+[{"key_id":"wk-rt17-2026a","app_id":"wargakita","tenant_id":"rt17",
+  "secret":"<secret-acak-sendiri>","scopes":["chat","chat:stream"],
+  "status":"active"}]
+```
+
+Setiap request selain health membawa header:
+
+- `Authorization: Bearer nhk_<key_id>`
+- `X-Nawak-Timestamp`: detik Unix
+- `X-Nawak-Nonce`: unik per request (UUID disarankan)
+- `X-Nawak-Signature`: hex `HMAC-SHA256(secret, timestamp + "." + nonce + "." + sha256(body))`
+  dengan body mentah persis seperti dikirim (body kosong untuk GET)
+- `Idempotency-Key`: wajib untuk POST berbiaya (`/chat`, `/chat/stream`)
+- `X-Request-Id`: opsional
+
+Server menolak timestamp di luar toleransi
+`HUB_SIGNATURE_TOLERANCE_SEC` (bawaan 300 detik), nonce yang dipakai
+ulang dalam 10 menit (`REPLAY_DETECTED`), tanda tangan salah
+(`SIGNATURE_INVALID`), scope di luar kredensial
+(`SCOPE_NOT_GRANTED`), dan `app_id`/`tenant_id` body yang tidak cocok
+dengan pemilik kredensial (`TENANT_MISMATCH`). Rotasi kunci: tambah
+kredensial baru, masa tumpang tindih, lalu cabut yang lama
+(`status: "revoked"` atau hapus dari daftar).
+
+## Chat
+
+Body maksimal 64 KB:
+
+```json
+{
+  "app_id": "wargakita",
+  "tenant_id": "rt17",
+  "user": {"id": "user-123", "role": "bendahara_rt", "display_name": "Sam"},
+  "session_id": "sesi-1",
+  "surface": "chat",
+  "skill": "draf-surat-dokumen",
+  "route": {"tier": "auto"},
+  "messages": [{"role": "user", "content": "Buatkan draf undangan kerja bakti"}],
+  "context": {"kind": "aggregate", "data": {"total_kk": 120}},
+  "tools": [],
+  "locale": "id-ID"
+}
+```
+
+- `route.tier`: `auto`, `1` (Tier 1 Cepat), `2` (Tier 2 Berpikir),
+  atau `3` (Tier 3 Agentik).
+- `context.kind` hanya `none`, `aggregate`, atau `selected_records`
+  (maksimal 50 record). Konteks yang memuat NIK, tanggal lahir,
+  alamat lengkap, atau nomor HP ditolak `422 CONTEXT_TOO_BROAD`.
+- Skill yang diekspos ada di registry server (`chat-umum`,
+  `draf-surat-dokumen`, `ringkasan`, `analisis-tabel`); skill asing
+  ditolak `422 VALIDATION_ERROR`, tidak dialihkan diam-diam.
+  Permintaan riset web dijawab `501`, Studio/Clone tidak tersedia.
+
+Respons:
+
+```json
+{
+  "request_id": "...",
+  "session_id": "sesi-1",
+  "message": "...",
+  "route": {"tier": 1, "label": "Tier 1 Cepat", "rerouted": false},
+  "skill": "draf-surat-dokumen",
+  "citations": [],
+  "proposed_actions": [],
+  "usage": {
+    "surface": "chat",
+    "charged": 1,
+    "day": "2026-12-27",
+    "quota": {
+      "app_day_remaining": 399,
+      "tenant_day_remaining": 199,
+      "user_day_remaining": 49
+    }
+  }
+}
+```
+
+Stream SSE mengirim event berurutan `meta` → `token`* → `citations` →
+`proposed_actions` → `done`, atau `error` bila gagal di tengah jalan,
+dengan heartbeat `: ping` tiap 15 detik. Token dikirim sebagai potongan
+jawaban akhir orchestrator; ini belum token-streaming dari penyedia.
+
+## Kuota, rate limit, idempotency
+
+- Kuota chat awal: 400/hari per aplikasi, 200/hari per tenant,
+  50/hari per user. Charge 1 per request, Tier 3 charge 3.
+- Reset 00.00 zona `HUB_QUOTA_TIMEZONE` (bawaan `Asia/Jakarta`).
+- Rate limit 20 request/menit per tenant, 5/menit per user, maksimal
+  3 stream bersamaan per tenant (batas proses lokal).
+- Hitungan kuota, nonce, dan idempotency persisten di Supabase master
+  (migration `server/db/migrations/011_hub_fase0.sql`). Store tidak
+  terjangkau berarti permukaan berbiaya fail-closed `502`.
+- `Idempotency-Key` yang sama dengan body yang sama dalam 24 jam
+  mengembalikan respons tersimpan tanpa charge ulang; body berbeda
+  dijawab `409 IDEMPOTENCY_CONFLICT`.
+
+## Error
+
+Satu format untuk semua permukaan:
+
+```json
+{"error": {"code": "QUOTA_EXCEEDED", "message": "...", "request_id": "...", "retry_after_sec": 3600}}
+```
+
+Kode: `UNAUTHENTICATED`/`SIGNATURE_INVALID` 401,
+`REPLAY_DETECTED`/`IDEMPOTENCY_CONFLICT` 409,
+`SCOPE_NOT_GRANTED`/`TENANT_MISMATCH` 403,
+`VALIDATION_ERROR`/`CONTEXT_TOO_BROAD` 422,
+`RATE_LIMITED`/`QUOTA_EXCEEDED` 429, `FEATURE_NOT_ENABLED` 501,
+`PROVIDER_UNAVAILABLE` 502. Pesan error tidak membocorkan penyedia,
+model, atau isi environment.
+
+## Mengaktifkan (pemilik server)
+
+1. Jalankan `server/db/migrations/011_hub_fase0.sql` di Supabase master.
+2. Buat secret acak sendiri per tenant, misalnya `openssl rand -base64 32`
+   di terminal sendiri. Jangan kirim hasilnya ke chat atau repo.
+3. Isi environment Render: `HUB_ENABLED=true`, `HUB_CREDENTIALS_JSON`
+   (daftar kredensial per tenant, scope awal `chat` + `chat:stream`),
+   `HUB_SIGNATURE_TOLERANCE_SEC=300`, `HUB_QUOTA_TIMEZONE=Asia/Jakarta`.
+4. Verifikasi hemat kuota: health 200 tanpa auth; capabilities dengan
+   kredensial tenant menunjukkan scope chat saja dan kuota penuh;
+   tanpa kredensial 401; satu chat pendek ter-charge 1; request yang
+   sama persis (nonce sama) ditolak replay; `Idempotency-Key` sama
+   dengan nonce baru mengembalikan respons tersimpan tanpa charge;
+   kredensial tenant A yang mengaku tenant B ditolak
+   `TENANT_MISMATCH`; aplikasi NawakAi lama tetap sehat.
