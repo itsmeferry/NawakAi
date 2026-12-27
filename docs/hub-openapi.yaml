@@ -1,0 +1,247 @@
+openapi: 3.0.3
+info:
+  title: NawakAi Hub
+  version: v1
+  description: >
+    Pintu aplikasi eksternal ke NawakAi master (fase 0: chat + stream).
+    Kontrak lengkap di docs/hub-contract.md.
+servers:
+  - url: https://nawakai.onrender.com/hub/v1
+paths:
+  /health:
+    get:
+      summary: Status hub tanpa auth
+      responses:
+        '200':
+          description: Hub aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  hub_version: { type: string, example: v1 }
+                  time: { type: string, format: date-time }
+        '501': { $ref: '#/components/responses/HubError' }
+  /capabilities:
+    get:
+      summary: Permukaan, skill, limit, dan sisa kuota kredensial
+      parameters:
+        - $ref: '#/components/parameters/UserIdQuery'
+      responses:
+        '200': { description: Kapabilitas hub }
+        '401': { $ref: '#/components/responses/HubError' }
+        '502': { $ref: '#/components/responses/HubError' }
+  /usage:
+    get:
+      summary: Pemakaian dan sisa kuota hari berjalan
+      parameters:
+        - $ref: '#/components/parameters/UserIdQuery'
+      responses:
+        '200': { description: Pemakaian kuota }
+        '401': { $ref: '#/components/responses/HubError' }
+        '502': { $ref: '#/components/responses/HubError' }
+  /chat:
+    post:
+      summary: Chat hub (scope chat)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HubChatRequest' }
+      responses:
+        '200':
+          description: Jawaban chat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HubChatResponse' }
+        '401': { $ref: '#/components/responses/HubError' }
+        '403': { $ref: '#/components/responses/HubError' }
+        '409': { $ref: '#/components/responses/HubError' }
+        '422': { $ref: '#/components/responses/HubError' }
+        '429': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+        '502': { $ref: '#/components/responses/HubError' }
+  /chat/stream:
+    post:
+      summary: Chat hub streaming SSE (scope chat:stream)
+      description: >
+        Event berurutan meta, token, citations, proposed_actions, done
+        (atau error), heartbeat ping tiap 15 detik.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HubChatRequest' }
+      responses:
+        '200':
+          description: Stream SSE
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/HubError' }
+        '403': { $ref: '#/components/responses/HubError' }
+        '409': { $ref: '#/components/responses/HubError' }
+        '422': { $ref: '#/components/responses/HubError' }
+        '429': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+        '502': { $ref: '#/components/responses/HubError' }
+  /research:
+    post:
+      summary: Riset web (direservasi, belum aktif)
+      responses:
+        '403': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+  /images/generate:
+    post:
+      summary: Gambar (direservasi, belum aktif)
+      responses:
+        '403': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+  /tts:
+    post:
+      summary: Suara TTS (direservasi, belum aktif)
+      responses:
+        '403': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+  /documents/generate:
+    post:
+      summary: Dokumen (direservasi, belum aktif)
+      responses:
+        '403': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+  /agent/tasks:
+    post:
+      summary: Tugas agent (direservasi, belum aktif)
+      responses:
+        '403': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+  /agent/tasks/{id}:
+    get:
+      summary: Status tugas agent (direservasi, belum aktif)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '403': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+components:
+  parameters:
+    UserIdQuery:
+      name: user_id
+      in: query
+      required: false
+      schema: { type: string }
+      description: ID user aplikasi pemanggil untuk sisa kuota per user
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, maxLength: 128 }
+  responses:
+    HubError:
+      description: Error hub satu format
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum: [UNAUTHENTICATED, SIGNATURE_INVALID, REPLAY_DETECTED,
+                      SCOPE_NOT_GRANTED, TENANT_MISMATCH, VALIDATION_ERROR,
+                      CONTEXT_TOO_BROAD, RATE_LIMITED, QUOTA_EXCEEDED,
+                      FEATURE_NOT_ENABLED, PROVIDER_UNAVAILABLE,
+                      IDEMPOTENCY_CONFLICT]
+                  message: { type: string }
+                  request_id: { type: string }
+                  retry_after_sec: { type: integer }
+  schemas:
+    HubChatRequest:
+      type: object
+      required: [app_id, tenant_id, user, messages]
+      properties:
+        app_id: { type: string, example: wargakita }
+        tenant_id: { type: string, example: rt17 }
+        user:
+          type: object
+          required: [id, role]
+          properties:
+            id: { type: string }
+            role: { type: string }
+            display_name: { type: string }
+        session_id: { type: string }
+        surface: { type: string }
+        skill:
+          type: string
+          enum: [chat-umum, draf-surat-dokumen, ringkasan, analisis-tabel]
+        route:
+          type: object
+          properties:
+            tier: { enum: [auto, 1, 2, 3] }
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 40
+          items:
+            type: object
+            required: [role, content]
+            properties:
+              role: { enum: [user, assistant] }
+              content: { type: string, maxLength: 12000 }
+        context:
+          type: object
+          properties:
+            kind: { enum: [none, aggregate, selected_records] }
+            data: {}
+        tools:
+          type: array
+          items: {}
+        locale: { type: string, example: id-ID }
+    HubChatResponse:
+      type: object
+      properties:
+        request_id: { type: string }
+        session_id: { type: string }
+        message: { type: string }
+        route:
+          type: object
+          properties:
+            tier: { type: integer, enum: [1, 2, 3] }
+            label: { type: string }
+            rerouted: { type: boolean }
+        skill: { type: string }
+        citations:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              url: { type: string }
+              domain: { type: string }
+        proposed_actions:
+          type: array
+          items: {}
+        usage:
+          type: object
+          properties:
+            surface: { type: string }
+            charged: { type: integer }
+            day: { type: string }
+            quota:
+              type: object
+              properties:
+                app_day_remaining: { type: integer }
+                tenant_day_remaining: { type: integer }
+                user_day_remaining: { type: integer, nullable: true }
+security:
+  - hubSignature: []

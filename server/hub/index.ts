@@ -1,0 +1,537 @@
+// Router Hub v1: pintu aplikasi eksternal ke NawakAi master.
+// Terpisah dari /api/bff/v1 agar pengerasan hub tidak mengubah
+// perilaku aplikasi NawakAi sendiri.
+
+import crypto from 'node:crypto';
+import express from 'express';
+import {
+  authenticateHubRequest,
+  hashHubUserId,
+  loadHubConfig,
+  requireHubScope,
+  requireTenantMatch,
+  sha256Hex,
+  type HubConfig,
+  type HubCredential,
+  type HubScope,
+} from './auth.ts';
+import { chargeForTier, runHubChat, type HubChatResult, type HubChatRunner } from './chat.ts';
+import {
+  createSupabaseHubStore,
+  HubRateLimiter,
+  hubQuotaDay,
+  HUB_CHAT_LIMITS,
+  HUB_RATE_LIMITS,
+  secondsUntilQuotaReset,
+  type HubStore,
+  type HubUsageSnapshot,
+} from './quota.ts';
+import { findHubSkill, HUB_SKILLS, HUB_SURFACES, type HubSkill } from './registry.ts';
+import {
+  hubErrorBody,
+  HubError,
+  parseHubChatRequest,
+  type HubChatRequest,
+} from './schemas.ts';
+
+export interface HubRouterDeps {
+  config?: HubConfig;
+  store?: HubStore;
+  runner?: HubChatRunner;
+  rateLimiter?: HubRateLimiter;
+  now?: () => number;
+  logger?: (line: string) => void;
+}
+
+const NONCE_TTL_MS = 10 * 60 * 1000;
+const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface PreparedChat {
+  credential: HubCredential;
+  request: HubChatRequest;
+  skill: HubSkill;
+  userHash: string;
+  requestId: string;
+  sessionId: string;
+  idempotencyKey: string;
+  bodyHash: string;
+  day: string;
+  startedAt: number;
+}
+
+export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
+  const config = deps.config ?? loadHubConfig();
+  const store = deps.store ?? createSupabaseHubStore();
+  const runner = deps.runner ?? runHubChat;
+  const rateLimiter = deps.rateLimiter ?? new HubRateLimiter();
+  const now = deps.now ?? Date.now;
+  const logger = deps.logger ?? ((line: string) => console.log(line));
+
+  const router = express.Router();
+
+  const requestIdOf = (req: express.Request): string => {
+    const raw = String(req.headers['x-request-id'] ?? '').trim();
+    return /^[A-Za-z0-9._-]{1,64}$/.test(raw) ? raw : crypto.randomUUID();
+  };
+
+  const sendError = (res: express.Response, err: unknown, requestId: string) => {
+    if (err instanceof HubError) {
+      if (err.retryAfterSec !== undefined) res.setHeader('Retry-After', String(err.retryAfterSec));
+      res.status(err.status).json(hubErrorBody(err, requestId));
+      return;
+    }
+    res
+      .status(502)
+      .json(
+        hubErrorBody(
+          new HubError(502, 'PROVIDER_UNAVAILABLE', 'Hub sedang tidak tersedia; coba lagi nanti.'),
+          requestId
+        )
+      );
+  };
+
+  const logHub = (fields: Record<string, unknown>) => {
+    // Log operasional saja: tanpa isi percakapan, konteks, secret,
+    // signature, atau data warga.
+    logger(JSON.stringify({ hub: true, ...fields }));
+  };
+
+  // Body mentah dibutuhkan untuk verifikasi HMAC; batas 64 KB fase 0.
+  router.use(
+    express.raw({ type: '*/*', limit: '64kb' }),
+    (err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (err) {
+        sendError(
+          res,
+          new HubError(422, 'VALIDATION_ERROR', 'Body melebihi batas 64 KB atau tidak terbaca.'),
+          requestIdOf(req)
+        );
+        return;
+      }
+      next();
+    }
+  );
+
+  const rawBodyOf = (req: express.Request): Buffer =>
+    Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+
+  const requireEnabled = () => {
+    if (!config.enabled) {
+      throw new HubError(501, 'FEATURE_NOT_ENABLED', 'Hub belum diaktifkan.');
+    }
+  };
+
+  const authenticate = async (
+    req: express.Request,
+    scope?: HubScope
+  ): Promise<HubCredential> => {
+    requireEnabled();
+    const { credential, nonce } = authenticateHubRequest(
+      config,
+      {
+        authorization: req.headers.authorization,
+        timestamp: String(req.headers['x-nawak-timestamp'] ?? ''),
+        nonce: String(req.headers['x-nawak-nonce'] ?? ''),
+        signature: String(req.headers['x-nawak-signature'] ?? ''),
+        rawBody: rawBodyOf(req),
+      },
+      now()
+    );
+    if (scope) requireHubScope(credential, scope);
+    const claimed = await store.claimNonce(credential.key_id, nonce, now() + NONCE_TTL_MS);
+    if (!claimed) {
+      throw new HubError(409, 'REPLAY_DETECTED', 'Nonce sudah dipakai; buat request baru.');
+    }
+    return credential;
+  };
+
+  const quotaPayload = (usage: HubUsageSnapshot) => ({
+    app_day_remaining: usage.app_day_remaining,
+    tenant_day_remaining: usage.tenant_day_remaining,
+    user_day_remaining: usage.user_day_remaining,
+  });
+
+  router.get('/health', (req, res) => {
+    const requestId = requestIdOf(req);
+    try {
+      requireEnabled();
+      res.json({ ok: true, hub_version: 'v1', time: new Date(now()).toISOString() });
+    } catch (err) {
+      sendError(res, err, requestId);
+    }
+  });
+
+  const usageFor = async (credential: HubCredential, userId?: string) => {
+    const day = hubQuotaDay(now(), config.quotaTimezone);
+    const userHash = userId
+      ? hashHubUserId(credential.app_id, credential.tenant_id, userId)
+      : undefined;
+    return store.getUsage({
+      day,
+      appId: credential.app_id,
+      tenantId: credential.tenant_id,
+      userHash,
+    });
+  };
+
+  router.get('/capabilities', async (req, res) => {
+    const requestId = requestIdOf(req);
+    try {
+      const credential = await authenticate(req);
+      const usage = await usageFor(credential, String(req.query.user_id ?? '') || undefined);
+      res.json({
+        hub_version: 'v1',
+        app_id: credential.app_id,
+        tenant_id: credential.tenant_id,
+        scopes: credential.scopes,
+        surfaces: HUB_SURFACES.map((s) => ({
+          id: s.id,
+          label: s.label,
+          enabled: s.enabled,
+          granted: s.scopes.some((sc) => credential.scopes.includes(sc as HubScope)),
+        })),
+        skills: HUB_SKILLS.map(({ id, label, surface, scopes }) => ({ id, label, surface, scopes })),
+        limits: {
+          chat_app_day: HUB_CHAT_LIMITS.appDay,
+          chat_tenant_day: HUB_CHAT_LIMITS.tenantDay,
+          chat_user_day: HUB_CHAT_LIMITS.userDay,
+          tenant_per_minute: HUB_RATE_LIMITS.tenantPerMinute,
+          user_per_minute: HUB_RATE_LIMITS.userPerMinute,
+          max_concurrent_streams_per_tenant: HUB_RATE_LIMITS.maxConcurrentStreamsPerTenant,
+          quota_timezone: config.quotaTimezone,
+          quota_reset: '00:00',
+        },
+        quota: { day: usage.day, ...quotaPayload(usage) },
+      });
+    } catch (err) {
+      sendError(res, err, requestId);
+    }
+  });
+
+  router.get('/usage', async (req, res) => {
+    const requestId = requestIdOf(req);
+    try {
+      const credential = await authenticate(req);
+      const usage = await usageFor(credential, String(req.query.user_id ?? '') || undefined);
+      res.json({
+        app_id: credential.app_id,
+        tenant_id: credential.tenant_id,
+        day: usage.day,
+        used: {
+          app: usage.app_used,
+          tenant: usage.tenant_used,
+          user: usage.user_used,
+        },
+        quota: quotaPayload(usage),
+        limits: {
+          chat_app_day: HUB_CHAT_LIMITS.appDay,
+          chat_tenant_day: HUB_CHAT_LIMITS.tenantDay,
+          chat_user_day: HUB_CHAT_LIMITS.userDay,
+        },
+      });
+    } catch (err) {
+      sendError(res, err, requestId);
+    }
+  });
+
+  const prepareChat = async (
+    req: express.Request,
+    scope: 'chat' | 'chat:stream'
+  ): Promise<{ prepared: PreparedChat } | { replay: Record<string, unknown> }> => {
+    const credential = await authenticate(req, scope);
+    const idempotencyKey = String(req.headers['idempotency-key'] ?? '').trim();
+    if (!idempotencyKey || idempotencyKey.length > 128) {
+      throw new HubError(422, 'VALIDATION_ERROR', 'Header Idempotency-Key wajib ada.');
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawBodyOf(req).toString('utf8') || '{}');
+    } catch {
+      throw new HubError(422, 'VALIDATION_ERROR', 'Body bukan JSON yang valid.');
+    }
+    const request = parseHubChatRequest(parsed);
+    requireTenantMatch(credential, request.app_id, request.tenant_id);
+    const skill = findHubSkill(request.skill);
+    if (!skill) {
+      throw new HubError(422, 'VALIDATION_ERROR', `Skill ${request.skill} tidak dikenal hub.`);
+    }
+    const userHash = hashHubUserId(request.app_id, request.tenant_id, request.user.id);
+    rateLimiter.check(`${request.app_id}:${request.tenant_id}`, userHash, now());
+
+    const bodyHash = sha256Hex(rawBodyOf(req));
+    const existing = await store.getIdempotency(credential.key_id, idempotencyKey);
+    if (existing) {
+      if (existing.bodyHash !== bodyHash) {
+        throw new HubError(
+          409,
+          'IDEMPOTENCY_CONFLICT',
+          'Idempotency-Key sudah dipakai untuk body yang berbeda.'
+        );
+      }
+      if (existing.status === 'completed' && existing.response) {
+        return { replay: existing.response as Record<string, unknown> };
+      }
+      throw new HubError(409, 'IDEMPOTENCY_CONFLICT', 'Request dengan kunci ini sedang diproses.', 5);
+    }
+    const claim = await store.claimIdempotency(
+      credential.key_id,
+      idempotencyKey,
+      bodyHash,
+      now() + IDEMPOTENCY_TTL_MS
+    );
+    if (claim === 'exists') {
+      const raced = await store.getIdempotency(credential.key_id, idempotencyKey);
+      if (raced && raced.bodyHash === bodyHash && raced.status === 'completed' && raced.response) {
+        return { replay: raced.response as Record<string, unknown> };
+      }
+      throw new HubError(409, 'IDEMPOTENCY_CONFLICT', 'Request dengan kunci ini sedang diproses.', 5);
+    }
+
+    const day = hubQuotaDay(now(), config.quotaTimezone);
+    const usage = await store.getUsage({
+      day,
+      appId: request.app_id,
+      tenantId: request.tenant_id,
+      userHash,
+    });
+    if (
+      usage.app_day_remaining <= 0 ||
+      usage.tenant_day_remaining <= 0 ||
+      (usage.user_day_remaining ?? 0) <= 0
+    ) {
+      await store.releaseIdempotency(credential.key_id, idempotencyKey).catch(() => undefined);
+      throw new HubError(
+        429,
+        'QUOTA_EXCEEDED',
+        'Kuota chat hub hari ini habis.',
+        secondsUntilQuotaReset(now(), config.quotaTimezone)
+      );
+    }
+
+    return {
+      prepared: {
+        credential,
+        request,
+        skill,
+        userHash,
+        requestId: requestIdOf(req),
+        sessionId: request.session_id ?? crypto.randomUUID(),
+        idempotencyKey,
+        bodyHash,
+        day,
+        startedAt: now(),
+      },
+    };
+  };
+
+  const finalizeChat = async (
+    prepared: PreparedChat,
+    result: HubChatResult,
+    surface: string
+  ): Promise<Record<string, unknown>> => {
+    const charge = chargeForTier(result.tier);
+    const charged = await store.charge({
+      day: prepared.day,
+      appId: prepared.request.app_id,
+      tenantId: prepared.request.tenant_id,
+      userHash: prepared.userHash,
+      surface,
+      charge,
+    });
+    if (!charged.ok) {
+      await store
+        .releaseIdempotency(prepared.credential.key_id, prepared.idempotencyKey)
+        .catch(() => undefined);
+      throw new HubError(
+        429,
+        'QUOTA_EXCEEDED',
+        'Kuota chat hub hari ini habis.',
+        secondsUntilQuotaReset(now(), config.quotaTimezone)
+      );
+    }
+    const body: Record<string, unknown> = {
+      request_id: prepared.requestId,
+      session_id: prepared.sessionId,
+      message: result.message,
+      route: { tier: result.tier, label: result.tierLabel, rerouted: result.rerouted },
+      skill: prepared.skill.id,
+      citations: result.citations,
+      proposed_actions: [],
+      usage: {
+        surface,
+        charged: charge,
+        day: prepared.day,
+        quota: quotaPayload(charged.usage),
+      },
+    };
+    await store
+      .completeIdempotency(prepared.credential.key_id, prepared.idempotencyKey, body)
+      .catch(() => undefined);
+    logHub({
+      request_id: prepared.requestId,
+      app_id: prepared.request.app_id,
+      tenant_id: prepared.request.tenant_id,
+      user_hash: prepared.userHash,
+      surface,
+      tier: result.tier,
+      charge,
+      latency_ms: Math.max(0, now() - prepared.startedAt),
+    });
+    return body;
+  };
+
+  const runPrepared = async (prepared: PreparedChat, surface: string) => {
+    let result: HubChatResult;
+    try {
+      result = await runner({
+        request: prepared.request,
+        skill: prepared.skill,
+        userHash: prepared.userHash,
+      });
+    } catch (err) {
+      await store
+        .releaseIdempotency(prepared.credential.key_id, prepared.idempotencyKey)
+        .catch(() => undefined);
+      logHub({
+        request_id: prepared.requestId,
+        app_id: prepared.request.app_id,
+        tenant_id: prepared.request.tenant_id,
+        user_hash: prepared.userHash,
+        surface,
+        latency_ms: Math.max(0, now() - prepared.startedAt),
+        error: err instanceof HubError ? err.code : 'PROVIDER_UNAVAILABLE',
+      });
+      throw err;
+    }
+    return finalizeChat(prepared, result, surface);
+  };
+
+  router.post('/chat', async (req, res) => {
+    const requestId = requestIdOf(req);
+    try {
+      const outcome = await prepareChat(req, 'chat');
+      if ('replay' in outcome) {
+        res.json(outcome.replay);
+        return;
+      }
+      res.json(await runPrepared(outcome.prepared, 'chat'));
+    } catch (err) {
+      sendError(res, err, requestId);
+    }
+  });
+
+  router.post('/chat/stream', async (req, res) => {
+    const requestId = requestIdOf(req);
+    let releaseStream: (() => void) | null = null;
+    try {
+      const outcome = await prepareChat(req, 'chat:stream');
+      const tenantKey =
+        'replay' in outcome
+          ? null
+          : `${outcome.prepared.request.app_id}:${outcome.prepared.request.tenant_id}`;
+      if (tenantKey && !('replay' in outcome)) {
+        try {
+          releaseStream = rateLimiter.acquireStream(tenantKey);
+        } catch (err) {
+          await store
+            .releaseIdempotency(
+              outcome.prepared.credential.key_id,
+              outcome.prepared.idempotencyKey
+            )
+            .catch(() => undefined);
+          throw err;
+        }
+      }
+
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      const send = (event: string, data: unknown) => {
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      };
+
+      if ('replay' in outcome) {
+        const body = outcome.replay;
+        send('meta', {
+          request_id: body.request_id,
+          session_id: body.session_id,
+          skill: body.skill,
+          replay: true,
+        });
+        send('token', { text: String(body.message ?? '') });
+        send('citations', { citations: body.citations ?? [] });
+        send('proposed_actions', { proposed_actions: [] });
+        send('done', body);
+        res.end();
+        return;
+      }
+
+      const { prepared } = outcome;
+      send('meta', {
+        request_id: prepared.requestId,
+        session_id: prepared.sessionId,
+        skill: prepared.skill.id,
+      });
+      const heartbeat = setInterval(() => {
+        res.write(': ping\n\n');
+      }, 15_000);
+      let body: Record<string, unknown>;
+      try {
+        body = await runPrepared(prepared, 'chat:stream');
+      } finally {
+        clearInterval(heartbeat);
+      }
+      const message = String(body.message ?? '');
+      for (let i = 0; i < message.length; i += 80) {
+        send('token', { text: message.slice(i, i + 80) });
+      }
+      send('citations', { citations: body.citations ?? [] });
+      send('proposed_actions', { proposed_actions: [] });
+      send('done', body);
+      res.end();
+    } catch (err) {
+      if (res.headersSent) {
+        const hubErr =
+          err instanceof HubError
+            ? err
+            : new HubError(502, 'PROVIDER_UNAVAILABLE', 'Hub sedang tidak tersedia.');
+        res.write(
+          `event: error\ndata: ${JSON.stringify(hubErrorBody(hubErr, requestId))}\n\n`
+        );
+        res.end();
+      } else {
+        sendError(res, err, requestId);
+      }
+    } finally {
+      releaseStream?.();
+    }
+  });
+
+  const reserved = (scope: HubScope) => async (req: express.Request, res: express.Response) => {
+    const requestId = requestIdOf(req);
+    try {
+      await authenticate(req, scope);
+      throw new HubError(501, 'FEATURE_NOT_ENABLED', 'Permukaan hub ini belum diaktifkan pada fase ini.');
+    } catch (err) {
+      sendError(res, err, requestId);
+    }
+  };
+  router.post('/research', reserved('research'));
+  router.post('/images/generate', reserved('image'));
+  router.post('/tts', reserved('tts'));
+  router.post('/documents/generate', reserved('documents'));
+  router.post('/agent/tasks', reserved('agent'));
+  router.get('/agent/tasks/:id', reserved('agent'));
+
+  router.use((req, res) => {
+    sendError(
+      res,
+      new HubError(422, 'VALIDATION_ERROR', 'Endpoint hub tidak dikenal.'),
+      requestIdOf(req)
+    );
+  });
+
+  return router;
+}

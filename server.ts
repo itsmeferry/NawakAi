@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBffRouter } from './server/bffRouter.ts';
+import { createHubRouter } from './server/hub/index.ts';
 import { serverConfig } from './server/config.ts';
 import {
   getSuggestionsBySurface,
@@ -65,6 +66,8 @@ async function startServer() {
     }
     next();
   });
+  // Hub dipasang sebelum parser JSON global: verifikasi HMAC butuh body mentah.
+  app.use('/hub/v1', createHubRouter());
   app.use(express.json({ limit: '25mb' }));
   app.use('/api/bff/v1', createBffRouter());
 
@@ -251,7 +254,7 @@ export class ErrorOverlay extends HTMLElement {}
     if (distDir) {
       app.use(express.static(distDir));
       app.get('*', (req, res, next) => {
-        if (req.path.startsWith('/api/')) {
+        if (req.path.startsWith('/api/') || req.path.startsWith('/hub/')) {
           next();
           return;
         }
