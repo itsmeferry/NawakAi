@@ -909,7 +909,7 @@ export function createBffRouter(): express.Router {
       plan_steps: Array.isArray(body.planSteps) ? body.planSteps : [],
       files: Array.isArray(body.files) ? body.files : [],
       logs: Array.isArray(body.logs) ? body.logs : [],
-      build_state: ['idle', 'building', 'ready'].includes(body.buildState) ? body.buildState : 'idle',
+      build_state: ['idle', 'building', 'ready', 'failed'].includes(body.buildState) ? body.buildState : 'idle',
       linked_task_id: typeof body.linkedTaskId === 'string' ? body.linkedTaskId : null,
     });
     res.status(201).json({ project: saved });

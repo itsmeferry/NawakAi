@@ -69,7 +69,7 @@ export const StudioView: React.FC = () => {
     updateProjectGoal,
     renameStudioProject,
     deleteStudioProject,
-    runSimulatedBuild,
+    runStudioBuildCheck,
     tasks,
     library,
     settings,
@@ -2038,7 +2038,7 @@ export const StudioView: React.FC = () => {
         onAddFile={addProjectFile}
         onRenameProject={renameStudioProject}
         onDeleteProject={deleteStudioProject}
-        onRunBuild={runSimulatedBuild}
+        onRunBuild={runStudioBuildCheck}
         onOpenVoice={() => navigate('voice')}
         onToast={flashInlineStatus}
         onRenderHeader={(actions) => renderStudioHeader(actions)}

@@ -13,6 +13,7 @@ import {
   routeIntent,
 } from '../services/intentRouter';
 import { classifyNgobrolTimelineTier } from '../services/timeline';
+import { runStudioBuildCheck } from '../services/studioBuildCheck';
 import {
   applyAgentTaskEvent,
   createAgentTask,
@@ -612,7 +613,7 @@ interface AppContextValue {
   archiveStudioProject: (projectId: string) => void;
   deleteStudioProject: (projectId: string) => void;
   deleteStudioProjects: (projectIds: string[]) => void;
-  runSimulatedBuild: (projectId: string) => void;
+  runStudioBuildCheck: (projectId: string) => void;
 
   tasks: SharedTask[];
   activeTaskId: string | null;
@@ -3547,52 +3548,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStudioViewMode('list');
   };
 
-  const runSimulatedBuild = (projectId: string) => {
+  const runStudioBuildCheckAction = (projectId: string) => {
+    const project = persisted.projects.find((p) => p.id === projectId);
+    if (!project) return;
+    // Pemeriksaan nyata struktur & sintaks lokal atas berkas proyek saat ini;
+    // hasilnya bisa gagal dan dilaporkan apa adanya (bukan simulasi sukses).
+    const result = runStudioBuildCheck(project);
     setPersisted((prev) => ({
       ...prev,
       projects: prev.projects.map((p) =>
         p.id === projectId
           ? {
               ...p,
-              buildState: 'building',
+              buildState: result.ok ? 'ready' : 'failed',
+              status: result.ok ? 'Build ready' : 'Needs review',
               logs: [
                 ...p.logs,
-                '[Build Check] Memulai verifikasi struktur kode & pratinjau komponen...',
+                `[Build Check] ${result.summary}`,
+                ...result.issues.map((issue) => `[Build Check] Masalah: ${issue}`),
               ],
             }
           : p
       ),
     }));
-
-    window.setTimeout(() => {
-      setPersisted((prev) => ({
-        ...prev,
-        projects: prev.projects.map((p) =>
-          p.id === projectId
-            ? {
-                ...p,
-                buildState: 'ready',
-                status: 'Build ready',
-                logs: [
-                  ...p.logs,
-                  '[Build Check] Pemeriksaan sintaks & pratinjau komponen selesai.',
-                ],
-              }
-            : p
-        ),
-      }));
-      if (persisted.settings.notificationsEnabled) {
-        void publishTaskLiveUpdate({
-          id: 1702,
-          title: 'NawakStudio Build Ready',
-          body: 'Pemeriksaan struktur & pratinjau komponen selesai.',
-          progress: 100,
-          max: 100,
-          done: true,
-        });
-      }
-      showToast('Verifikasi struktur & build NawakStudio selesai.');
-    }, 900);
+    if (result.ok && persisted.settings.notificationsEnabled) {
+      void publishTaskLiveUpdate({
+        id: 1702,
+        title: 'NawakStudio Build Check Lolos',
+        body: result.summary,
+        progress: 100,
+        max: 100,
+        done: true,
+      });
+    }
+    showToast(
+      result.ok
+        ? 'Build Check lolos: struktur & sintaks lokal aman.'
+        : `Build Check menemukan ${result.issues.length} masalah — lihat log proyek.`
+    );
   };
 
   const setActiveTaskId = (id: string | null) => {
@@ -4323,7 +4316,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         archiveStudioProject,
         deleteStudioProject,
         deleteStudioProjects,
-        runSimulatedBuild,
+        runStudioBuildCheck: runStudioBuildCheckAction,
         tasks: visibleTasksForOwner(persisted.tasks, entryUserId),
         activeTaskId:
           persisted.activeTaskId &&
