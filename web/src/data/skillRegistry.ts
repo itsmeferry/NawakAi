@@ -317,6 +317,19 @@ export const SKILLS_CATALOG: SkillItem[] = [
     iconName: 'Wand2',
     badge: 'Baru',
   },
+  {
+    id: 'skill-karier-wawancara',
+    name: 'Karier & Wawancara',
+    shortDescription: 'Latihan wawancara suara satu pertanyaan sekali jalan, plus CV dan surat lamaran.',
+    fullDescription:
+      'Paling terasa di NawakVoice: pewawancara bertanya satu per satu lewat suara, kamu menjawab lisan, lalu dapat umpan balik dan skor tiap jawaban serta ringkasan akhir; transkripnya tersimpan di Riwayat. Di Ngobrol bisa juga untuk memperbaiki CV dan menyusun surat lamaran dari pengalaman nyata.',
+    category: 'Voice & Accessibility',
+    availability: 'Built-in',
+    targetSurface: 'voice',
+    samplePrompt: 'Mulai latihan wawancara untuk posisi kasir.',
+    iconName: 'Briefcase',
+    badge: 'Baru',
+  },
 ];
 
 /**
@@ -401,6 +414,11 @@ export const SKILL_REGISTRY_METADATA: Readonly<
     reasoningIntent: 'canvas',
     defaultExecutionMode: 'fast_agent',
     templateSlug: 'nawak-buat-prompt',
+  },
+  'skill-karier-wawancara': {
+    reasoningIntent: 'learning',
+    defaultExecutionMode: 'fast_agent',
+    templateSlug: 'nawak-karier-wawancara',
   },
 };
 

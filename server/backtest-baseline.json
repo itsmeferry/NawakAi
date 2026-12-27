@@ -66,6 +66,9 @@
     "skill-buat-prompt": {
       "scorePercent": 100
     },
+    "skill-karier-wawancara": {
+      "scorePercent": 100
+    },
     "mode-berpikir": {
       "scorePercent": 100
     },
@@ -79,5 +82,5 @@
       "scorePercent": 100
     }
   },
-  "note": "Baseline Fase 4 + tahap 2 prompts.chat (74 kasus emas offline: 23 fase 1 + 19 permukaan skill x 2 + 9 @skill eksplisit + 4 voice_task tambahan). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
+  "note": "Baseline Fase 4 + tahap 3 prompts.chat (77 kasus emas offline: 23 fase 1 + 20 permukaan skill x 2 + 10 @skill eksplisit + 4 voice_task tambahan). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
 }

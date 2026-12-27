@@ -42,6 +42,10 @@ import {
   summarizeForSpeech,
 } from '../services/voiceStreamEngine';
 import { detectVoiceTask } from '../services/voiceTaskEngine';
+import {
+  buildVoiceInterviewInstruction,
+  detectVoiceInterviewSignal,
+} from '../services/voiceInterview';
 import { sendChatViaOmniRoute } from '../services/omnirouteService';
 import { useApp } from '../state/AppContext';
 import type {
@@ -125,6 +129,11 @@ export const VoiceView: React.FC = () => {
   const [assistantSpeech, setAssistantSpeech] = useState<string>(t.voiceGreeting);
   const [transcriptTurns, setTranscriptTurns] = useState<VoiceTranscriptTurn[]>([]);
   const [actionCard, setActionCard] = useState<VoiceActionCardData | null>(null);
+  // Mode interview NawakVoice: aktif sesudah perintah latihan wawancara,
+  // satu pertanyaan suara sekali jalan + umpan balik/skor tiap jawaban.
+  const [interviewActive, setInterviewActive] = useState(false);
+  const interviewActiveRef = useRef(false);
+  const interviewQuestionRef = useRef(0);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [handsFreeMode, setHandsFreeMode] = useState(false);
   const [audioSheetOpen, setAudioSheetOpen] = useState(false);
@@ -332,10 +341,29 @@ export const VoiceView: React.FC = () => {
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const userTurnId = `vt-u-${Date.now()}`;
       const assistantTurnId = `vt-ai-${Date.now() + 1}`;
-      const priorHistory = turnsRef.current.slice(-6).map((turn) => ({
-        role: turn.role,
-        content: turn.text,
-      }));
+      const interviewSignal = detectVoiceInterviewSignal(clean);
+      const interviewEnding = interviewActiveRef.current && interviewSignal === 'end';
+      const interviewStarting = !interviewActiveRef.current && interviewSignal === 'start';
+      if (interviewStarting) {
+        interviewActiveRef.current = true;
+        interviewQuestionRef.current = 1;
+        setInterviewActive(true);
+      }
+      const interviewTurn = interviewActiveRef.current;
+      const interviewInstruction = interviewTurn
+        ? buildVoiceInterviewInstruction({
+            questionNumber: interviewQuestionRef.current,
+            ending: interviewEnding,
+          })
+        : undefined;
+      if (interviewTurn && !interviewEnding) interviewQuestionRef.current += 1;
+      // Interview butuh konteks lebih panjang agar penilaian nyambung.
+      const priorHistory = turnsRef.current
+        .slice(interviewTurn ? -16 : -6)
+        .map((turn) => ({
+          role: turn.role,
+          content: turn.text,
+        }));
 
       setTranscript(clean);
       setActionCard(null);
@@ -407,9 +435,11 @@ export const VoiceView: React.FC = () => {
       };
 
       const cameraAtt = cameraAttachmentRef.current;
-      const voiceTask = detectVoiceTask(clean, {
-        hasImageAttachment: Boolean(cameraAtt?.previewUrl),
-      });
+      const voiceTask = interviewTurn
+        ? null
+        : detectVoiceTask(clean, {
+            hasImageAttachment: Boolean(cameraAtt?.previewUrl),
+          });
       if (voiceTask) {
         const cardId = `task-${Date.now()}`;
         const finishWithText = (text: string, status: 'completed' | 'error', summary: string) => {
@@ -585,7 +615,7 @@ export const VoiceView: React.FC = () => {
       }
 
       const mcpMatch =
-        settings.voiceToolsFunctionCalling !== false
+        !interviewTurn && settings.voiceToolsFunctionCalling !== false
           ? detectVoiceMcpAction(clean, activeLanguage)
           : null;
 
@@ -775,6 +805,7 @@ export const VoiceView: React.FC = () => {
           nickname: onboarding.nickname,
           themeName: activeColorTheme.name,
           cameraContext: activeCamContext,
+          extraSystemInstruction: interviewInstruction,
           signal: abortCtrl.signal,
           onDelta: (fullText) => {
             if (!mountedRef.current || abortCtrl.signal.aborted) return;
@@ -801,6 +832,11 @@ export const VoiceView: React.FC = () => {
         if (!mountedRef.current || abortCtrl.signal.aborted) return;
 
         const finalReply = result.fullText || assistantSpeech;
+        if (interviewEnding) {
+          interviewActiveRef.current = false;
+          interviewQuestionRef.current = 0;
+          setInterviewActive(false);
+        }
         const transcriptReply = result.transcriptNote
           ? `${finalReply}\n\n${result.transcriptNote}`
           : finalReply;
@@ -808,7 +844,13 @@ export const VoiceView: React.FC = () => {
         setTranscriptTurns((prev) =>
           prev.map((turn) =>
             turn.id === assistantTurnId
-              ? { ...turn, text: transcriptReply, routeLabel: result.routeLabel }
+              ? {
+                  ...turn,
+                  text: transcriptReply,
+                  routeLabel: interviewTurn
+                    ? 'NawakVoice · Interview'
+                    : result.routeLabel,
+                }
               : turn
           )
         );
@@ -818,7 +860,7 @@ export const VoiceView: React.FC = () => {
           userText: clean,
           assistantText: finalReply,
           personaLabel: persona.label,
-          routeLabel: result.routeLabel,
+          routeLabel: interviewTurn ? 'NawakVoice · Interview' : result.routeLabel,
         });
 
         if (speakerOnRef.current) {
@@ -1141,6 +1183,9 @@ export const VoiceView: React.FC = () => {
     setThinkingStep(null);
     setHandsFreeMode(false);
     setControlsVisible(false);
+    interviewActiveRef.current = false;
+    interviewQuestionRef.current = 0;
+    setInterviewActive(false);
     setAssistantSpeech(t.voiceGreeting);
   };
 
@@ -1460,6 +1505,11 @@ export const VoiceView: React.FC = () => {
             <Settings className="w-5 h-5" />
           </button>
         </div>
+        {interviewActive && (
+          <div role="status" className="mx-auto mt-1 w-fit rounded-full px-3 py-1 text-[11.5px] font-semibold text-white/90" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}>
+            {isEn ? 'Interview practice · say "end interview" to finish' : 'Latihan wawancara · ucapkan "selesai wawancara" untuk mengakhiri'}
+          </div>
+        )}
         {inlineFeedback && (
           <div role="status" className="mx-auto max-w-[92%] mt-0.5 text-center text-[11.5px] font-semibold text-white/85">
             {inlineFeedback}

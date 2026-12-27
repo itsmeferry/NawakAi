@@ -61,9 +61,12 @@ tersebut tetap digabung dengan katalog bawaan saat aplikasi berjalan.
 | `skill-voice-command` | `chat` | `fast_agent` | NawakVoice | `nawak-perintah-suara` |
 | `skill-read-aloud` | `summarize` | `fast_agent` | NawakVoice | `nawak-ringkasan-audio` |
 | `skill-buat-prompt` | `canvas` | `fast_agent` | NawakNgobrol | `nawak-buat-prompt` |
+| `skill-karier-wawancara` | `learning` | `fast_agent` | NawakVoice | `nawak-karier-wawancara` |
 
-Sejak template 7 skill dilengkapi dan skill ke-15 Buat Prompt ditambah
-(tahap 2 prompts.chat, juga `@BuatPrompt` di popover composer), ke-15
+Sejak template 7 skill dilengkapi, skill ke-15 Buat Prompt ditambah
+(tahap 2 prompts.chat, juga `@BuatPrompt` di popover composer), dan
+skill ke-16 Karier & Wawancara ditambah (tahap 3 prompts.chat, juga
+`@Wawancara`; mode interview-nya hidup di NawakVoice), ke-16
 skill katalog punya slug template
 kurasi di `server/promptEngine.ts` (skill-doc-writer memakai
 `nawak-draf-dokumen` yang sudah ada).

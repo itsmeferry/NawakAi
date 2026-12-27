@@ -24,12 +24,13 @@ const MARKERS: Record<string, string[]> = {
   'nawak-perintah-suara': ['klarifikasi', 'destruktif', 'konfirmasi'],
   'nawak-ringkasan-audio': ['jeda napas', 'sebagaimana diucapkan', 'tempo'],
   'nawak-buat-prompt': ['siap pakai', '[isi:', 'format output', 'mengakali aturan'],
+  'nawak-karier-wawancara': ['SATU pertanyaan sekali jalan', 'skor 1-10', 'jangan mengarang pengalaman'],
 };
 
-test('prompts: 15 template skill punya penanda kualitas audit', () => {
-  const catalog = SKILL_SURFACES.slice(0, 15);
+test('prompts: 16 template skill punya penanda kualitas audit', () => {
+  const catalog = SKILL_SURFACES.slice(0, 16);
   const bySlug = new Map(CURATED_SEED_TEMPLATES.map((t) => [t.slug, t]));
-  assert.equal(Object.keys(MARKERS).length, 15);
+  assert.equal(Object.keys(MARKERS).length, 16);
   for (const surface of catalog) {
     const slug = surface.templateSlug;
     assert.ok(slug, surface.skillId);
