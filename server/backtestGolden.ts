@@ -89,6 +89,9 @@ export const SKILL_SURFACES: SkillSurface[] = [
     dispatchPrompt: 'Ajari saya fotosintesis langkah demi langkah', naturalPrompt: 'ajari saya fotosintesis' },
   { skillId: 'buat-video', label: '@BuatVideo', intent: 'video', mode: 'fast_agent', templateSlug: null,
     dispatchPrompt: '@BuatVideo kucing berlari di pantai', naturalPrompt: 'buatkan video kucing berlari' },
+  // Tahap 4 prompts.chat: submode riset, bukan skill katalog ke-17.
+  { skillId: 'submode-validasi-ide-bisnis', label: 'Validasi Ide Bisnis (submode riset)', intent: 'research', mode: 'agentic_full', templateSlug: 'nawak-validasi-ide-bisnis',
+    dispatchPrompt: '@RisetWeb validasi ide bisnis kedai kopi dekat kampus', naturalPrompt: 'validasi ide bisnis kedai kopi dekat kampus' },
 ];
 
 /**
@@ -172,7 +175,7 @@ export const GOLDEN_DATASET: GoldenCase[] = [
   { id: 'g-jw-01', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: 'Fotosintesis adalah proses tumbuhan mengubah cahaya, air, dan karbon dioksida menjadi glukosa dan oksigen.', expectVerifierOk: true },
   { id: 'g-jw-02', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: '', expectVerifierOk: false },
   { id: 'g-jw-03', category: 'jawaban', prompt: 'jelaskan fotosintesis', sampleOutput: 'TODO: isi jawaban di sini', expectVerifierOk: false },
-  // skill: 19 permukaan x 2 kasus (dispatch + natural), Fase 4
+  // skill: 21 permukaan x 2 kasus (dispatch + natural), Fase 4 + tahap 4
   ...SKILL_GOLDEN_CASES,
   ...MENTION_GOLDEN_CASES,
 ];

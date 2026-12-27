@@ -80,7 +80,10 @@
     },
     "buat-video": {
       "scorePercent": 100
+    },
+    "submode-validasi-ide-bisnis": {
+      "scorePercent": 100
     }
   },
-  "note": "Baseline Fase 4 + tahap 3 prompts.chat (77 kasus emas offline: 23 fase 1 + 20 permukaan skill x 2 + 10 @skill eksplisit + 4 voice_task tambahan). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
+  "note": "Baseline Fase 4 + tahap 4 prompts.chat (79 kasus emas offline: 23 fase 1 + 21 permukaan skill/submode x 2 + 10 @skill eksplisit + 4 voice_task tambahan). Turun di bawah ini = regresi; naikkan baseline hanya lewat PR yang di-ACC."
 }
