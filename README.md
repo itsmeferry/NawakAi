@@ -16,8 +16,8 @@
 <p align="center">
   <a href="#tentang-nawakai"><img src="docs/branding/readme/nav-tentang.svg" alt="Tentang" height="30" /></a>
   <a href="#tiga-pengalaman-utama"><img src="docs/branding/readme/nav-pengalaman.svg" alt="Pengalaman" height="30" /></a>
-  <a href="#workflow-agentic"><img src="docs/branding/readme/nav-workflow.svg" alt="Workflow" height="30" /></a>
-  <a href="#agen--skills"><img src="docs/branding/readme/nav-agen.svg" alt="Agen & Skills" height="30" /></a>
+  <a href="#workflow-nawakagent"><img src="docs/branding/readme/nav-workflow.svg" alt="Workflow" height="30" /></a>
+  <a href="#nawakagent--skills"><img src="docs/branding/readme/nav-agen.svg" alt="NawakAgent & Skills" height="30" /></a>
   <a href="#filosofi-nama-nawak"><img src="docs/branding/readme/nav-filosofi.svg" alt="Filosofi" height="30" /></a>
   <a href="#desain--platform"><img src="docs/branding/readme/nav-desain.svg" alt="Desain & Platform" height="30" /></a>
   <a href="#keamanan-privasi--prinsip"><img src="docs/branding/readme/nav-keamanan.svg" alt="Keamanan" height="30" /></a>
@@ -38,7 +38,7 @@ Di dalam satu ruang kerja yang saling terhubung, NawakAi menyatukan:
 - **NawakNgobrol** untuk bertukar ide, menulis, merangkum, riset, dan mengolah dokumen sehari-hari.
 - **NawakStudio** untuk membangun website, aplikasi Android, game 2D, dan menyempurnakan kode dengan pratinjau langsung.
 - **NawakVoice** untuk berdiskusi dan memberi arahan secara natural lewat suara.
-- **Skills & alur kerja cerdas** yang menjaga konteks, riwayat, serta hasil kerjamu tetap rapi dan siap dilanjutkan kapan saja.
+- **NawakAgent** — satu orkestrator Tier 0–3 yang memilih jalur kerja, membuat tugas otomatis dari aktivitas nyata, dan menjaga konteks serta hasil kerjamu tetap rapi.
 
 Dibangun dengan desain **Android 17 Material 3 Expressive** yang bersih, nyaman di layar OLED, dan respons sentuhan yang ringan, NawakAi bukan sekadar chatbot — ia adalah kawan cerdas yang mendengar, menalar secara transparan, dan menemanimu sampai semua beres.
 
@@ -54,7 +54,7 @@ Setiap pengalaman berbagi konteks yang sama sehingga kamu bisa beralih dari obro
 
 - Percakapan, tanya jawab, penulisan, penyuntingan, brainstorming, dan terjemahan.
 - Riset informasi, analisis gambar, PDF, dan dokumen secara terstruktur.
-- Pembuatan dokumen, PDF, gambar, serta materi kreatif ringan.
+- Pembuatan dokumen, PDF, gambar melalui NawakImage, serta storyboard/director blueprint melalui NawakVideo.
 - Balasan instan hangat untuk sapaan singkat (*hai*, *hi*, *halo*) tanpa timeline berpikir berlebihan.
 
 <p align="center"><img src="docs/branding/readme/feature-studio.svg" alt="NawakStudio — Project Creation Workspace" width="100%" /></p>
@@ -67,36 +67,40 @@ Setiap pengalaman berbagi konteks yang sama sehingga kamu bisa beralih dari obro
 
 - Memahami instruksi lisan, menampilkan transkrip langsung, dan menjawab dengan suara natural.
 - 9 kombinasi karakter suara dengan ekspresi mata dinamis yang mengikuti emosi percakapan.
-- Menyambungkan tugas ringan ke NawakNgobrol dan pekerjaan kompleks ke NawakStudio.
+- Perintah suara diteruskan ke NawakAgent untuk dipilih Tier dan cabangnya—Ngobrol, Studio, gambar, atau blueprint video—lalu dicatat sebagai tugas otomatis bila merupakan pekerjaan nyata.
 
 ---
 
 <p align="center"><img src="docs/branding/readme/workflow-header.svg" alt="Workflow dan Timeline Event-Driven" width="100%" /></p>
 
-## Workflow Agentic
+## Workflow NawakAgent
 
-Pengguna cukup menyampaikan tujuan — **Agentic Orchestrator** NawakAi otomatis menganalisis maksud, memilih jalur dan agen spesialis yang paling tepat, lalu menampilkan prosesnya secara nyata **1 langkah per 1 langkah** hingga ditutup status **Selesai**.
+Pengguna cukup menyampaikan tujuan. **NawakAgent** menganalisis maksud, memilih **Tier 0–3** dan skill yang tepat, lalu mengirim eksekusi melalui **BFF sebagai satu pintu**. Proses nyata ditampilkan satu langkah demi satu langkah melalui timeline hingga berstatus **Selesai**, sementara pekerjaan kompleks dicatat otomatis sebagai tugas NawakAgent.
 
-<p align="center"><img src="docs/branding/readme/workflow.svg" alt="Diagram workflow agentic NawakAi" width="100%" /></p>
+<p align="center"><img src="docs/branding/readme/workflow.svg" alt="Diagram workflow NawakAgent Tier 0–3 melalui BFF satu pintu" width="100%" /></p>
 
-- **Tier 0 (Instan):** sapaan singkat murni (*hai*, *hi*, *halo*) langsung dijawab ramah tanpa timeline.
-- **NawakNgobrol (Ringan):** menjalankan Skills/tools berizin untuk riset, dokumen, gambar, dan video.
-- **NawakStudio (Kompleks):** menyusun rencana, workspace terisolasi, eksekusi bertahap oleh agen spesialis, serta Build & Test.
-- **NawakVoice (Suara):** menjadi jalur masuk/keluar suara yang meneruskan tugas ke Ngobrol atau Studio.
-- **Review · QA · Safety:** validasi hasil, 1x perbaikan otomatis bila belum lengkap, serta persetujuan owner untuk tindakan sensitif (deploy/publish/commit).
+- **Tier 0 · Balasan Instan:** sapaan singkat murni seperti *hai*, *hi*, dan *halo* dijawab langsung tanpa timeline dan tanpa membuat tugas.
+- **Tier 1 · Cepat:** percakapan dan pekerjaan ringan melalui BFF.
+- **Tier 2 · Berpikir:** membandingkan, menghitung, dan memutuskan dengan loop pemeriksaan terbatas.
+- **Tier 3 · Agentik:** riset, tool, NawakStudio, dan Clone dengan loop Plan → Eksekusi → Cek.
+- **BFF · Satu Pintu:** routing LLM, memory opt-in, endpoint media, dan status tugas otomatis melewati server yang sama; kunci provider tidak disimpan di aplikasi.
+- **NawakImage:** generate dan edit gambar melalui BFF ke Cloudflare.
+- **NawakVideo:** storyboard dan director blueprint melalui BFF; render video menunggu provider aktif.
+- **Review · QA · Safety:** hasil teks, kode, gambar, dan blueprint diperiksa, dengan maksimal satu perbaikan otomatis serta persetujuan owner untuk tindakan sensitif.
 
 ---
 
-<p align="center"><img src="docs/branding/readme/agents-skills.svg" alt="Agen dan Skills" width="100%" /></p>
+<p align="center"><img src="docs/branding/readme/agents-skills.svg" alt="NawakAgent dan Skills" width="100%" /></p>
 
-## Agen & Skills
+## NawakAgent & Skills
 
-Satu orkestrator cerdas mengoordinasikan peran spesialis dan Skills yang dapat digunakan kembali:
+**NawakAgent** adalah satu kesatuan orkestrator untuk NawakNgobrol, NawakStudio, dan NawakVoice. Tier menentukan kedalaman proses, sedangkan Skills menentukan kemampuan yang digunakan.
 
-- **Intent, Planner & Research:** memahami tujuan, memecah langkah kerja, serta merangkum informasi secara terstruktur.
-- **Conversation, Creative & File:** membantu penulisan, pembuatan gambar/video, pembacaan dokumen, dan pengolahan PDF.
-- **Developer (Android, Web & Game):** menangani perancangan kode, UI modern, build proyek, debugging, hingga pratinjau langsung.
-- **QA, Validasi & Keamanan:** memeriksa kualitas keluaran, batasan ruang lingkup, serta persetujuan sebelum tindakan penting.
+- **Intent & Planner:** memahami tujuan dan memecah pekerjaan menjadi langkah nyata.
+- **Research & File:** riset bersumber, dokumen, PDF, dan analisis lampiran.
+- **Creative & Media:** NawakImage live serta blueprint NawakVideo, keduanya melalui BFF.
+- **Developer:** Android, Web, game, debugging, build, dan pratinjau melalui NawakStudio.
+- **QA & Safety:** validasi hasil dan persetujuan sebelum tindakan penting.
 
 ---
 
@@ -141,7 +145,7 @@ Huruf **Ai** menegaskan inti teknologinya. Bersama-sama, **NawakAi** dimaknai se
 
 ## Roadmap & Lisensi
 
-Fondasi utama — desain **Material 3 Expressive**, shell **Android 17**, tiga pengalaman utama (**NawakNgobrol**, **NawakStudio**, **NawakVoice**), dan pembaruan aplikasi otomatis — telah aktif dan terus disempurnakan menuju rilis stabil berikutnya.
+Fondasi utama — desain **Material 3 Expressive**, shell **Android 17**, tiga pengalaman utama (**NawakNgobrol**, **NawakStudio**, **NawakVoice**), **NawakAgent Tier 0–3 dengan tugas otomatis**, **BFF satu pintu**, dan pembaruan aplikasi otomatis — telah aktif dan terus disempurnakan menuju rilis stabil berikutnya.
 
 **Dokumen resmi proyek:**
 
