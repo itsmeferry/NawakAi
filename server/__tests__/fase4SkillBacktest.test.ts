@@ -16,13 +16,13 @@ import { CURATED_SEED_TEMPLATES } from '../promptEngine.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-test('fase 4: 20 permukaan skill, masing-masing 2 kasus golden lulus', () => {
-  assert.equal(SKILL_SURFACES.length, 20);
-  assert.equal(new Set(SKILL_SURFACES.map((s) => s.skillId)).size, 20);
-  assert.equal(SKILL_GOLDEN_CASES.length, 40);
+test('fase 4: 21 permukaan skill/submode, masing-masing 2 kasus golden lulus', () => {
+  assert.equal(SKILL_SURFACES.length, 21);
+  assert.equal(new Set(SKILL_SURFACES.map((s) => s.skillId)).size, 21);
+  assert.equal(SKILL_GOLDEN_CASES.length, 42);
   const report = runGoldenBacktest();
   assert.equal(report.passed, report.total);
-  assert.equal(Object.keys(report.bySkill).length, 20);
+  assert.equal(Object.keys(report.bySkill).length, 21);
   for (const surface of SKILL_SURFACES) {
     const bucket = report.bySkill[surface.skillId];
     assert.ok(bucket, surface.skillId);
@@ -56,7 +56,7 @@ test('fase 4: regresi per skill terdeteksi dari baseline', () => {
   const baseline = JSON.parse(
     fs.readFileSync(path.join(repoRoot, 'server/backtest-baseline.json'), 'utf8')
   );
-  assert.equal(Object.keys(baseline.bySkill).length, 20);
+  assert.equal(Object.keys(baseline.bySkill).length, 21);
   assert.equal(compareToBaseline(report, baseline).regressed, false);
   const dropped = {
     ...report,
@@ -93,6 +93,10 @@ test('fase 4: routing natural skill yang dulu jatuh ke chat', () => {
   assert.equal(heuristicPlan({ prompt: '@BuatPrompt prompt untuk guru membuat kuis' }).intent, 'canvas');
   assert.equal(heuristicPlan({ prompt: 'buatkan prompt gambar kucing untuk generator gambar' }).intent, 'canvas');
   assert.equal(heuristicPlan({ prompt: 'buatkan gambar kucing di pantai' }).intent, 'image');
+  // Tahap 4: submode Validasi Ide Bisnis masuk riset, bukan chat/canvas.
+  assert.equal(heuristicPlan({ prompt: 'validasi ide bisnis kedai kopi dekat kampus' }).intent, 'research');
+  assert.equal(heuristicPlan({ prompt: 'peluang usaha laundry kiloan di Malang' }).intent, 'research');
+  assert.equal(heuristicPlan({ prompt: '@RisetWeb validasi ide bisnis kedai kopi' }).intent, 'research');
   // Chat ringan tidak ikut terseret.
   assert.equal(heuristicPlan({ prompt: 'Halo apa kabar' }).intent, 'chat');
 });

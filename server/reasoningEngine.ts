@@ -277,6 +277,13 @@ export function scoreTemplateForQuery(
   ) {
     score += 8;
   }
+  if (
+    /\b(validasi\s+(ide\s+)?(bisnis|usaha)|ide\s+bisnis|peluang\s+(usaha|bisnis)|kelayakan\s+(usaha|bisnis)|riset\s+pasar|analisis\s+pasar)\b/.test(queryLower) &&
+    tpl.slug.includes('validasi-ide-bisnis')
+  ) {
+    // Submode riset tahap 4: menang atas template cek fakta generik.
+    score += 8;
+  }
   if (intent === 'learning' && (cat === 'learning' || tpl.slug.includes('belajar'))) {
     score += 6;
   }
@@ -470,7 +477,7 @@ export function heuristicPlan(input: ReasoningPlanInput): ReasoningPlan {
   ) {
     intent = 'task_plan';
   } else if (
-    /\b(riset|cari di web|carikan\s+(?:info|informasi|wisata|tempat|berita|referensi)|berita terbaru|harga hari ini|sumber valid|cek fakta)\b/i.test(
+    /\b(riset|cari di web|carikan\s+(?:info|informasi|wisata|tempat|berita|referensi)|berita terbaru|harga hari ini|sumber valid|cek fakta|validasi\s+(?:ide\s+)?(?:bisnis|usaha)|ide\s+bisnis|peluang\s+(?:usaha|bisnis)|kelayakan\s+(?:usaha|bisnis)|riset\s+pasar|analisis\s+pasar)\b/i.test(
       lower
     )
   ) {

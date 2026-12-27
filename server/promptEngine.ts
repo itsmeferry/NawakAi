@@ -353,6 +353,21 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     is_featured: false,
     is_custom: true,
   },
+  {
+    // Tahap 4 prompts.chat: submode riset (bukan skill katalog baru).
+    id: 'seed-ngobrol-validasi-ide-bisnis',
+    slug: 'nawak-validasi-ide-bisnis',
+    act_title: 'Validasi Ide Bisnis',
+    pill_label: 'Validasi Ide Bisnis',
+    surface: 'NGOBROL',
+    category: 'research',
+    prompt_body:
+      'Validasi ide bisnis pengguna sebagai submode riset: mulai dari persona dan masalah nyata yang diselesaikan, lalu nilai tawar, segmen dan ukuran pasar, pesaing langsung/tidak langsung, kanal penjualan, sumber pendapatan, biaya awal dan biaya jalan, serta risiko utama. Wajib memakai sumber hasil pencarian yang benar-benar ditemukan untuk klaim pasar/harga/pesaing — jangan mengarang URL, sitasi, atau angka; data yang belum ada tandai [perlu data: ...] dan nyatakan asumsi apa adanya. Beri skor validasi 1-10 per aspek (masalah, pasar, pembeda, ekonomi, eksekusi) beserta alasannya, lalu tutup dengan eksperimen validasi termurah yang bisa dijalankan minggu ini, kriteria lanjut/berhenti, dan langkah berikutnya. Jangan menjanjikan keuntungan pasti.',
+    starter_text: 'Validasi ide bisnis saya: ',
+    icon: 'search',
+    is_featured: false,
+    is_custom: true,
+  },
 ];
 
 function supabaseHeaders(): Record<string, string> {
