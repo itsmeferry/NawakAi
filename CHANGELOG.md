@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
-  <a href="README.md">← Kembali ke README.md</a> ·
-  <a href="#v0121-rc--2026-12-27-build-134">Terbaru (v0.12.1-rc)</a> ·
-  <a href="#versi-lawas">Versi Lawas</a>
+  <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
+  <a href="#0121-rc--2026-12-27-build-134"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.1-rc)" height="30" /></a>
+  <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
@@ -223,3 +223,7 @@
   <strong>NawakAi — Satu Nawak, Sejuta Solusi.</strong><br />
   <a href="README.md">README.md</a> · Copyright © 2026 itsmefsw
 </p>
+
+---
+
+<p align="center"><img src="docs/branding/readme/footer.svg" alt="NawakAi — Satu Nawak, Sejuta Solusi. Copyright © 2026 itsmefsw" width="100%" /></p>

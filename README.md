@@ -14,14 +14,14 @@
 </p>
 
 <p align="center">
-  <a href="#tentang-nawakai">Tentang</a> ·
-  <a href="#tiga-pengalaman-utama">Pengalaman</a> ·
-  <a href="#workflow-agentic">Workflow</a> ·
-  <a href="#agen--skills">Agen &amp; Skills</a> ·
-  <a href="#filosofi-nama-nawak">Filosofi</a> ·
-  <a href="#desain--platform">Desain &amp; Platform</a> ·
-  <a href="#keamanan-privasi--prinsip">Keamanan</a> ·
-  <a href="#roadmap--lisensi">Roadmap</a>
+  <a href="#tentang-nawakai"><img src="docs/branding/readme/nav-tentang.svg" alt="Tentang" height="30" /></a>
+  <a href="#tiga-pengalaman-utama"><img src="docs/branding/readme/nav-pengalaman.svg" alt="Pengalaman" height="30" /></a>
+  <a href="#workflow-agentic"><img src="docs/branding/readme/nav-workflow.svg" alt="Workflow" height="30" /></a>
+  <a href="#agen--skills"><img src="docs/branding/readme/nav-agen.svg" alt="Agen & Skills" height="30" /></a>
+  <a href="#filosofi-nama-nawak"><img src="docs/branding/readme/nav-filosofi.svg" alt="Filosofi" height="30" /></a>
+  <a href="#desain--platform"><img src="docs/branding/readme/nav-desain.svg" alt="Desain & Platform" height="30" /></a>
+  <a href="#keamanan-privasi--prinsip"><img src="docs/branding/readme/nav-keamanan.svg" alt="Keamanan" height="30" /></a>
+  <a href="#roadmap--lisensi"><img src="docs/branding/readme/nav-roadmap.svg" alt="Roadmap" height="30" /></a>
 </p>
 
 ---
@@ -42,8 +42,7 @@ Di dalam satu ruang kerja yang saling terhubung, NawakAi menyatukan:
 
 Dibangun dengan desain **Android 17 Material 3 Expressive** yang bersih, nyaman di layar OLED, dan respons sentuhan yang ringan, NawakAi bukan sekadar chatbot — ia adalah kawan cerdas yang mendengar, menalar secara transparan, dan menemanimu sampai semua beres.
 
-> **“Satu Nawak, Sejuta Solusi.”**  
-> One workspace · Connected experiences · Outcome-oriented — fokus pada hasil nyata yang siap diperiksa.
+<p align="center"><img src="docs/branding/readme/tagline-card.svg" alt="Satu Nawak, Sejuta Solusi. — One workspace · Connected experiences · Outcome-oriented — fokus pada hasil nyata yang siap diperiksa." width="100%" /></p>
 
 ---
 
@@ -109,9 +108,7 @@ Satu orkestrator cerdas mengoordinasikan peran spesialis dan Skills yang dapat d
 
 Huruf **Ai** menegaskan inti teknologinya. Bersama-sama, **NawakAi** dimaknai sebagai **“kawan AI”** — teman digital untuk berpikir, berkarya, dan menuntaskan pekerjaan tanpa terasa kaku atau rumit.
 
-1. **Teman — Hadir Membantu:** terasa akrab dan siap diajak bicara, bukan sistem rumit yang menuntut pengguna menghafal istilah teknis.
-2. **Partner — Bekerja Bersama:** menemani seluruh proses dari memahami tujuan, menyusun langkah, mengeksekusi, hingga memeriksa hasil akhir.
-3. **Dekat dengan Manusia:** berakar dari kosakata lokal Malang sebagai pengingat bahwa inovasi teknologi dapat lahir dari identitas lokal yang membumi.
+<p align="center"><img src="docs/branding/readme/philosophy-cards.svg" alt="Tiga Pilar Filosofi Nawak: 01 Teman, 02 Partner, 03 Dekat dengan Manusia" width="100%" /></p>
 
 *Makna ini adalah filosofi brand NawakAi yang dibangun dari arti kata nawak dalam Boso Walikan — bukan klaim bahwa AI menggantikan hubungan atau peran manusia.*
 
@@ -146,12 +143,17 @@ Huruf **Ai** menegaskan inti teknologinya. Bersama-sama, **NawakAi** dimaknai se
 
 Fondasi utama — desain **Material 3 Expressive**, shell **Android 17**, tiga pengalaman utama (**NawakNgobrol**, **NawakStudio**, **NawakVoice**), dan pembaruan aplikasi otomatis — telah aktif dan terus disempurnakan menuju rilis stabil berikutnya.
 
-Dokumen resmi proyek:
-[LICENSE.md](LICENSE.md) · [COPYRIGHT.md](COPYRIGHT.md) · [NOTICE.md](NOTICE.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md)
+**Dokumen resmi proyek:**
+
+<p align="left">
+  <a href="LICENSE.md"><img src="docs/branding/readme/doc-license.svg" alt="LICENSE.md" height="34" /></a>&nbsp;
+  <a href="COPYRIGHT.md"><img src="docs/branding/readme/doc-copyright.svg" alt="COPYRIGHT.md" height="34" /></a>&nbsp;
+  <a href="NOTICE.md"><img src="docs/branding/readme/doc-notice.svg" alt="NOTICE.md" height="34" /></a>&nbsp;
+  <a href="SECURITY.md"><img src="docs/branding/readme/doc-security.svg" alt="SECURITY.md" height="34" /></a>&nbsp;
+  <a href="CONTRIBUTING.md"><img src="docs/branding/readme/doc-contributing.svg" alt="CONTRIBUTING.md" height="34" /></a>&nbsp;
+  <a href="CHANGELOG.md"><img src="docs/branding/readme/doc-changelog.svg" alt="CHANGELOG.md" height="34" /></a>
+</p>
 
 ---
 
-<p align="center">
-  <strong>NawakAi — Satu Nawak, Sejuta Solusi.</strong><br />
-  Copyright © 2026 itsmefsw
-</p>
+<p align="center"><img src="docs/branding/readme/footer.svg" alt="NawakAi — Satu Nawak, Sejuta Solusi. Copyright © 2026 itsmefsw" width="100%" /></p>
