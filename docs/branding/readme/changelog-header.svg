@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 210" role="img" aria-label="NawakAi — Riwayat Pembaruan">
+  <defs>
+    <linearGradient id="clBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3A0712" />
+      <stop offset="55%" stop-color="#6E0F22" />
+      <stop offset="100%" stop-color="#1E070D" />
+    </linearGradient>
+    <radialGradient id="clGlow" cx="0.86" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#FFB2BE" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#6E0F22" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="880" height="210" rx="20" fill="url(#clBg)" />
+  <rect width="880" height="210" rx="20" fill="url(#clGlow)" />
+
+  <rect x="44" y="42" width="6" height="36" rx="3" fill="#FFB2BE" />
+  <text x="62" y="71" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="30" font-weight="800" fill="#FFFFFF" letter-spacing="-0.6">Nawak<tspan fill="#FFB2BE">Ai</tspan> · Changelog</text>
+  <text x="44" y="108" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#FFB2BE">Riwayat Pembaruan · Satu Nawak, Sejuta Solusi.</text>
+  <text x="44" y="136" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="14" fill="#F2E2E6" opacity="0.9">Catatan rilis resmi peningkatan fitur, perbaikan tampilan, dan stabilitas aplikasi.</text>
+
+  <rect x="44" y="156" width="142" height="26" rx="13" fill="#2A0911" />
+  <text x="115" y="173" text-anchor="middle" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="10.8" font-weight="700" fill="#FFB2BE">RILIS TERBARU · v0.12.0-rc</text>
+
+  <!-- Right subtle release-timeline emblem -->
+  <g transform="translate(706 36)">
+    <rect x="0" y="0" width="130" height="138" rx="22" fill="#22080E" opacity="0.9" />
+    <line x1="34" y1="30" x2="34" y2="108" stroke="#FFB2BE" stroke-width="2" opacity="0.35" />
+    <circle cx="34" cy="34" r="6" fill="#FFB2BE" />
+    <rect x="52" y="29" width="54" height="10" rx="5" fill="#FFFFFF" opacity="0.9" />
+    <circle cx="34" cy="69" r="5" fill="#8E1D34" />
+    <rect x="52" y="64" width="46" height="10" rx="5" fill="#F2E2E6" opacity="0.5" />
+    <circle cx="34" cy="104" r="5" fill="#6E0F22" />
+    <rect x="52" y="99" width="38" height="10" rx="5" fill="#F2E2E6" opacity="0.35" />
+  </g>
+</svg>

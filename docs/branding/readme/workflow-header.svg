@@ -1,0 +1,12 @@
+<svg viewBox="0 0 880 124" xmlns="http://www.w3.org/2000/svg">
+          <rect width="880" height="124" rx="16" fill="#210B12" />
+          <rect x="30" y="28" width="5" height="68" rx="2.5" fill="#FFB2BE" />
+          <text x="50" y="50" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700" fill="#FFB2BE" letter-spacing="1.4">SMART ORCHESTRATION</text>
+          <text x="50" y="80" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="25" font-weight="800" fill="#FFFFFF">Workflow &amp; Timeline Event-Driven</text>
+          <text x="50" y="102" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13.5" fill="#CDBEC3">Transparan langkah demi langkah dengan animasi ekspresi mata hidup.</text>
+          <circle cx="742" cy="62" r="9" fill="#FFB2BE" />
+          <rect x="751" y="60.5" width="32" height="3" rx="1.5" fill="#FFB2BE" opacity="0.5" />
+          <circle cx="792" cy="62" r="9" fill="#8E1D34" />
+          <rect x="801" y="60.5" width="32" height="3" rx="1.5" fill="#FFB2BE" opacity="0.5" />
+          <circle cx="842" cy="62" r="9" fill="#FFFFFF" />
+        </svg>

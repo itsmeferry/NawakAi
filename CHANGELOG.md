@@ -1,4 +1,41 @@
+<p align="center">
+  <img src="web/public/icon-512.png" alt="Logo resmi NawakAi" width="84" />
+</p>
+
+<p align="center">
+  <img src="docs/branding/readme/changelog-header.svg" alt="NawakAi — Riwayat Pembaruan" width="100%" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/VERSION-v0.12.0--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.0-rc" />
+  <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
+  <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
+</p>
+
+<p align="center">
+  <a href="README.md">← Kembali ke README.md</a> ·
+  <a href="#belum-rilis">Belum Rilis</a> ·
+  <a href="#0120-rc---2026-12-27-build-133">Terbaru (v0.12.0-rc)</a>
+</p>
+
+---
+
 # Changelog
+
+## Belum Rilis
+
+### Branding resmi
+- Tagline resmi **“Satu Nawak, Sejuta Solusi.”** (EN: “One Nawak, Endless Solutions.”) dan deskripsi singkat/panjang resmi diterapkan seragam di Tentang NawakAi (mobile & desktop), judul/meta web, README, dan header changelog.
+- README dan 13 banner SVG diperbarui ke tema Deep Burgundy resmi; wordmark “Ai” di Tentang mengikuti warna tema aktif.
+
+### Bersih-bersih repo tahap 1–7
+- Tahap 1: 5 PR Dependabot usang era `prototype/phase-1-web/` ditutup.
+- Tahap 2: manifest jujur — `zod`, `docx`, `exceljs`, `pdf-lib` dideklarasikan; `three`, `autoprefixer`, export mati, dan script `clean` dihapus.
+- Tahap 3: font TTF tak terpakai, sisa splash lama, docs sekali pakai, dan konfigurasi ESLint usang dihapus; `.gitignore` dilengkapi.
+- Tahap 4: server legacy `web/server.ts` dihapus (entry lokal kini BFF root) dan script bootstrap Developer dikunci hanya untuk project `nawakai-app`.
+- Tahap 5: roadmap, backlog, dan dokumentasi login Firebase diperbarui ke status v0.12.0-rc; indeks arsip ditambahkan.
+- Tahap 6: asset PWA/orb/drawable v4 tak terpakai, kode test-only, fitur tak terpasang, dan rantai Supabase-auth client dihapus; PNG eyes keluar dari precache.
+- Tahap 7: Dependabot per kelompok — batch web dan GitHub Actions merged, batch Gradle menunggu ACC merge; Express 5 ditahan untuk migrasi tersendiri.
 
 ## [0.12.0-rc] - 2026-12-27 (Build 133)
 
