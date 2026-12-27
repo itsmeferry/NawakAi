@@ -13,6 +13,7 @@ import {
   compareSemVer,
   generateLocalAssistantPayload,
 } from '../services/intentRouter';
+import { classifyNgobrolTimelineTier } from '../services/timeline';
 import { hideKeyboardIfOpen } from '../hooks/useAndroid17System';
 import { INITIAL_ENTRY_STATE, resolveEntryDestination } from './entryFlow';
 import { SPLASH_UPDATER_IDLE_MS } from '../services/splashFlow';
@@ -2505,40 +2506,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     replyAbortByConvRef.current[convId] = abortController;
     replyTimersByConvRef.current[convId] = [];
 
-    const liveSteps: ThinkingStep[] = buildThinkingSteps({
+    const timelineTier = classifyNgobrolTimelineTier({
       prompt: params.prompt,
-      attachments: params.attachments,
+      attachmentsCount: params.attachments.length,
       toolMode: params.toolMode,
-      personalIntelligence: persisted.settings.personalIntelligence,
-      nickname: persisted.onboarding.nickname,
+      hasSkillMention: /@[A-Za-z]/.test(params.prompt),
     });
+    const liveSteps: ThinkingStep[] =
+      timelineTier === 0
+        ? []
+        : buildThinkingSteps({
+            prompt: params.prompt,
+            attachments: params.attachments,
+            toolMode: params.toolMode,
+            personalIntelligence: persisted.settings.personalIntelligence,
+            nickname: persisted.onboarding.nickname,
+          });
 
     setThinkingStepsByConvId((prev) => ({ ...prev, [convId]: liveSteps }));
     setActiveStepIdxByConvId((prev) => ({ ...prev, [convId]: 0 }));
     setGeneratingToolModeByConvId((prev) => ({ ...prev, [convId]: params.toolMode ?? null }));
     setGeneratingByConvId((prev) => ({ ...prev, [convId]: true }));
 
-    const stepDelay = reducedMotion ? 140 : 420;
-    liveSteps.forEach((_, idx) => {
-      if (idx > 0) {
-        const stepTimer = window.setTimeout(() => {
-          if (
-            abortController.signal.aborted ||
-            replyAbortByConvRef.current[convId] !== abortController
-          ) {
-            return;
-          }
-          setActiveStepIdxByConvId((prev) => ({
-            ...prev,
-            [convId]: Math.max(prev[convId] ?? 0, idx),
-          }));
-        }, idx * stepDelay);
-        replyTimersByConvRef.current[convId]?.push(stepTimer);
-      }
-    });
+    // Node timeline hanya maju dari milestone nyata (onStepProgress), tanpa timer palsu.
 
     if (params.simulateError) {
-      const totalDelay = Math.max(liveSteps.length, 1) * stepDelay + (reducedMotion ? 100 : 220);
+      const totalDelay = reducedMotion ? 100 : 220;
       const finishTimer = window.setTimeout(() => {
         if (abortController.signal.aborted) return;
         const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -2634,7 +2627,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           role: 'assistant',
           content: result.content,
           createdAt: now,
-          thinkingSteps: result.isError ? undefined : result.thinkingSteps,
+          thinkingSteps: result.isError || timelineTier === 0 ? undefined : result.thinkingSteps,
           thinkingSummary: result.thinkingSummary,
           toolMode: params.toolMode ?? null,
           artifact: result.artifact,

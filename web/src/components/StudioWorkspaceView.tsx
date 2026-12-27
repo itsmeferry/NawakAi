@@ -1,5 +1,8 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { smartHistoryLimit } from '../services/smartAgent';
+import { UnifiedThoughtTimeline } from './UnifiedThoughtTimeline';
+import { classifyStudioProjectKind, validateStudioOutput } from '../services/timeline';
+import type { TimelineEvent } from '../types/timeline';
 import {
   ArrowDown,
   ArrowUp,
@@ -65,6 +68,8 @@ interface WorkspaceMessage {
   timestamp: string;
   durationSec?: number;
   steps?: ThinkingStep[];
+  timelineEvents?: TimelineEvent[];
+  timelineSummary?: string;
   isError?: boolean;
 }
 
@@ -360,125 +365,21 @@ const PREVIEW_INTENT_REGEX =
 const TOOL_STEP_PATTERN =
   /menulis|membuat|memvalidasi|memeriksa|file|screen|build|komponen|write|create|check/i;
 
-const ThinkingTimeline: React.FC<{
-  isGenerating?: boolean;
-  headerLabel: string;
-  isOpen: boolean;
-  onToggle: () => void;
-  steps: ThinkingStep[];
-  filesCount: number;
-  onOpenFiles: () => void;
-}> = ({
-  isGenerating = false,
-  headerLabel,
-  isOpen,
-  onToggle,
-  steps,
-  filesCount,
-  onOpenFiles,
-}) => {
-  const visibleSteps = isGenerating ? steps.filter((s) => s.status !== 'pending') : steps;
-
-  return (
-    <div className="space-y-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        style={{ color: 'var(--nawak-thinking-fg)' }}
-        className="inline-flex items-center gap-1.5 py-1 text-left text-xs font-medium transition-[opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 touch-manipulation"
-      >
-        <span className="truncate">{headerLabel}</span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 shrink-0 opacity-80 transition-transform duration-200 ${
-            isOpen ? 'rotate-0' : '-rotate-90'
-          }`}
-        />
-      </button>
-
-      {isOpen && (
-        <div className="relative pl-7 pt-1 pb-0.5 space-y-2.5 before:content-[''] before:absolute before:left-[10px] before:top-2 before:bottom-2 before:w-[1.5px] before:bg-[var(--md-outline-variant)]">
-          {visibleSteps.map((step, idx) => {
-            const isToolStep = TOOL_STEP_PATTERN.test(step.label);
-            return (
-              <motion.div
-                key={`${idx}-${step.label}`}
-                initial={isGenerating ? { opacity: 0, y: 4 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                style={{
-                  color:
-                    step.status === 'active'
-                      ? 'var(--md-on-surface)'
-                      : 'var(--md-on-surface-variant)',
-                }}
-                className="relative text-xs leading-relaxed"
-              >
-                <span
-                  style={{ backgroundColor: 'var(--md-background)' }}
-                  className="absolute -left-[27px] top-[1px] w-5 h-5 rounded-full flex items-center justify-center"
-                >
-                  {step.status === 'active' ? (
-                    <Loader2
-                      style={{ color: 'var(--md-primary)' }}
-                      className="w-3.5 h-3.5 animate-spin"
-                    />
-                  ) : isToolStep ? (
-                    <Monitor
-                      style={{
-                        color:
-                          step.status === 'done'
-                            ? 'var(--md-primary)'
-                            : 'var(--md-on-surface-variant)',
-                      }}
-                      className="w-3.5 h-3.5"
-                    />
-                  ) : (
-                    <span
-                      style={{
-                        backgroundColor:
-                          step.status === 'done'
-                            ? 'var(--md-primary)'
-                            : 'var(--md-outline-variant)',
-                      }}
-                      className="w-1.5 h-1.5 rounded-full"
-                    />
-                  )}
-                </span>
-                <span className={step.status === 'active' ? 'font-medium' : ''}>
-                  {step.label}
-                </span>
-              </motion.div>
-            );
-          })}
-
-          {!isGenerating && filesCount > 0 && (
-            <button
-              type="button"
-              onClick={onOpenFiles}
-              className="relative flex items-center text-left group pt-0.5 touch-manipulation"
-            >
-              <span
-                style={{ backgroundColor: 'var(--md-background)' }}
-                className="absolute -left-[27px] top-[1px] w-5 h-5 rounded-full flex items-center justify-center"
-              >
-                <FileCode2
-                  style={{ color: 'var(--md-primary)' }}
-                  className="w-3.5 h-3.5"
-                />
-              </span>
-              <span
-                style={{ color: 'var(--md-primary)' }}
-                className="text-xs font-medium group-hover:underline"
-              >
-                Files ({filesCount})
-              </span>
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
+function studioTimelineEvents(steps: ThinkingStep[], complete: boolean, filesCount = 0, durationMs = 0): TimelineEvent[] {
+  const now = Date.now();
+  const visible = complete ? steps : steps.filter((x) => x.status !== 'pending');
+  const events: TimelineEvent[] = visible.map((step, i) => ({
+    id: `studio-step-${i}`,
+    type: 'action',
+    icon: /validasi|memeriksa|qa|cek/i.test(step.label) ? 'check' : /file|menulis|membuat|membangun|screen|komponen/i.test(step.label) ? 'code' : 'wrench',
+    label: step.label.replace(/\.\.\.$/, ''),
+    status: complete || step.status === 'done' ? 'done' : 'running',
+    timestamp: now + i,
+  }));
+  if (complete && filesCount > 0) events.push({ id: 'studio-files', type: 'files', files: Array.from({ length: filesCount }, (_, i) => ({ path: `file-${i + 1}`, action: 'updated' as const, lang: '' })), timestamp: now + events.length });
+  if (complete) events.push({ id: 'studio-done', type: 'done', label: 'Selesai', durationMs, timestamp: now + events.length + 1 });
+  return events;
+}
 
 const WorkspaceMessageList = memo(
   ({
@@ -638,18 +539,12 @@ const WorkspaceMessageList = memo(
 
           return (
             <div key={msg.id} className="space-y-3">
-              {hasSteps && (
-                <ThinkingTimeline
-                  isGenerating={false}
-                  headerLabel={
-                    msg.durationSec
-                      ? `Selesai dalam ${msg.durationSec.toFixed(1)} dtk`
-                      : 'Ringkasan proses'
-                  }
-                  isOpen={isExpanded}
-                  onToggle={() => onToggleProgress(msg.id)}
-                  steps={msg.steps!}
-                  filesCount={filesCount}
+              {(msg.timelineEvents?.length || hasSteps) && (
+                <UnifiedThoughtTimeline
+                  events={msg.timelineEvents?.length ? msg.timelineEvents : studioTimelineEvents(msg.steps!, true, filesCount, (msg.durationSec ?? 0) * 1000)}
+                  summaryText={msg.timelineSummary || (msg.durationSec ? `Selesai dalam ${msg.durationSec.toFixed(1).replace('.', ',')} dtk` : 'Ringkasan proses')}
+                  durationMs={(msg.durationSec ?? 0) * 1000}
+                  isComplete
                   onOpenFiles={onOpenFiles}
                 />
               )}
@@ -1237,34 +1132,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         setConnectionStatus('Membangunkan server Studio (20–30 dtk)...');
       }, 3500);
 
-      const fallbackTimers: number[] = [];
-      const clearFallbackTimers = () => {
-        fallbackTimers.forEach((tid) => window.clearTimeout(tid));
-        fallbackTimers.length = 0;
-      };
-
-      const stageDelays = [1800, 4200, 6800];
-      stageDelays.forEach((delay, offset) => {
-        const targetIdx = offset + 1;
-        if (targetIdx >= contextualLabels.length) return;
-        const tid = window.setTimeout(() => {
-          if (
-            receivedRealSseSteps ||
-            ctrl.signal.aborted ||
-            activeProjectIdRef.current !== runProjectId
-          ) {
-            return;
-          }
-          currentSteps = currentSteps.map((s, idx) => ({
-            ...s,
-            status: idx < targetIdx ? 'done' : idx === targetIdx ? 'active' : 'pending',
-          }));
-          setLiveSteps([...currentSteps]);
-          setConnectionStatus(contextualLabels[targetIdx] || 'Memproses di Studio Agent...');
-        }, delay);
-        fallbackTimers.push(tid);
-      });
-
+      const clearFallbackTimers = () => {};
       const timeoutId = window.setTimeout(() => {
         ctrl.abort(new Error('Batas waktu koneksi server Studio terlampaui.'));
       }, 65000);
@@ -1574,6 +1442,35 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
         if (ctrl.signal.aborted || activeProjectIdRef.current !== runProjectId) return;
 
+        // Validasi output global + tepat 1x perbaikan otomatis sebelum berkas diterapkan.
+        let validationIssues: string[] = [];
+        {
+          const kind = classifyStudioProjectKind(promptText, extractCodeBlocks(finalOutput).map((b) => ({ path: b.suggestedPath, lang: b.lang })));
+          const toFiles = (text: string) => extractCodeBlocks(text).map((b) => ({ path: b.suggestedPath, lang: b.lang, content: b.content }));
+          validationIssues = validateStudioOutput(kind, toFiles(finalOutput));
+          if (validationIssues.length > 0 && !ctrl.signal.aborted) {
+            currentSteps = [...currentSteps.map((x) => ({ ...x, status: 'done' as const })), { label: 'Menemukan output belum lengkap — memperbaiki struktur file...', status: 'active' as const }];
+            setLiveSteps([...currentSteps]);
+            setConnectionStatus('Memperbaiki struktur file...');
+            try {
+              const repair = await requestOmniRouteChatCompletions({
+                messages: [
+                  { role: 'system', content: 'Kamu adalah Studio Engineer NawakAi. Perbaiki output berikut menjadi berkas lengkap siap pakai. Keluarkan hanya blok kode berlabel bahasa yang benar, tanpa placeholder.' },
+                  { role: 'user', content: `Permintaan: ${promptText}\nJenis project: ${kind}\nMasalah validasi: ${validationIssues.join('; ')}\n\nOutput sebelumnya:\n${finalOutput}` },
+                ],
+                temperature: 0.3,
+                signal: ctrl.signal,
+              });
+              if (repair?.replyText && validateStudioOutput(kind, toFiles(repair.replyText)).length < validationIssues.length) {
+                finalOutput = repair.replyText;
+              }
+            } catch { /* perbaikan gagal: lanjut jujur dengan catatan */ }
+            validationIssues = validateStudioOutput(kind, toFiles(finalOutput));
+            currentSteps = currentSteps.map((x) => ({ ...x, status: 'done' as const }));
+            setLiveSteps([...currentSteps]);
+          }
+        }
+        const extractedBlocks = extractCodeBlocks(finalOutput);
         const extractedCount = applyExtractedFiles(finalOutput, promptText);
         const completedSteps: ThinkingStep[] = currentSteps.map((s) => ({
           ...s,
@@ -1596,6 +1493,12 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             timestamp: formatNow(),
             durationSec,
             steps: completedSteps,
+            timelineSummary: extractedCount > 0 ? `Selesai membangun ${extractedCount} berkas` : 'Selesai menyusun hasil Studio',
+            timelineEvents: [
+              ...studioTimelineEvents(completedSteps, false),
+              ...(extractedBlocks.length > 0 ? [{ id: 'studio-files-real', type: 'files' as const, files: extractedBlocks.map((b) => ({ path: b.suggestedPath, action: 'updated' as const, lang: b.lang })), timestamp: Date.now() }] : []),
+              { id: 'studio-done-real', type: 'done' as const, label: validationIssues.length > 0 ? 'Selesai dengan catatan' as const : 'Selesai' as const, durationMs: durationSec * 1000, timestamp: Date.now() + 1 },
+            ],
           },
         ]);
         const previewable = isPreviewIntent(promptText, extractedCount);
@@ -2027,13 +1930,10 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               {/* Real-Time Gemini Borderless Vertical Thinking Timeline */}
               {isGenerating && (
                 <div className="max-w-3xl mx-auto px-4 pb-6">
-                  <ThinkingTimeline
-                    isGenerating
-                    headerLabel={connectionStatus || 'Sedang berpikir'}
-                    isOpen={liveTimelineOpen}
-                    onToggle={() => setLiveTimelineOpen((prev) => !prev)}
-                    steps={liveSteps}
-                    filesCount={project.files.length}
+                  <UnifiedThoughtTimeline
+                    events={studioTimelineEvents(liveSteps, false)}
+                    summaryText={connectionStatus || 'Sedang berpikir'}
+                    defaultExpanded
                     onOpenFiles={() => setFilesDrawerOpen(true)}
                   />
                 </div>

@@ -1855,13 +1855,13 @@ describe('NawakVoice Mockup v14 parity', () => {
 });
 
 describe('NawakVoice v14 Patched (27 WebP Eyes & Pitch Semitones)', () => {
-  it('ships all 27 transparent WebP eye assets in web/public/assets/nawak-eyes/', () => {
+  it('ships all 27 transparent WebP eye assets in web/public/assets/nawakai/eyes/webp-white/', () => {
     assert.equal(NAWAK_EYE_ASSETS.length, 27);
     assert.equal(new Set(NAWAK_EYE_ASSETS).size, 27);
     for (const file of NAWAK_EYE_ASSETS) {
-      const url = new URL(`../../public/assets/nawak-eyes/${file}`, import.meta.url);
+      const url = new URL(`../../public/assets/nawakai/eyes/webp-white/${file}`, import.meta.url);
       assert.equal(existsSync(fileURLToPath(url)), true, `Missing WebP eye asset: ${file}`);
-      assert.equal(nawakEyeUrl(file), `/assets/nawak-eyes/${file}`);
+      assert.equal(nawakEyeUrl(file), `/assets/nawakai/eyes/webp-white/${file}`);
     }
   });
 
