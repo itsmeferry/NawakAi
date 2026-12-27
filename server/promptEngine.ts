@@ -368,6 +368,21 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     is_featured: false,
     is_custom: true,
   },
+  {
+    // Tahap 5 prompts.chat: submode Studio/Web/Android (bukan skill katalog baru).
+    id: 'seed-studio-audit-aksesibilitas',
+    slug: 'nawak-audit-aksesibilitas',
+    act_title: 'Audit Aksesibilitas',
+    pill_label: 'Audit Aksesibilitas',
+    surface: 'STUDIO',
+    category: 'accessibility',
+    prompt_body:
+      'Audit aksesibilitas tampilan web/Android pengguna sebagai submode Studio, mengacu prinsip WCAG: mulai dari platform dan layar yang diperiksa, lalu periksa kontras teks/ikon, urutan dan indikator fokus keyboard, label screen reader/TalkBack pada kontrol dan gambar, target sentuh minimal 48dp, safe-area dan notch, skala font besar, gerak yang menghormati reduced motion, serta state loading/kosong/error yang terumumkan. Laporkan temuan terstruktur: tingkat keparahan, lokasi, bukti, dampak bagi pengguna, perbaikan minimal, dan cara verifikasi ulang; urutkan dari paling berdampak. Pisahkan temuan terbukti dari dugaan bila bahan hanya deskripsi/screenshot, tandai yang belum bisa dipastikan, dan jangan mengklaim lulus WCAG resmi atau sudah diuji di perangkat/screen reader bila belum benar-benar diuji. Tutup dengan ringkasan prioritas perbaikan.',
+    starter_text: 'Audit aksesibilitas tampilan ini: ',
+    icon: 'accessibility',
+    is_featured: false,
+    is_custom: true,
+  },
 ];
 
 function supabaseHeaders(): Record<string, string> {

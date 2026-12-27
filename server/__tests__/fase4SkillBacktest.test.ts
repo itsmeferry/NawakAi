@@ -11,18 +11,18 @@ import {
   runGoldenBacktest,
 } from '../backtestGolden.ts';
 import { candidateFromFailure } from '../backtestCandidates.ts';
-import { heuristicPlan } from '../reasoningEngine.ts';
+import { heuristicPlan, scoreTemplateForQuery } from '../reasoningEngine.ts';
 import { CURATED_SEED_TEMPLATES } from '../promptEngine.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-test('fase 4: 21 permukaan skill/submode, masing-masing 2 kasus golden lulus', () => {
-  assert.equal(SKILL_SURFACES.length, 21);
-  assert.equal(new Set(SKILL_SURFACES.map((s) => s.skillId)).size, 21);
-  assert.equal(SKILL_GOLDEN_CASES.length, 42);
+test('fase 4: 22 permukaan skill/submode, masing-masing 2 kasus golden lulus', () => {
+  assert.equal(SKILL_SURFACES.length, 22);
+  assert.equal(new Set(SKILL_SURFACES.map((s) => s.skillId)).size, 22);
+  assert.equal(SKILL_GOLDEN_CASES.length, 44);
   const report = runGoldenBacktest();
   assert.equal(report.passed, report.total);
-  assert.equal(Object.keys(report.bySkill).length, 21);
+  assert.equal(Object.keys(report.bySkill).length, 22);
   for (const surface of SKILL_SURFACES) {
     const bucket = report.bySkill[surface.skillId];
     assert.ok(bucket, surface.skillId);
@@ -56,7 +56,7 @@ test('fase 4: regresi per skill terdeteksi dari baseline', () => {
   const baseline = JSON.parse(
     fs.readFileSync(path.join(repoRoot, 'server/backtest-baseline.json'), 'utf8')
   );
-  assert.equal(Object.keys(baseline.bySkill).length, 21);
+  assert.equal(Object.keys(baseline.bySkill).length, 22);
   assert.equal(compareToBaseline(report, baseline).regressed, false);
   const dropped = {
     ...report,
@@ -97,8 +97,19 @@ test('fase 4: routing natural skill yang dulu jatuh ke chat', () => {
   assert.equal(heuristicPlan({ prompt: 'validasi ide bisnis kedai kopi dekat kampus' }).intent, 'research');
   assert.equal(heuristicPlan({ prompt: 'peluang usaha laundry kiloan di Malang' }).intent, 'research');
   assert.equal(heuristicPlan({ prompt: '@RisetWeb validasi ide bisnis kedai kopi' }).intent, 'research');
+  // Tahap 5: submode Audit Aksesibilitas masuk Studio, bukan chat/canvas.
+  assert.equal(heuristicPlan({ prompt: 'audit aksesibilitas website toko online ini' }).intent, 'studio');
+  assert.equal(heuristicPlan({ prompt: 'cek aksesibilitas aplikasi android saya' }).intent, 'studio');
+  assert.equal(heuristicPlan({ prompt: '@StudioBuilder audit aksesibilitas halaman login' }).intent, 'studio');
   // Chat ringan tidak ikut terseret.
   assert.equal(heuristicPlan({ prompt: 'Halo apa kabar' }).intent, 'chat');
+  // Template audit aksesibilitas menang atas audit kode generik.
+  const bySlug = new Map(CURATED_SEED_TEMPLATES.map((t) => [t.slug, t]));
+  const q = 'audit aksesibilitas website toko online ini';
+  assert.ok(
+    scoreTemplateForQuery(bySlug.get('nawak-audit-aksesibilitas')!, q, 'studio') >
+      scoreTemplateForQuery(bySlug.get('nawak-audit-kode')!, q, 'studio')
+  );
 });
 
 test('fase 4 eksplisit: 10 @skill + Images/Video/Voice tercakup', () => {
