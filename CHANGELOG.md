@@ -7,16 +7,23 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.12.2--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.2-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.12.3--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.3-rc" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0122-rc--2026-12-27-build-135"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.2-rc)" height="30" /></a>
+  <a href="#0123-rc--2026-12-27-build-136"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.3-rc)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
+
+---
+
+## [0.12.3-rc] · 2026-12-27 (Build 136)
+
+### Ikon mata timeline 18px
+- Header timeline NawakNgobrol dan NawakStudio kini memakai **ikon mata SVG 18px** dengan **12 ekspresi dinamis** (intent, thought, search, file, code, creative, voice, validate, repair, greeting, done, error) yang dipilih otomatis dari teks langkah, status, dan mode; garis vertikal sejajar tepat di tengah mata, animasi GPU halus, warna mengikuti mode gelap/terang, dan reduced-motion didukung. Titik status, antrean reveal satu-satu, dan node anti-duplikat tetap dipertahankan.
 
 ---
 
