@@ -20,3 +20,17 @@ capacitor-cordova-android-plugins/
 
 # Generated automated backtest reports
 docs/reports/
+
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+*.log
+.vite/
+*.tsbuildinfo
+test-results/
+
+# Editor / OS temp
+.idea/
+.vscode/
+*.bak

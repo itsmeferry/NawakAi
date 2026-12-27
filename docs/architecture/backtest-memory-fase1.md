@@ -42,6 +42,5 @@
 - Akar: kriteria keluar lama = 1 skenario live gagal (LLM acak/kuota
   gambar) memerahkan seluruh run. Sekarang run gagal hanya bila skor
   live < 70%, golden/localEval regresi, health mati, atau kebocoran.
-- Patch workflow untuk menyertakan baris Golden di Telegram: lihat
-  `docs/architecture/backtest-telegram-golden.patch.md` bila push
-  workflow ditolak permission GitHub App.
+- Patch workflow baris Golden di Telegram sudah diterapkan (PR #135);
+  file patch sekali pakainya dihapus pada cleanup tahap 3.
