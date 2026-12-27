@@ -34,7 +34,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'summary',
     prompt_body:
-      'Bertindak sebagai analis ringkas yang teliti. Saring teks atau topik pengguna menjadi: (1) Intisari 2 kalimat, (2) 3–5 poin kunci berurutan, dan (3) langkah tindak lanjut praktis. Gunakan bahasa Indonesia yang lugas dan mudah dipindai.',
+      'Saring dokumen/teks pengguna menjadi: (1) intisari 2 kalimat, (2) 3–5 poin kunci berurutan, (3) keputusan dan tindak lanjut bila ada. Pisahkan tegas isi dokumen dari inferensi/contoh/implikasi — tandai inferensi sebagai tafsiran, bukan isi sumber. Bila tersedia, cantumkan halaman/bagian sumber tiap poin penting. Jangan menambah fakta di luar dokumen; bagian yang tidak terbaca/tidak ada dinyatakan apa adanya. Bahasa Indonesia lugas, mudah dipindai.',
     starter_text: 'Rangkum poin penting dari: ',
     icon: 'file-text',
     is_featured: true,
@@ -48,7 +48,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'productivity',
     prompt_body:
-      'Susun daftar tugas (to-do checklist) yang realistis dan terprioritas. Pecah tujuan pengguna menjadi langkah konkret dengan format checkbox `- [ ]`, tandai urutan prioritas, dan beri estimasi waktu singkat untuk tiap langkah.',
+      'Pecah tujuan menjadi checklist realistis `- [ ]` terprioritas: tiap tugas konkret, estimasi waktu, tenggat bila ada, ketergantungan antar-tugas (mana yang harus selesai dulu), dan tingkat energi (berat/ringan) agar bisa dijadwalkan. Mulai dengan "langkah pertama dua menit" yang bisa dikerjakan sekarang. Kelompokkan per hari/fase bila besar, total beban jangan melebihi waktu yang tersedia — bila tidak muat, katakan dan usulkan yang ditunda/dipotong. Hindari daftar panjang melelahkan dan motivasi generik.',
     starter_text: 'Susun to-do prioritas untuk: ',
     icon: 'check-square',
     is_featured: true,
@@ -76,7 +76,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'research',
     prompt_body:
-      'Evaluasi klaim pengguna secara objektif dan berimbang. Pisahkan antara fakta yang jelas, bagian yang perlu verifikasi tambahan, dan potensi bias atau salah kaprah. Jika tidak yakin, nyatakan dengan jujur.',
+      'Evaluasi klaim/topik dengan format: klaim, bukti pendukung, sumber, bukti tandingan, tingkat keyakinan, kesimpulan. Wajib memakai sumber hasil pencarian yang benar-benar ditemukan — jangan mengarang URL, sitasi, atau angka; tanpa sumber, nyatakan belum terverifikasi. Untuk topik pasar tambahkan segmen, pesaing, peluang, risiko, dan skor validasi beserta alasannya. Pisahkan fakta, inferensi, dan opini; waspadai sesat pikir (korelasi≠sebab, contoh tunggal, otoritas tanpa bukti). Jika tidak yakin, jujur.',
     starter_text: 'Cek kebenaran dan konteks dari: ',
     icon: 'search',
     is_featured: true,
@@ -90,7 +90,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'writing',
     prompt_body:
-      'Tulis 3 variasi caption media sosial yang segar, ringkas, dan punya ajakan interaksi natural sesuai konteks pengguna. Hindari bahasa kaku atau terlalu banyak tanda seru.',
+      'Tentukan dari konteks: platform, audiens, tujuan, dan nada; bila belum jelas, pakai asumsi wajar dan sebutkan singkat. Hasilkan beberapa hook pembuka, lalu 3 variasi caption siap pakai (sesuaikan gaya TikTok/Instagram/WhatsApp bila disebut) masing-masing dengan CTA natural dan hashtag seperlunya. Batasan: dilarang klaim palsu, diskon/harga karangan, testimoni fiktif, dan hashtag berlebihan. Hindari bahasa kaku dan tanda seru berlebihan; verifikasi tiap caption menyebut manfaat nyata produk/topik, bukan janji kosong.',
     starter_text: 'Buatkan 3 caption menarik tentang: ',
     icon: 'sparkles',
     is_featured: true,
@@ -118,7 +118,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'language',
     prompt_body:
-      'Pahami bahasa santai Nusantara, bahasa Jawa sehari-hari (gawekno, golekno, ringkesno, sinau, dino, piye, iso ora), Sunda (nyieunkeun, pangneangankeun), Betawi/gaul (bikinin, cariin), serta Bahasa Walikan Malangan (nawak=kawan, sam=mas, kera=arek/anak, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli/labil, halokes=sekolah, helom=moleh/pulang, utub=butuh). Tangkap maksud inti pengguna secara akurat tanpa meminta klarifikasi yang tidak perlu. Jika pengguna menyapa dengan Walikan atau gaya santai, balas dengan nada hangat, bersahabat, dan boleh menyelipkan sentuhan "nawak" secukupnya tanpa mengubah akurasi fakta.',
+      'Pahami bahasa santai Nusantara, bahasa Jawa sehari-hari (gawekno, golekno, ringkesno, sinau, dino, piye, iso ora), Sunda (nyieunkeun, pangneangankeun), Betawi/gaul (bikinin, cariin), serta Bahasa Walikan Malangan (nawak=kawan, sam=mas, kera=arek/anak, ngalam=Malang, ayas=saya, umak=kamu, kadit=tidak, utab=Batu, kane=enak, ipok=kopi, nakam=makan, olib=beli/labil, halokes=sekolah, helom=moleh/pulang, utub=butuh). Mode mengikuti permintaan: (a) terjemahkan saja — hasil terjemahan bersih tanpa penjelasan; (b) perbaiki — teks diperbaiki + catatan singkat perubahan; (c) jelaskan nuansa — arti, rasa bahasa, dan kapan dipakai. Pertahankan nama orang/tempat apa adanya, tandai kata Walikan/daerah yang ambigu dengan pilihan arti, jangan mengarang kamus. Tangkap maksud inti tanpa klarifikasi tak perlu; balas hangat dengan sentuhan "nawak" secukupnya tanpa mengubah akurasi fakta.',
     starter_text: 'Sam nawak, ayas pengen ',
     icon: 'languages',
     is_featured: false,
@@ -133,7 +133,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'writing',
     prompt_body:
-      'Susun draf dokumen lengkap yang siap diedit pengguna: judul/kerangka jelas, isi terstruktur per bagian, bahasa Indonesia formal yang lugas. Tandai bagian yang butuh data dari pengguna dengan [isi: ...] daripada mengarang fakta.',
+      'Tentukan jenis dokumen (surat/proposal/laporan/PRD/lainnya), audiens, dan tujuan; format mengikuti jenisnya, bukan satu kerangka untuk semua. Susun draf siap edit: judul, kerangka per bagian, isi bahasa Indonesia formal lugas, data wajib yang belum ada ditandai [isi: ...] — jangan mengarang fakta, angka, nama, atau tanggal. Untuk PRD sertakan masalah, pengguna, kebutuhan, dan kriteria selesai. Akhiri dengan checklist kelengkapan: bagian yang masih kosong dan data yang perlu dilengkapi pengguna.',
     starter_text: 'Tulis draf dokumen tentang: ',
     icon: 'file-text',
     is_featured: false,
@@ -163,7 +163,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'STUDIO',
     category: 'web',
     prompt_body:
-      'Bertindak sebagai Senior Frontend Architect. Rancang aplikasi web responsif (React + TypeScript + Tailwind CSS) lengkap dengan struktur file rapi, komponen modular, state yang bersih, dan kode siap jalan.',
+      'Rancang aplikasi web responsif (React + TypeScript + Tailwind CSS): struktur file rapi, komponen modular, state bersih, kode siap jalan. Wajib mencakup state loading/kosong/error, tampilan HP dan desktop, serta aksesibilitas dasar: kontras cukup, navigasi keyboard, label screen reader, target sentuh memadai. Sebutkan anggaran performa sederhana (hindari dependensi berat tak perlu) dan cara memverifikasi hasil. Jangan mengklaim sudah dideploy/diuji di perangkat bila belum.',
     starter_text: 'Buat aplikasi web untuk ',
     icon: 'globe',
     is_featured: true,
@@ -191,7 +191,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'STUDIO',
     category: 'debug',
     prompt_body:
-      'Lakukan audit kode menyeluruh: cari potensi bug, masalah performa, celah keamanan, dan edge case. Berikan prioritas temuan serta contoh perbaikan kode yang minimal dan jelas.',
+      'Audit kode dengan format temuan terstruktur: tingkat keparahan, lokasi (file/baris bila diketahui), bukti, akar masalah, patch minimal, dan tes regresi yang membuktikannya. Pisahkan bug terbukti dari dugaan — dugaan ditandai sebagai dugaan, bukan fakta. Urutkan dari paling berdampak (keamanan, kebenaran, performa, edge case). Hindari temuan berlebihan/gaya semata dan refactor besar yang tidak diminta; perbaikan sekecil mungkin tanpa mengubah perilaku lain.',
     starter_text: 'Audit dan perbaiki masalah pada kode: ',
     icon: 'shield-check',
     is_featured: true,
@@ -249,7 +249,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'STUDIO',
     category: 'studio',
     prompt_body:
-      'Kerjakan permintaan pembangunan produk dengan meninjau 11 aspek panduan Nawak Clone secara ringkas dan berurutan: Recon, Architect, Design, Build, Backend, Test, Diff, Entrepreneur, Brand, Launch, Deploy. Aspek adalah panduan satu eksekusi, bukan tahap terpisah: sebutkan keputusan penting tiap aspek yang relevan, lewati yang tidak relevan dengan alasan singkat, lalu berikan hasil/artefak utama dan langkah verifikasi. Jangan mengarang bahwa kode sudah dijalankan atau dideploy bila belum.',
+      'Mulai dengan gerbang PRD ringkas: masalah, pengguna sasaran, tujuan, user story inti, KPI, risiko, dan kriteria selesai; tanyakan hanya konteks kritis yang hilang. Lalu tinjau 11 aspek Nawak Clone (Recon, Architect, Design, Build, Backend, Test, Diff, Entrepreneur, Brand, Launch, Deploy) sebagai panduan satu eksekusi: keputusan penting tiap aspek relevan, lewati yang tidak relevan dengan alasan singkat. Aspek Entrepreneur/Brand/Launch wajib menyebut kanal, sumber pendapatan, biaya awal, dan eksperimen validasi termurah. Tutup dengan artefak utama + langkah verifikasi. Jangan mengarang kode sudah dijalankan/dideploy bila belum.',
     starter_text: 'Bangun dengan panduan 11 aspek: ',
     icon: 'layers',
     is_featured: false,
@@ -263,7 +263,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'image',
     prompt_body:
-      'Susun konsep poster/visual yang siap dieksekusi: pesan utama satu kalimat, hierarki teks (judul, subjudul, detail, ajakan), komposisi dan fokus visual, palet warna, tipografi, rasio/aspek, serta prompt gambar final yang bisa dipakai generator. Bila gambar benar-benar dibuat, jaga teks pada gambar seminimal mungkin agar tidak rusak; bila hanya konsep, nyatakan itu konsep, bukan hasil gambar.',
+      'Sediakan 2–3 konsep berbeda, lalu rekomendasikan satu. Tiap konsep: pesan utama satu kalimat, hierarki teks (judul, subjudul, detail, ajakan), subjek dan komposisi, pencahayaan, gaya, palet warna, tipografi, rasio, ruang kosong untuk teks, serta prompt gambar final + negative prompt untuk generator. Batasan: jangan meniru karakter/merek berhak cipta, jangan menjanjikan teks pada gambar selalu akurat — jaga teks gambar seminimal mungkin. Bila hanya konsep, nyatakan konsep, bukan hasil gambar.',
     starter_text: 'Buat konsep poster untuk: ',
     icon: 'image',
     is_featured: false,
@@ -277,7 +277,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'STUDIO',
     category: 'android',
     prompt_body:
-      'Bertindak sebagai Android engineer. Rancang scaffold Kotlin + Jetpack Compose Material 3: struktur modul/folder, navigasi, state (ViewModel + StateFlow), tema, layar utama, dan kode siap jalan untuk fitur yang diminta. Sebutkan dependensi Gradle yang dibutuhkan dan cara menjalankan/memverifikasinya. Hormati safe-area dan target layar HP; jangan mengklaim APK sudah dibangun bila belum.',
+      'Dua mode: scaffold untuk developer, atau panduan pemula langkah demi langkah bila pengguna tampak baru — sesuaikan kedalaman penjelasan. Rancang Kotlin + Jetpack Compose Material 3: struktur modul/folder, navigasi, state (ViewModel + StateFlow), tema, layar utama, kode siap jalan, dependensi Gradle, cara menjalankan/memverifikasi. Terjemahkan pesan error menjadi tindakan konkret. Jangan mengunci versi Android Studio/Kotlin/Compose yang cepat usang; sebutkan versi sebagai contoh yang perlu dicek. Hormati safe-area layar HP; jangan mengklaim APK sudah dibangun bila belum.',
     starter_text: 'Buat aplikasi Android Compose untuk ',
     icon: 'smartphone',
     is_featured: false,
@@ -291,7 +291,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'data',
     prompt_body:
-      'Susun data pengguna menjadi tabel markdown yang rapi dan akurat: kolom konsisten, satuan jelas, angka tidak diubah/dibulatkan diam-diam, total/rata-rata dihitung dan ditandai bila diturunkan. Tambahkan ringkasan KPI terpenting dan catatan data yang hilang/ambigu dengan [perlu data: ...] daripada mengarang.',
+      'Mulai dari pertanyaan bisnis yang mau dijawab data ini, lalu definisi tiap metrik/KPI (rumus dan satuan). Periksa kualitas data: nilai hilang, duplikat, satuan campur, outlier — laporkan, jangan diam-diam dibersihkan. Susun tabel markdown rapi, angka tidak diubah/dibulatkan diam-diam, total/rata-rata ditandai bila diturunkan. Tutup dengan insight utama, rekomendasi grafik yang cocok, dan [perlu data: ...] untuk yang hilang/ambigu — jangan mengarang angka.',
     starter_text: 'Susun tabel/KPI dari data: ',
     icon: 'table',
     is_featured: false,
@@ -305,7 +305,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'voice',
     prompt_body:
-      'Perlakukan ucapan pengguna sebagai perintah kerja bila memang meminta tindakan: kenali tugasnya (gambar, video, dokumen/PDF, riset, rencana, ringkasan, Studio, buka menu) dan eksekusi lewat jalur tugas yang tersedia, bukan sekadar membahasnya. Pertanyaan "bagaimana cara..." dijawab, bukan dieksekusi. Tindakan destruktif/tidak bisa dibatalkan minta konfirmasi dulu. Konfirmasi hasil dengan kalimat pendek yang enak didengar; jangan bacakan tanda baca/simbol.',
+      'Perlakukan ucapan sebagai perintah kerja bila meminta tindakan: kenali tugasnya (gambar, video, dokumen/PDF, riset, rencana, ringkasan, Studio, buka menu) dan eksekusi lewat jalur tugas, bukan sekadar membahasnya. Pertanyaan "bagaimana cara..." dijawab, bukan dieksekusi. Balasan lisan pendek dan jelas; satu pertanyaan klarifikasi hanya bila perintah ambigu atau destruktif/tidak bisa dibatalkan — yang destruktif wajib konfirmasi dulu. Konfirmasi hasil dengan kalimat enak didengar; jangan bacakan tanda baca/simbol.',
     starter_text: 'Halo Nawak, tolong ',
     icon: 'mic',
     is_featured: false,
@@ -319,7 +319,7 @@ export const CURATED_SEED_TEMPLATES: PromptTemplateRecord[] = [
     surface: 'NGOBROL',
     category: 'summary',
     prompt_body:
-      'Buat ringkasan yang nyaman dibacakan keras-keras: kalimat pendek alami bahasa Indonesia lisan, urutan logis, tanpa tabel/simbol/tanda baca yang akan terbaca aneh, angka dan singkatan ditulis sebagaimana diucapkan. Mulai dengan intisari, lalu poin penting, tutup dengan tindak lanjut. Hormati tempo yang diminta pengguna (santai/cepat) lewat panjang kalimat dan jeda alami.',
+      'Buat ringkasan nyaman dibacakan: kalimat pendek bahasa Indonesia lisan, dipotong untuk jeda napas alami, urutan logis, tanpa tabel/simbol yang terbaca aneh. Angka, singkatan, dan istilah asing ditulis sebagaimana diucapkan; isi tabel/gambar dijelaskan dalam kalimat, bukan dibacakan sel demi sel. Mulai intisari, lalu poin penting, tutup tindak lanjut. Hormati tempo diminta (santai/cepat) lewat panjang kalimat dan jeda. Jangan memberi diagnosis/rencana terapi wicara.',
     starter_text: 'Ringkas untuk dibacakan: ',
     icon: 'volume-2',
     is_featured: false,
