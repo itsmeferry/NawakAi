@@ -7,18 +7,23 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.12.0-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.0" />
+  <img src="https://img.shields.io/badge/VERSION-v0.12.1-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.1" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0120--2026-12-27-build-138"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.0)" height="30" /></a>
+  <a href="#0121--2026-12-27-build-139"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.1)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
+
+## [0.12.1] · 2026-12-27 (Build 139)
+
+### Perbaikan
+- Updater kini mengenali rilis stable satu siklus lebih baru dari RC terakhirnya, sehingga transisi RC ke stable terdeteksi sebagai update.
 
 ## [0.12.0] · 2026-12-27 (Build 138)
 
