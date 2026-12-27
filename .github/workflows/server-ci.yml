@@ -5,6 +5,7 @@ on:
     branches:
       - main
     paths:
+      - "server.ts"
       - "server/**"
       - "web/package.json"
       - "web/package-lock.json"
@@ -13,6 +14,7 @@ on:
     branches:
       - main
     paths:
+      - "server.ts"
       - "server/**"
       - "web/package.json"
       - "web/package-lock.json"
