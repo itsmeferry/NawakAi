@@ -53,11 +53,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { PersonalizationView } from './theme/PersonalizationView';
 import { APP_CURRENT_VERSION } from '../services/intentRouter';
 import {
-  getDefaultOmniRouteBaseUrl,
-  testOmniRouteConnection,
-  type OmniRouteHealthResult,
-} from '../services/omnirouteService';
-import {
   bffClient,
   hasBffAuthSession,
   type MemoryStatus,
@@ -284,7 +279,7 @@ export const SettingsView: React.FC = () => {
   const [bugCategory, setBugCategory] = useState('UI / Tampilan');
   const [feedbackText, setFeedbackText] = useState('');
   const [isTestingOmni, setIsTestingOmni] = useState(false);
-  const [omniTestResult, setOmniTestResult] = useState<OmniRouteHealthResult | null>(null);
+  const [omniTestResult, setOmniTestResult] = useState<{ status: 'connected' | 'fallback' | 'failed'; message: string } | null>(null);
   const [settingsSearchMode, setSettingsSearchMode] = useState(false);
   const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
   const [memoryEligible, setMemoryEligible] = useState<boolean>(() => hasBffAuthSession());
@@ -1918,7 +1913,11 @@ export const SettingsView: React.FC = () => {
         void triggerHapticLight(reducedMotion);
         setIsTestingOmni(true);
         try {
-          const res = await testOmniRouteConnection(getDefaultOmniRouteBaseUrl(), '');
+          const started = Date.now();
+          const health = await bffClient.checkHealth().catch(() => null);
+          const res = health?.ok
+            ? { status: 'connected' as const, message: `BFF NawakAgent terhubung (${Date.now() - started} ms).` }
+            : { status: 'failed' as const, message: 'BFF NawakAgent belum terjangkau. Coba lagi sebentar.' };
           setOmniTestResult(res);
           flashInlineStatus(res.message);
         } finally {

@@ -6,6 +6,7 @@ import type {
   RoutingResult,
 } from '../types/nawakai';
 import { isAmbiguousComplexPrompt, smartMemoryEnabled } from './smartAgent';
+import { resolveAgentRoute, type AgentRouteMeta } from './agentRoute';
 
 export type ExecutionMode = 'fast_agent' | 'thinking_agent' | 'agentic_full';
 export type InputChannel = 'chat' | 'voice' | 'studio';
@@ -32,6 +33,7 @@ export interface BffDispatchPayload {
   intent?: 'canvas' | 'learning';
   activeAgents: NawakAgentRole[];
   requiresApproval: boolean;
+  route: AgentRouteMeta;
   stream: true;
   options: {
     useMemory: boolean;
@@ -444,6 +446,12 @@ export function buildBffDispatchPayload(
     prompt: input.text.trim(),
     activeAgents: route.activeAgents,
     requiresApproval: route.requiresApproval,
+    route: resolveAgentRoute({
+      surface: input.originSurface,
+      tier: route.executionMode,
+      toolMode: input.toolMode,
+      branch: route.destination === 'STUDIO' ? 'studio' : undefined,
+    }),
     stream: true,
     options: {
       useMemory,
@@ -480,6 +488,8 @@ export interface NgobrolDispatchDecision {
   route: 'orchestrator_thinking' | 'chat';
   executionMode: ExecutionMode;
   reason: string;
+  destination: RoutingDestination;
+  requiresApproval: boolean;
   payload?: BffDispatchPayload;
 }
 
@@ -523,7 +533,9 @@ export function decideNgobrolDispatch(params: {
   if (params.toolMode && params.toolMode !== 'canvas' && params.toolMode !== 'learning') {
     return {
       route: 'chat',
-      executionMode: 'fast_agent',
+      executionMode: params.toolMode === 'studio' ? 'agentic_full' : 'fast_agent',
+      destination: params.toolMode === 'studio' ? 'STUDIO' : 'NGOBROL',
+      requiresApproval: routeIntent({ text: params.prompt, originSurface: 'Ngobrol', attachments: params.attachments }).requiresApproval,
       reason: `Mode tool ${params.toolMode} tetap jalur khusus yang sudah ada.`,
     };
   }
@@ -531,6 +543,8 @@ export function decideNgobrolDispatch(params: {
     return {
       route: 'chat',
       executionMode: 'agentic_full',
+      destination: 'STUDIO',
+      requiresApproval: routeIntent({ text: params.prompt, originSurface: 'Ngobrol', attachments: params.attachments }).requiresApproval,
       reason: 'Lampiran kode tetap jalur Studio/eskalasi yang sudah ada.',
     };
   }
@@ -538,6 +552,8 @@ export function decideNgobrolDispatch(params: {
     return {
       route: 'chat',
       executionMode: 'fast_agent',
+      destination: 'NGOBROL',
+      requiresApproval: false,
       reason: 'Permintaan generasi media tetap jalur gambar/video yang sudah ada.',
     };
   }
@@ -566,6 +582,8 @@ export function decideNgobrolDispatch(params: {
     return {
       route: 'orchestrator_thinking',
       executionMode: 'thinking_agent',
+      destination: route.destination,
+      requiresApproval: route.requiresApproval,
       reason: `Intent ${canvasLearning} diarahkan ke orchestrator BFF Mode Berpikir.`,
       payload,
     };
@@ -574,6 +592,8 @@ export function decideNgobrolDispatch(params: {
     return {
       route: 'orchestrator_thinking',
       executionMode: 'thinking_agent',
+      destination: route.destination,
+      requiresApproval: route.requiresApproval,
       reason: 'Prompt Ngobrol berisyarat Mode Berpikir diarahkan ke orchestrator BFF.',
       payload: buildBffDispatchPayload(input, route),
     };
@@ -581,6 +601,8 @@ export function decideNgobrolDispatch(params: {
   return {
     route: 'chat',
     executionMode: route.executionMode,
+    destination: route.destination,
+    requiresApproval: route.requiresApproval,
     reason: 'Chat ringan atau tujuan non-Ngobrol tetap jalur chat yang sudah ada.',
   };
 }

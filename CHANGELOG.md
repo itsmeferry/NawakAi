@@ -23,7 +23,9 @@
 ## [Belum Rilis]
 
 ### NawakAgent
-- Menu **Tugas & Agen** menjadi **NawakAgent**: satu kesatuan Cepat/Berpikir/Agentik, tugas lahir otomatis dari Ngobrol kompleks/@skill/tool, Studio, dan Voice (sapaan ringan tidak dibuatkan tugas), status mengikuti event nyata, data contoh dan timer simulasi clone dihapus, aksi Setujui/Ulang/Batal benar-benar menjalankan/menghentikan eksekusi.
+- Menu **Tugas & Agen** menjadi **NawakAgent**: satu kesatuan Tier 1 Cepat/Tier 2 Berpikir/Tier 3 Agentik, tugas lahir otomatis dari Ngobrol kompleks/@skill/tool, Studio, dan Voice (sapaan ringan tidak dibuatkan tugas), status mengikuti event nyata, data contoh dan timer simulasi clone dihapus, aksi Setujui/Ulang/Batal benar-benar menjalankan/menghentikan eksekusi.
+- Gerbang persetujuan Studio kini tidak bisa dilewati autorun/manual/regenerate; destination Studio dari routing/planner benar-benar menjadi handoff proyek, Tier tugas/timeline/hasil sinkron, stream Studio/Voice memakai helper BFF ber-auth, dan kode direct OmniRoute/health lama dihapus (health Settings lewat BFF).
+- Route satu pintu sesuai poster workflow: Ngobrol/Studio/Voice masuk NawakAgent lalu semua eksekusi lewat BFF sebelum bercabang ke Agentic Loop, NawakImage, NawakVideo blueprint/adapter, riset, dan dokumen; metadata route yang sama dipakai klien/server dan label UI, fallback eksekusi langsung di luar BFF pada Studio/Voice dihapus.
 
 ---
 

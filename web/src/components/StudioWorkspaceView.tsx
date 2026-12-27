@@ -36,9 +36,9 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../state/AppContext';
-import { DEFAULT_NATIVE_BFF_URL, getBffBaseUrl } from '../services/bffClient';
-import { requestOmniRouteChatCompletions } from '../services/omnirouteService';
+import { bffClient, DEFAULT_NATIVE_BFF_URL, fetchBffStream, getBffBaseUrl } from '../services/bffClient';
 import { buildBffDispatchPayload, routeIntent } from '../services/intentRouter';
+import { isApprovalBlocked } from '../services/agentTasks';
 import type { StudioProject } from '../types/nawakai';
 import { SPEECH_LOCALES } from '../utils/i18n';
 import { triggerHapticLight } from '../utils/nativeBridge';
@@ -1094,9 +1094,49 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
 
       // Tugas NawakAgent: pakai tugas proyek yang masih antre (autorun/
       // approve/retry), selain itu buat tugas baru untuk edit ini.
+      const routingInput = {
+        text: promptText,
+        originSurface: 'Studio' as const,
+        forcedMode: 'STUDIO' as const,
+        channel: 'studio' as const,
+        memoryOptIn: settings.memoryOptIn ?? false,
+        personalIntelligence: settings.personalIntelligence,
+      };
+      const route = routeIntent(routingInput);
+      const dispatchPayload = buildBffDispatchPayload(routingInput, route);
       const linkedTask = project.linkedTaskId
         ? tasksRef.current.find((t) => t.id === project.linkedTaskId)
         : undefined;
+      const existingTask = existingTaskId
+        ? tasksRef.current.find((t) => t.id === existingTaskId)
+        : undefined;
+      const approvedRun = Boolean(existingTask && !isApprovalBlocked(existingTask));
+      if (route.requiresApproval && !approvedRun) {
+        const waitingTaskId =
+          linkedTask && isApprovalBlocked(linkedTask)
+            ? linkedTask.id
+            : startAgentTask({
+                title: promptText.replace(/\s+/g, ' ').slice(0, 44) || project.name,
+                prompt: promptText,
+                originSurface: 'Studio',
+                destination: 'STUDIO',
+                executionMode: 'agentic_full',
+                projectId: runProjectId,
+                requiresApproval: true,
+                approvalReason: route.approvalReason,
+              });
+        reportAgentTaskEvent(waitingTaskId, {
+          status: 'Waiting for approval',
+          stage: 'Intent Analyst',
+          action: route.approvalReason || 'Menunggu persetujuan sebelum NawakAgent menjalankan Studio.',
+          executionMode: 'agentic_full',
+          projectId: runProjectId,
+          requiresApproval: true,
+          approvalReason: route.approvalReason,
+        });
+        onToast('Tugas Studio menunggu persetujuan di NawakAgent.');
+        return;
+      }
       const agentTaskId =
         existingTaskId ??
         (linkedTask && (linkedTask.status === 'Queued' || linkedTask.status === 'Planning')
@@ -1117,17 +1157,6 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         executionMode: 'agentic_full',
         projectId: runProjectId,
       });
-
-      const routingInput = {
-        text: promptText,
-        originSurface: 'Studio' as const,
-        forcedMode: 'STUDIO' as const,
-        channel: 'studio' as const,
-        memoryOptIn: settings.memoryOptIn ?? false,
-        personalIntelligence: settings.personalIntelligence,
-      };
-      const route = routeIntent(routingInput);
-      const dispatchPayload = buildBffDispatchPayload(routingInput, route);
 
       // Multi-turn history + locked active project code for incremental edits
       const currentProjectSnapshot = projectRef.current;
@@ -1193,6 +1222,14 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             reqCtrl.abort(new Error('TIMEOUT_45S'));
           }, 45000);
           try {
+            if (url === `${getBffBaseUrl()}/orchestrator/stream`) {
+              return await fetchBffStream('/orchestrator/stream', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+                body,
+                signal: reqCtrl.signal,
+              });
+            }
             return await fetch(url, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1216,6 +1253,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           activeAgents: dispatchPayload.activeAgents,
           options: dispatchPayload.options,
           requiresApproval: dispatchPayload.requiresApproval,
+          route: dispatchPayload.route,
         });
 
         let streamRes: Response | null = null;
@@ -1336,6 +1374,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           activeAgents: dispatchPayload.activeAgents,
           options: dispatchPayload.options,
           requiresApproval: dispatchPayload.requiresApproval,
+          route: dispatchPayload.route,
         });
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
@@ -1395,109 +1434,13 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
           }
         }
 
-        // Direct public Railway OmniRoute fallback (critical on Capacitor Android APK when BFF sleeps/unavailable)
-        if (!finalOutput.trim()) {
-          setConnectionStatus('Menghubungkan ke Studio AI...');
-          const studioSystemInstruction =
-            studioEditIntent === 'MODIFY_EXISTING'
-              ? 'Kamu adalah Studio Engineer NawakAi spesialis edit inkremental. WAJIB pertahankan 100% nama brand, palet warna, tema, tipografi, menu, harga, dan fitur lama pada existingCode. Hanya ubah/tambahkan bagian yang diminta user. Dilarang mengganti dengan template generik seperti NawakStudio.'
-              : 'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.';
-          try {
-            const directRes = await requestOmniRouteChatCompletions({
-              messages: [
-                { role: 'system', content: studioSystemInstruction },
-                ...conversationHistory.map((h) => ({ role: h.role, content: h.content })),
-                { role: 'user', content: incrementalPrompt },
-              ],
-              temperature: 0.35,
-              signal: ctrl.signal,
-            });
-            if (directRes?.replyText) {
-              finalOutput = directRes.replyText;
-            }
-          } catch (directErr) {
-            if ((directErr as Error).name === 'AbortError' && ctrl.signal.aborted) {
-              throw directErr;
-            }
-          }
-        }
-
-        // Secondary web fallback only when non-native and previous routes returned empty (45s + 1x retry)
-        const isNativePlatform =
-          typeof Capacitor !== 'undefined' &&
-          typeof Capacitor.isNativePlatform === 'function' &&
-          Capacitor.isNativePlatform();
-        if (!finalOutput.trim() && !isNativePlatform) {
-          for (let attempt = 0; attempt < 2; attempt += 1) {
-            const geminiCtrl = new AbortController();
-            const onExternalAbort = () => geminiCtrl.abort(ctrl.signal.reason);
-            if (ctrl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-            ctrl.signal.addEventListener('abort', onExternalAbort, { once: true });
-            const geminiTimer = window.setTimeout(() => {
-              geminiCtrl.abort(new Error('TIMEOUT_45S'));
-            }, 45000);
-            try {
-              const proxyRes = await fetch('/api/gemini/stream', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  prompt: incrementalPrompt,
-                  history: conversationHistory,
-                  systemInstruction:
-                    studioEditIntent === 'MODIFY_EXISTING'
-                      ? 'Kamu adalah Studio Engineer NawakAi spesialis edit inkremental. Pertahankan 100% brand, palet warna, tema, menu, dan fitur lama. Hanya ubah bagian yang diminta user.'
-                      : 'Kamu adalah Studio Engineer NawakAi. Jangan pernah menyebut istilah internal backend.',
-                }),
-                signal: geminiCtrl.signal,
-              });
-              if ((proxyRes.status === 502 || proxyRes.status === 503 || proxyRes.status === 504) && attempt === 0) {
-                await new Promise((r) => window.setTimeout(r, 900));
-                continue;
-              }
-              if (proxyRes.ok && proxyRes.body) {
-                const reader = proxyRes.body.getReader();
-                const decoder = new TextDecoder();
-                let acc = '';
-                while (true) {
-                  const { value, done } = await reader.read();
-                  if (done) break;
-                  const chunk = decoder.decode(value, { stream: true });
-                  for (const line of chunk.split('\n')) {
-                    if (line.startsWith('data:')) {
-                      const raw = line.slice(5).trim();
-                      if (raw === '[DONE]') continue;
-                      try {
-                        const parsed = JSON.parse(raw);
-                        acc += parsed.text || parsed.delta || '';
-                      } catch {
-                        acc += raw;
-                      }
-                    }
-                  }
-                }
-                finalOutput = acc.trim();
-              }
-              break;
-            } catch (err) {
-              if (ctrl.signal.aborted) throw err;
-              if (attempt === 0) {
-                await new Promise((r) => window.setTimeout(r, 900));
-                continue;
-              }
-            } finally {
-              window.clearTimeout(geminiTimer);
-              ctrl.signal.removeEventListener('abort', onExternalAbort);
-            }
-          }
-        }
-
         window.clearTimeout(wakeUpTimer);
         clearFallbackTimers();
         window.clearTimeout(timeoutId);
 
         if (!finalOutput.trim()) {
           throw new Error(
-            'Server Studio sedang bangun atau belum mengembalikan respons. Coba kirim ulang sebentar lagi.'
+            'NawakAgent · Tier 3 Agentik belum mendapat respons dari BFF Studio. Coba kirim ulang sebentar lagi.'
           );
         }
 
@@ -1519,16 +1462,19 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               action: 'Validasi menemukan output belum lengkap; memperbaiki 1x.',
             });
             try {
-              const repair = await requestOmniRouteChatCompletions({
-                messages: [
-                  { role: 'system', content: 'Kamu adalah Studio Engineer NawakAi. Perbaiki output berikut menjadi berkas lengkap siap pakai. Keluarkan hanya blok kode berlabel bahasa yang benar, tanpa placeholder.' },
-                  { role: 'user', content: `Permintaan: ${promptText}\nJenis project: ${kind}\nMasalah validasi: ${validationIssues.join('; ')}\n\nOutput sebelumnya:\n${finalOutput}` },
-                ],
-                temperature: 0.3,
-                signal: ctrl.signal,
-              });
-              if (repair?.replyText && validateStudioOutput(kind, toFiles(repair.replyText)).length < validationIssues.length) {
-                finalOutput = repair.replyText;
+              const repair = await bffClient.runOrchestrator(
+                {
+                  prompt: `Perbaiki output Studio berikut menjadi berkas lengkap siap pakai. Keluarkan hanya blok kode berlabel bahasa yang benar, tanpa placeholder.\n\nPermintaan: ${promptText}\nJenis project: ${kind}\nMasalah validasi: ${validationIssues.join('; ')}\n\nOutput sebelumnya:\n${finalOutput}`,
+                  mode: 'studio',
+                  executionMode: 'agentic_full',
+                  activeAgents: dispatchPayload.activeAgents,
+                  options: dispatchPayload.options,
+                  route: dispatchPayload.route,
+                },
+                ctrl.signal
+              );
+              if (repair?.output && validateStudioOutput(kind, toFiles(repair.output)).length < validationIssues.length) {
+                finalOutput = repair.output;
               }
             } catch { /* perbaikan gagal: lanjut jujur dengan catatan */ }
             validationIssues = validateStudioOutput(kind, toFiles(finalOutput));
@@ -1654,9 +1600,13 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         (Boolean(buildPreviewHtml(project)) || extractAndroidScreens(project).length > 0)
     );
 
+    const linkedTask = project.linkedTaskId
+      ? tasksRef.current.find((t) => t.id === project.linkedTaskId)
+      : undefined;
     if (
       autoStartedRef.current !== project.id &&
-      !hasStudioAutoRunCompleted(project, persistedMsgs)
+      !hasStudioAutoRunCompleted(project, persistedMsgs) &&
+      !isApprovalBlocked(linkedTask)
     ) {
       autoStartedRef.current = project.id;
       void runStudioAgent(project.goal);

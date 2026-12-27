@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   applyAgentTaskEvent,
   createAgentTask,
+  isApprovalBlocked,
   sanitizeStoredTasks,
   shouldTrackAgentTask,
   visibleTasksForOwner,
@@ -60,4 +61,18 @@ test('tugas contoh lama dibuang dan isolasi per-UID', () => {
     ['task-1']
   );
   assert.deepEqual(visibleTasksForOwner([mine, other], null), []);
+});
+
+
+test('gerbang approval: Waiting tidak bisa maju tanpa approved eksplisit', () => {
+  const waiting = createAgentTask({
+    id: 'task-wait', title: 'Publish', prompt: 'publish ke production',
+    originSurface: 'Studio', destination: 'STUDIO', ownerUid: 'uid-a', requiresApproval: true,
+  });
+  assert.equal(waiting.status, 'Waiting for approval');
+  assert.equal(isApprovalBlocked(waiting), true);
+  assert.equal(applyAgentTaskEvent(waiting, { status: 'Planning', action: 'autorun' }).status, 'Waiting for approval');
+  const approved = applyAgentTaskEvent(waiting, { status: 'Queued', approved: true, requiresApproval: false, action: 'disetujui' });
+  assert.equal(approved.status, 'Queued');
+  assert.equal(isApprovalBlocked(approved), false);
 });

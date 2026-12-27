@@ -22,6 +22,10 @@ export interface NgobrolRoute {
   /** Tool mode efektif: pilihan eksplisit pengguna selalu menang. */
   effectiveToolMode: ComposerToolMode | null;
   prompt: string;
+  destination: NgobrolDispatchDecision['destination'];
+  requiresApproval: boolean;
+  attachments?: AttachmentItem[];
+  memoryOptIn?: boolean;
   workflowOptions: ClassifyWorkflowOptions;
 }
 
@@ -109,6 +113,10 @@ export function resolveNgobrolRoute(params: {
     skillDispatch,
     effectiveToolMode,
     prompt: params.prompt,
+    destination: dispatch.destination,
+    requiresApproval: dispatch.requiresApproval,
+    attachments: params.attachments,
+    memoryOptIn: params.memoryOptIn,
     workflowOptions,
   };
 }
@@ -131,13 +139,23 @@ export function refineNgobrolRoute(
   const nextToolMode = explicitToolMode ?? route.effectiveToolMode ?? plannerToolMode;
   if (nextToolMode === route.effectiveToolMode) return route;
   const workflowOptions = { ...route.workflowOptions, toolMode: nextToolMode };
+  const prompt = planner.normalizedPrompt || route.prompt;
+  const dispatch = decideNgobrolDispatch({
+    prompt,
+    toolMode: nextToolMode,
+    attachments: route.attachments,
+    memoryOptIn: route.memoryOptIn,
+    personalIntelligence: route.workflowOptions.personalIntelligence,
+  });
   return {
     ...route,
+    prompt,
     effectiveToolMode: nextToolMode,
     workflowOptions,
-    decision: classifyWorkflow(
-      planner.normalizedPrompt || route.prompt,
-      workflowOptions
-    ),
+    dispatch,
+    destination: dispatch.destination,
+    requiresApproval: dispatch.requiresApproval,
+    executionMode: dispatch.executionMode,
+    decision: classifyWorkflow(prompt, workflowOptions),
   };
 }

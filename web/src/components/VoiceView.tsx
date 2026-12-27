@@ -451,6 +451,12 @@ export const VoiceView: React.FC = () => {
           originSurface: 'Voice',
           destination: voiceTask.kind === 'studio' ? 'STUDIO' : 'NGOBROL',
           toolMode: voiceTask.toolMode ?? null,
+          executionMode:
+            voiceTask.kind === 'research' || voiceTask.kind === 'video' || voiceTask.kind === 'studio'
+              ? 'agentic_full'
+              : voiceTask.kind === 'pdf' || voiceTask.kind === 'summarize'
+                ? 'thinking_agent'
+                : 'fast_agent',
         });
         registerAgentTaskAbort(agentTaskId, abortCtrl);
         reportAgentTaskEvent(agentTaskId, {

@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { resolveAgentRoute, type AgentRouteMeta } from './agentRoute';
 
 export interface BffUser {
   id: string;
@@ -112,6 +113,7 @@ export interface BffOrchestratorResult {
   activeAgents?: string[];
   trace?: Array<{ agent: string; action: string; status: string; durationMs: number }>;
   steps?: string[];
+  route?: AgentRouteMeta;
 }
 
 export interface BffJob {
@@ -541,6 +543,16 @@ async function bffRequest<T>(
   }
 }
 
+export async function fetchBffStream(path: string, init: RequestInit = {}): Promise<Response> {
+  const stored = loadStoredBffSession();
+  let res = await rawFetch(path, init, stored?.accessToken, { timeoutMs: 120_000 });
+  if (res.status === 401 && stored?.refreshToken) {
+    const refreshed = await refreshSessionIfPossible();
+    if (refreshed) res = await rawFetch(path, init, refreshed, { timeoutMs: 120_000 });
+  }
+  return res;
+}
+
 export const bffClient = {
   resolveServerRootUrl(): string {
     return getBffServerRoot();
@@ -702,9 +714,11 @@ export const bffClient = {
     options?: { useMemory?: boolean; smartAgent?: boolean };
     /** Gambar lampiran untuk vision (maks 4, server memvalidasi ulang). */
     images?: Array<{ name: string; mimeType: string; dataUrl: string }>;
+    route?: AgentRouteMeta;
     signal?: AbortSignal;
   }): Promise<{
     text: string;
+    route?: AgentRouteMeta;
     routeSource: string;
     model: string;
     latencyMs: number;
@@ -712,6 +726,7 @@ export const bffClient = {
     visionImageCount?: number;
   }> {
     const { signal, ...payload } = params;
+    payload.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'chat' });
     return bffRequest(
       '/chat/completions',
       {
@@ -767,10 +782,17 @@ export const bffClient = {
       requiresApproval?: boolean;
       options?: { useMemory?: boolean; smartAgent?: boolean; maxAgentLoops?: number; preferLowLatency?: boolean };
       activeProjectContext?: unknown;
+      route?: AgentRouteMeta;
       images?: Array<{ name: string; mimeType: string; dataUrl: string }>;
     },
     signal?: AbortSignal
   ): Promise<BffOrchestratorResult> {
+    params.route ??= resolveAgentRoute({
+      surface: params.mode === 'studio' ? 'Studio' : params.mode === 'voice' ? 'Voice' : 'Ngobrol',
+      tier: params.executionMode === 'thinking_agent' || params.executionMode === 'agentic_full' ? params.executionMode : 'fast_agent',
+      branch: params.mode === 'studio' ? 'studio' : params.mode === 'research' ? 'research' : params.mode === 'voice' ? 'voice' : 'chat',
+      endpoint: '/orchestrator/run',
+    });
     return bffRequest(
       '/orchestrator/run',
       {
@@ -855,7 +877,9 @@ export const bffClient = {
     content: string;
     format: 'pdf' | 'docx' | 'csv' | 'xlsx';
     conversationId?: string | null;
-  }): Promise<{ artifact: BffDocArtifact }> {
+    route?: AgentRouteMeta;
+  }): Promise<{ artifact: BffDocArtifact; route?: AgentRouteMeta }> {
+    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'document' });
     return bffRequest(
       '/artifacts/generate',
       {
@@ -876,9 +900,11 @@ export const bffClient = {
       aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
       format?: 'image' | 'webp_anim';
       conversationId?: string | null;
+      route?: AgentRouteMeta;
     },
     signal?: AbortSignal
-  ): Promise<{ image: BffImageArtifact }> {
+  ): Promise<{ image: BffImageArtifact; route?: AgentRouteMeta }> {
+    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'image' });
     return bffRequest(
       '/images/generate',
       {
@@ -899,9 +925,11 @@ export const bffClient = {
       aspectRatio?: '1:1' | '9:16' | '3:4' | '4:3' | '16:9';
       format?: 'image' | 'webp_anim';
       conversationId?: string | null;
+      route?: AgentRouteMeta;
     },
     signal?: AbortSignal
-  ): Promise<{ image: BffImageArtifact }> {
+  ): Promise<{ image: BffImageArtifact; route?: AgentRouteMeta }> {
+    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'fast_agent', branch: 'image', endpoint: '/images/edit' });
     return bffRequest(
       '/images/edit',
       {
@@ -922,9 +950,11 @@ export const bffClient = {
       format?: 'mp4' | 'webp_clip';
       imageBase64?: string;
       conversationId?: string | null;
+      route?: AgentRouteMeta;
     },
     signal?: AbortSignal
-  ): Promise<{ job: BffJob; deduplicated?: boolean }> {
+  ): Promise<{ job: BffJob; deduplicated?: boolean; route?: AgentRouteMeta }> {
+    params.route ??= resolveAgentRoute({ surface: 'Ngobrol', tier: 'agentic_full', branch: 'video' });
     return bffRequest(
       '/videos/generate',
       {

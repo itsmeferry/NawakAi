@@ -17,14 +17,14 @@ import type {
 
 export const SAMPLE_TASK_IDS = new Set(['task-voice-caption', 'task-studio-android']);
 
-export const AGENT_GEAR_LABELS: Record<ExecutionMode, string> = {
-  fast_agent: 'NawakAgent · Cepat',
-  thinking_agent: 'NawakAgent · Berpikir',
-  agentic_full: 'NawakAgent · Agentik',
+export const AGENT_TIER_LABELS: Record<ExecutionMode, string> = {
+  fast_agent: 'NawakAgent · Tier 1 Cepat',
+  thinking_agent: 'NawakAgent · Tier 2 Berpikir',
+  agentic_full: 'NawakAgent · Tier 3 Agentik',
 };
 
-export function agentGearLabel(mode?: ExecutionMode): string {
-  return AGENT_GEAR_LABELS[mode ?? 'fast_agent'];
+export function agentTierLabel(mode?: ExecutionMode): string {
+  return AGENT_TIER_LABELS[mode ?? 'fast_agent'];
 }
 
 export const ACTIVE_TASK_STATUSES: TaskStatus[] = [
@@ -33,6 +33,10 @@ export const ACTIVE_TASK_STATUSES: TaskStatus[] = [
   'Running',
   'Waiting for approval',
 ];
+
+export function isApprovalBlocked(task?: SharedTask | null): boolean {
+  return Boolean(task && (task.status === 'Waiting for approval' || task.requiresApproval));
+}
 
 export function isActiveTaskStatus(status: TaskStatus): boolean {
   return ACTIVE_TASK_STATUSES.includes(status);
@@ -93,6 +97,7 @@ export interface AgentTaskEvent {
   artifactId?: string;
   /** Hanya retry/approve eksplisit pengguna yang boleh membuka lagi. */
   reopen?: boolean;
+  approved?: boolean;
 }
 
 const nowLabel = () =>
@@ -160,6 +165,7 @@ export function applyAgentTaskEvent(task: SharedTask, event: AgentTaskEvent): Sh
   const terminal =
     task.status === 'Completed' || task.status === 'Failed' || task.status === 'Cancelled';
   if (terminal && !event.reopen && event.status && event.status !== task.status) return task;
+  if (isApprovalBlocked(task) && !event.approved && event.status && event.status !== 'Waiting for approval' && event.status !== 'Cancelled') return task;
 
   const status = event.status ?? task.status;
   const stage = event.stage ?? task.currentStage;

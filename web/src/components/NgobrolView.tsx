@@ -783,7 +783,11 @@ export const NgobrolView: React.FC = () => {
       /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(finalPrompt) ||
       (settings.nawakCloneEnabled && /\b(buat|bangun|tirukan|mirip|aplikasi|web)\b/i.test(finalPrompt));
 
-    if (isCloneRequest || effectiveToolMode === 'studio') {
+    const routedDestination =
+      !effectiveToolMode && attachments.length === 0
+        ? routeIntent({ text: finalPrompt, originSurface: 'Ngobrol' }).destination
+        : null;
+    if (isCloneRequest || effectiveToolMode === 'studio' || routedDestination === 'STUDIO') {
       const studioGoal = isCloneRequest
         ? finalPrompt.includes('Nawak Clone')
           ? finalPrompt
