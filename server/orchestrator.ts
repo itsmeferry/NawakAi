@@ -591,7 +591,7 @@ export async function runMultiAgentOrchestrator(params: {
       images: params.images,
     });
     const cleanText = scrubInternalText(res.text);
-    const fastQa = verifyOutput({ output: cleanText, intent, executionMode: mode });
+    const fastQa = verifyOutput({ output: cleanText, intent, executionMode: mode, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
     const fastFinal = finalizeVerifiedOutput(cleanText, fastQa);
     trace.push({
       agent: 'Ngobrol Specialist',
@@ -708,7 +708,9 @@ export async function runMultiAgentOrchestrator(params: {
               isQaRetry: loopsUsed > 1,
             })
           : intent === 'canvas'
-            ? `${params.prompt}${memoryBlock}\n\n[MODE CANVAS]\nSusun draf dokumen lengkap yang siap diedit: kerangka jelas, isi terstruktur per bagian. Tandai data yang belum diketahui dengan [isi: ...], jangan mengarang fakta.${loopsUsed > 1 ? '\n[Perbaikan QA: Lengkapi struktur dokumen.]' : ''}`
+            ? enrichedSystem.appliedTemplateSlug === 'nawak-buat-prompt'
+              ? `${params.prompt}${memoryBlock}\n\n[MODE BUAT PROMPT]\nTulis HANYA satu prompt siap pakai dalam satu blok kode yang mudah disalin. Jangan mengerjakan isi prompt itu, jangan menambah arsitektur/workflow/tabel/JSON/email/langkah implementasi kecuali diminta eksplisit.${loopsUsed > 1 ? '\n[Perbaikan QA: Pangkas jadi satu blok prompt ringkas siap salin.]' : ''}`
+              : `${params.prompt}${memoryBlock}\n\n[MODE CANVAS]\nSusun draf dokumen lengkap yang siap diedit: kerangka jelas, isi terstruktur per bagian. Tandai data yang belum diketahui dengan [isi: ...], jangan mengarang fakta.${loopsUsed > 1 ? '\n[Perbaikan QA: Lengkapi struktur dokumen.]' : ''}`
             : intent === 'learning'
               ? `${params.prompt}${memoryBlock}\n\n[MODE BELAJAR]\nAjarkan bertahap: konsep inti, contoh konkret, kesalahan umum, lalu latihan atau cek pemahaman singkat.${loopsUsed > 1 ? '\n[Perbaikan QA: Susun bertahap dengan langkah bernomor, contoh konkret, dan latihan singkat.]' : ''}`
               : mode === 'thinking_agent'
@@ -746,7 +748,7 @@ export async function runMultiAgentOrchestrator(params: {
 
     params.onPhase?.('qa');
     const tQa = Date.now();
-    qaResult = verifyOutput({ output, intent, executionMode: mode, citations });
+    qaResult = verifyOutput({ output, intent, executionMode: mode, citations, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
     trace.push({
       agent: 'QA Reviewer',
       action: qaResult.notes.join(' '),
@@ -780,7 +782,7 @@ export async function runMultiAgentOrchestrator(params: {
         output = scrubInternalText(retry.text);
         routeSource = retry.routeSource;
         visionImageCount = retry.visionImageCount ?? visionImageCount;
-        qaResult = verifyOutput({ output, intent, executionMode: mode, citations });
+        qaResult = verifyOutput({ output, intent, executionMode: mode, citations, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
       }
       break;
     }
