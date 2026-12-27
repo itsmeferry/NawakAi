@@ -15,6 +15,7 @@ import {
 import { classifyNgobrolTimelineTier } from '../services/timeline';
 import { runStudioBuildCheck } from '../services/studioBuildCheck';
 import { resolveCustomSkill } from '../services/customSkill';
+import { shouldPublishTaskAlert } from '../services/profileSettingsHonesty';
 import {
   applyAgentTaskEvent,
   createAgentTask,
@@ -2512,6 +2513,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       tasks: prev.tasks.map((t) => (t.id === taskId ? applyAgentTaskEvent(t, event) : t)),
     }));
+    // Consumer nyata toggle "Status NawakAgent": notifikasi saat tugas
+    // selesai/gagal/menunggu persetujuan (menghormati toggle utama).
+    if (event.status && shouldPublishTaskAlert(persistedRef.current.settings, event.status)) {
+      const task = persistedRef.current.tasks.find((t) => t.id === taskId);
+      const title =
+        event.status === 'Completed'
+          ? 'Tugas NawakAgent selesai'
+          : event.status === 'Failed'
+            ? 'Tugas NawakAgent gagal'
+            : 'Tugas NawakAgent menunggu persetujuan';
+      void publishTaskLiveUpdate({
+        id: 1703,
+        title,
+        body: task?.title || event.action || title,
+        progress: event.status === 'Completed' ? 100 : 0,
+        max: 100,
+        done: event.status !== 'Waiting for approval',
+      });
+    }
   };
 
   const registerAgentTaskAbort: AppContextValue['registerAgentTaskAbort'] = (

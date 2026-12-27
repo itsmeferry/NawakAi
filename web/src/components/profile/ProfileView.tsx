@@ -18,6 +18,8 @@ import { useApp } from '../../state/AppContext';
 import { Eye, EyeOff, Search } from 'lucide-react';
 import { PasswordStrengthCard } from '../PasswordStrengthCard';
 import { broadcastAvatarPreset, useIsLightAvatarBg } from '../UserAvatar';
+import { accountsCountLabel, connectedAccountRows, thisDeviceLabel } from '../../services/profileSettingsHonesty';
+import { isNativeApp } from '../../utils/nativeBridge';
 
 export interface ProfileViewProps {
   initialName?: string;
@@ -137,7 +139,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onPhoneChange,
   onChangePassword,
 }) => {
-  const { registerBackInterceptor } = useApp();
+  const { registerBackInterceptor, settings, updateSettings, savedAccounts, entryUserId, openAddAccountFlow } = useApp();
   const [screen, setScreen] = useState<ProfileScreen>('menu');
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -151,7 +153,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [draftAvMode, setDraftAvMode] = useState<AvatarMode>(avMode);
   const [draftAvExpr, setDraftAvExpr] = useState<string>(avExpr);
 
-  const [notifOn, setNotifOn] = useState(true);
+  const notifOn = settings.notificationsEnabled;
   const [bioOn, setBioOn] = useState(() => loadAppLock().biometricEnabled);
   const [pinSet, setPinSet] = useState(() => isPinSet());
   const [pinOld, setPinOld] = useState('');
@@ -325,7 +327,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <span className="pf-row-end"><ChevronRight /></span>
           </button>
 
-          <div className="pf-row" onClick={() => setNotifOn((v) => !v)} role="button" tabIndex={0}>
+          <div className="pf-row" onClick={() => updateSettings({ notificationsEnabled: !notifOn })} role="button" tabIndex={0}>
             <span className="pf-row-ic">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -334,7 +336,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </span>
             <span className="pf-row-body">
               <span className="pf-row-title">Notifikasi</span>
-              <span className="pf-row-sub">Aktif untuk balasan &amp; pembaruan</span>
+              <span className="pf-row-sub">{notifOn ? 'Aktif untuk balasan & pembaruan' : 'Nonaktif di perangkat ini'}</span>
             </span>
             <span className="pf-row-end">
               <span className={`pf-switch ${notifOn ? 'on' : ''}`} role="switch" aria-checked={notifOn} />
@@ -452,7 +454,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span className="pf-row-title">Tambahkan akun</span>
               <span className="pf-row-sub">Kelola multi-akun di perangkat ini</span>
             </span>
-            <span className="pf-row-end"><span className="pf-val-pill">2/5</span><ChevronRight /></span>
+            <span className="pf-row-end"><span className="pf-val-pill">{accountsCountLabel(savedAccounts)}</span><ChevronRight /></span>
           </button>
         </div>
       </section>
@@ -516,7 +518,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span className="pf-row-title">Perangkat Terhubung</span>
               <span className="pf-row-sub">Perangkat ini · Aktif sekarang</span>
             </span>
-            <span className="pf-row-end"><span className="pf-val-pill">2 Aktif</span><ChevronRight /></span>
+            <span className="pf-row-end"><span className="pf-val-pill">1 Aktif</span><ChevronRight /></span>
           </button>
         </div>
       </section>
@@ -804,21 +806,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {sheet === 'devices' && (
             <>
               <h3>Perangkat Terhubung</h3>
-              <p>2 sesi aktif terdeteksi pada akun ini.</p>
+              <p>Sesi perangkat lain belum tersedia untuk ditampilkan. Yang terverifikasi hanya perangkat ini.</p>
               <div className="pf-group">
                 <div className="pf-row static">
                   <span className="pf-row-body">
-                    <span className="pf-row-title">Android · Perangkat Ini</span>
-                    <span className="pf-row-sub">Malang, Indonesia · Aktif sekarang</span>
+                    <span className="pf-row-title">{thisDeviceLabel(typeof navigator !== 'undefined' ? navigator.userAgent : '', isNativeApp())}</span>
+                    <span className="pf-row-sub">Aktif sekarang</span>
                   </span>
                   <span className="pf-ok-pill">Aktif</span>
-                </div>
-                <div className="pf-row static">
-                  <span className="pf-row-body">
-                    <span className="pf-row-title">Chrome Web · Desktop</span>
-                    <span className="pf-row-sub">Terakhir aktif 2 jam lalu</span>
-                  </span>
-                  <span className="pf-val-pill">Web</span>
                 </div>
               </div>
             </>
@@ -827,22 +822,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {sheet === 'accounts' && (
             <>
               <h3>Akun Terhubung</h3>
-              <p>Kelola hingga 5 akun NawakAi di perangkat ini.</p>
+              <p>{accountsCountLabel(savedAccounts)} akun tersimpan di perangkat ini (maksimal 5).</p>
               <div className="pf-group">
-                <div className="pf-row static">
+                {connectedAccountRows(savedAccounts, entryUserId, { name, email }).map((row) => (
+                  <div className="pf-row static" key={`${row.title}-${row.sub}`}>
+                    <span className="pf-row-body">
+                      <span className="pf-row-title">{row.title}</span>
+                      <span className="pf-row-sub">{row.sub}</span>
+                    </span>
+                    {row.active && <span className="pf-ck"><CheckSvg /></span>}
+                  </div>
+                ))}
+                <button type="button" className="pf-row" onClick={() => { const res = openAddAccountFlow(); if (!res.ok) showToast(res.error || 'Tidak bisa menambah akun'); else setSheet(null); }}>
                   <span className="pf-row-body">
-                    <span className="pf-row-title">{name}</span>
-                    <span className="pf-row-sub">{email}</span>
+                    <span className="pf-row-title">Tambahkan akun</span>
+                    <span className="pf-row-sub">Masuk dengan akun NawakAi lain</span>
                   </span>
-                  <span className="pf-ck"><CheckSvg /></span>
-                </div>
-                <div className="pf-row static">
-                  <span className="pf-row-body">
-                    <span className="pf-row-title">NawakAi Workspace</span>
-                    <span className="pf-row-sub">Akun cadangan</span>
-                  </span>
-                  <span className="pf-val-pill">2/5</span>
-                </div>
+                  <span className="pf-row-end"><ChevronRight /></span>
+                </button>
               </div>
             </>
           )}

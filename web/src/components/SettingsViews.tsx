@@ -58,6 +58,7 @@ import {
   type MemoryStatus,
 } from '../services/bffClient';
 import { useApp } from '../state/AppContext';
+import { permissionStateLabel, type PermissionUiState } from '../services/profileSettingsHonesty';
 import { maskEmail, parseAgeGroupOption } from '../services/userProfile';
 import { MAX_SAVED_ACCOUNTS } from '../services/multiAccount';
 import type {
@@ -289,6 +290,23 @@ export const SettingsView: React.FC = () => {
   const [memoryDeletingId, setMemoryDeletingId] = useState<string | null>(null);
   const [memoryClearArmed, setMemoryClearArmed] = useState(false);
   const [memoryError, setMemoryError] = useState<string | null>(null);
+  const [micPermState, setMicPermState] = useState<PermissionUiState>('unknown');
+  const [cameraPermState, setCameraPermState] = useState<PermissionUiState>('unknown');
+  // Status izin nyata dari sistem (Permissions API bila tersedia).
+  // Toggle lama hanya simulasi dan tidak mengontrol izin OS, jadi diganti label status.
+  useEffect(() => {
+    if (activeSection !== 'privacy') return;
+    let cancelled = false;
+    const query = async (name: string, set: (v: PermissionUiState) => void) => {
+      try {
+        const status = await navigator.permissions.query({ name: name as PermissionName });
+        if (!cancelled) set(status.state as PermissionUiState);
+      } catch { if (!cancelled) set('unknown'); }
+    };
+    void query('microphone', setMicPermState);
+    void query('camera', setCameraPermState);
+    return () => { cancelled = true; };
+  }, [activeSection]);
   const settingsSearchInputRef = useRef<HTMLInputElement | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -1406,13 +1424,11 @@ export const SettingsView: React.FC = () => {
         {
           id: 'voice_schedule',
           label: isEn ? 'NawakVoice & Schedule Reminders' : 'Pengingat NawakVoice & Jadwal',
+          sub: isEn ? 'Not available yet — no schedule feature yet' : 'Belum tersedia — fitur jadwal belum ada',
           icon: <Mic className="w-4 h-4" />,
-          checked: settings.voiceScheduleRemindersEnabled !== false,
-          onToggle: () =>
-            handleToggleNotif(
-              'voiceScheduleRemindersEnabled',
-              settings.voiceScheduleRemindersEnabled !== false
-            ),
+          checked: false,
+          disabled: true,
+          onToggle: () => undefined,
         },
       ];
 
@@ -1448,13 +1464,19 @@ export const SettingsView: React.FC = () => {
                     >
                       {row.icon}
                     </span>
-                    <span className="text-[14.5px] font-medium truncate">{row.label}</span>
+                    <span className="min-w-0">
+                      <span className="block text-[14.5px] font-medium truncate">{row.label}</span>
+                      {'sub' in row && row.sub ? (
+                        <span style={{ color: 'var(--md-on-surface-variant)' }} className="block text-xs truncate">{row.sub}</span>
+                      ) : null}
+                    </span>
                   </div>
                   <M3Switch
                     checked={row.checked}
                     onChange={row.onToggle}
                     ariaLabel={row.label}
                     reducedMotion={reducedMotion}
+                    disabled={'disabled' in row ? Boolean(row.disabled) : false}
                   />
                 </div>
               ))}
@@ -1701,14 +1723,9 @@ export const SettingsView: React.FC = () => {
                   : 'Hanya aktif saat Anda mengetuk orb atau tombol mikrofon di NawakVoice.'}
               </div>
             </div>
-            <M3Switch
-              checked={settings.micPermissionSimulated}
-              onChange={() =>
-                updateSettings({ micPermissionSimulated: !settings.micPermissionSimulated })
-              }
-              ariaLabel="NawakVoice Microphone Permission"
-              reducedMotion={reducedMotion}
-            />
+            <span style={{ color: 'var(--md-primary)' }} className="text-xs font-semibold shrink-0">
+              {permissionStateLabel(micPermState, isEn)}
+            </span>
           </div>
 
           <div className="flex items-center justify-between gap-4 pt-1">
@@ -1722,14 +1739,9 @@ export const SettingsView: React.FC = () => {
                   : 'Digunakan hanya ketika mengambil foto atau melampirkan berkas dari tombol +.'}
               </div>
             </div>
-            <M3Switch
-              checked={settings.filesPermissionSimulated}
-              onChange={() =>
-                updateSettings({ filesPermissionSimulated: !settings.filesPermissionSimulated })
-              }
-              ariaLabel="Files & Camera Access"
-              reducedMotion={reducedMotion}
-            />
+            <span style={{ color: 'var(--md-primary)' }} className="text-xs font-semibold shrink-0">
+              {permissionStateLabel(cameraPermState, isEn)}
+            </span>
           </div>
 
           <div className="pt-1 flex items-center justify-between gap-3">
