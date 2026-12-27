@@ -74,6 +74,7 @@ import { COPY, LANGUAGE_OPTIONS } from '../utils/i18n';
 import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { VoiceSettingsContent } from './VoiceSettingsSheet';
+import { parseWhatsNewBullet, parseWhatsNewNotes } from '../services/whatsNew';
 
 interface CircularWaveDownloadBadgeProps {
   progress: number;
@@ -642,28 +643,10 @@ export const SettingsView: React.FC = () => {
   const releaseNotesBullets = useMemo(() => {
     const rawNotes = updateInfo?.notes?.trim() || cachedReleaseFallback?.notes?.trim() || '';
     if (rawNotes) {
-      const parsed = rawNotes
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => /^[-*•]\s+/.test(line))
-        .map((line) =>
-          line
-            .replace(/^[-*•]+\s*/, '')
-            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-            .replace(/\*\*([^*]+)\*\*/g, '$1')
-            .replace(/`([^`]+)`/g, '$1')
-            .replace(/\s*\(PR\s*#\d+\)/gi, '')
-            .replace(/\s*\bPR\s*#\d+\b/gi, '')
-            .replace(/;\s*verifier[^.;]*\.?/gi, '')
-            .replace(/,\s*provider diputuskan sekali[^.;]*/gi, '')
-            .replace(/\s{2,}/g, ' ')
-            .trim()
-        )
-        .filter((line) => line.length >= 6 && !line.startsWith('http'))
-        .slice(0, 4);
+      const parsed = parseWhatsNewNotes(rawNotes);
       if (parsed.length > 0) return parsed;
     }
-    return isEn
+    const fallback = isEn
       ? [
           'More accurate prompt creation results ready to copy right away.',
           'More consistent voice tone throughout NawakVoice sessions.',
@@ -674,6 +657,7 @@ export const SettingsView: React.FC = () => {
           'Suara NawakVoice lebih konsisten sepanjang percakapan.',
           'Tampilan dan kontrol sentuh terasa lebih halus dan nyaman.',
         ];
+    return fallback.map(parseWhatsNewBullet);
   }, [cachedReleaseFallback, isEn, updateInfo]);
 
   const lastCheckedDisplay = useMemo(() => {
@@ -905,27 +889,65 @@ export const SettingsView: React.FC = () => {
             <span className="font-mono tabular-nums">{lastCheckedDisplay}</span>
           </div>
 
-          {/* Compact Checklist Box: Apa yang Baru */}
+          {/* Apa yang Baru: aksen warna tema aktif, deskripsi persis sama */}
           <div
             style={{ backgroundColor: 'var(--md-surface-container)' }}
-            className="rounded-2xl p-3.5 space-y-2"
+            className="relative overflow-hidden rounded-2xl p-3.5 space-y-2.5"
           >
-            <div className="text-xs font-semibold">
-              {isEn ? `What's New (${whatsNewVersion})` : `Apa yang Baru (${whatsNewVersion})`}
+            <span
+              aria-hidden="true"
+              style={{
+                background:
+                  'linear-gradient(90deg, var(--md-primary), var(--md-tertiary))',
+              }}
+              className="absolute inset-x-0 top-0 h-[3px]"
+            />
+            <div className="flex items-center gap-2">
+              <span
+                style={{
+                  backgroundColor: 'var(--md-primary)',
+                  color: 'var(--md-on-primary)',
+                }}
+                className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide"
+              >
+                {isEn ? 'NEW' : 'BARU'}
+              </span>
+              <span className="text-xs font-semibold">
+                {isEn ? `What's New (${whatsNewVersion})` : `Apa yang Baru (${whatsNewVersion})`}
+              </span>
             </div>
-            <ul className="space-y-1.5">
-              {releaseNotesBullets.map((item) => (
+            <ul className="space-y-2">
+              {releaseNotesBullets.map((segments, itemIndex) => (
                 <li
-                  key={item}
+                  key={segments.map((seg) => seg.text).join('')}
                   style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-[12px] leading-snug flex items-start gap-2"
+                  className="text-[12px] leading-snug flex items-start gap-2.5"
                 >
                   <span
                     aria-hidden="true"
-                    style={{ backgroundColor: 'var(--md-primary)' }}
-                    className="w-1.5 h-1.5 rounded-full shrink-0 mt-[6px]"
-                  />
-                  <span>{item}</span>
+                    style={{
+                      color: 'var(--md-primary)',
+                      boxShadow: 'inset 0 0 0 1.5px var(--md-primary)',
+                    }}
+                    className="w-[18px] h-[18px] rounded-full shrink-0 mt-[1px] inline-flex items-center justify-center text-[10px] font-bold tabular-nums"
+                  >
+                    {itemIndex + 1}
+                  </span>
+                  <span>
+                    {segments.map((seg, segIndex) =>
+                      seg.highlight ? (
+                        <strong
+                          key={segIndex}
+                          style={{ color: 'var(--md-primary)' }}
+                          className="font-semibold"
+                        >
+                          {seg.text}
+                        </strong>
+                      ) : (
+                        <span key={segIndex}>{seg.text}</span>
+                      ),
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
