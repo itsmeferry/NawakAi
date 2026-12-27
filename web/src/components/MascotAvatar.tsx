@@ -47,13 +47,3 @@ export const NawakAppIcon: React.FC<NawakAppIconProps> = ({
   );
 };
 
-// Backwards-compatible alias
-export const MascotAvatar: React.FC<{
-  themeId?: string;
-  size?: number;
-  variant?: 'mascot' | 'launcher';
-  className?: string;
-  alt?: string;
-}> = ({ themeId, size, className, alt }) => (
-  <NawakAppIcon iconStyleId={themeId} size={size} className={className} alt={alt} />
-);

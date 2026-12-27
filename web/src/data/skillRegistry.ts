@@ -448,12 +448,6 @@ export function getSkillById(
   return SKILL_REGISTRY_BY_ID.get(skillId);
 }
 
-/** Alias eksplisit untuk pemanggil yang membaca metadata registry. */
-export function getSkillRegistryEntry(
-  skillId: string
-): SkillRegistryEntry | undefined {
-  return getSkillById(skillId);
-}
 
 export interface ActiveSkillDispatch {
   skillId: string;

@@ -428,7 +428,6 @@ export async function changePassword(
     return { ok: false, error: mapFirebaseAuthError(error) };
   }
 }
-export const changePasswordFirebase = changePassword;
 
 export async function resendVerificationEmailFirebase(
   user: User

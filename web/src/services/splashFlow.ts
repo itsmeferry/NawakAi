@@ -76,7 +76,6 @@ export const SPLASH_PALETTES: readonly SplashPalette[] = [
   { id: "material_you", name: "Material You", official: false, bg: ["#2563EB", "#1E3A8A", "#0B101B"], glow: ["rgba(96,165,250,.34)", "rgba(37,99,235,.20)"], accent: "#A8C7FA", spin: ["#1D5FD6", "#60A5FA", "#EFF6FF"], ring: "rgba(147,197,253,.18)" },
 ];
 export const OFFICIAL_PALETTES = SPLASH_PALETTES.filter(p=>p.official);
-export const DEFAULT_PALETTE_ID = 'burgundy_klasik';
 /** Tema aktif app -> palet splash; id tak dikenal jatuh ke Burgundy Klasik resmi. */
 export function resolveSplashPalette(themeId?:string|null):SplashPalette {
   return SPLASH_PALETTES.find(p=>p.id===themeId) ?? SPLASH_PALETTES[0];
