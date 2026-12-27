@@ -359,7 +359,7 @@ export interface StudioProject {
   planSteps: string[];
   files: StudioFile[];
   logs: string[];
-  buildState: 'idle' | 'building' | 'ready';
+  buildState: 'idle' | 'building' | 'ready' | 'failed';
   linkedTaskId?: string;
   pinned?: boolean;
   archived?: boolean;

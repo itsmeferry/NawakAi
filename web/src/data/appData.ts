@@ -205,9 +205,9 @@ export const INITIAL_PROJECTS: StudioProject[] = [
     type: 'web',
     goal: 'Website etalase & pemesanan sederhana untuk roastery lokal dengan keranjang belanja.',
     template: 'Modern Storefront Web',
-    status: 'Build ready',
+    status: 'In progress',
     updatedAt: '2 jam lalu',
-    buildState: 'ready',
+    buildState: 'idle',
     planSteps: [
       'Susun halaman hero & daftar varian biji kopi',
       'Tambahkan filter tingkat sangrai & keranjang lokal',
@@ -227,7 +227,7 @@ export const INITIAL_PROJECTS: StudioProject[] = [
     ],
     logs: [
       '[Studio] Struktur storefront web dibuat.',
-      '[Build Check] Verifikasi bundle web selesai.',
+      '[Studio] Contoh proyek awal — jalankan Build Check untuk memeriksa struktur & sintaks.',
     ],
   },
 ];
