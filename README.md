@@ -424,7 +424,6 @@ NawakAi/
 │   ├── roadmap/
 │   └── workflows/
 ├── web/                         # Vite + React + Capacitor web source
-│   ├── server.ts                # Legacy local Gemini fallback (package dev/start)
 │   └── vite.config.ts
 ├── server/
 │   ├── bffRouter.ts
@@ -443,7 +442,7 @@ NawakAi/
 └── README.md
 ```
 
-**Server entry points:** repository-root `server.ts` is the canonical BFF/API server used for the production server deployment. `web/server.ts` is a legacy, Gemini-only local preview fallback retained because the web package's `dev` and `start` scripts still target it; it is not the production BFF implementation. `web/vite.config.ts` remains the Vite configuration, and Android CI continues to run from `web`.
+**Server entry point:** repository-root `server.ts` is the single canonical BFF/API server for local development and the production server deployment. The web package's `dev` and `start` scripts run that root entry (linking `web/node_modules` at the repository root first when needed, mirroring the production layout); the former Gemini-only `web/server.ts` legacy fallback was removed in cleanup tahap 4. `web/vite.config.ts` remains the Vite configuration, and Android CI continues to run from `web`.
 
 ## Dokumentasi
 

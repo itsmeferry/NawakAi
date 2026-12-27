@@ -65,7 +65,7 @@ VITE_FIREBASE_FIRESTORE_DATABASE_ID=""
    ```bash
    npm --prefix /tmp/admin-tools install firebase-admin
    GOOGLE_APPLICATION_CREDENTIALS=/path/di-luar-repo/service-account.json \
-   FIREBASE_PROJECT_ID=prismatic-quarter-h4cnq \
+   FIREBASE_PROJECT_ID=nawakai-app \
    FIREBASE_DATABASE_ID=ai-studio-nawakaivnext-1514059f-6987-4d2c-a8d8-bdc98e6a6f3c \
    node scripts/bootstrap-developer.mjs
    ```

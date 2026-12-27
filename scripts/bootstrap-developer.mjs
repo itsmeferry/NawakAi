@@ -7,18 +7,43 @@
  *
  *   npm --prefix /tmp/admin-tools install firebase-admin
  *   GOOGLE_APPLICATION_CREDENTIALS=/path/di-luar-repo/service-account.json \
- *   FIREBASE_PROJECT_ID=prismatic-quarter-h4cnq \
+ *   FIREBASE_PROJECT_ID=nawakai-app \
  *   FIREBASE_DATABASE_ID=ai-studio-nawakaivnext-1514059f-6987-4d2c-a8d8-bdc98e6a6f3c \
  *   node scripts/bootstrap-developer.mjs
  *
  * DILARANG menaruh service-account.json di dalam repo atau mengirimkannya lewat chat.
  */
-import { initializeApp, applicationDefault, getApps } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { readFileSync } from 'node:fs';
 
 const OWNER_EMAIL = 'fsurya1992@gmail.com';
 const OWNER_USERNAME = 'itsmefsw';
+// Guard keras: script ini HANYA untuk project NawakAi. Project
+// prismatic-quarter-h4cnq adalah Nashira production dan tidak boleh disentuh.
+const EXPECTED_PROJECT_ID = 'nawakai-app';
+
+function assertNawakAiProject(projectId, credentialsPath) {
+  if (projectId !== EXPECTED_PROJECT_ID) {
+    console.error(
+      `ERROR: FIREBASE_PROJECT_ID harus persis "${EXPECTED_PROJECT_ID}" (project NawakAi), ` +
+        `bukan "${projectId || '(kosong)'}". Dibatalkan sebelum menyentuh Firebase.`
+    );
+    process.exit(1);
+  }
+  let credentialProjectId;
+  try {
+    credentialProjectId = JSON.parse(readFileSync(credentialsPath, 'utf8'))?.project_id;
+  } catch {
+    console.error('ERROR: file GOOGLE_APPLICATION_CREDENTIALS tidak terbaca sebagai JSON service account.');
+    process.exit(1);
+  }
+  if (credentialProjectId !== EXPECTED_PROJECT_ID) {
+    console.error(
+      `ERROR: service account berasal dari project "${credentialProjectId || '(tidak ada project_id)'}", ` +
+        `bukan "${EXPECTED_PROJECT_ID}". Dibatalkan sebelum menyentuh Firebase.`
+    );
+    process.exit(1);
+  }
+}
 
 async function main() {
   if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
@@ -30,11 +55,18 @@ async function main() {
 
   const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || undefined;
   const databaseId = process.env.FIREBASE_DATABASE_ID?.trim() || '(default)';
+  assertNawakAiProject(projectId, process.env.GOOGLE_APPLICATION_CREDENTIALS);
+
+  // Import dinamis setelah guard lolos, agar penolakan project salah tidak
+  // bergantung pada firebase-admin terpasang.
+  const { initializeApp, applicationDefault, getApps } = await import('firebase-admin/app');
+  const { getAuth } = await import('firebase-admin/auth');
+  const { FieldValue, getFirestore } = await import('firebase-admin/firestore');
 
   if (!getApps().length) {
     initializeApp({
       credential: applicationDefault(),
-      ...(projectId ? { projectId } : {}),
+      projectId,
     });
   }
 
