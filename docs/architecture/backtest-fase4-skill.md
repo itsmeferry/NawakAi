@@ -61,3 +61,17 @@ error / perbaiki bug → `studio`.
 - Metadata `SKILL_SURFACES` adalah cermin registry web; test fase 4
   menjaga keduanya tidak drift, tapi menambah skill tetap harus
   memperbarui keduanya.
+
+## Log tanya-jawab Live
+
+Laporan `docs/reports/backtest-latest.md` (artifact workflow) kini memuat
+bagian **Log Tanya-Jawab Live** untuk semua kasus Live, lulus maupun gagal:
+prompt terpilih, prompt ternormalisasi bila berbeda, dan ringkasan jawaban
+NawakAi (`outputPreview`). Sebelumnya prompt + jawaban hanya tercatat untuk
+kasus gagal, sehingga run yang lulus penuh tidak menyisakan bahan review.
+
+Prompt dan jawaban dilewatkan redaksi yang sama dengan kandidat dataset
+(`redactCandidateText`: token/JWT, email, nomor telepon, angka panjang)
+plus escape markdown. Log ini bahan review/memory untuk manusia — ia tidak
+mengubah prompt/routing otomatis; perbaikan tetap lewat kandidat dataset
+dan PR yang di-ACC.
