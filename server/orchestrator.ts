@@ -14,6 +14,7 @@ import {
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 import { finalizeVerifiedOutput, verifyOutput, type QaStatus } from './verifier.ts';
+import { sanitizeHistory } from './inputSanitize.ts';
 
 export type ExecutionMode =
   | 'fast_agent'
@@ -87,35 +88,12 @@ export function sanitizeConversationHistory(
   raw: unknown,
   maxTurns = MAX_HISTORY_TURNS
 ): ConversationHistoryTurn[] {
-  if (!Array.isArray(raw)) return [];
-  const cap = Math.max(1, Math.min(20, maxTurns));
-  const valid: ConversationHistoryTurn[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const role = (item as { role?: unknown }).role;
-    const content = (item as { content?: unknown }).content;
-    if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') continue;
-    const trimmed = content.trim();
-    if (!trimmed) continue;
-    valid.push({ role, content: trimmed });
-  }
-  const sliced = valid.slice(-cap);
-  let lastAssistantIdx = -1;
-  for (let i = sliced.length - 1; i >= 0; i -= 1) {
-    if (sliced[i].role === 'assistant') {
-      lastAssistantIdx = i;
-      break;
-    }
-  }
-  return sliced.map((turn, idx) => {
-    const limit = idx === lastAssistantIdx ? MAX_LAST_ASSISTANT_TURN_CHARS : MAX_HISTORY_TURN_CHARS;
-    return {
-      role: turn.role,
-      content:
-        turn.content.length > limit
-          ? `${turn.content.slice(0, limit)}\n…[diringkas aman]`
-          : turn.content,
-    };
+  // Satu pintu dengan chat/stream/plan (inputSanitize): role system
+  // klien dibuang, null/non-string aman, cap turn/char/total sama.
+  return sanitizeHistory(raw, {
+    maxTurns,
+    maxTurnChars: MAX_HISTORY_TURN_CHARS,
+    maxLastAssistantChars: MAX_LAST_ASSISTANT_TURN_CHARS,
   });
 }
 

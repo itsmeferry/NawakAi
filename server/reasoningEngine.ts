@@ -86,6 +86,12 @@ const VALID_INTENTS = new Set<ReasoningIntent>([
 ]);
 
 const INTERNAL_TERM_PATTERNS: Array<[RegExp, string]> = [
+  // Pola kredensial nyata tidak pernah tampil ke pengguna (selaras
+  // SECRET_LEAK_REGEX verifier); scrubber stream menahan ekor delta
+  // agar pola terbelah antar-delta tetap tertangkap utuh di sini.
+  [/\bghp_[A-Za-z0-9]{20,}\b/g, '[kredensial diredaksi]'],
+  [/\bsk-[A-Za-z0-9]{20,}\b/g, '[kredensial diredaksi]'],
+  [/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[kredensial diredaksi]'],
   [/\bOMNIROUTE_API_KEY\b/g, 'konfigurasi gateway AI'],
   [/\bOMNIROUTE_BASE_URL\b/g, 'alamat layanan AI'],
   [/\bOMNIROUTE_AGENT_ID\b/g, 'agen layanan'],

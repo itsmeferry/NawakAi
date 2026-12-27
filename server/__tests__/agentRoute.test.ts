@@ -26,6 +26,13 @@ test('route tak dikenal jatuh ke fallback endpoint', () => {
     via: 'bff',
     endpoint: '/orchestrator/stream',
     label: 'NawakAgent · Tier 3 Agentik · Studio · BFF',
+    requestedRoute: {
+      surface: 'Studio',
+      tier: 'agentic_full',
+      branch: 'studio',
+      endpoint: null,
+    },
+    rerouted: false,
   });
 });
 
@@ -55,5 +62,13 @@ test('riset echo endpoint nyata dan tier dipaksa Tier 3', () => {
     via: 'bff',
     endpoint: '/research/search',
     label: 'NawakAgent · Tier 3 Agentik · Riset · BFF',
+    requestedRoute: {
+      surface: 'Voice',
+      tier: 'fast_agent',
+      branch: 'research',
+      endpoint: null,
+    },
+    rerouted: true,
+    rerouteReason: 'tier:fast_agent→agentic_full',
   });
 });

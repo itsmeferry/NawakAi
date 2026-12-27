@@ -10,6 +10,13 @@ export type AgentBranch =
   | 'document'
   | 'voice';
 
+export interface RequestedRouteMeta {
+  surface: AgentSurface;
+  tier: ExecutionMode;
+  branch: AgentBranch;
+  endpoint: string | null;
+}
+
 export interface AgentRouteMeta {
   surface: AgentSurface;
   tier: ExecutionMode;
@@ -17,6 +24,14 @@ export interface AgentRouteMeta {
   via: 'bff';
   endpoint: string;
   label: string;
+  /**
+   * Field aditif server PR C; opsional agar payload server lama tetap
+   * terbaca. `requestedRoute` = permintaan awal, `rerouted` = server
+   * mengubah tier/branch dari permintaan itu.
+   */
+  requestedRoute?: RequestedRouteMeta;
+  rerouted?: boolean;
+  rerouteReason?: string;
 }
 
 export const AGENT_TIER_SHORT: Record<ExecutionMode, string> = {
@@ -110,13 +125,16 @@ export function resolveAgentRoute(params: {
   const fallback: AgentBranch =
     params.surface === 'Studio' ? 'studio' : params.surface === 'Voice' ? 'voice' : 'chat';
   const branch = params.branch ?? branchFromToolMode(params.toolMode, fallback);
+  const endpoint = params.endpoint ?? BRANCH_ENDPOINT[branch];
   return {
     surface: params.surface,
     tier: params.tier,
     branch,
     via: 'bff',
-    endpoint: params.endpoint ?? BRANCH_ENDPOINT[branch],
+    endpoint,
     label: `NawakAgent · ${AGENT_TIER_SHORT[params.tier]} · ${branchLabelFor(params.surface, branch)} · BFF`,
+    requestedRoute: { surface: params.surface, tier: params.tier, branch, endpoint },
+    rerouted: false,
   };
 }
 
@@ -138,10 +156,29 @@ export function resolveActualAgentRoute(params: {
     params.executionMode ?? params.route?.tier,
     params.fallbackTier ?? params.route?.tier ?? 'fast_agent'
   );
-  return resolveAgentRoute({
+  const actual = resolveAgentRoute({
     surface: params.surface,
     tier,
     branch: params.branch ?? params.route?.branch,
     endpoint: params.endpoint ?? params.route?.endpoint,
   });
+  const requestedRoute: RequestedRouteMeta = params.route?.requestedRoute ?? {
+    surface: params.route?.surface ?? params.surface,
+    tier: params.route?.tier ?? tier,
+    branch: params.route?.branch ?? actual.branch,
+    endpoint: params.route?.endpoint ?? null,
+  };
+  const reasons: string[] = [];
+  if (requestedRoute.tier !== actual.tier) {
+    reasons.push(`tier:${requestedRoute.tier}→${actual.tier}`);
+  }
+  if (requestedRoute.branch !== actual.branch) {
+    reasons.push(`branch:${requestedRoute.branch}→${actual.branch}`);
+  }
+  return {
+    ...actual,
+    requestedRoute,
+    rerouted: reasons.length > 0,
+    ...(reasons.length > 0 ? { rerouteReason: reasons.join(';') } : {}),
+  };
 }
