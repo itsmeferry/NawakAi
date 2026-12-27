@@ -67,7 +67,7 @@ test('tugas contoh lama dibuang dan isolasi per-UID', () => {
 test('gerbang approval: Waiting tidak bisa maju tanpa approved eksplisit', () => {
   const waiting = createAgentTask({
     id: 'task-wait', title: 'Publish', prompt: 'publish ke production',
-    originSurface: 'Studio', destination: 'STUDIO', requiresApproval: true,
+    originSurface: 'Studio', destination: 'STUDIO', ownerUid: 'uid-a', requiresApproval: true,
   });
   assert.equal(waiting.status, 'Waiting for approval');
   assert.equal(isApprovalBlocked(waiting), true);
