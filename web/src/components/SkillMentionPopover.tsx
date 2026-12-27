@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   ListChecks,
   Bot,
+  Wand2,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import type { ComposerToolMode } from '../types/nawakai';
@@ -86,6 +87,15 @@ export const NAWAK_MENTION_SKILLS: MentionSkillItem[] = [
     description: 'Pecah ide menjadi daftar langkah kerja',
     toolMode: 'task_plan',
     icon: <ListChecks className="w-4 h-4" />,
+  },
+  {
+    // Tanpa toolMode: teks "@BuatPrompt " dibaca router server sebagai
+    // intent canvas + template nawak-buat-prompt.
+    id: 'buat-prompt',
+    tag: 'BuatPrompt',
+    label: 'Buat Prompt',
+    description: 'Susun prompt AI siap pakai dari tujuanmu',
+    icon: <Wand2 className="w-4 h-4" />,
   },
 ];
 

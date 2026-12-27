@@ -304,6 +304,19 @@ export const SKILLS_CATALOG: SkillItem[] = [
     samplePrompt: 'Bacakan hasil ringkasan rapat pagi ini dengan tempo santai.',
     iconName: 'Volume2',
   },
+  {
+    id: 'skill-buat-prompt',
+    name: 'Buat Prompt',
+    shortDescription: 'Ubah tujuanmu menjadi prompt siap pakai yang jelas dan terstruktur.',
+    fullDescription:
+      'Membantu menyusun atau memperbaiki prompt untuk AI: peran, konteks, input, instruksi, format output, batasan, dan contoh singkat — siap disalin dan dipakai.',
+    category: 'Writing & Communication',
+    availability: 'Built-in',
+    targetSurface: 'ngobrol',
+    samplePrompt: '@BuatPrompt buatkan prompt untuk guru yang membuat kuis Bahasa Indonesia kelas 5.',
+    iconName: 'Wand2',
+    badge: 'Baru',
+  },
 ];
 
 /**
@@ -383,6 +396,11 @@ export const SKILL_REGISTRY_METADATA: Readonly<
     reasoningIntent: 'summarize',
     defaultExecutionMode: 'fast_agent',
     templateSlug: 'nawak-ringkasan-audio',
+  },
+  'skill-buat-prompt': {
+    reasoningIntent: 'canvas',
+    defaultExecutionMode: 'fast_agent',
+    templateSlug: 'nawak-buat-prompt',
   },
 };
 
