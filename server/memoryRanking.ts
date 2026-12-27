@@ -1,7 +1,8 @@
-// Fase 2 retrieval ranking: lexical + intent + confidence + recency + MMR.
-// Pure functions, no I/O, no embedding provider. Ini sengaja bukan klaim
-// semantic search penuh: sinonim terbatas + stemming ringan Bahasa Indonesia,
-// cukup untuk menaikkan relevansi tanpa biaya/latensi provider eksternal.
+// Retrieval ranking: lexical + intent + confidence + recency + MMR, dengan
+// skor semantik embedding opsional (optimasi tahap 2). Fungsi ini tetap
+// murni/tanpa I/O; skor embedding dihitung memoryEmbedding.ts dan diteruskan
+// sebagai map id -> cosine. Tanpa skor semantik perilakunya persis lexical
+// lama (sinonim terbatas + stemming ringan Bahasa Indonesia).
 
 export interface RankableMemory {
   id: string;
@@ -113,7 +114,8 @@ export function rankMemories<T extends RankableMemory>(
   items: T[],
   query: string,
   topK = 4,
-  now = new Date()
+  now = new Date(),
+  semanticScores?: Map<string, number> | null
 ): RankedMemory<T>[] {
   const queryWeights = expandedQueryTokens(query);
   if (queryWeights.size === 0 || topK <= 0) return [];
@@ -139,7 +141,10 @@ export function rankMemories<T extends RankableMemory>(
       if (tokens.has(token)) weightedHits += weight * idf;
     }
     const coverage = weightedTotal > 0 ? weightedHits / weightedTotal : 0;
-    if (coverage <= 0) return null;
+    const semantic = Math.min(1, Math.max(0, semanticScores?.get(item.id) ?? 0));
+    // Item tanpa tumpang-tindih kata tetap bisa terambil bila makna sangat
+    // dekat; ambang tinggi agar embedding tidak mengangkat item tak relevan.
+    if (coverage <= 0 && semantic < 0.62) return null;
 
     const normalizedQuery = query.toLowerCase().trim();
     const phraseBoost =
@@ -149,8 +154,9 @@ export function rankMemories<T extends RankableMemory>(
     const confidence = Math.min(1, Math.max(0, item.confidence ?? 0.6));
     const sourceBoost = Math.min(0.08, Math.log1p(Math.max(0, (item.sourceCount ?? 1) - 1)) * 0.03);
     const kindBoost = item.kind === 'semantic' || item.kind === 'procedural' ? 0.03 : 0;
+    const semanticBoost = semantic >= 0.62 ? (semantic - 0.62) * 1.1 : semantic * 0.18;
     const score =
-      (coverage + phraseBoost + categoryIntentBoost(queryTokenSet, item.category) + sourceBoost + kindBoost) *
+      (coverage + semanticBoost + phraseBoost + categoryIntentBoost(queryTokenSet, item.category) + sourceBoost + kindBoost) *
       (0.75 + confidence * 0.35) *
       recencyFactor(item, now.getTime());
     return { item, score, tokens };

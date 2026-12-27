@@ -12,6 +12,7 @@ import {
   type EpisodeInput,
 } from './memoryConsolidation.ts';
 import { rankMemories } from './memoryRanking.ts';
+import { semanticMemoryScores } from './memoryEmbedding.ts';
 
 export type { MemoryCategory, MemoryStorageMode };
 
@@ -213,14 +214,19 @@ export async function retrieveOptInMemories(
   if (!(await isMemoryEnabled(userId))) return [];
   const { value: items } = await dataStore.listMemoryItems(userId, MAX_LISTED_ITEMS);
   if (items.length === 0) return [];
-  return rankMemories(
-    items.map((item) => ({
-      ...toPublicItem(item),
-      category: item.category,
-    })),
-    query,
-    topK
-  ).map(({ item, score }) => ({ ...item, score }));
+  const publicItems = items.map((item) => ({
+    ...toPublicItem(item),
+    category: item.category,
+  }));
+  // Embedding opsional (MEMORY_EMBEDDING_ENABLED=true). Null/gagal/timeout
+  // berarti ranking lexical lama; retrieval tidak pernah gagal karenanya.
+  const semantic = await semanticMemoryScores(query, publicItems).catch(() => null);
+  const semanticScores = semantic
+    ? new Map(publicItems.map((item, index) => [item.id, semantic[index] ?? 0]))
+    : null;
+  return rankMemories(publicItems, query, topK, new Date(), semanticScores).map(
+    ({ item, score }) => ({ ...item, score })
+  );
 }
 
 export interface OptInMemoryBlock {
