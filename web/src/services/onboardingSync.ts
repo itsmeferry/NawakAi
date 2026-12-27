@@ -69,20 +69,6 @@ export function clearSessionCacheOnly(storage:StorageLike,sessionKeys:string[]){
   for(const k of sessionKeys) storage.removeItem(k);
 }
 
-/** Adapter supabase-js: tabel public.profiles (lihat migrasi 006). */
-export function createProfileClient(client:any):ProfileClientLike{
-  return {
-    async fetchProfile(userId){
-      const {data,error}=await client.from('profiles').select('onboarding_completed,onboarding_completed_at').eq('id',userId).maybeSingle();
-      if(error) throw error; if(!data) return null;
-      return {onboardingCompleted:data.onboarding_completed===true,onboardingCompletedAt:data.onboarding_completed_at??null};
-    },
-    async upsertProfile(userId,st){
-      const {error}=await client.from('profiles').upsert({id:userId,onboarding_completed:st.onboardingCompleted,onboarding_completed_at:st.onboardingCompletedAt},{onConflict:'id'});
-      if(error) throw error;
-    },
-  };
-}
 
 
 /** Adapter Cloud Firestore: koleksi users/{uid} (migrasi Firebase). */

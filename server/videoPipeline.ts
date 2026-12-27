@@ -150,9 +150,6 @@ export function extractVideoResult(data: Record<string, unknown>): VideoResultEx
 
 const MAX_REMOTE_VIDEO_BYTES = 50 * 1024 * 1024;
 
-export function isAnyVideoProviderConfigured(): boolean {
-  return hasVideoProviderConfig();
-}
 
 function isAllowedExternalMediaUrl(rawUrl: string, trustedBase?: string): boolean {
   try {

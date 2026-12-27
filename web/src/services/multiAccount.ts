@@ -120,14 +120,6 @@ export function upsertSavedAccount(
   return { ok: true, accounts: updated };
 }
 
-export function clearAccountLocalCaches(storage: StorageLike, uid: string): void {
-  storage.removeItem(profileCacheKey(uid));
-  storage.removeItem(userPrefsCacheKey(uid));
-  // Hapus cache onboarding lokal HANYA bila user menghapus akun dari perangkat ini.
-  // Logout biasa tidak menghapus status onboarding server.
-  storage.removeItem(cacheKey(uid));
-  storage.removeItem(retryKey(uid));
-}
 
 export function removeAccountFromRegistry(
   storage: StorageLike,

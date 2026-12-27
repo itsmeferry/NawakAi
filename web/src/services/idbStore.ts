@@ -60,17 +60,3 @@ export async function idbGet<T>(key: string): Promise<T | null> {
   });
 }
 
-export async function idbClearAll(): Promise<void> {
-  const db = await openDb();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_KV, 'readwrite');
-      tx.objectStore(STORE_KV).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
-}

@@ -32,7 +32,6 @@ export const LANGUAGE_MAX_LENGTH = 16;
 export const COLOR_THEME_MAX_LENGTH = 40;
 export const MAX_PROVIDER_IDS = 10;
 export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
-export const USERNAME_REGEX = /^[a-z][a-z0-9_.]{3,19}$/;
 
 export type AgeGroup = 'under_18' | '18_plus' | null;
 export type SubscriptionPlan = 'free' | 'premium' | 'developer';
@@ -390,9 +389,6 @@ export function writeProfileCache(storage: StorageLike, profile: UserProfileDoc)
   }
 }
 
-export function removeProfileCache(storage: StorageLike, uid: string): void {
-  storage.removeItem(profileCacheKey(uid));
-}
 
 export async function checkUsernameAvailableFirestore(
   db: Firestore | null,

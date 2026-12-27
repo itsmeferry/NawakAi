@@ -31,17 +31,7 @@ export interface CountryItem {
   name: string;
 }
 
-export interface PasswordEval {
-  len: boolean;
-  up: boolean;
-  lo: boolean;
-  num: boolean;
-  sym: boolean;
-  score: number;
-  label: string;
-  match: boolean;
-  valid: boolean;
-}
+export { evalPasswordStrength, type PasswordEval } from '../../services/loginFlow';
 
 
 const eyeItem = (key: string, label: string, file: string): MascotExprItem => ({
@@ -128,27 +118,6 @@ export function formatLocalGroups(raw: string): string {
   return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
 }
 
-export function evalPasswordStrength(pw: string, confirm: string): PasswordEval {
-  const len = pw.length >= 8;
-  const up = /[A-Z]/.test(pw);
-  const lo = /[a-z]/.test(pw);
-  const num = /\d/.test(pw);
-  const sym = /[^A-Za-z0-9]/.test(pw);
-  const score = [len, up, lo, num, sym].filter(Boolean).length;
-  const labels = ['', 'Sangat Lemah', 'Lemah', 'Cukup', 'Hampir Kuat', 'Kuat'];
-  const match = confirm.length > 0 && pw === confirm;
-  return {
-    len,
-    up,
-    lo,
-    num,
-    sym,
-    score,
-    label: labels[score] || 'Belum diisi',
-    match,
-    valid: score === 5 && match,
-  };
-}
 
 export function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

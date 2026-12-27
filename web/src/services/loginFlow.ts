@@ -174,8 +174,8 @@ export function passwordStrength(v: string): PasswordStrength {
 }
 
 /* ---------- Kekuatan kata sandi 5 syarat (meter 5 segmen) ----------
-   Sama persis semantik evalPasswordStrength di profileData
-   (Profil > Ganti kata sandi) agar Login & Profil konsisten:
+   Sumber tunggal untuk Login & Profil (profileData me-re-export ini)
+   agar konsisten:
    minimal 8 karakter, huruf besar, huruf kecil, angka, simbol.
    passwordStrength lama di atas dipertahankan untuk pemanggil lama. */
 export interface PasswordEval {

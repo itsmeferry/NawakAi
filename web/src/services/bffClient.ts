@@ -168,19 +168,6 @@ export function getBffServerRootOverride(): string {
   }
 }
 
-export function setBffServerRootOverride(url: string): string {
-  const cleaned = url.trim().replace(/\/+$/, '').replace(/\/api\/bff\/v1$/i, '');
-  try {
-    if (!cleaned) {
-      localStorage.removeItem(BFF_SERVER_URL_KEY);
-    } else {
-      localStorage.setItem(BFF_SERVER_URL_KEY, cleaned);
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
-  return cleaned;
-}
 
 export function getBffServerRoot(): string {
   const override = getBffServerRootOverride();

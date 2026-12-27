@@ -269,11 +269,6 @@ export const serverConfig = {
   maxUploadBytes: Math.max(1024 * 1024, Number(process.env.MAX_UPLOAD_BYTES) || 15 * 1024 * 1024),
 };
 
-export function hasRealOmniRouteKey(): boolean {
-  return Boolean(
-    serverConfig.omniRouteEnabled && serverConfig.omniRouteApiKey && serverConfig.omniRouteBaseUrl
-  );
-}
 
 export function hasGroqConfig(): boolean {
   return Boolean(serverConfig.groqApiKey);
