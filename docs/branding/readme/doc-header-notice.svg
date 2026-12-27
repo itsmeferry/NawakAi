@@ -1,0 +1,7 @@
+<svg viewBox="0 0 880 124" xmlns="http://www.w3.org/2000/svg">
+  <rect width="880" height="124" rx="16" fill="#1A0B10" />
+  <rect x="30" y="28" width="5" height="68" rx="2.5" fill="#FFB2BE" />
+  <text x="50" y="50" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700" fill="#FFB2BE" letter-spacing="1.4">NOTICE &#x00B7; PROJECT IDENTITY</text>
+  <text x="50" y="80" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="25" font-weight="800" fill="#FFFFFF">Notices</text>
+  <text x="50" y="102" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13.5" fill="#CDBEC3">NawakAi &#x2014; Satu Nawak, Sejuta Solusi. &#x00B7; Informasi identitas &amp; atribusi.</text>
+</svg>
