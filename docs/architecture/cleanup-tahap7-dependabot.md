@@ -16,13 +16,13 @@ Basis main `30facde` v0.12.0-rc/Build 133 (setelah PR #170 merged). Tanpa bump.
 - PR #43 `@types/node` 22.20.8 → 26.6.12 — **tidak diambil apa adanya**: runtime CI Node 24, jadi dinaikkan ke `^24.19.5` agar tipe cocok runtime
 - PR #44 `express` 4.22.3 → 5.3.0 + `@types/express` — **ditahan**: major breaking, `app.get('*')` di `server.ts` tidak valid di path-to-regexp v8 (harus `/*splat`); perlu PR migrasi tersendiri + uji route produksi. `npm audit` saat ini bersih.
 
-### Gradle/Android (rencana batch berikutnya, belum dikerjakan)
+### Gradle/Android (batch PR ini, basis main `8fae192` setelah #171/#172 merged)
 - PR #149 `androidx.biometric` 1.1.0 → 1.4.0 (lompat besar, uji AppLock di HP)
 - PR #148 `com.google.gms.google-services` 4.4.2 → 4.6.0
 - PR #147 `kotlinx-coroutines-android` 1.10.2 → 1.11.0 (breaking hanya Wasm/JS)
 - PR #20 `androidx.coordinatorlayout` 1.3.0 → 1.4.0
 - PR #19 `androidx.core:core-ktx` 1.19.1 → 1.20.0
-Rencana: satu PR batch Gradle dari main terbaru, CI assemble-android hijau, lalu uji HP AppLock/login sebelum merge; PR Dependabot lama ditutup superseded setelah PR batch siap.
+Semua 5 diambil dalam satu PR batch. compileSdk 37 / minSdk 26 tidak berubah. Wajib uji HP AppLock (biometric 1.1→1.4) + login/Google sebelum rilis APK berikutnya; PR Dependabot lama #149/#148/#147/#20/#19 ditutup superseded setelah PR batch siap. Tanpa bump — Ferry menahan bump untuk kerjaan tambahan yang akan masuk sekalian.
 
 ## Verifikasi batch web
 - tsc bersih, web test 217/217, server test 153/153, build sukses.
