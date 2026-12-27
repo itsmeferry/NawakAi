@@ -3,7 +3,6 @@ import {
   INITIAL_CONVERSATIONS,
   INITIAL_LIBRARY,
   INITIAL_PROJECTS,
-  INITIAL_TASKS,
   resolveIconStyle,
 } from '../data/appData';
 import { NAWAK_CLONE_SUBSKILLS, SKILLS_CATALOG } from '../data/skillRegistry';
@@ -11,9 +10,17 @@ import {
   APP_CURRENT_VERSION,
   buildThinkingSteps,
   compareSemVer,
-  generateLocalAssistantPayload,
 } from '../services/intentRouter';
 import { classifyNgobrolTimelineTier } from '../services/timeline';
+import {
+  applyAgentTaskEvent,
+  createAgentTask,
+  isActiveTaskStatus,
+  sanitizeStoredTasks,
+  shouldTrackAgentTask,
+  visibleTasksForOwner,
+  type AgentTaskEvent,
+} from '../services/agentTasks';
 import { hideKeyboardIfOpen } from '../hooks/useAndroid17System';
 import { INITIAL_ENTRY_STATE, resolveEntryDestination } from './entryFlow';
 import { SPLASH_UPDATER_IDLE_MS } from '../services/splashFlow';
@@ -281,8 +288,8 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
   activeConversationId: INITIAL_CONVERSATIONS[0].id,
   projects: INITIAL_PROJECTS,
   activeProjectId: INITIAL_PROJECTS[0].id,
-  tasks: INITIAL_TASKS,
-  activeTaskId: INITIAL_TASKS[0].id,
+  tasks: [],
+  activeTaskId: null,
   library: INITIAL_LIBRARY,
   customSkills: [],
   settings: {
@@ -421,9 +428,15 @@ function loadInitialState(): PersistedState {
       return false;
     });
 
+    const loadedTasks = sanitizeStoredTasks(parsed.tasks);
     return {
       ...DEFAULT_PERSISTED_STATE,
       ...parsed,
+      tasks: loadedTasks,
+      activeTaskId:
+        parsed.activeTaskId && loadedTasks.some((t) => t.id === parsed.activeTaskId)
+          ? parsed.activeTaskId
+          : (loadedTasks[0]?.id ?? null),
       conversations: loadedConversations,
       customSkills: Array.isArray(parsed.customSkills) ? parsed.customSkills : [],
       activeConversationId:
@@ -623,6 +636,24 @@ interface AppContextValue {
   approveTask: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
   retryTask: (taskId: string) => void;
+  /** Registry NawakAgent: permukaan melaporkan event lifecycle nyata. */
+  startAgentTask: (payload: {
+    title: string;
+    prompt: string;
+    originSurface: 'Voice' | 'Ngobrol' | 'Studio';
+    destination: 'NGOBROL' | 'STUDIO' | 'NEEDS_CLARIFICATION';
+    executionMode?: SharedTask['executionMode'];
+    toolMode?: ComposerToolMode | null;
+    conversationId?: string;
+    projectId?: string;
+    planSteps?: string[];
+    requiresApproval?: boolean;
+    approvalReason?: string;
+  }) => string;
+  reportAgentTaskEvent: (taskId: string, event: AgentTaskEvent) => void;
+  registerAgentTaskAbort: (taskId: string, controller: AbortController | null) => void;
+  studioAgentRunRequest: { projectId: string; prompt: string; taskId: string; nonce: number } | null;
+  clearStudioAgentRunRequest: (nonce: number) => void;
 
   library: LibraryItem[];
   addLibraryItem: (item: Omit<LibraryItem, 'id' | 'createdAt'>) => void;
@@ -1293,7 +1324,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const replyTimersByConvRef = useRef<Record<string, number[]>>({});
   const replyAbortByConvRef = useRef<Record<string, AbortController>>({});
-  const cloneTimersRef = useRef<number[]>([]);
+  const taskAbortRef = useRef<Record<string, AbortController>>({});
+  const [studioAgentRunRequest, setStudioAgentRunRequest] = useState<{
+    projectId: string;
+    prompt: string;
+    taskId: string;
+    nonce: number;
+  } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const imagesDraftTimerRef = useRef<number | null>(null);
   const videosDraftTimerRef = useRef<number | null>(null);
@@ -1503,12 +1540,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const clearCloneTimers = () => {
-    for (const tid of cloneTimersRef.current) {
-      window.clearTimeout(tid);
-    }
-    cloneTimersRef.current = [];
-  };
 
   useEffect(() => {
     return () => {
@@ -1519,7 +1550,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ctrl.abort();
       }
       replyAbortByConvRef.current = {};
-      clearCloneTimers();
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       if (imagesDraftTimerRef.current !== null) window.clearTimeout(imagesDraftTimerRef.current);
       if (videosDraftTimerRef.current !== null) window.clearTimeout(videosDraftTimerRef.current);
@@ -2456,34 +2486,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [splashDone, isAuthResolved]);
 
-  const buildLocalAssistantReply = (
-    prompt: string,
-    attachments?: AttachmentItem[],
-    toolMode?: ComposerToolMode | null
-  ): ChatMessage => {
-    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const payload = generateLocalAssistantPayload({
-      prompt,
-      attachments,
-      toolMode,
-      personalIntelligence: persisted.settings.personalIntelligence,
-      nickname: persisted.onboarding.nickname,
-      themeName: activeColorTheme.name,
-    });
 
-    return {
-      id: `msg-${Date.now()}-ai`,
-      role: 'assistant',
-      content: payload.content,
-      createdAt: now,
-      thinkingSteps: payload.thinkingSteps,
-      thinkingSummary: payload.thinkingSummary,
-      toolMode: toolMode ?? null,
-      artifact: payload.artifact,
-      codeBlock: payload.codeBlock,
-      imagePreviewLabel: payload.imagePreviewLabel,
-      isPreview: true,
-    };
+  // ── Registry NawakAgent ─────────────────────────────────────────────
+  // Tugas lahir dari event nyata permukaan, bukan data contoh/timer.
+  const startAgentTask: AppContextValue['startAgentTask'] = (payload) => {
+    const task = createAgentTask({
+      id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ownerUid: entryUserId,
+      ...payload,
+    });
+    setPersisted((prev) => ({
+      ...prev,
+      tasks: [task, ...prev.tasks].slice(0, 120),
+      activeTaskId: task.id,
+    }));
+    return task.id;
+  };
+
+  const reportAgentTaskEvent: AppContextValue['reportAgentTaskEvent'] = (taskId, event) => {
+    setPersisted((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => (t.id === taskId ? applyAgentTaskEvent(t, event) : t)),
+    }));
+  };
+
+  const registerAgentTaskAbort: AppContextValue['registerAgentTaskAbort'] = (
+    taskId,
+    controller
+  ) => {
+    if (controller) taskAbortRef.current[taskId] = controller;
+    else delete taskAbortRef.current[taskId];
+  };
+
+  const clearStudioAgentRunRequest = (nonce: number) => {
+    setStudioAgentRunRequest((prev) => (prev?.nonce === nonce ? null : prev));
   };
 
   const runProgressiveReply = (params: {
@@ -2498,6 +2534,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     suggestionId?: string;
     aspectRatio?: '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
     outputFormat?: 'image' | 'webp_anim' | 'mp4' | 'webp_clip';
+    /** Pakai tugas NawakAgent yang sudah ada (approve/retry/routed). */
+    agentTaskId?: string;
   }) => {
     const convId = params.conversationId;
     clearConvReplyTimers(convId);
@@ -2522,6 +2560,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             personalIntelligence: persisted.settings.personalIntelligence,
             nickname: persisted.onboarding.nickname,
           });
+
+    // Tugas NawakAgent otomatis: Tier 0 sapaan tidak dibuatkan tugas.
+    const agentTaskId = params.agentTaskId ?? (shouldTrackAgentTask({
+      tier: timelineTier,
+      prompt: params.prompt,
+      toolMode: params.toolMode,
+      hasSkillMention: /@[A-Za-z]/.test(params.prompt),
+      hasActiveSkill: Boolean(activeSkillId),
+      attachmentsCount: params.attachments.length,
+    })
+      ? startAgentTask({
+          title: deriveSmartTitle(params.prompt, 'Tugas NawakNgobrol', 44),
+          prompt: params.prompt,
+          originSurface: 'Ngobrol',
+          destination: 'NGOBROL',
+          toolMode: params.toolMode,
+          conversationId: convId,
+          planSteps: liveSteps.map((st) => st.title),
+        })
+      : null);
+    if (agentTaskId) {
+      registerAgentTaskAbort(agentTaskId, abortController);
+      reportAgentTaskEvent(agentTaskId, {
+        status: 'Planning',
+        stage: 'Intent Analyst',
+        action: 'NawakAgent membaca maksud dan menyusun rencana.',
+      });
+    }
 
     setThinkingStepsByConvId((prev) => ({ ...prev, [convId]: liveSteps }));
     setActiveStepIdxByConvId((prev) => ({ ...prev, [convId]: 0 }));
@@ -2560,6 +2626,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : c
           ),
         }));
+        if (agentTaskId) {
+          reportAgentTaskEvent(agentTaskId, {
+            status: 'Failed',
+            stage: 'QA Reviewer',
+            action: 'Generasi gagal; tugas ditandai gagal.',
+            errorMessage: 'Gagal memuat respons.',
+          });
+          registerAgentTaskAbort(agentTaskId, null);
+        }
         if (replyAbortByConvRef.current[convId] === abortController) {
           delete replyAbortByConvRef.current[convId];
           clearConvGenerationState(convId);
@@ -2615,6 +2690,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ...prev,
               [convId]: Math.max(prev[convId] ?? 0, stepIdx),
             }));
+            if (agentTaskId && customTitle) {
+              reportAgentTaskEvent(agentTaskId, {
+                status: 'Running',
+                stage: /riset|mencari|sumber|referensi/i.test(customTitle)
+                  ? 'Research Agent'
+                  : /periksa|validasi|cek/i.test(customTitle)
+                    ? 'QA Reviewer'
+                    : 'Ngobrol Specialist',
+                action: customTitle,
+              });
+            }
           },
         });
 
@@ -2653,6 +2739,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           executionMode: result.executionMode,
         };
 
+        if (agentTaskId) {
+          reportAgentTaskEvent(agentTaskId, {
+            status: result.isError ? 'Failed' : 'Completed',
+            stage: 'QA Reviewer',
+            action: result.isError
+              ? 'Hasil gagal diperiksa; tugas ditandai gagal.'
+              : 'Hasil selesai dan tersimpan di percakapan.',
+            executionMode: result.executionMode,
+            artifactId: result.artifact?.id,
+            errorMessage: result.isError ? 'Generasi mengembalikan error.' : undefined,
+            planSteps: liveSteps.map((st) => ({ label: st.title, done: !result.isError })),
+          });
+        }
         setPersisted((prev) => {
           const libAdditions: UpsertLibraryInput[] = [];
           if (replyMsg.artifact) {
@@ -2726,7 +2825,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {
+          if (agentTaskId) {
+            reportAgentTaskEvent(agentTaskId, {
+              status: 'Cancelled',
+              stage: 'Orchestrator',
+              action: 'Generasi dibatalkan sebelum selesai.',
+            });
+          }
           return;
+        }
+        if (agentTaskId) {
+          reportAgentTaskEvent(agentTaskId, {
+            status: 'Failed',
+            stage: 'QA Reviewer',
+            action: 'Generasi gagal di tengah jalan.',
+            errorMessage: err instanceof Error ? err.message : 'Gangguan sementara.',
+          });
         }
         clearConvReplyTimers(convId);
         const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -2750,6 +2864,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ),
         }));
       } finally {
+        if (agentTaskId) registerAgentTaskAbort(agentTaskId, null);
         if (replyAbortByConvRef.current[convId] === abortController) {
           delete replyAbortByConvRef.current[convId];
           clearConvGenerationState(convId);
@@ -2843,9 +2958,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setActiveToolMode(null);
     setActiveSkillId(null);
-    if (persisted.settings.nawakCloneEnabled) {
-      triggerNawakClonePipeline(clean, 'Ngobrol');
-    }
     runProgressiveReply({
       conversationId,
       prompt: clean,
@@ -3139,11 +3251,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prompt: goal,
       originSurface,
       destination: 'STUDIO',
-      status: 'Running',
+      status: 'Queued',
       createdAt: 'Baru saja',
+      ownerUid: entryUserId ?? undefined,
+      executionMode: 'agentic_full',
+      currentStage: 'Planner',
       requiresApproval: false,
       projectId,
-      planSteps: planSteps.map((label, idx) => ({ label, done: idx === 0 })),
+      planSteps: planSteps.map((label) => ({ label, done: false })),
       agentTimeline: [
         {
           id: `ag-${Date.now()}-1`,
@@ -3155,9 +3270,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         {
           id: `ag-${Date.now()}-2`,
           agent: 'Studio Engineer',
-          action: 'Menyiapkan struktur file workspace di NawakStudio.',
+          action: 'Workspace siap; menunggu generate Studio dimulai.',
           timestamp: 'Baru saja',
-          state: 'active',
+          state: 'waiting',
         },
       ],
     };
@@ -3180,9 +3295,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       ]),
     }));
-    if (persisted.settings.nawakCloneEnabled) {
-      triggerNawakClonePipeline(goal || name, 'Studio');
-    }
     setStudioViewMode('workspace');
     setRoute('studio');
     return projectId;
@@ -3410,8 +3522,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     routing,
     attachments,
   }) => {
-    const taskId = `task-${Date.now()}`;
+    const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const baseTask: SharedTask = {
+      id: taskId,
+      title: deriveSmartTitle(prompt, 'Tugas NawakAgent', 44),
+      prompt,
+      originSurface,
+      destination: routing.destination,
+      status: routing.requiresApproval ? 'Waiting for approval' : 'Queued',
+      createdAt: `Hari ini, ${now}`,
+      updatedAt: now,
+      ownerUid: entryUserId ?? undefined,
+      requiresApproval: routing.requiresApproval,
+      approvalReason: routing.approvalReason,
+      executionMode: routing.executionMode,
+      activeAgents: routing.activeAgents,
+      currentStage: 'Intent Analyst',
+      planSteps: routing.taskPlan.map((label) => ({ label, done: false })),
+      agentTimeline: [
+        {
+          id: `ag-${taskId}-0`,
+          agent: 'Intent Analyst',
+          action: routing.reason,
+          timestamp: now,
+          state: routing.requiresApproval ? 'waiting' : 'active',
+        },
+      ],
+    };
 
     if (routing.destination === 'STUDIO') {
       const projId = `proj-${Date.now()}`;
@@ -3420,7 +3558,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : /game|platformer/i.test(prompt)
           ? 'game'
           : 'web';
-
       const derivedProjectTitle = deriveSmartTitle(prompt, 'Workspace Studio', 36);
       const newProject: StudioProject = {
         id: projId,
@@ -3440,88 +3577,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           {
             path: 'README.md',
             language: 'markdown',
-            content: `# ${derivedProjectTitle}\n\nAsal tugas: ${originSurface}\nMode: Preview Lokal`,
+            content: `# ${derivedProjectTitle}\n\nAsal tugas: ${originSurface}`,
           },
         ],
         logs: [`[Routing] Diteruskan dari ${originSurface} ke NawakStudio.`],
         buildState: 'idle',
         linkedTaskId: taskId,
       };
-
-      const newTask: SharedTask = {
-        id: taskId,
-        title: prompt.slice(0, 44),
-        prompt,
-        originSurface,
-        destination: 'STUDIO',
-        status: routing.requiresApproval ? 'Waiting for approval' : 'Running',
-        createdAt: `Hari ini, ${now}`,
-        requiresApproval: routing.requiresApproval,
-        approvalReason: routing.approvalReason,
-        projectId: projId,
-        executionMode: routing.executionMode,
-        activeAgents: routing.activeAgents,
-        planSteps: routing.taskPlan.map((label, idx) => ({ label, done: idx === 0 })),
-        agentTimeline: routing.activeAgents.map((agent, idx) => {
-          const isFirst = idx === 0;
-          const isLast = idx === routing.activeAgents.length - 1;
-          const action =
-            agent === 'Intent Analyst'
-              ? routing.reason
-              : agent === 'Voice Interface Agent'
-                ? `Menerima perintah suara dari ${originSurface}.`
-                : agent === 'Orchestrator'
-                  ? `Mengatur alur ${routing.executionMode === 'agentic_full' ? 'agen penuh' : 'cepat'} ke NawakStudio.`
-                  : agent === 'Planner'
-                    ? `Menyusun ${routing.taskPlan.length} langkah pengerjaan.`
-                    : agent === 'Studio Engineer'
-                      ? routing.requiresApproval
-                        ? 'Menunggu persetujuan pengguna sebelum melanjutkan.'
-                        : 'Menyiapkan workspace NawakStudio.'
-                      : agent === 'Research Agent'
-                        ? 'Mengumpulkan referensi dan verifikasi sumber.'
-                        : agent === 'Memory & Context Agent'
-                          ? 'Menyelaraskan konteks berdasarkan izin pengguna.'
-                          : agent === 'QA Reviewer'
-                            ? 'Siap memeriksa hasil akhir & keamanan.'
-                            : 'Memproses tugas.';
-          return {
-            id: `ag-${Date.now()}-${idx + 1}`,
-            agent,
-            action,
-            timestamp: now,
-            state: routing.requiresApproval && agent === 'Studio Engineer'
-              ? 'waiting'
-              : isFirst || agent === 'Intent Analyst' || agent === 'Orchestrator'
-                ? 'done'
-                : isLast
-                  ? 'waiting'
-                  : 'active',
-          };
-        }),
-      };
-
       setPersisted((prev) => ({
         ...prev,
         projects: [newProject, ...prev.projects],
         activeProjectId: projId,
-        tasks: [newTask, ...prev.tasks],
+        tasks: [{ ...baseTask, projectId: projId }, ...prev.tasks],
         activeTaskId: taskId,
-        library: upsertLibraryItems(prev.library, [
-          {
-            id: `lib-proj-${projId}`,
-            title: derivedProjectTitle,
-            kind: 'code',
-            sourceSurface: originSurface === 'Voice' ? 'Voice' : 'Studio',
-            sizeLabel: `${newProject.files.length} file`,
-            content: newProject.files.map((f) => `// ${f.path}\n${f.content}`).join('\n\n'),
-            projectId: projId,
-          },
-        ]),
       }));
-      if (persisted.settings.nawakCloneEnabled) {
-        triggerNawakClonePipeline(prompt, originSurface);
-      }
       return { taskId, projectId: projId };
     }
 
@@ -3533,81 +3602,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: now,
       attachments,
     };
-    const replyMsg = buildLocalAssistantReply(prompt, attachments);
-    const derivedConvTitle = deriveSmartTitle(prompt, 'Obrolan Baru', 40);
     const newConv: Conversation = {
       id: convId,
-      title: derivedConvTitle,
+      title: deriveSmartTitle(prompt, 'Obrolan Baru', 40),
       updatedAt: 'Baru saja',
       previewText: prompt,
       originSurface: originSurface === 'Voice' ? 'Voice' : 'Ngobrol',
       linkedTaskId: taskId,
-      messages: [userMsg, replyMsg],
+      messages: [userMsg],
     };
-
-    const newTask: SharedTask = {
-      id: taskId,
-      title: prompt.slice(0, 44),
-      prompt,
-      originSurface,
-      destination: 'NGOBROL',
-      status: routing.requiresApproval ? 'Waiting for approval' : 'Completed',
-      createdAt: `Hari ini, ${now}`,
-      requiresApproval: routing.requiresApproval,
-      approvalReason: routing.approvalReason,
-      conversationId: convId,
-      artifactId: replyMsg.artifact?.id,
-      executionMode: routing.executionMode,
-      activeAgents: routing.activeAgents,
-      planSteps: routing.taskPlan.map((label) => ({ label, done: !routing.requiresApproval })),
-      agentTimeline: routing.activeAgents.map((agent, idx) => ({
-        id: `ag-${Date.now()}-${idx + 1}`,
-        agent,
-        action:
-          agent === 'Voice Interface Agent'
-            ? `Menerima interaksi suara dari ${originSurface}.`
-            : agent === 'Intent Analyst'
-              ? routing.reason
-              : agent === 'Ngobrol Specialist'
-                ? 'Menyusun respons terstruktur di NawakNgobrol.'
-                : agent === 'Research Agent'
-                  ? 'Mengumpulkan sumber referensi terverifikasi.'
-                  : agent === 'Memory & Context Agent'
-                    ? 'Menyelaraskan konteks berdasarkan izin pengguna.'
-                    : agent === 'QA Reviewer'
-                      ? 'Memvalidasi kejelasan dan keamanan jawaban.'
-                      : `Menerima tugas dari ${originSurface}.`,
-        timestamp: now,
-        state: routing.requiresApproval && agent === 'Ngobrol Specialist' ? 'waiting' : 'done',
-      })),
-    };
-
     setPersisted((prev) => ({
       ...prev,
       conversations: [newConv, ...prev.conversations],
       activeConversationId: convId,
-      tasks: [newTask, ...prev.tasks],
+      tasks: [{ ...baseTask, conversationId: convId }, ...prev.tasks],
       activeTaskId: taskId,
-      library: replyMsg.artifact
-        ? [
-            {
-              id: replyMsg.artifact.id,
-              title: replyMsg.artifact.title,
-              kind: 'document',
-              sourceSurface: originSurface === 'Voice' ? 'Voice' : 'Ngobrol',
-              createdAt: `Hari ini, ${now}`,
-              sizeLabel: '1.9 KB',
-              content: replyMsg.artifact.previewContent,
-            },
-            ...prev.library,
-          ]
-        : prev.library,
     }));
-
-    if (persisted.settings.nawakCloneEnabled) {
-      triggerNawakClonePipeline(prompt, originSurface);
+    if (!routing.requiresApproval) {
+      runProgressiveReply({
+        conversationId: convId,
+        prompt,
+        attachments: attachments ?? [],
+        toolMode: null,
+        simulateError: false,
+        historyOverride: [],
+        agentTaskId: taskId,
+      });
     }
-
     return { taskId, conversationId: convId };
   };
 
@@ -3760,76 +3781,84 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const approveTask = (taskId: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) =>
-        t.id === taskId
-          ? {
-              ...t,
-              status: 'Completed',
-              requiresApproval: false,
-              planSteps: t.planSteps.map((s) => ({ ...s, done: true })),
-              agentTimeline: [
-                ...t.agentTimeline.map((a) => ({ ...a, state: 'done' as const })),
-                {
-                  id: `ag-${Date.now()}-ok`,
-                  agent: 'QA Reviewer',
-                  action: 'Persetujuan pengguna diterima; tugas diselesaikan.',
-                  timestamp: 'Baru saja',
-                  state: 'done' as const,
-                },
-              ],
-            }
-          : t
-      ),
-    }));
-    if (persisted.settings.notificationsEnabled) {
-      void publishTaskLiveUpdate({
-        id: 1701,
-        title: 'Tugas NawakAi Disetujui',
-        body: 'Eksekusi selesai dan hasil tersimpan di ruang kerja.',
-        progress: 100,
-        max: 100,
-        done: true,
+  const dispatchAgentTask = (task: SharedTask, reopen: boolean) => {
+    reportAgentTaskEvent(task.id, {
+      status: 'Queued',
+      stage: 'Orchestrator',
+      action: reopen
+        ? 'Pengguna menjalankan ulang tugas; NawakAgent mengantrekan eksekusi baru.'
+        : 'Persetujuan diterima; NawakAgent mulai menjalankan tugas.',
+      requiresApproval: false,
+      reopen,
+    });
+    if (task.projectId) {
+      setPersisted((prev) => ({ ...prev, activeProjectId: task.projectId! }));
+      setStudioViewMode('workspace');
+      setRoute('studio');
+      setStudioAgentRunRequest({
+        projectId: task.projectId,
+        prompt: task.prompt,
+        taskId: task.id,
+        nonce: Date.now(),
       });
+      return true;
     }
-    showToast('Tugas disetujui dan dijalankan hingga selesai.');
+    if (task.conversationId) {
+      runProgressiveReply({
+        conversationId: task.conversationId,
+        prompt: task.prompt,
+        attachments: [],
+        toolMode: task.toolMode ?? null,
+        simulateError: false,
+        historyOverride: [],
+        agentTaskId: task.id,
+      });
+      return true;
+    }
+    return false;
+  };
+
+  const approveTask = (taskId: string) => {
+    const task = persistedRef.current.tasks.find((t) => t.id === taskId);
+    if (!task || task.status !== 'Waiting for approval') return;
+    if (!dispatchAgentTask(task, false)) {
+      showToast('Tugas ini tidak punya permukaan tujuan untuk dilanjutkan.');
+      return;
+    }
+    showToast('Disetujui — NawakAgent menjalankan tugasnya sekarang.');
   };
 
   const cancelTask = (taskId: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) =>
-        t.id === taskId ? { ...t, status: 'Cancelled', requiresApproval: false } : t
-      ),
-    }));
+    const task = persistedRef.current.tasks.find((t) => t.id === taskId);
+    if (!task || !isActiveTaskStatus(task.status)) return;
+    const controller = taskAbortRef.current[taskId];
+    if (controller) {
+      // Abort nyata: handler generasi menandai tugas Cancelled.
+      controller.abort();
+      showToast('Membatalkan generasi NawakAgent…');
+      return;
+    }
+    if (task.status === 'Running' || task.status === 'Planning') {
+      showToast('Generasi tugas ini tidak terhubung ke sesi aktif, jadi tidak bisa dihentikan dari sini.');
+      return;
+    }
+    reportAgentTaskEvent(taskId, {
+      status: 'Cancelled',
+      stage: 'Orchestrator',
+      action: 'Tugas dibatalkan pengguna sebelum eksekusi berjalan.',
+      requiresApproval: false,
+    });
     showToast('Tugas dibatalkan.');
   };
 
   const retryTask = (taskId: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) =>
-        t.id === taskId
-          ? {
-              ...t,
-              status: 'Running',
-              agentTimeline: [
-                ...t.agentTimeline,
-                {
-                  id: `ag-${Date.now()}-retry`,
-                  agent: 'Orchestrator',
-                  action: 'Menjalankan ulang langkah tugas.',
-                  timestamp: 'Baru saja',
-                  state: 'active',
-                },
-              ],
-            }
-          : t
-      ),
-    }));
-    showToast('Tugas dijalankan ulang.');
+    const task = persistedRef.current.tasks.find((t) => t.id === taskId);
+    if (!task || (task.status !== 'Failed' && task.status !== 'Cancelled')) return;
+    if (!dispatchAgentTask(task, true)) {
+      showToast('Tugas ini tidak punya permukaan tujuan untuk dijalankan ulang.');
+      return;
+    }
+    showToast('NawakAgent menjalankan ulang tugasnya.');
   };
 
   const addLibraryItem = (item: Omit<LibraryItem, 'id' | 'createdAt'>) => {
@@ -3862,108 +3891,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const triggerNawakClonePipeline = (
-    prompt: string,
-    originSurface: 'Studio' | 'Ngobrol' | 'Voice' = 'Studio'
+    _prompt: string,
+    _originSurface: 'Studio' | 'Ngobrol' | 'Voice' = 'Studio'
   ): string => {
-    clearCloneTimers();
-    const clean = prompt.trim() || 'Pipeline Nawak Clone 11-Tahap';
-    const cloneTaskId = `task-clone-${Date.now()}`;
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const stageCount = NAWAK_CLONE_SUBSKILLS.length;
-
-    const initialTask: SharedTask = {
-      id: cloneTaskId,
-      title: `Nawak Clone · ${clean.slice(0, 34)}`,
-      prompt: clean,
-      originSurface,
-      destination: 'STUDIO',
-      status: 'Running',
-      createdAt: `Hari ini, ${nowTime}`,
-      requiresApproval: false,
-      planSteps: NAWAK_CLONE_SUBSKILLS.map((sub, idx) => ({
-        label: `${idx + 1}. ${sub.name} (${sub.id}) — ${sub.summary}`,
-        done: idx === 0,
-      })),
-      agentTimeline: [
-        {
-          id: `clone-ag-${Date.now()}-0`,
-          agent: 'Orchestrator',
-          action: `Mengaktifkan pipeline latar belakang Nawak Clone (${stageCount} tahap) untuk "${clean.slice(0, 42)}".`,
-          timestamp: nowTime,
-          state: 'done',
-        },
-        {
-          id: `clone-ag-${Date.now()}-1`,
-          agent: 'Research Agent',
-          action: `[1/${stageCount}] ${NAWAK_CLONE_SUBSKILLS[0].name}: ${NAWAK_CLONE_SUBSKILLS[0].summary}`,
-          timestamp: nowTime,
-          state: 'active',
-        },
-      ],
-    };
-
-    setPersisted((prev) => ({
-      ...prev,
-      tasks: [initialTask, ...prev.tasks],
-      activeTaskId: cloneTaskId,
-      settings: {
-        ...prev.settings,
-        nawakCloneEnabled: true,
-      },
-    }));
-
-    const stageRoles = [
-      'Research Agent',
-      'Planner',
-      'Studio Engineer',
-      'Studio Engineer',
-      'Studio Engineer',
-      'QA Reviewer',
-      'QA Reviewer',
-      'Intent Analyst',
-      'Ngobrol Specialist',
-      'Orchestrator',
-      'Orchestrator',
-    ] as const;
-
-    const stepMs = reducedMotion ? 220 : 620;
-    for (let stepIdx = 1; stepIdx < stageCount; stepIdx += 1) {
-      const tid = window.setTimeout(() => {
-        const sub = NAWAK_CLONE_SUBSKILLS[stepIdx];
-        const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const isLast = stepIdx === stageCount - 1;
-        setPersisted((prev) => ({
-          ...prev,
-          tasks: prev.tasks.map((t) => {
-            if (t.id !== cloneTaskId || t.status === 'Cancelled') return t;
-            return {
-              ...t,
-              status: isLast ? 'Completed' : 'Running',
-              planSteps: t.planSteps.map((st, idx) => ({
-                ...st,
-                done: idx <= stepIdx,
-              })),
-              agentTimeline: [
-                ...t.agentTimeline.map((a) => ({
-                  ...a,
-                  state: a.state === 'active' ? ('done' as const) : a.state,
-                })),
-                {
-                  id: `clone-ag-${cloneTaskId}-${stepIdx}`,
-                  agent: stageRoles[stepIdx] ?? 'Studio Engineer',
-                  action: `[${stepIdx + 1}/${stageCount}] ${sub.name}: ${sub.summary}`,
-                  timestamp: ts,
-                  state: isLast ? ('done' as const) : ('active' as const),
-                },
-              ],
-            };
-          }),
-        }));
-      }, stepIdx * stepMs);
-      cloneTimersRef.current.push(tid);
-    }
-
-    return cloneTaskId;
+    // Timer simulasi 11 tahap dihapus: Nawak Clone berjalan sebagai tugas
+    // Studio nyata (generate + timeline), bukan progres karangan.
+    updateSettings({ nawakCloneEnabled: true });
+    return '';
   };
 
   const addCustomSkill = (payload: {
@@ -4289,8 +4223,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteStudioProject,
         deleteStudioProjects,
         runSimulatedBuild,
-        tasks: persisted.tasks,
-        activeTaskId: persisted.activeTaskId,
+        tasks: visibleTasksForOwner(persisted.tasks, entryUserId),
+        activeTaskId:
+          persisted.activeTaskId &&
+          visibleTasksForOwner(persisted.tasks, entryUserId).some(
+            (t) => t.id === persisted.activeTaskId
+          )
+            ? persisted.activeTaskId
+            : (visibleTasksForOwner(persisted.tasks, entryUserId)[0]?.id ?? null),
         setActiveTaskId,
         createRoutedTask,
         saveVoiceExchangeToHistory,
@@ -4299,6 +4239,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         approveTask,
         cancelTask,
         retryTask,
+        startAgentTask,
+        reportAgentTaskEvent,
+        registerAgentTaskAbort,
+        studioAgentRunRequest,
+        clearStudioAgentRunRequest,
         library: persisted.library,
         addLibraryItem,
         deleteLibraryItem,

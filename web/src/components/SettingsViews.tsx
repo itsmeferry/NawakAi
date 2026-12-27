@@ -1400,7 +1400,7 @@ export const SettingsView: React.FC = () => {
         },
         {
           id: 'tasks',
-          label: isEn ? 'Task & Agent Status' : 'Status Tugas & Agen',
+          label: isEn ? 'NawakAgent Status' : 'Status NawakAgent',
           icon: <ListChecks className="w-4 h-4" />,
           checked: settings.taskAlertsEnabled,
           onToggle: () => handleToggleNotif('taskAlertsEnabled', settings.taskAlertsEnabled),
@@ -2596,11 +2596,11 @@ export const SettingsView: React.FC = () => {
       {
         id: 'sub-task-notif',
         section: 'notifications',
-        titleId: 'Status Tugas & Agen & Notifikasi Email/SMS',
-        titleEn: 'Tasks & Agents Status & Email/SMS Alerts',
+        titleId: 'Status NawakAgent & Notifikasi Email/SMS',
+        titleEn: 'NawakAgent Status & Email/SMS Alerts',
         subtitleId: 'Notifikasi · Progres Nawak Clone & ringkasan laporan',
         subtitleEn: 'Notifications · Nawak Clone alerts & digest updates',
-        keywords: ['tugas', 'agen', 'task', 'agent', 'clone', 'email', 'sms', 'newsletter'],
+        keywords: ['nawakagent', 'tugas', 'agen', 'task', 'agent', 'clone', 'email', 'sms', 'newsletter'],
         icon: <BellRing className="w-4 h-4" />,
       },
       {

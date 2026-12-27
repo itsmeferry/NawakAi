@@ -3,7 +3,6 @@ import type {
   AttachmentItem,
   Conversation,
   LibraryItem,
-  SharedTask,
   StudioProject,
 } from '../types/nawakai';
 
@@ -59,7 +58,6 @@ export const INITIAL_CONVERSATIONS: Conversation[] = [
     previewText: 'Buatkan 3 variasi caption Instagram yang hangat untuk kedai kopi spesialti...',
     originSurface: 'Ngobrol',
     pinned: true,
-    linkedTaskId: 'task-voice-caption',
     messages: [
       {
         id: 'm-1',
@@ -172,7 +170,6 @@ export const INITIAL_PROJECTS: StudioProject[] = [
     template: 'Material 3 Expressive Starter',
     status: 'In progress',
     updatedAt: '10 menit lalu',
-    linkedTaskId: 'task-studio-android',
     buildState: 'idle',
     planSteps: [
       'Siapkan theme & design tokens Material 3 Expressive',
@@ -231,89 +228,6 @@ export const INITIAL_PROJECTS: StudioProject[] = [
     logs: [
       '[Studio] Struktur storefront web dibuat.',
       '[Build Check] Verifikasi bundle web selesai.',
-    ],
-  },
-];
-
-export const INITIAL_TASKS: SharedTask[] = [
-  {
-    id: 'task-voice-caption',
-    title: 'Caption peluncuran kopi lokal',
-    prompt: 'Buatkan caption Instagram untuk menu kopi susu gula aren terbaru',
-    originSurface: 'Voice',
-    destination: 'NGOBROL',
-    status: 'Completed',
-    createdAt: 'Hari ini, 09:12',
-    requiresApproval: false,
-    conversationId: 'conv-caption-ig',
-    artifactId: 'lib-caption-doc',
-    planSteps: [
-      { label: 'Transkripsi perintah suara NawakVoice', done: true },
-      { label: 'Klasifikasi intent ke NawakNgobrol', done: true },
-      { label: 'Susun 3 variasi caption & tagar', done: true },
-    ],
-    agentTimeline: [
-      {
-        id: 'ag-1',
-        agent: 'Voice Interface Agent',
-        action: 'Menerima input suara pengguna dan menghasilkan transkrip bersih.',
-        timestamp: '09:11',
-        state: 'done',
-      },
-      {
-        id: 'ag-2',
-        agent: 'Intent Analyst',
-        action: 'Mengklasifikasikan ke NawakNgobrol (kebutuhan copywriting cepat).',
-        timestamp: '09:11',
-        state: 'done',
-      },
-      {
-        id: 'ag-3',
-        agent: 'Ngobrol Specialist',
-        action: 'Menyusun 3 opsi caption dan menyimpan artifact draf ke Library.',
-        timestamp: '09:12',
-        state: 'done',
-      },
-    ],
-  },
-  {
-    id: 'task-studio-android',
-    title: 'Aplikasi Android NawakHabit (Login & Dashboard)',
-    prompt: 'Buat aplikasi Android dengan login dan dashboard kebiasaan harian',
-    originSurface: 'Studio',
-    destination: 'STUDIO',
-    status: 'Waiting for approval',
-    createdAt: 'Hari ini, 08:45',
-    requiresApproval: true,
-    approvalReason: 'Menunggu persetujuan rencana arsitektur 4 tahap sebelum verifikasi build.',
-    projectId: 'proj-nawak-tracker',
-    planSteps: [
-      { label: 'Pemetaan arsitektur Compose & Material 3', done: true },
-      { label: 'Pembuatan file MainActivity.kt & DashboardScreen.kt', done: true },
-      { label: 'Persetujuan rencana & verifikasi struktur build', done: false },
-    ],
-    agentTimeline: [
-      {
-        id: 'ag-4',
-        agent: 'Orchestrator',
-        action: 'Membuka konteks tugas bersama untuk NawakStudio.',
-        timestamp: '08:45',
-        state: 'done',
-      },
-      {
-        id: 'ag-5',
-        agent: 'Planner',
-        action: 'Menyusun 4 langkah kerja dan struktur folder Kotlin.',
-        timestamp: '08:46',
-        state: 'done',
-      },
-      {
-        id: 'ag-6',
-        agent: 'Studio Engineer',
-        action: 'Menunggu konfirmasi pengguna untuk melanjutkan verifikasi build.',
-        timestamp: '08:47',
-        state: 'waiting',
-      },
     ],
   },
 ];

@@ -20,6 +20,13 @@
 
 ---
 
+## [Belum Rilis]
+
+### NawakAgent
+- Menu **Tugas & Agen** menjadi **NawakAgent**: satu kesatuan Cepat/Berpikir/Agentik, tugas lahir otomatis dari Ngobrol kompleks/@skill/tool, Studio, dan Voice (sapaan ringan tidak dibuatkan tugas), status mengikuti event nyata, data contoh dan timer simulasi clone dihapus, aksi Setujui/Ulang/Batal benar-benar menjalankan/menghentikan eksekusi.
+
+---
+
 ## [0.12.3-rc] · 2026-12-27 (Build 136)
 
 ### Ikon mata timeline 18px
